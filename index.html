@@ -302,7 +302,7 @@ function glThumb(T){const k=document.createElement("canvas");k.width=k.height=96
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.7.2";
+const VERSION="0.7.3";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -865,6 +865,20 @@ function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{cons
   const up=()=>{hh.removeEventListener("pointermove",mv);hh.removeEventListener("pointerup",up);S.dirty=true;insp()};hh.addEventListener("pointermove",mv);hh.addEventListener("pointerup",up)})})})}
 {const _b=buildTL;buildTL=function(){_b();fadeDecor()}}
 fadeDecor();
+
+// ===== auto-cut: silence removal for audio clips (in-house, no library) =====
+function silenceMap(c,thrDb,minSil){const b=bufferOf(c);if(!b)return null;const d=b.getChannelData(0),sr=b.sampleRate,win=Math.round(sr*.02),n=Math.floor(d.length/win),thr=Math.pow(10,thrDb/20),loud=new Uint8Array(n);
+ for(let i=0;i<n;i++){let s=0;for(let j=0;j<win;j+=4){const v=d[i*win+j];s+=v*v}loud[i]=Math.sqrt(s/(win/4))>thr?1:0}
+ const segs=[];let i=0;while(i<n){if(loud[i]){let j=i;let gap=0,last=i;while(j<n){if(loud[j]){last=j;gap=0}else{gap++;if(gap*.02>=minSil)break}j++}segs.push([i*.02,(last+1)*.02]);i=last+1+gap}else i++}
+ return segs}
+function autoSilence(c,thrDb,minSil){const sp=c.p.speed||1;if(sp!==1)return toast("قص الصمت للصوت بسرعة 1x بس حاليا");const segs=silenceMap(c,thrDb,minSil);if(!segs)return toast("الصوت لسه بيتحمل");
+ const inOff=c.p.in||0,pad=.08,keep=segs.map(([s,e])=>[Math.max(0,s-pad),Math.min(c.dur+inOff,e+pad)]).filter(([s,e])=>e>inOff&&s<inOff+c.dur).map(([s,e])=>[Math.max(s,inOff),Math.min(e,inOff+c.dur)]);
+ if(!keep.length)return toast("كله صمت تحت الحد ده");const saved=c.dur-keep.reduce((x,[s,e])=>x+e-s,0);if(saved<.05)return toast("مفيش صمت أطول من "+minSil+" ثانية");
+ snap();let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
+ S.clips=S.clips.filter(x=>x!==c).concat(out);S.sel=out[0].id;buildTL();insp();req();toast("اتقص "+keep.length+" مقطع، اتشال "+saved.toFixed(1)+" ثانية صمت")}
+{const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="audio")return;const el=$("#insp");if(el.querySelector("#acut"))return;
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>✂ قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
+ $("#acGo").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value)}}
 
 </script>
 </body></html>
