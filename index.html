@@ -57,6 +57,7 @@ input,select{background:var(--p2);border:1px solid var(--ln);border-radius:6px;p
 #ph::before{content:"";position:absolute;left:-1px;top:0;bottom:0;width:2px;background:#ff5d8f;box-shadow:0 0 8px #ff5d8f}
 #ph::after{content:"";position:absolute;left:-7px;top:0;border:7px solid transparent;border-top:11px solid #ff5d8f}
 #ruler{background:linear-gradient(#2b3050,#222640)}
+.kd{position:absolute;top:50%;width:9px;height:9px;margin:-4px 0 0 -4px;background:#fff;border:2px solid #ff5d8f;transform:rotate(45deg);z-index:4;pointer-events:none;box-shadow:0 1px 3px #0009}
 .xt{position:absolute;top:1px;left:3px;font-size:12px;cursor:pointer;color:#f87171;font-weight:400}.t-bg{background:linear-gradient(#5b7bff,#3a4fc9)}.t-text{background:linear-gradient(#ff6fa5,#c43a73)}.t-shape{background:linear-gradient(#3fd9b4,#1f9478)}.t-media{background:linear-gradient(#ffb04a,#d9792f)}.t-audio{background:linear-gradient(#b184ff,#7a4ad9)}.t-fx{background:linear-gradient(#8d96c0,#5b6290)}
 #ph{position:absolute;top:0;bottom:0;width:0;z-index:6;pointer-events:none;will-change:transform}
 .ic{display:block;flex:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
@@ -230,7 +231,7 @@ const SOUNDS={whoosh:"ووش",swipe:"سحب",pop:"بوب",click:"نقرة",ding:
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.3.0";
+const VERSION="0.4.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -267,7 +268,7 @@ function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,
  if(c.trIn!=="none"&&lt<c.trD)merge(TRANS[c.trIn].f(clamp(lt/c.trD),w,h,t));
  const rem=c.dur-lt;if(c.trOut!=="none"&&rem<c.trD)merge(TRANS[c.trOut].f(clamp(rem/c.trD),w,h,t));return o}
 function drawClip(ctx,c,t,w,h){
- const lt=t-c.start,P=c.p,px=(P.x??.5)*w,py=(P.y??.5)*h,o=trState(c,t,w,h);
+ const lt=t-c.start,P=c.kf?Object.assign({},c.p,kfP(c,lt)):c.p,px=(P.x??.5)*w,py=(P.y??.5)*h,o=trState(c,t,w,h);
  let cxm=c.type==="media"||c.type==="bg"?w/2:px,cym=c.type==="media"||c.type==="bg"?h/2:py;
  ctx.save();
  const f=[FILT[c.filt]?.[1]||"",o.blur?`blur(${o.blur*w/1080}px)`:""].filter(Boolean).join(" ");if(f)ctx.filter=f;
@@ -275,7 +276,9 @@ function drawClip(ctx,c,t,w,h){
  if(o.clip){ctx.beginPath();ctx.rect(...[o.clip[0],o.clip[1],o.clip[2]-o.clip[0],o.clip[3]-o.clip[1]]);ctx.clip()}
  if(c.type==="media"&&(P.cl||P.cr||P.ct||P.cb)){ctx.beginPath();ctx.rect(w*(P.cl||0),h*(P.ct||0),w*(1-(P.cl||0)-(P.cr||0)),h*(1-(P.ct||0)-(P.cb||0)));ctx.clip()}
  if(o.circ!==null){ctx.beginPath();ctx.arc(cxm,cym,Math.hypot(w,h)*o.circ,0,7);ctx.clip()}
- ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0));ctx.scale(o.s*o.sx*(P.sc||1),o.s*o.sy*(P.sc||1));ctx.translate(-cxm,-cym);
+ if(c.kf&&(c.type==="media"||c.type==="bg")){if(c.kf.x)o.tx+=(P.x-.5)*w;if(c.kf.y)o.ty+=(P.y-.5)*h}
+ const crx=Math.cos((P.rx||0)*Math.PI/180),cry=Math.cos((P.ry||0)*Math.PI/180);
+ ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
  if(c.type==="bg"){BG[c.kind][1](ctx,w,h,t-c.start+(P.off||0),PAL[c.pal||0])}
  else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
@@ -355,7 +358,7 @@ function buildTL(){
  lanes.innerHTML="";
  S.tracks.forEach(tr=>{const ln=document.createElement("div");ln.className="lane";ln.dataset.k=tr.k;ln.dataset.id=tr.id;lanes.appendChild(ln);
   S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("div");d.className="clip "+TK[c.type==="media"?"media":c.type]+(c.id===S.sel?" sel":"");d.dataset.id=c.id;
-   d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.innerHTML=`<i class="h l"></i><span class="cl">${label(c)}</span><i class="h r"></i>`;ln.appendChild(d);paintClip(d,c)})});
+   d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.innerHTML=`<i class="h l"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r"></i>`;ln.appendChild(d);paintClip(d,c)})});
  // ruler
  let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;
  for(let s=0;s<=S.dur+4;s+=step){rh+=`<div class="tick" style="left:${s*S.zoom}px">${fmtS(s)}</div>`}
@@ -593,6 +596,27 @@ function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(restoreAuto,600);
+
+// ===== keyframes =====
+const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0]};
+const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}]};
+function kfBase(c,k){const P=c.p;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
+function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
+ for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const f=(EASE[p[2]]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
+function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}
+function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(c.kf[k]||[]).forEach(a=>ts.add(+a[0].toFixed(2)));return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
+let kfEase="ease",kfClip=null;
+function kfToggle(c,k){const lt=S.t-c.start;if(lt<0||lt>c.dur)return toast("حط المؤشر داخل العنصر");snap();c.kf??={};const a=c.kf[k]??=[];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0){a.splice(i,1);if(!a.length)delete c.kf[k]}else{a.push([lt,kfVal(c,k,lt),kfEase]);a.sort((p,q)=>p[0]-q[0])}if(c.kf&&!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req()}
+function kfSet(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){snap();const a=c.kf[k];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}buildTL()}else{if(k==="rot")c.p.rot=v;else c.p[k]=v}req()}
+function kfStartEnd(c){snap();c.kf??={};for(const k of ["sc","op","x","y","rot"]){c.kf[k]=[[0,kfVal(c,k,0),kfEase],[c.dur,kfVal(c,k,c.dur),kfEase]]}buildTL();insp();req();toast("ضفت كي فريم بداية ونهاية، روح للنهاية وعدّل القيم")}
+function kfCopy(c){if(!c.kf)return toast("مفيش حركة للنسخ");window.__kfClip=JSON.parse(JSON.stringify(c.kf));toast("اتنسخت الحركة")}
+function kfPaste(c,all){if(!window.__kfClip)return toast("انسخ حركة الأول");snap();const tg=all?S.clips.filter(x=>x.type!=="audio"&&x.type!=="fx"):[c];tg.forEach(x=>{const kf=JSON.parse(JSON.stringify(window.__kfClip)),sc=x.dur/(kfPaste.src||x.dur);for(const k in kf)kf[k].forEach(a=>a[0]=Math.min(x.dur,a[0]));x.kf=kf});buildTL();insp();req();toast("اتطبقت على "+tg.length+" عنصر")}
+const _insp0=insp;insp=function(){_insp0();const c=sel();if(!c||c.type==="audio"||c.type==="fx")return;const el=$("#insp");const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
+ let h=`<h3 style="margin-top:14px">◆ كي فريم وحركة 3D</h3><div class="row"><button id="kse">بداية/نهاية</button><select id="kez">${Object.entries(EASE).map(([k,v])=>`<option value="${k}" ${k===kfEase?"selected":""}>${v[0]}</option>`).join("")}</select></div>`;
+ for(const k in KFP){const f=KFP[k],v=kfVal(c,k,lt),on=c.kf&&c.kf[k]&&c.kf[k].some(a=>Math.abs(a[0]-lt)<.04);h+=`<label>${f[0]}${c.kf&&c.kf[k]?" ("+c.kf[k].length+" كي)":""}</label><div class="row" style="align-items:center"><input type="range" min="${f[1]}" max="${f[2]}" step="${f[3]}" data-kv="${k}" value="${v}" style="flex:4"><button data-kk="${k}" style="flex:1;${on?"background:#ff5d8f":""}">◆</button></div>`}
+ h+=`<div class="row" style="margin-top:6px"><button id="kcp">نسخ الحركة</button><button id="kps">لصق</button><button id="kpa">لصق للكل</button></div>`;
+ el.insertAdjacentHTML("beforeend",h);$("#kse").onclick=()=>kfStartEnd(c);$("#kez").onchange=e=>kfEase=e.target.value;$("#kcp").onclick=()=>kfCopy(c);$("#kps").onclick=()=>kfPaste(c,false);$("#kpa").onclick=()=>kfPaste(c,true);
+ el.querySelectorAll("[data-kk]").forEach(b=>b.onclick=()=>kfToggle(c,b.dataset.kk));el.querySelectorAll("[data-kv]").forEach(i=>i.oninput=()=>kfSet(c,i.dataset.kv,+i.value))};
 
 </script>
 </body></html>
