@@ -223,7 +223,7 @@ const SOUNDS={whoosh:"ووش",swipe:"سحب",pop:"بوب",click:"نقرة",ding:
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.2.0";
+const VERSION="0.2.1";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -467,7 +467,9 @@ $("#bExp").onclick=async()=>{if(!window.MediaRecorder)return toast("المتصف
  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>ch.push(e.data);
  const done=new Promise(r=>rec.onstop=r);S.t=0;S.playing=true;tStart=0;t0=performance.now();startAudio(dest);rec.start(500);
  const b=$("#bExp");const step=()=>{S.t=(performance.now()-t0)/1000;if(S.t>=S.dur){rec.stop();return}draw(ex,S.t,S.w,S.h,1);b.textContent="تصدير "+Math.round(S.t/S.dur*100)+"%";requestAnimationFrame(step)};step();await done;
- S.playing=false;stopAudio();b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+(mime.includes("mp4")?"mp4":"webm");l.click();S.t=0;req();toast("تم التصدير")};
+ S.playing=false;stopAudio();b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),ext=mime.includes("mp4")?"mp4":"webm";
+ if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
+ else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}S.t=0;req();toast("تم التصدير")};
 // ================= DEMO PROJECT =================
 function demo(){
  addClip({type:"bg",track:"bg",kind:"clay",pal:0,start:0,dur:12,p:{}},false);
@@ -551,7 +553,11 @@ async function fdPut(k,v){const d=await FDB();return new Promise(r=>{const t=d.t
 async function fdAll(){const d=await FDB();return new Promise(r=>{const t=d.transaction("fd"),o=t.objectStore("fd"),q=o.getAll(),k=o.getAllKeys();t.oncomplete=()=>r(k.result.map((x,i)=>[x,q.result[i]]))})}
 async function loadFontsFromHandle(h){let n=0;for await(const [name,e] of h.entries()){if(e.kind==="file"&&/\.(ttf|otf|woff2?)$/i.test(name)){try{const f=await e.getFile(),fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);n++}catch(e){}}
   else if(e.kind==="directory")n+=await loadFontsFromHandle(e)}return n}
+window.__fontFromAndroid=async(name,b64)=>{try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,u.buffer);await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam)}catch(e){}};
+window.__fontsDone=n=>{toast("اتحمل "+n+" خط من الفولدر");insp()};
+if(window.AndroidApp)setTimeout(()=>AndroidApp.loadSavedFonts(),1500);
 async function pickFontFolder(){
+ if(window.AndroidApp){AndroidApp.pickFontFolder();return}
  if(window.montageNative?.pickFontFolder){const r=await window.montageNative.pickFontFolder();for(const f of r.fonts){try{const ff=new FontFace(f.name,f.data);await ff.load();document.fonts.add(ff);S.fonts.push(f.name)}catch(e){}}toast("خطوط من الفولدر: "+r.fonts.length+" (من مكانها)");insp();return}
  if(window.showDirectoryPicker){try{const h=await showDirectoryPicker({mode:"read"});const n=await loadFontsFromHandle(h);await fdPut("fonts:"+h.name,h);toast("اتحمل "+n+" خط من مكانه، من غير نسخ");insp()}catch(e){}return}
  $("#fontdir").click()}
