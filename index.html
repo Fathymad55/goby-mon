@@ -120,7 +120,7 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-
   <span class="sp"></span>
   <button id="bPF">ملفات المشروع</button>
   <button id="bInsp">خصائص</button>
-  <select id="fpsSel" title="معدل الإطارات" style="width:auto"><option>20</option><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select><button id="bCred" title="المصادر والتراخيص">المصادر</button><button class="pri" id="bExp">تصدير فيديو</button>
+  <select id="fpsSel" title="معدل الإطارات" style="width:auto"><option>20</option><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select><button id="bFonts">مجلدات الخطوط</button><button id="bCred" title="المصادر والتراخيص">المصادر</button><button class="pri" id="bExp">تصدير فيديو</button>
  </div>
  <div id="lib"><div id="tabs"></div><div id="grid"></div></div>
  <div id="prev"><div id="stage"><div id="pf"></div><canvas id="cv"></canvas></div>
@@ -302,7 +302,7 @@ function glThumb(T){const k=document.createElement("canvas");k.width=k.height=96
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.7.3";
+const VERSION="0.8.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -508,7 +508,7 @@ function insp(){const el=$("#insp"),c=sel();if(!c){el.innerHTML=`<h3>المشر�
  if(c.type==="media")h+=`<label>قص الإطار (يمين / يسار / فوق / تحت)</label><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="cr" value="${c.p.cr||0}"><input type="range" min="0" max=".9" step=".01" data-p="cl" value="${c.p.cl||0}"></div><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="ct" value="${c.p.ct||0}"><input type="range" min="0" max=".9" step=".01" data-p="cb" value="${c.p.cb||0}"></div><label>اتجاه</label><select data-p="fit"><option value="cover" ${c.p.fit!=="contain"?"selected":""}>ملء الشاشة</option><option value="contain" ${c.p.fit==="contain"?"selected":""}>احتواء</option></select>`;
  if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
- el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>window.__fontsNeed?reGrant():pickFontFolder());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
+ el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
  el.querySelectorAll("[data-f],[data-p]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="number"?"onchange":"oninput";i[ev]=()=>{let v=i.type==="number"||i.type==="range"?+i.value:i.value;if(i.dataset.f==="pal")v=+v;
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
@@ -651,6 +651,7 @@ const _play=play,_pause=pause;play=function(){_play();$("#play").innerHTML=ICON(
 const _bq=$("#bQ");decorate();
 
 // ================= FONT FOLDERS (used in place, not copied) =================
+const BUNDLED=["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"];const FFS=[];
 const FDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("montage",1);r.onupgradeneeded=()=>r.result.createObjectStore("fd");r.onsuccess=()=>res(r.result);r.onerror=rej});
 async function fdPut(k,v){const d=await FDB();return new Promise(r=>{const t=d.transaction("fd","readwrite");t.objectStore("fd").put(v,k);t.oncomplete=r})}
 async function fdAll(){const d=await FDB();return new Promise(r=>{const t=d.transaction("fd"),o=t.objectStore("fd"),q=o.getAll(),k=o.getAllKeys();t.oncomplete=()=>r(k.result.map((x,i)=>[x,q.result[i]]))})}
@@ -662,12 +663,12 @@ if(window.AndroidApp)setTimeout(()=>AndroidApp.loadSavedFonts(),1500);
 async function pickFontFolder(){
  if(window.AndroidApp){AndroidApp.pickFontFolder();return}
  if(window.montageNative?.pickFontFolder){const r=await window.montageNative.pickFontFolder();for(const f of r.fonts){try{const ff=new FontFace(f.name,f.data);await ff.load();document.fonts.add(ff);S.fonts.push(f.name)}catch(e){}}toast("خطوط من الفولدر: "+r.fonts.length+" (من مكانها)");insp();return}
- if(window.showDirectoryPicker){try{const h=await showDirectoryPicker({mode:"read"});const n=await loadFontsFromHandle(h);await fdPut("fonts:"+h.name,h);toast("اتحمل "+n+" خط من مكانه، من غير نسخ");insp()}catch(e){}return}
+ if(window.showDirectoryPicker){try{const h=await showDirectoryPicker({mode:"read"});await ffAdd(h)}catch(e){}return}
  $("#fontdir").click()}
 $("#fontdir").onchange=async e=>{let n=0;for(const f of e.target.files){if(/\.(ttf|otf|woff2?)$/i.test(f.name)){try{const fam=f.name.replace(/\.\w+$/,"");const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);n++}catch(e){}}}toast("خطوط للجلسة دي: "+n+" (المتصفح ده مش بيحفظ الفولدر)");insp()};
 async function restoreFonts(){try{if(!window.indexedDB||!window.showDirectoryPicker)return;const all=await fdAll();let need=0;for(const [k,h] of all){if(!k.startsWith("fonts:"))continue;if((await h.queryPermission({mode:"read"}))==="granted")await loadFontsFromHandle(h);else need++}if(need){window.__fontsNeed=all;toast("دوس على 'خطوط' لتفعيل فولدرات الخطوط المحفوظة")}}catch(e){}}
 async function reGrant(){const all=window.__fontsNeed||[];for(const [k,h] of all){try{if((await h.requestPermission({mode:"read"}))==="granted")await loadFontsFromHandle(h)}catch(e){}}window.__fontsNeed=null;insp()}
-restoreFonts();
+ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
@@ -766,7 +767,10 @@ $("#bPF").onclick=()=>{$("#pf").classList.toggle("on");if(!$("#pf").classList.co
  const init=()=>document.querySelectorAll("input[type=range]").forEach(upd);new MutationObserver(init).observe(document.body,{childList:true,subtree:true});init()}
 
 function FAV(){try{return JSON.parse(localStorage.getItem("montage_fav")||"[]")}catch(e){return[]}}
-function fontOpts(cur){const fv=FAV(),all=[...new Set([...S.fonts])];const o=f=>`<option ${f===cur?"selected":""} style="font-family:'${f}'">${f}</option>`;return(fv.length?`<optgroup label="★ المفضلة">${fv.map(o).join("")}</optgroup>`:"")+`<optgroup label="كل الخطوط (${all.length})">${all.map(o).join("")}</optgroup>`}
+function fontOpts(cur){const fv=FAV(),o=f=>`<option ${f===cur?"selected":""} style="font-family:'${f}'">${f}</option>`;const inF=new Set();let g="";
+ for(const f of FFS){if(!f.on)continue;f.faces.forEach(x=>inF.add(x.fam));g+=`<optgroup label="📁 ${f.name} (${f.faces.length})">${f.faces.map(x=>o(x.fam)).join("")}</optgroup>`}
+ const bundled=[...new Set(S.fonts)].filter(x=>!inF.has(x)||BUNDLED.includes(x));
+ return(fv.length?`<optgroup label="★ المفضلة">${fv.map(o).join("")}</optgroup>`:"")+`<optgroup label="الخطوط المدمجة (${bundled.length})">${bundled.map(o).join("")}</optgroup>`+g}
 
 {const s=$("#fpsSel");s.value=String(FPS());s.onchange=()=>{localStorage.montage_fps=s.value;toast("معدل الإطارات "+s.value+" للمعاينة والتصدير")}}
 
@@ -879,6 +883,28 @@ function autoSilence(c,thrDb,minSil){const sp=c.p.speed||1;if(sp!==1)return toas
 {const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="audio")return;const el=$("#insp");if(el.querySelector("#acut"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>✂ قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
  $("#acGo").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value)}}
+
+// ===== font folders manager (read in place, per-folder on/off, separate from bundled) =====
+const FON=()=>{try{return JSON.parse(localStorage.montage_fon||"{}")}catch(e){return{}}};
+async function ffScan(h,faces,depth=0){for await(const [name,e] of h.entries()){if(e.kind==="file"&&/\.(ttf|otf|woff2?)$/i.test(name)){try{const f=await e.getFile(),fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();faces.push({fam,ff})}catch(_){}}else if(e.kind==="directory"&&depth<3)await ffScan(e,faces,depth+1)}}
+async function ffOn(f){if(!f.faces.length||!f.loaded){f.faces=[];await ffScan(f.handle,f.faces);f.loaded=true}f.faces.forEach(x=>{try{document.fonts.add(x.ff)}catch(_){}if(!S.fonts.includes(x.fam))S.fonts.push(x.fam)});f.on=true;const o=FON();o[f.key]=true;localStorage.montage_fon=JSON.stringify(o)}
+function ffOff(f){f.faces.forEach(x=>{try{document.fonts.delete(x.ff)}catch(_){}if(!BUNDLED.includes(x.fam)&&!FFS.some(g=>g!==f&&g.on&&g.faces.some(y=>y.fam===x.fam)))S.fonts=S.fonts.filter(n=>n!==x.fam)});f.on=false;const o=FON();o[f.key]=false;localStorage.montage_fon=JSON.stringify(o)}
+async function ffAdd(h){const key="fonts:"+h.name;let f=FFS.find(x=>x.key===key);if(!f){f={key,name:h.name,handle:h,faces:[],on:false,perm:true};FFS.push(f)}f.handle=h;await fdPut(key,h);await ffOn(f);toast("اتحمل "+f.faces.length+" خط من "+h.name+" (بيتقرأ من مكانه، مفيش نسخ)");insp();fontMgr()}
+async function ffRestore(){try{if(!window.indexedDB||!window.showDirectoryPicker)return;const all=await fdAll(),on=FON();for(const [k,h] of all){if(!k.startsWith("fonts:"))continue;const f={key:k,name:h.name,handle:h,faces:[],on:false,perm:false};FFS.push(f);if((await h.queryPermission({mode:"read"}))==="granted"){f.perm=true;if(on[k]!==false)await ffOn(f)}}
+  if(FFS.some(f=>!f.perm))toast("فيه فولدرات خطوط محتاجة تصريح: افتح 'مجلدات الخطوط'")}catch(e){}}
+async function ffDel(f){const d=await FDB();await new Promise(r=>{const t=d.transaction("fd","readwrite");t.objectStore("fd").delete(f.key);t.oncomplete=r});if(f.on)ffOff(f);FFS.splice(FFS.indexOf(f),1)}
+function fontMgr(){let o=document.getElementById("fmOv");if(!o){o=document.createElement("div");o.id="fmOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
+ const can=!!window.showDirectoryPicker,native=!!window.AndroidApp||!!window.montageNative;
+ o.innerHTML=`<div class="tcard" style="max-width:520px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>مجلدات الخطوط</h3>
+ <p style="color:var(--mu);font-size:11px;line-height:1.7;margin:0 0 8px">الخطوط بتتقرأ من مكانها على جهازك ومش بتتنسخ جوه التطبيق، ومفصولة عن الخطوط المدمجة (${BUNDLED.length}). فعّل أو أوقف أي فولدر.</p>
+ ${FFS.length?FFS.map((f,i)=>`<div class="fmrow" style="display:flex;align-items:center;gap:8px;padding:8px;border-radius:14px;background:#0e1124;margin-bottom:6px;box-shadow:inset 0 2px 6px #000a"><div style="flex:1"><b>📁 ${f.name}</b><div style="font-size:11px;color:var(--mu)">${f.perm?(f.on?f.faces.length+" خط شغّال":"موقوف"):"محتاج تصريح"}</div></div>${f.perm?`<button data-i="${i}" data-a="t" class="${f.on?"pri":""}" style="border-radius:14px;min-width:64px">${f.on?"شغّال":"موقوف"}</button>`:`<button data-i="${i}" data-a="g" style="border-radius:14px">تصريح</button>`}<button data-i="${i}" data-a="d" title="إزالة" style="border-radius:14px">✕</button></div>`).join(""):`<div style="color:var(--mu);font-size:12px;padding:8px">لسه مفيش فولدرات.</div>`}
+ <button class="pri" id="fmAdd" style="width:100%;margin-top:6px;border-radius:14px">+ إضافة فولدر خطوط</button>
+ <p style="color:var(--mu);font-size:11px;line-height:1.7;margin:8px 0 0">${can?"المتصفح ده بيدعم يفتح الفولدر ويفتكره (Chrome/Edge على الكمبيوتر). ممكن يطلب منك التصريح تاني بعد إعادة التشغيل.":native?"نسخة التطبيق: بتتعامل مع الفولدر عن طريق التطبيق نفسه.":"المتصفح ده (غالبا أندرويد) مش بيسمح يفتك الفولدر: الخطوط بتتحمل للجلسة دي بس. على الأندرويد استخدم تطبيق الـAPK."}</p>
+ <button id="fmX" style="margin-top:8px;width:100%;border-radius:14px">إغلاق</button></div>`;
+ $("#fmX").onclick=()=>o.remove();$("#fmAdd").onclick=()=>pickFontFolder();
+ o.querySelectorAll("[data-a]").forEach(b=>b.onclick=async()=>{const f=FFS[+b.dataset.i],ac=b.dataset.a;if(ac==="t"){f.on?ffOff(f):await ffOn(f)}else if(ac==="g"){try{if((await f.handle.requestPermission({mode:"read"}))==="granted"){f.perm=true;await ffOn(f)}}catch(_){}}else await ffDel(f);insp();fontMgr()})}
+
+$("#bFonts").onclick=fontMgr;
 
 </script>
 </body></html>
