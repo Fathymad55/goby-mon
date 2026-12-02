@@ -87,6 +87,7 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-
 #sbub{position:fixed;z-index:200;pointer-events:none;display:none;padding:3px 9px;border-radius:12px;background:linear-gradient(#8aa4ff,#5f7bff);color:#fff;font-weight:800;font-size:12px;box-shadow:0 6px 14px #000a,inset 0 1px 0 #fff6;transform:translate(-50%,-100%);direction:ltr}
 #sbub::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#5f7bff;border-bottom:0}
 #mvTog{display:none!important}
+.fh{position:absolute;top:-2px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#ffd166);border:2px solid #fff;box-shadow:0 3px 6px #000a;pointer-events:auto;cursor:ew-resize;z-index:6;touch-action:none}
 .tcard{background:linear-gradient(160deg,#252a4a,#161a32);border:1px solid #ffffff22;border-radius:22px;padding:12px;margin-bottom:10px;box-shadow:0 14px 30px #000a,0 2px 0 #ffffff22 inset,0 -6px 14px #0006 inset}
 .tcard h3{margin-top:0!important;color:#fff!important;font-size:14px!important}
 .tcard textarea,.tcard select,.tcard input:not([type=range]):not([type=color]){border-radius:14px!important;background:#0e1124!important;box-shadow:inset 0 3px 8px #000b,0 1px 0 #ffffff1a;border:1px solid #ffffff1f!important;padding:8px 10px}
@@ -301,7 +302,7 @@ function glThumb(T){const k=document.createElement("canvas");k.width=k.height=96
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.7.0";
+const VERSION="0.7.2";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -348,7 +349,7 @@ function drawClip(ctx,c,t,w,h){
  let cxm=c.type==="media"||c.type==="bg"?w/2:px,cym=c.type==="media"||c.type==="bg"?h/2:py;
  ctx.save();
  const f=[FILT[c.filt]?.[1]||"",o.blur?`blur(${o.blur*w/1080}px)`:""].filter(Boolean).join(" ");if(f)ctx.filter=f;
- ctx.globalAlpha=clamp(o.a)*(P.op??1);
+ ctx.globalAlpha=clamp(o.a)*(P.op??1)*fadeG(c,lt);
  if(o.clip){ctx.beginPath();ctx.rect(...[o.clip[0],o.clip[1],o.clip[2]-o.clip[0],o.clip[3]-o.clip[1]]);ctx.clip()}
  if(c.type==="media"&&(P.cl||P.cr||P.ct||P.cb)){ctx.beginPath();ctx.rect(w*(P.cl||0),h*(P.ct||0),w*(1-(P.cl||0)-(P.cr||0)),h*(1-(P.ct||0)-(P.cb||0)));ctx.clip()}
  if(o.circ!==null){ctx.beginPath();ctx.arc(cxm,cym,Math.hypot(w,h)*o.circ,0,7);ctx.clip()}
@@ -371,7 +372,7 @@ function chroma(x,w,h,col,tol,soft){const d=x.getImageData(0,0,w,h),a=d.data,kr=
  for(let i=0;i<a.length;i+=4){const [pb,pr]=cb(a[i],a[i+1],a[i+2]),dd=Math.hypot(pb-kcb,pr-kcr);
   if(dd<T)a[i+3]=0;else if(dd<T+Sf){const f=(dd-T)/Sf;a[i+3]*=f;const sp=1-f;if(a[i+1]>a[i]&&a[i+1]>a[i+2])a[i+1]=Math.max(a[i],a[i+2])*sp+a[i+1]*(1-sp)}}
  x.putImageData(d,0,0)}
-function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp(c.p.vol??1);
+function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.p.vol??1)*fadeG(c,lt));
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
  if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-want)>.03&&!v.seeking)v.currentTime=want}}
@@ -407,7 +408,7 @@ function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
 function bufferOf(c){if(c.buf){if(c.p.rev){if(!c.rb)c.rb=revBuf(c.buf);return c.rb}return c.buf}const a=ac();if(c.synth){const d=synth(c.synth,a.sampleRate),b=a.createBuffer(1,d.length,a.sampleRate);b.copyToChannel(d,0);return c.buf=b}return null}
 function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio")continue;const b=bufferOf(c);if(!b)continue;const end=c.start+c.dur;if(end<=S.t)continue;
-  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=c.p.vol??.5;s.connect(g);g.connect(dest||a.destination);if(dest)g.connect(a.destination.constructor?dest:dest);
+  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=c.p.vol??.5;if(c.p.fi||c.p.fo){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=(c.p.vol??.5)*fadeG(c,t0c+rem*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);g.connect(dest||a.destination);if(dest)g.connect(a.destination.constructor?dest:dest);
   const when=a.currentTime+Math.max(0,c.start-S.t),off=Math.max(0,S.t-c.start)+(c.p.in||0);s.start(when,off*(c.p.speed||1),Math.max(.01,(c.dur-Math.max(0,S.t-c.start))*(c.p.speed||1)));srcs.push(s)}}
 function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[]}
 function play(){if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();loop()}
@@ -625,7 +626,7 @@ async function detach(c){try{toast("جاري فصل الصوت...");const ab=awa
 lanes.addEventListener("contextmenu",e=>{const el=e.target.closest(".clip");if(!el)return;e.preventDefault();showCM(e.clientX,e.clientY,S.clips.find(x=>x.id==+el.dataset.id))});
 {let lp;lanes.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;const el=e.target.closest(".clip");if(!el)return;const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{lp=null;showCM(x,y,S.clips.find(c=>c.id==+el.dataset.id))},550)});
  ["pointerup","pointercancel"].forEach(ev=>lanes.addEventListener(ev,()=>{clearTimeout(lp)}));lanes.addEventListener("pointermove",e=>{if(lp&&e.pointerType==="touch"&&(Math.abs(e.movementX)>3||Math.abs(e.movementY)>3)){clearTimeout(lp);lp=null}})}
-addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key==="c"){const c=sel();if(c){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}}if((e.ctrlKey||e.metaKey)&&e.key==="v")pasteClip();if((e.ctrlKey||e.metaKey)&&e.key==="d"){e.preventDefault();dup()}});
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key==="c"){const c=sel();if(c){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}}if((e.ctrlKey||e.metaKey)&&e.key==="v")pasteClip();if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();dup()}});
 // ================= 3D ICONS =================
 const GL={play:"M8 5v14l11-7z",pause:"M7 5h4v14H7zM13 5h4v14h-4z",undo:"M12 5V2L6 7l6 5V9a6 6 0 1 1-6 6H4a8 8 0 1 0 8-10z",redo:"M12 5V2l6 5-6 5V9a6 6 0 1 0 6 6h2a8 8 0 1 1-8-10z",
  split:"M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 8l12 10-1.5 1.5L8 11zM8 16l4-3.3 1.4 1.4L9.5 17.5z",
@@ -836,6 +837,34 @@ function showCredits(){let o=document.getElementById("credOv");if(!o){o=document
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
 $("#bCred").onclick=showCredits;
+
+// ===== stacked duplicate (same time, same place, one layer above) =====
+function dupStack(c){c=c||sel();if(!c||c.type==="audio"&&false)return;snap();const n={...c,p:JSON.parse(JSON.stringify(c.p)),id:S.uid++};if(c.kf)n.kf=JSON.parse(JSON.stringify(c.kf));
+ if(c.type==="audio"){const i=S.tracks.findIndex(t=>t.id===c.track),tr={id:S.tid++,k:"audio",n:KN.audio+" "+(S.tracks.length+1)};S.tracks.splice(i+1,0,tr);n.track=tr.id}
+ else{const i=Math.max(0,S.tracks.findIndex(t=>t.id===c.track)),tr={id:S.tid++,k:c.type==="media"?"media":c.type,n:KN[c.type]+" "+(S.tracks.length+1)};S.tracks.splice(i,0,tr);n.track=tr.id}
+ S.clips.push(n);S.sel=n.id;buildTL();insp();req();toast("نسخة فوق الأصل في نفس المكان")}
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();dupStack()}});
+{const _s=showCM;showCM=function(x,y,c){_s(x,y,c);const b=document.createElement("button");b.innerHTML="<span>نسخة فوقه (Ctrl+D)</span>";b.onclick=()=>{hideCM();dupStack(c)};cm.insertBefore(b,cm.firstChild)}}
+{const _i=insp;insp=function(){_i();const c=sel();if(!c)return;const el=$("#insp");if(el.querySelector("#dupS"))return;el.insertAdjacentHTML("beforeend",`<button id="dupS" style="width:100%;margin-top:8px;border-radius:14px">⧉ نسخة فوق الأصل (Ctrl+D)</button>`);$("#dupS").onclick=()=>dupStack(c)}}
+
+// ===== fade handles with curve (in/out) =====
+function fadeG(c,lt){const P=c.p;let g=1;const fi=P.fi||0,fo=P.fo||0;if(fi>0&&lt<fi)g*=Math.pow(Math.max(0,lt/fi),Math.pow(2,2*(P.fic||0)));const rem=c.dur-lt;if(fo>0&&rem<fo)g*=Math.pow(Math.max(0,rem/fo),Math.pow(2,2*(P.foc||0)));return g}
+function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{const c=S.clips.find(x=>x.id==+el.dataset.id);if(!c||!["media","audio","text","shape","bg"].includes(c.type))return;if(el.querySelector(".fd"))return;
+ const P=c.p;const d=document.createElement("div");d.className="fd";d.style.cssText="position:absolute;inset:0;pointer-events:none;overflow:visible";
+ d.innerHTML=`<svg style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible"></svg><i class="fh" data-s="in"></i><i class="fh" data-s="out"></i>`;el.appendChild(d);
+ const render=()=>{const W=Math.max(14,c.dur*S.zoom),H=el.offsetHeight||36;
+  const curve=(len,cc,rev)=>{const n=24,pts=[];for(let i=0;i<=n;i++){const x=len*i/n,g=Math.pow(i/n,Math.pow(2,2*cc));pts.push([rev?W-x:x,H*(1-g)])}return pts};
+  const poly=(pts,end)=>{const s=pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");return `<polygon points="${s} ${end}" fill="#0007"/><polyline points="${s}" fill="none" stroke="#fff" stroke-width="1.6"/>`};
+  const fi=Math.min(W*.9,(P.fi||0)*S.zoom),fo=Math.min(W*.9,(P.fo||0)*S.zoom);let svg="";
+  if(fi>1)svg+=poly(curve(fi,P.fic||0,false),`${fi},0 0,0`);if(fo>1)svg+=poly(curve(fo,P.foc||0,true),`${W-fo},0 ${W},0`);
+  const sv=d.querySelector("svg");sv.setAttribute("width",W);sv.setAttribute("height",H);sv.innerHTML=svg;
+  d.querySelector('[data-s=in]').style.left=(fi-8)+"px";d.querySelector('[data-s=out]').style.left=(W-fo-8)+"px"};
+ render();
+ d.querySelectorAll(".fh").forEach(hh=>{hh.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();try{hh.setPointerCapture(e.pointerId)}catch(_){}snap();const inn=hh.dataset.s==="in",r=el.getBoundingClientRect(),y0=e.clientY,c0=inn?(P.fic||0):(P.foc||0);
+  const mv=ev=>{const x=ev.clientX-r.left,len=inn?x/S.zoom:(r.width-x)/S.zoom,L=clamp(len,0,c.dur*.9);const cc=clamp(c0+(ev.clientY-y0)/60,-1,1);if(inn){P.fi=L;P.fic=cc}else{P.fo=L;P.foc=cc}render();req()};
+  const up=()=>{hh.removeEventListener("pointermove",mv);hh.removeEventListener("pointerup",up);S.dirty=true;insp()};hh.addEventListener("pointermove",mv);hh.addEventListener("pointerup",up)})})})}
+{const _b=buildTL;buildTL=function(){_b();fadeDecor()}}
+fadeDecor();
 
 </script>
 </body></html>
