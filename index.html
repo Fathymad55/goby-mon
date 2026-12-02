@@ -77,6 +77,15 @@ button.ib{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px
 .pfi{display:flex;gap:6px;align-items:center;padding:4px;border-radius:9px;cursor:pointer;margin-bottom:4px;background:var(--p2);border:1px solid transparent}
 .pfi:hover{border-color:var(--ac);transform:translateY(-1px)} .pfi canvas,.pfi .pi{width:40px;height:40px;border-radius:7px;flex:none;object-fit:cover;background:#0c0d14;display:flex;align-items:center;justify-content:center;font-size:18px}
 .pfi span{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1} .pfi b{font-size:10px;background:#3fd9b4;color:#04251c;border-radius:6px;padding:0 5px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:22px;background:transparent;cursor:pointer;padding:0;margin:2px 0}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:8px;background:linear-gradient(90deg,var(--ac) var(--fill,50%),#2a2f4a var(--fill,50%));box-shadow:inset 0 2px 4px #0009,0 1px 0 #ffffff22}
+input[type=range]::-moz-range-track{height:10px;border-radius:8px;background:#2a2f4a;box-shadow:inset 0 2px 4px #0009}
+input[type=range]::-moz-range-progress{height:10px;border-radius:8px;background:var(--ac)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9d3ff 45%,#7c9cff);border:2px solid #fff;box-shadow:0 4px 8px #000a,inset 0 -3px 5px #4a5fd988;transition:transform .12s}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#7c9cff);border:2px solid #fff;box-shadow:0 4px 8px #000a}
+input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-slider-thumb{transform:scale(1.18)}
+#sbub{position:fixed;z-index:200;pointer-events:none;display:none;padding:3px 9px;border-radius:12px;background:linear-gradient(#8aa4ff,#5f7bff);color:#fff;font-weight:800;font-size:12px;box-shadow:0 6px 14px #000a,inset 0 1px 0 #fff6;transform:translate(-50%,-100%);direction:ltr}
+#sbub::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-top-color:#5f7bff;border-bottom:0}
 #mvTog{display:none}
 @media(max-width:820px){
  #app{grid-template-rows:42px 33vh minmax(0,1fr);grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "prev" "main"}
@@ -91,6 +100,7 @@ button.ib{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px
 }
 </style></head><body>
 <button id="mvTog">المكتبة ⇄ التايم لاين</button>
+<div id="sbub"></div>
 <div id="app">
  <div id="top">
   <h1>مونتاج افتكاسات</h1>
@@ -251,7 +261,7 @@ const SOUNDS={whoosh:"ووش",swipe:"سحب",pop:"بوب",click:"نقرة",ding:
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.5.1";
+const VERSION="0.5.3";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -267,7 +277,7 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
-function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=3;if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;c.p??={};c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
+function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=3;if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
  if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur+1);if(sel)S.sel=c.id;buildTL();req();insp();return c}
 const sel=()=>S.clips.find(c=>c.id===S.sel);
 
@@ -658,11 +668,13 @@ for(const lang of ["ar","en"])FAM.forEach((f,fi)=>PC.forEach((c,ci)=>{for(let v=
 // ===== text editing UX =====
 const _insp1=insp;insp=function(){_insp1();const c=sel();if(!c||c.type!=="text")return;const P=c.p,el=$("#insp");
  const an=Object.entries(TANIM).map(([k,v])=>[k,v[0]]);const op=(arr,cur)=>arr.map(([k,n])=>`<option value="${k}" ${k===(cur||"none")?"selected":""}>${n}</option>`).join("");
- el.insertAdjacentHTML("afterbegin",`<h3>✎ تعديل النص</h3><textarea id="txq" rows="2" style="width:100%;font-size:16px">${(c.text||"").replace(/</g,"&lt;")}</textarea>
+ el.insertAdjacentHTML("afterbegin",`<h3>✎ تعديل النص</h3><div class="row" style="margin-bottom:4px"><select id="fsel" style="flex:5">${fontOpts(P.font||"Cairo")}</select><button id="ffav" style="flex:1" title="مفضلة (أقصى 10)">${FAV().includes(P.font||"Cairo")?"★":"☆"}</button></div><textarea id="txq" rows="2" style="width:100%;font-size:18px;font-family:\"${P.font||"Cairo"}\",sans-serif">${(c.text||"").replace(/</g,"&lt;")}</textarea>
  <div class="row"><div><label>لون النص</label><input type="color" data-p="col" value="${P.col||"#ffffff"}"></div><div><label>لون الإطار</label><input type="color" data-tp="stroke" value="${P.stroke||"#000000"}"></div><div><label>سمك الإطار</label><input type="range" min="0" max=".4" step=".01" data-tp="sw" value="${P.stroke?(P.sw||.12):0}"></div></div>
  <div class="row"><div><label>لون الظل</label><input type="color" data-tp="shc" value="${(P.shc||"#000000").slice(0,7)}"></div><div><label>تمويه الظل</label><input type="range" min="0" max="1" step=".02" data-tp="shb" value="${P.shb??.18}"></div><div><label>بعد الظل</label><input type="range" min="0" max=".3" step=".01" data-tp="shy" value="${P.shy??.06}"></div></div>
  <div class="row"><div><label>حركة دخول</label><select data-tp="anim">${op(an,P.anim)}</select></div><div><label>حركة خروج</label><select data-tp="animOut">${op(an,P.animOut)}</select></div></div>
  <label>حركة مستمرة</label><select data-tp="mv">${op(Object.entries(TMOVEN),P.mv)}</select>`);
+ $("#fsel").onchange=e=>{P.font=e.target.value;$("#txq").style.fontFamily=`"${P.font}",sans-serif`;$("#ffav").textContent=FAV().includes(P.font)?"★":"☆";req()};
+ $("#ffav").onclick=()=>{const f=P.font||"Cairo",a=FAV(),i=a.indexOf(f);if(i>=0)a.splice(i,1);else{if(a.length>=10)return toast("أقصى حد 10 خطوط مفضلة");a.unshift(f)}localStorage.setItem("montage_fav",JSON.stringify(a));insp()};
  const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;req()};
  el.querySelectorAll("[data-tp]").forEach(i=>{const f=()=>{let v=i.type==="range"?+i.value:i.value;const k=i.dataset.tp;if(k==="stroke"&&!P.sw)P.sw=.12;if(k==="sw"){if(v===0){delete P.stroke;return req()}if(!P.stroke)P.stroke="#000000"}P[k]=v;req()};i.oninput=f;i.onchange=f});
  el.querySelectorAll("[data-p=col]").forEach(i=>{i.oninput=()=>{P.col=i.value;delete P.grad;req()}})};
@@ -694,6 +706,18 @@ function pfBuild(){const el=$("#pf");if(!el.classList.contains("on"))return;cons
 $("#bPF").onclick=()=>{$("#pf").classList.toggle("on");pfBuild()};
 {const _b=buildTL;buildTL=function(){_b();pfBuild()}}
 {const _g=buildGrid;buildGrid=function(){_g();pfBuild()}}
+
+// ===== slider bubbles =====
+{const B=$("#sbub");let hideT;const fmtV=r=>{const mn=+r.min||0,mx=+r.max||100,v=+r.value;if(mx<=1&&mn>=0)return Math.round(v*100)+"%";if(mx<=4&&mn>=0)return (+v.toFixed(2))+"×";return String(+v.toFixed(2))};
+ const upd=r=>{const mn=+r.min||0,mx=+r.max||100,f=(r.value-mn)/(mx-mn||1);r.style.setProperty("--fill",(f*100)+"%")};
+ const show=r=>{upd(r);const b=r.getBoundingClientRect(),mn=+r.min||0,mx=+r.max||100,f=(r.value-mn)/(mx-mn||1);B.textContent=fmtV(r);B.style.display="block";B.style.left=(b.left+11+f*(b.width-22))+"px";B.style.top=(b.top-2)+"px";clearTimeout(hideT);hideT=setTimeout(()=>B.style.display="none",900)};
+ document.addEventListener("input",e=>{if(e.target.type==="range")show(e.target)},true);
+ document.addEventListener("pointerdown",e=>{if(e.target.type==="range")setTimeout(()=>show(e.target),0)},true);
+ document.addEventListener("pointerup",()=>{clearTimeout(hideT);hideT=setTimeout(()=>B.style.display="none",500)},true);
+ const init=()=>document.querySelectorAll("input[type=range]").forEach(upd);new MutationObserver(init).observe(document.body,{childList:true,subtree:true});init()}
+
+function FAV(){try{return JSON.parse(localStorage.getItem("montage_fav")||"[]")}catch(e){return[]}}
+function fontOpts(cur){const fv=FAV(),all=[...new Set([...S.fonts])];const o=f=>`<option ${f===cur?"selected":""} style="font-family:'${f}'">${f}</option>`;return(fv.length?`<optgroup label="★ المفضلة">${fv.map(o).join("")}</optgroup>`:"")+`<optgroup label="كل الخطوط (${all.length})">${all.map(o).join("")}</optgroup>`}
 
 </script>
 </body></html>
