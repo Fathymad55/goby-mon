@@ -3,6 +3,16 @@ const src=path.join(__dirname,"..","dist"),dst=path.join(__dirname,"app");
 if(!fs.existsSync(src)){console.log("no ../dist - using existing app/ folder");process.exit(0)}
 fs.rmSync(dst,{recursive:true,force:true});fs.mkdirSync(dst,{recursive:true});
 let n=0;
+function copyTree(from,to){
+  const st=fs.statSync(from);
+  if(st.isDirectory()){
+    fs.mkdirSync(to,{recursive:true});
+    for(const f of fs.readdirSync(from))copyTree(path.join(from,f),path.join(to,f));
+  }else{
+    fs.mkdirSync(path.dirname(to),{recursive:true});
+    fs.copyFileSync(from,to);n++;
+  }
+}
 const keep=new Set(["index.html","sw.js","version.json","manifest.json","_headers","icon-192.png","icon-512.png"]);
 for(const f of fs.readdirSync(src)){
   if(!keep.has(f))continue;
@@ -10,5 +20,5 @@ for(const f of fs.readdirSync(src)){
   fs.copyFileSync(s,path.join(dst,f));n++;
 }
 const sub=path.join(src,"vendor");
-if(fs.existsSync(sub)){fs.mkdirSync(path.join(dst,"vendor"),{recursive:true});for(const f of fs.readdirSync(sub)){fs.copyFileSync(path.join(sub,f),path.join(dst,"vendor",f));n++}}
+if(fs.existsSync(sub))copyTree(sub,path.join(dst,"vendor"));
 console.log("copied",n,"files to electron/app");
