@@ -248,7 +248,9 @@ $("#bFloat").onclick=()=>{const p=$("#prev");p.classList.toggle("float");if(p.cl
 {const p=$("#prev"),bar=document.createElement("div");bar.id="fbar";bar.textContent="⠿ اسحب لتحريك المعاينة، واسحب الركن لتغيير الحجم";p.prepend(bar);let d=null;
  bar.addEventListener("pointerdown",e=>{if(!p.classList.contains("float"))return;bar.setPointerCapture(e.pointerId);d=[e.clientX-p.offsetLeft,e.clientY-p.offsetTop]});
  bar.addEventListener("pointermove",e=>{if(d){p.style.left=clamp(e.clientX-d[0],0,innerWidth-80)+"px";p.style.top=clamp(e.clientY-d[1],0,innerHeight-60)+"px"}});bar.addEventListener("pointerup",()=>d=null)}
-$("#bAspect").onclick=()=>{const v=S.w===1080;S.w=v?1920:1080;S.h=v?1080:1920;chromeSet("bAspect",v?"16:9":"9:16",v?"16:9":"9:16");sizeCanvas();req()};
+const ASPS=[["9:16",1080,1920],["16:9",1920,1080],["1:1",1080,1080],["4:5",1080,1350],["4:3",1440,1080]];
+function aspLabel(){const a=ASPS.find(x=>x[1]===S.w&&x[2]===S.h);return a?a[0]:S.w+"×"+S.h}
+$("#bAspect").onclick=()=>{let i=ASPS.findIndex(x=>x[1]===S.w&&x[2]===S.h);const a=ASPS[(i+1)%ASPS.length];S.w=a[1];S.h=a[2];chromeSet("bAspect",a[0],a[0]);sizeCanvas();req();toast("نسبة العرض "+a[0]+" ("+S.w+"×"+S.h+")")};
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.code==="Space"){e.preventDefault();S.playing?pause():play()}
  else if(e.key==="Delete"||e.key==="Backspace")delSel();else if(e.key==="ArrowLeft")seek(S.t-(e.shiftKey?1:1/30));else if(e.key==="ArrowRight")seek(S.t+(e.shiftKey?1:1/30));
@@ -855,7 +857,7 @@ function autosave(){if(!S.dirty)return;try{localStorage.setItem(AK,ser());S.dirt
 setInterval(autosave,30000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j)return;
  if(!confirm("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟\n(الصور والفيديوهات والأصوات المستوردة لازم تتستورد تاني بنفس الاسم عشان تظهر)"))return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")}catch(e){}}
+ S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(restoreAuto,600);
@@ -1709,7 +1711,7 @@ function connInit(){
 connInit();
 
 // ================= أيقونات بدون نص + tooltips (اسم + اختصار) =================
-const TIPS={bFl:["معاينة عائمة داخل المشهد",""],mvTog:["المكتبة ⇄ التايم لاين",""],bUndo:["تراجع","Ctrl+Z"],bRedo:["إعادة",""],bAspect:["نسبة الأبعاد 9:16 / 16:9",""],bQ:["جودة المعاينة",""],bFloat:["معاينة عائمة",""],bPF:["ملفات المشروع",""],bInsp:["خصائص العنصر",""],bFonts:["مجلدات الخطوط",""],bCred:["المصادر والتراخيص",""],bExp2:["بث مباشر",""],bExp:["تصدير فيديو",""],bStart:["أول المشروع",""],bBack:["رجوع ثانية","←"],bFwd:["تقدّم ثانية","→"],play:["تشغيل / إيقاف","مسافة"],bLoop:["تكرار التشغيل",""],bFull:["شاشة كاملة",""],bAddV:["مسار فيديو جديد",""],bAddA:["مسار صوت جديد",""],bSplit:["قص عند المؤشر","S"],bTL:["قص قبل المؤشر","Q"],bTR:["قص بعد المؤشر","W"],bRip:["حذف وسد الفراغ","R"],bDup:["تكرار العنصر","Ctrl+D"],bDel:["حذف المحدد","Delete"],bSnapT:["مغناطيس الالتصاق",""],bZo:["تصغير الزوم","-"],bZi:["تكبير الزوم","+"],bFit:["ملء العرض",""],bKeys:["اختصارات الكيبورد",""]};
+const TIPS={bFl:["معاينة عائمة داخل المشهد",""],mvTog:["المكتبة ⇄ التايم لاين",""],bUndo:["تراجع","Ctrl+Z"],bRedo:["إعادة",""],bAspect:["نسبة الأبعاد: 9:16 → 16:9 → 1:1 → 4:5 → 4:3",""],bQ:["جودة المعاينة",""],bFloat:["معاينة عائمة",""],bPF:["ملفات المشروع",""],bInsp:["خصائص العنصر",""],bFonts:["مجلدات الخطوط",""],bCred:["المصادر والتراخيص",""],bExp2:["بث مباشر",""],bExp:["تصدير فيديو",""],bStart:["أول المشروع",""],bBack:["رجوع ثانية","←"],bFwd:["تقدّم ثانية","→"],play:["تشغيل / إيقاف","مسافة"],bLoop:["تكرار التشغيل",""],bFull:["شاشة كاملة",""],bAddV:["مسار فيديو جديد",""],bAddA:["مسار صوت جديد",""],bSplit:["قص عند المؤشر","S"],bTL:["قص قبل المؤشر","Q"],bTR:["قص بعد المؤشر","W"],bRip:["حذف وسد الفراغ","R"],bDup:["تكرار العنصر","Ctrl+D"],bDel:["حذف المحدد","Delete"],bSnapT:["مغناطيس الالتصاق",""],bZo:["تصغير الزوم","-"],bZi:["تكبير الزوم","+"],bFit:["ملء العرض",""],bKeys:["اختصارات الكيبورد",""]};
 const TIPS_TAB={quran:"القرآن الكريم",bg:"خلفيات",text:"نصوص",shape:"عناصر 3D",trans:"انتقالات",filt:"فلاتر",fx:"مؤثرات",sfx:"أصوات",flags:"أعلام",icons:"أيقونات",tts:"تعليق صوتي",cap:"ترجمة",media:"ميديا"};
 function escT(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function ensureTip(){let t=document.getElementById("tip");if(!t){t=document.createElement("div");t.id="tip";document.body.appendChild(t)}return t}
@@ -1745,7 +1747,7 @@ document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"){const b=
 ["pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(tipTimer)));
 document.addEventListener("click",e=>{if(suppressClick){suppressClick=false;e.stopPropagation();e.preventDefault()}},true);
 {const _bt2=buildTabs,_bl2=buildTL;buildTabs=function(){_bt2();hideLabels()};buildTL=function(){_bl2();hideLabels()}}
-setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"));chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"));chromeSet("bAspect",S.w===1080?"9:16":"16:9",S.w===1080?"9:16":"16:9");qLabel()}catch(e){}},0);
+setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"));chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"));chromeSet("bAspect",aspLabel(),aspLabel());qLabel()}catch(e){}},0);
 
 // ================= تايم لاين: زووم حر + ارتفاع المسارات + موجات الصوت =================
 function tlH(tr){return Math.max(24,Math.min(140,(tr&&tr.h)||36))}
