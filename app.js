@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 const VERSION="0.23.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
- tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
+ tracks:[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
 const cv=$("#cv"),cx=cv.getContext("2d");
 let hist=[],redo=[];
@@ -66,6 +66,17 @@ function drawClipMB(ctx,c,t,w,h){const mb=c.p.mb||0;if(mb<=0||c.type==="bg")retu
  const k=Math.min(26,Math.max(3,Math.round(3+mb*4+d/14))),oM=MB,oF=MBF;MB=oM*Math.min(1,1.45/k);MBF=oF+Math.min(12,mb*1.9);
  for(let i=0;i<k;i++)drawClip(ctx,c,t,w,h,-sh+2*sh*i/(k-1));
  MB=oM;MBF=oF}
+const LAYC=document.createElement("canvas");
+const BLMODES={normal:"source-over",add:"lighter",screen:"screen",multiply:"multiply",overlay:"overlay",
+ "soft-light":"soft-light","hard-light":"hard-light",difference:"difference",exclusion:"exclusion",
+ darken:"darken",lighten:"lighten","color-dodge":"color-dodge","color-burn":"color-burn",hue:"hue",saturation:"saturation",color:"color",luminosity:"luminosity"};
+const BLNAMES={normal:"عادي",add:"جمع (إضاءة)",screen:"شاشة",multiply:"ضرب",overlay:"تراكب","soft-light":"ضوء ناعم","hard-light":"ضوء قوي",difference:"فرق",exclusion:"استبعاد",darken:"تغميق",lighten:"تفتيح","color-dodge":"تفتيح لوني","color-burn":"حرق لوني",hue:"تدرج",saturation:"تشبع",color:"لون",luminosity:"سطوع"};
+function lIcon(k,sz){const P={eye:'<path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
+ eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 6.1A9.9 9.9 0 0 1 12 6c7 0 10.5 6 10.5 6a17 17 0 0 1-3.2 3.9M6.4 8.1A17.6 17.6 0 0 0 1.5 12S5 18 12 18a9.7 9.7 0 0 0 3.6-.7"/>',
+ lock:'<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>',
+ unlock:'<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.6-1.6"/>',
+ more:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'}[k]||'';
+ return `<svg width="${sz||14}" height="${sz||14}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P}</svg>`}
 let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  if(!opt){const g=glActive(t);if(g&&glInit()&&glProg(g.i)){const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));GCV.forEach(c=>{if(c.width!==W||c.height!==H){c.width=W;c.height=H}});
    draw(GCV[0].getContext("2d"),t,w,h,scale,{skip:g.inn?g.c:null});draw(GCV[1].getContext("2d"),t,w,h,scale,{skip:g.inn?null:g.c});
@@ -77,7 +88,19 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  ctx.save();ctx.translate(sx,sy);if(sx||sy){ctx.translate(w/2,h/2);ctx.scale(1.03,1.03);ctx.translate(-w/2,-h/2)}
  if(window.CAM&&S.camK&&S.camK.length){const cm=CAM.at(t);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
  for(let ti=S.tracks.length-1;ti>=0;ti--){const tr=S.tracks[ti];
-  for(const c of act){if(c.track!==tr.id||c.type==="audio"||c.type==="fx")continue;drawClipMB(ctx,c,t,w,h)}}
+  if(tr.hid)continue;
+  const cl=act.filter(c=>c.track===tr.id&&c.type!=="audio"&&c.type!=="fx");
+  if(!cl.length)continue;
+  const op=tr.op===undefined?1:tr.op,bl=tr.blend&&tr.blend!=="normal"?tr.blend:null;
+  if(op>=.999&&!bl){for(const c of cl)drawClipMB(ctx,c,t,w,h);continue}
+  const cw=ctx.canvas.width,chh=ctx.canvas.height;
+  if(LAYC.width!==cw||LAYC.height!==chh){LAYC.width=cw;LAYC.height=chh}
+  const lc=LAYC.getContext("2d");lc.setTransform(1,0,0,1,0,0);lc.clearRect(0,0,cw,chh);
+  try{lc.setTransform(ctx.getTransform())}catch(e){lc.setTransform(CS,0,0,CS,0,0)}
+  for(const c of cl)drawClipMB(lc,c,t,w,h);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha=Math.max(0,Math.min(1,op));ctx.globalCompositeOperation=BLMODES[bl]||"source-over";
+  ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
  for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
@@ -255,7 +278,18 @@ function clipSrcKey(c){
 const sc=$("#scroll"),lanes=$("#lanes"),inner=$("#inner");
 function buildTL(){
  const W=Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
- $("#names").innerHTML=S.tracks.map(t=>`<div style="height:${tlH(t)}px">${t.n}<b class="xt" data-id="${t.id}" title="حذف المسار">×</b><b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b></div>`).join("");$("#names").querySelectorAll(".xt").forEach(x=>x.onclick=()=>delTrack(+x.dataset.id));
+ $("#names").innerHTML=S.tracks.map(t=>`<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}" data-id="${t.id}" style="height:${tlH(t)}px">
+  <button class="lb leye" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",14)}</button>
+  <button class="lb llk" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",14)}</button>
+  <span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span>
+  <b class="lmore" data-id="${t.id}" title="إعدادات الطبقة">${lIcon("more",14)}</b>
+  <b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b>
+ </div>`).join("");
+$("#names").querySelectorAll(".leye").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.hid=!tr.hid;buildTL();req();toast(tr.hid?"الطبقة اتخفت: "+tr.n:"الطبقة ظهرت: "+tr.n)});
+$("#names").querySelectorAll(".llk").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.lock=!tr.lock;buildTL();req();toast(tr.lock?"الطبقة اتقفلت: "+tr.n:"الطبقة اتفتحت: "+tr.n)});
+$("#names").querySelectorAll(".lmore").forEach(b=>b.onclick=e=>{e.stopPropagation();layerPop(+b.dataset.id,b)});
+$("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==sp.dataset.id);if(!tr)return;
+ const v=prompt("اسم الطبقة:",tr.n);if(v===null)return;snap();tr.n=v.trim()||tr.n;buildTL();toast("الاسم اتغيّر: "+tr.n)});
  lanes.innerHTML="";
  S.tracks.forEach(tr=>{const ln=document.createElement("div");ln.className="lane";ln.dataset.k=tr.k;ln.dataset.id=tr.id;ln.style.height=tlH(tr)+"px";lanes.appendChild(ln);
   const _seenSrc={};
@@ -277,6 +311,37 @@ $("#names").addEventListener("pointerdown",e=>{const h=e.target.closest(".rz");i
   lanes.querySelectorAll(`.lane[data-id="${id}"] .clip`).forEach(d=>{d.style.height=(tr.h-6)+"px";paintClip(d,S.clips.find(c=>c.id==+d.dataset.id))})};
  const up=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up)});
+let LAYPOP=null;
+function layerPop(id,anchorEl){
+ const tr=S.tracks.find(t=>t.id===id);if(!tr)return;
+ if(LAYPOP){LAYPOP.remove();LAYPOP=null}
+ const rect=anchorEl&&anchorEl.getBoundingClientRect?anchorEl.getBoundingClientRect():{right:400,top:300};
+ const d=document.createElement("div");d.id="layPop";
+ const opPct=Math.round((tr.op===undefined?1:tr.op)*100);
+ d.innerHTML=`<div class="ds-card" style="padding:10px;margin:0;box-shadow:0 14px 40px #000c">
+  <div class="ds-hd" style="margin-bottom:6px"><b>الطبقة: ${tr.n}</b></div>
+  <label class="ds-lab">الاسم</label><input class="ds-in" id="lpName" value="${tr.n}">
+  <label class="ds-lab">مزج الطبقة</label><select class="ds-in" id="lpBlend">${Object.keys(BLNAMES).map(k=>`<option value="${k}" ${((tr.blend||"normal")===k)?"selected":""}>${BLNAMES[k]}</option>`).join("")}</select>
+  <label class="ds-lab">شفافية الطبقة <b class="ds-slv" id="lpOv">${opPct}%</b></label>
+  <input type="range" id="lpOp" min="0" max="100" step="1" value="${opPct}">
+  <div class="ds-acts"><button class="ds-btn" id="lpUp">طلّعها فوق</button><button class="ds-btn" id="lpDown">نزّلها تحت</button><button class="ds-btn" id="lpDel">حذف الطبقة</button><button class="ds-btn" id="lpClose">قفل اللوحة</button></div>
+ </div>`;
+ document.body.appendChild(d);
+ const ph=d.offsetHeight||360;let ptop=Math.max(8,rect.top-60);if(ptop+ph>window.innerHeight-8)ptop=Math.max(8,window.innerHeight-ph-10);
+ d.style.cssText=`position:fixed;z-index:60;width:230px;left:${Math.min(window.innerWidth-244,Math.max(8,rect.right+8))}px;top:${ptop}px`;
+ LAYPOP=d;
+ const close=()=>{if(LAYPOP){LAYPOP.remove();LAYPOP=null}};
+ $("#lpName").onchange=e=>{snap();tr.n=e.target.value.trim()||tr.n;buildTL();close();toast("الاسم اتغيّر: "+tr.n)};
+ $("#lpBlend").onchange=e=>{snap();tr.blend=e.target.value;req();toast("مزج الطبقة: "+BLNAMES[tr.blend])};
+ $("#lpOp").oninput=e=>{tr.op=+e.target.value/100;const b=$("#lpOv");if(b)b.textContent=e.target.value+"%";req()};
+ $("#lpOp").onchange=()=>{S.dirty=true};
+ $("#lpClose").onclick=close;
+ const move=dir=>{const i=S.tracks.indexOf(tr),j=i+dir;if(j<0||j>=S.tracks.length)return toast("مفيش مكان تاني");
+  snap();S.tracks.splice(i,1);S.tracks.splice(j,0,tr);buildTL();req();
+  layerPop(id,{getBoundingClientRect:()=>rect})};
+ $("#lpUp").onclick=()=>move(-1);$("#lpDown").onclick=()=>move(1);
+ $("#lpDel").onclick=()=>{close();delTrack(id)};
+}
 function waveDraw(g,w,H,pk){if(!pk||!pk.length)return;const hh=Math.max(6,H-4),y0=2;
  g.save();
  g.fillStyle="rgba(0,0,0,.28)";g.fillRect(0,0,w,H);
@@ -302,7 +367,10 @@ function followPH(){const x=S.t*S.zoom,l=sc.scrollLeft,w=sc.clientWidth;if(x>l+w
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek((e.clientX-r.left)/S.zoom)}
 $("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
 // clip drag / resize with snapping
-lanes.addEventListener("pointerdown",e=>{const el=e.target.closest(".clip");if(!el){if(e.target.classList.contains("lane")){S.sel=null;S.msel=[];buildTL();insp();scrubFrom(e)}return}
+lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
+ if(el0){const c0=S.clips.find(c=>c.id==+el0.dataset.id);const tr0=c0&&S.tracks.find(t=>t.id===c0.track);
+  if(tr0&&tr0.lock){toast("الطبقة «"+tr0.n+"» مقفولة — افتح القفل الأول");return}}
+ const el=e.target.closest(".clip");if(!el){if(e.target.classList.contains("lane")){S.sel=null;S.msel=[];buildTL();insp();scrubFrom(e)}return}
  const c=S.clips.find(x=>x.id==+el.dataset.id);
  if(e.ctrlKey||e.metaKey||e.shiftKey){const cur=S.msel||[];const has=cur.includes(c.id);setSel(has?cur.filter(i=>i!==c.id):[...cur,c.id],has?(cur.find(i=>i!==c.id)??null):c.id);return}
  S.msel=[c.id];S.sel=c.id;document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");insp();
