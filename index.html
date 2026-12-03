@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.13.0";
+const VERSION="0.13.1";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -3175,6 +3175,34 @@ function logoStart(){
   const l=document.querySelector('link[rel="icon"]')||document.head.appendChild(Object.assign(document.createElement("link"),{rel:"icon"}));l.href=ic.toDataURL("image/png")}catch(e){}
 }
 logoStart();
+
+// ================= CONNECTION INDICATOR (green/red, live) =================
+function connInit(){
+ const host=document.getElementById("brand")||document.querySelector("header")||document.body;
+ const el=document.createElement("span");el.id="conn";
+ el.style.cssText="display:inline-flex;align-items:center;gap:6px;font:600 12px Cairo,Tajawal,sans-serif;padding:4px 10px;border-radius:999px;margin-inline-start:10px;border:1px solid transparent;transition:all .25s;vertical-align:middle";
+ el.innerHTML='<i id="connDot" style="width:9px;height:9px;border-radius:50%;display:inline-block;background:#f43;box-shadow:0 0 8px #f43"></i><b id="connTxt" style="font-weight:700">جارٍ الفحص</b>';
+ host.appendChild(el);
+ const dot=el.querySelector("#connDot"),txt=el.querySelector("#connTxt");
+ function paint(ok,checked){
+  if(!checked){el.style.background="rgba(255,255,255,.06)";el.style.borderColor="rgba(255,255,255,.12)";el.style.color="#c9c9d6";dot.style.background="#8a8aa0";dot.style.boxShadow="none";txt.textContent="جارٍ الفحص";return}
+  if(ok){el.style.background="rgba(34,197,94,.14)";el.style.borderColor="rgba(34,197,94,.45)";el.style.color="#7ef2a8";dot.style.background="#22c55e";dot.style.boxShadow="0 0 10px #22c55e,0 0 3px #22c55e";txt.textContent="متصل"}
+  else{el.style.background="rgba(244,63,94,.14)";el.style.borderColor="rgba(244,63,94,.45)";el.style.color="#ff9aa9";dot.style.background="#f43";dot.style.boxShadow="0 0 10px #f43";txt.textContent="غير متصل"}}
+ async function probe(){
+  if(!navigator.onLine){paint(false,true);return}
+  const urls=[location.protocol==="file:"?"https://montage-eftekasat.onrender.com/version.json":("version.json"),"https://montage-eftekasat.onrender.com/version.json"];
+  for(const u of urls){try{
+   const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
+   const r=await fetch(u+"?ping="+Date.now(),{method:"GET",cache:"no-store",signal:c.signal,mode:u.startsWith("http")&&location.protocol==="file:"?"no-cors":"cors"});
+   clearTimeout(t);if(r.ok||r.type==="opaque"){paint(true,true);return}
+  }catch(e){}}
+  paint(false,true)}
+ paint(false,false);probe();
+ addEventListener("online",()=>{paint(false,false);probe()});
+ addEventListener("offline",()=>paint(false,true));
+ setInterval(probe,30000);
+}
+connInit();
 
 </script>
 </body></html>
