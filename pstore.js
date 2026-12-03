@@ -4,10 +4,10 @@
 (function(){
  const DBN="gobymon-store",uid=()=>(crypto.randomUUID?crypto.randomUUID():"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
  const DEFTR=JSON.stringify(S.tracks),DEFTID=S.tid;
- // ---- ملفات شخصية ----
- function profiles(){try{const p=JSON.parse(localStorage.gm_profiles||"[]");if(p.length)return p}catch(e){}
-  const p=[{id:uid(),name:"أنا"}];localStorage.gm_profiles=JSON.stringify(p);localStorage.gm_profile=p[0].id;return p}
- function profId(){if(window.ACC)return ACC.id();const p=profiles();let c=localStorage.gm_profile;if(!p.find(x=>x.id===c)){c=p[0].id;localStorage.gm_profile=c}return c}
+ // ---- مساحة عمل واحدة مفتوحة للكل (مفيش حسابات) ----
+ const WS="default";
+ function profiles(){return[{id:WS,name:"الجهاز ده"}]}
+ function profId(){return WS}
  // ---- قاعدة البيانات ----
  let dbp=null;
  const db=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("projects",{keyPath:"id"}).createIndex("prof","prof");d.createObjectStore("blobs",{keyPath:"key"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
@@ -88,11 +88,30 @@
   const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:h.json,media,w:h.w,h:h.h,dur:h.dur,clips:h.clips,th:h.th||""};
   await put("projects",rec);return rec}
  function dl(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+
+ // ---- ترحيل بيانات الحسابات/الملفات القديمة لمساحة العمل الواحدة (من غير ما حاجة تضيع) ----
+ let mp=null;const migrate=()=>mp||(mp=migrate0());
+ async function migrate0(){if(localStorage.gm_migrated_v1)return;
+  try{const all0=await all("projects");let n=0,autos=0;
+   for(const r of all0){
+    if(r.prof===WS&&r.id!=="auto:"+WS)continue;
+    if(r.id.startsWith("auto:")&&r.id!=="auto:"+WS){ // حفظ تلقائي لحساب قديم: بيتحوّل لمشروع عادي عشان ميتكتبش فوقه
+     if(r.clips>0){await put("projects",Object.assign({},r,{id:"p:"+uid(),prof:WS,name:"حفظ تلقائي قديم"+(r.name&&r.name!=="حفظ تلقائي"?" - "+r.name:""),auto:false}));autos++}
+     await del("projects",r.id);continue}
+    if(r.prof!==WS){await put("projects",Object.assign({},r,{prof:WS}));n++}}
+   for(const b of await all("blobs")){if(b.prof!==WS)await put("blobs",Object.assign({},b,{prof:WS}))}
+   // الإعدادات (زي مفتاح Gemini المحلي) اللي كانت متخزنة لكل حساب: بتتدمج من غير ما تكتب فوق حاجة موجودة
+   const del2=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("gm_settings:")){try{const o=JSON.parse(localStorage.getItem(k)||"{}");for(const kk in o)if(localStorage.getItem(kk)==null&&o[kk]!=null)localStorage.setItem(kk,o[kk])}catch(e){}del2.push(k)}}
+   del2.forEach(k=>localStorage.removeItem(k));
+   ["gm_accounts","gm_remember","gm_fail","gm_lock","gm_profiles","gm_profile"].forEach(k=>localStorage.removeItem(k));try{sessionStorage.removeItem("gm_sess")}catch(e){}
+   localStorage.gm_migrated_v1=JSON.stringify({ts:Date.now(),projects:n,autos});
+   if(n||autos)setTimeout(()=>{try{toast("اتنقل "+(n+autos)+" مشروع من الحسابات القديمة لمساحة العمل المفتوحة")}catch(e){}},1500)
+  }catch(e){console.error("migrate",e)}}
  // ---- حفظ تلقائي ----
  const AUTO=()=>"auto:"+profId();
  let autoBusy=false;
  async function autoSave(){if(autoBusy||!S.clips.length||!profId())return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
- async function restoreAutoIDB(){if(!profId())return false;const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
+ async function restoreAutoIDB(){try{await migrate()}catch(e){}const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
   askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
   return true}
  // ---- ربط مع الاستيراد ----
@@ -103,13 +122,13 @@
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  let panel=null;
  async function paint(){if(!panel)return;
-  const pid=profId()||"",L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
+  L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
   let est="";try{const e=await navigator.storage.estimate();est=" • مساحة مستخدمة "+(e.usage/1048576).toFixed(0)+" MB من "+(e.quota/1048576).toFixed(0)+" MB"}catch(e){}
   const row=(p,bak)=>`<div class="ds-row" style="display:flex;gap:6px;align-items:center;margin:6px 0">${p.th?`<img src="${p.th}" style="width:44px;border-radius:6px;background:#000">`:""}<div style="flex:1;min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(bak?(p.label||p.name):p.name)}</div><div style="font-size:11px;color:var(--mu)">${new Date(p.ts).toLocaleString("ar-EG")} • ${p.clips||0} عنصر • ${(p.media||[]).length} ملف</div></div>
    <button class="ds-btn" data-o="${p.id}">${bak?"استرجاع":"فتح"}</button>${bak?"":`<button class="ds-btn" data-c="${p.id}">نسخ</button>`}<button class="ds-btn" data-d="${p.id}">حذف</button></div>`;
   const miss=(PS.missing||[]).filter(n=>!S.media.some(m=>m.name===n));
   panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
-  ${window.ACC&&ACC.cur()?`<div class="ds-card" style="margin:4px 0"><b>الحساب: ${esc(ACC.cur().name)}</b><p class="ds-note" style="margin:4px 0">حساب محلي على الجهاز ده بس (من غير سيرفر، مش بينتقل لجهاز تاني). المعرّف: ${esc(pid)}${est}</p><div class="ds-acts"><button class="ds-btn" id="psPw">تغيير كلمة السر</button><button class="ds-btn" id="psOut">تسجيل خروج</button></div></div>`:`<p class="ds-note">مفيش حساب مسجّل.</p>`}
+  <p class="ds-note" style="margin:4px 0">كل المشاريع محفوظة على الجهاز ده بس (من غير حساب ولا سيرفر).${est}</p>
   <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
   <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button></div>
   ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
@@ -123,8 +142,6 @@
   q("#psSave").onclick=act(async()=>{await save(nm());toast("اتحفظ «"+cur.name+"» بالميديا")});
   q("#psSaveAs").onclick=act(async()=>{await saveAs(nm());toast("اتحفظ باسم «"+cur.name+"»")});
   q("#psNew").onclick=act(async()=>{await newProject()});
-  const pw=q("#psPw");if(pw)pw.onclick=act(async()=>{const o=prompt("كلمة السر الحالية");if(o===null)return;const n=prompt("كلمة السر الجديدة (6 حروف على الأقل)");if(n===null)return;await ACC.changePassword(o,n);toast("اتغيّرت كلمة السر")});
-  const so=q("#psOut");if(so)so.onclick=()=>ACC.signOut();
   q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");const r=await save(n);const b=await exportRec(r);dl(b,n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon");toast("اتصدّر "+(b.size/1048576).toFixed(1)+" MB")});
   q("#psImp").onclick=()=>q("#psImpF").click();
   q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"» (اتضاف للمشاريع، افتحه من القائمة)")});
@@ -138,9 +155,9 @@
  const top=document.getElementById("top"),bpf=document.getElementById("bPF");
  if(top&&bpf){const b=document.createElement("button");b.id="bProj";b.textContent="المشاريع";b.title="المشاريع (Ctrl+S للحفظ)";bpf.parentNode.insertBefore(b,bpf);b.onclick=openPanel}
  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key==="s"||e.key==="S")){e.preventDefault();if(cur.name)save().then(()=>toast("اتحفظ «"+cur.name+"»")).catch(x=>toast(x.message));else openPanel()}},true);
- setInterval(()=>{if(S.dirty)autoSave()},30000);
+ migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
+ window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();
