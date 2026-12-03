@@ -82,13 +82,16 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
    draw(GCV[0].getContext("2d"),t,w,h,scale,{skip:g.inn?g.c:null});draw(GCV[1].getContext("2d"),t,w,h,scale,{skip:g.inn?null:g.c});
    const r=glRun(g.i,GCV[0],GCV[1],g.p,W,H);if(r){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(r,0,0,ctx.canvas.width,ctx.canvas.height);ctx.setTransform(scale,0,0,scale,0,0);return}}}
  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
- const act=S.clips.filter(c=>t>=c.start&&t<c.start+c.dur&&!(opt&&opt.skip===c));
+ const act=S.clips.filter(c=>t>=c.start&&t<c.start+c.dur&&!(opt&&opt.skip===c)&&!(opt&&opt.onlyTrack&&c.track!==opt.onlyTrack));
  // camera shake
  let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
  ctx.save();ctx.translate(sx,sy);if(sx||sy){ctx.translate(w/2,h/2);ctx.scale(1.03,1.03);ctx.translate(-w/2,-h/2)}
  if(window.CAM&&S.camK&&S.camK.length){const cm=CAM.at(t);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
+ const anySolo=S.tracks.some(t=>t.solo);
  for(let ti=S.tracks.length-1;ti>=0;ti--){const tr=S.tracks[ti];
+  if(opt&&opt.onlyTrack&&tr.id!==opt.onlyTrack)continue;
   if(tr.hid)continue;
+  if(anySolo&&!tr.solo)continue;
   const cl=act.filter(c=>c.track===tr.id&&c.type!=="audio"&&c.type!=="fx");
   if(!cl.length)continue;
   const op=tr.op===undefined?1:tr.op,bl=tr.blend&&tr.blend!=="normal"?tr.blend:null;
@@ -230,7 +233,9 @@ function FPS(){return +(localStorage.montage_fps||30)}
 function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(performance.now()-t0)/1000;
  if(S.t>=S.dur){if(S.loop){S.t=0;tStart=0;t0=performance.now();startAudio()}else{S.t=S.dur;pause();return}}
  if(performance.now()-(S._lr||0)<1000/FPS()-3){loop();return}S._lr=performance.now();renderNow();followPH();fpsN++;if(performance.now()-fpsT>1000){$("#fps").textContent=fpsN+" fps";fpsN=0;fpsT=performance.now()}loop()})}
-function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req()}
+let _lthT=0;
+function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req();
+ clearTimeout(_lthT);_lthT=setTimeout(()=>{try{layerThumbs()}catch(e){}},220)}
 $("#play").onclick=()=>S.playing?pause():play();
 $("#bStart").onclick=()=>seek(0);$("#bBack").onclick=()=>seek(S.t-1);$("#bFwd").onclick=()=>seek(S.t+1);
 $("#bLoop").onclick=()=>{S.loop=!S.loop;chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"))};
@@ -276,17 +281,22 @@ function clipSrcKey(c){
 }
 
 const sc=$("#scroll"),lanes=$("#lanes"),inner=$("#inner");
+function layerThumbs(){const t=S.t;document.querySelectorAll('#names canvas.lth').forEach(cv=>{const id=+cv.dataset.id;const x=cv.getContext("2d");if(!x)return;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.fillStyle="#000";x.fillRect(0,0,cv.width,cv.height);try{draw(x,t,cv.width,cv.height,1,{onlyTrack:id})}catch(e){}})}
 function buildTL(){
  const W=Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
- $("#names").innerHTML=S.tracks.map(t=>`<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}" data-id="${t.id}" style="height:${tlH(t)}px">
+ $("#names").innerHTML=S.tracks.map(t=>`<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}${t.solo?" solo":""}${S.tracks.some(x=>x.solo)&&!t.solo?" muted":""}" data-id="${t.id}" style="height:${tlH(t)}px">
   <button class="lb leye" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",14)}</button>
   <button class="lb llk" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",14)}</button>
+  <canvas class="lth" data-id="${t.id}" width="46" height="26" title="معاينة الطبقة عند المؤشر"></canvas>
   <span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span>
   <span class="lcnt" data-id="${t.id}" title="عدد العناصر في الطبقة">${S.clips.filter(c=>c.track===t.id).length}</span>
   <b class="lmore" data-id="${t.id}" title="إعدادات الطبقة">${lIcon("more",14)}</b>
   <b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b>
  </div>`).join("");
-$("#names").querySelectorAll(".leye").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.hid=!tr.hid;buildTL();req();toast(tr.hid?"الطبقة اتخفت: "+tr.n:"الطبقة ظهرت: "+tr.n)});
+layerThumbs();
+$("#names").querySelectorAll(".leye").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();
+ if(e.altKey){tr.solo=!tr.solo;if(tr.solo)tr.hid=false;buildTL();req();toast(tr.solo?"عزل الطبقة: "+tr.n+" (الباقي اتخبى مؤقتًا)":"إلغاء العزل: "+tr.n);return}
+ tr.hid=!tr.hid;buildTL();req();toast(tr.hid?"الطبقة اتخفت: "+tr.n:"الطبقة ظهرت: "+tr.n)});
 $("#names").querySelectorAll(".llk").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.lock=!tr.lock;buildTL();req();toast(tr.lock?"الطبقة اتقفلت: "+tr.n:"الطبقة اتفتحت: "+tr.n)});
 $("#names").querySelectorAll(".lmore").forEach(b=>b.onclick=e=>{e.stopPropagation();layerPop(+b.dataset.id,b)});
 $("#names").querySelectorAll(".lrow").forEach(row=>{
@@ -344,6 +354,7 @@ function layerPop(id,anchorEl){
   <label class="ds-lab">مزج الطبقة</label><select class="ds-in" id="lpBlend">${Object.keys(BLNAMES).map(k=>`<option value="${k}" ${((tr.blend||"normal")===k)?"selected":""}>${BLNAMES[k]}</option>`).join("")}</select>
   <label class="ds-lab">شفافية الطبقة <b class="ds-slv" id="lpOv">${opPct}%</b></label>
   <input type="range" id="lpOp" min="0" max="100" step="1" value="${opPct}">
+  <div class="ds-acts"><button class="ds-btn" id="lpSolo">${tr.solo?"إلغاء العزل":"اعزل الطبقة"}</button></div>
   <div class="ds-acts"><button class="ds-btn" id="lpUp">طلّعها فوق</button><button class="ds-btn" id="lpDown">نزّلها تحت</button><button class="ds-btn" id="lpDel">حذف الطبقة</button><button class="ds-btn" id="lpClose">قفل اللوحة</button></div>
  </div>`;
  document.body.appendChild(d);
@@ -359,6 +370,7 @@ function layerPop(id,anchorEl){
  const move=dir=>{const i=S.tracks.indexOf(tr),j=i+dir;if(j<0||j>=S.tracks.length)return toast("مفيش مكان تاني");
   snap();S.tracks.splice(i,1);S.tracks.splice(j,0,tr);buildTL();req();
   layerPop(id,{getBoundingClientRect:()=>rect})};
+ $("#lpSolo").onclick=()=>{snap();tr.solo=!tr.solo;if(tr.solo)tr.hid=false;buildTL();req();close();toast(tr.solo?"عزل الطبقة: "+tr.n:"إلغاء العزل: "+tr.n)};
  $("#lpUp").onclick=()=>move(-1);$("#lpDown").onclick=()=>move(1);
  $("#lpDel").onclick=()=>{close();delTrack(id)};
 }
@@ -412,7 +424,10 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),20,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
-function delSel(){const L=mselList();if(!L.length)return;snap();S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];buildTL();insp();req()}
+function delSel(){let L=mselList();if(!L.length)return;
+ const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
+ if(lk.length){L=L.filter(c=>!lk.includes(c));toast(lk.length+(lk.length===1?" عنصر في طبقة مقفولة — افتح القفل الأول":" عناصر في طبقات مقفولة — افتح القفل الأول"))}
+ if(!L.length)return;snap();S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];buildTL();insp();req()}
 function split(){const c=sel();if(!c||S.t<=c.start+.05||S.t>=c.start+c.dur-.05)return toast("حط المؤشر داخل العنصر");snap();const n={...c,p:{...c.p},id:S.uid++};
  n.start=S.t;n.dur=c.start+c.dur-S.t;if(c.type==="media")n.p.in=(c.p.in||0)+(S.t-c.start);c.dur=S.t-c.start;n.trIn="none";c.trOut="none";S.clips.push(n);S.sel=n.id;buildTL();insp();req()}
 function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req()}
@@ -1062,7 +1077,24 @@ function moveLayer(c,how){snap();const nz=S.tracks;let i=nz.findIndex(t=>t.id===
  else{let j=i+1;if(j>=nz.length||nz[j].k==="audio")return toast("هو أصلا في الخلف");const t=nz[j];if(free(t))c.track=t.id;else c.track=mk(j).id}
  S.tracks=S.tracks.filter(t=>t.k==="audio"||S.clips.some(o=>o.track===t.id)||t.id===c.track||S.tracks.length<3);
  buildTL();insp();req();toast("اتغير ترتيب الطبقة")}
-function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;flex-direction:column;gap:6px;width:190px">${[["front","⤒ إلى الأمام"],["fwd","↑ خطوة للأمام"],["bwd","↓ خطوة للخلف"],["back","⤓ إلى الخلف"]].map(([k,l])=>`<button data-l="${k}">${l}</button>`).join("")}</div>`;cm.style.display="flex";cm.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{hideCM();moveLayer(c,b.dataset.l)})}
+function selToAdjLayer(dir){const L=mselList();if(!L.length)return toast("اختار عنصر الأول");
+ const ids=[...new Set(L.map(c=>c.track))];
+ if(ids.length>1)return toast("العناصر من أكتر من طبقة — استخدم «طبقة جديدة للعناصر»");
+ const i=S.tracks.findIndex(t=>t.id===ids[0]),j=i+dir;
+ if(i<0)return;
+ if(j<0||j>=S.tracks.length)return toast(dir<0?"دي أعلى طبقة":"دي أقل طبقة");
+ const tgt=S.tracks[j];
+ if(tgt.lock)return toast("الطبقة «"+tgt.n+"» مقفولة — افتح القفل الأول");
+ snap();L.forEach(c=>c.track=tgt.id);buildTL();req();toast(L.length+(L.length===1?" عنصر اتنقل":" عناصر اتنقلوا")+" لطبقة «"+tgt.n+"»")}
+function selToNewLayer(){const L=mselList();if(!L.length)return toast("اختار عنصر الأول");
+ const i=Math.max(0,S.tracks.findIndex(t=>t.id===L[0].track));
+ const base=S.tracks[i]||{k:"media"};
+ snap();const tr={id:S.tid++,k:base.k,n:"طبقة "+(S.tracks.length+1)};
+ S.tracks.splice(i,0,tr);L.forEach(c=>c.track=tr.id);buildTL();req();toast(L.length+(L.length===1?" عنصر في طبقة جديدة: ":" عناصر في طبقة جديدة: ")+tr.n)}
+function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;flex-direction:column;gap:6px;width:190px">${[["front","⤒ إلى الأمام"],["fwd","↑ خطوة للأمام"],["bwd","↓ خطوة للخلف"],["back","⤓ إلى الخلف"]].map(([k,l])=>`<button data-l="${k}">${l}</button>`).join("")}
+ <div style="height:1px;background:var(--ln);margin:2px 0"></div>
+ <button data-mv="-1">⬆ انقل للطبقة اللي فوق</button><button data-mv="1">⬇ انقل للطبقة اللي تحت</button><button data-mv="new">✚ طبقة جديدة للعناصر</button></div>`;cm.style.display="flex";cm.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{hideCM();moveLayer(c,b.dataset.l)});
+ cm.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{hideCM();const v=b.dataset.mv;v==="new"?selToNewLayer():selToAdjLayer(+v)})}
 {const _s=showCM;showCM=function(x,y,c){_s(x,y,c);if(["text","shape","media","bg"].includes(c.type)){const b=document.createElement("button");b.innerHTML="<span>ترتيب الطبقات</span>";b.onclick=()=>layerMenu(x,y,c);cm.insertBefore(b,cm.firstChild)}}}
 {const _i=insp;insp=function(){_i();const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return;const el=$("#insp");
  el.insertAdjacentHTML("beforeend",`<div class="tcard" style="margin-top:10px"><h3>الطبقات والتحريك</h3><div class="tb"><button data-l="front" title="إلى الأمام">⤒</button><button data-l="fwd" title="خطوة للأمام">↑</button><button data-l="bwd" title="خطوة للخلف">↓</button><button data-l="back" title="إلى الخلف">⤓</button></div><p style="color:var(--mu);font-size:11px;margin:6px 0 0;line-height:1.6">اسحب العنصر على المعاينة للتحريك، النقطة الوردية للتكبير، الصفراء للتدوير.</p></div>`);
