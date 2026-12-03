@@ -3,11 +3,16 @@ d=os.path.dirname(os.path.abspath(__file__));o=os.path.join(d,"dist");os.makedir
 def rd(p): return open(p,encoding="utf-8").read()
 def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
 h=rd(d+"/index.html")
-for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js"):
+for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js","mp.js"):
     js=rd(f"{d}/{f}").replace("</script>","<\\/script>")
     h=h.replace(f'<script src="{f}"></script>',"<script>\n"+js+"\n</script>")
 wr(o+"/index.html",h)
 sw=rd(d+"/sw.js").replace('"app.js","effects.js",','')
 wr(o+"/sw.js",sw)
+os.makedirs(o+"/vendor/mp/wasm",exist_ok=True)
+import shutil
+shutil.copyfile(d+"/vendor/mp/vision_bundle.mjs",o+"/vendor/mp/vision_bundle.mjs")
+shutil.copyfile(d+"/vendor/mp/selfie_segmenter.tflite",o+"/vendor/mp/selfie_segmenter.tflite")
+for _f in os.listdir(d+"/vendor/mp/wasm"): shutil.copyfile(d+"/vendor/mp/wasm/"+_f,o+"/vendor/mp/wasm/"+_f)
 for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 print(os.listdir(o))
