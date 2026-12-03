@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.11.0";
+const VERSION="0.11.1";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2313,10 +2313,14 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
  if(cur.length)rows.push(cur);
  const lh=size*1.3,y0=py-(rows.length-1)*lh/2,rowW=rows.map(r=>r.reduce((s,x)=>s+x.w,0)+sp*(r.length-1)),bw=Math.max(...rowW);
  let k=-1;for(let i=0;i<ws.length;i++)if(lt>=ws[i].t-.001)k=i;
- if(P.pill){rows.forEach((r,ri)=>{if(mode==="word"&&(k<0||r.indexOf(ws[k])<0))return;const vis=mode==="word"?[ws[k]]:r.filter(x=>ws.indexOf(x)<=k);if(!vis.length)return;
-   const vw=vis.reduce((s,x)=>s+x.w,0)+sp*(vis.length-1),pad=size*.3,pw=Math.max(vw+pad*2,size*1.1);
+ if(P.pill){rows.forEach((r,ri)=>{const wi=k>=0?r.indexOf(ws[k]):-1;
+   if(mode==="word"&&wi<0)return;
+   let off0=0,vw=0;
+   if(mode==="word"){off0=r.slice(0,wi).reduce((s,x)=>s+x.w+sp,0);vw=ws[k].w}
+   else{const vis=r.filter(x=>ws.indexOf(x)<=k);if(!vis.length)return;vw=vis.reduce((s,x)=>s+x.w,0)+sp*(vis.length-1)}
+   const pad=size*.3,pw=Math.max(vw+pad*2,size*1.1);
    const edge=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2,ph=lh*.95,pyy=y0+ri*lh;
-   ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-pw+pad:edge-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
+   ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-off0-pw+pad:edge+off0-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
  rows.forEach((r,ri)=>{const y=y0+ri*lh;let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
   for(const x of r){const idx=ws.indexOf(x),vis=mode==="word"?(idx===k):(idx<=k);
    if(vis&&(mode!=="word"||idx===k)){const pr=clamp((lt-x.t)/(P.animD||.22));
