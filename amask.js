@@ -55,23 +55,41 @@
  async function track(c,onp){
   const am=c.am;if(!am||!am.on)throw new Error("فعّل قناع الأول");
   const H=Math.round(TW*S.h/S.w),cv=document.createElement("canvas");cv.width=TW;cv.height=H;
-  const lt0=Math.max(0,Math.min(c.dur,S.t-c.start)),step=.1,pts=[];
+  const lt0=Math.max(0,Math.min(c.dur,S.t-c.start)),step=.05,pts=[];
   const m0=at(am,lt0);let pw=Math.max(8,Math.round(m0.w*TW)),ph=Math.max(8,Math.round(m0.h*H));
   pw=Math.min(pw,TW-4);ph=Math.min(ph,H-4);
   let cx=Math.round(m0.x*TW-pw/2),cy=Math.round(m0.y*H-ph/2);cx=Math.max(0,Math.min(TW-pw,cx));cy=Math.max(0,Math.min(H-ph,cy));
   let f=await frameAt(c,c.start+lt0,cv),T=patch(f,TW,cx,cy,pw,ph);
-  const out=[[lt0,m0.x,m0.y,m0.w,m0.h,m0.rot]];let lost=0,worst=0;
-  const base=1;const n=Math.floor((c.dur-lt0)/step);
+  const out=[[lt0,m0.x,m0.y,m0.w,m0.h,m0.rot,0]];let lost=0,worst=0;
+  const T0=Float32Array.from(T),n=Math.floor((c.dur-lt0)/step),CAP=Math.max(4,Math.round(TW*.025)),costs=[],spans=[];
+  let curLost=false,ls=0,hold=0;
   for(let i=1;i<=n;i++){const lt=lt0+i*step;
    f=await frameAt(c,c.start+lt,cv);
-   const r=match(f,TW,H,T,pw,ph,cx,cy,Math.max(6,Math.round(TW*.06)));
+   const med=costs.length?costs.slice(-8).sort((a,b)=>a-b)[Math.floor(Math.min(costs.length,8)/2)]:0;
+   const thr=Math.max(14,med*2.2+4);
+   let r=match(f,TW,H,T,pw,ph,cx,cy,CAP);
+   // حد أقصى للإزاحة: لو القفزة أكبر من CAP نعتبرها غير موثوقة
+   const jump=Math.hypot(r.x-cx,r.y-cy);
+   let bad=r.cost>thr||jump>CAP*1.05||(Math.abs(r.x-cx)>=CAP&&Math.abs(r.y-cy)>=CAP);
+   if(bad||curLost){
+    // إعادة اكتشاف: بحث واسع بالقالب الأصلي
+    const rr=match(f,TW,H,T0,pw,ph,cx,cy,Math.round(TW*.5));
+    const rr2=match(f,TW,H,T,pw,ph,cx,cy,Math.round(TW*.25));
+    const q=rr.cost<=rr2.cost?rr:rr2;
+    if(q.cost<=Math.max(18,thr*.9)&&Math.hypot(q.x-cx,q.y-cy)<=TW*.5&&(!curLost||true)&&q.cost<(curLost?16:thr)){
+     if(curLost){spans.push([+ls.toFixed(2),+lt.toFixed(2)]);curLost=false}
+     r=q;bad=false}
+   }
    worst=Math.max(worst,r.cost);
-   if(r.cost>40+base*0){lost++}
-   cx=r.x;cy=r.y;
-   out.push([lt,(cx+pw/2)/TW,(cy+ph/2)/H,m0.w,m0.h,m0.rot]);
-   const nt=patch(f,TW,cx,cy,pw,ph);for(let k=0;k<T.length;k++)T[k]=T[k]*.8+nt[k]*.2;
+   if(bad){lost++;if(!curLost){curLost=true;ls=lt}
+    out.push([lt,(cx+pw/2)/TW,(cy+ph/2)/H,m0.w,m0.h,m0.rot,1])}
+   else{
+    costs.push(r.cost);cx=r.x;cy=r.y;
+    out.push([lt,(cx+pw/2)/TW,(cy+ph/2)/H,m0.w,m0.h,m0.rot,0]);
+    const nt=patch(f,TW,cx,cy,pw,ph);for(let k=0;k<T.length;k++)T[k]=T[k]*.85+nt[k]*.15}
    if(onp&&i%5===0){onp(i,n);await new Promise(r=>setTimeout(r,0))}}
-  return{kf:out,lost,worst}}
+  if(curLost)spans.push([+ls.toFixed(2),+(lt0+n*step).toFixed(2)]);
+  return{kf:out,lost,worst,spans}}
  // ---- واجهة ----
  function ui(){
   if(typeof insp!=="function"||insp.__am)return;const _i=insp;
@@ -85,6 +103,7 @@
     `<label class="ds-lab"><input type="checkbox" id="amInv" ${am.inv?"checked":""}> عكس القناع</label>
      <div class="ds-acts"><button class="ds-btn" id="amKf">كي فريم للقناع (${(am.kf||[]).length})</button><button class="ds-btn" id="amKc">مسح الكيفريمات</button></div>
      <div class="ds-acts"><button class="ds-btn" id="amTr">تتبع تلقائي من المؤشر للنهاية</button></div>
+     ${am.lostSpans&&am.lostSpans.length?`<p class="ds-note" style="color:#ff6b6b">⚠ التتبع فقد الهدف في: ${am.lostSpans.map(x=>x[0]+"–"+x[1]+"ث").join("، ")} — القناع هناك واقف في آخر مكان موثوق.</p>`:(am.tracked?`<p class="ds-note" style="color:#6bd48a">التتبع ثابت طول المدة.</p>`:"")}
      <p class="ds-note" id="amSt">التتبع بيتابع الحركة (إزاحة) بس، ولو الجسم بيدور أو بيكبر أو بيتغطى صحّح بكيفريم يدوي.</p>`:"");
    el.insertAdjacentHTML("beforeend",DS.card({title:"قناع الشفافية",body}));
    const rd=()=>{insp();req()};
@@ -100,8 +119,8 @@
    $("#amKc").onclick=()=>{snap();am.kf=[];rd()};
    $("#amTr").onclick=async()=>{const b=$("#amTr"),st=$("#amSt");b.disabled=true;try{
      const r=await track(c,(i,n)=>{st.textContent="تتبع… "+i+" / "+n});snap();
-     am.kf=(am.kf||[]).filter(a=>a[0]<lt-.04).concat(r.kf);
-     toast(r.lost?"التتبع خلص، وفيه "+r.lost+" إطار ثقته ضعيفة — راجعهم":"التتبع خلص: "+r.kf.length+" كي فريم");}catch(e){toast("التتبع فشل: "+e.message)}
+     am.kf=(am.kf||[]).filter(a=>a[0]<lt-.04).concat(r.kf);am.lostSpans=r.spans;am.tracked=true;
+     toast(r.lost?"⚠ التتبع فقد الهدف في "+r.lost+" إطار ("+r.spans.map(x=>x[0]+"–"+x[1]+"ث").join("، ")+") — صحّح بكيفريم يدوي":"التتبع خلص: "+r.kf.length+" كي فريم");}catch(e){toast("التتبع فشل: "+e.message)}
      rd()}};
   insp.__am=1;window.insp=insp}
  window.AMASK={at,track,def,wrap,ui};
