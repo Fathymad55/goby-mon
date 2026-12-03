@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.10.0";
+const VERSION="0.10.1";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2951,7 +2951,7 @@ async function ttsGo(){const key=localStorage.getItem("montage_gk"),txt=$("#ttT"
 {const _bg3=buildGrid;buildGrid=function(){_bg3();if(tab!=="tts")return;const g=$("#grid");g.innerHTML="";const has=!!localStorage.getItem("montage_gk");
  const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.innerHTML=`<div style="padding:10px;line-height:1.7;font-size:12px;cursor:default">
  <b>1) مفتاحك (Gemini API key)</b><div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: ${has?"محفوظ ✓":"مش محفوظ"}</div>
- <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%"><div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button></div>
+ <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%"><div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">اطلب مفتاح مجاني (حسابك)</a></div>
  <b>2) الصوت</b><select id="ttV" style="width:100%">${GV.map(x=>`<option value="${x[0]}">${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
  <b>3) الأسلوب</b><input id="ttS" value="اقرأ بالعامية المصرية بنبرة وثائقية واضحة" style="width:100%">
  <b>4) النص</b><textarea id="ttT" rows="6" style="width:100%" placeholder="اكتب أو الصق النص (بيتقسم تلقائيا عند نهاية الجمل)"></textarea>
@@ -3011,6 +3011,29 @@ addEventListener("resize",()=>qcShow());
   if(c.type==="media"&&c.kind==="image")add("شيل خلفية الصورة",()=>bgCut(c,40));
   if(c.type==="media")add(c.p.kx0||c.p.ky0||c.p.kx1<1||c.p.ky1<1?"تعديل القص":"قص (على المعاينة)",()=>cropStart(c))}}
 cv.addEventListener("contextmenu",e=>{if(S.playing)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S.w,y=(e.clientY-r.top)/r.height*S.h,h=hitClip(x,y);if(!h)return;e.preventDefault();showCM(e.clientX,e.clientY,h)});
+
+// ===== floating / pinnable / resizable preview =====
+{const prev=$("#prev");prev.style.position="relative";prev.style.overflow="hidden";
+ let PV={on:false,x:20,y:40,w:260,lock:false};try{PV={...PV,...JSON.parse(localStorage.montage_pv||"{}")}}catch(e){}
+ const bar=document.createElement("div");bar.id="pvBar";bar.style.cssText="position:absolute;z-index:7;display:none;height:26px;align-items:center;gap:6px;padding:0 8px;border-radius:10px 10px 0 0;background:linear-gradient(160deg,#4b5cff,#8a4bff);color:#fff;font-size:10px;white-space:nowrap;overflow:hidden;touch-action:none;cursor:grab;user-select:none;direction:rtl";
+ bar.innerHTML=`<span style="flex:1;overflow:hidden">⠿ اسحب</span><button id="pvLk" style="padding:0 6px;background:#0004;border-radius:6px">📍</button><button id="pvDk" style="padding:0 6px;background:#0004;border-radius:6px">⤓ تثبيت مكانها</button>`;
+ const hd=document.createElement("div");hd.id="pvH";hd.style.cssText="position:absolute;z-index:7;display:none;width:22px;height:22px;border-radius:6px;background:#ffd166;border:2px solid #fff;touch-action:none;cursor:nwse-resize";
+ prev.appendChild(bar);prev.appendChild(hd);
+ const save=()=>localStorage.montage_pv=JSON.stringify(PV);
+ const clampPV=()=>{const R=prev.getBoundingClientRect();PV.w=Math.max(100,Math.min(PV.w,R.width-10,(R.height-34)*S.w/S.h));const h=PV.w*S.h/S.w;PV.x=Math.max(0,Math.min(PV.x,R.width-PV.w));PV.y=Math.max(28,Math.min(PV.y,R.height-h))};
+ window.applyPV=function(){const on=PV.on;if(!on){cv.style.position=cv.style.left=cv.style.top=cv.style.width=cv.style.height=cv.style.zIndex="";cv.style.maxWidth=cv.style.maxHeight="";bar.style.display=hd.style.display="none";$("#bFl")&&($("#bFl").classList.remove("on"));return}
+  clampPV();Object.assign(cv.style,{position:"absolute",left:PV.x+"px",top:PV.y+"px",width:PV.w+"px",height:"auto",maxWidth:"none",maxHeight:"none",zIndex:5});const h=PV.w*S.h/S.w;
+  Object.assign(bar.style,{display:"flex",left:PV.x+"px",top:(PV.y-26)+"px",width:PV.w+"px",cursor:PV.lock?"default":"grab"});Object.assign(hd.style,{display:PV.lock?"none":"block",left:(PV.x+PV.w-14)+"px",top:(PV.y+h-14)+"px"});
+  $("#pvLk").textContent=PV.lock?"🔒 مثبت":"📍 تثبيت";$("#bFl")&&$("#bFl").classList.add("on")};
+ let dg=null;bar.addEventListener("pointerdown",e=>{if(PV.lock||e.target.tagName==="BUTTON")return;dg={m:"m",x:e.clientX,y:e.clientY,px:PV.x,py:PV.y};bar.setPointerCapture(e.pointerId)});
+ bar.addEventListener("pointermove",e=>{if(!dg||dg.m!=="m")return;PV.x=dg.px+e.clientX-dg.x;PV.y=dg.py+e.clientY-dg.y;applyPV()});bar.addEventListener("pointerup",()=>{if(dg){dg=null;save()}});
+ hd.addEventListener("pointerdown",e=>{if(PV.lock)return;dg={m:"r",x:e.clientX,w:PV.w};hd.setPointerCapture(e.pointerId)});
+ hd.addEventListener("pointermove",e=>{if(!dg||dg.m!=="r")return;PV.w=dg.w+(e.clientX-dg.x);applyPV();req()});hd.addEventListener("pointerup",()=>{if(dg){dg=null;save()}});
+ $("#pvLk").onclick=()=>{PV.lock=!PV.lock;save();applyPV()};$("#pvDk").onclick=()=>{PV.on=false;save();applyPV()};
+ $("#ctl").insertAdjacentHTML("beforeend",`<button id="bFl" title="معاينة عائمة">⧉ عائمة</button>`);
+ $("#bFl").onclick=()=>{if(!PV.on){const R=prev.getBoundingClientRect(),c=cv.getBoundingClientRect();PV.x=c.left-R.left;PV.y=c.top-R.top;PV.w=c.width;PV.on=true}else PV.on=false;save();applyPV();req()};
+ const _sz=sizeCanvas;sizeCanvas=function(){_sz();applyPV()};addEventListener("resize",()=>PV.on&&applyPV());
+ window.__pv=PV;if(PV.on)setTimeout(applyPV,50)}
 
 </script>
 </body></html>
