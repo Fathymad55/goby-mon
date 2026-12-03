@@ -379,6 +379,13 @@ if(c.type==="media"&&window.GRADE){
   <div class="ds-seg" id="cvTabs"><button data-ch="m" class="${(window.__cvCh||"m")==="m"?"on":""}">سطوع</button><button data-ch="r" class="${window.__cvCh==="r"?"on":""}">أحمر</button><button data-ch="g" class="${window.__cvCh==="g"?"on":""}">أخضر</button><button data-ch="b" class="${window.__cvCh==="b"?"on":""}">أزرق</button></div>
   <canvas id="cvEd" width="260" height="160" style="width:100%;margin-top:8px;border:1px solid var(--ln);border-radius:8px;touch-action:none;cursor:crosshair;display:block"></canvas>
   <div class="ds-acts"><button class="ds-btn" id="cvReset">تصفير المنحنيات</button></div>`})}
+if(c.type==="media"&&window.GRADE){
+ const names=Object.keys(GRADE.LUTS||{}),cur=(c.g&&c.g.lut&&c.g.lut.name)||"",amt=(c.g&&c.g.lut&&c.g.lut.amt!==undefined)?c.g.lut.amt:1;
+ h+=DS.card({ic:"▦",title:"LUT",badge:names.length+" محفوظ",sub:"جدول ألوان من ملف .CUBE حقيقي: بيتطبّق بثلاثي الأبعاد على كل بكسل، بشدة تتحكم فيها، وبيتحفظ على الجهاز ومع الكليب.",body:`
+  <div class="ds-row"><select id="lutSel"><option value="">بدون LUT</option>${names.map(nm=>`<option value="${nm}" ${nm===cur?"selected":""}>${nm}</option>`).join("")}</select></div>
+  <label class="ds-lab">شدة الـLUT <b class="ds-slv" id="lutAv">${(+amt).toFixed(2)}</b></label><input type="range" id="lutAmt" min="0" max="1" step=".01" value="${amt}">
+  <div class="ds-acts"><button class="ds-btn" id="lutImp">استيراد .CUBE</button>${cur?`<button class="ds-btn" id="lutDel">حذف الـLUT</button>`:""}</div>
+  <input type="file" id="lutFile" accept=".cube,.CUBE" style="display:none">`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
@@ -437,6 +444,24 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
     ed.addEventListener("dblclick",e=>{const [x,y]=toXY(e);const i=hit(x,y);const P=ptsOf();
       if(i>0&&i<P.length-1){snap();P.splice(i,1);redraw();req();toast("النقطة اتشالت")}});
     $("#cvReset")&&($("#cvReset").onclick=()=>{snap();if(c.g)delete c.g.curves;window.__cvCh=ch;insp();req();toast("المنحنيات اتصفّرت")});
+   }}
+  {const sel2=$("#lutSel");
+   if(sel2){
+    sel2.onchange=()=>{snap();c.g=c.g||{};
+      if(!sel2.value)delete c.g.lut;else c.g.lut={name:sel2.value,amt:(c.g.lut&&c.g.lut.amt!==undefined)?c.g.lut.amt:1};
+      insp();req();toast(sel2.value?"LUT: "+sel2.value:"اتشال الـLUT")};
+    const am=$("#lutAmt");
+    if(am)am.oninput=()=>{if(!c.g||!c.g.lut)return;c.g.lut.amt=+am.value;const b=$("#lutAv");if(b)b.textContent=(+am.value).toFixed(2);req()};
+    $("#lutDel")&&($("#lutDel").onclick=()=>{const nm=c.g&&c.g.lut&&c.g.lut.name;if(!nm)return;
+      snap();try{delete GRADE.LUTS[nm];GRADE.lutSave()}catch(e){};delete c.g.lut;insp();req();toast("الـLUT اتحذف")});
+    $("#lutImp")&&($("#lutImp").onclick=()=>$("#lutFile").click());
+    const lf=$("#lutFile");
+    if(lf)lf.onchange=async e=>{const f2=e.target.files&&e.target.files[0];if(!f2)return;
+      try{const txt=await f2.text();const key=f2.name.replace(/\.cube$/i,"").slice(0,32);
+        const L=GRADE.parseCUBE(txt,f2.name);GRADE.LUTS[key]=L;GRADE.lutSave();
+        snap();c.g=c.g||{};c.g.lut={name:key,amt:1};insp();req();
+        toast("LUT اتضاف: "+key+" ("+L.n+"³)");
+      }catch(err){toast("ملف LUT غير صالح: "+(err&&err.message||""))}};
    }}
  }
 }

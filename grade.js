@@ -13,7 +13,23 @@ const FS=[
 "uniform float ex,ct,sa,tp,tn,gm,vg,vf;",
 "uniform vec3 li,ga,gc,lf,gn;",
 "uniform sampler2D crv;",
+"uniform sampler2D lut;",
+"uniform float lutOn,lutN,lutAmt;",
 "uniform float con;",
+"vec3 lutSample(vec3 c){",
+" c=clamp(c,0.,1.);",
+" float n=lutN;",
+" float slice=1.0/n;",
+" float pix=slice/n;",
+" float inner=pix*(n-1.0);",
+" float z0=floor(c.b*(n-1.0));",
+" float z1=min(z0+1.0,n-1.0);",
+" float xo=pix*0.5+c.r*inner;",
+" float y=(c.g*(n-1.0)+0.5)/n;",
+" vec3 t0=texture2D(lut,vec2(xo+z0*slice,y)).rgb;",
+" vec3 t1=texture2D(lut,vec2(xo+z1*slice,y)).rgb;",
+" return mix(t0,t1,c.b*(n-1.0)-z0);",
+"}",
 "void main(){",
 " vec4 s=texture2D(tx,v);vec3 o=s.rgb,c=o;",
 " c*=pow(2.,ex);",                       // exposure (stops)
@@ -33,6 +49,7 @@ const FS=[
 "  if(nl>.001)cc*=nl/max(l,.001);",
 "  c=cc;",
 " }",
+" if(lutOn>0.5){c=mix(c,lutSample(c),lutAmt);}",
 " vec2 d=(v-.5)*2.;float r=length(d)/1.41421356;",
 " c*=1.-vg*smoothstep(vf,vf+.45,r);",    // vignette
 " gl_FragColor=vec4(clamp(c,0.,1.),s.a);",
@@ -50,7 +67,7 @@ const LOOKS=[
  ["حلمي",{sa:1.02,li:.06,ga:.96,ct:.92,vg:.16,gm:1.12}],
  ["طبيعي",{}]
 ];
-let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null,ctex=null,ckey='';
+let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null,ctex=null,ckey='',ltex=null,lkey='';
 function setup(){
  if(g||failed)return !!g;
  try{
@@ -63,7 +80,7 @@ function setup(){
   g.useProgram(prog);
   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
   const a=g.getAttribLocation(prog,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
+  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con","lut","lutOn","lutN","lutAmt"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
   tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
@@ -72,10 +89,65 @@ function setup(){
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(256*4));
+  ltex=g.createTexture();g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,ltex);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2,2,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(16).fill(255));
+  g.activeTexture(g.TEXTURE0);
   src=document.createElement("canvas");sx=src.getContext("2d");
   return true;
  }catch(e){failed=true;try{console.warn("GRADE disabled:",e&&e.message)}catch(_){}return false}
 }
+// ===== LUT (.CUBE) =====
+const LUTS={};
+const LUTKEY="goby.luts.v1";
+function b64(u8){let s2="";for(let i=0;i<u8.length;i++)s2+=String.fromCharCode(u8[i]);return btoa(s2)}
+function unb64(b){const s2=atob(b),u=new Uint8Array(s2.length);for(let i=0;i<s2.length;i++)u[i]=s2.charCodeAt(i);return u}
+function lutSave(){
+ try{const o={};for(const k in LUTS)o[k]={n:LUTS[k].n,d:b64(LUTS[k].data)};localStorage.setItem(LUTKEY,JSON.stringify(o))}catch(e){}
+}
+function lutLoad(){
+ try{const o=JSON.parse(localStorage.getItem(LUTKEY)||"{}");
+  for(const k in o){try{LUTS[k]={n:o[k].n,data:unb64(o[k].d)}}catch(e){}}}catch(e){}
+}
+function parseCUBE(txt,name){
+ const lines=String(txt).split(/\r?\n/);
+ let n=0,vals=[],dmin=[0,0,0],dmax=[1,1,1],is1d=0;
+ for(const ln of lines){
+  const s2=ln.trim();if(!s2||s2[0]==="#"||s2[0]==="T")continue;
+  const u=s2.toUpperCase();
+  if(u.startsWith("LUT_3D_SIZE")){n=parseInt(s2.split(/\s+/)[1],10);continue}
+  if(u.startsWith("LUT_1D_SIZE")){is1d=parseInt(s2.split(/\s+/)[1],10);continue}
+  if(u.startsWith("DOMAIN_MIN")){dmin=s2.split(/\s+/).slice(1).map(Number);continue}
+  if(u.startsWith("DOMAIN_MAX")){dmax=s2.split(/\s+/).slice(1).map(Number);continue}
+  if(/^[-+\d.eE]/.test(s2)){const p3=s2.split(/\s+/).map(Number);if(p3.length>=3&&p3.every(v=>isFinite(v)))vals.push(p3[0],p3[1],p3[2])}
+ }
+ if(is1d&&!n)throw new Error("LUT_1D غير مدعوم — استخدم LUT_3D_SIZE");
+ if(!n||n<2||n>65)throw new Error("حجم LUT غير مدعوم ("+n+")");
+ if(vals.length<n*n*n*3)throw new Error("بيانات LUT ناقصة");
+ const data=new Uint8Array(n*n*n*3);
+ const span=[dmax[0]-dmin[0]||1,dmax[1]-dmin[1]||1,dmax[2]-dmin[2]||1];
+ for(let i=0;i<n*n*n;i++){
+  for(let ch=0;ch<3;ch++){
+   let v=(vals[i*3+ch]-dmin[ch])/span[ch];
+   data[i*3+ch]=Math.max(0,Math.min(255,Math.round(v*255)));
+  }}
+ return {n,data};
+}
+function uploadLUT(name){
+ const L=LUTS[name];if(!L)return false;
+ const key=name+":"+L.n;if(key===lkey)return true;lkey=key;
+ const n=L.n,W=n*n,H=n,buf=new Uint8Array(W*H*4);
+ for(let b=0;b<n;b++)for(let gg=0;gg<n;gg++)for(let r=0;r<n;r++){
+  const i=(r+gg*n+b*n*n)*3,px=((b*n+r)+gg*W)*4;
+  buf[px]=L.data[i];buf[px+1]=L.data[i+1];buf[px+2]=L.data[i+2];buf[px+3]=255;
+ }
+ g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,ltex);
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,W,H,0,g.RGBA,g.UNSIGNED_BYTE,buf);
+ g.activeTexture(g.TEXTURE0);
+ return true;
+}
+function lutActive(gr){return !!(gr&&gr.lut&&LUTS[gr.lut.name]&&(gr.lut.amt===undefined?1:gr.lut.amt)>0.001)}
 // منحنى ناعم (monotone cubic) → جدول 256 قيمة
 function curveLUT(pts){
  const p=(pts&&pts.length>1?pts:[[0,0],[1,1]]).slice().sort((a,b)=>a[0]-b[0]);
@@ -129,6 +201,7 @@ function has(gr){
  for(const k in DEF)if(active(gr[k],k))return true;
  if(wheelActive(gr.wl)||wheelActive(gr.wm)||wheelActive(gr.wh))return true;
  if(curvesActive(gr.curves))return true;
+ if(lutActive(gr))return true;
  return false;
 }
 // يرسم المصدر في كانفس بنفس مقاسه المعروض، يمرره على الشيدر، ويرجّع كانفس جاهز للرسم
@@ -150,6 +223,9 @@ function run(gr,W,H){
  g.uniform1f(U.tp,gr.tp||0);g.uniform1f(U.tn,gr.tn||0);g.uniform1f(U.gm,gr.gm||1);
  const con=curvesActive(gr.curves);
  if(con){uploadCurves(gr.curves);g.uniform1i(U.crv,1)}
+ const lOn=lutActive(gr)&&uploadLUT(gr.lut.name);
+ g.uniform1f(U.lutOn,lOn?1:0);
+ if(lOn){g.uniform1i(U.lut,2);g.uniform1f(U.lutN,LUTS[gr.lut.name].n);g.uniform1f(U.lutAmt,gr.lut.amt===undefined?1:gr.lut.amt)}
  g.uniform1f(U.con,con?1:0);
  g.uniform1f(U.vg,gr.vg||0);g.uniform1f(U.vf,.34);
  g.uniform3f(U.li,gr.li||0,gr.li||0,gr.li||0);g.uniform3f(U.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga);
@@ -189,7 +265,7 @@ function drawCurve(canvas,curves,ch){
  for(const p of pts){const x=pad+(W-2*pad)*Math.max(0,Math.min(1,p[0])),y=H-pad-(H-2*pad)*Math.max(0,Math.min(1,p[1]));
   c.beginPath();c.arc(x,y,3.6,0,7);c.fillStyle="#e7e8ec";c.fill();c.strokeStyle="#000";c.lineWidth=1;c.stroke()}
 }
-window.GRADE={has,box,run,LOOKS,DEF,wheelVec,drawWheel,drawCurve,curveLUT,curvesActive,
+window.GRADE={has,box,run,LOOKS,DEF,LUTS,parseCUBE,lutSave,lutLoad,uploadLUT,lutActive,wheelVec,drawWheel,drawCurve,curveLUT,curvesActive,
  ok:()=>!!(setup()&&!failed),
  // تقييم رياضي للمعادلة على لون واحد (يستخدمه الاختبار الآلي)
  evalColor(r,gg,b,gr){
@@ -209,4 +285,5 @@ window.GRADE={has,box,run,LOOKS,DEF,wheelVec,drawWheel,drawCurve,curveLUT,curves
   return c.map(x=>f(x));
  }};
 })();
+try{lutLoad()}catch(e){}
 try{if(window.MODS)MODS.register("grade",{label:"تلوين سينمائي",wake:()=>{window.GRADE&&GRADE.ok()}})}catch(e){}
