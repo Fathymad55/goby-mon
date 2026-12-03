@@ -355,17 +355,17 @@ function insp(){const el=$("#insp"),c=sel();
  if(c.type==="media"){
  const G=c.g||{},gv=(k,d)=>G[k]!==undefined?G[k]:d;
  h+=DS.card({ic:"◐",title:"تلوين سينمائي",badge:"PRO",sub:"حساب لكل بكسل على كرت الشاشة، بيتطبق لايف وبيتحفظ مع الكليب — والأصل ما بيتغيّرش.",body:`
-  <div class="ds-row"><div><label class="ds-lab">تعريض <b class="ds-slv" id="gvEx">${(+gv("ex",0)).toFixed(2)}</b></label><input type="range" data-g="ex" min="-2" max="2" step=".05" value="${gv("ex",0)}"></div>
-  <div><label class="ds-lab">تباين <b class="ds-slv" id="gvCt">${(+gv("ct",1)).toFixed(2)}</b></label><input type="range" data-g="ct" min=".4" max="2" step=".02" value="${gv("ct",1)}"></div></div>
-  <div class="ds-row"><div><label class="ds-lab">تشبع <b class="ds-slv" id="gvSa">${(+gv("sa",1)).toFixed(2)}</b></label><input type="range" data-g="sa" min="0" max="2.2" step=".02" value="${gv("sa",1)}"></div>
-  <div><label class="ds-lab">جاما <b class="ds-slv" id="gvGm">${(+gv("gm",1)).toFixed(2)}</b></label><input type="range" data-g="gm" min=".4" max="2.2" step=".02" value="${gv("gm",1)}"></div></div>
-  <div class="ds-row"><div><label class="ds-lab">حرارة <b class="ds-slv" id="gvTp">${(+gv("tp",0)).toFixed(2)}</b></label><input type="range" data-g="tp" min="-1" max="1" step=".02" value="${gv("tp",0)}"></div>
-  <div><label class="ds-lab">صبغة <b class="ds-slv" id="gvTn">${(+gv("tn",0)).toFixed(2)}</b></label><input type="range" data-g="tn" min="-1" max="1" step=".02" value="${gv("tn",0)}"></div></div>
-  <div class="ds-row"><div><label class="ds-lab">رفع الظلال <b class="ds-slv" id="gvLi">${(+gv("li",0)).toFixed(3)}</b></label><input type="range" data-g="li" min="-.15" max=".15" step=".005" value="${gv("li",0)}"></div>
-  <div><label class="ds-lab">قوة الإضاءة <b class="ds-slv" id="gvGa">${(+gv("ga",1)).toFixed(2)}</b></label><input type="range" data-g="ga" min=".8" max="1.25" step=".01" value="${gv("ga",1)}"></div></div>
+  <label class="ds-lab">تعريض <b class="ds-slv" id="gvEx">${(+gv("ex",0)).toFixed(2)}</b></label><input type="range" data-g="ex" min="-2" max="2" step=".05" value="${gv("ex",0)}">
+  <label class="ds-lab">تباين <b class="ds-slv" id="gvCt">${(+gv("ct",1)).toFixed(2)}</b></label><input type="range" data-g="ct" min=".4" max="2" step=".02" value="${gv("ct",1)}">
+  <label class="ds-lab">تشبع <b class="ds-slv" id="gvSa">${(+gv("sa",1)).toFixed(2)}</b></label><input type="range" data-g="sa" min="0" max="2.2" step=".02" value="${gv("sa",1)}">
+  <label class="ds-lab">جاما <b class="ds-slv" id="gvGm">${(+gv("gm",1)).toFixed(2)}</b></label><input type="range" data-g="gm" min=".4" max="2.2" step=".02" value="${gv("gm",1)}">
+  <label class="ds-lab">حرارة <b class="ds-slv" id="gvTp">${(+gv("tp",0)).toFixed(2)}</b></label><input type="range" data-g="tp" min="-1" max="1" step=".02" value="${gv("tp",0)}">
+  <label class="ds-lab">صبغة <b class="ds-slv" id="gvTn">${(+gv("tn",0)).toFixed(2)}</b></label><input type="range" data-g="tn" min="-1" max="1" step=".02" value="${gv("tn",0)}">
+  <label class="ds-lab">رفع الظلال <b class="ds-slv" id="gvLi">${(+gv("li",0)).toFixed(3)}</b></label><input type="range" data-g="li" min="-.15" max=".15" step=".005" value="${gv("li",0)}">
+  <label class="ds-lab">قوة الإضاءة <b class="ds-slv" id="gvGa">${(+gv("ga",1)).toFixed(2)}</b></label><input type="range" data-g="ga" min=".8" max="1.25" step=".01" value="${gv("ga",1)}">
   <label class="ds-lab">فينييت <b class="ds-slv" id="gvVg">${(+gv("vg",0)).toFixed(2)}</b></label><input type="range" data-g="vg" min="0" max="1" step=".02" value="${gv("vg",0)}">
   <div class="ds-acts"><button class="ds-btn" id="gBefore">قبل / بعد</button><button class="ds-btn" id="gReset">تصفير</button></div>
-  <label class="ds-lab">لوكات جاهزة</label><div class="ds-row" id="gLooks"></div>`})}
+  <label class="ds-lab">لوكات جاهزة</label><div id="gLooks"></div>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});

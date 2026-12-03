@@ -177,6 +177,49 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 #brand{cursor:pointer;transition:filter .2s,transform .2s}
 #brand:hover{filter:brightness(1.12);transform:scale(1.02)}
 @media (prefers-reduced-motion:reduce){#logo3d{animation:none}}
+
+/* ================= DS CONTROLS v3 — كنترول واحد لكل التطبيق ================= */
+input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;cursor:pointer;padding:0;margin:3px 0;direction:ltr}
+#insp input[type=range],.ds-card input[type=range],#exp input[type=range]{width:100%}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;border:1px solid var(--ln);
+ background:linear-gradient(90deg,var(--ac) 0%,var(--ac) var(--fill,50%),var(--p2) var(--fill,50%),var(--p2) 100%);
+ box-shadow:inset 0 1px 2px #000a}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;
+ background:var(--tx);border:2px solid var(--bg);box-shadow:0 1px 3px #000a;transition:transform .1s,background .1s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.1)}
+input[type=range]:active::-webkit-slider-thumb{background:var(--ac);transform:scale(1.16)}
+input[type=range]::-moz-range-track{height:6px;border-radius:99px;background:var(--p2);border:1px solid var(--ln)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:99px;background:var(--ac)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--tx);border:2px solid var(--bg)}
+#gLooks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+#gLooks .ds-btn{width:100%;padding:6px 4px;font-size:11px;flex:none}
+input[type=range]:focus{outline:none}
+input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 40%,transparent)}
+#insp input[type=number],#insp input[type=text],#insp select,#insp textarea,
+.ds-card input[type=number],.ds-card input[type=text],.ds-card select,.ds-card textarea,
+#audMix input[type=number],#audMix input[type=text],#audMix select,
+#stPanel input[type=number],#stPanel input[type=text],#stPanel select,
+#exp input[type=number],#exp input[type=text],#exp select,
+#cm input[type=number],#cm input[type=text],#cm select{
+ height:30px;padding:0 9px;width:100%;background:var(--bg)!important;color:var(--tx)!important;
+ border:1px solid var(--ln)!important;border-radius:var(--ds-r-m)!important;font:inherit;font-size:12.5px!important;
+ box-shadow:inset 0 1px 3px #0008!important;font-variant-numeric:tabular-nums}
+#insp textarea,.ds-card textarea,#cm textarea{height:auto;min-height:64px;padding:7px 9px;line-height:1.7}
+#insp input[type=number]:focus,#insp input[type=text]:focus,#insp select:focus,.ds-card input:focus,.ds-card select:focus,
+#exp input:focus,#exp select:focus,#cm input:focus{border-color:var(--ac)!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 22%,transparent)!important}
+#insp input[type=color],.ds-card input[type=color],#exp input[type=color]{height:30px;width:100%;padding:2px;background:var(--bg);border:1px solid var(--ln);border-radius:var(--ds-r-m);cursor:pointer}
+#insp input[type=checkbox],.ds-card input[type=checkbox],#exp input[type=checkbox]{accent-color:var(--ac);width:15px;height:15px;vertical-align:-2px}
+#insp label{display:flex;align-items:center;gap:6px;margin:9px 0 3px;color:var(--mu);font-size:11px;font-weight:600;line-height:1.5}
+#insp h3{margin:2px 0 10px;font-size:12.5px;font-weight:800;color:var(--tx);letter-spacing:.2px}
+#insp .row{gap:8px}
+#insp .row>*{flex:1;min-width:0}
+#insp button,.ds-card button,#exp button{background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:8px;font:inherit;font-size:12px;font-weight:700;padding:7px 10px;cursor:pointer}
+#insp button:hover,.ds-card button:hover{background:var(--p1);border-color:color-mix(in srgb,var(--ac) 45%,var(--ln))}
+.ds-lab{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--mu);margin:calc(var(--ds-sp)*.8) 0 calc(var(--ds-sp)*.3);font-weight:600}
+.ds-slv{white-space:nowrap;font-size:10.5px;font-weight:800;color:var(--tx);background:var(--bg);border:1px solid var(--ln);border-radius:6px;
+ padding:1px 7px;margin-inline-start:auto;min-width:40px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums;
+ box-shadow:inset 0 1px 2px #0008;flex:none}
+
 `},
  apply(){let s=document.getElementById("dsCss");if(!s){s=document.createElement("style");s.id="dsCss";document.head.appendChild(s)}s.textContent=this.css();document.documentElement.dataset.ds="v1"},
  card(o){const b=o.body||"";return `<div class="ds-card"${o.id?' id="'+o.id+'"':''}>${o.title?`<div class="ds-hd">${o.ic?`<span class="ds-ic">${o.ic}</span>`:""}<b>${o.title}</b>${o.badge?`<span class="ds-badge">${o.badge}</span>`:""}</div>`:""}${o.sub?`<p class="ds-note" style="margin-top:0">${o.sub}</p>`:""}${b}</div>`},
