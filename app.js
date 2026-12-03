@@ -1202,12 +1202,16 @@ async function ensureClipAudio(){const pend=S.clips.filter(c=>c.type==="media"&&
  return pend.length}
 async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAudio()}catch(e){}
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
+ const master=oc.createGain();master.gain.value=(S.master==null?1:Math.max(0,Math.min(2,S.master)));master.connect(oc.destination);
  for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute;if(c.type!=="audio"&&!isVid)continue;const b=c.type==="audio"?bufferOf(c):c.abuf;if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=c.p.vol??(c.type==="media"?1:.5);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=vol*fadeG(c,c.dur*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
-  s.connect(g);g.connect(oc.destination);s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
- return any?await oc.startRendering():null}
+  s.connect(g);g.connect(master);s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
+ if(!any)return null;
+ const out=await oc.startRendering();
+ if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
+ return out}
 async function fastExport(o){o=o||{};const mul=o.mul||100,fps=Math.max(1,Math.round(FPS()*mul/100));const b=$("#bExp"),W=S.w-S.w%2,H=S.h-S.h%2;const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,o.t1==null?S.dur:o.t1)),ED=t1-t0;const total=Math.max(1,Math.floor(ED*fps)),t00=performance.now();pause();
  const isW=o.container==="webm";const codec=isW?await pickVpCodec(W,H,fps):await pickCodec(W,H,fps);if(!codec)return false;
  const SR=48000;let acodec=null;for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}

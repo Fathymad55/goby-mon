@@ -71,7 +71,8 @@ function audMixerBuild(){
  if(!el)return;
  const tracks=S.tracks.filter(t=>t.k==="audio"||S.clips.some(c=>c.track===t.id&&(c.type==="audio"||(c.type==="media"&&c.abuf))));
  if(!tracks.length){el.innerHTML='<p class="ds-note">مفيش مسارات صوت لسه. ضيف مسار صوت أو كليب فيه صوت.</p>';return}
- el.innerHTML=tracks.map(tr=>{
+ const mx=`<div class="audrow" style="border-bottom:2px solid var(--ln)"><div class="audnm">الماستر<span id="audLufsV">—</span></div><div class="audmid"><input type="range" class="audf" id="audMst" min="0" max="150" value="${Math.round((S.master==null?1:S.master)*100)}"><div class="audbtn"><button id="audLufsB" style="flex:0 0 auto;padding:2px 6px">قياس LUFS</button><button id="audLimB" class="${S.limit===false?"":"on"}" style="flex:0 0 auto;padding:2px 6px">Limiter</button></div></div><canvas class="audm" width="26" height="54" data-an="__m"></canvas></div>`;
+ el.innerHTML=mx+tracks.map(tr=>{
   const vol=Math.round((tr.vol==null?1:tr.vol)*100);
   return `<div class="audrow" data-id="${tr.id}">
    <div class="audnm">${tr.n||"صوت"}<span>${vol}%</span></div>
@@ -79,6 +80,9 @@ function audMixerBuild(){
      <div class="audbtn"><button data-m="${tr.id}" class="${tr.mute?"on":""}" title="كتم">M</button><button data-s="${tr.id}" class="${tr.solo?"on":""}" title="سولو">S</button></div></div>
    <canvas class="audm" width="26" height="54" data-an="${tr.id}"></canvas>
   </div>`}).join("");
+ {const ms=el.querySelector("#audMst");if(ms)ms.oninput=()=>{S.master=(+ms.value)/100;if(AUDP.bus)AUDP.bus.gain.value=S.master;S.dirty=true};
+  const lb=el.querySelector("#audLimB");if(lb)lb.onclick=()=>{S.limit=S.limit===false;lb.classList.toggle("on",S.limit!==false);S.dirty=true};
+  const lu=el.querySelector("#audLufsB");if(lu)lu.onclick=async()=>{const v=el.querySelector("#audLufsV");if(v)v.textContent="…";await audMeasureLufs()};}
  el.querySelectorAll(".audf").forEach(r=>r.oninput=()=>{
   const tr=S.tracks.find(t=>String(t.id)===r.dataset.id);if(!tr)return;
   tr.vol=(+r.value)/100;audTrackApply(tr);S.dirty=true;
@@ -138,3 +142,38 @@ try{
  addEventListener("load",()=>{try{audMeterMount()}catch(e){}});
  setTimeout(()=>{try{audMeterMount()}catch(e){}},1200);
 }catch(e){}
+
+/* ---------- LUFS (ITU-R BS.1770-4) + الماستر ---------- */
+function audKWeight(buf,sr){
+ const n=buf.length,out=new Float32Array(n);
+ const d=buf;
+ // stage 1 high-shelf, stage 2 high-pass (BS.1770 coefficients @48k scaled by sr)
+ const b1=[1.53512485958697,-2.69169618940638,1.19839281085285],a1=[1,-1.69065929318241,0.73248077421585];
+ const b2=[1,-2,1],a2=[1,-1.99004745483398,0.99007225036621];
+ let x1=0,x2=0,y1=0,y2=0;
+ for(let i=0;i<n;i++){const x=d[i];const y=b1[0]*x+b1[1]*x1+b1[2]*x2-a1[1]*y1-a1[2]*y2;x2=x1;x1=x;y2=y1;y1=y;out[i]=y}
+ let u1=0,u2=0,v1=0,v2=0;
+ for(let i=0;i<n;i++){const x=out[i];const y=b2[0]*x+b2[1]*u1+b2[2]*u2-a2[1]*v1-a2[2]*v2;u2=u1;u1=x;v2=v1;v1=y;out[i]=y}
+ return out;
+}
+function audLufs(buffer){
+ if(!buffer)return null;
+ const sr=buffer.sampleRate,ch=Math.min(2,buffer.numberOfChannels);
+ const kw=[];for(let c=0;c<ch;c++)kw.push(audKWeight(buffer.getChannelData(c),sr));
+ const win=Math.round(sr*0.4),step=Math.round(sr*0.1),blocks=[];
+ for(let s=0;s+win<=buffer.length;s+=step){let sum=0;for(let c=0;c<ch;c++){let e=0;const d=kw[c];for(let i=s;i<s+win;i++)e+=d[i]*d[i];sum+=e/win}blocks.push(sum)}
+ if(!blocks.length)return null;
+ const L=z=>-0.691+10*Math.log10(z);
+ const g1=blocks.filter(z=>L(z)>-70);
+ if(!g1.length)return -Infinity;
+ const rel=g1.reduce((a,b)=>a+b,0)/g1.length;
+ const g2=g1.filter(z=>L(z)>L(rel)-10);
+ if(!g2.length)return null;
+ const abs=g2.reduce((a,b)=>a+b,0)/g2.length;
+ return {lufs:+L(abs).toFixed(1),lra:+(L(Math.max(...g2))-L(Math.min(...g2))).toFixed(1),blocks:blocks.length};
+}
+async function audMeasureLufs(){
+ try{pause();const buf=await renderAudioOffline(S.dur,48000,0);const r=audLufs(buf);const el=document.getElementById("audLufsV");
+  if(el)el.textContent=r?(r.lufs+" LUFS · "+r.lra+" LU"):"—";
+  return r}catch(e){return null}
+}
