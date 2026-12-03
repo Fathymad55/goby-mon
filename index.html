@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.10.2";
+const VERSION="0.10.3";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2281,7 +2281,7 @@ function drawClip(ctx,c,t,w,h){
  else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
  else if(c.type==="media"){const el=c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
-   if(el.tagName==="VIDEO"){syncVideo(el,c,lt)}
+   if(el.tagName==="VIDEO"){syncVideo(el,c,lt)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((lt*fp)%Math.max(1,fr-1),true)}catch(e){}}
    const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;const k=(P.fit==="contain"?Math.min:Math.max)(w/iw,h/ih)*(1+(P.kb?.1*lt/c.dur:0));
    if(P.key){const sc=Math.min(1,CS);const tw=Math.max(2,Math.round(w*sc)),th=Math.max(2,Math.round(h*sc));KT.width=tw;KT.height=th;const kx=KT.getContext("2d",{willReadFrequently:true});kx.clearRect(0,0,tw,th);kx.drawImage(el,tw/2-iw*k*sc/2,th/2-ih*k*sc/2,iw*k*sc,ih*k*sc);chroma(kx,tw,th,P.keyCol||"#00ff00",P.keyTol??.35,P.keySoft??.15);ctx.drawImage(KT,0,0,w,h)}
    else ctx.drawImage(el,w/2-iw*k/2,h/2-ih*k/2,iw*k,ih*k)}}
@@ -2757,7 +2757,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  kids.slice(i0,stop<0?kids.length:stop).forEach(x=>wrap.appendChild(x));el.prepend(wrap)}}
 
 // ===== credits / licenses =====
-const CREDITS=[["Cairo + Tajawal (خطوط الواجهة)","https://fonts.google.com/specimen/Cairo","OFL-1.1","بتتحمل من Google Fonts لما يكون في نت"],["Gemini TTS (مفتاحك أنت)","https://ai.google.dev/gemini-api/docs/speech-generation","واجهة جوجل بمفتاحك الشخصي","التعليق الصوتي جوه المحرر؛ المفتاح محفوظ على جهازك بس"],["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
+const CREDITS=[["lottie-web","https://github.com/airbnb/lottie-web","MIT","استيراد أنيميشن Lottie (بيتحمل من الإنترنت أول استخدام)"],["Cairo + Tajawal (خطوط الواجهة)","https://fonts.google.com/specimen/Cairo","OFL-1.1","بتتحمل من Google Fonts لما يكون في نت"],["Gemini TTS (مفتاحك أنت)","https://ai.google.dev/gemini-api/docs/speech-generation","واجهة جوجل بمفتاحك الشخصي","التعليق الصوتي جوه المحرر؛ المفتاح محفوظ على جهازك بس"],["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
 function showCredits(){let o=document.getElementById("credOv");if(!o){o=document.createElement("div");o.id="credOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
@@ -3046,6 +3046,15 @@ cv.addEventListener("contextmenu",e=>{if(S.playing)return;const r=cv.getBounding
  $("#bFl").onclick=()=>{if(!PV.on){const R=prev.getBoundingClientRect(),c=cv.getBoundingClientRect();PV.x=c.left-R.left;PV.y=c.top-R.top;PV.w=c.width;PV.on=true}else PV.on=false;save();applyPV();req()};
  const _sz=sizeCanvas;sizeCanvas=function(){_sz();applyPV()};addEventListener("resize",()=>PV.on&&applyPV());
  window.__pv=PV;if(PV.on)setTimeout(applyPV,50)}
+
+// ===== Lottie import (lottie-web MIT, loaded lazily from CDN on first .json import) =====
+let _lotP=null;function lotLoad(){return _lotP||(_lotP=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/lottie-web@5.12.2/build/player/lottie_canvas.min.js";s.onload=()=>ok(window.lottie);s.onerror=()=>{_lotP=null;no(new Error("محتاج إنترنت لتحميل مكتبة Lottie"))};document.head.appendChild(s)}))}
+async function lottieAdd(f){const d=JSON.parse(await f.text());if(!(d&&d.v&&Array.isArray(d.layers)))throw new Error("الملف ده مش Lottie صالح");const L=await lotLoad();
+ const k=document.createElement("canvas");const sc=Math.min(2,1080/Math.max(d.w||512,d.h||512));k.width=Math.round((d.w||512)*sc);k.height=Math.round((d.h||512)*sc);const g=k.getContext("2d");g.scale(sc,sc);
+ const an=L.loadAnimation({renderer:"canvas",loop:false,autoplay:false,animationData:d,rendererSettings:{context:g,clearCanvas:true,scaleMode:"noScale"}});
+ await new Promise(r=>{if(an.isLoaded)r();else{an.addEventListener("DOMLoaded",r);setTimeout(r,1500)}});an.goToAndStop(0,true);
+ const dur=Math.max(.5,Math.min(60,an.totalFrames/(an.frameRate||30)));snap();addClip({type:"media",track:"media",kind:"image",el:k,lot:an,name:f.name,dur,p:{fit:"contain"}});buildTL();req();toast("اتضاف Lottie: "+dur.toFixed(1)+" ث")}
+{const _imp=importFiles;importFiles=async function(files){const rest=[];for(const f of files){if(/\.(json|lottie)$/i.test(f.name)){try{await lottieAdd(f)}catch(e){toast(e.message)}}else rest.push(f)}if(rest.length)return _imp(rest)}}
 
 </script>
 </body></html>
