@@ -86,7 +86,7 @@ RQ.open=()=>{
  if(RQ.el&&RQ.el.style.display!=="none"){RQ.el.style.display="none";return}
  if(!RQ.el){
   const el=document.createElement("div");el.id="rqPanel";
-  el.style.cssText="position:fixed;z-index:70;inset-inline-start:12px;top:70px;width:min(330px,92vw);max-height:60vh;overflow:auto;padding:10px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;direction:rtl;font-size:12px;color:var(--tx);box-shadow:0 12px 40px #0008";
+  el.style.cssText="position:fixed;z-index:70;inset-inline-end:12px;top:70px;width:min(330px,92vw);max-height:60vh;overflow:auto;padding:10px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;direction:rtl;font-size:12px;color:var(--tx);box-shadow:0 12px 40px #0008";
   el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
     <b style="flex:1">طابور التصدير</b>
     <button class="ds-btn gh" id="rqX" style="flex:0 0 auto;padding:2px 8px">اقفل</button></div>
