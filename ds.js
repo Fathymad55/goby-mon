@@ -81,11 +81,13 @@ svg[stroke="currentColor"],svg[stroke="currentColor"] *{stroke-width:var(--ds-ic
    <label class="ds-lab">أطراف الأيقونات</label>
    <select class="ds-in" id="dsCap"><option value="round"${this.t.icCap==="round"?" selected":""}>مدوّرة</option><option value="butt"${this.t.icCap==="butt"?" selected":""}>مستقيمة</option><option value="square"${this.t.icCap==="square"?" selected":""}>مربعة</option></select>
    <div class="ds-row" style="margin-top:14px"><button class="ds-btn gh" id="dsReset">إعادة الضبط</button><button class="ds-btn" id="dsCopy">نسخ الإعدادات</button><button class="ds-btn pri" id="dsClose">تم</button></div>
-   <p class="ds-note">الإعدادات متحفوظة على الجهاز ده لوحده.</p></div>`;
+   <label class="ds-chk" style="margin-top:10px"><input type="checkbox" id="dsPill"> إظهار مؤشر الأداء (للمطوّر)</label>
+   <p class="ds-note">الإعدادات متحفوظة على الجهاز ده لوحده. مؤشر الأداء مخفي افتراضيًا — التطبيق بيتكيّف لوحده بدون أي رسائل.</p></div>`;
   document.body.appendChild(o);
   const upd=()=>{this.save();this.apply()};
   o.querySelectorAll("[data-ck]").forEach(i=>i.oninput=()=>{this.t[i.dataset.ck]=i.value;upd()});
   o.querySelectorAll("[data-sk]").forEach(i=>i.oninput=()=>{this.t[i.dataset.sk]=+i.value;const v=o.querySelector("#v_"+i.dataset.sk);if(v)v.textContent=i.value;upd()});
+  const _pl=o.querySelector("#dsPill");if(_pl){_pl.checked=!!(window.MODS&&MODS.pillOn);_pl.onchange=()=>{if(window.MODS)MODS.togglePill()}}
   o.querySelector("#dsCap").onchange=e=>{this.t.icCap=e.target.value;upd()};
   o.querySelector("#dsReset").onclick=()=>{this.reset();o.remove();this.open()};
   o.querySelector("#dsCopy").onclick=()=>{try{navigator.clipboard.writeText(JSON.stringify(this.t,null,1));toast("اتنسخ")}catch(e){toast("مش قادر أنسخ")}};
