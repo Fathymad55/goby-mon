@@ -5,8 +5,8 @@
  const Z={z:1,px:0,py:0};window.PVZ=Z;
  prev.style.overflow="hidden";prev.style.position=prev.style.position||"relative";stage.style.transformOrigin="50% 50%";
  const lab=document.createElement("div");
- lab.id="pvzBar";lab.style.cssText="position:absolute;inset-block-end:8px;inset-inline-start:8px;z-index:6;display:flex;gap:4px;align-items:center;direction:ltr";
- lab.innerHTML='<button class="ds-btn" id="pvzM" title="تصغير">−</button><span id="pvzL" style="min-width:48px;text-align:center;font-size:12px;color:var(--mu,#aaa)">100%</span><button class="ds-btn" id="pvzP" title="تكبير">+</button><button class="ds-btn" id="pvzF" title="ملاءمة / إعادة ضبط">ملاءمة</button>';
+ lab.id="pvzBar";lab.style.cssText="position:absolute;top:8px;left:8px;z-index:6;display:flex;gap:2px;align-items:center;direction:ltr;background:#0b0d12cc;border:1px solid #ffffff1a;border-radius:8px;padding:2px 4px;backdrop-filter:blur(4px)";
+ lab.innerHTML='<button class="ds-btn" style="min-width:0;width:24px;height:22px;padding:0;font-size:14px;line-height:1" id="pvzM" title="تصغير">−</button><span id="pvzL" style="min-width:48px;text-align:center;font-size:12px;color:var(--mu,#aaa)">100%</span><button class="ds-btn" style="min-width:0;width:24px;height:22px;padding:0;font-size:14px;line-height:1" id="pvzP" title="تكبير">+</button><button class="ds-btn" style="min-width:0;height:22px;padding:0 8px;font-size:11px;line-height:1" id="pvzF" title="ملاءمة / إعادة ضبط">ملاءمة</button>';
  prev.appendChild(lab);
  function apply(){stage.style.transform=Z.z===1&&!Z.px&&!Z.py?"":`translate(${Z.px}px,${Z.py}px) scale(${Z.z})`;document.getElementById("pvzL").textContent=Math.round(Z.z*100)+"%"}
  function center(){const r=stage.getBoundingClientRect();return{x:r.left+r.width/2-Z.px,y:r.top+r.height/2-Z.py}}
