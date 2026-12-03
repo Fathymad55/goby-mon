@@ -8,9 +8,10 @@ const DS_KEY="goby.ds.v1";
 const DSDEF={bg:"#14161f",p1:"#1c1f2b",p2:"#242838",ln:"#323752",ac:"#6c8cff",ac2:"#ff7ab6",
  tx:"#e8eaf6",mu:"#8a90ad",ok:"#3fd9b4",bad:"#ff5d8f",warn:"#ffd166",
  card1:"#252a4a",card2:"#161a32",cardLn:"#ffffff22",
+ clipVid:"#5b7bff",clipImg:"#ffb04a",clipAud:"#b184ff",clipSht:"#3fd9b4",clipTxt:"#ff6fa5",clipShp:"#4ec9ff",clipBg:"#8d96c0",clipFx:"#8d96c0",
  rS:8,rM:12,rL:16,rXL:22,sp:8,icW:2,icS:18,icCap:"round"};
 const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"اللون الأساسي",ac2:"اللون الثاني",
- tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت"};
+ tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت",clipVid:"كليب فيديو",clipImg:"كليب صورة",clipAud:"كليب صوت طويل",clipSht:"كليب قصير (<20ث)",clipTxt:"كليب نص",clipShp:"كليب شكل",clipBg:"كليب خلفية",clipFx:"كليب مؤثر"};
 const DS_SL={rS:["نصف قطر صغير",0,24],rM:["نصف قطر متوسط",0,30],rL:["نصف قطر كبير",0,40],rXL:["نصف قطر الكروت",0,48],
  sp:["وحدة المسافات",2,20],icW:["سُمك خط الأيقونات",1,4],icS:["مقاس الأيقونة",12,32]};
 
@@ -24,7 +25,7 @@ const DS={
 :root{--bg:${t.bg};--p1:${t.p1};--p2:${t.p2};--ln:${t.ln};--ac:${t.ac};--ac2:${t.ac2};--tx:${t.tx};--mu:${t.mu};
  --ds-ok:${t.ok};--ds-bad:${t.bad};--ds-warn:${t.warn};--ds-card1:${t.card1};--ds-card2:${t.card2};--ds-cardLn:${t.cardLn};
  --ds-r-s:${t.rS}px;--ds-r-m:${t.rM}px;--ds-r-l:${t.rL}px;--ds-r-xl:${t.rXL}px;--ds-sp:${t.sp}px;
- --ds-ic-w:${t.icW};--ds-ic-s:${t.icS}px;--ds-cap:${t.icCap}}
+ --ds-ic-w:${t.icW};--ds-ic-s:${t.icS}px;--ds-cap:${t.icCap};--ds-clip-vid:${t.clipVid};--ds-clip-img:${t.clipImg};--ds-clip-aud:${t.clipAud};--ds-clip-sht:${t.clipSht};--ds-clip-txt:${t.clipTxt};--ds-clip-shp:${t.clipShp};--ds-clip-bg:${t.clipBg};--ds-clip-fx:${t.clipFx}}
 .ds-panel{grid-column:1/-1;padding:var(--ds-sp);display:flex;flex-direction:column;gap:var(--ds-sp);direction:rtl}
 .ds-card{position:relative;background:linear-gradient(160deg,var(--ds-card1),var(--ds-card2));border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-xl);padding:calc(var(--ds-sp)*1.4);margin:0 0 calc(var(--ds-sp)*1.2);box-shadow:0 14px 30px #000a,inset 0 1px 0 #ffffff26,inset 0 -6px 14px #0006;direction:rtl}
 .ds-hd{display:flex;align-items:center;gap:var(--ds-sp);margin:0 0 calc(var(--ds-sp)*.9)}
@@ -90,6 +91,22 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 .ds-btn.pri:active{transform:translateY(3px);box-shadow:0 1px 0 #a3325f,0 3px 8px #000a,inset 0 2px 0 #ffffffa6}
 .ds-btn.gh:hover{border-color:var(--ac)}
 .ds-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:var(--ds-r-l);border:1px solid var(--ln);background:linear-gradient(160deg,var(--p2),var(--p1));color:var(--tx);font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 4px 10px #0007,inset 0 1px 0 #ffffff1f}
+
+/* ---- ألوان كليبات التايم لاين من التوكنز ---- */
+:root{--cl-vid:var(--ds-clip-vid);--cl-img:var(--ds-clip-img);--cl-aud:var(--ds-clip-aud);--cl-sht:var(--ds-clip-sht);
+ --cl-txt:var(--ds-clip-txt);--cl-shp:var(--ds-clip-shp);--cl-bg:var(--ds-clip-bg);--cl-fx:var(--ds-clip-fx)}
+.t-video{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-vid) 70%,#fff) 0%,var(--cl-vid) 52%,color-mix(in srgb,var(--cl-vid) 66%,#000) 100%)}
+.t-image{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-img) 70%,#fff) 0%,var(--cl-img) 52%,color-mix(in srgb,var(--cl-img) 66%,#000) 100%)}
+.t-audio{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-aud) 70%,#fff) 0%,var(--cl-aud) 52%,color-mix(in srgb,var(--cl-aud) 66%,#000) 100%)}
+.t-short{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-sht) 70%,#fff) 0%,var(--cl-sht) 52%,color-mix(in srgb,var(--cl-sht) 66%,#000) 100%)}
+.t-text{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-txt) 70%,#fff) 0%,var(--cl-txt) 52%,color-mix(in srgb,var(--cl-txt) 66%,#000) 100%)}
+.t-shape{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-shp) 70%,#fff) 0%,var(--cl-shp) 52%,color-mix(in srgb,var(--cl-shp) 66%,#000) 100%)}
+.t-bg{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-bg) 70%,#fff) 0%,var(--cl-bg) 52%,color-mix(in srgb,var(--cl-bg) 66%,#000) 100%)}
+.t-fx{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-fx) 70%,#fff) 0%,var(--cl-fx) 52%,color-mix(in srgb,var(--cl-fx) 66%,#000) 100%)}
+.clip.rep{filter:saturate(.86) brightness(1.13)}
+.clip.rep:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:repeating-linear-gradient(135deg,#ffffff1f 0 6px,transparent 6px 14px)}
+.clip.sel{outline:2px solid #fff!important;box-shadow:0 0 0 3px #7c9cffcc,0 8px 18px #000b!important}
 #logo3d{animation:dsBob 5s ease-in-out infinite}
 @keyframes dsBob{0%,100%{transform:translateY(0) rotate(-1.6deg) scale(1)}50%{transform:translateY(-2px) rotate(1.6deg) scale(1.03)}}
 #brand{cursor:pointer;transition:filter .2s,transform .2s}

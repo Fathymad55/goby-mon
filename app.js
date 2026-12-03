@@ -197,13 +197,43 @@ addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
  else if(e.key==="Delete"||e.key==="Backspace")delSel();else if(e.key==="ArrowLeft")seek(S.t-(e.shiftKey?1:1/30));else if(e.key==="ArrowRight")seek(S.t+(e.shiftKey?1:1/30));
  else if(e.key==="s")split();else if(e.key==="+"||e.key==="=")setZ(S.zoom*1.3);else if(e.key==="-")setZ(S.zoom/1.3);else if(e.key==="q")trimTo("l");else if(e.key==="w")trimTo("r");else if(e.key==="r")ripple();else if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();undo()}});
 // ================= TIMELINE =================
+
+function clipKind(c){
+ const dur=+c.dur||0;
+ if(c.type==="media"){
+  const el=c.el;
+  const isVid=!!(el&&(el.tagName==="VIDEO"||el.videoWidth));
+  if(isVid)return "video";
+  if(el&&el.tagName==="IMG")return "image";
+  return (c.p&&c.p.vid)?"video":"image";
+ }
+ if(c.type==="audio")return dur<20?"short":"audio";
+ if(["text","shape","bg"].includes(c.type))return c.type;
+ if(dur<20)return "short";
+ return c.type||"fx";
+}
+function clipClass(c){
+ const k=clipKind(c);
+ const m={video:"t-video",image:"t-image",audio:"t-audio",short:"t-short",text:"t-text",shape:"t-shape",bg:"t-bg",fx:"t-fx"};
+ return m[k]||"t-fx";
+}
+function clipSrcKey(c){
+ if(c.type==="media")return c.src||(c.el&&(c.el.currentSrc||c.el.src))||c.name||"";
+ if(c.type==="audio")return c.src||c.name||"";
+ return "";
+}
+
 const sc=$("#scroll"),lanes=$("#lanes"),inner=$("#inner");
 function buildTL(){
  const W=Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
  $("#names").innerHTML=S.tracks.map(t=>`<div style="height:${tlH(t)}px">${t.n}<b class="xt" data-id="${t.id}" title="حذف المسار">×</b><b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b></div>`).join("");$("#names").querySelectorAll(".xt").forEach(x=>x.onclick=()=>delTrack(+x.dataset.id));
  lanes.innerHTML="";
  S.tracks.forEach(tr=>{const ln=document.createElement("div");ln.className="lane";ln.dataset.k=tr.k;ln.dataset.id=tr.id;ln.style.height=tlH(tr)+"px";lanes.appendChild(ln);
-  S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("div");d.className="clip "+TK[c.type==="media"?"media":c.type]+(isSel(c)?" sel":"");d.dataset.id=c.id;
+  const _seenSrc={};
+  S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("div");
+   const _k=clipSrcKey(c);let _rep=false;
+   if(_k&&c.type==="media"){if(_seenSrc[_k])_rep=true;_seenSrc[_k]=(_seenSrc[_k]||0)+1}
+   d.className="clip "+clipClass(c)+(_rep?" rep":"")+(isSel(c)?" sel":"");d.dataset.id=c.id;
    d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r"></i>`;ln.appendChild(d);paintClip(d,c)})});
  // ruler
  let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;
