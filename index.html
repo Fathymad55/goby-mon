@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.9.6";
+const VERSION="0.9.7";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2914,6 +2914,22 @@ async function sicRender(slug,style){const [title,hex]=SIC[slug];const t=await (
  $("#sc3").onclick=()=>{sicStyle="3d";buildGrid()};$("#scf").onclick=()=>{sicStyle="flat";buildGrid()};
  Object.keys(SIC).forEach(slug=>{const ph=document.createElement("div");ph.style.cssText="height:70px;display:flex;align-items:center;justify-content:center";const it=item(SIC[slug][0],ph,async()=>{try{const k=await sicRender(slug,sicStyle);const im=new Image();im.src=k.toDataURL();await im.decode();snap();addClip({type:"media",track:"media",kind:"image",name:SIC[slug][0],el:im,p:{sc:.5}});buildTL();req()}catch(e){toast("محتاج إنترنت لتحميل الأيقونة")}});g.appendChild(it);
   sicRender(slug,sicStyle).then(k=>{k.style.cssText="height:70px;width:70px";ph.appendChild(k)}).catch(()=>{ph.textContent="⚠"})})}}
+
+// ===== simple background removal for still images (corner-colour flood fill; works on plain backgrounds only) =====
+async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast("متاح للصور بس");const W=el.naturalWidth||el.width,H=el.naturalHeight||el.height,sc=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*sc),h=Math.round(H*sc);
+ const k=document.createElement("canvas");k.width=w;k.height=h;const g=k.getContext("2d",{willReadFrequently:true});g.drawImage(el,0,0,w,h);const id=g.getImageData(0,0,w,h),d=id.data;
+ const px=(x,y)=>(y*w+x)*4;const cs=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>d.slice(px(x,y),px(x,y)+3));
+ const seen=new Uint8Array(w*h),st=[];const near=(i)=>cs.some(r=>Math.hypot(d[i]-r[0],d[i+1]-r[1],d[i+2]-r[2])<=tol);
+ const push=(x,y)=>{const p=y*w+x;if(!seen[p]&&near(p*4)){seen[p]=1;st.push(p)}};
+ for(let x=0;x<w;x++){push(x,0);push(x,h-1)}for(let y=0;y<h;y++){push(0,y);push(w-1,y)}
+ while(st.length){const p=st.pop(),x=p%w,y=(p/w)|0;if(x>0)push(x-1,y);if(x<w-1)push(x+1,y);if(y>0)push(x,y-1);if(y<h-1)push(x,y+1)}
+ let cut=0;for(let p=0;p<w*h;p++)if(seen[p]){d[p*4+3]=0;cut++}
+ // soften edge by 1px
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!seen[p]&&(seen[p-1]||seen[p+1]||seen[p-w]||seen[p+w]))d[p*4+3]=150}
+ g.putImageData(id,0,0);const im=new Image();im.src=k.toDataURL("image/png");await im.decode();snap();c.el=im;c.p.cut=1;req();toast(`اتشال ${Math.round(cut*100/(w*h))}% من الصورة كخلفية`);return cut/(w*h)}
+{const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||c.kind!=="image")return;const el=$("#insp");if(el.querySelector("#bcB"))return;
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>✂ شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
+ $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}}
 
 </script>
 </body></html>
