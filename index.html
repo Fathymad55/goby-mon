@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.9.4";
+const VERSION="0.9.5";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2421,7 +2421,7 @@ function insp(){const el=$("#insp"),c=sel();if(!c){el.innerHTML=`<h3>المشر�
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -2744,7 +2744,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  kids.slice(i0,stop<0?kids.length:stop).forEach(x=>wrap.appendChild(x));el.prepend(wrap)}}
 
 // ===== credits / licenses =====
-const CREDITS=[["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
+const CREDITS=[["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
 function showCredits(){let o=document.getElementById("credOv");if(!o){o=document.createElement("div");o.id="credOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
@@ -2887,6 +2887,17 @@ Object.assign(TRANS,{
  pp_tear:{n:"ورق: قطع ينزل (تقسيم)",f:(p,w,h)=>({a:clamp(p*3),clip:[0,0,w,h*(.5+.5*eOut(p))],ty:-(1-eOut(p))*h*.5,rot:(1-p)*.05})},
  pp_wobble:{n:"ورق: بندول",f:p=>({a:clamp(p*3),rot:Math.sin(p*12)*(1-p)*.35,s:.6+.4*eBack(p)})}
 });
+
+// ===== flags tab (flag-icons, MIT; lazy from jsDelivr CDN, needs internet; not bundled) =====
+const FLAGCODES="af,ax,al,dz,as,ad,ao,ai,aq,ag,ar,am,aw,sh-ac,au,at,az,bs,bh,bd,bb,es-pv,by,be,bz,bj,bm,bt,bo,bq,ba,bw,bv,br,io,bn,bg,bf,bi,cv,kh,cm,ca,ic,es-ct,ky,cf,cefta,td,cl,cn,cx,cp,cc,co,km,ck,cr,hr,cu,cw,cy,cz,ci,cd,dk,dg,dj,dm,do,eac,ec,eg,sv,gb-eng,gq,er,ee,sz,et,eu,fk,fo,fm,fj,fi,fr,gf,pf,tf,ga,es-ga,gm,ge,de,gh,gi,gr,gl,gd,gp,gu,gt,gg,gn,gw,gy,ht,hm,va,hn,hk,hu,is,in,id,ir,iq,ie,im,il,it,jm,jp,je,jo,kz,ke,ki,xk,kw,kg,la,lv,arab,lb,ls,lr,ly,li,lt,lu,mo,mg,mw,my,mv,ml,mt,mh,mq,mr,mu,yt,mx,md,mc,mn,me,ms,ma,mz,mm,na,nr,np,nl,nc,nz,ni,ne,ng,nu,nf,kp,mk,gb-nir,mp,no,om,pc,pk,pw,pa,pg,py,pe,ph,pn,pl,pt,pr,qa,cg,ro,ru,rw,re,bl,sh-hl,sh,kn,lc,mf,pm,vc,ws,sm,st,sa,gb-sct,sn,rs,sc,sl,sg,sx,sk,si,sb,so,za,gs,kr,ss,es,lk,ps,sd,sr,sj,se,ch,sy,tw,tj,tz,th,tl,tg,tk,to,tt,sh-ta,tn,tm,tc,tv,tr,ug,ua,ae,gb,un,um,us,xx,uy,uz,vu,ve,vn,vg,vi,gb-wls,wf,eh,ye,zm,zw".split(",");const FLAGV="7.2.3",FLAGU=c=>`https://cdn.jsdelivr.net/gh/lipis/flag-icons@${FLAGV}/flags/4x3/${c}.svg`;
+let flagQ="";const _dn=(()=>{try{return new Intl.DisplayNames(["ar"],{type:"region"})}catch(e){return null}})();
+const flagName=c=>{try{return _dn?_dn.of(c.toUpperCase())||c.toUpperCase():c.toUpperCase()}catch(e){return c.toUpperCase()}};
+{const _bg=buildGrid;buildGrid=function(){_bg();if(tab!=="flags")return;const g=$("#grid");g.innerHTML="";
+ const s=document.createElement("div");s.className="it";s.style.gridColumn="1/-1";s.innerHTML=`<div style="padding:8px"><input id="fq" placeholder="ابحث عن دولة" value="${flagQ}" style="width:100%"><div style="color:var(--mu);font-size:11px;margin-top:4px">${FLAGCODES.length} علم (MIT، flag-icons). بيتحمل من الإنترنت أول ما تختاره.</div></div>`;g.appendChild(s);
+ const list=FLAGCODES.filter(c=>!flagQ||flagName(c).includes(flagQ)||c.includes(flagQ.toLowerCase()));
+ list.forEach(c=>{const im=document.createElement("img");im.loading="lazy";im.src=FLAGU(c);im.style.cssText="width:100%;height:70px;object-fit:contain";const it=item(flagName(c),im,async()=>{const el=new Image();el.crossOrigin="anonymous";el.src=FLAGU(c);try{await el.decode()}catch(e){return toast("محتاج إنترنت لتحميل العلم")}
+  snap();addClip({type:"media",track:"media",kind:"image",name:flagName(c),el,p:{sc:.6}});buildTL();req()});g.appendChild(it)});
+ $("#fq").oninput=e=>{flagQ=e.target.value;const p=e.target.selectionStart;buildGrid();const q=$("#fq");q.focus();q.setSelectionRange(p,p)}}}
 
 </script>
 </body></html>
