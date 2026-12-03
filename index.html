@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.12.1";
+const VERSION="0.12.2";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2254,10 +2254,10 @@ function glActive(t){for(const c of S.clips){if(t<c.start||t>=c.start+c.dur)cont
 let MB=1,MBF=0;
 function clipXform(c,t,w,h){const P=c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p,o=trState(c,t,w,h);return{x:(P.x??.5)*w+o.tx,y:(P.y??.5)*h+o.ty,s:o.s*(P.sc||1),r:o.rot+(P.rot||0)}}
 function drawClipMB(ctx,c,t,w,h){const mb=c.p.mb||0;if(mb<=0||c.type==="bg")return drawClip(ctx,c,t,w,h);
- const sh=.004+mb*.055,a=clipXform(c,t-sh,w,h),b=clipXform(c,t+sh,w,h),m=Math.min(w,h)*.5;
+ const sh=.004+mb*.04,a=clipXform(c,t-sh,w,h),b=clipXform(c,t+sh,w,h),m=Math.min(w,h)*.5;
  const d=Math.hypot(b.x-a.x,b.y-a.y)+Math.abs(b.r-a.r)*m+Math.abs(b.s-a.s)*m;
  if(d<1.2)return drawClip(ctx,c,t,w,h);
- const k=Math.min(16,Math.max(3,Math.round(2+d/10+mb*4))),oM=MB,oF=MBF;MB=oM*Math.min(1,1.35/k);MBF=oF+mb*2.2;
+ const k=Math.min(26,Math.max(3,Math.round(3+mb*4+d/14))),oM=MB,oF=MBF;MB=oM*Math.min(1,1.45/k);MBF=oF+Math.min(12,mb*1.9);
  for(let i=0;i<k;i++)drawClip(ctx,c,t,w,h,-sh+2*sh*i/(k-1));
  MB=oM;MBF=oF}
 let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
@@ -2940,8 +2940,8 @@ function reelMake(c,mode){if(c.type!=="media")return;snap();const sx=S.w/S.h;
 // ===== blend modes + blur amount =====
 const BMODES=[["","عادي"],["multiply","ضرب (غامق)"],["screen","شاشة (فاتح)"],["overlay","أوفرلاي"],["soft-light","ضوء ناعم"],["hard-light","ضوء حاد"],["color-dodge","تفتيح لوني"],["color-burn","حرق لوني"],["darken","الأغمق"],["lighten","الأفتح"],["difference","فرق"],["exclusion","استبعاد"],["hue","تدرج"],["saturation","تشبع"],["color","لون"],["luminosity","إضاءة"]];
 {const _i2=insp;insp=function(){_i2();const c=sel();if(!c||c.type==="bg"&&0)return;const el=$("#insp");if(!c||el.querySelector("#bmB"))return;
- el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bmB" style="margin-top:10px"><h3>◐ دمج وطمس</h3><label>وضع الدمج مع اللي تحته</label><select id="bmS">${BMODES.map(m=>`<option value="${m[0]}"${(c.p.bm||"")===m[0]?" selected":""}>${m[1]}</option>`).join("")}</select><label>طمس (Blur)</label><input type="range" id="blS" min="0" max="60" value="${c.p.bl||0}"><label>موشن بلور (على الحركة) <b id="mbV">${Math.round((c.p.mb||0)*100)}</b></label><input type="range" id="mbS" min="0" max="100" step="5" value="${Math.round((c.p.mb||0)*100)}"><div style="color:var(--mu);font-size:11px;line-height:1.6">موشن بلور = تمويه اتجاهي بيتحسب من سرعة العنصر نفسه (حركة/كي فريمز/انتقال). 0 = مقفول.</div></div>`);
- $("#bmS").onchange=e=>{snap();c.p.bm=e.target.value||undefined;req()};$("#blS").oninput=e=>{c.p.bl=+e.target.value||undefined;req()};$("#blS").onchange=()=>snap();$("#mbS").oninput=e=>{c.p.mb=+e.target.value/100||undefined;$("#mbV").textContent=e.target.value;req()};$("#mbS").onchange=()=>snap()}}
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bmB" style="margin-top:10px"><h3>◐ دمج وطمس</h3><label>وضع الدمج مع اللي تحته</label><select id="bmS">${BMODES.map(m=>`<option value="${m[0]}"${(c.p.bm||"")===m[0]?" selected":""}>${m[1]}</option>`).join("")}</select><label>طمس (Blur)</label><input type="range" id="blS" min="0" max="60" value="${c.p.bl||0}"><label>موشن بلور (على الحركة) <b id="mbV">${Math.round((c.p.mb||0)*100)}%</b></label><input type="range" id="mbS" min="0" max="600" step="10" value="${Math.round((c.p.mb||0)*100)}"><div style="color:var(--mu);font-size:11px;line-height:1.6">موشن بلور = تمويه اتجاهي بيتحسب من سرعة العنصر نفسه (حركة/كي فريمز/انتقال). 0 = مقفول.</div></div>`);
+ $("#bmS").onchange=e=>{snap();c.p.bm=e.target.value||undefined;req()};$("#blS").oninput=e=>{c.p.bl=+e.target.value||undefined;req()};$("#blS").onchange=()=>snap();$("#mbS").oninput=e=>{c.p.mb=+e.target.value/100||undefined;$("#mbV").textContent=e.target.value+"%";req()};$("#mbS").onchange=()=>snap()}}
 
 // ===== paper-style entrance/exit (procedural, transform-only; approximate: no real tearing/burning textures) =====
 Object.assign(TRANS,{
