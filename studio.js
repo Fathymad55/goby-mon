@@ -95,6 +95,7 @@ function stShell(){
  $("#stSeek").oninput=e=>{STU.t=+e.target.value/1000*(STU.dur||5);STU.paint()};
  $("#stDur").onchange=e=>{STU.dur=Math.max(.5,Math.min(60,+e.target.value||5));STU.saveDraft();STU.paint()};
  $("#stPng").onclick=()=>STU.exportPNG();
+
  $("#stAdd").onclick=()=>STU.addToTimeline();
  $("#stSaveP").onclick=()=>STU.saveProject();
  $("#stSearch").oninput=()=>STU.paintGrid();
