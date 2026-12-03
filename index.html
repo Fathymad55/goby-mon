@@ -118,6 +118,9 @@ input[type=range]:hover::-webkit-slider-thumb,input[type=range]:active::-webkit-
 button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{transform:scale(.96)}
 .it{transition:transform .14s,border-color .14s,box-shadow .14s}.it:hover{transform:translateY(-2px);box-shadow:0 8px 18px #0008}
 .clip{transition:filter .12s}.clip:hover{filter:brightness(1.12)}
+.ib .tlb{display:none!important}.ib{gap:3px}.ib .bdg{font-size:10px;font-weight:700;color:#dfe4ff;background:#0007;border-radius:6px;padding:0 4px;line-height:14px;font-style:normal}
+#tip{position:fixed;z-index:400;display:none;pointer-events:none;background:#0e1120f5;border:1px solid #6c8cff99;color:#fff;padding:5px 9px;border-radius:10px;font-size:12px;box-shadow:0 10px 26px #000c;white-space:nowrap;direction:rtl;max-width:70vw}
+#tip kbd{background:#ffffff24;border-radius:5px;padding:1px 6px;margin-inline-start:7px;font-size:11px;font-family:ui-monospace,monospace;direction:ltr;display:inline-block}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head><body>
@@ -2221,7 +2224,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.15.0";
+const VERSION="0.16.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2402,16 +2405,16 @@ function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(
 function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req()}
 $("#play").onclick=()=>S.playing?pause():play();
 $("#bStart").onclick=()=>seek(0);$("#bBack").onclick=()=>seek(S.t-1);$("#bFwd").onclick=()=>seek(S.t+1);
-$("#bLoop").onclick=e=>{S.loop=!S.loop;e.target.textContent="تكرار: "+(S.loop?"نعم":"لا")};
+$("#bLoop").onclick=()=>{S.loop=!S.loop;chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"))};
 $("#bFull").onclick=()=>cv.requestFullscreen?.();
 const QL=[[1,"كاملة"],[.5,"نصف"],[.25,"ربع"]];
 $("#bQ").onclick=()=>{const i=QL.findIndex(q=>q[0]===S.q);S.q=QL[(i+1)%3][0];qLabel();sizeCanvas();req()};
-function qLabel(){const b=$("#bQ");[...b.childNodes].forEach(n=>n.nodeType===3&&n.remove());b.append("جودة المعاينة: "+QL.find(q=>q[0]===S.q)[1])}
+function qLabel(){chromeSet("bQ","جودة المعاينة: "+QL.find(q=>q[0]===S.q)[1])}
 $("#bFloat").onclick=()=>{const p=$("#prev");p.classList.toggle("float");if(p.classList.contains("float")&&!p.dataset.pos){p.style.left="40px";p.style.top="70px";p.dataset.pos=1}setTimeout(()=>{buildTL();req()},50)};
 {const p=$("#prev"),bar=document.createElement("div");bar.id="fbar";bar.textContent="⠿ اسحب لتحريك المعاينة، واسحب الركن لتغيير الحجم";p.prepend(bar);let d=null;
  bar.addEventListener("pointerdown",e=>{if(!p.classList.contains("float"))return;bar.setPointerCapture(e.pointerId);d=[e.clientX-p.offsetLeft,e.clientY-p.offsetTop]});
  bar.addEventListener("pointermove",e=>{if(d){p.style.left=clamp(e.clientX-d[0],0,innerWidth-80)+"px";p.style.top=clamp(e.clientY-d[1],0,innerHeight-60)+"px"}});bar.addEventListener("pointerup",()=>d=null)}
-$("#bAspect").onclick=e=>{const v=S.w===1080;S.w=v?1920:1080;S.h=v?1080:1920;e.target.textContent=v?"16:9":"9:16";sizeCanvas();req()};
+$("#bAspect").onclick=()=>{const v=S.w===1080;S.w=v?1920:1080;S.h=v?1080:1920;chromeSet("bAspect",v?"16:9":"9:16",v?"16:9":"9:16");sizeCanvas();req()};
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.code==="Space"){e.preventDefault();S.playing?pause():play()}
  else if(e.key==="Delete"||e.key==="Backspace")delSel();else if(e.key==="ArrowLeft")seek(S.t-(e.shiftKey?1:1/30));else if(e.key==="ArrowRight")seek(S.t+(e.shiftKey?1:1/30));
@@ -2477,7 +2480,7 @@ function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>{if(redo.length){hist.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(redo.pop())}};
 $("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.zoom=clamp(z,20,300);$("#zoom").value=S.zoom;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
 $("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>setZ((sc.clientWidth-30)/(S.dur+1));
-$("#bSnapT").onclick=e=>{S.nosnap=!S.nosnap;e.target.textContent="مغناطيس: "+(S.nosnap?"لا":"نعم")};
+$("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
 $("#bKeys").onclick=()=>alert("اختصارات:\nمسافة = تشغيل/إيقاف\nS = قص عند المؤشر\nQ = قص قبل المؤشر\nW = قص بعد المؤشر\nR = حذف وسد الفراغ\nDelete = حذف\n← → = إطار بإطار (Shift = ثانية)\n+ / - = تكبير/تصغير التايم لاين\nCtrl+Z = تراجع\nCtrl+عجلة الماوس = تكبير");
 $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
 $("#bInsp").onclick=()=>$("#insp").classList.toggle("show");
@@ -2696,7 +2699,7 @@ const GC={play:["#ff9a5a","#ff3d81"],pause:["#ff9a5a","#ff3d81"],undo:["#7be0ff"
 let _ic=0;function ICON(n,sz=22){const g=GL[n]||GL.plus,c=GC[n]||["#a5b4fc","#4f46e5"],id="g"+(_ic++);
  const h="h"+id,e="e"+id;
  return `<svg class="ic" width="${sz}" height="${sz}" viewBox="0 0 32 32"><defs><linearGradient id="${id}" x1="0" y1="0" x2=".28" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".5" stop-color="${c[0]}"/><stop offset="1" stop-color="${c[1]}"/></linearGradient><radialGradient id="${h}" cx=".33" cy=".2" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset=".5" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="${e}" x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient><filter id="s${id}" x="-35%" y="-35%" width="170%" height="170%"><feDropShadow dx="0" dy="2.4" stdDeviation="2.6" flood-color="#000" flood-opacity=".34"/></filter></defs><g filter="url(#s${id})"><rect x="1.6" y="1.6" width="28.8" height="28.8" rx="10" fill="url(#${id})"/><rect x="1.6" y="1.6" width="28.8" height="28.8" rx="10" fill="url(#${e})"/><rect x="1.6" y="1.6" width="28.8" height="28.8" rx="10" fill="url(#${h})"/></g><g transform="translate(6.5 6.5) scale(.79)"><path d="${g}" fill="#000" opacity=".2" transform="translate(0 .7)"/><path d="${g}" fill="#fff" fill-rule="evenodd"/></g><rect x="2.2" y="2" width="27.6" height="28" rx="9.6" fill="none" stroke="#fff" stroke-opacity=".15" stroke-width=".9"/></svg>`}
-const IM={bUndo:"undo",bRedo:"redo",bAspect:"aspect",bQ:"q",bInsp:"props",bExp:"exp",bStart:"first",bBack:"slow",bFwd:"fast",bLoop:"loop",bFull:"full",bAddV:"vid",bAddA:"aud",bTL:"split",bTR:"split",bRip:"rip",bSplit:"split",bDup:"dup",bDel:"del",bSnapT:"mag",bZo:"minus",bZi:"plus",bFit:"fit",bKeys:"keys"};
+const IM={bFl:"full",mvTog:"media",bFloat:"full",bPF:"media",bFonts:"text",bCred:"q",bExp2:"exp",bUndo:"undo",bRedo:"redo",bAspect:"aspect",bQ:"q",bInsp:"props",bExp:"exp",bStart:"first",bBack:"slow",bFwd:"fast",bLoop:"loop",bFull:"full",bAddV:"vid",bAddA:"aud",bTL:"split",bTR:"split",bRip:"rip",bSplit:"split",bDup:"dup",bDel:"del",bSnapT:"mag",bZo:"minus",bZi:"plus",bFit:"fit",bKeys:"keys"};
 function decorate(){for(const id in IM){const b=document.getElementById(id);if(b&&!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(IM[id],id==="bExp"?20:22));b.classList.add("ib")}}
  const p=$("#play");if(p&&!p.dataset.d){p.dataset.d=1;p.innerHTML=ICON("play",30);p.classList.remove("pri")}
  document.querySelectorAll("#tabs button").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(({bg:"bg",text:"text",shape:"shape",trans:"trans",filt:"filt",fx:"fx",sfx:"sfx",media:"media"})[b.dataset.t],18));b.classList.add("ib")}});
@@ -3277,6 +3280,45 @@ function connInit(){
  setInterval(probe,30000);
 }
 connInit();
+
+// ================= أيقونات بدون نص + tooltips (اسم + اختصار) =================
+const TIPS={bFl:["معاينة عائمة داخل المشهد",""],mvTog:["المكتبة ⇄ التايم لاين",""],bUndo:["تراجع","Ctrl+Z"],bRedo:["إعادة",""],bAspect:["نسبة الأبعاد 9:16 / 16:9",""],bQ:["جودة المعاينة",""],bFloat:["معاينة عائمة",""],bPF:["ملفات المشروع",""],bInsp:["خصائص العنصر",""],bFonts:["مجلدات الخطوط",""],bCred:["المصادر والتراخيص",""],bExp2:["بث مباشر",""],bExp:["تصدير فيديو",""],bStart:["أول المشروع",""],bBack:["رجوع ثانية","←"],bFwd:["تقدّم ثانية","→"],play:["تشغيل / إيقاف","مسافة"],bLoop:["تكرار التشغيل",""],bFull:["شاشة كاملة",""],bAddV:["مسار فيديو جديد",""],bAddA:["مسار صوت جديد",""],bSplit:["قص عند المؤشر","S"],bTL:["قص قبل المؤشر","Q"],bTR:["قص بعد المؤشر","W"],bRip:["حذف وسد الفراغ","R"],bDup:["تكرار العنصر","Ctrl+D"],bDel:["حذف المحدد","Delete"],bSnapT:["مغناطيس الالتصاق",""],bZo:["تصغير الزوم","-"],bZi:["تكبير الزوم","+"],bFit:["ملء العرض",""],bKeys:["اختصارات الكيبورد",""]};
+const TIPS_TAB={bg:"خلفيات",text:"نصوص",shape:"عناصر 3D",trans:"انتقالات",filt:"فلاتر",fx:"مؤثرات",sfx:"أصوات",flags:"أعلام",icons:"أيقونات",tts:"تعليق صوتي",cap:"ترجمة",media:"ميديا"};
+function escT(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function ensureTip(){let t=document.getElementById("tip");if(!t){t=document.createElement("div");t.id="tip";document.body.appendChild(t)}return t}
+let tipTimer=null,suppressClick=false;
+function showTip(el,x,y){if(!el)return;const tip=ensureTip();
+ const lbl=el.dataset.tip||"";if(!lbl)return;const sc=el.dataset.sc||"";
+ tip.innerHTML=escT(lbl)+(sc?`<kbd>${escT(sc)}</kbd>`:"");tip.style.display="block";
+ const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+ let px=(x==null)?(r.left+r.width/2-tw/2):x-tw/2, py=(y==null)?(r.top-th-9):y-th;
+ if(py<6)py=r.bottom+9;
+ px=Math.max(6,Math.min(innerWidth-tw-6,px));py=Math.max(6,Math.min(innerHeight-th-6,py));
+ tip.style.left=px+"px";tip.style.top=py+"px"}
+function hideTip(){const t=document.getElementById("tip");if(t)t.style.display="none";clearTimeout(tipTimer);tipTimer=null}
+function hideLabels(){
+ document.querySelectorAll("#top button,#tlbar button,#ctl button,#tabs button,#mvTog").forEach(b=>{
+  const id=b.id;
+  if(TIPS[id]){b.dataset.tip=TIPS[id][0];b.dataset.sc=TIPS[id][1]||""}
+  else if(b.dataset.t&&TIPS_TAB[b.dataset.t]){b.dataset.tip=TIPS_TAB[b.dataset.t];b.dataset.sc=""}
+  else{const lbl=(b.dataset.tip||b.textContent||"").trim();if(lbl){b.dataset.tip=lbl;b.dataset.sc=""}}
+  const al=b.dataset.tip+(b.dataset.sc?" ("+b.dataset.sc+")":"");b.setAttribute("aria-label",al);if(!b.title)b.title=al;
+  [...b.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.trim()){const sp=document.createElement("span");sp.className="tlb";sp.textContent=n.textContent;n.replaceWith(sp)}});
+  b.classList.add("ib")})}
+function chromeSet(id,text,badge){const b=document.getElementById(id);if(!b)return;
+ let st=badge;if(st==null){const p=String(text).split(":");st=p.length>1?p.slice(1).join(":").trim():String(text).trim()}
+ let bd=b.querySelector(".bdg");if(!bd){bd=document.createElement("i");bd.className="bdg";b.appendChild(bd)}
+ bd.textContent=st;b.dataset.tip=(TIPS[id]?TIPS[id][0]:text);b.setAttribute("aria-label",b.dataset.tip+" — "+st)}
+document.addEventListener("mouseover",e=>{const b=e.target.closest&&e.target.closest(".ib");if(b)showTip(b)});
+document.addEventListener("mouseout",e=>{const b=e.target.closest&&e.target.closest(".ib");if(b)hideTip()});
+document.addEventListener("focusin",e=>{const b=e.target.closest&&e.target.closest(".ib");if(b)showTip(b)});
+document.addEventListener("focusout",()=>hideTip());
+addEventListener("scroll",()=>hideTip(),true);
+document.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"){const b=e.target.closest&&e.target.closest(".ib");if(!b)return;clearTimeout(tipTimer);tipTimer=setTimeout(()=>{showTip(b,e.clientX,e.clientY-30);suppressClick=true},480)}});
+["pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(tipTimer)));
+document.addEventListener("click",e=>{if(suppressClick){suppressClick=false;e.stopPropagation();e.preventDefault()}},true);
+{const _bt2=buildTabs,_bl2=buildTL;buildTabs=function(){_bt2();hideLabels()};buildTL=function(){_bl2();hideLabels()}}
+setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"));chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"));chromeSet("bAspect",S.w===1080?"9:16":"16:9",S.w===1080?"9:16":"16:9");qLabel()}catch(e){}},0);
 
 </script>
 </body></html>
