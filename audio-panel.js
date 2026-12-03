@@ -71,7 +71,7 @@ function audMixerBuild(){
  if(!el)return;
  const tracks=S.tracks.filter(t=>t.k==="audio"||S.clips.some(c=>c.track===t.id&&(c.type==="audio"||(c.type==="media"&&c.abuf))));
  if(!tracks.length){el.innerHTML='<p class="ds-note">مفيش مسارات صوت لسه. ضيف مسار صوت أو كليب فيه صوت.</p>';return}
- const mx=`<div class="audrow" style="border-bottom:2px solid var(--ln)"><div class="audnm">الماستر<span id="audLufsV">—</span></div><div class="audmid"><input type="range" class="audf" id="audMst" min="0" max="150" value="${Math.round((S.master==null?1:S.master)*100)}"><div class="audbtn"><button id="audLufsB" style="flex:0 0 auto;padding:2px 6px">قياس LUFS</button><button id="audLimB" class="${S.limit===false?"":"on"}" style="flex:0 0 auto;padding:2px 6px">Limiter</button></div></div><canvas class="audm" width="26" height="54" data-an="__m"></canvas></div>`;
+ const mx=`<div class="audrow" style="border-bottom:2px solid var(--ln)"><div class="audnm">الماستر<span id="audLufsV">—</span></div><div class="audmid"><input type="range" class="audf" id="audMst" min="0" max="150" value="${Math.round((S.master==null?1:S.master)*100)}"><div class="audbtn"><button id="audLufsB" style="flex:0 0 auto;padding:2px 6px">قياس LUFS</button><button id="audNormB" style="flex:0 0 auto;padding:2px 6px">تطبيع -14</button><button id="audLimB" class="${S.limit===false?"":"on"}" style="flex:0 0 auto;padding:2px 6px">Limiter</button></div></div><canvas class="audm" width="26" height="54" data-an="__m"></canvas></div>`;
  el.innerHTML=mx+tracks.map(tr=>{
   const vol=Math.round((tr.vol==null?1:tr.vol)*100);
   return `<div class="audrow" data-id="${tr.id}">
@@ -82,6 +82,8 @@ function audMixerBuild(){
   </div>`}).join("");
  {const ms=el.querySelector("#audMst");if(ms)ms.oninput=()=>{S.master=(+ms.value)/100;if(AUDP.bus)AUDP.bus.gain.value=S.master;S.dirty=true};
   const lb=el.querySelector("#audLimB");if(lb)lb.onclick=()=>{S.limit=S.limit===false;lb.classList.toggle("on",S.limit!==false);S.dirty=true};
+  const nb=el.querySelector("#audNormB");if(nb)nb.onclick=async()=>{const v=el.querySelector("#audLufsV");if(v)v.textContent="…";
+   const r=await audNormalize(-14);if(v&&r)v.textContent=r.lufs+" LUFS";};
   const lu=el.querySelector("#audLufsB");if(lu)lu.onclick=async()=>{const v=el.querySelector("#audLufsV");if(v)v.textContent="…";await audMeasureLufs()};}
  el.querySelectorAll(".audf").forEach(r=>r.oninput=()=>{
   const tr=S.tracks.find(t=>String(t.id)===r.dataset.id);if(!tr)return;
@@ -177,3 +179,22 @@ async function audMeasureLufs(){
   if(el)el.textContent=r?(r.lufs+" LUFS · "+r.lra+" LU"):"—";
   return r}catch(e){return null}
 }
+
+async function audNormalize(target){
+ target=target==null?-14:target;
+ try{
+  pause();
+  const before=await audLufs(await renderAudioOffline(S.dur,48000,0));
+  if(!before||!isFinite(before.lufs))return null;
+  const gainDb=target-before.lufs;
+  const cur=(S.master==null?1:S.master);
+  let next=cur*Math.pow(10,gainDb/20);
+  next=Math.max(0,Math.min(2,next));
+  S.master=next;S.dirty=true;
+  if(AUDP.bus)AUDP.bus.gain.value=next;
+  try{audMixerBuild()}catch(e){}
+  const after=await audLufs(await renderAudioOffline(S.dur,48000,0));
+  return {before:before.lufs,after:after?after.lufs:null,lufs:after?after.lufs:null,master:next};
+ }catch(e){return null}
+}
+try{window.audNormalize=audNormalize}catch(e){}
