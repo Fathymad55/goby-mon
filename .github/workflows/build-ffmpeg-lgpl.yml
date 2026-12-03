@@ -30,10 +30,25 @@ jobs:
       - name: Build core in emsdk container
         shell: bash
         run: |
-          set -euo pipefail
-          docker run --rm -v "$PWD/core:/src" -w /src emscripten/emsdk:3.1.32 bash -lc "export EMSDK=/emsdk; bash ./build.sh" 2>&1 | tail -120
+          set -uo pipefail
+          set +e
+          docker run --rm -v "$PWD/core:/src" -w /src emscripten/emsdk:3.1.32 bash -lc "export EMSDK=/emsdk; bash ./build.sh" > build.log 2>&1
+          rc=$?
+          echo "docker exit code: $rc"
+          echo "--- last 200 log lines:"
+          tail -200 build.log
+          echo "--- first error-ish lines:"
+          grep -nEi "error|not found|no such|fatal|failed" build.log | head -40
           echo "--- built files:"
           find core/wasm -name "ffmpeg-core*" | head -20
+          exit $rc
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-build-log
+          path: build.log
+          retention-days: 14
       - name: Collect
         shell: bash
         run: |
