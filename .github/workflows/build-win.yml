@@ -1,0 +1,38 @@
+name: build-windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build web dist
+        shell: bash
+        run: python build.py
+      - name: Install deps
+        working-directory: electron
+        run: npm install
+      - name: Build one-click installer + portable
+        working-directory: electron
+        run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goby-mon-windows
+          path: |
+            electron/release/*.exe
+            electron/release/latest.yml
+          retention-days: 30
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            electron/release/*.exe
+            electron/release/latest.yml

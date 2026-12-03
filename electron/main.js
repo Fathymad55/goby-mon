@@ -1,0 +1,59 @@
+const {app,BrowserWindow,Menu,dialog,ipcMain,session}=require("electron");
+let autoUpdater=null;try{({autoUpdater}=require("electron-updater"))}catch(e){}
+const path=require("path"),fs=require("fs");
+let win=null;
+function createWin(){
+  win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",
+    webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
+  win.loadFile(path.join(__dirname,"app","index.html"));
+  win.on("closed",()=>{win=null});
+}
+app.whenReady().then(()=>{
+  session.defaultSession.setPermissionRequestHandler((wc,permission,cb)=>{
+    if(["local-fonts","font-access","clipboard-read","media"].includes(permission))return cb(true);
+    cb(false);
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {label:"ملف",submenu:[
+      {label:"استيراد...",accelerator:"Ctrl+O",click:()=>win&&win.webContents.send("menu","import")},
+      {type:"separator"},
+      {label:"تصدير الفيديو",accelerator:"Ctrl+E",click:()=>win&&win.webContents.send("menu","export")},
+      {type:"separator"},
+      {label:"خروج",role:"quit"}]},
+    {label:"تحرير",submenu:[{role:"undo"},{role:"redo"},{type:"separator"},{role:"cut"},{role:"copy"},{role:"paste"},{role:"selectAll"}]},
+    {label:"عرض",submenu:[{role:"reload"},{role:"togglefullscreen"},{role:"zoomIn"},{role:"zoomOut"},{role:"resetZoom"},{role:"toggleDevTools"}]},
+    {label:"مساعدة",submenu:[{label:"المصادر والتراخيص",click:()=>win&&win.webContents.executeJavaScript("window.showCredits&&showCredits()")},{label:"نسخة التطبيق",click:()=>dialog.showMessageBox(win,{message:"Goby mon "+app.getVersion()+"\nElectron "+process.versions.electron})}]}
+  ]));
+  createWin();
+  if(autoUpdater&&app.isPackaged){
+    autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;
+    autoUpdater.on("update-downloaded",(i)=>{
+      dialog.showMessageBox(win,{type:"info",buttons:["إعادة التشغيل الآن","لاحقًا"],defaultId:0,cancelId:1,
+        title:"تحديث جاهز",message:"نزل تحديث جديد (v"+i.version+").","detail":"تحب تشغّل التطبيق بالنسخة الجديدة دلوقتي؟"}).then(r=>{if(r.response===0)autoUpdater.quitAndInstall()});
+    });
+    autoUpdater.on("error",()=>{});
+    setTimeout(()=>{autoUpdater.checkForUpdates().catch(()=>{})},8000);
+  }
+});
+app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
+app.on("activate",()=>{if(!win)createWin()});
+ipcMain.handle("save-file",async(e,{name,data})=>{
+  const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath("videos"),name)});
+  if(r.canceled||!r.filePath)return {ok:false};
+  fs.writeFileSync(r.filePath,Buffer.from(data));return {ok:true,path:r.filePath};
+});
+ipcMain.handle("pick-files",async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:["openFile","multiSelections"],filters:[{name:"ميديا",extensions:["mp4","mov","mkv","avi","webm","mp3","wav","m4a","png","jpg","jpeg","gif","webp","srt"]}]});
+  return r.canceled?[]:r.filePaths;
+});
+ipcMain.handle("pick-font-folder",async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:["openDirectory"]});
+  if(r.canceled||!r.filePaths[0])return {fonts:[]};
+  const dir=r.filePaths[0],out=[];
+  const walk=(d,depth)=>{if(depth>2)return;for(const f of fs.readdirSync(d)){const p=path.join(d,f);let st;try{st=fs.statSync(p)}catch(e){continue}
+    if(st.isDirectory())walk(p,depth+1);
+    else if(/\.(ttf|otf|woff2?)$/i.test(f)){try{out.push({name:path.basename(f).replace(/\.[^.]+$/,""),data:fs.readFileSync(p)})}catch(e){}}}};
+  walk(dir,0);
+  return {fonts:out};
+});
+ipcMain.handle("read-file",async(e,p)=>{try{return fs.readFileSync(p)}catch(err){return null}});

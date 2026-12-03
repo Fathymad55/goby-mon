@@ -1,0 +1,11 @@
+dist/
+electron/app/
+electron/node_modules/
+electron/release/
+node_modules/
+__*.html
+__*.js
+*.mp4
+*.wav
+shot1.png
+.DS_Store

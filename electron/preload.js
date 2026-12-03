@@ -1,0 +1,10 @@
+const {contextBridge,ipcRenderer}=require("electron");
+contextBridge.exposeInMainWorld("montageNative",{
+  platform:process.platform,
+  versions:{electron:process.versions.electron,chrome:process.versions.chrome},
+  saveBlob:(name,buf)=>ipcRenderer.invoke("save-file",{name,data:Buffer.from(buf)}),
+  pickFiles:()=>ipcRenderer.invoke("pick-files"),
+  readFile:(p)=>ipcRenderer.invoke("read-file",p),
+  pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
+  transcode:null
+});
