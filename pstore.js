@@ -93,8 +93,8 @@
  let autoBusy=false;
  async function autoSave(){if(autoBusy||!S.clips.length||!profId())return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
  async function restoreAutoIDB(){if(!profId())return false;const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
-  if(!confirm("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟"))return true;
-  await openRec(r,true);return true}
+  askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
+  return true}
  // ---- ربط مع الاستيراد ----
  if(typeof importFiles==="function"){const _i=importFiles;importFiles=async function(files){const n0=S.media.length,fl=[...files];await _i.apply(this,arguments);
   for(let i=n0;i<S.media.length;i++){const m=S.media[i],f=fl.find(x=>x.name===m.name);if(f&&(m.kind==="audio"||m.kind==="image"))m.srcFile=f}
@@ -142,5 +142,5 @@
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  window.PS={exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
- try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}
+ addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();

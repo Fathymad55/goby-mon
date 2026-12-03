@@ -28,5 +28,5 @@
  prev.addEventListener("touchmove",e=>{if(e.touches.length===2){e.preventDefault();const a=e.touches[0],b=e.touches[1],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
   if(d0)zoomAt(d/d0,(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);d0=d}},{passive:false});
  prev.addEventListener("touchend",()=>{d0=0});
- try{MODS.register("pvzoom",{label:"زووم المعاينة"})}catch(e){}
+ addEventListener("load",()=>{try{MODS.register("pvzoom",{label:"زووم المعاينة"})}catch(e){}});
 })();

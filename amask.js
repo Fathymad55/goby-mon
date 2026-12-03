@@ -124,5 +124,5 @@
      rd()}};
   insp.__am=1;window.insp=insp}
  window.AMASK={at,track,def,wrap,ui};
- try{wrap();ui();MODS.register("amask",{label:"أقنعة الشفافية"})}catch(e){console.error("amask",e)}
+ try{wrap();ui();addEventListener("load",()=>{try{MODS.register("amask",{label:"أقنعة الشفافية"})}catch(e){console.error("amask reg",e)}})}catch(e){console.error("amask",e)}
 })();

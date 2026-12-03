@@ -76,5 +76,5 @@
     $("#vmInv").onchange=e=>{snap();p.inv=e.target.checked;req()}}};
   insp.__vm=1;window.insp=insp}
  window.VMASK={analyze,VM,wrap,ui,getSeg};
- try{wrap();ui();MODS.register("vmask",{label:"عزل الشخص بالفيديو"})}catch(e){console.error("vmask",e)}
+ try{wrap();ui();addEventListener("load",()=>{try{MODS.register("vmask",{label:"عزل الشخص بالفيديو"})}catch(e){console.error("vmask reg",e)}})}catch(e){console.error("vmask",e)}
 })();

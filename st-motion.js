@@ -45,6 +45,14 @@
      x.font=font(fs);x.fillStyle=grad();x.textAlign="left";
      const total=x.measureText(ln).width, x0=W/2-total/2;
      let cx=x0;
+     if(/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/.test(ln)){
+      // عربي: الحروف لازم تتشكّل وتتوصّل، فبنرسم السطر كله مرة واحدة (RTL) ونكشفه بقناع من اليمين للشمال
+      const chs=Array.from(ln),n=chs.length,k=Math.max(0,Math.min(n,shown-used));used+=n;
+      if(k>0){x.save();try{x.direction="rtl"}catch(e){}x.textAlign="right";
+       const wk=k>=n?total:x.measureText(chs.slice(0,k).join("")).width,xr=x0+total;
+       x.beginPath();x.rect(xr-wk-(k>=n?4:0),y-fs,wk+(k>=n?8:0),fs*2);x.clip();
+       x.fillStyle=grad();x.fillText(ln,xr,y);x.restore()}
+      x.textAlign="center";return}
      for(const ch of ln){
       const on=used<shown;used++;
       const cw=x.measureText(ch).width;
