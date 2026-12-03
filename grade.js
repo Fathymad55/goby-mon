@@ -242,7 +242,9 @@ function run(gr,W,H){
  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
  g.viewport(0,0,W,H);
  g.bindTexture(g.TEXTURE_2D,tex);
- try{g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src)}catch(e){return null}
+ g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);
+ try{g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src)}catch(e){g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);return null}
+ g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);
  g.uniform1f(U.ex,gr.ex||0);g.uniform1f(U.ct,gr.ct===undefined?1:gr.ct);g.uniform1f(U.sa,gr.sa===undefined?1:gr.sa);
  g.uniform1f(U.tp,gr.tp||0);g.uniform1f(U.tn,gr.tn||0);g.uniform1f(U.gm,gr.gm||1);
  const con=curvesActive(gr.curves);
