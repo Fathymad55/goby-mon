@@ -927,7 +927,7 @@ $("#bExp").onclick=()=>expDialog();
 /* زر استوديو الموشن والـ3D */
 try{if(!document.getElementById("bStudio")){const top=document.getElementById("top");
  const sb=document.createElement("button");sb.id="bStudio";sb.className="ib";
- sb.innerHTML='<span class="ic" style="font-size:18px">🎬</span><span>استوديو</span>';
+ sb.innerHTML=ICON("fx",20)+"<span>استوديو</span>";
  sb.dataset.tip="استوديو الموشن جرافيك والـ3D";sb.title=sb.dataset.tip;
  sb.onclick=()=>{try{if(window.STU)STU.open();else toast("الاستوديو لسه بيحمّل")}catch(e){toast("مش قادر أفتح الاستوديو")}};
  if(top)top.insertBefore(sb,top.firstChild)}}catch(e){}

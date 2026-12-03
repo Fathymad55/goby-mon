@@ -4,12 +4,12 @@
    وستايل أيقوناته من توكنز مركزية هنا. تغيير أي توكن من لوحة
    «التصميم» بيتطبّق على التطبيق كله في نفس اللحظة.
    ========================================================== */
-const DS_KEY="goby.ds.v1";
-const DSDEF={bg:"#14161f",p1:"#1c1f2b",p2:"#242838",ln:"#323752",ac:"#6c8cff",ac2:"#ff7ab6",
- tx:"#e8eaf6",mu:"#8a90ad",ok:"#3fd9b4",bad:"#ff5d8f",warn:"#ffd166",
- card1:"#252a4a",card2:"#161a32",cardLn:"#ffffff22",
+const DS_KEY="goby.ds.v2";
+const DSDEF={bg:"#141518",p1:"#1b1c1f",p2:"#232428",ln:"#33343a",ac:"#ff7ab6",ac2:"#a855f7",
+ tx:"#e7e8ec",mu:"#8f9199",ok:"#3fd9b4",bad:"#ff5d8f",warn:"#ffd166",
+ card1:"#212227",card2:"#1a1b1e",cardLn:"#ffffff14",
  clipVid:"#5b7bff",clipImg:"#ffb04a",clipAud:"#b184ff",clipSht:"#3fd9b4",clipTxt:"#ff6fa5",clipShp:"#4ec9ff",clipBg:"#8d96c0",clipFx:"#8d96c0",
- rS:8,rM:12,rL:16,rXL:22,sp:8,icW:2,icS:18,icCap:"round"};
+ rS:6,rM:9,rL:11,rXL:12,sp:8,icW:2,icS:18,icCap:"round"};
 const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"اللون الأساسي",ac2:"اللون الثاني",
  tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت",clipVid:"كليب فيديو",clipImg:"كليب صورة",clipAud:"كليب صوت طويل",clipSht:"كليب قصير (<20ث)",clipTxt:"كليب نص",clipShp:"كليب شكل",clipBg:"كليب خلفية",clipFx:"كليب مؤثر"};
 const DS_SL={rS:["نصف قطر صغير",0,24],rM:["نصف قطر متوسط",0,30],rL:["نصف قطر كبير",0,40],rXL:["نصف قطر الكروت",0,48],
@@ -61,6 +61,58 @@ const DS={
 .tcard textarea,.tcard select,.tcard input:not([type=range]):not([type=color]),.txcard textarea,.txcard select{border-radius:var(--ds-r-m)!important;border-color:var(--ln)!important;background:var(--bg)!important}
 #insp input,#insp select,#insp textarea{border-radius:var(--ds-r-m)}
 svg[stroke="currentColor"],svg[stroke="currentColor"] *{stroke-width:var(--ds-ic-w);stroke-linecap:var(--ds-cap)}
+/* ===== PRO THEME — أسطح رمادية محايدة، فاصل رفيع، أكسنت واحد للأزرار الأساسية والحالة النشطة ===== */
+#top,#lib,#insp,#tl,#ruler,#names,#tabs button,button,.ds-card,.ds-btn,.ds-seg,.ds-chart{box-shadow:none!important;background-image:none!important}
+button{background:var(--p2)!important;border:1px solid var(--ln)!important;border-radius:7px!important;font-weight:600!important}
+button:hover{border-color:#4a4b52!important;background:#282a2e!important}
+button.on,button.pri{background:var(--ac)!important;border-color:var(--ac)!important;color:#12121a!important}
+#tabs button{background:transparent!important;border:1px solid transparent!important;border-radius:8px!important}
+#tabs button:hover{background:#232428!important;border-color:var(--ln)!important}
+#tabs button.on{background:#2a2b30!important;border-color:var(--ac)!important;color:var(--tx)!important}
+#tabs button.on .ic{color:var(--ac)}
+.ds-card{background:var(--p1)!important;border:1px solid var(--ln)!important;border-radius:10px!important}
+.ds-ic{background:#2a2b30!important;color:var(--ac)!important;border:1px solid var(--ln)!important;box-shadow:none!important}
+.ds-btn{background:var(--p2)!important;border:1px solid var(--ln)!important;border-radius:8px!important;box-shadow:none!important;font-weight:700!important}
+.ds-btn.pri{background:var(--ac)!important;border-color:var(--ac)!important;color:#12121a!important}
+.ds-btn.gh{background:transparent!important;border:1px solid var(--ln)!important}
+.ds-seg{background:var(--bg)!important;border:1px solid var(--ln)!important}
+.ds-seg button{background:transparent!important;border:0!important;color:var(--mu)!important}
+.ds-seg button.on{background:var(--ac)!important;color:#12121a!important}
+input,select,textarea,.ds-in{background:#17181b!important;border:1px solid var(--ln)!important;box-shadow:none!important;border-radius:7px!important}
+input[type=checkbox]{box-shadow:none!important}
+.clip{box-shadow:none!important;border:1px solid #00000055!important;text-shadow:none!important}
+.lane{background:repeating-linear-gradient(0deg,#191a1d,#191a1d 27px,#1d1e22 27px,#1d1e22 28px)!important}
+#app{grid-template-rows:42px 1fr 288px!important;grid-template-columns:64px 1fr 238px!important}
+#insp,#lib,#top{background:var(--p1)!important}
+#insp{border-inline-start:1px solid var(--ln)!important}
+#tl{border-top:1px solid var(--ln)!important}
+.ds-hd b,.ds-lab{letter-spacing:0}
+/* الشريط العلوي وشرايط الأدوات: أيقونات مسطّحة رمادية، والأكسنت للحالة النشطة بس */
+#top button,#tabs button,#tlbar button,#ctl button,#mvTog{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
+#top button:hover,#tlbar button:hover,#ctl button:hover,#tabs button:hover{background:#232428!important;border-color:var(--ln)!important}
+#top svg.ic>g[filter],#tabs svg.ic>g[filter],#tlbar svg.ic>g[filter],#ctl svg.ic>g[filter],#mvTog svg.ic>g[filter]{display:none!important}
+#top svg.ic path,#tabs svg.ic path,#tlbar svg.ic path,#ctl svg.ic path,#mvTog svg.ic path{fill:currentColor!important;opacity:1!important;stroke:none!important}
+#top svg.ic,#tlbar svg.ic,#ctl svg.ic,#mvTog svg.ic{color:#c2c5cd!important}
+#tabs svg.ic{color:#9ea1a9!important}
+#tabs button.on{background:#2a2b30!important;border-color:var(--ac)!important}
+#tabs button.on svg.ic{color:var(--ac)!important}
+#tabs button{position:relative}
+#tabs button.on:after{content:"";position:absolute;inset-inline-start:-1px;top:22%;bottom:22%;width:2px;background:var(--ac);border-radius:2px}
+#top{border-bottom:1px solid var(--ln)!important}
+.ds-hd b,.ds-lab{letter-spacing:0}
+/* الشريط العلوي وشرايط الأدوات: أسطح محايدة وأيقونات رمادية، والأكسنت للحالة النشطة بس */
+#top button,#tabs button,#tlbar button,#ctl button,#mvTog{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
+#top button:hover,#tlbar button:hover,#ctl button:hover{background:#232428!important;border-color:var(--ln)!important}
+#tabs button:hover{background:#232428!important;border-color:var(--ln)!important}
+#top button .ic stop,#tabs button .ic stop,#tlbar button .ic stop,#ctl button .ic stop,#mvTog .ic stop{stop-color:#b9bcc6!important;stop-opacity:1!important}
+#top button .ic,#tabs button .ic,#tlbar button .ic,#ctl button .ic,#mvTog .ic{filter:none}
+#tabs button.on{background:#2a2b30!important;border-color:var(--ac)!important}
+#tabs button.on .ic stop{stop-color:var(--ac)!important}
+#tabs button.on:after{content:"";position:absolute;inset-inline-start:-1px;top:20%;bottom:20%;width:2px;background:var(--ac);border-radius:2px}
+#tabs button{position:relative}
+#top{border-bottom:1px solid var(--ln)!important}
+
+
 
 /* ---- عناصر التحكم الموحّدة: من غير أي شكل افتراضي من المتصفح ---- */
 select{-webkit-appearance:none;appearance:none;cursor:pointer;
