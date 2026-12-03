@@ -25,7 +25,7 @@ jobs:
           # نشيل الفلاجات نفسها مش السطور كلها (حذف السطر كان بيوقع فلاجات لازمة معاها)
           sed -i 's/--enable-gpl//g; s/--enable-nonfree//g; s/--enable-libx264//g; s/--enable-libx265//g; s/--enable-libfdk-aac//g; s/--enable-libvpx//g' wasm/build-scripts/configure-ffmpeg.sh
           sed -i 's/build-x264//g; s/build-x265//g; s/build-fdk-aac//g' build.sh
-          sed -i 's/ -lx264//g; s/ -lx265//g; s/ -lfdk-aac//g' wasm/build-scripts/build-ffmpeg.sh
+          sed -i 's/ -lx264//g; s/ -lx265//g; s/ -lfdk-aac//g; s/ -lpostproc//g' wasm/build-scripts/build-ffmpeg.sh
           echo "--- configure-ffmpeg.sh after patch:"; cat wasm/build-scripts/configure-ffmpeg.sh
           echo "--- configure flags:"; sed -n '/FLAGS=(/,/)/p' wasm/build-scripts/configure-ffmpeg.sh
           echo "--- remaining gpl libs:"; grep -o '\-lx264\|\-lx265\|\-lfdk-aac' wasm/build-scripts/build-ffmpeg.sh || echo "none"
