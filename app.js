@@ -979,25 +979,38 @@ async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");
  toast("تم تصدير M4A ("+ED.toFixed(1)+" ث، "+Math.round(blob.size/1024)+"KB)");return true
 }
 function expDialog(){
- if(EXPUI&&EXPUI.el&&EXPUI.el.style.display!=="none"){EXPUI.el.style.display="none";return}
+ if(EXPUI&&EXPUI.el&&!EXPUI.el.classList.contains("hide")){EXPUI.el.classList.add("hide");return}
  if(!EXPUI){
   const el=document.createElement("div");
-  el.id="expDlg";el.style.cssText="position:fixed;z-index:60;top:50%;left:50%;transform:translate(-50%,-50%);width:min(380px,92vw);background:#151a26;border:1px solid #3a4a6b;border-radius:16px;box-shadow:0 20px 60px #000c;padding:14px;direction:rtl;font-size:13px;color:#e8eefc";
-  el.innerHTML='<div style="font-weight:700;margin-bottom:8px">تصدير</div>'+
-   '<label style="display:block;margin:6px 0 3px">النوع</label><select id="exKind" style="width:100%;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a"><option value="mp4">فيديو MP4 (H.264 + AAC)</option><option value="webm">فيديو WebM (VP9 + Opus)</option><option value="wav">صوت فقط WAV</option><option value="m4a">صوت فقط M4A (AAC)</option><option value="mp3">صوت فقط MP3</option></select>'+
-   '<label style="display:block;margin:10px 0 3px">نسبة الفريمات (fps)</label><select id="exMul" style="width:100%;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a"><option value="100">100% (كامل)</option><option value="75">75%</option><option value="50">50%</option><option value="25">25%</option></select>'+
-   '<label style="display:flex;align-items:center;gap:7px;margin:10px 0 3px"><input type="checkbox" id="exRange" style="width:15px;height:15px"><span>تصدير جزء فقط (من - إلى بالثواني)</span></label>'+
-   '<div style="display:flex;gap:8px"><input id="exT0" type="number" step="0.1" min="0" value="0" style="flex:1;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a" disabled><input id="exT1" type="number" step="0.1" min="0" style="flex:1;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a" disabled></div>'+
-   '<div style="display:flex;align-items:center;gap:8px;margin:10px 0 0"><div id="exDev" style="flex:1;font-size:11.5px;color:#9fb0cc;line-height:1.6"></div><button id="exDevGo" style="padding:7px 9px;border-radius:9px;border:1px solid #34405a;background:#182234;color:#cbd6ea;font-size:11.5px;cursor:pointer">طبّق المقترح</button></div>'+
-   '<div id="exInfo" style="margin:10px 0;padding:8px;border-radius:10px;background:#0f1420;color:#9fb0cc;line-height:1.7"></div>'+
-   '<div style="display:flex;gap:8px"><button id="exGo" style="flex:1;padding:9px;border-radius:10px;border:0;background:linear-gradient(180deg,#4ade80,#16a34a);color:#04220f;font-weight:700;cursor:pointer">ابدأ التصدير</button><button id="exX" style="padding:9px 12px;border-radius:10px;border:1px solid #34405a;background:#0f1420;color:#cbd6ea;cursor:pointer">إغلاق</button></div>'+
-   '<div id="exSt" style="margin-top:10px;color:#8ee7c0;font-size:12px;min-height:16px"></div><div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>'+
-   '<div style="margin-top:10px;font-size:11px;color:#7f8ea8;line-height:1.6">التصدير بيتعمل فريم فريم: كل فريم بيترسم على توقيته بالظبط (مش تسجيل شاشة)، وبنفس كود الرسم اللي في البريفيو. النسبة الافتراضية 100% — قلّلها بس لو التصدير طويل.</div>';
+  el.id="expDlg";
+  if(!document.getElementById("expDlgCSS")){const st=document.createElement("style");st.id="expDlgCSS";st.textContent="#expDlg{position:fixed;inset:0;z-index:320;background:#000a;backdrop-filter:blur(6px);display:flex!important;align-items:center;justify-content:center;padding:14px}#expDlg.hide{display:none!important}";document.head.appendChild(st)}
+  const segK=[["mp4","MP4"],["webm","WebM"],["wav","WAV"],["m4a","M4A"],["mp3","MP3"]];
+  const segF=[["100","100%"],["75","75%"],["50","50%"],["25","25%"]];
+  const segB=(id,arr)=>`<div class="ds-seg" id="${id}">${arr.map(([v,l],i)=>`<button type="button" data-v="${v}" class="${i?"":"on"}">${l}</button>`).join("")}</div>`;
+  el.innerHTML=`<div class="ds-card" style="width:min(430px,94vw);max-height:90vh;overflow:auto;margin:0">
+   <div class="ds-hd"><span class="ds-ic">⬇</span><b>تصدير</b><span class="ds-badge" id="exBadge"></span></div>
+   <label class="ds-lab">النوع</label>${segB("segKind",segK)}
+   <select id="exKind" style="display:none">${segK.map(([v])=>`<option value="${v}">${v}</option>`).join("")}</select>
+   <label class="ds-lab">نسبة الفريمات (fps)</label>${segB("segMul",segF)}
+   <select id="exMul" style="display:none">${segF.map(([v])=>`<option value="${v}">${v}</option>`).join("")}</select>
+   <label class="ds-chk"><input type="checkbox" id="exRange"><span>تصدير جزء فقط (من - إلى بالثواني)</span></label>
+   <div class="ds-row"><input id="exT0" class="ds-in" type="number" step="0.1" min="0" value="0" disabled><input id="exT1" class="ds-in" type="number" step="0.1" min="0" disabled></div>
+   <div id="exInfo" class="ds-note" style="background:#0006;border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-m);padding:8px;white-space:pre-wrap"></div>
+   <div class="ds-row" style="align-items:flex-start"><div id="exDev" class="ds-note" style="margin:0;flex:2"></div><button type="button" id="exDevGo" class="ds-btn gh" style="flex:0 0 auto;padding:6px 9px;font-size:11.5px">طبّق المقترح</button></div>
+   <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
+   <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
+   <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
+   <p class="ds-note">التصدير بيتعمل فريم فريم: كل فريم بيترسم على توقيته بالظبط (مش تسجيل شاشة)، وبنفس كود الرسم اللي في البريفيو. النسبة الافتراضية 100% — قلّلها بس لو التصدير طويل.</p>
+  </div>`;
+  const segSync=(segId,sel)=>{const seg=el.querySelector(segId),s2=el.querySelector(sel);seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));s2.value=b.dataset.v;s2.dispatchEvent(new Event("change"))})};
+  segSync("#segKind","#exKind");segSync("#segMul","#exMul");
+  el.addEventListener("click",e=>{if(e.target===el)el.classList.add("hide")});
+  const exEsc=e=>{if(e.key==="Escape"&&!el.classList.contains("hide")){el.classList.add("hide")}};addEventListener("keydown",exEsc);
   document.body.appendChild(el);
   EXPUI={el,st:el.querySelector("#exSt"),sum:el.querySelector("#exSum"),info:el.querySelector("#exInfo"),dev:el.querySelector("#exDev")};
-  el.querySelector("#exX").onclick=()=>{el.style.display="none"};
+  el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
-  const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
+  const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
    EXPUI.info.textContent=(k==="mp4"||k==="webm")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));};
   const rOn=()=>{const on=el.querySelector("#exRange").checked;el.querySelector("#exT0").disabled=!on;el.querySelector("#exT1").disabled=!on;info()};
   el.querySelector("#exRange").onchange=rOn;el.querySelector("#exT0").oninput=info;el.querySelector("#exT1").oninput=info;
@@ -1021,14 +1034,14 @@ function expDialog(){
     else if(k==="m4a"){await exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else if(k==="mp3"){await exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else{
-     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.style.display="none";return slowExport()}
+     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
     }
    }catch(e){EXPUI.st.textContent="فشل: "+(e.message||e);console.error(e)}
   };
  }
- EXPUI.el.style.display="";EXPUI.sum.style.display="none";EXPUI.st.textContent="";
+ EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent="";
  const ev=new Event("change");EXPUI.el.querySelector("#exKind").dispatchEvent(ev);
 }
 
