@@ -38,13 +38,14 @@
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
   x.fillStyle=p.bg;x.fillRect(0,0,W,H);
   const pts=parse(p.route);
+  const z=Math.max(0,Math.min(19,Math.round(p.zoom)));
   const sp=Math.max(.05,p.speed||1);
   const prog=Math.min(1,Math.max(0,(t*sp)%1.35/1));
   // موضع المركبة على المسار (بالمسافة التراكمية)
   const seg=[],dist=[0];
   for(let i=0;i<pts.length;i++){
-   const a=merc(pts[i].lat,pts[i].lon,p.zoom);
-   if(i){const b=merc(pts[i-1].lat,pts[i-1].lon,p.zoom);dist.push(dist[i-1]+Math.hypot(a[0]-b[0],a[1]-b[1]))}
+   const a=merc(pts[i].lat,pts[i].lon,z);
+   if(i){const b=merc(pts[i-1].lat,pts[i-1].lon,z);dist.push(dist[i-1]+Math.hypot(a[0]-b[0],a[1]-b[1]))}
    seg.push(a);
   }
   const total=dist[dist.length-1]||1, want=total*prog;
@@ -52,12 +53,11 @@
   const t0=dist[idx-1]||0,t1=dist[idx]||total,k=(want-t0)/((t1-t0)||1);
   const carX=seg[idx-1][0]+(seg[idx][0]-seg[idx-1][0])*k;
   const carY=seg[idx-1][1]+(seg[idx][1]-seg[idx-1][1])*k;
-  const zoom=p.zoom*(p.zoomOut||1)+ (p.zoom-(p.zoomOut||1)*p.zoom)*0; // ثابت
-  const scale=Math.min(W,H)/256*Math.pow(2,zoom-p.zoom+1)*1.15;
+  const scale=Math.min(W,H)/256*Math.pow(2,(p.zoomOut||1)-1)*1.15;
   const cx=carX, cy=carY;
   const toPx=(wx,wy)=>[(wx-cx)*scale+W/2,(wy-cy)*scale+H/2];
   // بلاطات
-  const tilePx=256*scale, z=Math.round(zoom);
+  const tilePx=256*scale;
   const halfW=W/2/tilePx+.5, halfH=H/2/tilePx+.5;
   const tx0=Math.floor(cx/256-halfW), tx1=Math.ceil(cx/256+halfW);
   const ty0=Math.floor(cy/256-halfH), ty1=Math.ceil(cy/256+halfH);

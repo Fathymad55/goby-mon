@@ -3,7 +3,7 @@ d=os.path.dirname(os.path.abspath(__file__));o=os.path.join(d,"dist");os.makedir
 def rd(p): return open(p,encoding="utf-8").read()
 def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
 h=rd(d+"/index.html")
-for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","studio.js","st-carousel3d.js","st-charts.js","st-motion.js","st-objects3d.js","st-map.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js"):
+for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","studio.js","st-carousel3d.js","st-charts.js","st-motion.js","st-objects3d.js","st-map.js","st-social.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js"):
     js=rd(f"{d}/{f}").replace("</script>","<\\/script>")
     h=h.replace(f'<script src="{f}"></script>',"<script>\n"+js+"\n</script>")
 wr(o+"/index.html",h)
