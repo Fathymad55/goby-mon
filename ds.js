@@ -181,12 +181,13 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 
 
 /* ================= LAYERS PANEL ================= */
-#names .lrow{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:3px;padding:0 4px 0 2px;position:relative;border-bottom:1px solid #ffffff0d;overflow:hidden}
+#names .lrow{display:flex!important;flex-direction:row!important;justify-content:flex-start!important;align-items:center;gap:2px;padding:0 3px 0 2px;position:relative;border-bottom:1px solid #ffffff0d;overflow:hidden}
 #names .lrow.hid{opacity:.45}
 #names .lrow.lock .lnm{color:var(--warn)}
 #names .lrow .lb{width:20px;height:20px;padding:0;flex:none;display:grid;place-items:center;background:transparent;border:0;color:var(--mu);border-radius:5px;cursor:pointer}
 #names .lrow .lb:hover{background:var(--p2);color:var(--tx)}
-#names .lrow .lnm{flex:1;min-width:0;font-size:11px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-start:3px;cursor:text}
+#names .lrow .lnm{flex:1;min-width:52px;font-size:11px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-inline-start:3px;cursor:text}
+#names .lrow .lcnt{flex:none;font-size:10px;color:var(--mu);background:var(--p2);border-radius:7px;padding:0 5px;line-height:15px;min-width:16px;text-align:center;font-variant-numeric:tabular-nums}
 #names .lrow .lmore{width:18px;flex:none;display:grid;place-items:center;color:var(--mu);cursor:pointer;border-radius:5px}
 #names .lrow .lmore:hover{background:var(--p2);color:var(--tx)}
 #names .lrow .xt{opacity:.5}

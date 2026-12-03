@@ -282,12 +282,32 @@ function buildTL(){
   <button class="lb leye" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",14)}</button>
   <button class="lb llk" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",14)}</button>
   <span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span>
+  <span class="lcnt" data-id="${t.id}" title="عدد العناصر في الطبقة">${S.clips.filter(c=>c.track===t.id).length}</span>
   <b class="lmore" data-id="${t.id}" title="إعدادات الطبقة">${lIcon("more",14)}</b>
   <b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b>
  </div>`).join("");
 $("#names").querySelectorAll(".leye").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.hid=!tr.hid;buildTL();req();toast(tr.hid?"الطبقة اتخفت: "+tr.n:"الطبقة ظهرت: "+tr.n)});
 $("#names").querySelectorAll(".llk").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.lock=!tr.lock;buildTL();req();toast(tr.lock?"الطبقة اتقفلت: "+tr.n:"الطبقة اتفتحت: "+tr.n)});
 $("#names").querySelectorAll(".lmore").forEach(b=>b.onclick=e=>{e.stopPropagation();layerPop(+b.dataset.id,b)});
+$("#names").querySelectorAll(".lrow").forEach(row=>{
+ row.addEventListener("pointerdown",e=>{
+  if(e.target.closest(".lb")||e.target.closest(".lmore")||e.target.closest(".rz")||e.target.closest(".xt"))return;
+  const id=+row.dataset.id,tr=S.tracks.find(t=>t.id===id);if(!tr)return;
+  const rows=[...$("#names").querySelectorAll(".lrow")];let moved=false,target=null;
+  row.style.cursor="grabbing";
+  const mv=ev=>{moved=true;const over=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList&&x.classList.contains("lrow"));
+   rows.forEach(r=>r.style.boxShadow="");
+   if(over&&over!==row){over.style.boxShadow="inset 0 0 0 1px var(--ac)";target=+over.dataset.id}};
+  const up=()=>{row.removeEventListener("pointermove",mv);row.removeEventListener("pointerup",up);row.style.cursor="";
+   rows.forEach(r=>r.style.boxShadow="");
+   if(moved&&target&&target!==id){const i=S.tracks.findIndex(t=>t.id===id),j=S.tracks.findIndex(t=>t.id===target);
+    if(i>=0&&j>=0){snap();const[m]=S.tracks.splice(i,1);S.tracks.splice(j,0,m);buildTL();req();toast("الطبقة اتحركت: "+m.n)}}
+   else if(!moved){const ids=S.clips.filter(c=>c.track===id).map(c=>c.id);
+    if(ids.length){S.msel=ids;S.sel=ids[ids.length-1];buildTL();insp();toast(ids.length+" عنصر اتحددوا من طبقة «"+tr.n+"»")}
+    else toast("طبقة «"+tr.n+"» فاضية")}};
+  row.addEventListener("pointermove",mv);row.addEventListener("pointerup",up);
+ });
+});
 $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==sp.dataset.id);if(!tr)return;
  const v=prompt("اسم الطبقة:",tr.n);if(v===null)return;snap();tr.n=v.trim()||tr.n;buildTL();toast("الاسم اتغيّر: "+tr.n)});
  lanes.innerHTML="";
@@ -380,7 +400,12 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
   if(mode==="m"){c.start=Math.max(0,sn(s0+dt));const e2=sn(c.start+c.dur);if(e2!==c.start+c.dur&&Math.abs(e2-(s0+dt+c.dur))<Math.abs(c.start-(s0+dt)))c.start=Math.max(0,e2-c.dur)}
   else if(mode==="l"){const ns=clamp(sn(s0+dt),0,s0+d0-.1);c.dur=d0-(ns-s0);c.start=ns}
   else c.dur=Math.max(.1,sn(s0+d0+dt)-c.start);
-  el.style.left=c.start*S.zoom+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px";if(mode==="m"){const ln=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList?.contains("lane"));if(ln&&+ln.dataset.id!==c.track&&kindOfTrack(+ln.dataset.id)===kindOfTrack(c.track)){c.track=+ln.dataset.id;ln.appendChild(el)}}req()};
+  el.style.left=c.start*S.zoom+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px";if(mode==="m"){const ln=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList?.contains("lane"));
+  if(ln&&+ln.dataset.id!==c.track&&kindOfTrack(+ln.dataset.id)===kindOfTrack(c.track)){
+   const tgt=S.tracks.find(t=>t.id===+ln.dataset.id);
+   if(tgt&&tgt.lock){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مقفولة — مش هينفع تنقل عليها")}}
+   else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
+   else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
   if(moved&&!noOverlap(c.track,c)){const r=placeFree(c,c.track);c.track=r.id;toast(r.made?"المسار مشغول في الوقت ده — اتعمل مسار جديد":"المسار مشغول في الوقت ده — اتنقل لمسار فاضي")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
