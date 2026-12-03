@@ -18,33 +18,43 @@ jobs:
           path: core
           submodules: recursive
       - name: Make it LGPL-only
+        shell: bash
         run: |
-          set -e
+          set -euo pipefail
           cd core
           sed -i '/--enable-gpl/d;/--enable-nonfree/d;/libx264/d;/libx265/d;/libfdk-aac/d' wasm/build-scripts/configure-ffmpeg.sh
           sed -i '/build-x264/d;/build-x265/d;/build-fdk-aac/d' build.sh
-          grep -n "FLAGS\|enable" wasm/build-scripts/configure-ffmpeg.sh
-          echo "--- build.sh scripts:"; sed -n '/SCRIPTS=(/,/)/p' build.sh
+          sed -i 's/ -lx264//g; s/ -lx265//g; s/ -lfdk-aac//g' wasm/build-scripts/build-ffmpeg.sh
+          echo "--- configure flags:"; sed -n '/FLAGS=(/,/)/p' wasm/build-scripts/configure-ffmpeg.sh
+          echo "--- remaining gpl libs:"; grep -o '\-lx264\|\-lx265\|\-lfdk-aac' wasm/build-scripts/build-ffmpeg.sh || echo "none"
       - name: Build core in emsdk container
+        shell: bash
         run: |
-          set -e
-          docker run --rm -v "$PWD/core:/src" -w /src emscripten/emsdk:3.1.32 bash -lc "export EMSDK=/emsdk; bash ./build.sh" 2>&1 | tail -80
-          echo "--- dist:"; ls -la core/wasm/dist || true
+          set -euo pipefail
+          docker run --rm -v "$PWD/core:/src" -w /src emscripten/emsdk:3.1.32 bash -lc "export EMSDK=/emsdk; bash ./build.sh" 2>&1 | tail -120
+          echo "--- built files:"
+          find core/wasm -name "ffmpeg-core*" | head -20
+      - name: Collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          find core/wasm/packages -maxdepth 3 -type f \( -name "ffmpeg-core*" -o -name "*.wasm" -o -name "*.worker.js" \) -exec cp {} out/ \; || true
+          ls -la out
+          if [ -z "$(ls -A out)" ]; then echo "NO OUTPUT BUILT"; exit 1; fi
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ffmpeg-core-lgpl
-          path: |
-            core/wasm/dist/*
+          path: out/*
           retention-days: 30
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/ffmpeg-lgpl-')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            core/wasm/dist/*
+          files: out/*
           body: |
-            ffmpeg.wasm core built from ffmpegwasm/ffmpeg.wasm-core (n4.3.1-wasm) with GPL and nonfree components removed:
-            no x264, x265, fdk-aac, no --enable-gpl, no --enable-nonfree.
-            LGPL-2.1-or-later. Source and the exact patch are in this repository
+            ffmpeg.wasm core built from ffmpegwasm/ffmpeg.wasm-core (n4.3.1-wasm) with GPL and nonfree parts removed:
+            no x264, x265, fdk-aac; no --enable-gpl, no --enable-nonfree.
+            Licence: LGPL-2.1-or-later. Source and the exact patch live in this repository
             (.github/workflows/build-ffmpeg-lgpl.yml).
