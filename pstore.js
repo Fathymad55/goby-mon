@@ -7,7 +7,7 @@
  // ---- ملفات شخصية ----
  function profiles(){try{const p=JSON.parse(localStorage.gm_profiles||"[]");if(p.length)return p}catch(e){}
   const p=[{id:uid(),name:"أنا"}];localStorage.gm_profiles=JSON.stringify(p);localStorage.gm_profile=p[0].id;return p}
- function profId(){const p=profiles();let c=localStorage.gm_profile;if(!p.find(x=>x.id===c)){c=p[0].id;localStorage.gm_profile=c}return c}
+ function profId(){if(window.ACC)return ACC.id();const p=profiles();let c=localStorage.gm_profile;if(!p.find(x=>x.id===c)){c=p[0].id;localStorage.gm_profile=c}return c}
  // ---- قاعدة البيانات ----
  let dbp=null;
  const db=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("projects",{keyPath:"id"}).createIndex("prof","prof");d.createObjectStore("blobs",{keyPath:"key"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
@@ -43,7 +43,7 @@
   const ex=(await list()).find(p=>p.name===name&&p.id!==cur.id);
   if(ex){await backup("قبل الكتابة فوق «"+name+"»",ex)}
   cur.id=ex?ex.id:"p:"+uid();return save(name)}
- async function list(){const a=(await all("projects")).filter(p=>p.prof===profId());return a}
+ async function list(){if(!profId())return[];const a=(await all("projects")).filter(p=>p.prof===profId());return a}
  async function backup(label,rec){
   const base=rec||{json:snapJSON(),media:await storeMedia(),w:S.w,h:S.h,dur:S.dur,clips:S.clips.length,name:cur.name||"بدون اسم"};
   const b=Object.assign({},base,{id:"bak:"+uid(),prof:profId(),ts:Date.now(),label:label||"",th:base.th||thumbURL()});
@@ -63,11 +63,36 @@
  async function newProject(){if(S.clips.length)await backup("قبل مشروع جديد");
   S.clips=[];S.tracks=JSON.parse(DEFTR);S.tid=DEFTID;S.uid=1;S.t=0;S.dur=12;S.sel=null;S.msel=[];hist=[];S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});S.media=[];
   cur.id=null;cur.name="";PS.missing=[];buildTL();insp();req();try{pfBuild()}catch(e){}toast("مشروع جديد (النسخة السابقة اتحفظت في النسخ الاحتياطية)")}
+
+ // ---- تصدير / استيراد مشروع كملف .gobymon ----
+ // الشكل: "GOBYMON1" (8 بايت) + u32 طول الهيدر + هيدر JSON (UTF-8) + ملفات الميديا ورا بعض بالترتيب
+ const MAGIC="GOBYMON1";
+ async function exportRec(rec){const parts=[],media=[];
+  for(const r of rec.media||[]){let b=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)b=e.blob}
+   media.push({name:r.name,kind:r.kind,dur:r.dur,size:b?b.size:0,type:b?b.type:""});if(b)parts.push(b)}
+  const head=new TextEncoder().encode(JSON.stringify({v:1,app:"gobymon",name:rec.name,json:rec.json,w:rec.w,h:rec.h,dur:rec.dur,clips:rec.clips,th:rec.th||"",media,exported:Date.now()}));
+  const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
+  return new Blob([MAGIC,len,head].concat(parts),{type:"application/octet-stream"})}
+ async function importFile(file){
+  if(file.size<16)throw new Error("الملف مش مشروع Goby mon");
+  const hd=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(hd.slice(0,8))!==MAGIC)throw new Error("الملف مش مشروع Goby mon (.gobymon)");
+  const hl=new DataView(hd.buffer).getUint32(8,true);if(hl<2||hl>64*1048576||12+hl>file.size)throw new Error("الملف تالف (الهيدر)");
+  let h;try{h=JSON.parse(new TextDecoder().decode(new Uint8Array(await file.slice(12,12+hl).arrayBuffer())))}catch(e){throw new Error("الملف تالف (الهيدر)")}
+  if(!h||h.app!=="gobymon"||typeof h.json!=="string")throw new Error("الملف مش مشروع Goby mon");
+  let tot=0;for(const m of h.media||[])tot+=m.size||0;if(12+hl+tot!==file.size)throw new Error("الملف ناقص أو تالف (الأحجام مش مطابقة)");
+  if(!profId())throw new Error("سجّل دخول الأول");
+  JSON.parse(h.json);let off=12+hl;const media=[];
+  for(const m of h.media||[]){if(!m.size){media.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
+   const b=file.slice(off,off+m.size,m.type||"");off+=m.size;const k=profId()+"|"+m.name+"|"+m.size;
+   if(!(await get("blobs",k)))await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:m.size});media.push({name:m.name,kind:m.kind,key:k,dur:m.dur})}
+  const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:h.json,media,w:h.w,h:h.h,dur:h.dur,clips:h.clips,th:h.th||""};
+  await put("projects",rec);return rec}
+ function dl(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
  // ---- حفظ تلقائي ----
  const AUTO=()=>"auto:"+profId();
  let autoBusy=false;
- async function autoSave(){if(autoBusy||!S.clips.length)return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
- async function restoreAutoIDB(){const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
+ async function autoSave(){if(autoBusy||!S.clips.length||!profId())return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
+ async function restoreAutoIDB(){if(!profId())return false;const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
   if(!confirm("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟"))return true;
   await openRec(r,true);return true}
  // ---- ربط مع الاستيراد ----
@@ -78,18 +103,17 @@
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  let panel=null;
  async function paint(){if(!panel)return;
-  const ps=profiles(),pid=profId(),L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
+  const pid=profId()||"",L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
   let est="";try{const e=await navigator.storage.estimate();est=" • مساحة مستخدمة "+(e.usage/1048576).toFixed(0)+" MB من "+(e.quota/1048576).toFixed(0)+" MB"}catch(e){}
   const row=(p,bak)=>`<div class="ds-row" style="display:flex;gap:6px;align-items:center;margin:6px 0">${p.th?`<img src="${p.th}" style="width:44px;border-radius:6px;background:#000">`:""}<div style="flex:1;min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(bak?(p.label||p.name):p.name)}</div><div style="font-size:11px;color:var(--mu)">${new Date(p.ts).toLocaleString("ar-EG")} • ${p.clips||0} عنصر • ${(p.media||[]).length} ملف</div></div>
    <button class="ds-btn" data-o="${p.id}">${bak?"استرجاع":"فتح"}</button>${bak?"":`<button class="ds-btn" data-c="${p.id}">نسخ</button>`}<button class="ds-btn" data-d="${p.id}">حذف</button></div>`;
   const miss=(PS.missing||[]).filter(n=>!S.media.some(m=>m.name===n));
   panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
-  <label class="ds-lab">الملف الشخصي (بياناته مفصولة على الجهاز ده)</label>
-  <div style="display:flex;gap:6px"><select class="ds-in" id="psProf">${ps.map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select><input class="ds-in" id="psNP" placeholder="اسم ملف جديد"><button class="ds-btn" id="psAddP">+</button></div>
-  <p class="ds-note" style="margin:4px 0">المعرّف: ${pid}${est}</p>
+  ${window.ACC&&ACC.cur()?`<div class="ds-card" style="margin:4px 0"><b>الحساب: ${esc(ACC.cur().name)}</b><p class="ds-note" style="margin:4px 0">حساب محلي على الجهاز ده بس (من غير سيرفر، مش بينتقل لجهاز تاني). المعرّف: ${esc(pid)}${est}</p><div class="ds-acts"><button class="ds-btn" id="psPw">تغيير كلمة السر</button><button class="ds-btn" id="psOut">تسجيل خروج</button></div></div>`:`<p class="ds-note">مفيش حساب مسجّل.</p>`}
   <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
   <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button></div>
   ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
+  <div class="ds-acts"><button class="ds-btn" id="psExp">تصدير المشروع كملف</button><button class="ds-btn" id="psImp">استيراد ملف مشروع</button><input type="file" id="psImpF" accept=".gobymon" style="display:none"></div>
   <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
   ${A&&A.clips>0?`<label class="ds-lab">الحفظ التلقائي</label>${row(Object.assign({},A,{name:"حفظ تلقائي"}),true)}`:""}
   <label class="ds-lab" style="margin-top:8px">نسخ احتياطية تلقائية (قبل الفتح / مشروع جديد / الكتابة فوق)</label>${B.length?B.map(p=>row(p,true)).join(""):'<p class="ds-note">مفيش نسخ بعد.</p>'}</div>`;
@@ -99,8 +123,11 @@
   q("#psSave").onclick=act(async()=>{await save(nm());toast("اتحفظ «"+cur.name+"» بالميديا")});
   q("#psSaveAs").onclick=act(async()=>{await saveAs(nm());toast("اتحفظ باسم «"+cur.name+"»")});
   q("#psNew").onclick=act(async()=>{await newProject()});
-  q("#psAddP").onclick=act(async()=>{const n=q("#psNP").value.trim();if(!n)throw new Error("اكتب اسم الملف");const p=profiles();const o={id:uid(),name:n};p.push(o);localStorage.gm_profiles=JSON.stringify(p);localStorage.gm_profile=o.id;location.reload()});
-  q("#psProf").onchange=e=>{localStorage.gm_profile=e.target.value;location.reload()};
+  const pw=q("#psPw");if(pw)pw.onclick=act(async()=>{const o=prompt("كلمة السر الحالية");if(o===null)return;const n=prompt("كلمة السر الجديدة (6 حروف على الأقل)");if(n===null)return;await ACC.changePassword(o,n);toast("اتغيّرت كلمة السر")});
+  const so=q("#psOut");if(so)so.onclick=()=>ACC.signOut();
+  q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");const r=await save(n);const b=await exportRec(r);dl(b,n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon");toast("اتصدّر "+(b.size/1048576).toFixed(1)+" MB")});
+  q("#psImp").onclick=()=>q("#psImpF").click();
+  q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"» (اتضاف للمشاريع، افتحه من القائمة)")});
   const rl=q("#psRelink");if(rl)rl.onclick=()=>{const i=$("#file");if(i)i.click()};
   panel.querySelectorAll("[data-o]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.o);if(r)await openRec(r)}));
   panel.querySelectorAll("[data-c]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.c);if(!r)return;await put("projects",Object.assign({},r,{id:"p:"+uid(),name:r.name+" (نسخة)",ts:Date.now()}))}));
@@ -114,6 +141,6 @@
  setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
+ window.PS={exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
  try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}
 })();

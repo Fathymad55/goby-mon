@@ -860,7 +860,7 @@ function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");
  S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
-setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
+setTimeout(async()=>{if(window.ACC&&!ACC.signedIn())return;try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
 
 // ===== keyframes =====
 const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0]};

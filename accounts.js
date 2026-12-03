@@ -45,10 +45,10 @@
  // ---- شاشة الدخول ----
  let ov=null;
  function gate(){if(id()||ov)return;ov=document.createElement("div");ov.id="accGate";
-  ov.style.cssText="position:fixed;inset:0;z-index:20000;background:#0d0f14;display:flex;align-items:center;justify-content:center;overflow:auto;direction:rtl";
+  ov.style.cssText="position:fixed;inset:0;z-index:20000;background:#0d0f14;display:flex;overflow:auto;direction:rtl";
   document.body.appendChild(ov);paint(list().length?"in":"new")}
  function paint(mode){const accs=list();
-  ov.innerHTML=`<div class="ds-card" style="width:min(420px,92vw)"><div class="ds-hd"><b>Goby mon</b></div>
+  ov.innerHTML=`<div class="ds-card" style="width:min(420px,92vw);margin:auto"><div class="ds-hd"><b>Goby mon</b></div>
   <div class="ds-seg" style="margin:6px 0"><button id="agIn" class="${mode==="in"?"on":""}" ${accs.length?"":"disabled"}>دخول</button><button id="agNew" class="${mode==="new"?"on":""}">حساب جديد</button></div>
   ${mode==="in"&&accs.length?`<p class="ds-note" style="margin:2px 0">الحسابات على الجهاز ده: ${accs.map(a=>`<a data-n="${a.name.replace(/"/g,"&quot;")}" style="color:var(--ac);cursor:pointer">${a.name.replace(/</g,"&lt;")}</a>`).join(" • ")}</p>`:""}
   <label class="ds-lab">اسم الحساب</label><input class="ds-in" id="agN" autocomplete="username">
