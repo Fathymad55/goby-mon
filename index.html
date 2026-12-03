@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.10.3";
+const VERSION="0.11.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2297,6 +2297,43 @@ function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
  if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-want)>.03&&!v.seeking)v.currentTime=want}}
+
+const RTLRE=/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/,LTRRE=/[A-Za-z\u00C0-\u024F]/;
+function capDir(s){if(RTLRE.test(s))return"rtl";if(LTRRE.test(s))return"ltr";return null}
+function capWords(text,dur){const ws=String(text||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean);if(!ws.length)return[];
+ const tot=ws.reduce((a,w)=>a+Math.max(2,w.length)+1,0),unit=dur/tot;let t=0;
+ return ws.map(w=>{const d=Math.max(.14,(Math.max(2,w.length)+1)*unit);const o={s:w,t:+t.toFixed(3),d:+d.toFixed(3)};t+=d;return o})}
+function capDraw(ctx,c,lt,size,px,py,w,h){
+ const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
+ const sp=ctx.measureText(" ").width;
+ const ws=c.words.map(x=>({s:x.s,t:x.t,dir:capDir(x.s)||par}));
+ ws.forEach(x=>x.w=ctx.measureText(x.s).width);
+ const maxW=w*.86,rows=[];let cur=[],cw=0;
+ for(const x of ws){const add=(cur.length?sp:0)+x.w;if(cur.length&&cw+add>maxW){rows.push(cur);cur=[x];cw=x.w}else{cur.push(x);cw+=add}}
+ if(cur.length)rows.push(cur);
+ const lh=size*1.3,y0=py-(rows.length-1)*lh/2,rowW=rows.map(r=>r.reduce((s,x)=>s+x.w,0)+sp*(r.length-1)),bw=Math.max(...rowW);
+ let k=-1;for(let i=0;i<ws.length;i++)if(lt>=ws[i].t-.001)k=i;
+ if(P.pill){rows.forEach((r,ri)=>{if(mode==="word"&&(k<0||r.indexOf(ws[k])<0))return;const vis=mode==="word"?[ws[k]]:r.filter(x=>ws.indexOf(x)<=k);if(!vis.length)return;
+   const vw=vis.reduce((s,x)=>s+x.w,0)+sp*(vis.length-1),pad=size*.3,pw=Math.max(vw+pad*2,size*1.1);
+   const edge=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2,ph=lh*.95,pyy=y0+ri*lh;
+   ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-pw+pad:edge-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
+ rows.forEach((r,ri)=>{const y=y0+ri*lh;let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
+  for(const x of r){const idx=ws.indexOf(x),vis=mode==="word"?(idx===k):(idx<=k);
+   if(vis&&(mode!=="word"||idx===k)){const pr=clamp((lt-x.t)/(P.animD||.22));
+    const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
+    const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
+    ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";
+    if(an.blur)ctx.filter=`blur(${an.blur}px)`;
+    const dx=cx+(an.tx||0),dy=y+(an.ty||0);
+    if(an.rot||an.sx||an.sy){ctx.translate(dx,dy);if(an.rot)ctx.rotate(an.rot);ctx.scale(an.sx||1,an.sy||1);ctx.translate(-dx,-dy)}
+    if(P.ext){ctx.shadowColor="transparent";for(let q=Math.round(size*.09);q>=1;q--){ctx.fillStyle=P.ext;ctx.fillText(x.s,dx+q*.6,dy+q)}}
+    if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else{ctx.shadowColor=P.shc||"transparent";ctx.shadowBlur=P.glow?size*.5:0}
+    if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";ctx.strokeText(x.s,dx,dy)}
+    if(!P.hollow){ctx.fillStyle=P.col||"#fff";ctx.fillText(x.s,dx,dy)}
+    ctx.restore()}
+   x0=par==="rtl"?x0-x.w-sp:x0+x.w+sp}});
+ c._bb={w:bw+(P.pill?size*.9:size*.3),h:rows.length*lh};
+}
 function drawText(ctx,c,lt,w,h,px,py){
  const P=c.p,an=TANIM[P.anim||"none"][1](clamp(lt/(P.animD||.6)),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
  ctx.save();ctx.globalAlpha*=an.a??1;if(an.blur)ctx.filter=`blur(${an.blur}px)`;
@@ -2305,6 +2342,7 @@ function drawText(ctx,c,lt,w,h,px,py){
  ctx.globalAlpha*=(an2.a??1);if(an2.blur)ctx.filter=`blur(${an2.blur}px)`;
  ctx.translate(px+(an.tx||0)+(an2.tx||0)+(mv.tx||0),py+(an.ty||0)+(an2.ty||0)+(mv.ty||0));ctx.rotate((an.rot||0)+(an2.rot||0)+(mv.rot||0));ctx.scale((an.sx||1)*(an2.sx||1)*(mv.s||1),(an.sy||1)*(an2.sy||1)*(mv.s||1));ctx.translate(-px,-py);
  ctx.font=`${P.it?"italic ":""}${P.bold===false?500:(P.weight||800)} ${size}px "${P.font||"Cairo"}",sans-serif`;ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.textBaseline="middle";ctx.direction="rtl";
+ if(c.cap&&c.words&&c.words.length){capDraw(ctx,c,lt,size,px,py,w,h);ctx.restore();return}
  let txt=c.text||"";if(an.chars!==undefined)txt=txt.slice(0,Math.ceil(txt.length*an.chars));
  const maxW=w*.86,words=txt.split(" "),lines=[];let cur="";
  for(const wd of words){const tt=cur?cur+" "+wd:wd;if(ctx.measureText(tt).width>maxW&&cur){lines.push(cur);cur=wd}else cur=tt}lines.push(cur);
@@ -2434,7 +2472,7 @@ function insp(){const el=$("#insp"),c=sel();if(!c){el.innerHTML=`<h3>المشر�
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -3055,6 +3093,33 @@ async function lottieAdd(f){const d=JSON.parse(await f.text());if(!(d&&d.v&&Arra
  await new Promise(r=>{if(an.isLoaded)r();else{an.addEventListener("DOMLoaded",r);setTimeout(r,1500)}});an.goToAndStop(0,true);
  const dur=Math.max(.5,Math.min(60,an.totalFrames/(an.frameRate||30)));snap();addClip({type:"media",track:"media",kind:"image",el:k,lot:an,name:f.name,dur,p:{fit:"contain"}});buildTL();req();toast("اتضاف Lottie: "+dur.toFixed(1)+" ث")}
 {const _imp=importFiles;importFiles=async function(files){const rest=[];for(const f of files){if(/\.(json|lottie)$/i.test(f.name)){try{await lottieAdd(f)}catch(e){toast(e.message)}}else rest.push(f)}if(rest.length)return _imp(rest)}}
+
+// ===== captions: script auto-split, SRT import/export, animation presets (all in-house) =====
+const CAPP=[["كلاسيك كبسولة",{size:64,col:"#ffffff",pill:"#000b",anim:"fadeUp",animOut:"none",animD:.25}],["يوتيوب أصفر",{size:70,col:"#ffe14d",stroke:"#000",anim:"pop",animD:.2}],["نيون",{size:68,col:"#ffffff",glow:"#6c8cff",anim:"blurIn",animD:.3}],["كتابة حرف حرف",{size:64,col:"#ffffff",pill:"#000a",anim:"type",animD:.6}],["انزلاق يمين",{size:64,col:"#ffffff",pill:"#e63a7acc",anim:"slideR",animD:.3}],["سقوط مرتد",{size:68,col:"#fff",stroke:"#111",anim:"drop",animD:.5}],["زوم",{size:72,col:"#fff",stroke:"#000",anim:"zoom",animD:.3}],["بسيط",{size:58,col:"#ffffff",anim:"fadeUp",animD:.2}]];
+let capSel=0;
+function capClips(){return S.clips.filter(c=>c.type==="text"&&c.cap).sort((a,b)=>a.start-b.start)}
+function capSplit(txt,maxW){const words=txt.replace(/\s+/g," ").trim().split(" ").filter(Boolean),out=[];let cur=[];for(const w of words){cur.push(w);if(cur.length>=maxW||/[.!?؟،,:؛]$/.test(w)){out.push(cur.join(" "));cur=[]}}if(cur.length)out.push(cur.join(" "));return out}
+let capMode="line";
+function capAdd(lines,start,span){snap();const p=CAPP[capSel][1];
+ const flat=[];lines.forEach((l,li)=>l.split(" ").filter(Boolean).forEach(s=>flat.push({s,li})));
+ const tot=flat.reduce((a,w)=>a+Math.max(2,w.s.length)+1,0),unit=span?span/tot:.07;let t=start;
+ flat.forEach(w=>{w.d=Math.max(.18,(Math.max(2,w.s.length)+1)*unit);w.t=t;t+=w.d});
+ let n=0;
+ lines.forEach((l,li)=>{const ws=flat.filter(w=>w.li===li);if(!ws.length)return;const st=ws[0].t,last=ws[ws.length-1],en=last.t+last.d;
+  addClip({type:"text",track:"text",text:l,start:st,dur:en-st,cap:true,words:ws.map(w=>({s:w.s,t:+(w.t-st).toFixed(3),d:+w.d.toFixed(3)})),p:{...p,y:.8,cm:capMode}},false);n++});
+ buildTL();req();toast(n+" سطر ترجمة")}
+function capApply(){snap();capClips().forEach(c=>{const y=c.p.y;c.p={...CAPP[capSel][1],y,cm:capMode};if(!c.words||!c.words.length)c.words=capWords(c.text,c.dur)});req();insp();toast("اتطبق الستايل على "+capClips().length+" سطر")}
+const fmtT=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sc=Math.floor(s%60),ms=Math.round((s%1)*1000);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sc).padStart(2,"0")+","+String(ms).padStart(3,"0")};
+function capExport(){let cs=capClips();if(!cs.length)cs=S.clips.filter(c=>c.type==="text").sort((a,b)=>a.start-b.start);if(!cs.length)return toast("مفيش نصوص للتصدير");
+ const srt=cs.map((c,i)=>`${i+1}\n${fmtT(c.start)} --> ${fmtT(c.start+c.dur)}\n${c.text}\n`).join("\n");const u=URL.createObjectURL(new Blob(["\ufeff"+srt],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="montage.srt";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast("اتصدر SRT: "+cs.length+" سطر")}
+{const _is=importSRT;importSRT=function(txt){const before=new Set(S.clips.map(c=>c.id));_is(txt);S.clips.forEach(c=>{if(!before.has(c.id)&&c.type==="text"){c.cap=true;c.words=capWords(c.text,c.dur);c.p={...CAPP[capSel][1],y:.8,cm:capMode}}});buildTL();req()}}
+{const _bg4=buildGrid;buildGrid=function(){_bg4();if(tab!=="cap")return;const g=$("#grid");g.innerHTML="";const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
+ d.innerHTML=`<div style="padding:10px;font-size:12px;line-height:1.8"><b>1) ستايل الترجمة</b><select id="cpS" style="width:100%">${CAPP.map((x,i)=>`<option value="${i}"${i===capSel?" selected":""}>${x[0]}</option>`).join("")}</select><button id="cpA" style="width:100%">طبّق الستايل على كل الأسطر الحالية</button><label>طريقة العرض</label><select id="cpM" style="width:100%"><option value="line">سطر كامل، الكلمات بتظهر واحدة واحدة</option><option value="word">كلمة واحدة بس في الشاشة</option></select>
+ <b>2) وزّع نص على التايم لاين</b><textarea id="cpT" rows="5" style="width:100%" placeholder="الصق النص هنا"></textarea><label>أقصى كلمات في السطر <b id="cpWv">6</b></label><input type="range" id="cpW" min="2" max="14" value="6"><div style="color:var(--mu);font-size:11px">لو اخترت مقطع صوت، النص بيتوزع على مدته. غير كده بيبدأ من المؤشر بسرعة قراءة تقريبية.</div><button id="cpG" style="width:100%">وزّع</button>
+ <b>3) SRT</b><div class="row"><button id="cpI">استيراد SRT</button><button id="cpX">تصدير SRT</button></div><div style="color:var(--mu);font-size:11px;margin-top:6px">ترجمة تلقائية من الصوت (كلام لنص): لسه مش موجودة، محتاجة موديل تعرف كلام ثقيل على 4GB.</div></div>`;g.appendChild(d);
+ $("#cpS").onchange=e=>{capSel=+e.target.value};$("#cpM").value=capMode;$("#cpM").onchange=e=>{capMode=e.target.value};$("#cpA").onclick=capApply;$("#cpW").oninput=e=>$("#cpWv").textContent=e.target.value;
+ $("#cpG").onclick=()=>{const t=$("#cpT").value.trim();if(!t)return toast("اكتب النص");const c=sel(),span=c&&c.type==="audio"?c.dur:0,st=c&&c.type==="audio"?c.start:S.t;capAdd(capSplit(t,+$("#cpW").value),st,span)};
+ $("#cpX").onclick=capExport;$("#cpI").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".srt,text/plain";i.onchange=async()=>{if(i.files[0])importSRT(await i.files[0].text())};i.click()}}}
 
 </script>
 </body></html>
