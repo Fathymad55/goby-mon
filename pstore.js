@@ -1,0 +1,119 @@
+/* pstore.js — مشاريع دائمة على الجهاز (IndexedDB): جديد / حفظ / حفظ باسم / فتح / نسخ / حذف + مشاريع حديثة
+   + حفظ الميديا نفسها (مش بس الأسماء) + حفظ تلقائي بالميديا + نسخ احتياطية قبل أي تغيير كبير + إعادة ربط الملفات المفقودة
+   + ملفات شخصية محلية (UUID ثابت لكل ملف، بيانات كل ملف مفصولة). كله على الجهاز، مفيش سيرفر ولا حسابات. */
+(function(){
+ const DBN="gobymon-store",uid=()=>(crypto.randomUUID?crypto.randomUUID():"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+ const DEFTR=JSON.stringify(S.tracks),DEFTID=S.tid;
+ // ---- ملفات شخصية ----
+ function profiles(){try{const p=JSON.parse(localStorage.gm_profiles||"[]");if(p.length)return p}catch(e){}
+  const p=[{id:uid(),name:"أنا"}];localStorage.gm_profiles=JSON.stringify(p);localStorage.gm_profile=p[0].id;return p}
+ function profId(){const p=profiles();let c=localStorage.gm_profile;if(!p.find(x=>x.id===c)){c=p[0].id;localStorage.gm_profile=c}return c}
+ // ---- قاعدة البيانات ----
+ let dbp=null;
+ const db=()=>dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("projects",{keyPath:"id"}).createIndex("prof","prof");d.createObjectStore("blobs",{keyPath:"key"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+ const tx=async(st,mode,fn)=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction(st,mode),s=t.objectStore(st),r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)})};
+ const put=(st,v)=>tx(st,"readwrite",s=>s.put(v)),get=(st,k)=>tx(st,"readonly",s=>s.get(k)),del=(st,k)=>tx(st,"readwrite",s=>s.delete(k)),all=(st)=>tx(st,"readonly",s=>s.getAll());
+ const cur={id:null,name:""};
+ // ---- ميديا ----
+ const skey=(m,b)=>profId()+"|"+m.name+"|"+(b?b.size:0);
+ async function blobOf(m){if(m.srcFile)return m.srcFile;if(m.file&&m.kind!=="video")return m.file;
+  if(m.el&&m.el.src&&(m.kind==="video"||m.kind==="image"))try{return await (await fetch(m.el.src)).blob()}catch(e){}
+  return m.file||null}
+ async function storeMedia(){const out=[];
+  for(const m of S.media){const b=await blobOf(m);if(!b){out.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
+   const k=m.skey||skey(m,b);if(!m.skey){const ex=await get("blobs",k);if(!ex)await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:b.size});m.skey=k}
+   out.push({name:m.name,kind:m.kind,key:k,dur:m.dur})}
+  return out}
+ async function mkMedia(r,b){
+  if(r.kind==="image"){const url=URL.createObjectURL(b),im=new Image();im.src=url;await im.decode();return{name:r.name,kind:"image",el:im,th:thumb((x,s)=>x.drawImage(im,0,0,s,s)),skey:r.key}}
+  if(r.kind==="video"){const v=document.createElement("video");v.src=URL.createObjectURL(b);v.playsInline=true;v.preload="auto";
+   const ok=await new Promise(z=>{v.onloadeddata=()=>z(true);v.onerror=()=>z(false);setTimeout(()=>z(false),15000)});if(!ok)return null;
+   return{name:r.name,kind:"video",el:v,dur:v.duration||r.dur||5,skey:r.key}}
+  if(r.kind==="audio"){const buf=await ac().decodeAudioData(await b.arrayBuffer());return{name:r.name,kind:"audio",buf,dur:buf.duration,skey:r.key,srcFile:b}}
+  return null}
+ // ---- مشروع ----
+ function snapJSON(){return ser()}
+ function thumbURL(){try{const c=document.createElement("canvas");c.width=160;c.height=Math.round(160*S.h/S.w);c.getContext("2d").drawImage(cv,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.6)}catch(e){return""}}
+ async function saveRec(id,name,extra){const media=await storeMedia();
+  const rec=Object.assign({id,prof:profId(),name,ts:Date.now(),json:snapJSON(),media,w:S.w,h:S.h,dur:S.dur,clips:S.clips.length,th:thumbURL()},extra||{});
+  await put("projects",rec);return rec}
+ async function save(name){name=(name||cur.name||"").trim();if(!name)throw new Error("اكتب اسم للمشروع");
+  const id=cur.id||("p:"+uid());const rec=await saveRec(id,name);cur.id=id;cur.name=name;S.dirty=false;try{localStorage.gm_cur=id}catch(e){}return rec}
+ async function saveAs(name){name=(name||"").trim();if(!name)throw new Error("اكتب اسم للمشروع");
+  const ex=(await list()).find(p=>p.name===name&&p.id!==cur.id);
+  if(ex){await backup("قبل الكتابة فوق «"+name+"»",ex)}
+  cur.id=ex?ex.id:"p:"+uid();return save(name)}
+ async function list(){const a=(await all("projects")).filter(p=>p.prof===profId());return a}
+ async function backup(label,rec){
+  const base=rec||{json:snapJSON(),media:await storeMedia(),w:S.w,h:S.h,dur:S.dur,clips:S.clips.length,name:cur.name||"بدون اسم"};
+  const b=Object.assign({},base,{id:"bak:"+uid(),prof:profId(),ts:Date.now(),label:label||"",th:base.th||thumbURL()});
+  await put("projects",b);
+  const baks=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts);for(const o of baks.slice(12))await del("projects",o.id);return b}
+ async function openRec(rec,noBackup){
+  if(!noBackup&&S.clips.length)await backup("قبل فتح «"+rec.name+"»");
+  const j=JSON.parse(rec.json),miss=[],med=[];
+  for(const r of rec.media||[]){let m=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)try{m=await mkMedia(r,e.blob)}catch(x){}}
+   if(m)med.push(m);else miss.push(r.name)}
+  S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
+  S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;
+  sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
+  S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
+  cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
+  toast(miss.length?"اتفتح المشروع، وفيه "+miss.length+" ملف مفقود":"اتفتح المشروع بالميديا");return miss}
+ async function newProject(){if(S.clips.length)await backup("قبل مشروع جديد");
+  S.clips=[];S.tracks=JSON.parse(DEFTR);S.tid=DEFTID;S.uid=1;S.t=0;S.dur=12;S.sel=null;S.msel=[];hist=[];S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});S.media=[];
+  cur.id=null;cur.name="";PS.missing=[];buildTL();insp();req();try{pfBuild()}catch(e){}toast("مشروع جديد (النسخة السابقة اتحفظت في النسخ الاحتياطية)")}
+ // ---- حفظ تلقائي ----
+ const AUTO=()=>"auto:"+profId();
+ let autoBusy=false;
+ async function autoSave(){if(autoBusy||!S.clips.length)return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
+ async function restoreAutoIDB(){const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
+  if(!confirm("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟"))return true;
+  await openRec(r,true);return true}
+ // ---- ربط مع الاستيراد ----
+ if(typeof importFiles==="function"){const _i=importFiles;importFiles=async function(files){const n0=S.media.length,fl=[...files];await _i.apply(this,arguments);
+  for(let i=n0;i<S.media.length;i++){const m=S.media[i],f=fl.find(x=>x.name===m.name);if(f&&(m.kind==="audio"||m.kind==="image"))m.srcFile=f}
+  S.dirty=true;try{if(PS.missing&&PS.missing.length){PS.missing=PS.missing.filter(n=>!S.media.some(m=>m.name===n))}}catch(e){}};window.importFiles=importFiles}
+ // ---- واجهة ----
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ let panel=null;
+ async function paint(){if(!panel)return;
+  const ps=profiles(),pid=profId(),L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
+  let est="";try{const e=await navigator.storage.estimate();est=" • مساحة مستخدمة "+(e.usage/1048576).toFixed(0)+" MB من "+(e.quota/1048576).toFixed(0)+" MB"}catch(e){}
+  const row=(p,bak)=>`<div class="ds-row" style="display:flex;gap:6px;align-items:center;margin:6px 0">${p.th?`<img src="${p.th}" style="width:44px;border-radius:6px;background:#000">`:""}<div style="flex:1;min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(bak?(p.label||p.name):p.name)}</div><div style="font-size:11px;color:var(--mu)">${new Date(p.ts).toLocaleString("ar-EG")} • ${p.clips||0} عنصر • ${(p.media||[]).length} ملف</div></div>
+   <button class="ds-btn" data-o="${p.id}">${bak?"استرجاع":"فتح"}</button>${bak?"":`<button class="ds-btn" data-c="${p.id}">نسخ</button>`}<button class="ds-btn" data-d="${p.id}">حذف</button></div>`;
+  const miss=(PS.missing||[]).filter(n=>!S.media.some(m=>m.name===n));
+  panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
+  <label class="ds-lab">الملف الشخصي (بياناته مفصولة على الجهاز ده)</label>
+  <div style="display:flex;gap:6px"><select class="ds-in" id="psProf">${ps.map(p=>`<option value="${p.id}" ${p.id===pid?"selected":""}>${esc(p.name)}</option>`).join("")}</select><input class="ds-in" id="psNP" placeholder="اسم ملف جديد"><button class="ds-btn" id="psAddP">+</button></div>
+  <p class="ds-note" style="margin:4px 0">المعرّف: ${pid}${est}</p>
+  <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
+  <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button></div>
+  ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
+  <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
+  ${A&&A.clips>0?`<label class="ds-lab">الحفظ التلقائي</label>${row(Object.assign({},A,{name:"حفظ تلقائي"}),true)}`:""}
+  <label class="ds-lab" style="margin-top:8px">نسخ احتياطية تلقائية (قبل الفتح / مشروع جديد / الكتابة فوق)</label>${B.length?B.map(p=>row(p,true)).join(""):'<p class="ds-note">مفيش نسخ بعد.</p>'}</div>`;
+  const q=s=>panel.querySelector(s),nm=()=>q("#psName").value;
+  const act=fn=>async e=>{try{await fn(e)}catch(x){toast(x.message||"فشلت العملية")}paint()};
+  q("#psX").onclick=close;
+  q("#psSave").onclick=act(async()=>{await save(nm());toast("اتحفظ «"+cur.name+"» بالميديا")});
+  q("#psSaveAs").onclick=act(async()=>{await saveAs(nm());toast("اتحفظ باسم «"+cur.name+"»")});
+  q("#psNew").onclick=act(async()=>{await newProject()});
+  q("#psAddP").onclick=act(async()=>{const n=q("#psNP").value.trim();if(!n)throw new Error("اكتب اسم الملف");const p=profiles();const o={id:uid(),name:n};p.push(o);localStorage.gm_profiles=JSON.stringify(p);localStorage.gm_profile=o.id;location.reload()});
+  q("#psProf").onchange=e=>{localStorage.gm_profile=e.target.value;location.reload()};
+  const rl=q("#psRelink");if(rl)rl.onclick=()=>{const i=$("#file");if(i)i.click()};
+  panel.querySelectorAll("[data-o]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.o);if(r)await openRec(r)}));
+  panel.querySelectorAll("[data-c]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.c);if(!r)return;await put("projects",Object.assign({},r,{id:"p:"+uid(),name:r.name+" (نسخة)",ts:Date.now()}))}));
+  panel.querySelectorAll("[data-d]").forEach(b=>b.onclick=act(async()=>{if(!confirm("حذف نهائي؟ (مشروع واحد بس)"))return;await del("projects",b.dataset.d);if(b.dataset.d===cur.id){cur.id=null}}))}
+ function openPanel(){if(panel){close();return}panel=document.createElement("div");panel.id="psPanel";panel.style.cssText="position:fixed;inset:0;z-index:9000;background:#000a;display:flex;align-items:center;justify-content:center";
+  panel.addEventListener("mousedown",e=>{if(e.target===panel)close()});document.body.appendChild(panel);paint()}
+ function close(){if(panel){panel.remove();panel=null}}
+ const top=document.getElementById("top"),bpf=document.getElementById("bPF");
+ if(top&&bpf){const b=document.createElement("button");b.id="bProj";b.textContent="المشاريع";b.title="المشاريع (Ctrl+S للحفظ)";bpf.parentNode.insertBefore(b,bpf);b.onclick=openPanel}
+ document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key==="s"||e.key==="S")){e.preventDefault();if(cur.name)save().then(()=>toast("اتحفظ «"+cur.name+"»")).catch(x=>toast(x.message));else openPanel()}},true);
+ setInterval(()=>{if(S.dirty)autoSave()},30000);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ window.PS={cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
+ try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}
+})();
