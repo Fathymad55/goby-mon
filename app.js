@@ -78,6 +78,7 @@ function drawClip(ctx,c,t,w,h,dt){
  if(c.type==="bg"){BG[c.kind][1](ctx,w,h,t-c.start+(P.off||0),PAL[c.pal||0])}
  else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
+ else if(c.type==="studio"&&window.STCLIP)STCLIP.draw(ctx,c,t,w,h,px,py);
  else if(c.type==="wb")drawWB(ctx,c,lt,w,h,px,py,P);
  else if(c.type==="media"){const el=c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(el.tagName==="VIDEO"){syncVideo(el,c,ltr)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((ltr*fp)%Math.max(1,fr-1),true)}catch(e){}}
@@ -923,6 +924,14 @@ async function fastExport(o){o=o||{};const mul=o.mul||100,fps=Math.max(1,Math.ro
   const sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   expSummary((isW?"فيديو WebM ("+(codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو MP4 (H.264)")+(t0>0||ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:ED,secs,bytes:blob.size,audio:acodec?acodec[1]:"لا",sc});}toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+ED+" ث ("+(ED/secs).toFixed(1)+"x)");return true}
 $("#bExp").onclick=()=>expDialog();
+/* زر استوديو الموشن والـ3D */
+try{if(!document.getElementById("bStudio")){const top=document.getElementById("top");
+ const sb=document.createElement("button");sb.id="bStudio";sb.className="ib";
+ sb.innerHTML='<span class="ic" style="font-size:18px">🎬</span><span>استوديو</span>';
+ sb.dataset.tip="استوديو الموشن جرافيك والـ3D";sb.title=sb.dataset.tip;
+ sb.onclick=()=>{try{if(window.STU)STU.open();else toast("الاستوديو لسه بيحمّل")}catch(e){toast("مش قادر أفتح الاستوديو")}};
+ if(top)top.insertBefore(sb,top.firstChild)}}catch(e){}
+try{MODS.register("studio",{label:"استوديو",wake:()=>{},sleep:()=>{if(window.STU&&STU.open_)STU.close()}})}catch(e){}
 if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
 // ================= EXPORT PANEL (frame-stepped) =================
 let EXPUI=null;
