@@ -2232,7 +2232,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.17.0";
+const VERSION="0.18.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2525,7 +2525,7 @@ function insp(){const el=$("#insp"),c=sel();
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -2582,6 +2582,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";const add=(...a)=>g.appen
  if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");c.filt=k;insp();req()})}
  if(tab==="fx"){fxHub(add,g)}
  if(tab==="sfx"){for(const k in SOUNDS)add(SOUNDS[k],thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#b184ff");gr.addColorStop(1,"#ff7ab6");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
+ if(tab==="quran"){qBuildUI(g)}
  if(tab==="media"){const imp=document.createElement("div");imp.className="it";imp.style.gridColumn="1/-1";imp.innerHTML=`<div style="padding:10px;display:flex;gap:6px"><button id="bi" style="flex:1">+ ملفات</button><button id="bd" style="flex:1">+ فولدر (مؤثراتك)</button></div>`;g.appendChild(imp);$("#bi").onclick=()=>$("#file").click();$("#bd").onclick=()=>$("#dir").click();
   const pv=document.createElement("div");pv.className="it";pv.style.gridColumn="1/-1";pv.id="binpv";pv.innerHTML=`<div style="padding:8px;color:var(--mu)">اختار ملف عشان تشوفه هنا، وبعدين اسحبه للتايم لاين أو دوس "إضافة".</div>`;g.appendChild(pv);
   S.media.forEach((m,i)=>{const it=item(m.name,m.th||(m.kind==="audio"?"♪":"▶"),()=>binPreview(m));it.draggable=true;it.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));g.appendChild(it)})}
@@ -2719,7 +2720,7 @@ let _ic=0;function ICON(n,sz=22){const g=GL[n]||GL.plus,c=GC[n]||["#a5b4fc","#4f
 const IM={bFl:"full",mvTog:"media",bFloat:"full",bPF:"media",bFonts:"text",bCred:"q",bExp2:"exp",bUndo:"undo",bRedo:"redo",bAspect:"aspect",bQ:"q",bInsp:"props",bExp:"exp",bStart:"first",bBack:"slow",bFwd:"fast",bLoop:"loop",bFull:"full",bAddV:"vid",bAddA:"aud",bTL:"split",bTR:"split",bRip:"rip",bSplit:"split",bDup:"dup",bDel:"del",bSnapT:"mag",bZo:"minus",bZi:"plus",bFit:"fit",bKeys:"keys"};
 function decorate(){for(const id in IM){const b=document.getElementById(id);if(b&&!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(IM[id],id==="bExp"?20:22));b.classList.add("ib")}}
  const p=$("#play");if(p&&!p.dataset.d){p.dataset.d=1;p.innerHTML=ICON("play",30);p.classList.remove("pri")}
- document.querySelectorAll("#tabs button").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(({bg:"bg",text:"text",shape:"shape",trans:"trans",filt:"filt",fx:"fx",sfx:"sfx",media:"media"})[b.dataset.t],18));b.classList.add("ib")}});
+ document.querySelectorAll("#tabs button").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(({bg:"bg",text:"text",shape:"shape",trans:"trans",filt:"filt",fx:"fx",sfx:"sfx",quran:"q",media:"media"})[b.dataset.t],18));b.classList.add("ib")}});
  document.querySelectorAll("#names div").forEach((d,i)=>{if(!d.querySelector(".ic")){const k=S.tracks[i]?.k;d.insertAdjacentHTML("afterbegin",ICON(({media:"vid",audio:"aud",text:"text",shape:"shape",bg:"bg",fx:"fx"})[k],16))}})}
 const _bt=buildTabs,_bl=buildTL;buildTabs=function(){_bt();decorate()};buildTL=function(){_bl();decorate()};
 const _play=play,_pause=pause;play=function(){_play();$("#play").innerHTML=ICON("pause",30)};pause=function(){_pause();$("#play").innerHTML=ICON("play",30)};
@@ -3300,7 +3301,7 @@ connInit();
 
 // ================= أيقونات بدون نص + tooltips (اسم + اختصار) =================
 const TIPS={bFl:["معاينة عائمة داخل المشهد",""],mvTog:["المكتبة ⇄ التايم لاين",""],bUndo:["تراجع","Ctrl+Z"],bRedo:["إعادة",""],bAspect:["نسبة الأبعاد 9:16 / 16:9",""],bQ:["جودة المعاينة",""],bFloat:["معاينة عائمة",""],bPF:["ملفات المشروع",""],bInsp:["خصائص العنصر",""],bFonts:["مجلدات الخطوط",""],bCred:["المصادر والتراخيص",""],bExp2:["بث مباشر",""],bExp:["تصدير فيديو",""],bStart:["أول المشروع",""],bBack:["رجوع ثانية","←"],bFwd:["تقدّم ثانية","→"],play:["تشغيل / إيقاف","مسافة"],bLoop:["تكرار التشغيل",""],bFull:["شاشة كاملة",""],bAddV:["مسار فيديو جديد",""],bAddA:["مسار صوت جديد",""],bSplit:["قص عند المؤشر","S"],bTL:["قص قبل المؤشر","Q"],bTR:["قص بعد المؤشر","W"],bRip:["حذف وسد الفراغ","R"],bDup:["تكرار العنصر","Ctrl+D"],bDel:["حذف المحدد","Delete"],bSnapT:["مغناطيس الالتصاق",""],bZo:["تصغير الزوم","-"],bZi:["تكبير الزوم","+"],bFit:["ملء العرض",""],bKeys:["اختصارات الكيبورد",""]};
-const TIPS_TAB={bg:"خلفيات",text:"نصوص",shape:"عناصر 3D",trans:"انتقالات",filt:"فلاتر",fx:"مؤثرات",sfx:"أصوات",flags:"أعلام",icons:"أيقونات",tts:"تعليق صوتي",cap:"ترجمة",media:"ميديا"};
+const TIPS_TAB={quran:"القرآن الكريم",bg:"خلفيات",text:"نصوص",shape:"عناصر 3D",trans:"انتقالات",filt:"فلاتر",fx:"مؤثرات",sfx:"أصوات",flags:"أعلام",icons:"أيقونات",tts:"تعليق صوتي",cap:"ترجمة",media:"ميديا"};
 function escT(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 function ensureTip(){let t=document.getElementById("tip");if(!t){t=document.createElement("div");t.id="tip";document.body.appendChild(t)}return t}
 let tipTimer=null,suppressClick=false;
@@ -3365,6 +3366,56 @@ function vidPeaks(c){
  (async()=>{try{const r=await fetch(c.el.src);const ab=await r.arrayBuffer();const buf=await ac().decodeAudioData(ab);c._pk=peaks(buf);c._aud=true}
   catch(e){c._pk=null;c._aud=false}buildTL()})();
  return null}
+
+// ================= تبويب القرآن (stage 1) =================
+const QREC=[
+ {id:7,n:"مشاري راشد العفاسي",st:"مرتل"},{id:3,n:"عبدالرحمن السديس",st:"مرتل"},{id:4,n:"أبو بكر الشاطري",st:"مرتل"},{id:5,n:"هاني الرفاعي",st:"مرتل"},
+ {id:10,n:"سعود الشريم",st:"مرتل"},{id:1,n:"عبد الباسط عبد الصمد",st:"مجوّد"},{id:2,n:"عبد الباسط عبد الصمد",st:"مرتل"},
+ {id:8,n:"محمد صديق المنشاوي",st:"مجوّد"},{id:9,n:"محمد صديق المنشاوي",st:"مرتل"},
+ {id:6,n:"محمود خليل الحصري",st:"مرتل"},{id:12,n:"محمود خليل الحصري",st:"المعلّم"},{id:11,n:"محمد الطبلاوي",st:"مرتل"}];
+const QPAL=[["أبيض","#ffffff",null],["ذهبي","#ffe9a8","#c99b2e"],["زمردي","#dcffe9","#2e8b57"],["سماوي","#dff3ff","#2f6fa8"],["وردي هادي","#ffe4ef","#a83a63"],["عاجي","#fff6e6",null]];
+const QANI=[["بدون",null],["ظهور متدرج","fadeUp"],["بوب","pop"],["انزلاق","slideR"],["ضباب","blurIn"],["سقوط","drop"],["زوم","zoom"]];
+function loadQuranText(){return new Promise((res,rej)=>{if(window.QURAN)return res(window.QURAN);
+ const s=document.createElement("script");s.src="quran.js";s.onload=()=>window.QURAN?res(window.QURAN):rej(new Error("ملف النص محمّل بس مش مقروء"));s.onerror=()=>rej(new Error("تعذر تحميل نص القرآن (quran.js)"));document.head.appendChild(s)})}
+function qBuildUI(g){
+ const box=document.createElement("div");box.style.cssText="grid-column:1/-1;padding:8px;display:flex;flex-direction:column;gap:8px";
+ box.innerHTML=`<div style="color:var(--mu);font-size:11px;line-height:1.7">نص القرآن من Tanzil (CC BY 3.0) بدون أي تعديل. اختار السورة والآيات.</div>
+ <label style="font-size:11px;color:var(--mu)">السورة</label><select id="qSur"></select>
+ <div style="display:flex;gap:6px"><div style="flex:1"><label style="font-size:11px;color:var(--mu)">من آية</label><input type="number" id="qFrom" min="1" value="1"></div>
+ <div style="flex:1"><label style="font-size:11px;color:var(--mu)">لآية</label><input type="number" id="qTo" min="1" value="1"></div></div>
+ <label style="font-size:11px;color:var(--mu)">القارئ (الصوت في الستيدج الجاي)</label><select id="qRec">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
+ <label style="font-size:11px;color:var(--mu)">لون النص</label><select id="qPal">${QPAL.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("")}</select>
+ <label style="font-size:11px;color:var(--mu)">حركة النص</label><select id="qAni">${QANI.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join("")}</select>
+ <div style="display:flex;gap:6px"><div style="flex:1"><label style="font-size:11px;color:var(--mu)">حجم الخط</label><input type="number" id="qSize" value="84" min="20" max="240"></div>
+ <div style="flex:1"><label style="font-size:11px;color:var(--mu)">مدة كل آية (ث)</label><input type="number" id="qDur" value="${S.defDur||5}" min="1" step=".5"></div></div>
+ <label style="font-size:11px;color:var(--mu)"><input type="checkbox" id="qCred" checked style="width:auto"> كارت المصدر (Tanzil + القارئ) في آخر الفيديو</label>
+ <button id="qAdd" style="padding:8px">أضف الآيات للتايم لاين</button>
+ <div id="qMsg" style="color:var(--mu);font-size:11px;min-height:16px"></div>`;
+ g.appendChild(box);
+ const sur=box.querySelector("#qSur"),from=box.querySelector("#qFrom"),to=box.querySelector("#qTo"),msg=box.querySelector("#qMsg");
+ loadQuranText().then(q=>{
+  sur.innerHTML=q.s.map((s,i)=>`<option value="${i}">${i+1}. ${s.n.replace(/^سُورَةُ\s*/,"")} — ${s.e}</option>`).join("");
+  const upd=()=>{const n=q.s[+sur.value].a.length;to.max=n;from.max=n;if(+to.value>n)to.value=n;msg.textContent="عدد آيات السورة: "+n};
+  sur.onchange=upd;upd();
+  box.querySelector("#qAdd").onclick=()=>{
+   const i=+sur.value,n=q.s[i].a.length;let a=Math.max(1,Math.min(n,+from.value||1)),b=Math.max(a,Math.min(n,+to.value||a));
+   const pal=QPAL[+box.querySelector("#qPal").value],ani=QANI[+box.querySelector("#qAni").value][1];
+   const size=Math.max(20,Math.min(240,+box.querySelector("#qSize").value||84)),dur=Math.max(1,+box.querySelector("#qDur").value||5);
+   const rec=QREC[+box.querySelector("#qRec").value];
+   snap();let t=S.t;const made=[];
+   for(let k=a;k<=b;k++){
+    const c=addClip({type:"text",track:"text",text:q.s[i].a[k-1],start:t,dur:dur,p:{size:size,col:pal[1],glow:pal[2]||null,anim:ani||"none",y:.5}},false);
+    c.trIn="fade";c.trOut="fade";c.trD=.4;made.push(c);t+=dur;
+   }
+   if(box.querySelector("#qCred").checked){
+    const credit="نص القرآن: Tanzil Project — CC BY 3.0 · التلاوة: "+rec.n+" ("+rec.st+") · Quran Foundation";
+    addClip({type:"text",track:"text",text:credit,start:t,dur:Math.max(4,dur),p:{size:34,col:"#ffffff",y:.9,anim:"fadeUp"}},false);
+   }
+   S.dur=Math.max(S.dur,Math.ceil(t+dur+1));S.sel=made[0]?made[0].id:null;buildTL();insp();req();
+   msg.textContent="اتضاف "+made.length+" آية من سورة "+q.s[i].n.replace(/^سُورَةُ\s*/,"");
+  };
+ }).catch(e=>{msg.textContent=e.message});
+}
 
 </script>
 </body></html>
