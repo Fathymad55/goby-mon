@@ -107,6 +107,19 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 .clip.rep:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
  background:repeating-linear-gradient(135deg,#ffffff1f 0 6px,transparent 6px 14px)}
 .clip.sel{outline:2px solid #fff!important;box-shadow:0 0 0 3px #7c9cffcc,0 8px 18px #000b!important}
+
+/* ---- صندوق المعاينة السريعة (زووم/شفافية) ---- */
+#qc .qchd{display:flex;align-items:center;gap:8px;font-size:11px;color:#a9b7d4;cursor:grab;user-select:none;padding-bottom:2px;border-bottom:1px solid #ffffff14}
+#qc .qchd b{color:#e8eaf6;font-size:11.5px}
+#qc .qcgrip{letter-spacing:2px;color:#7c86a8}
+#qc .qchint{margin-inline-start:auto;font-size:9.5px;color:#6f7898;max-width:96px;line-height:1.3;text-align:left}
+#qc .qcrow{display:grid;grid-template-columns:1fr auto;grid-template-areas:"l v" "s s";gap:2px 8px;align-items:center}
+#qc .qcl{grid-area:l;color:#8a90ad}
+#qc .qcv{grid-area:v;color:#3fd9b4;font-weight:700}
+#qc input[type=range]{grid-area:s;width:118px;margin:2px 0 0}
+#qc .qcrs{position:absolute;bottom:3px;left:3px;width:15px;height:15px;border-radius:5px;cursor:nwse-resize;
+ background:linear-gradient(135deg,transparent 40%,#ffffff66);border:1px solid #ffffff33}
+#qc[data-pinned="1"] .qchd{cursor:grab}
 #logo3d{animation:dsBob 5s ease-in-out infinite}
 @keyframes dsBob{0%,100%{transform:translateY(0) rotate(-1.6deg) scale(1)}50%{transform:translateY(-2px) rotate(1.6deg) scale(1.03)}}
 #brand{cursor:pointer;transition:filter .2s,transform .2s}

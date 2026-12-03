@@ -1170,13 +1170,51 @@ const cropHandles=r=>{const mx=(r.x0+r.x1)/2,my=(r.y0+r.y1)/2;return[[r.x0,r.y0]
  const up=e=>{if(dr&&e.pointerId===dr.id){dr=null;insp()}};cv.addEventListener("pointerup",up,true);cv.addEventListener("pointercancel",up,true)}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&window.__cropEdit)cropEnd()});
 // quick controls box
-const qc=document.createElement("div");qc.id="qc";qc.style.cssText="position:fixed;z-index:60;display:none;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;background:#1c1f2ecc;backdrop-filter:blur(8px);border:1px solid #3a3f5c;color:#fff;font-size:12px;box-shadow:0 6px 20px #0008;direction:rtl";document.body.appendChild(qc);
+const qc=document.createElement("div");qc.id="qc";
+qc.style.cssText="position:fixed;z-index:60;display:none;flex-direction:column;gap:8px;padding:10px 12px;border-radius:18px;background:linear-gradient(160deg,#252a4af2,#161a32f5);backdrop-filter:blur(10px);border:1px solid #ffffff22;color:#fff;font-size:12px;box-shadow:0 14px 30px #000a,inset 0 1px 0 #ffffff26;direction:rtl;touch-action:none;min-width:170px";
+document.body.appendChild(qc);
+const QCK="goby.qc.v1";
+let QCS=(()=>{try{return JSON.parse(localStorage.getItem(QCK)||"{}")}catch(e){return {}}})();
+const qcSave=()=>{try{localStorage.setItem(QCK,JSON.stringify(QCS))}catch(e){}};
+function qcApply(){
+ const sc=QCS.sc||1;
+ qc.style.fontSize=(12*sc)+"px";
+ qc.querySelectorAll("input[type=range]").forEach(r=>{r.style.width=(118*sc)+"px"});
+ qc.querySelectorAll(".qcl,.qcv").forEach(e=>{e.style.fontSize=(11*sc)+"px"});
+ if(QCS.x!=null&&QCS.y!=null){qc.style.left=QCS.x+"px";qc.style.top=QCS.y+"px";qc.dataset.pinned="1"}
+}
+function qcWire(){
+ const hd=qc.querySelector("#qcHd"),rs=qc.querySelector("#qcRs");
+ if(hd)hd.onpointerdown=e=>{
+  if(e.target.closest("button"))return;
+  e.preventDefault();const r=qc.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
+  try{hd.setPointerCapture(e.pointerId)}catch(_){}
+  const mv=ev=>{QCS.x=Math.max(0,Math.min(innerWidth-40,ev.clientX-dx));QCS.y=Math.max(0,Math.min(innerHeight-40,ev.clientY-dy));qc.style.left=QCS.x+"px";qc.style.top=QCS.y+"px"};
+  const up=()=>{hd.removeEventListener("pointermove",mv);hd.removeEventListener("pointerup",up);qcSave()};
+  hd.addEventListener("pointermove",mv);hd.addEventListener("pointerup",up);
+ };
+ if(rs)rs.onpointerdown=e=>{
+  e.preventDefault();try{rs.setPointerCapture(e.pointerId)}catch(_){}
+  const x0=e.clientX,s0=QCS.sc||1;
+  const mv=ev=>{QCS.sc=Math.max(.75,Math.min(1.9,s0+(ev.clientX-x0)/140));qcApply()};
+  const up=()=>{rs.removeEventListener("pointermove",mv);rs.removeEventListener("pointerup",up);qcSave()};
+  rs.addEventListener("pointermove",mv);rs.addEventListener("pointerup",up);
+ };
+}
 function qcShow(){const c=sel();const ok=c&&(c.type==="text"||c.type==="shape"||c.type==="media");if(!ok){qc.style.display="none";return}
- const P=curP(c);if(window.__cropEdit===c.id){qc.innerHTML=`<span>وضع القص</span><button id="qcD">تم</button><button id="qcR">إعادة ضبط</button>`;qc.style.display="flex";$("#qcD").onclick=cropEnd;$("#qcR").onclick=()=>cropReset(c)}
- else{qc.innerHTML=`<label>تكبير <b id="qsv">${Math.round((P.sc||1)*100)}%</b></label><input id="qs" type="range" min="10" max="400" value="${Math.round((P.sc||1)*100)}" style="width:110px"><label>الشفافية <b id="qov">${Math.round((P.op??1)*100)}%</b></label><input id="qo" type="range" min="0" max="100" value="${Math.round((P.op??1)*100)}" style="width:110px">`;qc.style.display="flex";
+ const P=curP(c);
+ if(window.__cropEdit===c.id){qc.innerHTML=`<div class="qchd" id="qcHd"><span class="qcgrip">⠿</span><b>وضع القص</b></div><div class="ds-acts" style="margin-top:6px"><button class="ds-btn pri" id="qcD">تم</button><button class="ds-btn gh" id="qcR">إعادة ضبط</button></div><i class="qcrs" id="qcRs"></i>`;qc.style.display="flex";qcApply();qcWire();$("#qcD").onclick=cropEnd;$("#qcR").onclick=()=>cropReset(c)}
+ else{
+  qc.innerHTML=`<div class="qchd" id="qcHd"><span class="qcgrip">⠿</span><b>معاينة سريعة</b><span class="qchint" id="qcHint">اسحب من هنا للنقل · الزاوية للتكبير</span></div>
+   <div class="qcrow"><span class="qcl">تكبير</span><b class="qcv" id="qsv">${Math.round((P.sc||1)*100)}%</b><input id="qs" type="range" min="10" max="400" value="${Math.round((P.sc||1)*100)}"></div>
+   <div class="qcrow"><span class="qcl">الشفافية</span><b class="qcv" id="qov">${Math.round((P.op??1)*100)}%</b><input id="qo" type="range" min="0" max="100" value="${Math.round((P.op??1)*100)}"></div>
+   <i class="qcrs" id="qcRs"></i>`;
+  qc.style.display="flex";qcApply();qcWire();
   $("#qs").oninput=e=>{setProp(c,"sc",+e.target.value/100);$("#qsv").textContent=e.target.value+"%";req()};$("#qs").onchange=()=>snap();
-  $("#qo").oninput=e=>{setProp(c,"op",+e.target.value/100);$("#qov").textContent=e.target.value+"%";req()};$("#qo").onchange=()=>snap()}
- const r=cv.getBoundingClientRect();qc.style.left=Math.max(4,r.left+r.width/2-qc.offsetWidth/2)+"px";qc.style.top=Math.max(4,r.top+6)+"px"}
+  $("#qo").oninput=e=>{setProp(c,"op",+e.target.value/100);$("#qov").textContent=e.target.value+"%";req()};$("#qo").onchange=()=>snap();
+ }
+ if(QCS.x==null){const r=cv.getBoundingClientRect();qc.style.left=Math.max(4,r.left+r.width/2-qc.offsetWidth/2)+"px";qc.style.top=Math.max(4,r.top+6)+"px"}}
+
 {const _i4=insp;insp=function(){_i4();qcShow();const c=sel();if(!c||!(c.type==="media"||c.type==="text"||c.type==="shape"))return;const el=$("#insp");if(el.querySelector("#rotB"))return;
  const P=curP(c),dg=a=>Math.round(((a%360)+360)%360),z=dg((P.rot||0)*(c.kf&&c.kf.rot?1:180/Math.PI));
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="rotB" style="margin-top:10px"><h3>⟳ تدوير 360° (X/Y/Z)</h3><div class="tb"><button data-q="l">↶ 90 يسار</button><button data-q="r">↷ 90 يمين</button><button data-q="h">قلب أفقي</button><button data-q="v">قلب رأسي</button></div>
