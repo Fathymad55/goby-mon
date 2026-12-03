@@ -37,8 +37,8 @@
  const TW=200;
  async function frameAt(c,t,cv){
   const v=c.type==="media"&&c.el&&c.el.tagName==="VIDEO"?c.el:null;
-  if(v){const sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
-   if(Math.abs(v.currentTime-want)>.001)await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}
+  if(v){const sp=c.p.speed||1;let want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
+   want=Math.min(want,Math.max(0,(v.duration||1e9)-.05));if(Math.abs(v.currentTime-want)>.001)await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}
   const g=cv.getContext("2d");g.setTransform(1,0,0,1,0,0);g.fillStyle="#808080";g.fillRect(0,0,cv.width,cv.height);
   g.setTransform(cv.width/S.w,0,0,cv.width/S.w,0,0);
   const sv=window.CS;try{window.CS=cv.width/S.w}catch(e){}
