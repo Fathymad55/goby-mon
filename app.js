@@ -84,7 +84,8 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
  const act=S.clips.filter(c=>t>=c.start&&t<c.start+c.dur&&!(opt&&opt.skip===c)&&!(opt&&opt.onlyTrack&&c.track!==opt.onlyTrack));
  // camera shake
- let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
+ const visTrack=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
+ let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"&&visTrack(c.track)){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
  ctx.save();ctx.translate(sx,sy);if(sx||sy){ctx.translate(w/2,h/2);ctx.scale(1.03,1.03);ctx.translate(-w/2,-h/2)}
  if(window.CAM&&S.camK&&S.camK.length){const cm=CAM.at(t);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
  const anySolo=S.tracks.some(t=>t.solo);
@@ -105,7 +106,7 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.globalAlpha=Math.max(0,Math.min(1,op));ctx.globalCompositeOperation=BLMODES[bl]||"source-over";
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
- for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
+ for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,circ:null};
  const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.circ!==undefined)o.circ=r.circ};
@@ -1813,3 +1814,17 @@ function qBuildUI(g){
   };
  }).catch(e=>{msg.textContent=e.message});
 }
+
+// ===== عقد التأثيرات: كارت في لوحة الخصائص =====
+{const _i=insp;insp=function(){_i();
+ try{
+  if(window.FXCHAIN&&S.sel!=null){
+   const c=sel();
+   if(c&&["media","text","shape","bg"].includes(c.type)){
+    const el=$("#insp");
+    el.insertAdjacentHTML("beforeend",FXCHAIN.card(c));
+    FXCHAIN.wire(el,c,{snap,req,toast,redraw:()=>{insp();req()},dirty:()=>{S.dirty=true;req()}});
+   }
+  }
+ }catch(e){}
+}}
