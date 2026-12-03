@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>GOB. Mon</title>
+<title>Goby mon</title>
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14161f">
 <style>
 :root{--bg:#14161f;--p1:#1c1f2b;--p2:#242838;--ln:#323752;--ac:#6c8cff;--ac2:#ff7ab6;--tx:#e8eaf6;--mu:#8a90ad}
@@ -125,7 +125,7 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <div id="sbub"></div>
 <div id="app">
  <div id="top">
-  <h1 id="brand"><canvas id="logo3d" width="46" height="46" style="vertical-align:middle;border-radius:12px;margin-inline-end:8px"></canvas><span id="brandTxt">GOB. Mon</span></h1>
+  <h1 id="brand"><canvas id="logo3d" width="46" height="46" style="vertical-align:middle;border-radius:12px;margin-inline-end:8px"></canvas><span id="brandTxt">Goby mon</span></h1>
   <button id="bUndo">↶</button><button id="bRedo">↷</button>
   <button id="bAspect">9:16</button>
   <button id="bQ">جودة المعاينة: نصف</button><button id="bFloat">معاينة عائمة</button>
@@ -2221,7 +2221,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.13.1";
+const VERSION="0.13.2";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -3144,7 +3144,7 @@ function capExport(){let cs=capClips();if(!cs.length)cs=S.clips.filter(c=>c.type
  $("#cpX").onclick=capExport;$("#cpI").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".srt,text/plain";i.onchange=async()=>{if(i.files[0])importSRT(await i.files[0].text())};i.click()}}}
 
 // ================= BRAND / LOGO (in-house canvas, no libraries) =================
-const APPNAME="GOB. Mon";
+const APPNAME="Goby mon";
 function logoFrame(g,S,t){
  g.clearRect(0,0,S,S);g.save();
  const cx=S/2,cy=S/2,bx=S*.34,r=S*.19,d=Math.max(2,S*.05),ph=t*.9;
@@ -3156,9 +3156,9 @@ function logoFrame(g,S,t){
  g.globalAlpha=1;g.fillStyle=gr;g.beginPath();g.roundRect(-bx,-bx,bx*2,bx*2,r);g.fill();
  const sh=g.createLinearGradient(0,-bx,0,bx);sh.addColorStop(0,"rgba(255,255,255,.38)");sh.addColorStop(.45,"rgba(255,255,255,0)");g.fillStyle=sh;g.beginPath();g.roundRect(-bx,-bx,bx*2,bx*2,r);g.fill();
  g.textAlign="center";g.textBaseline="middle";g.direction="ltr";
- g.font=`900 ${Math.round(S*.30)}px "Cairo","Tajawal",sans-serif`;
- g.fillStyle="rgba(0,0,0,.45)";g.fillText("GOB",1.5,S*.06);
- g.fillStyle="#fff";g.fillText("GOB",0,S*.04);
+ g.font=`900 ${Math.round(S*.26)}px "Cairo","Tajawal",sans-serif`;
+ g.fillStyle="rgba(0,0,0,.45)";g.fillText("GOBY",1.5,S*.06);
+ g.fillStyle="#fff";g.fillText("GOBY",0,S*.04);
  g.font=`800 ${Math.round(S*.115)}px "Cairo","Tajawal",sans-serif`;g.fillStyle="rgba(255,255,255,.82)";g.fillText("MON",0,S*.235);
  const sw=g.createLinearGradient(-bx*1.4,-bx*1.4,bx*1.4,bx*1.4),o=((t*.35)%1)*2.8-1.4;
  sw.addColorStop(Math.max(0,Math.min(1,o)),"rgba(255,255,255,0)");sw.addColorStop(Math.max(0,Math.min(1,o+.12)),"rgba(255,255,255,.5)");sw.addColorStop(Math.max(0,Math.min(1,o+.24)),"rgba(255,255,255,0)");
