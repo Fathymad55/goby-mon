@@ -12,6 +12,8 @@ const FS=[
 "uniform sampler2D tx;",
 "uniform float ex,ct,sa,tp,tn,gm,vg,vf;",
 "uniform vec3 li,ga,gc,lf,gn;",
+"uniform sampler2D crv;",
+"uniform float con;",
 "void main(){",
 " vec4 s=texture2D(tx,v);vec3 o=s.rgb,c=o;",
 " c*=pow(2.,ex);",                       // exposure (stops)
@@ -24,6 +26,13 @@ const FS=[
 " c=c*gn+lf;",                           // per-channel gain/lift from wheels
 " c=pow(max(c,0.),vec3(1./max(gm,.05)));",// gamma
 " c=pow(max(c,0.),1./max(gc,vec3(.05)));",// per-channel gamma from wheels
+" if(con>0.5){",
+"  float l=dot(c,vec3(.2126,.7152,.0722));",
+"  float nl=texture2D(crv,vec2(clamp(l,0.,1.),.5)).a;",
+"  vec3 cc=vec3(texture2D(crv,vec2(clamp(c.r,0.,1.),.5)).r,texture2D(crv,vec2(clamp(c.g,0.,1.),.5)).g,texture2D(crv,vec2(clamp(c.b,0.,1.),.5)).b);",
+"  if(nl>.001)cc*=nl/max(l,.001);",
+"  c=cc;",
+" }",
 " vec2 d=(v-.5)*2.;float r=length(d)/1.41421356;",
 " c*=1.-vg*smoothstep(vf,vf+.45,r);",    // vignette
 " gl_FragColor=vec4(clamp(c,0.,1.),s.a);",
@@ -41,7 +50,7 @@ const LOOKS=[
  ["حلمي",{sa:1.02,li:.06,ga:.96,ct:.92,vg:.16,gm:1.12}],
  ["طبيعي",{}]
 ];
-let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null;
+let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null,ctex=null,ckey='';
 function setup(){
  if(g||failed)return !!g;
  try{
@@ -54,14 +63,57 @@ function setup(){
   g.useProgram(prog);
   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
   const a=g.getAttribLocation(prog,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
+  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
   tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
   g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+  ctex=g.createTexture();g.bindTexture(g.TEXTURE_2D,ctex);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(256*4));
   src=document.createElement("canvas");sx=src.getContext("2d");
   return true;
  }catch(e){failed=true;try{console.warn("GRADE disabled:",e&&e.message)}catch(_){}return false}
+}
+// منحنى ناعم (monotone cubic) → جدول 256 قيمة
+function curveLUT(pts){
+ const p=(pts&&pts.length>1?pts:[[0,0],[1,1]]).slice().sort((a,b)=>a[0]-b[0]);
+ const n=p.length,xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);
+ const d=[],m=[];
+ for(let i=0;i<n-1;i++){const h=Math.max(1e-6,xs[i+1]-xs[i]);d.push((ys[i+1]-ys[i])/h)}
+ m[0]=d[0];m[n-1]=d[n-2];
+ for(let i=1;i<n-1;i++)m[i]=(d[i-1]+d[i])/2;
+ for(let i=0;i<n-1;i++){if(d[i]===0){m[i]=0;m[i+1]=0;continue}
+  const a=m[i]/d[i],b=m[i+1]/d[i],h=a*a+b*b;
+  if(h>9){const t=3/Math.sqrt(h);m[i]=t*a*d[i];m[i+1]=t*b*d[i]}}
+ const out=new Uint8Array(256);
+ for(let i=0;i<256;i++){
+  const x=i/255;let y=x;
+  if(x<=xs[0])y=ys[0];else if(x>=xs[n-1])y=ys[n-1];
+  else{let k=0;while(k<n-2&&x>xs[k+1])k++;
+   const h=xs[k+1]-xs[k],t=(x-xs[k])/h,t2=t*t,t3=t2*t;
+   y=(2*t3-3*t2+1)*ys[k]+(t3-2*t2+t)*h*m[k]+(-2*t3+3*t2)*ys[k+1]+(t3-t2)*h*m[k+1]}
+  out[i]=Math.max(0,Math.min(255,Math.round(y*255)));
+ }
+ return out;
+}
+function curvesActive(cv2){
+ if(!cv2)return false;
+ for(const k of ["m","r","g","b"]){const p=cv2[k];if(p&&p.length>2)return true;if(p&&p.length===2&&(Math.abs(p[0][0])>1e-4||Math.abs(p[0][1])>1e-4||Math.abs(p[1][0]-1)>1e-4||Math.abs(p[1][1]-1)>1e-4))return true}
+ return false;
+}
+function uploadCurves(cv2){
+ const key=JSON.stringify(cv2||{});
+ if(key===ckey)return;
+ ckey=key;
+ const L={m:curveLUT(cv2&&cv2.m),r:curveLUT(cv2&&cv2.r),g:curveLUT(cv2&&cv2.g),b:curveLUT(cv2&&cv2.b)};
+ const buf=new Uint8Array(256*4);
+ for(let i=0;i<256;i++){buf[i*4]=L.r[i];buf[i*4+1]=L.g[i];buf[i*4+2]=L.b[i];buf[i*4+3]=L.m[i]}
+ g.activeTexture(g.TEXTURE1);
+ g.bindTexture(g.TEXTURE_2D,ctex);
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,buf);
+ g.activeTexture(g.TEXTURE0);
 }
 function active(v,k){return v!==undefined&&Math.abs(v-(DEF[k]!==undefined?DEF[k]:0))>1e-6}
 // عجلة لون: (x,y) من -1 لـ1 → إزاحة في RGB (x = أحمر/أزرق، y = أخضر/ماجنتا)
@@ -76,6 +128,7 @@ function has(gr){
  if(!gr||window.__gOff)return false;
  for(const k in DEF)if(active(gr[k],k))return true;
  if(wheelActive(gr.wl)||wheelActive(gr.wm)||wheelActive(gr.wh))return true;
+ if(curvesActive(gr.curves))return true;
  return false;
 }
 // يرسم المصدر في كانفس بنفس مقاسه المعروض، يمرره على الشيدر، ويرجّع كانفس جاهز للرسم
@@ -95,6 +148,9 @@ function run(gr,W,H){
  try{g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,src)}catch(e){return null}
  g.uniform1f(U.ex,gr.ex||0);g.uniform1f(U.ct,gr.ct===undefined?1:gr.ct);g.uniform1f(U.sa,gr.sa===undefined?1:gr.sa);
  g.uniform1f(U.tp,gr.tp||0);g.uniform1f(U.tn,gr.tn||0);g.uniform1f(U.gm,gr.gm||1);
+ const con=curvesActive(gr.curves);
+ if(con){uploadCurves(gr.curves);g.uniform1i(U.crv,1)}
+ g.uniform1f(U.con,con?1:0);
  g.uniform1f(U.vg,gr.vg||0);g.uniform1f(U.vf,.34);
  g.uniform3f(U.li,gr.li||0,gr.li||0,gr.li||0);g.uniform3f(U.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga);
  const wl=wheelVec(gr.wl,.14),wm=wheelVec(gr.wm,.14),wh=wheelVec(gr.wh,.20);
@@ -116,7 +172,24 @@ function drawWheel(cv2,w){
  const x=(w&&w[0])||0,y=(w&&w[1])||0;
  c.beginPath();c.arc(cx+x*(R-7),cy-y*(R-7),4.5,0,7);c.fillStyle="#e7e8ec";c.fill();c.strokeStyle="#000";c.lineWidth=1;c.stroke();
 }
-window.GRADE={has,box,run,LOOKS,DEF,wheelVec,drawWheel,
+function drawCurve(canvas,curves,ch){
+ const c=canvas.getContext("2d"),W=canvas.width,H=canvas.height,pad=6;
+ c.clearRect(0,0,W,H);
+ c.fillStyle="#111216";c.fillRect(0,0,W,H);
+ c.strokeStyle="#26272c";c.lineWidth=1;
+ for(let i=1;i<4;i++){const gx=pad+(W-2*pad)*i/4,gy=pad+(H-2*pad)*i/4;
+  c.beginPath();c.moveTo(gx,pad);c.lineTo(gx,H-pad);c.moveTo(pad,gy);c.lineTo(W-pad,gy);c.stroke()}
+ c.strokeStyle="#33343a";c.beginPath();c.moveTo(pad,H-pad);c.lineTo(W-pad,pad);c.stroke();
+ const pts=(curves&&curves[ch])||[[0,0],[1,1]];
+ const lut=curveLUT(pts);
+ const col=ch==="r"?"#ff5d6c":ch==="g"?"#3fd9b4":ch==="b"?"#6c9bff":"#e7e8ec";
+ c.strokeStyle=col;c.lineWidth=1.6;c.beginPath();
+ for(let i=0;i<256;i++){const x=pad+(W-2*pad)*(i/255),y=H-pad-(H-2*pad)*(lut[i]/255);i?c.lineTo(x,y):c.moveTo(x,y)}
+ c.stroke();
+ for(const p of pts){const x=pad+(W-2*pad)*Math.max(0,Math.min(1,p[0])),y=H-pad-(H-2*pad)*Math.max(0,Math.min(1,p[1]));
+  c.beginPath();c.arc(x,y,3.6,0,7);c.fillStyle="#e7e8ec";c.fill();c.strokeStyle="#000";c.lineWidth=1;c.stroke()}
+}
+window.GRADE={has,box,run,LOOKS,DEF,wheelVec,drawWheel,drawCurve,curveLUT,curvesActive,
  ok:()=>!!(setup()&&!failed),
  // تقييم رياضي للمعادلة على لون واحد (يستخدمه الاختبار الآلي)
  evalColor(r,gg,b,gr){

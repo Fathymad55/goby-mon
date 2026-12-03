@@ -374,6 +374,11 @@ if(c.type==="media"&&window.GRADE){
    <div style="text-align:center"><canvas class="gw" data-w="wh" width="78" height="78" style="width:100%;max-width:78px"></canvas><label class="ds-lab" style="justify-content:center;margin:4px 0 0">إضاءة</label></div>
   </div>
   <div class="ds-acts"><button class="ds-btn" id="gwReset">تصفير العجلات</button></div>`})}
+if(c.type==="media"&&window.GRADE){
+ h+=DS.card({ic:"∿",title:"المنحنيات",badge:"RGB · LUMA",sub:"اضغط في الفراغ تضيف نقطة، اسحبها تعدّل، ودوس مرتين عليها تشيلها.",body:`
+  <div class="ds-seg" id="cvTabs"><button data-ch="m" class="${(window.__cvCh||"m")==="m"?"on":""}">سطوع</button><button data-ch="r" class="${window.__cvCh==="r"?"on":""}">أحمر</button><button data-ch="g" class="${window.__cvCh==="g"?"on":""}">أخضر</button><button data-ch="b" class="${window.__cvCh==="b"?"on":""}">أزرق</button></div>
+  <canvas id="cvEd" width="260" height="160" style="width:100%;margin-top:8px;border:1px solid var(--ln);border-radius:8px;touch-action:none;cursor:crosshair;display:block"></canvas>
+  <div class="ds-acts"><button class="ds-btn" id="cvReset">تصفير المنحنيات</button></div>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
@@ -403,6 +408,36 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
    cv.addEventListener("pointercancel",()=>{drag=false});
   });
   $("#gwReset")&&($("#gwReset").onclick=()=>{snap();if(c.g){delete c.g.wl;delete c.g.wm;delete c.g.wh}insp();req();toast("العجلات اتصفّرت")});
+  {const ed=$("#cvEd");
+   if(ed){
+    let ch=window.__cvCh||"m";
+    const ptsOf=()=>{c.g=c.g||{};c.g.curves=c.g.curves||{};if(!c.g.curves[ch]||c.g.curves[ch].length<2)c.g.curves[ch]=[[0,0],[1,1]];return c.g.curves[ch]};
+    const redraw=()=>{try{GRADE.drawCurve(ed,c.g&&c.g.curves,ch)}catch(e){}};
+    redraw();
+    el.querySelectorAll("#cvTabs button").forEach(b=>{b.onclick=()=>{ch=window.__cvCh=b.dataset.ch;el.querySelectorAll("#cvTabs button").forEach(x=>x.classList.toggle("on",x===b));redraw()}});
+    const toXY=e=>{const r=ed.getBoundingClientRect();const pad=6;
+      return [Math.max(0,Math.min(1,((e.clientX-r.left)/r.width*ed.width-pad)/(ed.width-2*pad))),
+              Math.max(0,Math.min(1,1-((e.clientY-r.top)/r.height*ed.height-pad)/(ed.height-2*pad)))]};
+    let idx=-1,drag=false;
+    const hit=(x,y)=>{const P=ptsOf();let best=-1,bd=1e9;
+      P.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=i}});
+      return bd<.06?best:-1};
+    ed.addEventListener("pointerdown",e=>{
+      const [x,y]=toXY(e);idx=hit(x,y);const P=ptsOf();
+      if(idx<0){P.push([x,y]);P.sort((a,b)=>a[0]-b[0]);idx=P.findIndex(p=>p[0]===x&&p[1]===y)}
+      drag=true;snap();try{ed.setPointerCapture(e.pointerId)}catch(_){}
+      apply(x,y);e.preventDefault();
+    });
+    const apply=(x,y)=>{const P=ptsOf();if(idx<0||idx>=P.length)return;
+      const isEnd=idx===0||idx===P.length-1;
+      P[idx]=[isEnd?P[idx][0]:x,y];redraw();req()};
+    ed.addEventListener("pointermove",e=>{if(!drag)return;const [x,y]=toXY(e);apply(x,y)});
+    ed.addEventListener("pointerup",()=>{drag=false;S.dirty=true});
+    ed.addEventListener("pointercancel",()=>{drag=false});
+    ed.addEventListener("dblclick",e=>{const [x,y]=toXY(e);const i=hit(x,y);const P=ptsOf();
+      if(i>0&&i<P.length-1){snap();P.splice(i,1);redraw();req();toast("النقطة اتشالت")}});
+    $("#cvReset")&&($("#cvReset").onclick=()=>{snap();if(c.g)delete c.g.curves;window.__cvCh=ch;insp();req();toast("المنحنيات اتصفّرت")});
+   }}
  }
 }
 // ================= LIBRARY =================
