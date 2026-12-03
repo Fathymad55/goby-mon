@@ -14,6 +14,7 @@ const FS=[
 "uniform vec3 li,ga,gc,lf,gn;",
 "uniform sampler2D crv;",
 "uniform sampler2D lut;",
+"uniform float mkOn,mkType,mkX,mkY,mkW,mkH,mkF,mkInv,mkAmt;",
 "uniform float lutOn,lutN,lutAmt;",
 "uniform float con;",
 "vec3 lutSample(vec3 c){",
@@ -50,6 +51,21 @@ const FS=[
 "  c=cc;",
 " }",
 " if(lutOn>0.5){c=mix(c,lutSample(c),lutAmt);}",
+" if(mkOn>0.5){",
+"  float mv=1.0;",
+"  vec2 q=v-vec2(mkX,1.0-mkY);",
+"  if(mkType<0.5){",
+"   vec2 e=vec2(max(mkW,0.001)*0.5,max(mkH,0.001)*0.5);",
+"   vec2 dd=abs(q)/e;",
+"   float inside=max(dd.x,dd.y);",
+"   mv=1.0-smoothstep(1.0-max(mkF,0.001),1.0,inside);",
+"  }else{",
+"   float rr=length(q/vec2(max(mkW,0.001)*0.5,max(mkH,0.001)*0.5));",
+"   mv=1.0-smoothstep(1.0-max(mkF,0.001),1.0,rr);",
+"  }",
+"  if(mkInv>0.5)mv=1.0-mv;",
+"  c=mix(o,c,clamp(mv*mkAmt,0.0,1.0));",
+" }",
 " vec2 d=(v-.5)*2.;float r=length(d)/1.41421356;",
 " c*=1.-vg*smoothstep(vf,vf+.45,r);",    // vignette
 " gl_FragColor=vec4(clamp(c,0.,1.),s.a);",
@@ -80,7 +96,7 @@ function setup(){
   g.useProgram(prog);
   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
   const a=g.getAttribLocation(prog,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con","lut","lutOn","lutN","lutAmt"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
+  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con","lut","lutOn","lutN","lutAmt","mkOn","mkType","mkX","mkY","mkW","mkH","mkF","mkInv","mkAmt"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
   tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
@@ -147,6 +163,7 @@ function uploadLUT(name){
  g.activeTexture(g.TEXTURE0);
  return true;
 }
+function maskActive(gr){const m=gr&&gr.mask;return !!(m&&m.type&&m.type!=="none"&&(m.amt===undefined?1:m.amt)>0.001)}
 function lutActive(gr){return !!(gr&&gr.lut&&LUTS[gr.lut.name]&&(gr.lut.amt===undefined?1:gr.lut.amt)>0.001)}
 // منحنى ناعم (monotone cubic) → جدول 256 قيمة
 function curveLUT(pts){
@@ -202,13 +219,14 @@ function has(gr){
  if(wheelActive(gr.wl)||wheelActive(gr.wm)||wheelActive(gr.wh))return true;
  if(curvesActive(gr.curves))return true;
  if(lutActive(gr))return true;
+ if(maskActive(gr))return true;
  return false;
 }
 // يرسم المصدر في كانفس بنفس مقاسه المعروض، يمرره على الشيدر، ويرجّع كانفس جاهز للرسم
 function box(el,dw,dh,gr){
  if(!has(gr))return null;
  if(!setup())return null;
- const W=Math.max(2,Math.min(1440,Math.round(dw))),H=Math.max(2,Math.min(1440,Math.round(dh)));
+ const W=Math.max(2,Math.min(2560,Math.round(dw))),H=Math.max(2,Math.min(2560,Math.round(dh)));
  if(src.width!==W||src.height!==H){src.width=W;src.height=H}
  sx.setTransform(1,0,0,1,0,0);sx.clearRect(0,0,W,H);
  try{sx.drawImage(el,0,0,W,H)}catch(e){return null}
@@ -227,6 +245,15 @@ function run(gr,W,H){
  g.uniform1f(U.lutOn,lOn?1:0);
  if(lOn){g.uniform1i(U.lut,2);g.uniform1f(U.lutN,LUTS[gr.lut.name].n);g.uniform1f(U.lutAmt,gr.lut.amt===undefined?1:gr.lut.amt)}
  g.uniform1f(U.con,con?1:0);
+ const mk=gr.mask||{},mOn=maskActive(gr);
+ g.uniform1f(U.mkOn,mOn?1:0);
+ if(mOn){
+  g.uniform1f(U.mkType,mk.type==="ellipse"?1:0);
+  g.uniform1f(U.mkX,mk.x===undefined?.5:mk.x);g.uniform1f(U.mkY,mk.y===undefined?.5:mk.y);
+  g.uniform1f(U.mkW,mk.w===undefined?.6:mk.w);g.uniform1f(U.mkH,mk.h===undefined?.6:mk.h);
+  g.uniform1f(U.mkF,mk.feather===undefined?.12:mk.feather);
+  g.uniform1f(U.mkInv,mk.inv?1:0);g.uniform1f(U.mkAmt,mk.amt===undefined?1:mk.amt);
+ }
  g.uniform1f(U.vg,gr.vg||0);g.uniform1f(U.vf,.34);
  g.uniform3f(U.li,gr.li||0,gr.li||0,gr.li||0);g.uniform3f(U.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga);
  const wl=wheelVec(gr.wl,.14),wm=wheelVec(gr.wm,.14),wh=wheelVec(gr.wh,.20);

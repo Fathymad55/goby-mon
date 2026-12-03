@@ -386,6 +386,17 @@ if(c.type==="media"&&window.GRADE){
   <label class="ds-lab">شدة الـLUT <b class="ds-slv" id="lutAv">${(+amt).toFixed(2)}</b></label><input type="range" id="lutAmt" min="0" max="1" step=".01" value="${amt}">
   <div class="ds-acts"><button class="ds-btn" id="lutImp">استيراد .CUBE</button>${cur?`<button class="ds-btn" id="lutDel">حذف الـLUT</button>`:""}</div>
   <input type="file" id="lutFile" accept=".cube,.CUBE" style="display:none">`})}
+if(c.type==="media"&&window.GRADE){
+ const M=(c.g&&c.g.mask)||{type:"none",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};
+ h+=DS.card({ic:"◍",title:"الماسك",badge:"تلوين موضعي",sub:"التلوين والـLUT والمنحنيات بيتطبقوا جوه الشكل بس، بره الشكل الصورة بترجع زي ما هي.",body:`
+  <div class="ds-seg" id="mkT"><button data-t="none" class="${M.type==="none"?"on":""}">بدون</button><button data-t="rect" class="${M.type==="rect"?"on":""}">مستطيل</button><button data-t="ellipse" class="${M.type==="ellipse"?"on":""}">بيضاوي</button></div>
+  <label class="ds-lab">مركز أفقي <b class="ds-slv" id="mX">${(+M.x).toFixed(2)}</b></label><input type="range" data-m="x" min="0" max="1" step=".01" value="${M.x}">
+  <label class="ds-lab">مركز رأسي <b class="ds-slv" id="mY">${(+M.y).toFixed(2)}</b></label><input type="range" data-m="y" min="0" max="1" step=".01" value="${M.y}">
+  <label class="ds-lab">العرض <b class="ds-slv" id="mW">${(+M.w).toFixed(2)}</b></label><input type="range" data-m="w" min=".02" max="1.6" step=".01" value="${M.w}">
+  <label class="ds-lab">الارتفاع <b class="ds-slv" id="mH">${(+M.h).toFixed(2)}</b></label><input type="range" data-m="h" min=".02" max="1.6" step=".01" value="${M.h}">
+  <label class="ds-lab">نعومة الحواف <b class="ds-slv" id="mF">${(+M.feather).toFixed(2)}</b></label><input type="range" data-m="feather" min=".01" max=".6" step=".01" value="${M.feather}">
+  <label class="ds-lab">قوة التأثير <b class="ds-slv" id="mA">${(+M.amt).toFixed(2)}</b></label><input type="range" data-m="amt" min="0" max="1" step=".01" value="${M.amt}">
+  <label class="ds-chk"><input type="checkbox" id="mkInv" ${M.inv?"checked":""}> اعكس الماسك</label>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
@@ -444,6 +455,20 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
     ed.addEventListener("dblclick",e=>{const [x,y]=toXY(e);const i=hit(x,y);const P=ptsOf();
       if(i>0&&i<P.length-1){snap();P.splice(i,1);redraw();req();toast("النقطة اتشالت")}});
     $("#cvReset")&&($("#cvReset").onclick=()=>{snap();if(c.g)delete c.g.curves;window.__cvCh=ch;insp();req();toast("المنحنيات اتصفّرت")});
+   }}
+  {const mkT=$("#mkT");
+   if(mkT){
+    mkT.querySelectorAll("button").forEach(b=>{b.onclick=()=>{snap();c.g=c.g||{};
+      const M=c.g.mask||{x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};
+      M.type=b.dataset.t;c.g.mask=M;insp();req();
+      toast(b.dataset.t==="none"?"الماسك اتشال":"ماسك "+(b.dataset.t==="rect"?"مستطيل":"بيضاوي"))}});
+    const lb={x:"mX",y:"mY",w:"mW",h:"mH",feather:"mF",amt:"mA"};
+    el.querySelectorAll("[data-m]").forEach(i=>{i.oninput=()=>{c.g=c.g||{};
+      const M=c.g.mask||{type:"ellipse",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};
+      M[i.dataset.m]=+i.value;c.g.mask=M;
+      const b=$("#"+lb[i.dataset.m]);if(b)b.textContent=(+i.value).toFixed(2);req()};i.onchange=()=>{S.dirty=true}});
+    const inv=$("#mkInv");
+    if(inv)inv.onchange=()=>{snap();c.g=c.g||{};const M=c.g.mask||{type:"ellipse",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};M.inv=inv.checked;c.g.mask=M;req()};
    }}
   {const sel2=$("#lutSel");
    if(sel2){
@@ -589,7 +614,7 @@ setInterval(()=>checkUpdate(false),600000);
 S.q=.5;sizeCanvas();demo();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 addEventListener("resize",()=>{buildTL()});
-window.__S=S;window.__seek=seek;window.__sel=id=>{S.sel=id;buildTL();insp()};
+window.__S=S;window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get("t"))seek(+h.get("t"));if(h.get("sel")){const c=S.clips.filter(x=>x.type===h.get("sel"))[0];c&&(S.sel=c.id,buildTL(),insp())}if(h.get("tab")){tab=h.get("tab");buildTabs();buildGrid()}}
 
 // ================= CONTEXT MENU =================
