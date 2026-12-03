@@ -110,11 +110,12 @@
   x.beginPath();x.arc(cxp,cyp,rr2,0,7);x.fillStyle=p.c2;x.fill();
   x.lineWidth=Math.max(2,W*.004);x.strokeStyle="#fff";x.stroke();
   // إسناد إلزامي
+  x.save();x.direction="ltr";
   x.fillStyle="#000000aa";const at="© OpenStreetMap contributors";
   x.font="600 "+Math.round(W*.021)+"px system-ui,sans-serif";x.textAlign="right";x.textBaseline="bottom";
   const aw=x.measureText(at).width;
   x.fillRect(W-aw-20,H-Math.round(W*.05),aw+16,Math.round(W*.034));
-  x.fillStyle="#ffffffdd";x.fillText(at,W-12,H-Math.round(W*.014));
+  x.fillStyle="#ffffffdd";x.fillText(at,W-12,H-Math.round(W*.014));x.restore();
  }
 
  function ui(h,ctx){
