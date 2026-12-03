@@ -99,14 +99,14 @@ function cvRestore(c){
 function cvCard(c){
  const on=!!c._cvOrig,isImg=c.el&&c.el.tagName==="IMG";
  const amt=c.p.cvAmt==null?50:+c.p.cvAmt,den=c.p.cvDen==null?50:+c.p.cvDen;
- return DS.card({ic:"🎛️",title:"تحسين الصورة",badge:"OpenCV 4.10 · Apache-2.0",
+ return DS.card({ic:"🎛️",title:"تحسين الصورة",badge:"OpenCV 4.10",
   sub:isImg?"إزالة ضوضاء + توضيح الحواف (unsharp mask) — بيشتغل في Worker منفصل.":"الصور بس دلوقتي.",
   body:`<label class="ds-lab">قوة التوضيح <span id="cvAmtV">${amt}</span></label>
    <input id="cvAmt" class="ds-in" type="range" min="0" max="100" value="${amt}">
    <label class="ds-lab">إزالة الضوضاء <span id="cvDenV">${den}</span></label>
    <input id="cvDen" class="ds-in" type="range" min="0" max="100" value="${den}">
-   <div class="ds-row" style="margin-top:10px"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
-   <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا)</p>`});
+   <div class="ds-acts"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
+   <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا) · Apache-2.0</p>`});
 }
 const _inspC=insp;
 insp=function(){

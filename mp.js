@@ -64,12 +64,15 @@ function mpRestore(c){
 function mpCard(c){
  const on=!!c._bgCut;
  const isImg=c.el&&c.el.tagName==="IMG";
- return DS.card({ic:"✂️",title:"إزالة الخلفية",badge:"MediaPipe · Apache-2.0",
+ return DS.card({ic:"✂️",title:"إزالة الخلفية",badge:"MediaPipe",
   sub:isImg?"بيشتغل على الصور: بيفصل الشخص ويحط مكانه خلفية لون أو شفافية.":"الفيديو لسه مش مدعوم في المرحلة دي.",
-  body:`<label class="ds-lab">خلفية بديلة</label>
-   <div class="ds-row"><select id="mpMode" class="ds-in"><option value="alpha"${!c.p.bgColor?" selected":""}>شفافة</option><option value="color"${c.p.bgColor?" selected":""}>لون</option></select>
-   <input id="mpCol" type="color" value="${c.p.bgColor||"#101826"}" style="height:34px;border:0;background:none"></div>
-   <div class="ds-row" style="margin-top:10px"><button class="ds-btn pri" id="mpGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"افصل الخلفية"}</button><button class="ds-btn gh" id="mpBack"${on?"":" disabled"}>إرجاع</button></div>
+  body:`<label class="ds-lab">الخلفية البديلة</label>
+   <div class="ds-seg" id="mpSeg"><button data-m="alpha"${!c.p.bgColor?' class="on"':''}>شفافة</button><button data-m="color"${c.p.bgColor?' class="on"':''}>لون</button></div>
+   <div id="mpColWrap" style="margin-top:10px;display:${c.p.bgColor?'block':'none'}">
+    <label class="ds-lab">لون الخلفية</label>
+    <input id="mpCol" type="color" value="${c.p.bgColor||"#101826"}">
+   </div>
+   <div class="ds-acts"><button class="ds-btn pri" id="mpGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"افصل الخلفية"}</button><button class="ds-btn gh" id="mpBack"${on?"":" disabled"}>إرجاع</button></div>
    <p class="ds-note" id="mpMsg">${on?"متطبقة":"مش متطبقة"}</p>`});
 }
 const _inspM=insp;
@@ -78,10 +81,15 @@ insp=function(){
  const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("mpGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=mpCard(c);el.appendChild(wrap.firstChild);
- const col=el.querySelector("#mpCol"),mode=el.querySelector("#mpMode"),msg=el.querySelector("#mpMsg");
- const sync=()=>{c.p.bgColor=mode.value==="color"?col.value:null};
- mode.onchange=()=>{sync();if(c._bgCut){c.el=c._bgOrig;delete c._bgOrig;delete c._bgCut;el.querySelector("#mpGo").click()}};
- col.oninput=()=>{sync();if(c._bgCut){c.el=c._bgOrig;delete c._bgOrig;delete c._bgCut;el.querySelector("#mpGo").click()}};
+ const col=el.querySelector("#mpCol"),seg=el.querySelector("#mpSeg"),wrapC=el.querySelector("#mpColWrap"),msg=el.querySelector("#mpMsg");
+ const sync=()=>{c.p.bgColor=seg.querySelector("button.on").dataset.m==="color"?(col.value||"#101826"):null};
+ const redraw=()=>{if(c._bgCut){c.el=c._bgOrig;delete c._bgOrig;delete c._bgCut;el.querySelector("#mpGo").click()}};
+ seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+  wrapC.style.display=b.dataset.m==="color"?"block":"none";
+  sync();redraw();
+ });
+ col.oninput=()=>{sync();redraw()};
  el.querySelector("#mpGo").onclick=async()=>{
   msg.textContent="بحمّل الموديل…";
   try{MODS&&MODS.wake&&MODS.wake("mp")}catch(e){}
