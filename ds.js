@@ -178,6 +178,17 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 #brand:hover{filter:brightness(1.12);transform:scale(1.02)}
 @media (prefers-reduced-motion:reduce){#logo3d{animation:none}}
 
+
+/* ================= DS SCROLLBARS — شكل واحد لكل السكرول في التطبيق ================= */
+*{scrollbar-width:thin;scrollbar-color:#3a3b42 transparent}
+*::-webkit-scrollbar{width:10px;height:10px;background:transparent}
+*::-webkit-scrollbar-track{background:transparent;border-radius:99px}
+*::-webkit-scrollbar-thumb{background-color:#3a3b42;border-radius:99px;border:2px solid transparent;background-clip:content-box;min-height:36px;min-width:36px}
+*::-webkit-scrollbar-thumb:hover{background-color:#5b5d68;background-clip:content-box}
+*::-webkit-scrollbar-thumb:active{background-color:var(--ac);background-clip:content-box}
+*::-webkit-scrollbar-corner{background:transparent}
+#insp::-webkit-scrollbar,#lib::-webkit-scrollbar,#scroll::-webkit-scrollbar,#names::-webkit-scrollbar{width:10px;height:10px}
+
 /* ================= DS CONTROLS v3 — كنترول واحد لكل التطبيق ================= */
 input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;cursor:pointer;padding:0;margin:3px 0;direction:ltr}
 #insp input[type=range],.ds-card input[type=range],#exp input[type=range]{width:100%}
