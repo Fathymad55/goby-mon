@@ -77,12 +77,14 @@ function lIcon(k,sz){const P={eye:'<path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12
  unlock:'<rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.6-1.6"/>',
  more:'<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'}[k]||'';
  return `<svg width="${sz||14}" height="${sz||14}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${P}</svg>`}
+const visTrack3=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
 let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  if(!opt){const g=glActive(t);if(g&&glInit()&&glProg(g.i)){const W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale));GCV.forEach(c=>{if(c.width!==W||c.height!==H){c.width=W;c.height=H}});
    draw(GCV[0].getContext("2d"),t,w,h,scale,{skip:g.inn?g.c:null});draw(GCV[1].getContext("2d"),t,w,h,scale,{skip:g.inn?null:g.c});
    const r=glRun(g.i,GCV[0],GCV[1],g.p,W,H);if(r){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(r,0,0,ctx.canvas.width,ctx.canvas.height);ctx.setTransform(scale,0,0,scale,0,0);return}}}
  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
  const act=S.clips.filter(c=>t>=c.start&&t<c.start+c.dur&&!(opt&&opt.skip===c)&&!(opt&&opt.onlyTrack&&c.track!==opt.onlyTrack));
+ const c3=window.CAM3&&CAM3.on()&&!(opt&&opt.no3d)?act.filter(c=>c.p&&c.p.d3&&c.type!=="audio"&&c.type!=="fx"&&visTrack3(c.track)):[];
  // camera shake
  const visTrack=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
  let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"&&visTrack(c.track)){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
@@ -93,7 +95,7 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   if(opt&&opt.onlyTrack&&tr.id!==opt.onlyTrack)continue;
   if(tr.hid)continue;
   if(anySolo&&!tr.solo)continue;
-  const cl=act.filter(c=>c.track===tr.id&&c.type!=="audio"&&c.type!=="fx");
+  const cl=act.filter(c=>c.track===tr.id&&c.type!=="audio"&&c.type!=="fx"&&!c3.includes(c));
   if(!cl.length)continue;
   const op=tr.op===undefined?1:tr.op,bl=tr.blend&&tr.blend!=="normal"?tr.blend:null;
   if(op>=.999&&!bl){for(const c of cl)drawClipMB(ctx,c,t,w,h);continue}
@@ -106,6 +108,7 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.globalAlpha=Math.max(0,Math.min(1,op));ctx.globalCompositeOperation=BLMODES[bl]||"source-over";
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
+ if(c3.length){const ok=CAM3.render(ctx,c3,t,w,h);if(!ok)for(const c of c3)drawClipMB(ctx,c,t,w,h)}
  for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,circ:null};
@@ -852,7 +855,7 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,tracks:S.tracks,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,mediaName:c.name}))});
+const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,tracks:S.tracks,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,mediaName:c.name}))});
 function autosave(){if(!S.dirty||!S.clips.length)return;try{localStorage.setItem(AK,ser());S.dirty=false;S.lastSave=Date.now();const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}catch(e){}}
 setInterval(autosave,30000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
 function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createElement("div");d.style.cssText="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9500;background:#1b1d23;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;max-width:92vw;direction:rtl;font-size:13px";
@@ -861,13 +864,13 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
 window.askBanner=askBanner;
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
  askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟ (الميديا لازم تتستورد تاني بنفس الاسم)").then(ok=>{if(!ok)return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")})}catch(e){}}
+ S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")})}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
 
 // ===== keyframes =====
-const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0]};
+const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0]};
 const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}]};
 function kfBase(c,k){const P=c.p;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];

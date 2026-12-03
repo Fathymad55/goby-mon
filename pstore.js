@@ -55,13 +55,13 @@
   for(const r of rec.media||[]){let m=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)try{m=await mkMedia(r,e.blob)}catch(x){}}
    if(m)med.push(m);else miss.push(r.name)}
   S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
-  S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.tracks=j.tracks;S.clips=j.clips;
+  S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;
   sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
   S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
   cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
   toast(miss.length?"اتفتح المشروع، وفيه "+miss.length+" ملف مفقود":"اتفتح المشروع بالميديا");return miss}
  async function newProject(){if(S.clips.length)await backup("قبل مشروع جديد");
-  S.clips=[];S.tracks=JSON.parse(DEFTR);S.tid=DEFTID;S.uid=1;S.t=0;S.dur=12;S.sel=null;S.msel=[];hist=[];S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});S.media=[];
+  S.clips=[];S.cam=null;S.camK=[];S.cam3=null;S.camK3=[];S.tracks=JSON.parse(DEFTR);S.tid=DEFTID;S.uid=1;S.t=0;S.dur=12;S.sel=null;S.msel=[];hist=[];S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});S.media=[];
   cur.id=null;cur.name="";PS.missing=[];buildTL();insp();req();try{pfBuild()}catch(e){}toast("مشروع جديد (النسخة السابقة اتحفظت في النسخ الاحتياطية)")}
 
  // ---- تصدير / استيراد مشروع كملف .gobymon ----
