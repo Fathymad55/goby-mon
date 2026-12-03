@@ -2265,7 +2265,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.18.1";
+const VERSION="0.19.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -3032,7 +3032,7 @@ async function renderAudioOffline(dur,sr){const n=Math.max(1,Math.ceil(dur*sr)),
   if(c.p.fi||c.p.fo){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=vol*fadeG(c,c.dur*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,c.start,Math.max(.05,c.dur))}catch(e){}}
   s.connect(g);g.connect(oc.destination);s.start(c.start,(c.p.in||0)*(c.p.speed||1),Math.max(.01,c.dur*(c.p.speed||1)))}
  return any?await oc.startRendering():null}
-async function fastExport(){const b=$("#bExp"),W=S.w-S.w%2,H=S.h-S.h%2,fps=FPS(),total=Math.max(1,Math.floor(S.dur*fps)),t00=performance.now();pause();
+async function fastExport(o){o=o||{};const mul=o.mul||100,fps=Math.max(1,Math.round(FPS()*mul/100));const b=$("#bExp"),W=S.w-S.w%2,H=S.h-S.h%2,total=Math.max(1,Math.floor(S.dur*fps)),t00=performance.now();pause();
  const codec=await pickCodec(W,H,fps);if(!codec)return false;
  const SR=48000;let acodec=null;for(const [cn,ms] of [["mp4a.40.2","aac"],["opus","opus"]]){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H},...(acodec?{audio:{codec:acodec[1],numberOfChannels:2,sampleRate:SR}}:{}),fastStart:"in-memory"});
@@ -3045,15 +3045,71 @@ async function fastExport(){const b=$("#bExp"),W=S.w-S.w%2,H=S.h-S.h%2,fps=FPS()
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
   const td0=performance.now();draw(ex,t,W,H,1,{});TD+=performance.now()-td0;const fr=new VideoFrame(ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
   while(ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
-  if(err)throw err;if(i%6===0){b.textContent="تصدير سريع "+Math.round(i/total*100)+"%";await new Promise(r=>setTimeout(r,0))}}
+  if(err)throw err;if(i%6===0){expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);await new Promise(r=>setTimeout(r,0))}}
  await ve.flush();
  b.textContent="تجهيز الصوت…";const ab=acodec?await renderAudioOffline(S.dur,SR):null;
  if(ab){const ae=new AudioEncoder({output:(ch,m)=>muxer.addAudioChunk(ch,m),error:e=>err=e});ae.configure({codec:acodec[0],sampleRate:SR,numberOfChannels:2,bitrate:128000});
   const CH=4800,L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;for(let o=0;o<ab.length;o+=CH){const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);const ad=new AudioData({format:"f32-planar",sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/SR*1e6),data:d});ae.encode(ad);ad.close();if((o/CH)%50===0)await new Promise(r=>setTimeout(r,0))}await ae.flush()}
  muxer.finalize();const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});await deliverBlob(blob,"mp4");S.t=0;req();
- const secs=(performance.now()-t00)/1000;window.__lastExport={secs,dur:S.dur,frames:total,bytes:blob.size,codec,audio:acodec?acodec[1]:"none",drawSecs:TD/1000};b.textContent="تصدير فيديو";toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+S.dur+" ث ("+(S.dur/secs).toFixed(1)+"x)");return true}
-$("#bExp").onclick=async()=>{if(!FASTOK||window.__noFast)return slowExport();try{if(!(await fastExport())){toast("التصدير السريع مش مدعوم هنا، هشتغل بالوقت الحقيقي");slowExport()}}catch(e){console.error(e);$("#bExp").textContent="تصدير فيديو";toast("التصدير السريع فشل ("+(e.message||e)+")، جاري المباشر");slowExport()}};
+ const secs=(performance.now()-t00)/1000;window.__lastExport={secs,dur:S.dur,frames:total,fps,mul,bytes:blob.size,codec,audio:acodec?acodec[1]:"none",drawSecs:TD/1000};b.textContent="تصدير فيديو";expSummary("فيديو MP4 (H.264)",{frames:total,fps,W,H,dur:S.dur,secs,bytes:blob.size,audio:acodec?acodec[1]:"لا"});toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+S.dur+" ث ("+(S.dur/secs).toFixed(1)+"x)");return true}
+$("#bExp").onclick=()=>expDialog();
 if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
+// ================= EXPORT PANEL (frame-stepped) =================
+let EXPUI=null;
+function expProg(t){if(EXPUI&&EXPUI.st){EXPUI.st.textContent=t}else{const b=$("#bExp");if(b)b.textContent=t}}
+function expSummary(kind,d){
+ const expTxt=(d.dur*d.fps).toFixed(0);
+ const s=d.frames?("خلص: "+kind+" • "+d.frames+" فريم • "+d.fps+" fps • "+d.W+"×"+d.H+" • "+d.dur.toFixed(2)+" ث • "+Math.round(d.bytes/1024)+"KB • الوقت "+(d.secs||0).toFixed(1)+" ث\nالمتوقع = "+d.dur.toFixed(2)+" × "+d.fps+" = "+expTxt+" فريم — المحسوب فعليًا: "+d.frames):("خلص: "+kind+" • "+d.dur.toFixed(2)+" ث • "+Math.round(d.bytes/1024)+"KB • 48kHz استيريو 16-bit");
+ if(EXPUI&&EXPUI.sum){EXPUI.sum.textContent=s;EXPUI.sum.style.display="block";EXPUI.st.textContent="تم ✔"}
+ window.__lastExportSummary=s;
+}
+async function exportWav(){
+ pause();expProg("تجهيز الصوت…");const SR=48000;const ab=await renderAudioOffline(S.dur,SR);
+ const ch=Math.min(2,ab.numberOfChannels),n=ab.length,bytes=n*ch*2,buf=new ArrayBuffer(44+bytes),dv=new DataView(buf);
+ const ws=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i))};
+ ws(0,"RIFF");dv.setUint32(4,36+bytes,true);ws(8,"WAVE");ws(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,ch,true);
+ dv.setUint32(24,SR,true);dv.setUint32(28,SR*ch*2,true);dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);ws(36,"data");dv.setUint32(40,bytes,true);
+ const chs=[];for(let c=0;c<ch;c++)chs.push(ab.getChannelData(c));
+ let o=44;for(let i=0;i<n;i++){for(let c=0;c<ch;c++){let v=Math.max(-1,Math.min(1,chs[c][i]));dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2}}
+ const blob=new Blob([buf],{type:"audio/wav"});await deliverBlob(blob,"wav");
+ expSummary("صوت WAV",{frames:0,fps:0,W:0,H:0,dur:S.dur,secs:0,bytes:blob.size});
+ toast("تم تصدير الصوت WAV ("+S.dur.toFixed(1)+" ث)");
+}
+function expDialog(){
+ if(EXPUI&&EXPUI.el&&EXPUI.el.style.display!=="none"){EXPUI.el.style.display="none";return}
+ if(!EXPUI){
+  const el=document.createElement("div");
+  el.id="expDlg";el.style.cssText="position:fixed;z-index:60;top:50%;left:50%;transform:translate(-50%,-50%);width:min(380px,92vw);background:#151a26;border:1px solid #3a4a6b;border-radius:16px;box-shadow:0 20px 60px #000c;padding:14px;direction:rtl;font-size:13px;color:#e8eefc";
+  el.innerHTML='<div style="font-weight:700;margin-bottom:8px">تصدير</div>'+
+   '<label style="display:block;margin:6px 0 3px">النوع</label><select id="exKind" style="width:100%;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a"><option value="mp4">فيديو MP4 (H.264 + AAC)</option><option value="wav">صوت فقط WAV</option></select>'+
+   '<label style="display:block;margin:10px 0 3px">نسبة الفريمات (fps)</label><select id="exMul" style="width:100%;padding:7px;border-radius:9px;background:#0f1420;color:#e8eefc;border:1px solid #34405a"><option value="100">100% (كامل)</option><option value="75">75%</option><option value="50">50%</option><option value="25">25%</option></select>'+
+   '<div id="exInfo" style="margin:10px 0;padding:8px;border-radius:10px;background:#0f1420;color:#9fb0cc;line-height:1.7"></div>'+
+   '<div style="display:flex;gap:8px"><button id="exGo" style="flex:1;padding:9px;border-radius:10px;border:0;background:linear-gradient(180deg,#4ade80,#16a34a);color:#04220f;font-weight:700;cursor:pointer">ابدأ التصدير</button><button id="exX" style="padding:9px 12px;border-radius:10px;border:1px solid #34405a;background:#0f1420;color:#cbd6ea;cursor:pointer">إغلاق</button></div>'+
+   '<div id="exSt" style="margin-top:10px;color:#8ee7c0;font-size:12px;min-height:16px"></div><div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:10px;background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>'+
+   '<div style="margin-top:10px;font-size:11px;color:#7f8ea8;line-height:1.6">التصدير بيتعمل فريم فريم: كل فريم بيترسم على توقيته بالظبط (مش تسجيل شاشة)، وبنفس كود الرسم اللي في البريفيو. النسبة الافتراضية 100% — قلّلها بس لو التصدير طويل.</div>';
+  document.body.appendChild(el);
+  EXPUI={el,st:el.querySelector("#exSt"),sum:el.querySelector("#exSum"),info:el.querySelector("#exInfo")};
+  el.querySelector("#exX").onclick=()=>{el.style.display="none"};
+  const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value,fps=Math.max(1,Math.round(FPS()*m/100)),tot=Math.max(1,Math.floor(S.dur*fps));
+   EXPUI.info.textContent=k==="mp4"?("الدقة "+S.w+"×"+S.h+" • المدة "+S.dur.toFixed(2)+" ث\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+S.dur.toFixed(2)+" ث • WAV 16-bit 48kHz استيريو (النسبة مش بتأثر على الصوت)");};
+  el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
+  el.querySelector("#exGo").onclick=async()=>{
+   const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
+   EXPUI.sum.style.display="none";EXPUI.st.textContent="بيبدأ…";
+   try{
+    if(k==="wav"){await exportWav()}
+    else{
+     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.style.display="none";return slowExport()}
+     const ok=await fastExport({mul:m});
+     if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
+    }
+   }catch(e){EXPUI.st.textContent="فشل: "+(e.message||e);console.error(e)}
+  };
+ }
+ EXPUI.el.style.display="";EXPUI.sum.style.display="none";EXPUI.st.textContent="";
+ const ev=new Event("change");EXPUI.el.querySelector("#exKind").dispatchEvent(ev);
+}
+
 
 // ===== widescreen -> vertical reel (blur-fill / smart pan / split) =====
 function reelMake(c,mode){if(c.type!=="media")return;snap();const sx=S.w/S.h;
