@@ -1,11 +1,13 @@
-import os,re
+import os
 d=os.path.dirname(os.path.abspath(__file__));o=os.path.join(d,"dist");os.makedirs(o,exist_ok=True)
-h=open(d+"/index.html").read()
+def rd(p): return open(p,encoding="utf-8").read()
+def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
+h=rd(d+"/index.html")
 for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js"):
-    js=open(f"{d}/{f}").read().replace("</script>","<\\/script>")
+    js=rd(f"{d}/{f}").replace("</script>","<\\/script>")
     h=h.replace(f'<script src="{f}"></script>',"<script>\n"+js+"\n</script>")
-open(o+"/index.html","w").write(h)
-sw=open(d+"/sw.js").read().replace('"app.js","effects.js",','')
-open(o+"/sw.js","w").write(sw)
-for f in ("version.json","manifest.json","_headers"):open(f"{o}/{f}","w").write(open(f"{d}/{f}").read())
+wr(o+"/index.html",h)
+sw=rd(d+"/sw.js").replace('"app.js","effects.js",','')
+wr(o+"/sw.js",sw)
+for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 print(os.listdir(o))
