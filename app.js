@@ -1848,3 +1848,8 @@ function qBuildUI(g){
   }
  }catch(e){}
 }}
+
+// ===== زر الخصائص العائم على الموبايل (كان زرار ميت) =====
+{const t=document.getElementById("mvTog");
+ if(t)t.onclick=()=>{const el=$("#insp");if(!el)return;el.classList.toggle("show");
+  const on=el.classList.contains("show");t.textContent=on?"اقفل":"الخصائص";t.dataset.tip=on?"اقفل لوحة الخصائص":"خصائص العنصر المحدد"};}
