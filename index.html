@@ -2265,7 +2265,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.18.0";
+const VERSION="0.18.1";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2482,8 +2482,14 @@ $("#names").addEventListener("pointerdown",e=>{const h=e.target.closest(".rz");i
   lanes.querySelectorAll(`.lane[data-id="${id}"] .clip`).forEach(d=>{d.style.height=(tr.h-6)+"px";paintClip(d,S.clips.find(c=>c.id==+d.dataset.id))})};
  const up=()=>{h.removeEventListener("pointermove",mv);h.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
  h.addEventListener("pointermove",mv);h.addEventListener("pointerup",up)});
-function waveDraw(g,w,H,pk){if(!pk||!pk.length)return;const hh=H*.55,y0=H-hh-1;g.save();g.globalAlpha=.9;const gr=g.createLinearGradient(0,y0,0,H);gr.addColorStop(0,"#bfe4ff");gr.addColorStop(1,"#4f7bff");g.fillStyle=gr;
- for(let x=0;x<w;x+=2){const i=Math.min(pk.length-1,Math.floor(x/w*pk.length)),v=Math.max(.03,pk[i]);const h2=v*hh;g.fillRect(x,y0+(hh-h2)/2,1.4,h2)}g.restore()}
+function waveDraw(g,w,H,pk){if(!pk||!pk.length)return;const hh=Math.max(6,H-4),y0=2;
+ g.save();
+ g.fillStyle="rgba(0,0,0,.28)";g.fillRect(0,0,w,H);
+ const gr=g.createLinearGradient(0,y0,0,H);gr.addColorStop(0,"#ffffff");gr.addColorStop(.45,"#9fe0ff");gr.addColorStop(1,"#3f7bff");g.fillStyle=gr;
+ const bw=Math.max(1.5,w/600);
+ for(let x=0;x<w;x+=bw+1){const i=Math.min(pk.length-1,Math.floor(x/w*pk.length)),v=Math.max(.04,Math.min(1,pk[i]*1.25));const h2=v*hh;g.fillRect(x,y0+(hh-h2)/2,bw,h2)}
+ g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=1;g.beginPath();g.moveTo(0,H/2);g.lineTo(w,H/2);g.stroke();
+ g.restore()}
 const PKC=new WeakMap(),THC=new WeakMap();let tlTimer;
 function peaks(buf){let p=PKC.get(buf);if(p)return p;const d=buf.getChannelData(0),n=600,b=Math.max(1,Math.floor(d.length/n));p=new Float32Array(n);for(let i=0;i<n;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<d.length;j+=Math.max(1,b>>5))m=Math.max(m,Math.abs(d[j]));p[i]=m}PKC.set(buf,p);return p}
 function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(el,t);const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=el.src;const N=14;let i=0;
