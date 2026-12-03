@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,dialog,ipcMain,session}=require("electron");
+const {app,BrowserWindow,Menu,dialog,ipcMain,session,shell}=require("electron");
 let autoUpdater=null;try{({autoUpdater}=require("electron-updater"))}catch(e){}
 const path=require("path"),fs=require("fs");
 let win=null;
@@ -6,6 +6,7 @@ function createWin(){
   win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
   win.loadFile(path.join(__dirname,"app","index.html"));
+  win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
   win.on("closed",()=>{win=null});
 }
 app.whenReady().then(()=>{
@@ -56,4 +57,5 @@ ipcMain.handle("pick-font-folder",async()=>{
   walk(dir,0);
   return {fonts:out};
 });
+ipcMain.handle("open-external",async(e,u)=>{try{const url=String(u||"");if(!/^https?:\/\//i.test(url))return {ok:false};await shell.openExternal(url);return {ok:true}}catch(err){return {ok:false,err:String(err)}}});
 ipcMain.handle("read-file",async(e,p)=>{try{return fs.readFileSync(p)}catch(err){return null}});

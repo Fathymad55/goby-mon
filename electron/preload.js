@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld("montageNative",{
   pickFiles:()=>ipcRenderer.invoke("pick-files"),
   readFile:(p)=>ipcRenderer.invoke("read-file",p),
   pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
-  transcode:null
+  transcode:null,
+  openExternal:(u)=>ipcRenderer.invoke("open-external",u)
 });

@@ -1,0 +1,103 @@
+/* ==========================================================
+   Goby mon — نظام التصميم الموحّد (Design System) v1
+   كل لوحة وكل حقل في التطبيق بياخد ألوانه وحوافه ومسافاته
+   وستايل أيقوناته من توكنز مركزية هنا. تغيير أي توكن من لوحة
+   «التصميم» بيتطبّق على التطبيق كله في نفس اللحظة.
+   ========================================================== */
+const DS_KEY="goby.ds.v1";
+const DSDEF={bg:"#14161f",p1:"#1c1f2b",p2:"#242838",ln:"#323752",ac:"#6c8cff",ac2:"#ff7ab6",
+ tx:"#e8eaf6",mu:"#8a90ad",ok:"#3fd9b4",bad:"#ff5d8f",warn:"#ffd166",
+ card1:"#252a4a",card2:"#161a32",cardLn:"#ffffff22",
+ rS:8,rM:12,rL:16,rXL:22,sp:8,icW:2,icS:18,icCap:"round"};
+const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"اللون الأساسي",ac2:"اللون الثاني",
+ tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت"};
+const DS_SL={rS:["نصف قطر صغير",0,24],rM:["نصف قطر متوسط",0,30],rL:["نصف قطر كبير",0,40],rXL:["نصف قطر الكروت",0,48],
+ sp:["وحدة المسافات",2,20],icW:["سُمك خط الأيقونات",1,4],icS:["مقاس الأيقونة",12,32]};
+
+const DS={
+ t:{...DSDEF},
+ load(){try{const r=JSON.parse(localStorage.getItem(DS_KEY)||"{}");for(const k in DSDEF)if(r[k]!==undefined)this.t[k]=r[k]}catch(e){}},
+ save(){try{localStorage.setItem(DS_KEY,JSON.stringify(this.t))}catch(e){}},
+ reset(){this.t={...DSDEF};this.save();this.apply()},
+ get(k){return this.t[k]},
+ css(){const t=this.t;return `
+:root{--bg:${t.bg};--p1:${t.p1};--p2:${t.p2};--ln:${t.ln};--ac:${t.ac};--ac2:${t.ac2};--tx:${t.tx};--mu:${t.mu};
+ --ds-ok:${t.ok};--ds-bad:${t.bad};--ds-warn:${t.warn};--ds-card1:${t.card1};--ds-card2:${t.card2};--ds-cardLn:${t.cardLn};
+ --ds-r-s:${t.rS}px;--ds-r-m:${t.rM}px;--ds-r-l:${t.rL}px;--ds-r-xl:${t.rXL}px;--ds-sp:${t.sp}px;
+ --ds-ic-w:${t.icW};--ds-ic-s:${t.icS}px;--ds-cap:${t.icCap}}
+.ds-panel{grid-column:1/-1;padding:var(--ds-sp);display:flex;flex-direction:column;gap:var(--ds-sp);direction:rtl}
+.ds-card{position:relative;background:linear-gradient(160deg,var(--ds-card1),var(--ds-card2));border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-xl);padding:calc(var(--ds-sp)*1.4);margin:0 0 calc(var(--ds-sp)*1.2);box-shadow:0 14px 30px #000a,inset 0 1px 0 #ffffff26,inset 0 -6px 14px #0006;direction:rtl}
+.ds-hd{display:flex;align-items:center;gap:var(--ds-sp);margin:0 0 calc(var(--ds-sp)*.9)}
+.ds-hd b{font-size:14px;color:var(--tx)}
+.ds-ic{width:26px;height:26px;flex:none;border-radius:calc(var(--ds-r-m) - 2px);display:grid;place-items:center;background:linear-gradient(160deg,var(--ac),var(--ac2));color:#fff;font-size:14px;box-shadow:0 4px 10px #0008,inset 0 1px 0 #ffffff55}
+.ds-badge{margin-inline-start:auto;font-size:11px;color:var(--mu);background:#0006;border:1px solid var(--ds-cardLn);border-radius:calc(var(--ds-r-s) + 3px);padding:2px 9px;white-space:nowrap}
+.ds-lab{display:block;font-size:11px;color:var(--mu);margin:calc(var(--ds-sp)*.8) 0 calc(var(--ds-sp)*.3)}
+.ds-in{width:100%;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:var(--ds-r-m);padding:7px 10px;box-shadow:inset 0 2px 7px #000a;font-size:12.5px;font-family:inherit}
+.ds-card textarea.ds-in{line-height:1.8;min-height:72px;resize:vertical}
+.ds-row{display:flex;gap:var(--ds-sp);align-items:flex-end}
+.ds-row>*{flex:1;min-width:0}
+.ds-col{display:flex;flex-direction:column;gap:calc(var(--ds-sp)*.6)}
+.ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 12px;border-radius:var(--ds-r-l);border:1px solid var(--ds-cardLn);background:linear-gradient(160deg,var(--p2),var(--p1));color:var(--tx);font-weight:800;font-size:13.5px;box-shadow:0 5px 0 #0b0d18,0 8px 14px #0008;cursor:pointer;transition:transform .1s,box-shadow .1s;flex:1}
+.ds-btn:active{transform:translateY(3px);box-shadow:0 2px 0 #0b0d18}
+.ds-btn.pri{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#0b0d16;border:0}
+.ds-btn.gh{background:transparent;box-shadow:none;border:1px solid var(--ln);font-weight:700}
+.ds-note{font-size:11px;color:var(--mu);line-height:1.75;margin:calc(var(--ds-sp)*.8) 0 0}
+.ds-chk{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--tx);margin:calc(var(--ds-sp)*.5) 0}
+.ds-chk input[type=checkbox]{width:auto;margin:0}
+.ds-slv{font-size:11px;font-weight:700;color:var(--ds-ok);background:#0b2a1c;border:1px solid #16a34a44;border-radius:var(--ds-r-s);padding:0 7px;margin-inline-start:6px}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:var(--ds-sp)}
+.ds-swatch{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:var(--mu);text-align:center}
+.ds-swatch input[type=color]{width:100%;height:34px;padding:0;border:2px solid var(--ds-cardLn);border-radius:var(--ds-r-m);background:none;cursor:pointer;overflow:hidden}
+.ds-sect{margin:calc(var(--ds-sp)*1.4) 0 calc(var(--ds-sp)*.4);font-size:11px;color:var(--mu);display:flex;align-items:center;gap:8px}
+.ds-sect:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--ds-cardLn),transparent)}
+.ds-scene{display:flex;gap:6px;align-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:var(--ds-r-m);padding:6px}
+.ds-scene canvas{flex:0 0 44px;width:44px;height:44px;background:#fff;border-radius:var(--ds-r-s)}
+.ds-scene textarea{flex:1;min-height:44px;height:44px;resize:none;font-size:11.5px;padding:5px 7px;border-radius:var(--ds-r-s);background:var(--bg);color:var(--tx);border:1px solid var(--ln)}
+.ds-scene input[type=number]{width:54px;flex:0 0 54px;padding:4px;border-radius:var(--ds-r-s);background:var(--bg);color:var(--tx);border:1px solid var(--ln);font-size:11px}
+.ds-scene button{padding:5px 8px;border-radius:var(--ds-r-s);border:1px solid var(--ln);background:var(--p1);color:var(--tx);font-size:10.5px;cursor:pointer;flex:0 0 auto;box-shadow:none}
+.tcard,.txcard{background:linear-gradient(160deg,var(--ds-card1),var(--ds-card2))!important;border:1px solid var(--ds-cardLn)!important;border-radius:var(--ds-r-xl)!important}
+.tcard h3,.txcard h3{color:var(--tx)!important;font-size:14px!important}
+.tcard textarea,.tcard select,.tcard input:not([type=range]):not([type=color]),.txcard textarea,.txcard select{border-radius:var(--ds-r-m)!important;border-color:var(--ln)!important;background:var(--bg)!important}
+#insp input,#insp select,#insp textarea{border-radius:var(--ds-r-m)}
+svg[stroke="currentColor"],svg[stroke="currentColor"] *{stroke-width:var(--ds-ic-w);stroke-linecap:var(--ds-cap)}
+#logo3d{animation:dsBob 5s ease-in-out infinite}
+@keyframes dsBob{0%,100%{transform:translateY(0) rotate(-1.6deg) scale(1)}50%{transform:translateY(-2px) rotate(1.6deg) scale(1.03)}}
+#brand{cursor:pointer;transition:filter .2s,transform .2s}
+#brand:hover{filter:brightness(1.12);transform:scale(1.02)}
+@media (prefers-reduced-motion:reduce){#logo3d{animation:none}}
+`},
+ apply(){let s=document.getElementById("dsCss");if(!s){s=document.createElement("style");s.id="dsCss";document.head.appendChild(s)}s.textContent=this.css();document.documentElement.dataset.ds="v1"},
+ card(o){const b=o.body||"";return `<div class="ds-card"${o.id?' id="'+o.id+'"':''}>${o.title?`<div class="ds-hd">${o.ic?`<span class="ds-ic">${o.ic}</span>`:""}<b>${o.title}</b>${o.badge?`<span class="ds-badge">${o.badge}</span>`:""}</div>`:""}${o.sub?`<p class="ds-note" style="margin-top:0">${o.sub}</p>`:""}${b}</div>`},
+ open(){let o=document.getElementById("dsEd");if(o){o.remove();return}
+  o=document.createElement("div");o.id="dsEd";
+  o.style.cssText="position:fixed;inset:0;z-index:320;background:#000a;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px";
+  const cols=Object.keys(DS_CL).map(k=>`<label class="ds-swatch"><input type="color" data-ck="${k}" value="${this.t[k]}"><span>${DS_CL[k]}</span></label>`).join("");
+  const sls=Object.keys(DS_SL).map(k=>{const[a,b,c]=DS_SL[k];return `<label class="ds-lab">${a}<span class="ds-slv" id="v_${k}">${this.t[k]}</span></label><input type="range" data-sk="${k}" min="${b}" max="${c}" step="${k==="icW"?.25:1}" value="${this.t[k]}">`}).join("");
+  o.innerHTML=`<div class="ds-card" style="max-width:640px;width:100%;max-height:88vh;overflow:auto">
+   <div class="ds-hd"><span class="ds-ic">🎨</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
+   <p class="ds-note" style="margin-top:0">أي تغيير هنا بيتحفظ وبيتطبّق على التطبيق كله فورًا: البارات، الأزرار، الحقول، الكروت، الأيقونات، ولوحة السبورة والقرآن.</p>
+   <div class="ds-sect">الألوان</div><div class="ds-grid">${cols}</div>
+   <div class="ds-sect">الحواف والمسافات والأيقونات</div>${sls}
+   <label class="ds-lab">أطراف الأيقونات</label>
+   <select class="ds-in" id="dsCap"><option value="round"${this.t.icCap==="round"?" selected":""}>مدوّرة</option><option value="butt"${this.t.icCap==="butt"?" selected":""}>مستقيمة</option><option value="square"${this.t.icCap==="square"?" selected":""}>مربعة</option></select>
+   <div class="ds-row" style="margin-top:14px"><button class="ds-btn gh" id="dsReset">إعادة الضبط</button><button class="ds-btn" id="dsCopy">نسخ الإعدادات</button><button class="ds-btn pri" id="dsClose">تم</button></div>
+   <p class="ds-note">الإعدادات متحفوظة على الجهاز ده لوحده.</p></div>`;
+  document.body.appendChild(o);
+  const upd=()=>{this.save();this.apply()};
+  o.querySelectorAll("[data-ck]").forEach(i=>i.oninput=()=>{this.t[i.dataset.ck]=i.value;upd()});
+  o.querySelectorAll("[data-sk]").forEach(i=>i.oninput=()=>{this.t[i.dataset.sk]=+i.value;const v=o.querySelector("#v_"+i.dataset.sk);if(v)v.textContent=i.value;upd()});
+  o.querySelector("#dsCap").onchange=e=>{this.t.icCap=e.target.value;upd()};
+  o.querySelector("#dsReset").onclick=()=>{this.reset();o.remove();this.open()};
+  o.querySelector("#dsCopy").onclick=()=>{try{navigator.clipboard.writeText(JSON.stringify(this.t,null,1));toast("اتنسخ")}catch(e){toast("مش قادر أنسخ")}};
+  o.querySelector("#dsClose").onclick=()=>o.remove();
+  o.onclick=e=>{if(e.target===o)o.remove()};
+ },
+ dock(){const top=document.querySelector("#top");if(!top||document.getElementById("bDS"))return;
+  const b=document.createElement("button");b.id="bDS";b.className="ib";b.dataset.tip="نظام التصميم: ألوان وحواف وأيقونات مركزية";b.dataset.sc="";
+  b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4a4 4 0 0 0 0-8h-5z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg>';
+  b.onclick=()=>DS.open();
+  const exp=document.getElementById("bExp");if(exp&&exp.parentNode)exp.parentNode.insertBefore(b,exp);else top.appendChild(b)}
+};
+DS.load();DS.apply();
+function dsDock(){DS.dock()}
+dsDock();setTimeout(dsDock,400);setTimeout(dsDock,1600);

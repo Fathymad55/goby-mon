@@ -78,6 +78,7 @@ function drawClip(ctx,c,t,w,h,dt){
  if(c.type==="bg"){BG[c.kind][1](ctx,w,h,t-c.start+(P.off||0),PAL[c.pal||0])}
  else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
+ else if(c.type==="wb")drawWB(ctx,c,lt,w,h,px,py,P);
  else if(c.type==="media"){const el=c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(el.tagName==="VIDEO"){syncVideo(el,c,ltr)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((ltr*fp)%Math.max(1,fr-1),true)}catch(e){}}
    const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;const k=(P.fit==="contain"?Math.min:Math.max)(w/iw,h/ih)*(1+(P.kb?.1*lt/c.dur:0));
@@ -299,7 +300,7 @@ function insp(){const el=$("#insp"),c=sel();
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["quran","قرآن"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -354,6 +355,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";const add=(...a)=>g.appen
  if(tab==="shape"){for(const k in SHAPES)COLS.forEach(col=>add(SHAPES[k],thumb((x,s)=>{x.fillStyle="#15161e";x.fillRect(0,0,s,s);drawShape(x,k,s/2,s/2,s*.6,s*.6,col,true)}),()=>addClip({type:"shape",track:"shape",kind:k,p:{col,w:.3,h:.3,soft:true,float:true},dur:S.defDur||5,trIn:"pop"})))}
  if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),()=>{const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return toast("اختار عنصر الأول");c.trIn=k;insp();req();S.t=c.start;seek(c.start);if(!S.playing)play()})}
  if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");c.filt=k;insp();req()})}
+ if(tab==="wb"){wbPanel(add,g)}
  if(tab==="fx"){fxHub(add,g)}
  if(tab==="sfx"){for(const k in SOUNDS)add(SOUNDS[k],thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#b184ff");gr.addColorStop(1,"#ff7ab6");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
  if(tab==="quran"){qBuildUI(g)}
@@ -775,7 +777,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  [...kids.slice(0,i0),...kids.slice(i0,stop<0?kids.length:stop)].forEach(x=>wrap.appendChild(x));if(c.type==="text")wrap.classList.add("txcard");el.prepend(wrap)}}
 
 // ===== credits / licenses =====
-const CREDITS=[["lottie-web","https://github.com/airbnb/lottie-web","MIT","استيراد أنيميشن Lottie (بيتحمل من الإنترنت أول استخدام)"],["Cairo + Tajawal (خطوط الواجهة)","https://fonts.google.com/specimen/Cairo","OFL-1.1","بتتحمل من Google Fonts لما يكون في نت"],["Gemini TTS (مفتاحك أنت)","https://ai.google.dev/gemini-api/docs/speech-generation","واجهة جوجل بمفتاحك الشخصي","التعليق الصوتي جوه المحرر؛ المفتاح محفوظ على جهازك بس"],["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"],["anime.js","https://github.com/juliangarnier/anime","MIT","محرك أنيميشن بالكود (timeline/easing) — بيتدرج بالوقت بتاعنا عشان التصدير يبقى فريم فريم"],["@tweenjs/tween.js","https://github.com/tweenjs/tween.js","MIT","تينر خفيف للحركات البسيطة"],["KUTE.js","https://github.com/thednp/kute.js","MIT","تينر إضافي (خصائص/منحنيات)"],["lottie-web","https://github.com/airbnb/lottie-web","MIT","تشغيل ملفات Lottie (JSON) بالوقت"],["webm-muxer","https://github.com/Vanilagy/webm-muxer","MIT","كتابة ملف WebM (VP9 + Opus) في التصدير"],["lamejs","https://github.com/zhuker/lamejs","LGPL-3.0","ترميز MP3 (تحويل LAME لجافاسكريبت) — السورس متاح في الريبو العام"],["GSAP","https://gsap.com/community/standard-license/","ترخيص Standard no-charge من Webflow (مش open-source) — مضمَّن كوحدة معزولة وممكن يتشال بـ GSAP_ON=false","محرك أنيميشن احترافي. ملاحظة: بند Prohibited Uses بيمنع استخدامه في أدوات بتبني أنيميشن بواجهة مرئية منافسة لـWebflow — محتاج قرار المستخدم قبل أي نشر عام"]];
+const CREDITS=[["lottie-web","https://github.com/airbnb/lottie-web","MIT","استيراد أنيميشن Lottie (بيتحمل من الإنترنت أول استخدام)"],["Cairo + Tajawal (خطوط الواجهة)","https://fonts.google.com/specimen/Cairo","OFL-1.1","بتتحمل من Google Fonts لما يكون في نت"],["Gemini TTS (مفتاحك أنت)","https://ai.google.dev/gemini-api/docs/speech-generation","واجهة جوجل بمفتاحك الشخصي","التعليق الصوتي جوه المحرر؛ المفتاح محفوظ على جهازك بس"],["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"],["anime.js","https://github.com/juliangarnier/anime","MIT","محرك أنيميشن بالكود (timeline/easing) — بيتدرج بالوقت بتاعنا عشان التصدير يبقى فريم فريم"],["@tweenjs/tween.js","https://github.com/tweenjs/tween.js","MIT","تينر خفيف للحركات البسيطة"],["KUTE.js","https://github.com/thednp/kute.js","MIT","تينر إضافي (خصائص/منحنيات)"],["lottie-web","https://github.com/airbnb/lottie-web","MIT","تشغيل ملفات Lottie (JSON) بالوقت"],["Tabler Icons (أيقونات السبورة)","https://tabler.io/icons","MIT","أصول وضع السبورة: الأيقونات المرسومة تلقائيًا من النص"],["webm-muxer","https://github.com/Vanilagy/webm-muxer","MIT","كتابة ملف WebM (VP9 + Opus) في التصدير"],["lamejs","https://github.com/zhuker/lamejs","LGPL-3.0","ترميز MP3 (تحويل LAME لجافاسكريبت) — السورس متاح في الريبو العام"],["GSAP","https://gsap.com/community/standard-license/","ترخيص Standard no-charge من Webflow (مش open-source) — مضمَّن كوحدة معزولة وممكن يتشال بـ GSAP_ON=false","محرك أنيميشن احترافي. ملاحظة: بند Prohibited Uses بيمنع استخدامه في أدوات بتبني أنيميشن بواجهة مرئية منافسة لـWebflow — محتاج قرار المستخدم قبل أي نشر عام"]];
 function showCredits(){let o=document.getElementById("credOv");if(!o){o=document.createElement("div");o.id="credOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
@@ -1252,6 +1254,22 @@ function logoStart(){
 }
 logoStart();
 
+// ================= الشعار: حركة + فتح الموقع =================
+const APP_SITE="https://montage-eftekasat.onrender.com/";
+function openSite(){
+ try{if(window.montageNative&&window.montageNative.openExternal){window.montageNative.openExternal(APP_SITE);return}}catch(e){}
+ try{window.open(APP_SITE,"_blank","noopener")}catch(e){location.href=APP_SITE}
+}
+function brandInit(){
+ const b=document.getElementById("brand");if(!b||b._wired)return;b._wired=1;
+ b.style.cursor="pointer";b.title="افتح موقع Goby mon";
+ b.setAttribute("role","link");b.tabIndex=0;
+ b.onclick=()=>openSite();
+ b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSite()}};
+}
+brandInit();setTimeout(brandInit,600);setTimeout(brandInit,1800);
+
+
 // ================= CONNECTION INDICATOR (green/red, live) =================
 function connInit(){
  const host=document.getElementById("brand")||document.querySelector("header")||document.body;
@@ -1359,19 +1377,20 @@ const QANI=[["بدون",null],["ظهور متدرج","fadeUp"],["بوب","pop"],
 function loadQuranText(){return new Promise((res,rej)=>{if(window.QURAN)return res(window.QURAN);
  const s=document.createElement("script");s.src="quran.js";s.onload=()=>window.QURAN?res(window.QURAN):rej(new Error("ملف النص محمّل بس مش مقروء"));s.onerror=()=>rej(new Error("تعذر تحميل نص القرآن (quran.js)"));document.head.appendChild(s)})}
 function qBuildUI(g){
- const box=document.createElement("div");box.style.cssText="grid-column:1/-1;padding:8px;display:flex;flex-direction:column;gap:8px";
- box.innerHTML=`<div style="color:var(--mu);font-size:11px;line-height:1.7">نص القرآن من Tanzil (CC BY 3.0) بدون أي تعديل. اختار السورة والآيات.</div>
- <label style="font-size:11px;color:var(--mu)">السورة</label><select id="qSur"></select>
- <div style="display:flex;gap:6px"><div style="flex:1"><label style="font-size:11px;color:var(--mu)">من آية</label><input type="number" id="qFrom" min="1" value="1"></div>
- <div style="flex:1"><label style="font-size:11px;color:var(--mu)">لآية</label><input type="number" id="qTo" min="1" value="1"></div></div>
- <label style="font-size:11px;color:var(--mu)">القارئ (الصوت في الستيدج الجاي)</label><select id="qRec">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
- <label style="font-size:11px;color:var(--mu)">لون النص</label><select id="qPal">${QPAL.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("")}</select>
- <label style="font-size:11px;color:var(--mu)">حركة النص</label><select id="qAni">${QANI.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join("")}</select>
- <div style="display:flex;gap:6px"><div style="flex:1"><label style="font-size:11px;color:var(--mu)">حجم الخط</label><input type="number" id="qSize" value="84" min="20" max="240"></div>
- <div style="flex:1"><label style="font-size:11px;color:var(--mu)">مدة كل آية (ث)</label><input type="number" id="qDur" value="${S.defDur||5}" min="1" step=".5"></div></div>
- <label style="font-size:11px;color:var(--mu)"><input type="checkbox" id="qCred" checked style="width:auto"> كارت المصدر (Tanzil + القارئ) في آخر الفيديو</label>
- <button id="qAdd" style="padding:8px">أضف الآيات للتايم لاين</button>
- <div id="qMsg" style="color:var(--mu);font-size:11px;min-height:16px"></div>`;
+ const box=document.createElement("div");box.className="ds-panel";
+ box.innerHTML=DS.card({ic:"📖",title:"القرآن الكريم",badge:"Tanzil · CC BY 3.0",
+  sub:"نص القرآن من Tanzil بدون أي تعديل. اختار السورة والآيات.",
+  body:`<label class="ds-lab">السورة</label><select id="qSur" class="ds-in"></select>
+  <div class="ds-row"><div><label class="ds-lab">من آية</label><input type="number" id="qFrom" class="ds-in" min="1" value="1"></div>
+  <div><label class="ds-lab">لآية</label><input type="number" id="qTo" class="ds-in" min="1" value="1"></div></div>
+  <label class="ds-lab">القارئ (الصوت في الستيدج الجاي)</label><select id="qRec" class="ds-in">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
+  <label class="ds-lab">لون النص</label><select id="qPal" class="ds-in">${QPAL.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("")}</select>
+  <label class="ds-lab">حركة النص</label><select id="qAni" class="ds-in">${QANI.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join("")}</select>
+  <div class="ds-row"><div><label class="ds-lab">حجم الخط</label><input type="number" id="qSize" class="ds-in" value="84" min="20" max="240"></div>
+  <div><label class="ds-lab">مدة كل آية (ث)</label><input type="number" id="qDur" class="ds-in" value="${S.defDur||5}" min="1" step=".5"></div></div>
+  <label class="ds-chk"><input type="checkbox" id="qCred" checked> كارت المصدر (Tanzil + القارئ) في آخر الفيديو</label>
+  <div class="ds-row"><button id="qAdd" class="ds-btn pri">أضف الآيات للتايم لاين</button></div>
+  <div id="qMsg" class="ds-note" style="min-height:16px"></div>`});
  g.appendChild(box);
  const sur=box.querySelector("#qSur"),from=box.querySelector("#qFrom"),to=box.querySelector("#qTo"),msg=box.querySelector("#qMsg");
  loadQuranText().then(q=>{
