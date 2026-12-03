@@ -13,6 +13,8 @@ os.makedirs(o+"/vendor/mp/wasm",exist_ok=True)
 import shutil
 shutil.copyfile(d+"/vendor/mp/vision_bundle.mjs",o+"/vendor/mp/vision_bundle.mjs")
 shutil.copyfile(d+"/vendor/mp/selfie_segmenter.tflite",o+"/vendor/mp/selfie_segmenter.tflite")
-for _f in os.listdir(d+"/vendor/mp/wasm"): shutil.copyfile(d+"/vendor/mp/wasm/"+_f,o+"/vendor/mp/wasm/"+_f)
+for _f in os.listdir(d+"/vendor/mp/wasm"):
+    if "nosimd" in _f: continue
+    shutil.copyfile(d+"/vendor/mp/wasm/"+_f,o+"/vendor/mp/wasm/"+_f)
 for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 print(os.listdir(o))
