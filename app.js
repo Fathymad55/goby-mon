@@ -366,6 +366,14 @@ function insp(){const el=$("#insp"),c=sel();
   <label class="ds-lab">فينييت <b class="ds-slv" id="gvVg">${(+gv("vg",0)).toFixed(2)}</b></label><input type="range" data-g="vg" min="0" max="1" step=".02" value="${gv("vg",0)}">
   <div class="ds-acts"><button class="ds-btn" id="gBefore">قبل / بعد</button><button class="ds-btn" id="gReset">تصفير</button></div>
   <label class="ds-lab">لوكات جاهزة</label><div id="gLooks"></div>`})}
+if(c.type==="media"&&window.GRADE){
+ h+=DS.card({ic:"◎",title:"عجلات الألوان",sub:"اسحب النقطة جوه العجلة: أفقي = أحمر/أزرق، رأسي = أخضر/ماجنتا، وكل عجلة بتأثر في نطاقها بس.",body:`
+  <div class="ds-row" style="align-items:flex-start">
+   <div style="text-align:center"><canvas class="gw" data-w="wl" width="78" height="78" style="width:100%;max-width:78px"></canvas><label class="ds-lab" style="justify-content:center;margin:4px 0 0">ظلال</label></div>
+   <div style="text-align:center"><canvas class="gw" data-w="wm" width="78" height="78" style="width:100%;max-width:78px"></canvas><label class="ds-lab" style="justify-content:center;margin:4px 0 0">نص</label></div>
+   <div style="text-align:center"><canvas class="gw" data-w="wh" width="78" height="78" style="width:100%;max-width:78px"></canvas><label class="ds-lab" style="justify-content:center;margin:4px 0 0">إضاءة</label></div>
+  </div>
+  <div class="ds-acts"><button class="ds-btn" id="gwReset">تصفير العجلات</button></div>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
@@ -381,6 +389,20 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
   if(lk)for(const [nm,v] of GRADE.LOOKS){const b=document.createElement("button");b.className="ds-btn";b.textContent=nm;b.onclick=()=>{snap();c.g=Object.assign({},v);insp();req();toast("لوك: "+nm)};lk.appendChild(b)}
   $("#gBefore")&&($("#gBefore").onclick=()=>{window.__gOff=!window.__gOff;req();toast(window.__gOff?"المعاينة من غير تلوين (قبل)":"التلوين رجع (بعد)")});
   $("#gReset")&&($("#gReset").onclick=()=>{snap();delete c.g;insp();req();toast("التلوين اتصفّر")});
+  el.querySelectorAll("canvas.gw").forEach(cv=>{
+   const key=cv.dataset.w;
+   try{GRADE.drawWheel(cv,c.g&&c.g[key])}catch(e){}
+   cv.style.cursor="crosshair";cv.style.touchAction="none";
+   const set=e=>{const r=cv.getBoundingClientRect();let x=((e.clientX-r.left)/r.width-.5)*2,y=-((e.clientY-r.top)/r.height-.5)*2;
+    const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}
+    c.g=c.g||{};c.g[key]=[+x.toFixed(3),+y.toFixed(3)];GRADE.drawWheel(cv,c.g[key]);req()};
+   let drag=false;
+   cv.addEventListener("pointerdown",e=>{drag=true;snap();try{cv.setPointerCapture(e.pointerId)}catch(_){};set(e)});
+   cv.addEventListener("pointermove",e=>{if(drag)set(e)});
+   cv.addEventListener("pointerup",()=>{drag=false;S.dirty=true});
+   cv.addEventListener("pointercancel",()=>{drag=false});
+  });
+  $("#gwReset")&&($("#gwReset").onclick=()=>{snap();if(c.g){delete c.g.wl;delete c.g.wm;delete c.g.wh}insp();req();toast("العجلات اتصفّرت")});
  }
 }
 // ================= LIBRARY =================

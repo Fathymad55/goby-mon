@@ -11,7 +11,7 @@ const FS=[
 "precision highp float;varying vec2 v;",
 "uniform sampler2D tx;",
 "uniform float ex,ct,sa,tp,tn,gm,vg,vf;",
-"uniform vec3 li,ga;",
+"uniform vec3 li,ga,gc,lf,gn;",
 "void main(){",
 " vec4 s=texture2D(tx,v);vec3 o=s.rgb,c=o;",
 " c*=pow(2.,ex);",                       // exposure (stops)
@@ -20,8 +20,10 @@ const FS=[
 " c.g+=tn*.09;c.r-=tn*.045;c.b-=tn*.045;",// tint green/magenta
 " float l=dot(c,vec3(.2126,.7152,.0722));",// luma (Rec.709)
 " c=mix(vec3(l),c,sa);",                 // saturation
-" c=c*ga+li;",                           // gain + lift
+" c=c*ga+li;",                           // gain + lift (scalar + wheels)
+" c=c*gn+lf;",                           // per-channel gain/lift from wheels
 " c=pow(max(c,0.),vec3(1./max(gm,.05)));",// gamma
+" c=pow(max(c,0.),1./max(gc,vec3(.05)));",// per-channel gamma from wheels
 " vec2 d=(v-.5)*2.;float r=length(d)/1.41421356;",
 " c*=1.-vg*smoothstep(vf,vf+.45,r);",    // vignette
 " gl_FragColor=vec4(clamp(c,0.,1.),s.a);",
@@ -52,7 +54,7 @@ function setup(){
   g.useProgram(prog);
   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
   const a=g.getAttribLocation(prog,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
+  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
   tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
@@ -62,9 +64,18 @@ function setup(){
  }catch(e){failed=true;try{console.warn("GRADE disabled:",e&&e.message)}catch(_){}return false}
 }
 function active(v,k){return v!==undefined&&Math.abs(v-(DEF[k]!==undefined?DEF[k]:0))>1e-6}
+// عجلة لون: (x,y) من -1 لـ1 → إزاحة في RGB (x = أحمر/أزرق، y = أخضر/ماجنتا)
+function wheelVec(w,k){
+ if(!w)return [0,0,0];
+ const x=Math.max(-1,Math.min(1,w[0]||0)),y=Math.max(-1,Math.min(1,w[1]||0));
+ const r=x*k, b=-x*k, g=y*k*.85;
+ return [r-g*.5, g, b-g*.5];
+}
+function wheelActive(w){return !!w&&(Math.abs(w[0]||0)>1e-4||Math.abs(w[1]||0)>1e-4)}
 function has(gr){
  if(!gr||window.__gOff)return false;
  for(const k in DEF)if(active(gr[k],k))return true;
+ if(wheelActive(gr.wl)||wheelActive(gr.wm)||wheelActive(gr.wh))return true;
  return false;
 }
 // يرسم المصدر في كانفس بنفس مقاسه المعروض، يمرره على الشيدر، ويرجّع كانفس جاهز للرسم
@@ -86,11 +97,26 @@ function run(gr,W,H){
  g.uniform1f(U.tp,gr.tp||0);g.uniform1f(U.tn,gr.tn||0);g.uniform1f(U.gm,gr.gm||1);
  g.uniform1f(U.vg,gr.vg||0);g.uniform1f(U.vf,.34);
  g.uniform3f(U.li,gr.li||0,gr.li||0,gr.li||0);g.uniform3f(U.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga,gr.ga===undefined?1:gr.ga);
+ const wl=wheelVec(gr.wl,.14),wm=wheelVec(gr.wm,.14),wh=wheelVec(gr.wh,.20);
+ g.uniform3f(U.lf,wl[0],wl[1],wl[2]);
+ g.uniform3f(U.gn,1+wh[0],1+wh[1],1+wh[2]);
+ g.uniform3f(U.gc,1+wm[0],1+wm[1],1+wm[2]);
  g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT);
  g.drawArrays(g.TRIANGLE_STRIP,0,4);
  return cv;
 }
-window.GRADE={has,box,run,LOOKS,DEF,
+function drawWheel(cv2,w){
+ const c=cv2.getContext("2d"),W=cv2.width,H=cv2.height,cx=W/2,cy=H/2,R=W/2-3;
+ c.clearRect(0,0,W,H);
+ const gr=c.createRadialGradient(cx,cy,0,cx,cy,R);
+ gr.addColorStop(0,"#1c1d21");gr.addColorStop(.72,"#1c1d21");gr.addColorStop(1,"#2a2b31");
+ c.fillStyle=gr;c.beginPath();c.arc(cx,cy,R,0,7);c.fill();
+ for(let i=0;i<72;i++){const a=i/72*Math.PI*2;c.beginPath();c.arc(cx,cy,R-2.5,a,a+.075);c.strokeStyle="hsl("+Math.round(i/72*360)+",70%,55%)";c.lineWidth=4;c.stroke()}
+ c.strokeStyle="#3a3b42";c.lineWidth=1;c.beginPath();c.moveTo(cx-R+6,cy);c.lineTo(cx+R-6,cy);c.moveTo(cx,cy-R+6);c.lineTo(cx,cy+R-6);c.stroke();
+ const x=(w&&w[0])||0,y=(w&&w[1])||0;
+ c.beginPath();c.arc(cx+x*(R-7),cy-y*(R-7),4.5,0,7);c.fillStyle="#e7e8ec";c.fill();c.strokeStyle="#000";c.lineWidth=1;c.stroke();
+}
+window.GRADE={has,box,run,LOOKS,DEF,wheelVec,drawWheel,
  ok:()=>!!(setup()&&!failed),
  // تقييم رياضي للمعادلة على لون واحد (يستخدمه الاختبار الآلي)
  evalColor(r,gg,b,gr){
@@ -102,6 +128,9 @@ window.GRADE={has,box,run,LOOKS,DEF,
   const l=.2126*c[0]+.7152*c[1]+.0722*c[2];
   c=c.map(x=>l+(x-l)*sa);
   c=c.map(x=>x*ga+li);
+  const wl=wheelVec(gr.wl,.14),wm=wheelVec(gr.wm,.14),wh=wheelVec(gr.wh,.20);
+  c=c.map((x,i)=>x*(1+wh[i])+wl[i]);
+  c=c.map((x,i)=>Math.pow(Math.max(0,x),1/Math.max(1+wm[i],.05)));
   c=c.map(x=>Math.pow(Math.max(0,x),1/Math.max(gm,.05)));
   if(vg>0){const d=Math.hypot(1,1)/1.41421356;const t=Math.min(1,Math.max(0,(d-.34)/.45));c=c.map(x=>x*(1-vg*(t*t*(3-2*t))))}
   return c.map(x=>f(x));
