@@ -56,7 +56,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p out
-          find core/wasm/packages -maxdepth 3 -type f \( -name "ffmpeg-core*" -o -name "*.wasm" -o -name "*.worker.js" \) -exec cp {} out/ \; || true
+          echo "== tree of build dirs =="
+          find . -maxdepth 5 -type d \( -name dist -o -name build -o -name packages \) -not -path "*/node_modules/*" | head -40
+          echo "== wasm/js files =="
+          find . -maxdepth 6 -type f \( -name "ffmpeg-core*" -o -name "*.wasm" \) -not -path "*/node_modules/*" -not -path "./.git/*" | head -40
+          find . -maxdepth 6 -type f \( -name "ffmpeg-core*" -o -name "*.wasm" \) -not -path "*/node_modules/*" -not -path "./.git/*" -exec cp {} out/ \; || true
           ls -la out
           if [ -z "$(ls -A out)" ]; then echo "NO OUTPUT BUILT"; exit 1; fi
       - name: Upload artifacts
