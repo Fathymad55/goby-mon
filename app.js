@@ -1828,3 +1828,16 @@ function qBuildUI(g){
   }
  }catch(e){}
 }}
+// ===== مساعد التلوين (قواعد) في لوحة الخصائص =====
+{const _i=insp;insp=function(){_i();
+ try{
+  if(window.GASSIST&&S.sel!=null){
+   const c=sel();
+   if(c&&c.type==="media"){
+    const el=$("#insp");
+    el.insertAdjacentHTML("beforeend",GASSIST.card(c));
+    GASSIST.wire(el,c,{snap,toast,redraw:()=>{insp();req()}});
+   }
+  }
+ }catch(e){}
+}}
