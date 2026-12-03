@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.9.3";
+const VERSION="0.9.4";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2869,6 +2869,24 @@ const BMODES=[["","عادي"],["multiply","ضرب (غامق)"],["screen","شاش
 {const _i2=insp;insp=function(){_i2();const c=sel();if(!c||c.type==="bg"&&0)return;const el=$("#insp");if(!c||el.querySelector("#bmB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bmB" style="margin-top:10px"><h3>◐ دمج وطمس</h3><label>وضع الدمج مع اللي تحته</label><select id="bmS">${BMODES.map(m=>`<option value="${m[0]}"${(c.p.bm||"")===m[0]?" selected":""}>${m[1]}</option>`).join("")}</select><label>طمس (Blur)</label><input type="range" id="blS" min="0" max="60" value="${c.p.bl||0}"></div>`);
  $("#bmS").onchange=e=>{snap();c.p.bm=e.target.value||undefined;req()};$("#blS").oninput=e=>{c.p.bl=+e.target.value||undefined;req()};$("#blS").onchange=()=>snap()}}
+
+// ===== paper-style entrance/exit (procedural, transform-only; approximate: no real tearing/burning textures) =====
+Object.assign(TRANS,{
+ pp_print:{n:"ورق: طباعة (يتسحب من الطابعة)",f:(p,w,h)=>({a:clamp(p*4),clip:[0,0,w,h*eOut(p)],ty:-(1-eOut(p))*h*.04})},
+ pp_drop:{n:"ورق: وقوع مترنح",f:(p,w,h)=>({a:clamp(p*3),ty:-(1-eOut(p))*h*.9,rot:Math.sin(p*9)*(1-p)*.25})},
+ pp_flutter:{n:"ورق: رفرفة نازلة",f:(p,w,h)=>({a:clamp(p*3),ty:-(1-p)*h*.7,tx:Math.sin(p*14)*(1-p)*w*.12,rot:Math.cos(p*10)*(1-p)*.3})},
+ pp_fold:{n:"ورق: فتح مطوي",f:(p,w)=>({a:clamp(p*3),sx:Math.max(.02,eOut(p)),clip:[w*(1-eOut(p))/2,-1e4,w*(1+eOut(p))/2,1e4]})},
+ pp_page:{n:"ورق: قلب صفحة",f:p=>({a:clamp(p*2),sx:Math.max(.02,Math.abs(Math.cos((1-eOut(p))*Math.PI/2))),tx:-(1-p)*0})},
+ pp_crumple:{n:"ورق: فرد من مكرمش",f:(p)=>({a:clamp(p*2),s:.35+.65*eBack(p),rot:(1-p)*.6,blur:(1-p)*10})},
+ pp_burn:{n:"ورق: حرق (ظهور بوميض)",f:(p,w,h,t)=>({a:clamp(p*1.6)*(1-.25*(1-p)*Math.abs(Math.sin(t*38))),blur:(1-p)*14,s:1+(1-p)*.04})},
+ pp_stick:{n:"ورق: لزقة سريعة",f:p=>({a:clamp(p*5),s:1+(1-eOut(p))*.45,rot:(1-eOut(p))*-.08})},
+ pp_cornerL:{n:"ورق: يتسحب من ركن يسار",f:(p,w,h)=>({a:clamp(p*3),tx:-(1-eOut(p))*w*.6,ty:(1-eOut(p))*h*.4,rot:-(1-eOut(p))*.4})},
+ pp_cornerR:{n:"ورق: يتسحب من ركن يمين",f:(p,w,h)=>({a:clamp(p*3),tx:(1-eOut(p))*w*.6,ty:-(1-eOut(p))*h*.4,rot:(1-eOut(p))*.4})},
+ pp_shuffle:{n:"ورق: خلط وفرد",f:(p,w)=>({a:clamp(p*3),tx:Math.sin(p*Math.PI*3)*(1-p)*w*.25,rot:Math.sin(p*Math.PI*3)*(1-p)*.2,s:.8+.2*eOut(p)})},
+ pp_roll:{n:"ورق: لفة تتفرد",f:(p,w,h)=>({a:clamp(p*3),clip:[0,0,w*eIO(p),h],sy:1+(1-p)*.08})},
+ pp_tear:{n:"ورق: قطع ينزل (تقسيم)",f:(p,w,h)=>({a:clamp(p*3),clip:[0,0,w,h*(.5+.5*eOut(p))],ty:-(1-eOut(p))*h*.5,rot:(1-p)*.05})},
+ pp_wobble:{n:"ورق: بندول",f:p=>({a:clamp(p*3),rot:Math.sin(p*12)*(1-p)*.35,s:.6+.4*eBack(p)})}
+});
 
 </script>
 </body></html>
