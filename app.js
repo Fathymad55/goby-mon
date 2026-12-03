@@ -171,11 +171,11 @@ function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
 function bufferOf(c){if(c.buf){if(c.p.rev){if(!c.rb)c.rb=revBuf(c.buf);return c.rb}return c.buf}const a=ac();if(c.synth){const d=synth(c.synth,a.sampleRate),b=a.createBuffer(1,d.length,a.sampleRate);b.copyToChannel(d,0);return c.buf=b}return null}
 function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio")continue;const b=bufferOf(c);if(!b)continue;const end=c.start+c.dur;if(end<=S.t)continue;
-  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=c.p.vol??.5;if(c.p.fi||c.p.fo){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=(c.p.vol??.5)*fadeG(c,t0c+rem*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);g.connect(dest||a.destination);if(dest)g.connect(a.destination.constructor?dest:dest);
+  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=c.p.vol??.5;if(c.p.fi||c.p.fo){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=(c.p.vol??.5)*fadeG(c,t0c+rem*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);g.connect(dest||(typeof audTrack==="function"?audTrack(c.track).g:a.destination));if(dest)g.connect(a.destination.constructor?dest:dest);
   const when=a.currentTime+Math.max(0,c.start-S.t),off=Math.max(0,S.t-c.start)+(c.p.in||0);s.start(when,off*(c.p.speed||1),Math.max(.01,(c.dur-Math.max(0,S.t-c.start))*(c.p.speed||1)));srcs.push(s)}}
 function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[]}
-function play(){if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();loop()}
-function pause(){S.playing=false;stopAudio();S.clips.forEach(c=>c.el?.pause?.());cancelAnimationFrame(raf);req()}
+function play(){if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();try{if(window.audStartMeter)audStartMeter()}catch(e){}loop()}
+function pause(){S.playing=false;stopAudio();try{if(window.audStopMeter)audStopMeter()}catch(e){}S.clips.forEach(c=>c.el?.pause?.());cancelAnimationFrame(raf);req()}
 function FPS(){return +(localStorage.montage_fps||30)}
 function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(performance.now()-t0)/1000;
  if(S.t>=S.dur){if(S.loop){S.t=0;tStart=0;t0=performance.now();startAudio()}else{S.t=S.dur;pause();return}}
@@ -930,6 +930,10 @@ try{if(!document.getElementById("bStudio")){const top=document.getElementById("t
  sb.innerHTML=ICON("fx",20)+"<span>استوديو</span>";
  sb.dataset.tip="استوديو الموشن جرافيك والـ3D";sb.title=sb.dataset.tip;
  sb.onclick=()=>{try{if(window.STU)STU.open();else toast("الاستوديو لسه بيحمّل")}catch(e){toast("مش قادر أفتح الاستوديو")}};
+ const mb=document.createElement("button");mb.id="bMix";mb.className="ib";
+ mb.innerHTML=ICON("aud",20)+"<span>ميكسر</span>";mb.dataset.tip="ميكسر الصوت — فيدر وعدّاد لكل مسار";mb.title=mb.dataset.tip;
+ mb.onclick=()=>{try{audOpen()}catch(e){toast("الميكسر مش جاهز")}};
+ if(top)top.insertBefore(mb,top.firstChild);
  if(top)top.insertBefore(sb,top.firstChild)}}catch(e){}
 try{MODS.register("studio",{label:"استوديو",wake:()=>{},sleep:()=>{if(window.STU&&STU.open_)STU.close()}})}catch(e){}
 if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
