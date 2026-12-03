@@ -369,13 +369,13 @@ function binPreview(m){const pv=$("#binpv");pv.innerHTML="";const box=document.c
 lanes.addEventListener("dragover",e=>e.preventDefault());
 lanes.addEventListener("drop",e=>{e.preventDefault();const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const st=Math.max(0,(e.clientX-r.left)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
- const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}};
+ const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
 async function importFiles(files){let n=0;const bad=[];for(const f of files){const ext=f.name.split(".").pop().toLowerCase(),url=URL.createObjectURL(f);
   try{if(/^(ttf|otf|woff2?)$/.test(ext)){const nm=f.name.replace(/\.\w+$/,"");const ff=new FontFace(nm,await f.arrayBuffer());await ff.load();document.fonts.add(ff);S.fonts.push(nm);n++}
   else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
-   if(ok){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5});n++}
+   if(ok){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f});n++}
    else if(window.montageNative?.transcode){toast("تحويل "+f.name+" ...");const u2=await window.montageNative.transcode(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.playsInline=true;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}
    else bad.push(f.name)}
   else if(f.type.startsWith("audio/")||/^(mp3|wav|ogg|m4a)$/.test(ext)){const b=await ac().decodeAudioData(await f.arrayBuffer());S.media.push({name:f.name,kind:"audio",buf:b,dur:b.duration});n++}
@@ -852,8 +852,12 @@ async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHo
  else if(window.montageNative&&window.montageNative.saveBlob){const r=await window.montageNative.saveBlob("goby-mon-"+Date.now()+"."+ext,await blob.arrayBuffer());toast(r&&r.ok?"اتحفظ: "+r.path:"اتلغى الحفظ")}
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}}
 async function pickCodec(w,h,fps){for(const c of ["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"]){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:8e6,framerate:fps});if(s.supported)return c}catch(e){}}return null}
-async function renderAudioOffline(dur,sr,off){off=off||0;const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
- for(const c of S.clips){if(c.type!=="audio")continue;const b=bufferOf(c);if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=c.p.vol??.5;g.gain.value=vol;
+async function ensureClipAudio(){const pend=S.clips.filter(c=>c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src));
+ for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();c.abuf=await ac().decodeAudioData(buf)}catch(e){c.noAud=true}}
+ return pend.length}
+async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAudio()}catch(e){}
+ const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
+ for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute;if(c.type!=="audio"&&!isVid)continue;const b=c.type==="audio"?bufferOf(c):c.abuf;if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=c.p.vol??(c.type==="media"?1:.5);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++)cv2[q]=vol*fadeG(c,c.dur*q/(N-1));try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
