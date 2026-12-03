@@ -292,7 +292,22 @@ function drawCurve(canvas,curves,ch){
  for(const p of pts){const x=pad+(W-2*pad)*Math.max(0,Math.min(1,p[0])),y=H-pad-(H-2*pad)*Math.max(0,Math.min(1,p[1]));
   c.beginPath();c.arc(x,y,3.6,0,7);c.fillStyle="#e7e8ec";c.fill();c.strokeStyle="#000";c.lineWidth=1;c.stroke()}
 }
-window.GRADE={has,box,run,LOOKS,DEF,LUTS,parseCUBE,lutSave,lutLoad,uploadLUT,lutActive,wheelVec,drawWheel,drawCurve,curveLUT,curvesActive,
+const STC=document.createElement("canvas");STC.width=64;STC.height=36;
+function stats(el){
+ const t=STC.getContext("2d",{willReadFrequently:true});
+ try{t.clearRect(0,0,64,36);t.drawImage(el,0,0,64,36)}catch(e){return null}
+ const d=t.getImageData(0,0,64,36).data;let r=0,g2=0,b=0,n=0;
+ for(let i=0;i<d.length;i+=4){if(d[i+3]<8)continue;r+=d[i];g2+=d[i+1];b+=d[i+2];n++}
+ if(!n)return null;
+ r/=n;g2/=n;b/=n;
+ return {r:r/255,g:g2/255,b:b/255,l:(.2126*r+.7152*g2+.0722*b)/255};
+}
+function matchCurves(cur,ref){
+ if(!cur||!ref)return null;
+ const mk=(m,t)=>{const a=Math.max(.02,Math.min(.98,m)),b2=Math.max(0,Math.min(1,t));return [[0,0],[+a.toFixed(4),+b2.toFixed(4)],[1,1]]};
+ return {r:mk(cur.r,ref.r),g:mk(cur.g,ref.g),b:mk(cur.b,ref.b)};
+}
+window.GRADE={has,box,run,LOOKS,DEF,stats,matchCurves,LUTS,parseCUBE,lutSave,lutLoad,uploadLUT,lutActive,wheelVec,drawWheel,drawCurve,curveLUT,curvesActive,
  ok:()=>!!(setup()&&!failed),
  // تقييم رياضي للمعادلة على لون واحد (يستخدمه الاختبار الآلي)
  evalColor(r,gg,b,gr){

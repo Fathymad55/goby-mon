@@ -397,6 +397,13 @@ if(c.type==="media"&&window.GRADE){
   <label class="ds-lab">نعومة الحواف <b class="ds-slv" id="mF">${(+M.feather).toFixed(2)}</b></label><input type="range" data-m="feather" min=".01" max=".6" step=".01" value="${M.feather}">
   <label class="ds-lab">قوة التأثير <b class="ds-slv" id="mA">${(+M.amt).toFixed(2)}</b></label><input type="range" data-m="amt" min="0" max="1" step=".01" value="${M.amt}">
   <label class="ds-chk"><input type="checkbox" id="mkInv" ${M.inv?"checked":""}> اعكس الماسك</label>`})}
+if(c.type==="media"&&window.GRADE){
+ const st=c.el?GRADE.stats(c.el):null,R=window.__shotRef||null;
+ const pc=v=>Math.round(v*100)+"%";
+ h+=DS.card({ic:"⇄",title:"مطابقة اللقطات",sub:"بياخد متوسط أحمر/أخضر/أزرق للقطتين وبيظبط منحنيات الكليب ده عشان يطابق المرجع.",body:`
+  <div class="ds-row"><div style="flex:1"><label class="ds-lab">الكليب الحالي</label><div class="ds-note" style="margin:0;direction:ltr;text-align:left">${st?`R ${pc(st.r)} · G ${pc(st.g)} · B ${pc(st.b)}`:"مفيش صورة"}</div></div></div>
+  <div class="ds-row"><div style="flex:1"><label class="ds-lab">المرجع</label><div class="ds-note" style="margin:0;direction:ltr;text-align:left">${R?`R ${pc(R.r)} · G ${pc(R.g)} · B ${pc(R.b)}`:"مش متحدد"}</div></div></div>
+  <div class="ds-acts"><button class="ds-btn" id="mtRef">خد الكليب ده كمرجع</button><button class="ds-btn" id="mtGo" ${R&&st?"":"disabled"}>طابق مع المرجع</button></div>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;insp();req()});
@@ -469,6 +476,16 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
       const b=$("#"+lb[i.dataset.m]);if(b)b.textContent=(+i.value).toFixed(2);req()};i.onchange=()=>{S.dirty=true}});
     const inv=$("#mkInv");
     if(inv)inv.onchange=()=>{snap();c.g=c.g||{};const M=c.g.mask||{type:"ellipse",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};M.inv=inv.checked;c.g.mask=M;req()};
+   }}
+  {const mtR=$("#mtRef");
+   if(mtR){
+    mtR.onclick=()=>{const st=c.el?GRADE.stats(c.el):null;if(!st)return toast("الكليب مفيهوش صورة");
+      window.__shotRef=st;insp();toast("المرجع اتحدد: R"+Math.round(st.r*100)+"% G"+Math.round(st.g*100)+"% B"+Math.round(st.b*100)+"%")};
+    const go=$("#mtGo");
+    if(go)go.onclick=()=>{const st=c.el?GRADE.stats(c.el):null,R=window.__shotRef;if(!st||!R)return;
+      const mc=GRADE.matchCurves(st,R);if(!mc)return;snap();c.g=c.g||{};
+      const old=c.g.curves||{};c.g.curves={m:old.m||[[0,0],[1,1]],r:mc.r,g:mc.g,b:mc.b};
+      insp();req();toast("اتطابق: "+Math.round(st.l*100)+"% → "+Math.round(R.l*100)+"% سطوع")};
    }}
   {const sel2=$("#lutSel");
    if(sel2){
