@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.9.7";
+const VERSION="0.9.8";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2421,7 +2421,7 @@ function insp(){const el=$("#insp"),c=sel();if(!c){el.innerHTML=`<h3>المشر�
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -2744,7 +2744,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  kids.slice(i0,stop<0?kids.length:stop).forEach(x=>wrap.appendChild(x));el.prepend(wrap)}}
 
 // ===== credits / licenses =====
-const CREDITS=[["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
+const CREDITS=[["Gemini TTS (مفتاحك أنت)","https://ai.google.dev/gemini-api/docs/speech-generation","واجهة جوجل بمفتاحك الشخصي","التعليق الصوتي جوه المحرر؛ المفتاح محفوظ على جهازك بس"],["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
 function showCredits(){let o=document.getElementById("credOv");if(!o){o=document.createElement("div");o.id="credOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
@@ -2930,6 +2930,34 @@ async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast(
 {const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||c.kind!=="image")return;const el=$("#insp");if(el.querySelector("#bcB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>✂ شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
  $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}}
+
+// ===== in-editor voice-over via the user's OWN Gemini key (key stays in this browser's localStorage; never in the repo) =====
+const GV=[["Charon","Informative"],["Zephyr","Bright"],["Puck","Upbeat"],["Kore","Firm"],["Fenrir","Excitable"],["Leda","Youthful"],["Orus","Firm"],["Aoede","Breezy"],["Callirrhoe","Easy-going"],["Autonoe","Bright"],["Enceladus","Breathy"],["Iapetus","Clear"],["Umbriel","Easy-going"],["Algieba","Smooth"],["Despina","Smooth"],["Erinome","Clear"],["Algenib","Gravelly"],["Rasalgethi","Informative"],["Laomedeia","Upbeat"],["Achernar","Soft"],["Alnilam","Firm"],["Schedar","Even"],["Gacrux","Mature"],["Pulcherrima","Forward"],["Achird","Friendly"],["Zubenelgenubi","Casual"],["Vindemiatrix","Gentle"],["Sadachbia","Lively"],["Sadaltager","Knowledgeable"],["Sulafat","Warm"]];
+const TTSM="gemini-3.8-flash-tts",TTSURL="https://generativelanguage.googleapis.com/v1beta/interactions";
+function ttsSplit(t,max=4500){const out=[];let cur="";for(const s of t.split(/(?<=[.!?؟۔\n])/)){if((cur+s).length>max&&cur){out.push(cur);cur=""}cur+=s}if(cur.trim())out.push(cur);return out.map(x=>x.trim()).filter(Boolean)}
+async function ttsOne(text,voice,style,key){
+ const body={model:TTSM,input:[{type:"user_input",content:[{type:"text",text,annotations:style?[{type:"speech_metadata",style}]:[]}]}],response_format:{type:"audio"},generation_config:{speech_config:[{voice}]}};
+ const r=await fetch(TTSURL,{method:"POST",headers:{"x-goog-api-key":key,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error?.message||("HTTP "+r.status));
+ let d=null;for(const s of j.steps||[])for(const c of s.content||[])if(c.type==="audio"&&c.data)d=c.data;if(!d)throw new Error("الرد مفيهوش صوت");
+ const bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return await ac().decodeAudioData(u.buffer)}
+function ttsConcat(bufs){if(bufs.length===1)return bufs[0];const sr=bufs[0].sampleRate,n=bufs.reduce((s,b)=>s+b.length+Math.round(sr*.25),0),o=ac().createBuffer(1,n,sr),ch=o.getChannelData(0);let p=0;for(const b of bufs){ch.set(b.getChannelData(0),p);p+=b.length+Math.round(sr*.25)}return o}
+async function ttsGo(){const key=localStorage.getItem("montage_gk"),txt=$("#ttT").value.trim();if(!key)return toast("حط مفتاحك الأول (الخطوة 1)");if(!txt)return toast("اكتب النص");
+ const v=$("#ttV").value,st=$("#ttS").value.trim(),parts=ttsSplit(txt),b=$("#ttG");b.disabled=true;const bufs=[];
+ try{for(let i=0;i<parts.length;i++){b.textContent=`بيولد ${i+1}/${parts.length} ...`;bufs.push(await ttsOne(parts[i],v,st,key))}
+  const buf=ttsConcat(bufs);snap();addClip({type:"audio",track:"audio",buf,name:"تعليق "+v,dur:buf.duration,p:{vol:1}});buildTL();req();toast("اتضاف التعليق الصوتي على مسار الصوت")}
+ catch(e){toast("فشل التوليد: "+e.message)}b.disabled=false;b.textContent="ولّد التعليق"}
+{const _bg3=buildGrid;buildGrid=function(){_bg3();if(tab!=="tts")return;const g=$("#grid");g.innerHTML="";const has=!!localStorage.getItem("montage_gk");
+ const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.innerHTML=`<div style="padding:10px;line-height:1.7;font-size:12px;cursor:default">
+ <b>1) مفتاحك (Gemini API key)</b><div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: ${has?"محفوظ ✓":"مش محفوظ"}</div>
+ <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%"><div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button></div>
+ <b>2) الصوت</b><select id="ttV" style="width:100%">${GV.map(x=>`<option value="${x[0]}">${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
+ <b>3) الأسلوب</b><input id="ttS" value="اقرأ بالعامية المصرية بنبرة وثائقية واضحة" style="width:100%">
+ <b>4) النص</b><textarea id="ttT" rows="6" style="width:100%" placeholder="اكتب أو الصق النص (بيتقسم تلقائيا عند نهاية الجمل)"></textarea>
+ <button id="ttG" style="width:100%">ولّد التعليق</button>
+ <div style="color:var(--mu);font-size:11px;margin-top:6px">الحصة المجانية محدودة (حوالي 10 طلبات يوميا حسب ملاحظة سابقة). الأصوات هنا أصوات جوجل الجاهزة، مش نسخة طبق الأصل من إعدادات صوت مصر AI. الصوت المصري بيتحكم فيه حقل الأسلوب. ما اتجربش بمفتاح حقيقي.</div></div>`;g.appendChild(d);
+ $("#ttKs").onclick=()=>{const k=$("#ttK").value.trim();if(!k)return;localStorage.setItem("montage_gk",k);$("#ttK").value="";toast("اتحفظ المفتاح على جهازك");buildGrid()};
+ $("#ttKd").onclick=()=>{localStorage.removeItem("montage_gk");toast("اتمسح المفتاح");buildGrid()};$("#ttG").onclick=ttsGo}}
 
 </script>
 </body></html>
