@@ -2209,7 +2209,7 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 </script>
 <script>
 const $=s=>document.querySelector(s);
-const VERSION="0.9.5";
+const VERSION="0.9.6";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const TK={bg:"t-bg",text:"t-text",shape:"t-shape",media:"t-media",audio:"t-audio",fx:"t-fx"};
@@ -2421,7 +2421,7 @@ function insp(){const el=$("#insp"),c=sel();if(!c){el.innerHTML=`<h3>المشر�
   if(i.dataset.f)c[i.dataset.f]=v;else c.p[i.dataset.p]=v;if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["media","ميديا"]];
+const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["media","ميديا"]];
 let tab="bg";
 function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
@@ -2744,7 +2744,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  kids.slice(i0,stop<0?kids.length:stop).forEach(x=>wrap.appendChild(x));el.prepend(wrap)}}
 
 // ===== credits / licenses =====
-const CREDITS=[["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
+const CREDITS=[["simple-icons","https://github.com/simple-icons/simple-icons","CC0-1.0 (الأيقونات). الشعارات علامات تجارية لأصحابها","أيقونات السوشيال (بتتحمل من الإنترنت)"],["flag-icons","https://github.com/lipis/flag-icons","MIT","أعلام الدول (بتتحمل من الإنترنت لما تختارها)"],["mp4-muxer","https://github.com/Vanilagy/mp4-muxer","MIT","كتابة ملف MP4 في التصدير السريع"],["gl-transitions","https://github.com/gl-transitions/gl-transitions","MIT (واحد BSD-3 وواحد BSD-2)","انتقالات GLSL، كل واحد باسم كاتبه"]];
 function showCredits(){let o=document.getElementById("credOv");if(!o){o=document.createElement("div");o.id="credOv";o.style.cssText="position:fixed;inset:0;z-index:300;background:#000b;display:flex;align-items:center;justify-content:center;padding:14px";document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()}}
  const gl=GLT.filter(t=>t[0]!=="cannabisleaf").map(t=>`<div style="font-size:11px;padding:2px 0;border-bottom:1px solid #ffffff12">${t[0]} — ${String(t[4]).split("\n")[0]} — ${t[5]}</div>`).join("");
  o.innerHTML=`<div class="tcard" style="max-width:560px;width:100%;max-height:86vh;overflow:auto;direction:rtl"><h3>المصادر والتراخيص (مفتوحة المصدر فقط)</h3>${CREDITS.map(c=>`<p style="margin:6px 0"><b>${c[0]}</b> — ${c[2]}<br><span style="color:var(--mu);font-size:11px">${c[3]} · ${c[1]}</span></p>`).join("")}<h3 style="margin-top:10px">انتقالات GL (${GLT.length-1})</h3><div dir="ltr">${gl}</div><button id="credX" style="margin-top:10px;width:100%">إغلاق</button></div>`;$("#credX").onclick=()=>o.remove()}
@@ -2898,6 +2898,22 @@ const flagName=c=>{try{return _dn?_dn.of(c.toUpperCase())||c.toUpperCase():c.toU
  list.forEach(c=>{const im=document.createElement("img");im.loading="lazy";im.src=FLAGU(c);im.style.cssText="width:100%;height:70px;object-fit:contain";const it=item(flagName(c),im,async()=>{const el=new Image();el.crossOrigin="anonymous";el.src=FLAGU(c);try{await el.decode()}catch(e){return toast("محتاج إنترنت لتحميل العلم")}
   snap();addClip({type:"media",track:"media",kind:"image",name:flagName(c),el,p:{sc:.6}});buildTL();req()});g.appendChild(it)});
  $("#fq").oninput=e=>{flagQ=e.target.value;const p=e.target.selectionStart;buildGrid();const q=$("#fq");q.focus();q.setSelectionRange(p,p)}}}
+
+// ===== social icons tab (simple-icons CC0, lazy from jsDelivr; logos stay trademarks of their owners) =====
+const SIC={"appstore": ["App Store", "0D96F6"], "applemusic": ["Apple Music", "FA243C"], "behance": ["Behance", "1769FF"], "bitcoin": ["Bitcoin", "F7931A"], "canva": ["Canva", "00C4CC"], "discord": ["Discord", "5865F2"], "dribbble": ["Dribbble", "EA4C89"], "ethereum": ["Ethereum", "3C3C3D"], "facebook": ["Facebook", "0866FF"], "figma": ["Figma", "F24E1E"], "github": ["GitHub", "181717"], "gmail": ["Gmail", "EA4335"], "google": ["Google", "4285F4"], "googlemaps": ["Google Maps", "4285F4"], "googleplay": ["Google Play", "414141"], "instagram": ["Instagram", "FF0069"], "kick": ["Kick", "53FC19"], "line": ["LINE", "00C300"], "linkedin": ["LinkedIn", "0A66C2"], "medium": ["Medium", "000000"], "messenger": ["Messenger", "00B2FF"], "netflix": ["Netflix", "E50914"], "openai": ["OpenAI", "412991"], "patreon": ["Patreon", "000000"], "paypal": ["PayPal", "003087"], "pinterest": ["Pinterest", "BD081C"], "reddit": ["Reddit", "FF4500"], "signal": ["Signal", "3B45FD"], "snapchat": ["Snapchat", "FFFC00"], "soundcloud": ["SoundCloud", "FF5500"], "spotify": ["Spotify", "1ED760"], "substack": ["Substack", "FF6719"], "telegram": ["Telegram", "26A5E4"], "threads": ["Threads", "000000"], "tiktok": ["TikTok", "000000"], "tumblr": ["Tumblr", "36465D"], "twitch": ["Twitch", "9146FF"], "viber": ["Viber", "7360F2"], "vimeo": ["Vimeo", "1AB7EA"], "wechat": ["WeChat", "07C160"], "whatsapp": ["WhatsApp", "25D366"], "x": ["X", "000000"], "youtube": ["YouTube", "FF0000"]};const SICV="13.21.0";let sicStyle="3d";
+async function sicRender(slug,style){const [title,hex]=SIC[slug];const t=await (await fetch(`https://cdn.jsdelivr.net/npm/simple-icons@${SICV}/icons/${slug}.svg`)).text();
+ const col=style==="flat"?"#"+hex:"#ffffff";const svg=t.replace("<svg",`<svg fill="${col}"`);const u=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));const im=new Image();im.src=u;await im.decode();
+ const N=512,k=document.createElement("canvas");k.width=k.height=N;const g=k.getContext("2d");
+ if(style==="3d"){const b="#"+hex;g.save();g.shadowColor="rgba(0,0,0,.45)";g.shadowBlur=36;g.shadowOffsetY=22;const gr=g.createLinearGradient(0,40,0,N-40);gr.addColorStop(0,"#ffffff55");gr.addColorStop(.08,b);gr.addColorStop(1,b);g.fillStyle=b;g.beginPath();g.roundRect(46,36,N-92,N-92,96);g.fill();g.restore();
+  const sh=g.createLinearGradient(0,36,0,N);sh.addColorStop(0,"rgba(255,255,255,.45)");sh.addColorStop(.5,"rgba(255,255,255,0)");sh.addColorStop(1,"rgba(0,0,0,.35)");g.fillStyle=sh;g.beginPath();g.roundRect(46,36,N-92,N-92,96);g.fill();
+  g.save();g.shadowColor="rgba(0,0,0,.5)";g.shadowBlur=14;g.shadowOffsetY=8;g.drawImage(im,136,126,240,240);g.restore()}
+ else g.drawImage(im,64,64,N-128,N-128);
+ URL.revokeObjectURL(u);return k}
+{const _bg2=buildGrid;buildGrid=function(){_bg2();if(tab!=="icons")return;const g=$("#grid");g.innerHTML="";
+ const s=document.createElement("div");s.className="it";s.style.gridColumn="1/-1";s.innerHTML=`<div style="padding:8px"><div class="row"><button id="sc3" class="${sicStyle==="3d"?"on":""}">شكل 3D تقريبي</button><button id="scf" class="${sicStyle==="flat"?"on":""}">مسطح بلون الشعار</button></div><div style="color:var(--mu);font-size:11px;margin-top:4px;line-height:1.6">${Object.keys(SIC).length} أيقونة (simple-icons، CC0). الشعارات علامات تجارية لأصحابها، استخدمها بحذر. شكل 3D هنا تأثير ظل وتدرج مرسوم بالكود، مش مجسم حقيقي.</div></div>`;g.appendChild(s);
+ $("#sc3").onclick=()=>{sicStyle="3d";buildGrid()};$("#scf").onclick=()=>{sicStyle="flat";buildGrid()};
+ Object.keys(SIC).forEach(slug=>{const ph=document.createElement("div");ph.style.cssText="height:70px;display:flex;align-items:center;justify-content:center";const it=item(SIC[slug][0],ph,async()=>{try{const k=await sicRender(slug,sicStyle);const im=new Image();im.src=k.toDataURL();await im.decode();snap();addClip({type:"media",track:"media",kind:"image",name:SIC[slug][0],el:im,p:{sc:.5}});buildTL();req()}catch(e){toast("محتاج إنترنت لتحميل الأيقونة")}});g.appendChild(it);
+  sicRender(slug,sicStyle).then(k=>{k.style.cssText="height:70px;width:70px";ph.appendChild(k)}).catch(()=>{ph.textContent="⚠"})})}}
 
 </script>
 </body></html>
