@@ -496,14 +496,16 @@ if(c.type==="media"&&window.GRADE){
   <div class="ds-acts"><button class="ds-btn" id="lutImp">استيراد .CUBE</button>${cur?`<button class="ds-btn" id="lutDel">حذف الـLUT</button>`:""}</div>
   <input type="file" id="lutFile" accept=".cube,.CUBE" style="display:none">`})}
 if(c.type==="media"&&window.GRADE){
- const M=(c.g&&c.g.mask)||{type:"none",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};
+ const M=Object.assign({type:"none",x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1},(c.g&&c.g.mask)||{});
+ const isSubjM=M.type==="subject";
  h+=DS.card({ic:"◍",title:"الماسك",badge:"تلوين موضعي",sub:"التلوين والـLUT والمنحنيات بيتطبقوا جوه الشكل بس، بره الشكل الصورة بترجع زي ما هي.",body:`
-  <div class="ds-seg" id="mkT"><button data-t="none" class="${M.type==="none"?"on":""}">بدون</button><button data-t="rect" class="${M.type==="rect"?"on":""}">مستطيل</button><button data-t="ellipse" class="${M.type==="ellipse"?"on":""}">بيضاوي</button></div>
-  <label class="ds-lab">مركز أفقي <b class="ds-slv" id="mX">${(+M.x).toFixed(2)}</b></label><input type="range" data-m="x" min="0" max="1" step=".01" value="${M.x}">
+  <div class="ds-seg" id="mkT" style="flex-wrap:wrap;gap:4px"><button data-t="none" class="${M.type==="none"?"on":""}">بدون</button><button data-t="rect" class="${M.type==="rect"?"on":""}">مستطيل</button><button data-t="ellipse" class="${M.type==="ellipse"?"on":""}">بيضاوي</button><button data-t="subject" class="${isSubjM?"on":""}">شخص (MediaPipe)</button></div>
+  ${isSubjM?`<p class="ds-note" style="margin:6px 0 0">${(c.g&&c.g.mask&&c.g.mask._m)?"القناع محسوب من الموديل على صورة الكليب — التلوين بيتطبق على الشخص بس.":"القناع مش محسوب على الجهاز ده لسه — دوس «شخص (MediaPipe)» تاني بعد ما تحمّل الصفحة، أو افتح المشروع واعمل حساب للقناع."}</p>`:""}
+  ${isSubjM?"":`<label class="ds-lab">مركز أفقي <b class="ds-slv" id="mX">${(+M.x).toFixed(2)}</b></label><input type="range" data-m="x" min="0" max="1" step=".01" value="${M.x}">
   <label class="ds-lab">مركز رأسي <b class="ds-slv" id="mY">${(+M.y).toFixed(2)}</b></label><input type="range" data-m="y" min="0" max="1" step=".01" value="${M.y}">
   <label class="ds-lab">العرض <b class="ds-slv" id="mW">${(+M.w).toFixed(2)}</b></label><input type="range" data-m="w" min=".02" max="1.6" step=".01" value="${M.w}">
   <label class="ds-lab">الارتفاع <b class="ds-slv" id="mH">${(+M.h).toFixed(2)}</b></label><input type="range" data-m="h" min=".02" max="1.6" step=".01" value="${M.h}">
-  <label class="ds-lab">نعومة الحواف <b class="ds-slv" id="mF">${(+M.feather).toFixed(2)}</b></label><input type="range" data-m="feather" min=".01" max=".6" step=".01" value="${M.feather}">
+  <label class="ds-lab">نعومة الحواف <b class="ds-slv" id="mF">${(+M.feather).toFixed(2)}</b></label><input type="range" data-m="feather" min=".01" max=".6" step=".01" value="${M.feather}">`}
   <label class="ds-lab">قوة التأثير <b class="ds-slv" id="mA">${(+M.amt).toFixed(2)}</b></label><input type="range" data-m="amt" min="0" max="1" step=".01" value="${M.amt}">
   <label class="ds-chk"><input type="checkbox" id="mkInv" ${M.inv?"checked":""}> اعكس الماسك</label>`})}
 if(c.type==="media"&&window.GRADE){
@@ -577,6 +579,11 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
     mkT.querySelectorAll("button").forEach(b=>{b.onclick=()=>{snap();c.g=c.g||{};
       const M=c.g.mask||{x:.5,y:.5,w:.6,h:.6,feather:.12,inv:false,amt:1};
       M.type=b.dataset.t;c.g.mask=M;insp();req();
+      if(b.dataset.t==="subject"){
+       if(!window.SUBJMASK)return toast("MediaPipe مش محمّل");
+       toast("بحسب قناع الشخص…");
+       SUBJMASK.apply(c,{amt:M.amt===undefined?1:M.amt,inv:M.inv}).then(r=>{insp();req();toast("قناع الشخص اتطبق — غطى "+Math.round(r.cover*100)+"% من الصورة")}).catch(e=>toast("فشل القناع: "+e.message));
+       return}
       toast(b.dataset.t==="none"?"الماسك اتشال":"ماسك "+(b.dataset.t==="rect"?"مستطيل":"بيضاوي"))}});
     const lb={x:"mX",y:"mY",w:"mW",h:"mH",feather:"mF",amt:"mA"};
     el.querySelectorAll("[data-m]").forEach(i=>{i.oninput=()=>{c.g=c.g||{};

@@ -15,6 +15,7 @@ const FS=[
 "uniform sampler2D crv;",
 "uniform sampler2D lut;",
 "uniform float mkOn,mkType,mkX,mkY,mkW,mkH,mkF,mkInv,mkAmt;",
+"uniform sampler2D mktx;",
 "uniform float lutOn,lutN,lutAmt;",
 "uniform float con;",
 "vec3 lutSample(vec3 c){",
@@ -59,9 +60,11 @@ const FS=[
 "   vec2 dd=abs(q)/e;",
 "   float inside=max(dd.x,dd.y);",
 "   mv=1.0-smoothstep(1.0-max(mkF,0.001),1.0,inside);",
-"  }else{",
+"  }else if(mkType<1.5){",
 "   float rr=length(q/vec2(max(mkW,0.001)*0.5,max(mkH,0.001)*0.5));",
 "   mv=1.0-smoothstep(1.0-max(mkF,0.001),1.0,rr);",
+"  }else{",
+"   mv=texture2D(mktx,vec2(v.x,1.0-v.y)).r;",
 "  }",
 "  if(mkInv>0.5)mv=1.0-mv;",
 "  c=mix(o,c,clamp(mv*mkAmt,0.0,1.0));",
@@ -83,7 +86,7 @@ const LOOKS=[
  ["حلمي",{sa:1.02,li:.06,ga:.96,ct:.92,vg:.16,gm:1.12}],
  ["طبيعي",{}]
 ];
-let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null,ctex=null,ckey='',ltex=null,lkey='';
+let cv=null,g=null,prog=null,U={},tex=null,failed=false,src=null,sx=null,ctex=null,ckey='',ltex=null,lkey='',mtex=null,mkey='';
 function setup(){
  if(g||failed)return !!g;
  try{
@@ -96,7 +99,7 @@ function setup(){
   g.useProgram(prog);
   const b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);
   const a=g.getAttribLocation(prog,"a");g.enableVertexAttribArray(a);g.vertexAttribPointer(a,2,g.FLOAT,false,0,0);
-  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con","lut","lutOn","lutN","lutAmt","mkOn","mkType","mkX","mkY","mkW","mkH","mkF","mkInv","mkAmt"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
+  ["ex","ct","sa","tp","tn","gm","vg","vf","li","ga","lf","gn","gc","crv","con","lut","lutOn","lutN","lutAmt","mkOn","mkType","mkX","mkY","mkW","mkH","mkF","mkInv","mkAmt","mktx"].forEach(n=>U[n]=g.getUniformLocation(prog,n));
   tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
@@ -163,7 +166,10 @@ function uploadLUT(name){
  g.activeTexture(g.TEXTURE0);
  return true;
 }
-function maskActive(gr){const m=gr&&gr.mask;return !!(m&&m.type&&m.type!=="none"&&(m.amt===undefined?1:m.amt)>0.001)}
+function maskActive(gr){const m=gr&&gr.mask;
+ if(!m||!m.type||m.type==="none")return false;
+ if(m.type==="subject"&&!m._m)return false;
+ return (m.amt===undefined?1:m.amt)>0.001}
 function lutActive(gr){return !!(gr&&gr.lut&&LUTS[gr.lut.name]&&(gr.lut.amt===undefined?1:gr.lut.amt)>0.001)}
 // منحنى ناعم (monotone cubic) → جدول 256 قيمة
 function curveLUT(pts){
@@ -248,7 +254,18 @@ function run(gr,W,H){
  const mk=gr.mask||{},mOn=maskActive(gr);
  g.uniform1f(U.mkOn,mOn?1:0);
  if(mOn){
-  g.uniform1f(U.mkType,mk.type==="ellipse"?1:0);
+  const isSubj=mk.type==="subject"&&mk._m;
+  g.uniform1f(U.mkType,mk.type==="subject"?2:(mk.type==="ellipse"?1:0));
+  if(isSubj){
+   if(!mtex){mtex=g.createTexture()}
+   g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,mtex);
+   g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);
+   try{g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,mk._m)}catch(e){}
+   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+   g.uniform1i(U.mktx,3);
+   g.activeTexture(g.TEXTURE0);
+  }
   g.uniform1f(U.mkX,mk.x===undefined?.5:mk.x);g.uniform1f(U.mkY,mk.y===undefined?.5:mk.y);
   g.uniform1f(U.mkW,mk.w===undefined?.6:mk.w);g.uniform1f(U.mkH,mk.h===undefined?.6:mk.h);
   g.uniform1f(U.mkF,mk.feather===undefined?.12:mk.feather);
