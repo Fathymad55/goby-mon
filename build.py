@@ -3,7 +3,7 @@ d=os.path.dirname(os.path.abspath(__file__));o=os.path.join(d,"dist");os.makedir
 def rd(p): return open(p,encoding="utf-8").read()
 def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
 h=rd(d+"/index.html")
-for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js","mp.js"):
+for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","app.js","mods.js","audiofx.js","mg.js","mp.js","cv.js"):
     js=rd(f"{d}/{f}").replace("</script>","<\\/script>")
     h=h.replace(f'<script src="{f}"></script>',"<script>\n"+js+"\n</script>")
 wr(o+"/index.html",h)
@@ -16,5 +16,10 @@ shutil.copyfile(d+"/vendor/mp/selfie_segmenter.tflite",o+"/vendor/mp/selfie_segm
 for _f in os.listdir(d+"/vendor/mp/wasm"):
     if "nosimd" in _f: continue
     shutil.copyfile(d+"/vendor/mp/wasm/"+_f,o+"/vendor/mp/wasm/"+_f)
+os.makedirs(o+"/vendor/cv",exist_ok=True)
+if os.path.exists(d+"/vendor/cv/opencv.js"): shutil.copyfile(d+"/vendor/cv/opencv.js",o+"/vendor/cv/opencv.js")
+import glob
+for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
+    shutil.copyfile(_g,o+"/"+os.path.basename(_g))
 for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 print(os.listdir(o))

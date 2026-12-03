@@ -1,116 +1,129 @@
 /* ==========================================================
-   cv.js — OpenCV.js (Apache-2.0) — تثبيت الحركة (stabilization)
-   بيتحمّل lazy أول ما تحتاجه، بيسحب عينات من كليب الفيديو،
-   بيتابع نقاط بين الفريمات، وبيحسب إزاحة لكل لحظة. الإزاحة دي
-   بتتطبق وقت الرسم في المعاينة والتصدير (نفس المسار).
+   cv.js — OpenCV.js (Apache-2.0, OpenCV 4.10.0)
+   بيتحمّل في Worker منفصل عبر Blob + importScripts (ده الحل
+   اللي اشتغل بعد ما التحميل العادي في الصفحة كان بيعلّق).
+   الـWorker بيتقفل عند إغلاق اللوحة/تبديل التاب، فمفيش ذاكرة
+   محجوزة ولا CPU وهو مش مستخدم.
    ========================================================== */
-let _cvP=null;
+const CVW_SRC = `
+let ready=false,pending=null;
+function post(o){self.postMessage(o)}
+self.onmessage=function(e){
+ const m=e.data||{};
+ if(m.cmd==="init"){
+  try{importScripts(m.url)}catch(err){post({id:m.id,err:"import: "+String(err&&err.message||err)});return}
+  const go=()=>{ready=true;post({id:m.id,ok:true,ver:(self.cv.getBuildInformation?String(self.cv.getBuildInformation()).split("\\n")[1]||"":"")})};
+  if(self.cv&&self.cv.Mat)go();else{self.cv=self.cv||{};self.cv.onRuntimeInitialized=go}
+  return;
+ }
+ if(m.cmd==="enhance"){
+  if(!ready){post({id:m.id,err:"not ready"});return}
+  try{
+   const t0=Date.now();
+   const {w,h,data,amount,denoise}=m;
+   const src=new self.cv.Mat(h,w,self.cv.CV_8UC4);
+   src.data.set(data);
+   let cur=src;
+   if(denoise>0){const k=denoise>50?5:3;const d=new self.cv.Mat();self.cv.medianBlur(cur,d,k);if(cur!==src)cur.delete();cur=d}
+   const blur=new self.cv.Mat();
+   self.cv.GaussianBlur(cur,blur,new self.cv.Size(0,0),1.2,1.2);
+   const out=new self.cv.Mat();
+   const a=Math.max(0,Math.min(2,amount/50));
+   self.cv.addWeighted(cur,1+a,blur,-a,0,out);
+   const res=new Uint8ClampedArray(out.data);
+   post({id:m.id,ok:true,data:res,w:out.cols,h:out.rows,ms:Date.now()-t0});
+   src.delete();blur.delete();out.delete();if(cur!==src)cur.delete();
+  }catch(err){post({id:m.id,err:String(err&&err.message||err)})}
+  return;
+ }
+ if(m.cmd==="close"){try{self.close()}catch(e){}}
+};
+`;
+let _cvW=null,_cvP=null,_cvId=0,_cvQ={};
 function cvLoad(){
- if(window.cv&&window.cv.Mat)return Promise.resolve(window.cv);
  if(_cvP)return _cvP;
  _cvP=new Promise((res,rej)=>{
-  const saved=window.Module;              // مكتبات تانية بتعرّف Module وبتكسر تشغيل OpenCV
-  try{delete window.Module}catch(e){}
-  const restore=()=>{try{if(saved!==undefined)window.Module=saved}catch(e){}};
-  const wait=()=>{
-   const t0=Date.now();
-   const iv=setInterval(()=>{
-    if(window.cv&&window.cv.Mat){clearInterval(iv);restore();res(window.cv)}
-    else if(Date.now()-t0>30000){clearInterval(iv);restore();_cvP=null;rej(new Error("OpenCV ما جهزش"))}
-   },200);
-  };
-  const s=document.createElement("script");s.src="vendor/cv/opencv.js";s.async=true;
-  s.onerror=()=>{restore();_cvP=null;rej(new Error("تعذر تحميل OpenCV"))};
-  document.head.appendChild(s);wait();
+  try{
+   const url=URL.createObjectURL(new Blob([CVW_SRC],{type:"text/javascript"}));
+   const w=new Worker(url);
+   w.onmessage=e=>{const m=e.data||{};const q=_cvQ[m.id];if(!q)return;delete _cvQ[m.id];m.err?q.rej(new Error(m.err)):q.res(m)};
+   w.onerror=e=>{const err=new Error("worker: "+(e.message||"error"));for(const k in _cvQ){_cvQ[k].rej(err)}_cvQ={};_cvP=null};
+   _cvW=w;
+   const id=++_cvId;
+   _cvQ[id]={res:()=>res(w),rej:rej};
+   w.postMessage({cmd:"init",id,url:new URL("vendor/cv/opencv.js",location.href).href});
+  }catch(e){rej(new Error("تعذر تشغيل OpenCV: "+e.message))}
  });
+ _cvP.catch(()=>{_cvP=null});
  return _cvP;
 }
-function cvFrame(v,wd){
- const ar=(v.videoHeight||9)/(v.videoWidth||16),ht=Math.max(24,Math.round(wd*ar));
- const c=document.createElement("canvas");c.width=wd;c.height=ht;
- const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(v,0,0,wd,ht);
- return c;
+function cvCall(msg){
+ return cvLoad().then(w=>new Promise((res,rej)=>{
+  const id=++_cvId;_cvQ[id]={res,rej};w.postMessage(Object.assign({id},msg));
+ }));
 }
-function cvSeek(v,t){return new Promise(r=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener("seeked",f);r()};v.addEventListener("seeked",f);try{v.currentTime=t}catch(e){r()}setTimeout(f,1200)})}
-async function cvStab(c,onProg){
- const v=c.el;if(!v||v.tagName!=="VIDEO")throw new Error("الكليب مش فيديو");
- const CV=await cvLoad();
- const FPS=4,step=1/FPS,span=Math.max(.2,c.dur),n=Math.max(2,Math.min(120,Math.round(span/step)));
- const base=v.currentTime,pts=[];
- let prevGray=null,prevPts=null,acc={x:0,y:0};
- for(let i=0;i<n;i++){
-  const tt=Math.max(0,(c.p.in||0)+i*step);
-  await cvSeek(v,Math.min((v.duration||span)-.02,tt));
-  const fc=cvFrame(v,320);
-  const src=CV.imread(fc),gray=new CV.Mat();
-  CV.cvtColor(src,gray,CV.COLOR_RGBA2GRAY);
-  if(prevGray&&prevPts){
-   const next=new CV.Mat(),st=new CV.Mat(),err=new CV.Mat();
-   CV.calcOpticalFlowPyrLK(prevGray,gray,prevPts,next,st,err);
-   const dx=[],dy=[];
-   for(let k=0;k<prevPts.rows;k++){
-    if(st.data[k]===0)continue;
-    const ax=prevPts.data32F[k*2],ay=prevPts.data32F[k*2+1],bx=next.data32F[k*2],by=next.data32F[k*2+1];
-    dx.push(bx-ax);dy.push(by-ay);
-   }
-   const med=a=>{if(!a.length)return 0;a.sort((p,q)=>p-q);return a[a.length>>1]};
-   acc={x:acc.x+med(dx),y:acc.y+med(dy)};
-   pts.push({t:i*step,dx:acc.x/320,dy:acc.y/320});
-   next.delete();st.delete();err.delete();
-  }else pts.push({t:0,dx:0,dy:0});
-  if(prevPts)prevPts.delete();
-  prevPts=new CV.Mat();CV.goodFeaturesToTrack(gray,prevPts,120,0.01,8);
-  if(prevGray)prevGray.delete();
-  prevGray=gray;src.delete();
-  if(onProg)onProg((i+1)/n);
- }
- if(prevGray)prevGray.delete();if(prevPts)prevPts.delete();
- try{v.currentTime=base}catch(e){}
- const W=6,sm=pts.map((p,i)=>{let sx=0,sy=0,k=0;for(let j=Math.max(0,i-W);j<=Math.min(pts.length-1,i+W);j++){sx+=pts[j].dx;sy+=pts[j].dy;k++}return {t:p.t,dx:sx/k,dy:sy/k}});
- return pts.map((p,i)=>({t:p.t,dx:Math.max(-.2,Math.min(.2,sm[i].dx-p.dx)),dy:Math.max(-.2,Math.min(.2,sm[i].dy-p.dy))}));
+function cvClose(){
+ try{if(_cvW){_cvW.postMessage({cmd:"close"});_cvW.terminate()}}catch(e){}
+ _cvW=null;_cvP=null;_cvQ={};
 }
-function cvStabAt(c,lt){
- const s=c._stab;if(!s||!s.length)return null;
- let a=s[0],b=s[s.length-1];
- for(let i=0;i<s.length-1;i++){if(lt>=s[i].t&&lt<=s[i+1].t){a=s[i];b=s[i+1];break}}
- const span=Math.max(1e-6,b.t-a.t),k=Math.max(0,Math.min(1,(lt-a.t)/span));
- return {dx:a.dx+(b.dx-a.dx)*k,dy:a.dy+(b.dy-a.dy)*k};
+async function cvEnhance(el,amount,denoise){
+ await cvLoad();
+ const W=el.naturalWidth||el.videoWidth||el.width,H=el.naturalHeight||el.videoHeight||el.height;
+ const maxSide=1600,k=Math.min(1,maxSide/Math.max(W,H));
+ const w=Math.max(2,Math.round(W*k)),h=Math.max(2,Math.round(H*k));
+ const src=document.createElement("canvas");src.width=w;src.height=h;
+ const sx=src.getContext("2d",{willReadFrequently:true});sx.drawImage(el,0,0,w,h);
+ const img=sx.getImageData(0,0,w,h);
+ const r=await cvCall({cmd:"enhance",w,h,data:img.data,amount,denoise});
+ if(r.err)throw new Error(r.err);
+ const out=document.createElement("canvas");out.width=r.w;out.height=r.h;
+ out.getContext("2d").putImageData(new ImageData(r.data,r.w,r.h),0,0);
+ return {canvas:out,ms:r.ms};
 }
-const _drawClipS=drawClip;
-drawClip=function(ctx,c,t,w,h,dt){
- if(c&&c.type==="media"&&c._stab&&c._stab.length){
-  const lt=t-c.start,o=cvStabAt(c,lt);
-  if(o&&(o.dx||o.dy)){
-   ctx.save();ctx.translate(w/2,h/2);const z=1+(c.p.stabZoom??0.08);ctx.scale(z,z);
-   ctx.translate(-w/2-o.dx*w,-h/2-o.dy*h);
-   const r=_drawClipS.apply(this,arguments);ctx.restore();return r;
-  }
- }
- return _drawClipS.apply(this,arguments);
-};
+async function cvApply(c,quiet){
+ if(!c||c.type!=="media"||!c.el)return null;
+ try{if(typeof MODS!=="undefined")MODS.wake("cv")}catch(e){}
+ if(c.el.tagName!=="IMG")throw new Error("الصور بس دلوقتي");
+ const amt=c.p.cvAmt==null?50:+c.p.cvAmt;
+ const den=c.p.cvDen==null?50:+c.p.cvDen;
+ const r=await cvEnhance(c.el,amt,den);
+ if(!c._cvOrig)c._cvOrig=c.el;
+ c.el=r.canvas;
+ if(!quiet)toast("اتحسّنت الصورة ("+r.ms+"ms)");
+ req();return r;
+}
+function cvRestore(c){
+ if(!c||!c._cvOrig)return;
+ c.el=c._cvOrig;delete c._cvOrig;req();
+}
 function cvCard(c){
- const on=!!(c._stab&&c._stab.length);
- return DS.card({ic:"🎯",title:"تثبيت الحركة",badge:"OpenCV · Apache-2.0",
-  sub:"بيحلل حركة الكاميرا في الكليب ويعدّلها عشان الصورة تبقى ثابتة.",
-  body:`<div class="ds-row"><button class="ds-btn pri" id="cvGo">${on?"إعادة الحساب":"حلّل وثبّت"}</button><button class="ds-btn gh" id="cvClr">${on?"إلغاء التثبيت":"إلغاء"}</button></div>
-  <p class="ds-note" id="cvMsg">${on?"متطبق على "+c._stab.length+" عينة":"مش متطبق"}</p>`});
+ const on=!!c._cvOrig,isImg=c.el&&c.el.tagName==="IMG";
+ const amt=c.p.cvAmt==null?50:+c.p.cvAmt,den=c.p.cvDen==null?50:+c.p.cvDen;
+ return DS.card({ic:"🎛️",title:"تحسين الصورة",badge:"OpenCV 4.10 · Apache-2.0",
+  sub:isImg?"إزالة ضوضاء + توضيح الحواف (unsharp mask) — بيشتغل في Worker منفصل.":"الصور بس دلوقتي.",
+  body:`<label class="ds-lab">قوة التوضيح <span id="cvAmtV">${amt}</span></label>
+   <input id="cvAmt" class="ds-in" type="range" min="0" max="100" value="${amt}">
+   <label class="ds-lab">إزالة الضوضاء <span id="cvDenV">${den}</span></label>
+   <input id="cvDen" class="ds-in" type="range" min="0" max="100" value="${den}">
+   <div class="ds-row" style="margin-top:10px"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
+   <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا)</p>`});
 }
 const _inspC=insp;
 insp=function(){
  _inspC();
- const c=sel();if(!c||c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")return;
+ const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("cvGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=cvCard(c);el.appendChild(wrap.firstChild);
+ const amt=el.querySelector("#cvAmt"),den=el.querySelector("#cvDen");
+ amt.oninput=()=>{c.p.cvAmt=+amt.value;el.querySelector("#cvAmtV").textContent=amt.value};
+ den.oninput=()=>{c.p.cvDen=+den.value;el.querySelector("#cvDenV").textContent=den.value};
  el.querySelector("#cvGo").onclick=async()=>{
-  const m=el.querySelector("#cvMsg");m.textContent="بحمّل OpenCV…";
-  try{MODS&&MODS.wake&&MODS.wake("cv")}catch(e){}
-  try{
-   const r=await cvStab(c,p=>{m.textContent="بحلل "+Math.round(p*100)+"%";});
-   c._stab=r;req();m.textContent="متطبق على "+r.length+" عينة";toast("اتطبق التثبيت");
-  }catch(e){m.textContent="فشل: "+e.message}
+  const b=el.querySelector("#cvGo"),msg=el.querySelector("#cvMsg");
+  b.disabled=true;msg.textContent="بيشتغل...";
+  try{await cvApply(c,true);insp();}catch(e){msg.textContent="خطأ: "+e.message;b.disabled=false}
  };
- el.querySelector("#cvClr").onclick=()=>{delete c._stab;insp();req()};
+ el.querySelector("#cvBack").onclick=()=>{cvRestore(c);insp()};
 };
-if(window.MODS&&MODS.register){
- MODS.register("cv",{label:"OpenCV",wake:()=>cvLoad().then(()=>{}),sleep:()=>{}});
+if(typeof MODS!=="undefined"){
+ MODS.register("cv",{label:"OpenCV",wake:()=>{},sleep:()=>cvClose()});
 }
