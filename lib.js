@@ -87,6 +87,7 @@ var CATS={
  sfx:[["all","كل الأصوات",null]]
 };
 function catOf(tab,key){
+ if(window.SECT&&SECT[tab]){var L=SECT[tab];for(var z=0;z<L.length;z++)if(L[z].k===key)return L[z].c;return "other"}
  var base=String(key||"").split("#")[0];
  var list=CATS[tab];
  if(!list||list.length<2)return "all";
@@ -95,6 +96,7 @@ function catOf(tab,key){
  return "other";
 }
 function catList(tab){
+ if(window.SECT&&SECT[tab]){var seen=[],out=[];SECT[tab].forEach(function(pp){if(seen.indexOf(pp.c)<0){seen.push(pp.c);out.push([pp.c,(window.SECTCAT&&SECTCAT[pp.c])||pp.c])}});if(out.length>1)out.push(["other","أخرى"]);return out}
  var list=CATS[tab]||[];
  var out=list.map(function(c){return [c[0],c[1]]});
  if(tab==="trans"&&R_TRANS){
@@ -116,6 +118,7 @@ function keyMap(tab){
   for(var k4 in R_BG)for(var p=0;p<R_PALN.length;p++)m[R_BG[k4][0]+" "+R_PALN[p]]=k4+"#"+p;
  }
  else if(tab==="sfx"&&R_SOUNDS){for(var k5 in R_SOUNDS)m[R_SOUNDS[k5]]=k5}
+ else if(window.SECT&&SECT[tab]){for(var i3=0;i3<SECT[tab].length;i3++)m[SECT[tab][i3].n]=SECT[tab][i3].k}
  return m;
 }
 
@@ -268,7 +271,7 @@ function goTab(t,label){
 }
 
 /* ---------- الرسم فوق كل تبويب ---------- */
-var UNIFORM={trans:1,filt:1,shape:1,text:1,bg:1,sfx:1,flags:1,icons:1};
+var UNIFORM={trans:1,filt:1,shape:1,text:1,bg:1,sfx:1,flags:1,icons:1,af:1,lk:1,an:1};
 LIB.organize=function(){
  var g=document.getElementById("grid");if(!g)return;
  var t="";try{t=tab}catch(e){}
