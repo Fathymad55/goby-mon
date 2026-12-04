@@ -184,6 +184,7 @@ function renderLic(){
 }
 function renderKeys(){
  var d=card("اختصارات الكيبورد","","");
+ if(window.KEYS&&KEYS.renderInto){KEYS.renderInto(d);return}
  var rows=[["مسافة","تشغيل / إيقاف"],["S","قص عند المؤشر"],["Q","قص قبل المؤشر"],["W","قص بعد المؤشر"],["R","حذف وسد الفراغ"],["Delete","حذف المحدد"],["← →","إطار بإطار (Shift = ثانية)"],["+ / -","تكبير / تصغير التايم لاين"],["Ctrl+Z","تراجع"],["Ctrl+عجلة الماوس","تكبير التايم لاين"]];
  var g=document.createElement("div");g.className="kbd";
  rows.forEach(function(r){var a=document.createElement("span");a.textContent=r[1];var b=document.createElement("b");b.textContent=r[0];g.appendChild(a);g.appendChild(b)});
