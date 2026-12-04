@@ -7468,7 +7468,7 @@ function expDialog(){
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
   const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
-   EXPUI.info.textContent=(k==="mp4"||k==="webm")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));};
+   EXPUI.info.textContent=(k==="mp4"||k==="webm")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}};
   const rOn=()=>{const on=el.querySelector("#exRange").checked;el.querySelector("#exT0").disabled=!on;el.querySelector("#exT1").disabled=!on;info()};
   el.querySelector("#exRange").onchange=rOn;el.querySelector("#exT0").oninput=info;el.querySelector("#exT1").oninput=info;
   el.querySelector("#exT1").value=(S.dur||0).toFixed(2);
@@ -11263,6 +11263,34 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  };
 
  window.ASSX={build,exportNow,assTime,assColor};
+})();
+
+</script>
+<script>
+// ===== تقدير حجم التصدير =====
+// بيحسب الحجم المتوقع من نفس البِت ريت اللي الإنكودر بيستخدمه فعلًا + مدة التصدير.
+(function(){
+ if(window.SZEST)return;
+ function vbit(){return (S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)}
+ function abits(k){return k==="wav"?null:(k==="mp3"?192000:(k==="m4a"?192000:128000))}
+ function fmt(b){
+  return b>=1073741824?(b/1073741824).toFixed(2)+" جيجا":(b>=1048576?(b/1048576).toFixed(1)+" ميجا":Math.max(1,Math.round(b/1024))+" كيلو");
+ }
+ function estimate(k,D){
+  D=Math.max(.05,+D||S.dur||1);
+  if(k==="wav"){const bytes=Math.round(48000*2*2*D);return {bytes,k,D,v:0,a:null}}
+  const v=(k==="mp3"||k==="m4a")?0:vbit();
+  const a=abits(k)||128000;
+  return {bytes:Math.round((v+a)/8*D),k,D,v,a};
+ }
+ function append(k,D){
+  const el=document.getElementById("exInfo");if(!el)return;
+  const base=String(el.textContent||"").split("\nالحجم المتوقع")[0];
+  const r=estimate(k,D);
+  const extra="\nالحجم المتوقع ≈ "+fmt(r.bytes)+(r.v?(" — فيديو "+Math.round(r.v/1000)+"k + صوت "+Math.round(r.a/1000)+"k"):" — صوت 48kHz استيريو");
+  el.textContent=base+extra;
+ }
+ window.SZEST={estimate,append,fmt};
 })();
 
 </script>
