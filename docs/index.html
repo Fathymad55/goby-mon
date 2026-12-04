@@ -9978,6 +9978,239 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   }
   x.globalAlpha=1;
  });
+
+ /* ---------- الدفعة التانية: لحد 34 ستايل ---------- */
+ /* 13 */
+ add("spiral","دوامة","shape",(x,w,h,t,P)=>{
+  const cx=w*.5,cy=h*.5,mx=Math.min(w,h);x.strokeStyle=P.c1;x.lineWidth=Math.max(1.2,w/700);
+  for(let k=0;k<3;k++){
+   x.globalAlpha=.35;x.beginPath();
+   for(let a=0;a<TAU*4;a+=.08){const rr=mx*.04+a*mx*.012;const px=cx+Math.cos(a+t*(1+k*.2))*(rr*(1+k*.12)),py=cy+Math.sin(a+t*(1+k*.2))*(rr*(1+k*.12));a?x.lineTo(px,py):x.moveTo(px,py)}
+   x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 14 */
+ add("checker","شطرنج متحرك","pat",(x,w,h,t,P)=>{
+  const n=8,s=w/n,off=(t*s*.4)%(s*2);
+  for(let j=-1;j<n+2;j++)for(let i=-1;i<n+2;i++){
+   if((i+j)%2)continue;
+   x.globalAlpha=.22;x.fillStyle=P.c1;x.fillRect(i*s+off,j*s,s,s);
+  }
+  x.globalAlpha=1;
+ });
+ /* 15 */
+ add("drops","قطرات ماء","part",(x,w,h,t,P)=>{
+  const r=prng(31);
+  for(let i=0;i<7;i++){
+   const cx=r()*w,cy=r()*h,ph=(t*.5+r())%1,rr=Math.min(w,h)*(.03+ph*.16);
+   x.globalAlpha=(1-ph)*.5;x.strokeStyle=P.c1;x.lineWidth=Math.max(1,w/900);
+   x.beginPath();x.arc(cx,cy,rr,0,TAU);x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 16 */
+ add("horizon","أفق متوهج","part",(x,w,h,t,P)=>{
+  const y=h*(.62+Math.sin(t*.5)*.03),g=x.createLinearGradient(0,y-h*.3,0,y+h*.3);
+  g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.5,P.c1);g.addColorStop(1,"rgba(0,0,0,0)");
+  x.globalAlpha=.55;x.fillStyle=g;x.fillRect(0,y-h*.3,w,h*.6);
+  x.globalAlpha=.9;x.strokeStyle=P.c2;x.lineWidth=Math.max(1,w/700);
+  x.beginPath();for(let px=0;px<=w;px+=w/40){const yy=y+Math.sin(px/w*TAU*2+t)*h*.008;px?x.lineTo(px,yy):x.moveTo(px,yy)}x.stroke();
+  x.globalAlpha=1;
+ });
+ /* 17 */
+ add("snow","عاصفة ثلج","part",(x,w,h,t,P)=>{
+  const r=prng(53),n=Math.round(60+120*(P.den??.5));
+  for(let i=0;i<n;i++){
+   const sp=.2+r()*.7,sz=(.8+r()*2)*w/800;
+   const px=(r()*w+Math.sin(t*1.4+i)*w*.02+w)%w,py=(r()*h+t*sp*h*.12)%h;
+   x.globalAlpha=.35+r()*.55;x.fillStyle="#fff";x.beginPath();x.arc(px,py,sz,0,TAU);x.fill();
+  }
+  x.globalAlpha=1;
+ });
+ /* 18 */
+ add("rain","مطر","line",(x,w,h,t,P)=>{
+  const r=prng(71),n=Math.round(50+90*(P.den??.5));
+  x.strokeStyle=P.c1;x.lineWidth=Math.max(1,w/1100);
+  for(let i=0;i<n;i++){
+   const sp=.6+r()*.9,px=r()*w,py=((r()*h)+t*sp*h*.5)%h,ln=h*(.03+r()*.05);
+   x.globalAlpha=.25+r()*.4;x.beginPath();x.moveTo(px,py);x.lineTo(px-w*.004,py+ln);x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 19 */
+ add("venn","دوائر متداخلة","shape",(x,w,h,t,P)=>{
+  x.globalCompositeOperation="screen";
+  for(let i=0;i<3;i++){
+   const cx=w*(.5+Math.cos(t*.7+i*TAU/3)*.16),cy=h*(.5+Math.sin(t*.7+i*TAU/3)*.16),rr=Math.min(w,h)*.24;
+   x.globalAlpha=.4;x.fillStyle=i%2?P.c1:P.c2;x.beginPath();x.arc(cx,cy,rr,0,TAU);x.fill();
+  }
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;
+ });
+ /* 20 */
+ add("soundlines","موجات صوتية","line",(x,w,h,t,P)=>{
+  for(let k=0;k<9;k++){
+   const y=h*(.2+k*.075);x.strokeStyle=k%2?P.c1:P.c2;x.lineWidth=Math.max(1,w/900);x.globalAlpha=.45;
+   x.beginPath();
+   for(let px=0;px<=w;px+=w/70){const a=px/w*TAU*(2+k*.3);const yy=y+Math.sin(a+t*(2+k*.25))*h*.012*(1+k*.2);px?x.lineTo(px,yy):x.moveTo(px,yy)}
+   x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 21 */
+ add("rects","مستطيلات","shape",(x,w,h,t,P)=>{
+  const r=prng(97),n=14;
+  for(let i=0;i<n;i++){
+   const px=r()*w,py=r()*h,bw=w*(.04+r()*.14),bh=h*(.03+r()*.12);
+   const ph=(t*.25+r())%1;
+   x.globalAlpha=.10+.25*(1-ph);x.fillStyle=i%2?P.c1:P.c2;
+   x.fillRect(px,py,bw*(1+ph*.3),bh*(1+ph*.3));
+  }
+  x.globalAlpha=1;
+ });
+ /* 22 */
+ add("constellation","نقاط متصلة","line",(x,w,h,t,P)=>{
+  const r=prng(113),n=26,pts=[];
+  for(let i=0;i<n;i++)pts.push([r()*w+Math.sin(t*.4+i)*w*.012,r()*h+Math.cos(t*.35+i)*h*.012]);
+  x.fillStyle=P.c2;x.globalAlpha=.85;
+  pts.forEach(p=>{x.beginPath();x.arc(p[0],p[1],Math.max(1.2,w/600),0,TAU);x.fill()});
+  x.strokeStyle=P.c1;x.lineWidth=Math.max(.8,w/1400);x.globalAlpha=.3;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+   const d=Math.hypot(pts[i][0]-pts[j][0],pts[i][1]-pts[j][1]);
+   if(d<Math.min(w,h)*.22){x.globalAlpha=.3*(1-d/(Math.min(w,h)*.22));x.beginPath();x.moveTo(pts[i][0],pts[i][1]);x.lineTo(pts[j][0],pts[j][1]);x.stroke()}
+  }
+  x.globalAlpha=1;
+ });
+ /* 23 */
+ add("gradient","تدرج متحرك","shape",(x,w,h,t,P)=>{
+  const a=t*.5,g=x.createLinearGradient(0,0,w*Math.cos(a),h*Math.sin(a));
+  g.addColorStop(0,P.c1);g.addColorStop(1,P.c2);
+  x.globalAlpha=.45;x.fillStyle=g;x.fillRect(0,0,w,h);x.globalAlpha=1;
+ });
+ /* 24 */
+ add("fractal","كسور فراكتال","line",(x,w,h,t,P)=>{
+  x.strokeStyle=P.c1;x.lineWidth=Math.max(1,w/1000);
+  const tri=(ax,ay,bx,by,cx2,cy2,d)=>{
+   if(d<=0){x.globalAlpha=.4;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx,by);x.lineTo(cx2,cy2);x.closePath();x.stroke();return}
+   const mx=(ax+bx)/2,my=(ay+by)/2,nx=(bx+cx2)/2,ny=(by+cy2)/2,ox=(ax+cx2)/2,oy=(ay+cy2)/2;
+   tri(ax,ay,mx,my,ox,oy,d-1);tri(mx,my,bx,by,nx,ny,d-1);tri(ox,oy,nx,ny,cx2,cy2,d-1);
+  };
+  const wob=Math.sin(t*.8)*w*.01;
+  tri(w*.5,h*.12+wob,w*.12,h*.9,w*.88,h*.9,3);x.globalAlpha=1;
+ });
+ /* 25 */
+ add("tunnel","نفق دوائر","shape",(x,w,h,t,P)=>{
+  const cx=w*.5,cy=h*.5,mx=Math.min(w,h);
+  for(let i=0;i<10;i++){
+   const f=((i/10)+t*.25)%1,rr=mx*(.06+Math.pow(f,1.6)*.7);
+   x.globalAlpha=.5*(1-f);x.strokeStyle=i%2?P.c1:P.c2;x.lineWidth=Math.max(1,mx*.008*(1-f)+.5);
+   x.beginPath();x.arc(cx,cy,rr,0,TAU);x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 26 */
+ add("silk","خيوط حرير","line",(x,w,h,t,P)=>{
+  for(let k=0;k<5;k++){
+   x.strokeStyle=k%2?P.c1:P.c2;x.globalAlpha=.3;x.lineWidth=Math.max(1.2,w/700);
+   x.beginPath();
+   for(let px=0;px<=w;px+=w/50){
+    const f=px/w,yy=h*(.15+k*.16)+Math.sin(f*TAU*1.5+t*(1+k*.3))*h*.05+Math.cos(f*TAU*3+t*.7)*h*.02;
+    px?x.lineTo(px,yy):x.moveTo(px,yy);
+   }
+   x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+ /* 27 */
+ add("dotmatrix","شبكة نقاط","pat",(x,w,h,t,P)=>{
+  const s=Math.max(16,Math.min(w,h)/16),off=(t*14)%s;
+  for(let gy=0;gy*s<h+s;gy++)for(let gx=0;gx*s<w+s;gx++){
+   const pulse=.35+.65*Math.abs(Math.sin(t*2+gx*.4+gy*.3));
+   x.globalAlpha=.25*pulse;x.fillStyle=P.c1;
+   x.beginPath();x.arc(gx*s+off,gy*s+off,Math.max(1,s*.07),0,TAU);x.fill();
+  }
+  x.globalAlpha=1;
+ });
+ /* 28 */
+ add("laser","شعاع ليزر","line",(x,w,h,t,P)=>{
+  const y=h*(.5+Math.sin(t*1.3)*.28);
+  const g=x.createLinearGradient(0,y-h*.06,0,y+h*.06);
+  g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.5,P.c2);g.addColorStop(1,"rgba(0,0,0,0)");
+  x.globalAlpha=.85;x.fillStyle=g;x.fillRect(0,y-h*.06,w,h*.12);
+  x.globalAlpha=1;
+ });
+ /* 29 */
+ add("ecg","نبض","line",(x,w,h,t,P)=>{
+  x.strokeStyle=P.c1;x.lineWidth=Math.max(1.5,w/600);x.globalAlpha=.9;x.beginPath();
+  const base=h*.6,amp=h*.16;
+  for(let px=0;px<=w;px+=w/200){
+   const ph=((px/w)*4 - t*1.2)%1;
+   let v=0;
+   if(ph>.42&&ph<.5)v=Math.sin((ph-.42)/.08*Math.PI);
+   else if(ph>=.5&&ph<.56)v=-.45*Math.sin((ph-.5)/.06*Math.PI);
+   const yy=base-v*amp;
+   px?x.lineTo(px,yy):x.moveTo(px,yy);
+  }
+  x.stroke();x.globalAlpha=1;
+ });
+ /* 30 */
+ add("torus","حلقات ثلاثية","shape",(x,w,h,t,P)=>{
+  const cx=w*.5,cy=h*.5,mx=Math.min(w,h);
+  for(let k=0;k<4;k++){
+   x.globalAlpha=.4;x.strokeStyle=k%2?P.c1:P.c2;x.lineWidth=Math.max(2,mx*.012);
+   x.save();x.translate(cx,cy);x.rotate(t*(.4+k*.15)+k);
+   x.beginPath();x.ellipse(0,0,mx*(.28-k*.04),mx*(.11+k*.02),0,0,TAU);x.stroke();x.restore();
+  }
+  x.globalAlpha=1;
+ });
+ /* 31 */
+ add("stripes","أشرطة أفقية","pat",(x,w,h,t,P)=>{
+  const s=Math.max(10,h/26),off=(t*20)%(s*2);
+  for(let i=-1;i*s<h+s*2;i++){
+   x.globalAlpha=.14;x.fillStyle=i%2?P.c1:P.c2;
+   x.fillRect(0,i*s+off,w,s*.7);
+  }
+  x.globalAlpha=1;
+ });
+ /* 32 */
+ add("glow","جزيئات متوهجة","part",(x,w,h,t,P)=>{
+  const r=prng(149),n=Math.round(18+30*(P.den??.5));
+  for(let i=0;i<n;i++){
+   const px=(r()*w+Math.sin(t*.9+i)*w*.03+w)%w,py=(r()*h+Math.cos(t*.7+i)*h*.03+h)%h;
+   const rr=Math.min(w,h)*(.012+r()*.03);
+   const g=x.createRadialGradient(px,py,0,px,py,rr*3);
+   g.addColorStop(0,i%2?P.c1:P.c2);g.addColorStop(1,"rgba(0,0,0,0)");
+   x.globalAlpha=.5;x.fillStyle=g;x.beginPath();x.arc(px,py,rr*3,0,TAU);x.fill();
+  }
+  x.globalAlpha=1;
+ });
+ /* 33 */
+ add("waterrings","حلقات مائية","part",(x,w,h,t,P)=>{
+  const r=prng(167);
+  for(let i=0;i<5;i++){
+   const cx=r()*w,cy=r()*h,ph=(t*.4+r())%1;
+   x.globalAlpha=(1-ph)*.45;x.strokeStyle=i%2?P.c1:P.c2;x.lineWidth=Math.max(1,w/800);
+   for(let k=0;k<3;k++){x.beginPath();x.arc(cx,cy,Math.min(w,h)*(.02+ph*.18+k*.03),0,TAU);x.stroke()}
+  }
+  x.globalAlpha=1;
+ });
+ /* 34 */
+ add("arabesque","أرابيسك","pat",(x,w,h,t,P)=>{
+  const s=Math.max(30,Math.min(w,h)/6),off=(t*8)%s;
+  x.strokeStyle=P.c1;x.lineWidth=Math.max(1,w/900);x.globalAlpha=.35;
+  for(let gy=-1;gy*s<h+s;gy++)for(let gx=-1;gx*s<w+s;gx++){
+   const cx=gx*s+off+s/2,cy=gy*s+off+s/2;
+   x.beginPath();
+   for(let k=0;k<=24;k++){
+    const a=k/24*TAU,rr=s*.4*(1+.22*Math.sin(a*4+t));
+    const px=cx+Math.cos(a)*rr,py=cy+Math.sin(a)*rr;
+    k?x.lineTo(px,py):x.moveTo(px,py);
+   }
+   x.closePath();x.stroke();
+  }
+  x.globalAlpha=1;
+ });
+
  const LIST=Object.keys(G).map(k=>G[k]);
  const DRAW={
   list:LIST,cats:CATS,
