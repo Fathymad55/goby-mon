@@ -64,9 +64,9 @@ function norm(s){
 var CATS={
  trans:[
   ["basic","أساسي",["none","fade"]],
-  ["slide","انزلاق",["slideL","slideR","slideU","slideD"]],
-  ["zoom","تكبير وبوب",["zoomIn","zoomOut","pop","bounce"]],
-  ["rot","دوران و3D",["flip","flipV","spin","swing"]],
+  ["slide","انزلاق",["slideL","slideR","slideU","slideD","glideL","glideR","glideU","slideBounce"]],
+  ["zoom","تكبير وبوب",["zoomIn","zoomOut","pop","bounce","dropBounce","zoomSpin","softCut"]],
+  ["rot","دوران و3D",["flip","flipV","spin","swing","tiltIn","spiralIn","unfoldV","unfoldH"]],
   ["wipe","مسح وأقنعة",["wipeR","wipeL","wipeD","iris"]],
   ["spec","مؤثرات خاصة",["blur","glitch"]]
  ],
