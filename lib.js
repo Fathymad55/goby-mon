@@ -96,7 +96,7 @@ function catOf(tab,key){
  return "other";
 }
 function catList(tab){
- if(window.SECT&&SECT[tab]){var seen=[],out=[];SECT[tab].forEach(function(pp){if(seen.indexOf(pp.c)<0){seen.push(pp.c);out.push([pp.c,(window.SECTCAT&&SECTCAT[pp.c])||pp.c])}});if(out.length>1)out.push(["other","أخرى"]);return out}
+ if(window.SECT&&SECT[tab]){var seen=[],out=[];SECT[tab].forEach(function(pp){if(seen.indexOf(pp.c)<0){seen.push(pp.c);out.push([pp.c,(window.SECTCAT&&SECTCAT[pp.c])||pp.c])}});if(SECT[tab].some(function(pp){return pp.c&&!SECTCAT[pp.c]}))out.push(["other","أخرى"]);return out}
  var list=CATS[tab]||[];
  var out=list.map(function(c){return [c[0],c[1]]});
  if(tab==="trans"&&R_TRANS){
@@ -271,7 +271,7 @@ function goTab(t,label){
 }
 
 /* ---------- الرسم فوق كل تبويب ---------- */
-var UNIFORM={trans:1,filt:1,shape:1,text:1,bg:1,sfx:1,flags:1,icons:1,af:1,lk:1,an:1};
+var UNIFORM={trans:1,filt:1,shape:1,text:1,bg:1,sfx:1,flags:1,icons:1,af:1,lk:1,an:1,afx:1};
 LIB.organize=function(){
  var g=document.getElementById("grid");if(!g)return;
  var t="";try{t=tab}catch(e){}
