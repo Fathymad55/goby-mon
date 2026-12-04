@@ -122,6 +122,7 @@ function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,
  if(c.trIn!=="none"&&lt<c.trD)merge(TRANS[c.trIn].f(clamp(lt/c.trD),w,h,t));
  const rem=c.dur-lt;if(c.trOut!=="none"&&rem<c.trD)merge(TRANS[c.trOut].f(clamp(rem/c.trD),w,h,t));return o}
 function drawClip(ctx,c,t,w,h,dt){
+ c=(window.KFX&&KFX.apply(c,t))||c;
  const tr=t+(dt||0),lt=tr-c.start,ltr=t-c.start,P=c.kf?Object.assign({},c.p,kfP(c,lt)):c.p,px=(P.x??.5)*w,py=(P.y??.5)*h,o=trState(c,tr,w,h);
  let cxm=c.type==="media"||c.type==="bg"?w/2:px,cym=c.type==="media"||c.type==="bg"?h/2:py;
  ctx.save();
@@ -157,7 +158,7 @@ function chroma(x,w,h,col,tol,soft){const d=x.getImageData(0,0,w,h),a=d.data,kr=
  for(let i=0;i<a.length;i+=4){const [pb,pr]=cb(a[i],a[i+1],a[i+2]),dd=Math.hypot(pb-kcb,pr-kcr);
   if(dd<T)a[i+3]=0;else if(dd<T+Sf){const f=(dd-T)/Sf;a[i+3]*=f;const sp=1-f;if(a[i+1]>a[i]&&a[i+1]>a[i+2])a[i+1]=Math.max(a[i],a[i+2])*sp+a[i+1]*(1-sp)}}
  x.putImageData(d,0,0)}
-function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.p.vol??1)*fadeG(c,lt));
+function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.kf&&c.kf.vol?kfVal(c,"vol",lt):(c.p.vol??1))*fadeG(c,lt));
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
  if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-want)>.03&&!v.seeking)v.currentTime=want}}
@@ -880,9 +881,12 @@ const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
 
 // ===== keyframes =====
-const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0]};
+const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0],
+ cl:["قص يسار",0,1,.01,0],cr:["قص يمين",0,1,.01,0],ct:["قص أعلى",0,1,.01,0],cb:["قص أسفل",0,1,.01,0],
+ kx0:["قص داخلي x0",0,1,.01,0],ky0:["قص داخلي y0",0,1,.01,0],kx1:["قص داخلي x1",0,1,.01,1],ky1:["قص داخلي y1",0,1,.01,1],
+ bl:["بلور",0,40,.5,0],sh:["ظل",0,80,1,0],kb:["كين برنز",0,1,.01,0],vol:["مستوى الصوت",0,2,.01,1]};
 const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}]};
-function kfBase(c,k){const P=c.p;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
+function kfBase(c,k){const P=c.p||{};if(k.indexOf("fx.")===0){const i=+k.slice(3);return (c.fx&&c.fx[i]&&+c.fx[i].amt)||0}if(k.indexOf("g.")===0){const gk=k.slice(2);return (c.g&&+c.g[gk])||0}if(k==="kx1")return P.kx1??1;if(k==="ky1")return P.ky1??1;if(k==="vol")return P.vol??1;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
  for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const f=(EASE[p[2]]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
 function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}

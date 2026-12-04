@@ -52,6 +52,7 @@ function install(){
  window.__fxInstalled=true;
  const raw=window.drawClipMB;
  window.drawClipMB=function(ctx,c,t,w,h){
+  c=(window.KFX&&KFX.apply(c,t))||c;
   if(!c||!c.fx||!c.fx.length)return raw.apply(this,arguments);
   const cw=ctx.canvas.width,ch=ctx.canvas.height;if(!cw||!ch)return raw.apply(this,arguments);
   S1=mk(S1,cw,ch);const fx=S1.getContext("2d");fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,cw,ch);
