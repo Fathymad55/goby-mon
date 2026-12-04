@@ -42,6 +42,11 @@ function placeFree(c,prefId){const k=kindOfTrack(prefId)||kindOfTrack(c.track)||
  const cands=S.tracks.filter(t=>t.k===k).map(t=>t.id),order=[prefId,...cands.filter(id=>id!==prefId)].filter(id=>id!=null);
  for(const id of order)if(noOverlap(id,c))return{id,made:false};
  const tr=newTrack(k);return{id:tr.id,made:true}}
+/* قفز لأعلى: لو العناصر وقعت على مكان مشغول، تروح لأقرب مسار من نفس النوع فوق فيه مكان فاضي، وإلا يتعمل مسار جديد فوق المسار الأصلي (الكل مع بعض) */
+function jumpUp(list,fromId){const k=kindOfTrack(fromId)||kindOfTrack(list[0].track)||"media";const idx=S.tracks.findIndex(t=>t.id===fromId);
+ const fits=id=>list.every(c=>S.clips.every(o=>o===c||list.includes(o)||o.track!==id||!(o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6)));
+ for(let i=idx-1;i>=0;i--){const t=S.tracks[i];if(t.k!==k||t.lock||t.hid)continue;if(fits(t.id)){list.forEach(c=>c.track=t.id);return{id:t.id,made:false}}}
+ const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};S.tracks.splice(Math.max(0,idx),0,tr);list.forEach(c=>c.track=tr.id);return{id:tr.id,made:true}}
 function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&&k!=="audio")return ts[0]||newTrack(k);
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
@@ -426,7 +431,7 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
-  if(moved&&!noOverlap(c.track,c)){const r=placeFree(c,c.track);c.track=r.id;toast(r.made?"المسار مشغول في الوقت ده — اتعمل مسار جديد":"المسار مشغول في الوقت ده — اتنقل لمسار فاضي")}
+  if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};

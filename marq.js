@@ -39,7 +39,10 @@
   const L=ids.map(i=>S.clips.find(c=>c.id===i)).filter(c=>c&&!(S.tracks.find(t=>t.id===c.track)||{}).lock);if(L.length<2)return;
   e.stopImmediatePropagation();snap();const x0=e.clientX,s0=L.map(c=>c.start);let moved=false;const mn=Math.min(...s0);
   const mv=ev=>{const dt=Math.max(-mn,(ev.clientX-x0)/S.zoom);if(Math.abs(ev.clientX-x0)>3)moved=true;L.forEach((c,i)=>{c.start=s0[i]+dt;const q=lanes.querySelector('.clip[data-id="'+c.id+'"]');if(q)q.style.left=c.start*S.zoom+"px"});req()};
-  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);if(moved){L.forEach(c=>{if(c.start+c.dur>S.dur-1)S.dur=Math.ceil(c.start+c.dur+1)});buildTL();insp();req();toast("اتحرك "+L.length+" عناصر مع بعض")}};
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);if(moved){L.forEach(c=>{if(c.start+c.dur>S.dur-1)S.dur=Math.ceil(c.start+c.dur+1)});
+   const gr={};L.forEach(c=>{(gr[c.track]=gr[c.track]||[]).push(c)});let up=0,mk=0;
+   Object.keys(gr).map(Number).sort((a,b)=>S.tracks.findIndex(t=>t.id===a)-S.tracks.findIndex(t=>t.id===b)).forEach(id=>{const g=gr[id];if(g.some(c=>!noOverlap(id,c)&&S.clips.some(o=>!L.includes(o)&&o.track===id&&o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6))){const r=jumpUp(g,id);r.made?mk++:up++}});
+   buildTL();insp();req();toast("اتحرك "+L.length+" عناصر مع بعض"+(up||mk?" — "+(up?up+" مجموعة طلعت لمسار فاضي فوق":"")+(mk?" "+mk+" مسار جديد":""):""))}};
   addEventListener("pointermove",mv);addEventListener("pointerup",up)},true);
  const css=document.createElement("style");css.textContent=".clip.marqhit{outline:2px solid #6c8cff;filter:brightness(1.25)}";document.head.appendChild(css);
  window.MARQ={begin,move,end,hitClips};

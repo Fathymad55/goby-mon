@@ -6150,6 +6150,11 @@ function placeFree(c,prefId){const k=kindOfTrack(prefId)||kindOfTrack(c.track)||
  const cands=S.tracks.filter(t=>t.k===k).map(t=>t.id),order=[prefId,...cands.filter(id=>id!==prefId)].filter(id=>id!=null);
  for(const id of order)if(noOverlap(id,c))return{id,made:false};
  const tr=newTrack(k);return{id:tr.id,made:true}}
+/* قفز لأعلى: لو العناصر وقعت على مكان مشغول، تروح لأقرب مسار من نفس النوع فوق فيه مكان فاضي، وإلا يتعمل مسار جديد فوق المسار الأصلي (الكل مع بعض) */
+function jumpUp(list,fromId){const k=kindOfTrack(fromId)||kindOfTrack(list[0].track)||"media";const idx=S.tracks.findIndex(t=>t.id===fromId);
+ const fits=id=>list.every(c=>S.clips.every(o=>o===c||list.includes(o)||o.track!==id||!(o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6)));
+ for(let i=idx-1;i>=0;i--){const t=S.tracks[i];if(t.k!==k||t.lock||t.hid)continue;if(fits(t.id)){list.forEach(c=>c.track=t.id);return{id:t.id,made:false}}}
+ const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};S.tracks.splice(Math.max(0,idx),0,tr);list.forEach(c=>c.track=tr.id);return{id:tr.id,made:true}}
 function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&&k!=="audio")return ts[0]||newTrack(k);
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
@@ -6534,7 +6539,7 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
-  if(moved&&!noOverlap(c.track,c)){const r=placeFree(c,c.track);c.track=r.id;toast(r.made?"المسار مشغول في الوقت ده — اتعمل مسار جديد":"المسار مشغول في الوقت ده — اتنقل لمسار فاضي")}
+  if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
@@ -12736,10 +12741,126 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   const L=ids.map(i=>S.clips.find(c=>c.id===i)).filter(c=>c&&!(S.tracks.find(t=>t.id===c.track)||{}).lock);if(L.length<2)return;
   e.stopImmediatePropagation();snap();const x0=e.clientX,s0=L.map(c=>c.start);let moved=false;const mn=Math.min(...s0);
   const mv=ev=>{const dt=Math.max(-mn,(ev.clientX-x0)/S.zoom);if(Math.abs(ev.clientX-x0)>3)moved=true;L.forEach((c,i)=>{c.start=s0[i]+dt;const q=lanes.querySelector('.clip[data-id="'+c.id+'"]');if(q)q.style.left=c.start*S.zoom+"px"});req()};
-  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);if(moved){L.forEach(c=>{if(c.start+c.dur>S.dur-1)S.dur=Math.ceil(c.start+c.dur+1)});buildTL();insp();req();toast("اتحرك "+L.length+" عناصر مع بعض")}};
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);if(moved){L.forEach(c=>{if(c.start+c.dur>S.dur-1)S.dur=Math.ceil(c.start+c.dur+1)});
+   const gr={};L.forEach(c=>{(gr[c.track]=gr[c.track]||[]).push(c)});let up=0,mk=0;
+   Object.keys(gr).map(Number).sort((a,b)=>S.tracks.findIndex(t=>t.id===a)-S.tracks.findIndex(t=>t.id===b)).forEach(id=>{const g=gr[id];if(g.some(c=>!noOverlap(id,c)&&S.clips.some(o=>!L.includes(o)&&o.track===id&&o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6))){const r=jumpUp(g,id);r.made?mk++:up++}});
+   buildTL();insp();req();toast("اتحرك "+L.length+" عناصر مع بعض"+(up||mk?" — "+(up?up+" مجموعة طلعت لمسار فاضي فوق":"")+(mk?" "+mk+" مسار جديد":""):""))}};
   addEventListener("pointermove",mv);addEventListener("pointerup",up)},true);
  const css=document.createElement("style");css.textContent=".clip.marqhit{outline:2px solid #6c8cff;filter:brightness(1.25)}";document.head.appendChild(css);
  window.MARQ={begin,move,end,hitClips};
+})();
+
+</script>
+<script>
+/* هيدر المسارات المضغوط: قفل + إخفاء/إظهار + تأثير للطبقة بس، عشان التايم لاين ياخد عرض أكبر على الموبايل. زر تبديل بين الكامل والمضغوط. كود أصلي بتاعنا. */
+(function(){
+ if(window.HDRC||typeof buildTL!=="function")return;
+ const KEY="goby_hdr_compact";let on=false;try{on=localStorage.getItem(KEY)==="1"}catch(_){}
+ const css=document.createElement("style");css.textContent=`
+ #names .lrow .lfx{display:none}
+ body.hdrc #names{width:78px!important}
+ body.hdrc #names .lrow{flex-direction:row!important;gap:1px;padding:0 1px;justify-content:center}
+ body.hdrc #names .lrow .lth,body.hdrc #names .lrow .lnm,body.hdrc #names .lrow .lcnt,body.hdrc #names .lrow .lmore{display:none!important}
+ body.hdrc #names .lrow .lfx{display:grid}
+ #hdrcBtn{position:absolute;left:2px;top:1px;z-index:8;width:30px;height:23px;padding:0;display:grid;place-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:6px;color:var(--tx);cursor:pointer;font-size:13px;line-height:1}
+ #hdrcBtn:hover{background:var(--p3,#2a2e44)}`;
+ document.head.appendChild(css);
+ const wrap=document.getElementById("tlwrap");if(!wrap)return;wrap.style.position="relative";
+ const btn=document.createElement("button");btn.id="hdrcBtn";wrap.appendChild(btn);
+ const paint=()=>{document.body.classList.toggle("hdrc",on);btn.textContent=on?"⇥":"⇤";btn.title=on?"رجّع هيدر المسارات الكامل":"صغّر هيدر المسارات (قفل / إخفاء / تأثير بس)";try{localStorage.setItem(KEY,on?"1":"0")}catch(_){}};
+ const FX='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+ const orig=buildTL;
+ function wrapped(){const r=orig.apply(this,arguments);
+  document.querySelectorAll("#names .lrow").forEach(row=>{if(row.querySelector(".lfx"))return;const id=+row.dataset.id;const b=document.createElement("button");b.className="lb lfx";b.dataset.id=id;b.title="تأثير على الطبقة (بيحدد عناصرها ويفتح التأثيرات)";b.innerHTML=FX;
+   b.onclick=e=>{e.stopPropagation();fxLayer(id)};const lk=row.querySelector(".llk");if(lk&&lk.nextSibling)row.insertBefore(b,lk.nextSibling);else row.appendChild(b)});
+  return r}
+ function fxLayer(id){const ids=S.clips.filter(c=>c.track===id).map(c=>c.id);const tr=S.tracks.find(t=>t.id===id);
+  if(!ids.length){toast("الطبقة فاضية، مفيش عناصر نطبّق عليها تأثير");return}
+  setSel(ids,ids[ids.length-1]);try{tab="fx";buildTabs();buildGrid()}catch(_){}
+  toast("اتحددت "+ids.length+" عنصر من «"+(tr?tr.n:"")+"»، اختار التأثير من التبويب")}
+ buildTL=wrapped;window.buildTL=wrapped;
+ btn.onclick=()=>{on=!on;paint()};
+ paint();wrapped();
+ window.HDRC={toggle:()=>{on=!on;paint()},fxLayer,get on(){return on}};
+})();
+
+</script>
+<script>
+/* فاصل قابل للسحب بين المعاينة والتايم لاين: لمس أو ماوس، بيتحفظ، ضغطتين = رجوع للافتراضي. كود أصلي بتاعنا. */
+(function(){
+ if(window.SPLIT)return;const app=document.getElementById("app"),top=document.getElementById("top"),tl=document.getElementById("tl");if(!app||!top||!tl)return;
+ const KEY="goby_split_frac";let frac=null;try{const v=parseFloat(localStorage.getItem(KEY));if(v>0&&v<1)frac=v}catch(_){}
+ const st=document.createElement("style");document.head.appendChild(st);
+ const bar=document.createElement("div");bar.id="splitBar";bar.title="اسحب لتكبير/تصغير المعاينة والتايم لاين. ضغطتين: رجوع للافتراضي";
+ bar.innerHTML='<i></i>';document.body.appendChild(bar);
+ const css=document.createElement("style");css.textContent="#splitBar{position:fixed;left:0;right:0;height:22px;z-index:14;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:row-resize;margin-top:-11px}#splitBar i{width:54px;height:5px;border-radius:3px;background:#8a93c9aa;box-shadow:0 0 0 1px #0008;transition:background .15s}#splitBar:hover i,#splitBar.on i{background:#6c8cff}";document.head.appendChild(css);
+ const total=()=>app.getBoundingClientRect().height,topH=()=>top.getBoundingClientRect().height;
+ const lim=p=>{const T=total(),t=topH();return Math.max(90,Math.min(T-t-130,p))};
+ function place(){const r=document.getElementById("prev");const t=topH();let y;
+  if(frac==null){const p=document.getElementById("prev");y=p?p.getBoundingClientRect().bottom:t+200}else y=t+lim(frac*(total()-t));
+  bar.style.top=y+"px"}
+ function apply(){if(frac==null){st.textContent="";place();return}const t=topH(),P=lim(frac*(total()-t));
+  st.textContent="#app{grid-template-rows:"+t+"px "+P+"px minmax(0,1fr)!important}";place()}
+ let rz=0;const poke=()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{dispatchEvent(new Event("resize"))})};
+ let dragging=false;
+ bar.addEventListener("pointerdown",e=>{e.preventDefault();dragging=true;bar.classList.add("on");try{bar.setPointerCapture(e.pointerId)}catch(_){};});
+ bar.addEventListener("pointermove",e=>{if(!dragging)return;const t=topH();frac=lim(e.clientY-t)/(total()-t);apply();poke()});
+ const end=()=>{if(!dragging)return;dragging=false;bar.classList.remove("on");try{localStorage.setItem(KEY,String(frac))}catch(_){}poke()};
+ bar.addEventListener("pointerup",end);bar.addEventListener("pointercancel",end);
+ function reset(){frac=null;try{localStorage.removeItem(KEY)}catch(_){}apply();poke();try{toast("رجّعت حجم المعاينة والتايم لاين للافتراضي")}catch(_){}}
+ bar.addEventListener("dblclick",reset);
+ let lt=0,lx=0,ly=0;bar.addEventListener("pointerup",e=>{if(e.pointerType==="mouse")return;const n=Date.now();if(n-lt<350&&Math.hypot(e.clientX-lx,e.clientY-ly)<20){lt=0;reset()}else{lt=n;lx=e.clientX;ly=e.clientY}});
+ addEventListener("resize",()=>{apply()});addEventListener("orientationchange",()=>setTimeout(apply,200));
+ setTimeout(apply,300);setTimeout(apply,1500);
+ window.SPLIT={set:f=>{frac=f;apply();poke()},reset,get frac(){return frac}};
+})();
+
+</script>
+<script>
+/* شريطين تمرير ظاهرين للتايم لاين: أفقي (الوقت) ورأسي (المسارات)، بيتسحبوا بلمس وماوس، متزامنين مع التمرير والزوم. وبيزامن عمود أسماء المسارات مع التمرير الرأسي. كود أصلي بتاعنا. */
+(function(){
+ if(window.TLBARS)return;const sc=document.getElementById("scroll"),wrap=document.getElementById("tlwrap"),names=document.getElementById("names"),inner=document.getElementById("inner");
+ if(!sc||!wrap||!names||!inner)return;wrap.style.position="relative";
+ const css=document.createElement("style");css.textContent=`
+ #scroll{scrollbar-width:none!important}#scroll::-webkit-scrollbar{display:none!important}
+ #inner{margin-bottom:16px}
+ #names{overflow:hidden;clip-path:inset(26px 0 0 0)}
+ #names .lrow:first-child{margin-top:calc(0px - var(--sy,0px))}
+ .tlbar{position:absolute;z-index:9;background:#ffffff0d;border-radius:7px;touch-action:none;user-select:none}
+ .tlbar i{position:absolute;display:block;background:#8a93c9b8;border-radius:7px;box-shadow:0 0 0 1px #0007;touch-action:none;cursor:grab}
+ .tlbar i:hover,.tlbar.on i{background:#6c8cff}
+ .tlbar.off i{opacity:.35}
+ #tlbH{height:12px}#tlbH i{top:1px;height:10px}
+ #tlbV{width:12px}#tlbV i{left:1px;width:10px}`;
+ document.head.appendChild(css);
+ const H=document.createElement("div"),V=document.createElement("div");H.id="tlbH";V.id="tlbV";H.className=V.className="tlbar";
+ const hi=document.createElement("i"),vi=document.createElement("i");H.appendChild(hi);V.appendChild(vi);wrap.appendChild(H);wrap.appendChild(V);
+ const RULER=26;
+ function layout(){const wr=wrap.getBoundingClientRect(),s=sc.getBoundingClientRect();
+  H.style.left=(s.left-wr.left+2)+"px";H.style.width=(s.width-18)+"px";H.style.top=(s.bottom-wr.top-13)+"px";
+  V.style.left=(s.right-wr.left-13)+"px";V.style.top=(s.top-wr.top+RULER+2)+"px";V.style.height=(s.height-RULER-18)+"px"}
+ function upd(){layout();
+  names.style.setProperty("--sy",sc.scrollTop+"px");
+  const cw=sc.clientWidth,sw=sc.scrollWidth,tw=H.clientWidth;const tw_=Math.max(36,tw*cw/sw);const maxL=sw-cw;
+  H.classList.toggle("off",maxL<=1);hi.style.width=Math.min(tw,tw_)+"px";hi.style.left=(maxL>1?sc.scrollLeft/maxL*(tw-tw_):0)+"px";
+  const ch=sc.clientHeight-RULER,sh=sc.scrollHeight-RULER,th=V.clientHeight;const th_=Math.max(36,th*ch/Math.max(sh,1));const maxT=sh-ch;
+  V.classList.toggle("off",maxT<=1);vi.style.height=Math.min(th,th_)+"px";vi.style.top=(maxT>1?sc.scrollTop/maxT*(th-th_):0)+"px"}
+ sc.addEventListener("scroll",upd,{passive:true});addEventListener("resize",()=>setTimeout(upd,50));
+ try{new ResizeObserver(upd).observe(inner);new ResizeObserver(upd).observe(sc)}catch(_){}
+ setInterval(upd,700);
+ function drag(el,thumb,axis){
+  thumb.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();el.classList.add("on");try{thumb.setPointerCapture(e.pointerId)}catch(_){}
+   const p0=axis==="x"?e.clientX:e.clientY,s0=axis==="x"?sc.scrollLeft:sc.scrollTop;
+   const mv=ev=>{const p=axis==="x"?ev.clientX:ev.clientY;
+    if(axis==="x"){const tw=el.clientWidth-thumb.offsetWidth,maxL=sc.scrollWidth-sc.clientWidth;sc.scrollLeft=s0+(p-p0)*(tw>0?maxL/tw:0)}
+    else{const th=el.clientHeight-thumb.offsetHeight,maxT=sc.scrollHeight-sc.clientHeight;sc.scrollTop=s0+(p-p0)*(th>0?maxT/th:0)}};
+   const up=()=>{el.classList.remove("on");thumb.removeEventListener("pointermove",mv);thumb.removeEventListener("pointerup",up);thumb.removeEventListener("pointercancel",up)};
+   thumb.addEventListener("pointermove",mv);thumb.addEventListener("pointerup",up);thumb.addEventListener("pointercancel",up)});
+  el.addEventListener("pointerdown",e=>{if(e.target!==el)return;e.preventDefault();const r=thumb.getBoundingClientRect();
+   if(axis==="x")sc.scrollLeft+=(e.clientX<r.left?-1:1)*sc.clientWidth*.85;else sc.scrollTop+=(e.clientY<r.top?-1:1)*sc.clientHeight*.85})}
+ drag(H,hi,"x");drag(V,vi,"y");
+ setTimeout(upd,200);upd();
+ window.TLBARS={upd};
 })();
 
 </script>
