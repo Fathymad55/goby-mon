@@ -318,6 +318,7 @@
   back:u=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(u-1,3)+c1*Math.pow(u-1,2)},
   bounce:u=>{const n=7.5625,d=2.75;if(u<1/d)return n*u*u;if(u<2/d)return n*(u-=1.5/d)*u+.75;if(u<2.5/d)return n*(u-=2.25/d)*u+.9375;return n*(u-=2.625/d)*u+.984375},
   elastic:u=>u===0||u===1?u:Math.pow(2,-10*u)*Math.sin((u*10-.75)*(TAU/3))+1,hold:u=>u<1?0:1};
+ if(window.A12)for(const n in A12.EASE)if(!EASE[n])EASE[n]=A12.EASE[n];
  const bzc={};
  function easeFn(e){
   if(!e)return EASE.smooth;if(EASE[e])return EASE[e];
@@ -345,6 +346,8 @@
   pan_lr:{n:"بان شمال ليمين",k:d=>[{t:0,x:-.12,e:"smooth"},{t:d,x:.12}]},
   pan_rl:{n:"بان يمين لشمال",k:d=>[{t:0,x:.12,e:"smooth"},{t:d,x:-.12}]},
   crane_up:{n:"كرين لفوق",k:d=>[{t:0,y:-.1,z:1.1,e:"inout"},{t:d,y:.12,z:1}]},
+  push_over:{n:"تقريب بتجاوز (follow-through)",k:d=>[{t:0,z:1,e:"overshoot"},{t:d,z:1.35}]},
+  whip_ant:{n:"بان بتوقّع (anticipation)",k:d=>[{t:0,x:0,e:"anticip"},{t:d,x:.5}]},
   whip:{n:"ويب بان سريع",k:d=>[{t:0,x:-.4,e:"out"},{t:Math.min(.35,d/3),x:0},{t:d,x:0}]},
   zoom_snap:{n:"زووم سريع + اهتزاز",k:d=>[{t:0,z:1,sh:0,e:"out"},{t:.15,z:1.6,sh:.8,e:"out"},{t:Math.min(d,.8),z:1.5,sh:0},{t:d,z:1.5}]},
   roll:{n:"ميلان كاميرا (دوتش)",k:d=>[{t:0,r:0,e:"inout"},{t:d,r:8}]},
@@ -430,7 +433,9 @@
     const gyy=GY-fk.y*H;
     if(b===0)drawShadow(x,cx,GY,s,TD,p,P);
     let col=col0||f.color||"#222";if(!col0&&p.style==="neon")col=["#39f5ff","#ff4fd8","#b6ff3c","#ffd23c"][i%4];if(!col0&&TD.dark>0){const c3=hex(col),k=Math.min(1,TD.dark*1.5);col=rgb(c3.map(v=>mix(v,235,k)))}
-    drawFig(x,fq,P,cx,gyy,s,col,p,tb,i);
+    const a12=f.a12k&&window.A12?A12.eval({k:f.a12k,ex:f.a12ex,sq:f.a12sq,an:f.a12an,ft:f.a12ft,sp:f.a12sp,amp:f.a12amp,ar:f.a12ar,sec:f.a12sec,d0:f.a12d0,half:0},tb):null;
+    if(a12){x.save();const fx=cx+a12.tx*W,fy=gyy+a12.ty*H;x.globalAlpha*=a12.a;x.translate(fx,fy);x.rotate(a12.rot);x.scale(a12.sx*a12.s,a12.sy*a12.s);x.translate(-cx,-gyy);drawFig(x,fq,P,cx,gyy,s,col,p,tb,i);x.restore()}
+    else drawFig(x,fq,P,cx,gyy,s,col,p,tb,i);
    }
   }
   x.globalAlpha=1;
@@ -612,6 +617,7 @@
   const clone=o=>JSON.parse(JSON.stringify(o));
   const p0=P();if(!p0.figs||!p0.figs.length)p0.figs=clone(DEF.figs);
   const EASES={smooth:"ناعم",linear:"خطي",in:"بطيء ثم سريع",out:"سريع ثم بطيء",inout:"ناعم الطرفين",back:"ارتداد",bounce:"نطّ",elastic:"مطاطي",hold:"ثبات (قفزة)"};
+  if(window.A12)Object.assign(EASES,A12.EASE_NAMES);
   const CAMP={};Object.keys(CAMPRE).forEach(k=>CAMP[k]=CAMPRE[k].n);
   const FIGP={};Object.keys(FIGPRE).forEach(k=>FIGP[k]=FIGPRE[k].n);
   const num=(attr,v,st,w)=>`<input type="number" class="ds-in" style="width:${w||58}px" step="${st||.05}" value="${v==null?"":v}" ${attr}>`;
@@ -630,6 +636,10 @@
     <label class="ds-lab">اتجاه الجسم 360° <span class="ds-slv">${Math.round(f.yaw||0)}°</span> <small>(0 = بيبص يمين، 90 = للكاميرا، 180 = شمال، 270 = ضهره)</small></label>
     <input type="range" data-f="yaw" ${sc} min="0" max="359" step="1" value="${f.yaw||0}">
     <label class="ds-lab">لفّة مستمرة (درجة/ثانية) <span class="ds-slv">${f.spin||0}</span></label><input type="range" data-f="spin" ${sc} min="-360" max="360" step="10" value="${f.spin||0}">
+    <details><summary>مبادئ الأنيمشن للشخصية</summary>
+     <div class="ds-row"><select class="ds-in" data-f="a12k" ${sc}>${opts(Object.assign({"":"— من غير —"},window.A12?Object.fromEntries(A12.names()):{}),f.a12k||"")}</select></div>
+     ${[["a12ex","مبالغة",.3,2,.05,1],["a12sq","ضغط وتمدد",0,1.5,.05,.7],["a12an","توقّع",0,1,.05,.6],["a12ft","متابعة وتجاوز",0,1,.05,.5],["a12ar","قوس",0,1,.05,.5],["a12sec","ثانوية",0,1,.05,.5],["a12sp","توقيت/سرعة",.3,3,.05,1],["a12amp","مسافة",.3,2,.05,1],["a12d0","تأخير (ث)",0,5,.1,0]].map(r=>`<label class="ds-lab">${r[1]}</label><input type="range" data-f="${r[0]}" ${sc} min="${r[2]}" max="${r[3]}" step="${r[4]}" value="${f[r[0]]??r[5]}">`).join("")}
+    </details>
     <details><summary>حركة الشخصية (مسار/سرعة/تسهيل/دوران)</summary>
      <div class="ds-row">${sel(`data-fpre="${i}" ${sc}`,"بريست جاهز",Object.assign({"":"— اختار —"},FIGP),"")}</div>
      ${keyRows(f.keys,"fk"+i,[["x","x"],["y","y"],["s","حجم"],["yaw","اتجاه°",1]],sc)}
