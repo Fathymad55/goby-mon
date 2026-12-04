@@ -111,11 +111,10 @@ STU.paintGrid=function(){
  const cats=["all"].concat([...new Set(STC.list().map(t=>t.cat))]);
  el.querySelector("#stCat").innerHTML=cats.map(c=>`<button data-c="${c}" class="${c===cat?"on":""}">${c==="all"?"كل الأدوات":stEsc(c)}</button>`).join("");
  let list=STC.list().filter(t=>(cat==="all"||t.cat===cat)&&(!q||(t.name+" "+t.desc+" "+t.id).toLowerCase().includes(q)));
- const favs=new Set(STC.favs());
- list=list.sort((a,b)=>(favs.has(b.id)?1:0)-(favs.has(a.id)?1:0));
- const recent=STC.recent().map(id=>STC.get(id)).filter(Boolean).slice(0,4);
+ const favs=new Set(STC.favs()),rec=STC.recent();
+ const rk=id=>{const i=rec.indexOf(id);return i<0?99:i};
+ list=list.map((t,i)=>({t,i})).sort((a,b)=>((favs.has(b.t.id)?1:0)-(favs.has(a.t.id)?1:0))||(rk(a.t.id)-rk(b.t.id))||(a.i-b.i)).map(o=>o.t);
  el.querySelector("#stGrid").innerHTML=
-  (recent.length&&cat==="all"&&!q?`<div class="ds-sect" style="grid-column:1/-1">آخر ما فتحته</div>`+recent.map(t=>stCard(t)).join(""):"")+
   (list.length?list.map(t=>stCard(t)).join(""):`<p class="ds-note" style="grid-column:1/-1">مفيش أداة بالاسم ده.</p>`);
 };
 
@@ -136,6 +135,9 @@ STU.openTool=function(id){
  this.tool=t;STC.pushRecent(id);
  const d=this.draft(id)||{};
  this.params=JSON.parse(JSON.stringify(d.params||(t.defaults?t.defaults():{})));
+ if(!d.params){try{const pw=typeof S!=="undefined"&&S.w,ph=typeof S!=="undefined"&&S.h;if(pw&&ph){const P=this.params;
+   if("w" in P&&"h" in P){const k=Math.min(1,1920/Math.max(pw,ph));P.w=Math.round(pw*k/2)*2;P.h=Math.round(ph*k/2)*2}
+   if(P.fmt&&"fmt" in P){P.fmt=pw>ph*1.2?"cover":ph>pw*1.2?"story":"post"}}}catch(e){}}
  this.dur=d.dur||(this.params.dur||5);
  const el=this.el;
  el.querySelector("#stEd").classList.add("on");el.classList.add("hidedash");

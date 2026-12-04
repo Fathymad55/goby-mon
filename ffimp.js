@@ -20,7 +20,7 @@
   f.on("progress",prog);
   try{
    await f.writeFile(inn,new Uint8Array(await file.arrayBuffer()));
-   const vf="scale='min(1280,iw)':-2:flags=bicubic,format=yuv420p";
+   const mw=opt.maxW||1280,vf="scale='min("+mw+",iw)':-2:flags=bicubic,format=yuv420p";
    let rc=await f.exec(["-i",inn,"-vf",vf,"-c:v","libx264","-preset","ultrafast","-crf","23","-c:a","aac","-b:a","128k","-movflags","+faststart","-y",out]);
    if(rc!==0){await f.deleteFile(out).catch(()=>{});
     rc=await f.exec(["-i",inn,"-vf",vf,"-an","-c:v","libx264","-preset","ultrafast","-crf","23","-movflags","+faststart","-y",out])}
