@@ -12,7 +12,7 @@
  const P=document.createElement("div");P.id="fxPanel";document.body.appendChild(P);
  const close=()=>{P.style.display="none"};
  let snapped=0;
- function panel(title,rows,onRemove){snapped=0;P.innerHTML="";const h=document.createElement("h4");h.innerHTML="<span>"+title+"</span>";const x=document.createElement("button");x.textContent="✕";x.onclick=close;h.appendChild(x);P.appendChild(h);
+ function panel(title,rows,onRemove){snapped=0;P.innerHTML="";const h=document.createElement("h4");h.innerHTML="<span>"+title+"</span>";const x=document.createElement("button");x.textContent="×";x.onclick=close;h.appendChild(x);P.appendChild(h);
   rows.forEach(r=>{const l=document.createElement("label");l.textContent=r.l;P.appendChild(l);
    if(r.opts){const s=document.createElement("select");for(const k in r.opts){const o=document.createElement("option");o.value=k;o.textContent=r.opts[k];if(String(r.get())===k)o.selected=true;s.appendChild(o)}s.onchange=()=>{if(!snapped++)snap();r.set(s.value);req()};P.appendChild(s)}
    else{const i=document.createElement("input");i.type="range";i.min=r.min;i.max=r.max;i.step=r.step;i.value=r.get();const v=document.createElement("span");v.style.cssText="font-size:10px;color:var(--mu);margin-inline-start:6px";v.textContent=(+i.value).toFixed(2);l.appendChild(v);i.oninput=()=>{if(!snapped++)snap();r.set(+i.value);v.textContent=(+i.value).toFixed(2);req()};P.appendChild(i)}});
@@ -44,6 +44,9 @@
     if(c.type==="text"&&typeof TANIM==="object"){sec("أنيميشن النص (دخول)");for(const k in TANIM){if(k==="none")continue;add(nm(TANIM[k],k),()=>applyTA(c,"anim",k))}sec("أنيميشن النص (خروج)");for(const k in TANIM){if(k==="none")continue;add(nm(TANIM[k],k),()=>applyTA(c,"animOut",k))}}
     if(window.A12){sec("حركة بمبادئ الأنيمشن (فيزياء)");for(const k in A12.PRE)add(A12.PRE[k].n,()=>applyA12(c,k))}}}
   else{sec("مفيش تأثيرات مناسبة للنوع ده");}
+  // أقسام مطوية: دوس على العنوان يفتح/يقفل
+  const secs=[...g.querySelectorAll(".fxsec")];secs.forEach((d,i)=>{const kids=[];let n=d.nextElementSibling;while(n&&!n.classList.contains("fxsec")){kids.push(n);n=n.nextElementSibling}
+   const set=o=>{kids.forEach(k=>k.style.display=o?"":"none");d.textContent=(o?"▾ ":"▸ ")+d.dataset.t+" ("+kids.length+")"};d.dataset.t=d.textContent;d.style.cursor="pointer";d.style.fontWeight="800";d.style.color="var(--tx)";d.onclick=()=>set(kids[0]&&kids[0].style.display==="none");set(i===0)});
   cm.appendChild(g);cm.style.top=Math.min(y,innerHeight-cm.offsetHeight-8)+"px"}
  showCM=wrapped;window.showCM=wrapped;
  window.FXMENU={panel,applyEfx};
