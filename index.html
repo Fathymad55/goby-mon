@@ -7744,15 +7744,38 @@ function capAdd(lines,start,span){snap();const p=CAPP[capSel][1];
  buildTL();req();toast(n+" سطر ترجمة")}
 function capApply(){snap();capClips().forEach(c=>{const y=c.p.y;c.p={...CAPP[capSel][1],y,cm:capMode};if(!c.words||!c.words.length)c.words=capWords(c.text,c.dur)});req();insp();toast("اتطبق الستايل على "+capClips().length+" سطر")}
 const fmtT=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sc=Math.floor(s%60),ms=Math.round((s%1)*1000);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sc).padStart(2,"0")+","+String(ms).padStart(3,"0")};
-function capExport(){let cs=capClips();if(!cs.length)cs=S.clips.filter(c=>c.type==="text").sort((a,b)=>a.start-b.start);if(!cs.length)return toast("مفيش نصوص للتصدير");
- const srt=cs.map((c,i)=>`${i+1}\n${fmtT(c.start)} --> ${fmtT(c.start+c.dur)}\n${c.text}\n`).join("\n");const u=URL.createObjectURL(new Blob(["\ufeff"+srt],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="montage.srt";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);toast("اتصدر SRT: "+cs.length+" سطر")}
+function srtPrefs(){try{return JSON.parse(localStorage.getItem("goby.srt")||"{}")||{}}catch(e){return{}}}
+function srtSavePrefs(p){try{localStorage.setItem("goby.srt",JSON.stringify(p))}catch(e){}}
+function capBuildSRT(){
+ let cs=capClips(); if(!cs.length)cs=S.clips.filter(c=>c.type==="text");
+ const pr=srtPrefs(),wrap=Math.max(10,+pr.wrap||42),off=+pr.offset||0;
+ const clean=t=>String(t||"").replace(/<[^>]*>/g," ").replace(/[\u200b\u200e\u200f]/g,"").replace(/\s+/g," ").trim();
+ let rows=cs.map(c=>({s:Math.max(0,c.start+off),e:Math.max(0,c.start+c.dur+off),t:clean(c.text)})).filter(r=>r.t&&(r.e-r.s)>0.05).sort((a,b)=>a.s-b.s);
+ let fixed=0,dropped=cs.length-rows.length;
+ for(let i=0;i<rows.length-1;i++){if(rows[i].e>rows[i+1].s){rows[i].e=Math.max(rows[i].s+0.08,rows[i+1].s-0.01);fixed++}}
+ const wrapLine=(t,n)=>{const w=t.split(" ");if(t.length<=n||w.length<2)return t;let a="",b="";for(const x of w){if((a+" "+x).trim().length<=n)a=(a+" "+x).trim();else b=(b+" "+x).trim()}return b?a+"\n"+b:a};
+ const body=rows.map((r,i)=>`${i+1}\n${fmtT(r.s)} --> ${fmtT(r.e)}\n${wrapLine(r.t,wrap)}\n`).join("\n");
+ return {text:body,count:rows.length,fixed,dropped,wrap,offset:off};
+}
+function capExport(){
+ const r=capBuildSRT();
+ if(!r.count)return toast("مفيش نصوص للتصدير");
+ const nm=((typeof cur!=="undefined"&&cur&&cur.name)?cur.name:"montage").replace(/[\\/:*?"<>|]+/g,"-").slice(0,60)||"montage";
+ const u=URL.createObjectURL(new Blob(["\ufeff"+r.text],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=nm+".srt";a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);
+ toast("اتصدر SRT: "+r.count+" سطر"+(r.fixed?" · "+r.fixed+" تراكب اتصلح":"")+(r.dropped?" · "+r.dropped+" سطر فاضي اتشال":"")+" · "+r.wrap+" حرف/سطر");
+ return r;
+}
+window.SRTX={exportNow:capExport,build:capBuildSRT,prefs:srtPrefs,save:srtSavePrefs};
 {const _is=importSRT;importSRT=function(txt){const before=new Set(S.clips.map(c=>c.id));_is(txt);S.clips.forEach(c=>{if(!before.has(c.id)&&c.type==="text"){c.cap=true;c.words=capWords(c.text,c.dur);c.p={...CAPP[capSel][1],y:.8,cm:capMode}}});buildTL();req()}}
 {const _bg4=buildGrid;buildGrid=function(){_bg4();if(tab!=="cap")return;const g=$("#grid");g.innerHTML="";const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
  d.innerHTML=`<div style="padding:10px;font-size:12px;line-height:1.8"><b>1) ستايل الترجمة</b><select id="cpS" style="width:100%">${CAPP.map((x,i)=>`<option value="${i}"${i===capSel?" selected":""}>${x[0]}</option>`).join("")}</select><button id="cpA" style="width:100%">طبّق الستايل على كل الأسطر الحالية</button><label>طريقة العرض</label><select id="cpM" style="width:100%"><option value="line">سطر كامل، الكلمات بتظهر واحدة واحدة</option><option value="word">كلمة واحدة بس في الشاشة</option></select>
  <b>2) وزّع نص على التايم لاين</b><textarea id="cpT" rows="5" style="width:100%" placeholder="الصق النص هنا"></textarea><label>أقصى كلمات في السطر <b id="cpWv">6</b></label><input type="range" id="cpW" min="2" max="14" value="6"><div style="color:var(--mu);font-size:11px">لو اخترت مقطع صوت، النص بيتوزع على مدته. غير كده بيبدأ من المؤشر بسرعة قراءة تقريبية.</div><button id="cpG" style="width:100%">وزّع</button>
- <b>3) SRT</b><div class="row"><button id="cpI">استيراد SRT</button><button id="cpX">تصدير SRT</button></div><div style="color:var(--mu);font-size:11px;margin-top:6px">ترجمة تلقائية من الصوت (كلام لنص): لسه مش موجودة، محتاجة موديل تعرف كلام ثقيل على 4GB.</div></div>`;g.appendChild(d);
+ <b>3) SRT</b><div class="row"><button id="cpI">استيراد SRT</button><button id="cpX">تصدير SRT</button></div><div class="row"><label style="flex:1;font-size:11px">أقصى حروف في السطر <input id="cpWr" type="number" min="16" max="80" step="1" style="width:64px"></label><label style="flex:1;font-size:11px">إزاحة التوقيت (ث) <input id="cpOf" type="number" step="0.05" style="width:64px"></label></div><div style="color:var(--mu);font-size:11px;margin-top:6px">ترجمة تلقائية من الصوت (كلام لنص): لسه مش موجودة، محتاجة موديل تعرف كلام ثقيل على 4GB.</div></div>`;g.appendChild(d);
  $("#cpS").onchange=e=>{capSel=+e.target.value};$("#cpM").value=capMode;$("#cpM").onchange=e=>{capMode=e.target.value};$("#cpA").onclick=capApply;$("#cpW").oninput=e=>$("#cpWv").textContent=e.target.value;
  $("#cpG").onclick=()=>{const t=$("#cpT").value.trim();if(!t)return toast("اكتب النص");const c=sel(),span=c&&c.type==="audio"?c.dur:0,st=c&&c.type==="audio"?c.start:S.t;capAdd(capSplit(t,+$("#cpW").value),st,span)};
+ try{const _p=srtPrefs();$("#cpWr").value=_p.wrap||42;$("#cpOf").value=_p.offset||0;
+  $("#cpWr").onchange=e=>{const p=srtPrefs();p.wrap=Math.max(10,Math.min(80,+e.target.value||42));srtSavePrefs(p);toast("أقصى حروف في السطر: "+p.wrap)};
+  $("#cpOf").onchange=e=>{const p=srtPrefs();p.offset=+e.target.value||0;srtSavePrefs(p);toast("إزاحة التوقيت: "+p.offset+"ث")}}catch(e){}
  $("#cpX").onclick=capExport;$("#cpI").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".srt,text/plain";i.onchange=async()=>{if(i.files[0])importSRT(await i.files[0].text())};i.click()}}}
 
 // ================= BRAND / LOGO (in-house canvas, no libraries) =================
