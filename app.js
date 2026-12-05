@@ -143,6 +143,7 @@ function drawClip(ctx,c,t,w,h,dt){
  else if(c.type==="code"){try{if(window.DRAW)DRAW.render(ctx,c,lt,w,h,P)}catch(e){}}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
  else if(c.type==="studio"&&window.STCLIP)STCLIP.draw(ctx,c,t,w,h,px,py);
+ else if(c.type==="card"&&window.CARDS)CARDS.draw(ctx,c,t,w,h,px,py);
  else if(c.type==="wb")drawWB(ctx,c,lt,w,h,px,py,P);
  else if(c.type==="seq"&&window.NEST){NEST.paint(ctx,c,t,w,h,P,lt)}
  else if(c.type==="media"){const el=(window.PXY&&PXY.use(c))||c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
