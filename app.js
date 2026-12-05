@@ -767,6 +767,12 @@ function dropOverlay(on,label){
  DROPOV.style.display=on?"flex":"none";
 }
 function hasFiles(dt){if(!dt)return false;try{if(dt.types)for(const t of dt.types)if(t==="Files")return true}catch(e){}return !!(dt.files&&dt.files.length)}
+function dtFiles(dt){
+ const out=[];
+ try{if(dt.files)for(const f of dt.files)if(f)out.push(f)}catch(e){}
+ if(!out.length&&dt.items){try{for(const it of dt.items){if(it&&it.kind==="file"){const f=it.getAsFile();if(f)out.push(f)}}}catch(e){}}
+ return out;
+}
 function dragHasPayload(e){const dt=e.dataTransfer;if(!dt)return false;if(hasFiles(dt))return true;try{if(dt.types)for(const t of dt.types)if(t==="text/uri-list"||t==="text/html")return true}catch(_){}return false}
 async function fileFromDragUrl(dt){
  try{
@@ -781,7 +787,7 @@ async function fileFromDragUrl(dt){
   return new File([b],nm,{type:b.type||"application/octet-stream"});
  }catch(e){return null}
 }
-async function dropToTimeline(files,x,y){
+async function dropToTimeline(files,x,y,atTime){
  const list=Array.from(files||[]);
  if(!list.length)return;
  const before=S.media.length;
@@ -790,7 +796,7 @@ async function dropToTimeline(files,x,y){
  if(!added.length){toast("مفيش ملف اتضاف");return}
  let lane=null;try{const el=document.elementFromPoint(x,y);lane=el&&el.closest?el.closest(".lane"):null}catch(e){}
  const r=inner.getBoundingClientRect();
- const st0=Math.max(0,(x-r.left)/S.zoom);
+ const st0=(atTime!=null&&isFinite(atTime))?Math.max(0,+atTime):Math.max(0,(x-r.left)/S.zoom);
  let at=st0,n=0;
  for(const m of added){
   const isA=m.kind==="audio";
@@ -819,13 +825,13 @@ window.addEventListener("drop",async e=>{
  const dt=e.dataTransfer;if(!dragHasPayload(e)){dropOverlay(false);return}
  e.preventDefault();dropOverlay(false);
  if(e.target&&e.target.closest&&e.target.closest("#lanes,.lane,#tl,.lanes"))return; /* التايم لاين بيعالجها بنفسه */
- if(hasFiles(dt)){await dropToTimeline(dt.files,e.clientX,e.clientY);return}
+ if(hasFiles(dt)){await dropToTimeline(dtFiles(dt),e.clientX,e.clientY);return}
  const f=await fileFromDragUrl(dt);
  if(f)await dropToTimeline([f],e.clientX,e.clientY);
  else toast("الصورة دي مش مسموح تسحبها من الموقع — نزّلها على الجهاز واسحبها");
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
-lanes.addEventListener("drop",e=>{e.preventDefault();if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(e.dataTransfer.files,e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
+lanes.addEventListener("drop",e=>{e.preventDefault();if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const st=Math.max(0,(e.clientX-r.left)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
  const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
@@ -846,7 +852,29 @@ function useMedia(m){if(m.kind==="audio")addClip({type:"audio",track:"audio",buf
  else addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}})}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
-$("#file").onchange=e=>importFiles(e.target.files);$("#dir").onchange=e=>importFiles(e.target.files);
+$("#file").onchange=e=>{
+ const fs=Array.from(e.target.files||[]);const toTL=window.__importToTimeline;window.__importToTimeline=false;
+ if(!fs.length)return;
+ if(toTL){const ln=document.querySelector('#lanes .lane[data-k="media"]')||document.querySelector('#lanes .lane');
+  const r=ln?ln.getBoundingClientRect():{left:0,top:0,height:20};
+  dropToTimeline(fs,r.left+Math.max(0,S.t)*S.zoom,r.top+(r.height||20)/2,S.t);}
+ else importFiles(fs);
+};
+$("#dir").onchange=e=>importFiles(e.target.files);
+/* ===== قائمة سطح المكتب: استيراد / تصدير ===== */
+function openImportDialog(){const f=$("#file");if(f){window.__importToTimeline=true;f.value="";f.click();return true}toast("مفيش مدخل ملفات");return false}
+try{
+ if(window.montageNative&&typeof window.montageNative.onMenu==="function"){
+  window.montageNative.onMenu(what=>{
+   if(what==="import")openImportDialog();
+   else if(what==="export"){const b=$("#bExp");if(b)b.click()}
+  });
+ }
+}catch(e){}
+addEventListener("keydown",e=>{
+ if(/INPUT|SELECT|TEXTAREA/.test((e.target&&e.target.tagName)||""))return;
+ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&String(e.key||"").toLowerCase()==="o"){e.preventDefault();openImportDialog()}
+});
 // ================= EXPORT =================
 async function slowExport(){if(!window.MediaRecorder)return toast("المتصفح مش بيدعم التصدير");pause();const a=ac(),dest=a.createMediaStreamDestination();
  const ec=document.createElement("canvas");ec.width=S.w;ec.height=S.h;const ex=ec.getContext("2d");
