@@ -70,11 +70,15 @@
  const has=(s,...w)=>w.some(x=>s.includes(x));
 
  function gen(txt){
-  let s=toEn(String(txt||"")).replace(/[\u064B-\u0652\u0640]/g,"").replace(/\s+/g," ").trim();
+  let s=toEn(String(txt||"")).replace(/[\u064B-\u0652\u0640]/g,"")
+   .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+   .replace(/\s+/g," ").trim();
   if(!s)return {err:"اكتب أمر الأول، مثال: دخل من الشمال في ثانية"};
   let D=0.8;
   const dm=s.match(/([0-9]+(?:\.[0-9]+)?)\s*(ثانية|ثانيه|ثواني|ثوانى|ث)\b/);
   if(dm){const v=parseFloat(dm[1]);if(isFinite(v)&&v>0)D=Math.min(10,Math.max(.1,v))}
+  else if(/نص\s*(ثانية|ثانيه)/.test(s))D=0.5;
+  else if(/ربع\s*(ثانية|ثانيه)/.test(s))D=0.25;
   const names=[],vars=[],E={dx:"0",dy:"0",scale:"1",rot:"0",alpha:"1"};
   const needK=()=>{if(!vars.some(v=>v.includes("const k ="))){vars.push("const k = 1 - Math.pow(1 - Math.min(1, t / D), 3);   // منحنى حركة هادي (ease-out)")}};
   const needE=()=>{if(!vars.some(v=>v.includes("const e ="))){vars.push("const e = Math.min(1, Math.max(0, (dur - t) / D));   // نهاية الكليب")}};
@@ -83,10 +87,10 @@
   else if(moveVerb&&has(s,"تحت","أسفل","اسفل","لتحت")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dy="0.3 * kk";names.push("تحريك لتحت")}
   else if(moveVerb&&has(s,"شمال","يسار","لشمال","ليسار")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dx="-0.3 * kk";names.push("تحريك للشمال")}
   else if(moveVerb&&has(s,"يمين","يمنة","ليمين")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dx="0.3 * kk";names.push("تحريك لليمين")}
-  else if(has(s,"شمال","يسار","شمالك","يسرك")){needK();E.dx="-(1 - k)";names.push("دخل من الشمال")}
+  if(!moveVerb&&has(s,"شمال","يسار","شمالك","يسرك")){needK();E.dx="-(1 - k)";names.push("دخل من الشمال")}
   else if(has(s,"يمين","يمنة","يمينك")){needK();E.dx="(1 - k)";names.push("دخل من اليمين")}
   if(!moveVerb&&has(s,"فوق","أعلى","اعلى","الاعلى","الأعلى","فوقاني","لفوق")){needK();E.dy="-(1 - k)";names.push("نزل من فوق")}
-  else if(!moveVerb&&has(s,"تحت","أسفل","اسفل","الأسفل","تحتاني","لتحت")){needK();E.dy="(1 - k)";names.push("طلع من تحت")}
+  if(!moveVerb&&has(s,"تحت","أسفل","اسفل","الأسفل","تحتاني","لتحت")){needK();E.dy="(1 - k)";names.push("طلع من تحت")}
   if(has(s,"تكبير","زوم","كبر","قرب")){needK();E.scale="0.6 + 0.4 * k";names.push("تكبير")}
   else if(has(s,"تصغير","صغر","بعد")){needK();E.scale="1.4 - 0.4 * k";names.push("تصغير")}
   if(has(s,"نبض","نبضة","دقة")){E.scale="1 + 0.08 * Math.sin(t * 6.283)";names.push("نبض")}
@@ -104,6 +108,8 @@
    const kk="const kk = Math.min(1, t / D);";
    vars.push(kk);E.alpha="0.25 + 0.75 * kk";names.push("ضوء/وميض")
   }
+  if(has(s,"نطه","نطة","قفزه","يقفز","ينط")){E.dy="-(Math.abs(Math.sin(t * 6)) * 0.09)";names.push("نطة")}
+  if(has(s,"انجراف","يزحف","زحف")){E.dx="Math.min(1, t / D) * 0.25";names.push("انجراف")}
   if(has(s,"دوران مستمر","لف مستمر","بيلف","يدور")){E.rot="t * 1.5";names.push("دوران مستمر")}
   else if(has(s,"دوران","لفة","يلف","يدور","مائل","يتلفت")){needK();E.rot="(1 - k) * -0.6";names.push("دوران في البداية")}
   if(has(s,"اختفاء","اختفى","اختف","يختفي","خروج")){needE();E.alpha="e";names.push("اختفاء في النهاية")}
