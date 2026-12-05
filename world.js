@@ -27,7 +27,8 @@
   camX:0, camY:0, camZ:0, camYaw:0, camPitch:0, camFov:1,
   lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0,
   peds:1, pedsN:10, pedsDensity:1, pedsDir:0, pedCross:.35,
-  bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1
+  bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1,
+  scene:"road"
  };
  function Q(q){
   if(q==="high")return {drops:340,puffs:11,smokePerCar:18,stars:130,far:230,blades:520,pedMax:26,pedSimpleQ:.16};

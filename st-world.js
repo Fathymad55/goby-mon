@@ -5,6 +5,14 @@
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const ASPECTS=[["9:16","طولي 9:16"],["16:9","عريض 16:9"],["1:1","مربع 1:1"]];
  const QUALS=[["light","خفيف"],["balanced","متوازن"],["high","عالي"]];
+ /* أماكن جاهزة: كل مكان بيظبط الأرض والهضاب والشجر والأنوار والعربيات والساعة والكاميرا */
+ const SCENES=[
+  ["road","طريق زراعي",{ground:"grass",hillsType:"rock",hillsN:3,haze:.50,hour:17.4,trees:1,treesN:14,lamps:1,lampsN:7,cars:6,peds:1,pedsN:10,bikes:1,bikesN:4,curve:.06,sunSize:1,camY:0,camOrbit:18,rain:0}],
+  ["desert","طريق صحراوي",{ground:"sand",hillsType:"sand",hillsN:4,haze:.78,hour:16.3,trees:0,treesN:0,lamps:0,lampsN:0,cars:3,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.14,sunSize:1.30,camY:.6,camOrbit:22}],
+  ["city","مدينة وميدان",{ground:"dirt",hillsType:"rock",hillsN:1,haze:.55,hour:19.4,trees:1,treesN:8,lamps:1,lampsN:16,cars:10,peds:1,pedsN:18,bikes:1,bikesN:6,curve:0,sunSize:1,camY:.4,camOrbit:16,rain:0}],
+  ["mountain","طريق جبلي",{ground:"dirt",hillsType:"rock",hillsN:5,haze:.80,hour:17.2,trees:0,treesN:0,lamps:0,lampsN:0,cars:2,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.34,sunSize:1.10,camY:1.2,camOrbit:24}],
+  ["show","مشهد عرض",{ground:"grass",hillsType:"rock",hillsN:4,haze:.45,hour:18.2,trees:1,treesN:26,lamps:1,lampsN:10,cars:4,peds:1,pedsN:8,bikes:1,bikesN:3,curve:.12,sunSize:1.35,camY:1.4,camOrbit:26,quality:"high",rain:0}]
+ ];
 
  const TOOL={
   id:"world",name:"المشهد",cat:"مشاهد",icon:"◭",
@@ -27,7 +35,10 @@
   ui(host,ctx){
    const p=ctx.get();
    host.innerHTML=`
-    <label class="ds-lab">الشكل</label>
+    <label class="ds-lab">المكان</label>
+    <div class="ds-seg" id="wdScene">${SCENES.map(([v,n])=>`<button type="button" data-v="${v}" class="${(p.scene||"road")===v?"on":""}">${n}</button>`).join("")}</div>
+    <p class="ds-note" style="margin:2px 0 0">كل مكان بيغيّر الأرض والهضاب والشجر والأنوار والعربيات وساعة اليوم ووضع الكاميرا مع بعض.</p>
+    <label class="ds-lab" style="margin-top:8px">الشكل</label>
     <div class="ds-seg" id="wdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"9:16")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">الجودة (بتحكم عدد الجزيئات بس)</label>
     <div class="ds-seg" id="wdQ">${QUALS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.quality||"light")===v?"on":""}">${l}</button>`).join("")}</div>
@@ -152,6 +163,11 @@
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
    seg("#wdAsp","aspect");seg("#wdQ","quality");seg("#wdGnd","ground");seg("#wdHillsT","hillsType");
+   const sceneEl=host.querySelector("#wdScene");
+   if(sceneEl)sceneEl.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    const sc=SCENES.find(x=>x[0]===b.dataset.v);if(!sc)return;
+    ctx.set(Object.assign({},sc[2],{scene:b.dataset.v}),true);
+    try{TOOL.ui(host,ctx)}catch(err){}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
