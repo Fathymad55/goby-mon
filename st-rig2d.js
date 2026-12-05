@@ -191,8 +191,9 @@ const EXPRS={
  surprise:{eye:1.25,brow:.8,mouthCurve:.05,tilt:.15,wide:.9,open:.32},
  think:{eye:.76,brow:.42,mouthCurve:.05,tilt:.3,wide:.95},
  cry:{eye:.7,brow:-.75,mouthCurve:-.55,tilt:-.5,cheek:-.25,wide:.88,squint:.32,tears:1,blush:.2},
+ hurt:{eye:.45,brow:-.9,mouthCurve:-.5,tilt:.5,cheek:-.4,wide:.86,squint:.55,open:.3},
  shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65,squint:.3,cheek:.4}};
-const ACTS={idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين"};
+const ACTS={idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
 function resolveSeq(p,t){
  const seq=(p.seq&&p.seq.length)?p.seq:[{t:0,dur:999,act:"idle"}];
  let x=0,z=0,yaw=0,cur=seq[0];
@@ -237,7 +238,7 @@ function buildPose(p,t){
  if(act==="walk"||act==="run"){
   const run=act==="run";
   const v=Math.max(28,S.v*(run?1.9:1));
-  const stride=clamp(v*(run?.62:.5),.55*legA,1.1*legA);
+  const stride=clamp(v*(run?.78:.8),.75*legA,1.25*legA);
   const Tc=stride/Math.max(20,v);
   const phi=(ph/Math.max(.08,Tc))%1;
   const gL=gaitFoot(phi,stride,(run?.2:.13)*legA);
@@ -316,8 +317,20 @@ function buildPose(p,t){
   hL={x:8,y:hipH*.9+air*10,z:-M.shoulder*h*.9}; hR={x:8,y:hipH*.9+air*10,z:M.shoulder*h*.9};
   lean=-.06*air;
  }
+ if(act==="hit"){
+  lean=-.16; bob=-3*h; chestYaw=-10*RAD; headNod=8*RAD;
+  hL={x:6,y:shY-6*h,z:-M.shoulder*h*.9*bd}; hR={x:2,y:shY-10*h,z:M.shoulder*h*.9*bd};
+ }
+ if(act==="drink"){
+  hR={x:14,y:shY+5,z:M.shoulder*h*.30}; hL={x:5,y:hipH*.8,z:-M.shoulder*h*.8*bd};
+  headNod=-6*RAD;
+ }
+ if(act==="puff"){
+  hR={x:12,y:shY+1,z:M.shoulder*h*.40}; hL={x:5,y:hipH*.8,z:-M.shoulder*h*.8*bd};
+  headNod=-3*RAD;
+ }
  if(act==="sit"){
-  bob=-hipH*.42; lean=-.05;
+  bob=(p.char&&p.char.seatY!=null?p.char.seatY-hipH:-hipH*.42); lean=-.05;
   fL={x:34*h,y:M.ankle*h,z:-M.hipHalf*h}; fR={x:34*h,y:M.ankle*h,z:M.hipHalf*h};
   hL={x:20,y:hipH*.62,z:-M.shoulder*h*.7}; hR={x:20,y:hipH*.62,z:M.shoulder*h*.7};
  }
@@ -648,16 +661,51 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const a=cam.proj(P.neck),b=cam.proj(vadd(P.neck,vmul(P.headUp,P.headR*.5)));
   if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.shoulder*h*.27*bd*a.s),Math.max(1,M.shoulder*h*.25*bd*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
  });
- function arm(sh,el,ha){
+ function drawHold(tip,dir,type){
+  if(!type||type==="none")return;
+  const up=V(0,1,0), fw=P.headF;
+  const at=(k,u,f)=>vadd(tip,vadd(vmul(up,u),vmul(fw,f||0)));
+  const col=type==="glass"?"#dceaf3":type==="cigarette"?"#f3f1ec":type==="vape"?"#333a48":type==="phone"?"#1b2230":type==="shisha"?"#8a5a2b":type==="food"?"#d9a86a":"#cfd8e2";
+  if(type==="glass"){
+   g.save();g.globalAlpha=.9;
+   limbSil(g,cam,[at(0,1),at(0,14)],[4.6,5.2],col,L,alpha(line,.35),1);
+   g.globalAlpha=1;
+   limbSil(g,cam,[at(0,1.6),at(0,9.5)],[4.0,4.6],"#7fc3e8",null,null,0);
+   const rim=cam.proj(at(0,14));
+   if(rim.vis){g.beginPath();g.ellipse(rim.x,rim.y,5.2*rim.s,1.9*rim.s,0,0,TAU);g.fillStyle="rgba(255,255,255,.75)";g.fill();}
+   g.restore();
+  } else if(type==="cigarette"){
+   limbSil(g,cam,[at(0,.5),at(0,8)],[1.2,1.1],col,L,alpha(line,.3),1);
+   const em=cam.proj(at(0,8.6));
+   if(em.vis){g.beginPath();g.arc(em.x,em.y,1.5*em.s,0,TAU);g.fillStyle="#e2603a";g.fill();}
+  } else if(type==="vape"){
+   limbSil(g,cam,[at(0,1),at(0,9)],[2.4,2.2],col,L,alpha(line,.4),1);
+   const lt=cam.proj(at(0,9.4));
+   if(lt.vis){g.beginPath();g.arc(lt.x,lt.y,1.3*lt.s,0,TAU);g.fillStyle="#6fd2ff";g.fill();}
+  } else if(type==="phone"){
+   limbSil(g,cam,[at(0,1),at(0,10)],[3.4,3.1],col,L,alpha(line,.4),1);
+   const sc=cam.proj(at(0,6.4,.9));
+   if(sc.vis){g.beginPath();g.ellipse(sc.x,sc.y,2.3*sc.s,4.2*sc.s,0,0,TAU);g.fillStyle="rgba(150,200,255,.85)";g.fill();}
+  } else if(type==="food"){
+   ball(g,cam,at(0,3.4),4.2,col,L,alpha(line,.35));
+   ball(g,cam,at(0,6.2),2.6,shadeC(col,.9),L,null);
+  } else if(type==="shisha"){
+   limbSil(g,cam,[at(0,1),at(0,6)],[1.8,2.4],"#4a3a2c",L,alpha(line,.4),1);
+   ball(g,cam,at(0,6.6),2.6,"#c8a24a",L,alpha(line,.4));
+  }
+ }
+ function arm(sh,el,ha,side){
   push(dep(vlerp(sh,ha,.5)),()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
    limbSil(g,cam,[sh,el,ha,tip],[rUp*.92,rUp*.78,rFore*.6,rFore*.4],skin,L,sl,1);
    if(sleeveLen>0.02)limbSil(g,cam,[vlerp(sh,el,-.12),vlerp(sh,el,Math.min(1,sleeveLen+.07))],[rUp*.98,rUp*.88],shirt,L,OUT,1);
+   const holdSide=(ch.hold&&ch.hold.hand)||"R";
+   if(ch.hold&&ch.hold.type&&holdSide===side)drawHold(tip,vnorm(vsub(tip,el)),ch.hold.type);
   });
  }
- arm(P.shL,P.elL,P.haL);
- arm(P.shR,P.elR,P.haR);
+ arm(P.shL,P.elL,P.haL,"L");
+ arm(P.shR,P.elR,P.haR,"R");
 
  if(hairChains&&hairChains.length){
   hairChains.forEach(chain=>{
@@ -1236,6 +1284,31 @@ function DEF(){
 
 /* ---------- الرسم النهائي ---------- */
 const VT_CACHE=new Map();
+function footstepTrack(p){
+ const out=[]; const h=clamp((p.char&&p.char.height)||1,.5,1.6);
+ const legA=(M.thigh+M.shin)*h;
+ const seq=(p.seq&&p.seq.length)?p.seq:[];
+ for(let i=0;i<seq.length;i++){
+  const s=seq[i], act=s.act||"idle";
+  if(act!=="walk"&&act!=="run")continue;
+  const run=act==="run";
+  const x0=(s.x0!=null?s.x0:0), x1=(s.x1!=null?s.x1:x0);
+  const v=Math.max(28,Math.abs(x1-x0)/Math.max(.05,s.dur)*(run?1.9:1));
+  const stride=clamp(v*(run?.78:.8),.75*legA,1.25*legA);
+  const Tc=stride/Math.max(20,v);
+  const step=Tc/2;
+  for(let k=0;;k++){
+   const tt=s.t+k*step;
+   if(tt>s.t+s.dur+.001)break;
+   out.push({t:Math.round(tt*1000)/1000,kind:"footstep",side:(k%2?"R":"L")});
+  }
+ }
+ const hits=(p.hits||[]).concat(p.say&&p.say.hits||[]);
+ for(const hit of hits)out.push({t:Math.round((hit.t||0)*1000)/1000,kind:hit.kind||"impact",x:hit.x,z:hit.z});
+ out.sort((a,b)=>a.t-b.t);
+ return out;
+}
+function soundEvents(p){return footstepTrack(p)}
 function mouthFor(p,t){
  const say=p.say||{};
  const local=t-(say.t0||0);
@@ -1354,7 +1427,7 @@ function ui(host,ctx){
    <label class="ds-lab">الهدوم (فوق)</label><select class="ds-in" data-path="char.top">${opts({sweater:"بلوفر",shirt:"قميص بأزرار",jacket:"جاكيت مفتوح",hoodie:"هودي",vest:"بدون أكمام"},p.char.top)}</select>
    <label class="ds-lab">تحت</label><select class="ds-in" data-path="char.bottom">${opts({trousers:"بنطلون",shorts:"شورت",skirt:"جيبة"},p.char.bottom)}</select>
    <label class="ds-lab">على الدماغ</label><select class="ds-in" data-path="char.hat">${opts({none:"بدون",cap:"كاب",beanie:"طاقية"},p.char.hat)}</select>
-   <label class="ds-lab">تعبير الوش</label><select class="ds-in" data-path="char.face">${opts({auto:"تلقائي مع الحركة",neutral:"عادي",smile:"مبتسم",laugh:"ضحك",sad:"زعلان",cry:"بكاء",angry:"متضايق",surprise:"مندهش",think:"بيفكر",shy:"مكسوف"},p.char.face)}</select>
+   <label class="ds-lab">تعبير الوش</label><select class="ds-in" data-path="char.face">${opts({auto:"تلقائي مع الحركة",neutral:"عادي",smile:"مبتسم",laugh:"ضحك",sad:"زعلان",cry:"بكاء",hurt:"متألم",angry:"متضايق",surprise:"مندهش",think:"بيفكر",shy:"مكسوف"},p.char.face)}</select><label class="ds-lab">الشخصية ماسكة إيه</label><select class="ds-in" data-path="char.hold.type">${opts({none:"لا شيء",glass:"كوب مية",cigarette:"سيجارة",vape:"فيب",shisha:"شيشة",phone:"موبايل",food:"أكل"},(p.char.hold&&p.char.hold.type)||"none")}</select>
    ${chk("char.glasses","نضارة",p.char.glasses)}${chk("char.beard","دقن",p.char.beard)}
   </details>
   <details><summary><b>🧭 الاتجاه الحر (لف 360°)</b></summary>
@@ -1494,5 +1567,5 @@ STC.reg({id:ID,name:"شخصية بعظام (ريج 2D)",cat:"شخصيات",icon:
  defaults:()=>JSON.parse(JSON.stringify(DEF())),
  size:p=>({w:(p&&p.w)||1280,h:(p&&p.h)||720}),
  render:render,ui:ui,destroy(){}});
-try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
+try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,footstepTrack:footstepTrack,soundEvents:soundEvents,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
 })();
