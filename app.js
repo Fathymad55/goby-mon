@@ -1408,9 +1408,35 @@ $("#bFonts").onclick=fontMgr;
 
 // ===== FAST export (WebCodecs + mp4-muxer MIT), frame by frame, faster than real time =====
 const FASTOK=!!(window.VideoEncoder&&window.VideoFrame&&window.AudioEncoder&&window.AudioData&&typeof Mp4Muxer!=="undefined");
+function safeFileName(nm,ext){let v=String(nm||"").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"-").replace(/\s+/g," ").trim().replace(/^\.+|\.+$/g,"");
+ if(!v)v="goby-mon";if(v.length>90)v=v.slice(0,90);return v+"."+ext}
+function autoName(ext){const d=new Date(),p2=v=>String(v).padStart(2,"0");
+ let base="goby-mon";try{if(window.S&&S.name)base=String(S.name).replace(/\.[a-z0-9]+$/i,"")}catch(e){}
+ return safeFileName(base+"-"+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+"-"+p2(d.getHours())+p2(d.getMinutes()),ext)}
+function expLog(kind,msg){try{const a=JSON.parse(localStorage.getItem("goby.errlog")||"[]");
+ a.unshift({t:new Date().toISOString(),kind:String(kind||"export"),msg:String(msg).slice(0,600)});
+ localStorage.setItem("goby.errlog",JSON.stringify(a.slice(0,20)))}catch(e){}}
+function expFail(e){
+ const msg=String((e&&e.message)||e||"خطأ غير معروف");
+ const det=["الوقت: "+new Date().toLocaleString("ar-EG"),"السبب: "+msg,
+  "الدقة: "+S.w+"×"+S.h,"السرعة: "+FPS()+" fps","المدة: "+(S.dur||0).toFixed(2)+"ث",
+  "الترميز: "+(S.vcodec||"avc"),"التسريع: "+(window.FASTOK?"مدعوم":"غير مدعوم"),
+  "المقاطع: "+((S.clips||[]).length),"أنوية: "+(navigator.hardwareConcurrency||"?"),
+  "رام: "+(navigator.deviceMemory||"?")+"جيجا"].join("\n");
+ expLog("export",msg);
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");
+  EXPUI.st.textContent="فشل ✖";EXPUI.el.classList.remove("hide")}}catch(_){}
+ try{console.error("[EXPORT]",msg)}catch(_){}
+ return det}
 async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHook(blob,ext);
  if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
- else if(window.montageNative&&window.montageNative.saveBlob){const r=await window.montageNative.saveBlob("goby-mon-"+Date.now()+"."+ext,await blob.arrayBuffer());toast(r&&r.ok?"اتحفظ: "+r.path:"اتلغى الحفظ")}
+ else if(window.montageNative&&window.montageNative.saveBlob){
+  const nm=autoName(ext);
+  try{const r=await window.montageNative.saveBlob(nm,await blob.arrayBuffer());
+   if(r&&r.ok){toast("اتحفظ: "+r.path)}else{toast("اتلغى الحفظ — الملف ماتحفظش")}
+  }catch(e){const m=String((e&&e.message)||e);expLog("save",m);
+   throw new Error("مش قادر يحفظ الملف على الجهاز ("+m+") — جرّب اسم تاني أو مجلد تاني")}
+ }
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}}
 async function pickVpCodec(w,h,fps){for(const c of ["vp09.00.10.08","vp09.00.31.08","vp8"]){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:8e6,framerate:fps});if(s.supported)return c}catch(e){}}return null}
 const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
@@ -1485,6 +1511,9 @@ async function expRun(X){
  X.paused=false;window.__EXPPAUSE=false;
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
+  const __now=performance.now();
+  if(X.__li!==X.i){X.__li=X.i;X.__lt=__now}
+  else if(__now-(X.__lt||__now)>45000)throw new Error("التصدير واقف من غير تقدّم عند فريم "+(X.i+1)+" من "+total+" — غالبًا الذاكرة أو الترميز على الجهاز ده. جرّب تقليل جودة التصدير أو مدة أقصر");
   if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
    try{await X.ve.flush()}catch(e){}
    try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}
@@ -1548,7 +1577,7 @@ async function expResume(){
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  window.__EXPORTING=1;
  try{const r=await expRun(X);window.__lastResume={from:rec.i,replayed,total};return r}
- catch(e){toast("التصدير المكمّل فشل: "+((e&&e.message)||e));return false}
+ catch(e){expFail(e);return false}
  finally{window.__EXPORTING=0;req()}
 }
 $("#bExp").onclick=()=>expDialog();
@@ -1645,6 +1674,14 @@ function expDialog(){
    <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exPause" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏸ إيقاف</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
    <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
+   <div id="exErr" class="hide" style="margin-top:8px;padding:9px;border-radius:var(--ds-r-m);background:#3a1016;border:1px solid #7a2634;color:#ffd9de;font-size:11.5px;line-height:1.65">
+     <div style="font-weight:700;margin-bottom:4px">سبب الفشل (التفاصيل كاملة تحت)</div>
+     <div id="exErrTxt" style="white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:11px;max-height:150px;overflow:auto"></div>
+     <div style="display:flex;gap:6px;margin-top:8px">
+       <button type="button" id="exErrCopy" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">انسخ التفاصيل</button>
+       <button type="button" id="exErrLog" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">سجل الأخطاء</button>
+     </div>
+   </div>
    <p class="ds-note">MOV و MKV: بيصدّر MP4 الأول وبعدين يحوّل الحاوية بس (stream copy) بمحرك ffmpeg المدمج — نفس الجودة بالظبط، والتحويل بياخد ثواني، وأول مرة بس بيحمّل المحرك.</p>
    <p class="ds-note">التصدير بيتعمل فريم فريم: كل فريم بيترسم على توقيته بالظبط (مش تسجيل شاشة)، وبنفس كود الرسم اللي في البريفيو. النسبة الافتراضية 100% — قلّلها بس لو التصدير طويل.</p>
   </div>`;
@@ -1672,7 +1709,13 @@ function expDialog(){
   el.addEventListener("click",e=>{if(e.target===el)el.classList.add("hide")});
   const exEsc=e=>{if(e.key==="Escape"&&!el.classList.contains("hide")){el.classList.add("hide")}};addEventListener("keydown",exEsc);
   document.body.appendChild(el);
-  EXPUI={el,st:el.querySelector("#exSt"),sum:el.querySelector("#exSum"),info:el.querySelector("#exInfo"),dev:el.querySelector("#exDev"),probeVC};
+  EXPUI={el,st:el.querySelector("#exSt"),sum:el.querySelector("#exSum"),info:el.querySelector("#exInfo"),dev:el.querySelector("#exDev"),probeVC,
+  err:el.querySelector("#exErr"),errTxt:el.querySelector("#exErrTxt")};
+ el.querySelector("#exErrCopy").onclick=async()=>{const txt=(EXPUI.err&&EXPUI.err.dataset.det)||(EXPUI.errTxt&&EXPUI.errTxt.textContent)||"";
+  try{await navigator.clipboard.writeText(txt);toast("اتنسخت التفاصيل — الصقها وأنا أصلّح")}catch(e){
+   try{const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toast("اتنسخت التفاصيل")}catch(e2){toast("مش قادر أنسخ — التفاصيل ظاهرة قدامك")}}};
+ el.querySelector("#exErrLog").onclick=()=>{let a=[];try{a=JSON.parse(localStorage.getItem("goby.errlog")||"[]")}catch(e){}
+  alert(a.length?("آخر "+a.length+" خطأ:\n\n"+a.map(x=>x.t.slice(11,19)+" — "+x.msg).join("\n")):"مفيش أخطاء مسجلة")};
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
   el.querySelector("#exPause").onclick=()=>{if(window.__EXPORTING){window.__EXPPAUSE=true;EXPUI.st.textContent="بيوقف بعد الفريم الحالي…"}else toast("مفيش تصدير شغال دلوقتي")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
@@ -1694,7 +1737,7 @@ function expDialog(){
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
-   EXPUI.sum.style.display="none";EXPUI.st.textContent="بيبدأ…";
+   EXPUI.sum.style.display="none";try{EXPUI.err&&EXPUI.err.classList.add("hide")}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
     if(k==="wav"){await exportWav()}
@@ -1713,7 +1756,7 @@ function expDialog(){
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
     }
-   }catch(e){EXPUI.st.textContent="فشل: "+(e.message||e);console.error(e)}
+   }catch(e){expFail(e)}
   };
  }
  EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent=expHasPaused()?"فيه تصدير متوقف عند فريم — «ابدأ التصدير» هيكمّل من نفس المكان":"";
