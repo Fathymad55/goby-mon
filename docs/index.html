@@ -16214,7 +16214,7 @@ function mixC(a,b,k){const A=hex2(a),B=hex2(b);return rgb([lerp(A[0],B[0],k),ler
 function shadeC(c,k,warm){const a=hex2(c),w=warm||0;return rgb([a[0]*k+w*26,a[1]*k+w*6,a[2]*k-w*18])}
 function alpha(c,a){const A=hex2(c);return "rgba("+A[0]+","+A[1]+","+A[2]+","+a+")"}
 
-const M={hipH:88,spine:26,chest:24,neck:7,headR:15.2,shoulder:19.5,upper:33,fore:30,hand:9,
+const M={hipH:88,spine:26,chest:24,neck:13,headR:15.2,shoulder:19.5,upper:33,fore:30,hand:9,
  hipHalf:10,thigh:44,shin:42,ankle:7.5,footLen:25,eyeX:21,eyeY:4};
 
 function capPath(g,a,b,ra,rb){
@@ -16976,10 +16976,11 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))-6.0;
   push(skZ,()=>{
    const rw=rightW(P.yaw), fw=P.headF;
-   const up=vadd(P.hip,V(0,M.hipH*h*(botS==="skirt"?.08:.34),0));
+   const isSkirt=botS==="skirt", isAbaya=botS==="abaya";
+   const up=vadd(P.hip,V(0,M.hipH*h*(isSkirt?.16:.34),0));
    const kn=vlerp(P.knL,P.knR,.5);
-   const hemC=botS==="skirt"?vlerp(P.hip,kn,.98):V(P.hip.x,M.ankle*h*(botS==="abaya"?.85:.66),P.hip.z);
-   const hemR=M.hipHalf*h*(botS==="skirt"?1.86:(botS==="abaya"?1.98:1.80))*bd;
+   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,M.ankle*h*(isAbaya?.85:.66),P.hip.z);
+   const hemR=M.hipHalf*h*(isSkirt?1.86:(isAbaya?1.98:1.80))*bd;
    const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
    const ring=[];
    for(let i=0;i<9;i++){
@@ -16989,28 +16990,33 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     const yk=Math.cos(a)>0?.45:1;
     ring.push(vadd(vadd(hemC,off),V(cl.x,cl.y*.85*yk,cl.z)));
    }
-   const waistL=vadd(up,vmul(rw,-M.hipHalf*h*.92*bd)), waistR=vadd(up,vmul(rw,M.hipHalf*h*.92*bd));
-   /* مقطع حقيقي للجونلة/العباية: حلقة عند الخصر وحلقة عند الركبة وحلقة عند الذيل،
-      فالقماش بيلف حوالين الرجل من قدام وورا والرجل جوه مش جنبه */
-   const kneeC=vlerp(P.knL,P.knR,.5);
-   const kneeR=M.hipHalf*h*1.52*bd;
-   const waistRing=[], kneeRing=[];
+   /* مقطع القماش: أربع حلقات (الخصر، الحوض، الركبة، الذيل).
+      مقاس الحوض والركبة مشتق من مفاصل الرجل نفسها + سمك الفخذ،
+      فالرجل جوه القماش في أي لقطة ومش جنبه */
+   const lat=p=>vdot(p,rw);
+   const ease=rThigh*1.30;
+   const hipC=vlerp(P.hipL,P.hipR,.5);
+   const hipLat=Math.max(Math.abs(lat(P.hipL)-lat(hipC)),Math.abs(lat(P.hipR)-lat(hipC)))+ease;
+   const kneeLat=Math.max(Math.abs(lat(P.knL)-lat(kn)),Math.abs(lat(P.knR)-lat(kn)))+rThigh*1.06;
+   const waistLat=Math.max(M.hipHalf*h*1.02*bd,hipLat*.66);
+   const kneeR=kneeLat;
+   const waistRing=[],hipRing=[],kneeRing=[];
    for(let i=0;i<9;i++){
     const a=-Math.PI*.5+Math.PI*(i/8), wx=Math.sin(a), wz=Math.cos(a);
-    waistRing.push(vadd(up,vadd(vmul(rw,wx*M.hipHalf*h*.94*bd),vmul(fw,wz*M.hipHalf*h*.30))));
-    kneeRing.push(vadd(kneeC,vadd(vmul(rw,wx*kneeR),vmul(fw,wz*kneeR*.55))));
+    waistRing.push(vadd(up,vadd(vmul(rw,wx*waistLat),vmul(fw,wz*M.hipHalf*h*.32*bd))));
+    hipRing.push(vadd(hipC,vadd(vmul(rw,wx*hipLat),vmul(fw,wz*ease*.98))));
+    kneeRing.push(vadd(kn,vadd(vmul(rw,wx*kneeLat),vmul(fw,wz*Math.max(kneeLat*.42,rThigh*1.04)))));
    }
-   const sp=waistRing.map(q=>cam.proj(q)).concat(kneeRing.map(q=>cam.proj(q))).concat(ring.map(q=>cam.proj(q)));
+   const sp=waistRing.map(q=>cam.proj(q)).concat(hipRing.map(q=>cam.proj(q))).concat(kneeRing.map(q=>cam.proj(q))).concat(ring.map(q=>cam.proj(q)));
    const nC=9;
    if(sp.every(q=>q.vis)){
-    const W=i=>sp[i], K=i=>sp[nC+i], H=i=>sp[2*nC+i];
+    const W=i=>sp[i], HP=i=>sp[nC+i], K=i=>sp[2*nC+i], H=i=>sp[3*nC+i];
+    const seg=(A,i,B,j)=>{const a=A(i),b=B(j);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2,b.x,b.y);};
     g.beginPath();
     g.moveTo(W(0).x,W(0).y);
-    g.quadraticCurveTo((W(0).x+K(0).x)/2,(W(0).y+K(0).y)/2,K(0).x,K(0).y);
-    g.quadraticCurveTo((K(0).x+H(0).x)/2,(K(0).y+H(0).y)/2,H(0).x,H(0).y);
-    for(let i=1;i<nC;i++){const a=H(i-1),b=H(i);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2,b.x,b.y);}
-    g.quadraticCurveTo((H(nC-1).x+K(nC-1).x)/2,(H(nC-1).y+K(nC-1).y)/2,K(nC-1).x,K(nC-1).y);
-    g.quadraticCurveTo((K(nC-1).x+W(nC-1).x)/2,(K(nC-1).y+W(nC-1).y)/2,W(nC-1).x,W(nC-1).y);
+    seg(W,0,HP,0); seg(HP,0,K,0); seg(K,0,H,0);
+    for(let i=1;i<nC;i++)seg(H,i-1,H,i);
+    seg(H,nC-1,K,nC-1); seg(K,nC-1,HP,nC-1); seg(HP,nC-1,W,nC-1);
     g.quadraticCurveTo((W(nC-1).x+W(0).x)/2,(W(nC-1).y+W(0).y)/2-2,W(0).x,W(0).y);
     g.closePath();
     const sg=g.createLinearGradient(W(0).x,W(0).y,H(4).x,H(4).y);
@@ -17111,7 +17117,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  push(dep(vlerp(P.chest,P.neck,.4)),()=>{
   const a=cam.proj(vlerp(P.hip,P.chest,.55)), b=cam.proj(P.neck);
   if(a.vis&&b.vis){
-   const tcol=wd==="jacket"?inner:shirt;
+   const tcol=shirt;
    const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(P.hip);
    const bst=BT.bust>0;
    const low=vlerp(P.hip,P.chest,-.13);
@@ -17138,6 +17144,11 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     const rw2=rightW(P.yaw);
     const neckV=vadd(P.neck,V(0,-M.chest*h*.16,0));
     const vPoint=vadd(vlerp(P.hip,P.chest,.62),vmul(F,M.hipHalf*h*.34));
+    {const nL=vadd(P.neck,vadd(vmul(rw2,-M.shoulder*h*.20*bd),V(0,-M.chest*h*.16,0)));
+     const nR=vadd(P.neck,vadd(vmul(rw2,M.shoulder*h*.20*bd),V(0,-M.chest*h*.16,0)));
+     const Q3=[nL,nR,vPoint].map(q=>cam.proj(q));
+     if(Q3.every(q=>q.vis)){g.beginPath();g.moveTo(Q3[0].x,Q3[0].y);g.lineTo(Q3[1].x,Q3[1].y);g.lineTo(Q3[2].x,Q3[2].y);g.closePath();
+      g.fillStyle=inner;g.fill();}}
     const hemL=vadd(vlerp(P.hip,P.chest,-.10),vmul(rw2,-M.hipHalf*h*1.02*bd));
     const hemR=vadd(vlerp(P.hip,P.chest,-.10),vmul(rw2,M.hipHalf*h*1.02*bd));
     const midHem=vadd(vlerp(P.hip,P.chest,-.06),vmul(F,M.hipHalf*h*.30));
@@ -17200,8 +17211,17 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   }
  });
  push(dep(P.neck)-1,()=>{
-  const a=cam.proj(P.neck),b=cam.proj(vadd(P.neck,vmul(P.headUp,P.headR*.5)));
-  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.shoulder*h*.27*bd*a.s),Math.max(1,M.shoulder*h*.25*bd*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
+  /* عمود الرقبة: من قاعدة الرقبة لفك الرأس، بعرض طبيعي وطوله ظاهر بين الكتف والذقن */
+  const a=cam.proj(vadd(P.neck,V(0,-M.chest*h*.06,0)));
+  const b=cam.proj(vadd(P.neck,vmul(P.headUp,M.neck*h*BT.head+M.headR*h*BT.head*.34)));
+  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.shoulder*h*.335*bd*a.s),Math.max(1,M.shoulder*h*.305*bd*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
+  /* ظل ملامسة عند قاعدة الرقبة: يوصل الرقبة بالياقة من غير حد حاد */
+  if(a.vis){
+   const rx=Math.max(2,M.shoulder*h*.40*bd*a.s), ry=Math.max(1.4,M.shoulder*h*.14*bd*a.s);
+   const sg2=g.createRadialGradient(a.x,a.y,a.s*1.2,a.x,a.y,rx);
+   sg2.addColorStop(0,alpha(shadeC(skin,.42),.42));sg2.addColorStop(.62,alpha(shadeC(skin,.5),.20));sg2.addColorStop(1,alpha(shadeC(skin,.5),0));
+   g.beginPath();g.ellipse(a.x,a.y+ry*.2,rx,ry,0,0,TAU);g.fillStyle=sg2;g.fill();
+  }
  });
  function rr(g,x,y,w,h,r){
  const rr2=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);
@@ -17472,26 +17492,7 @@ function drawHijab(g,cam,P,ch,L,under){
  const R=P.headR*c.s, col=ch.hijabColor||"#2f3a52", dark=shadeC(col,.72), lite=shadeC(col,1.16);
  g.save();
  if(!under){
-  const ch1=cam.proj(vadd(P.chest,vmul(P.headF,M.hipHalf*.2)));
-  if(ch1.vis){
-   const endY=ch1.y+M.chest*P.h*.02*ch1.s, halfW=M.shoulder*P.h*.62*ch1.s;
-   g.beginPath();
-   g.moveTo(c.x-R*.92,c.y+R*.55);
-   g.quadraticCurveTo(c.x-R*1.08,c.y+R*1.46,ch1.x-halfW,endY);
-   g.quadraticCurveTo(ch1.x,endY+M.chest*P.h*.22*ch1.s,ch1.x+halfW,endY);
-   g.quadraticCurveTo(c.x+R*1.08,c.y+R*1.46,c.x+R*.92,c.y+R*.55);
-   g.closePath();
-   const dg2=g.createLinearGradient(c.x,c.y+R*.4,ch1.x,endY);
-   dg2.addColorStop(0,shadeC(col,1.10));dg2.addColorStop(1,dark);
-   g.fillStyle=dg2;g.fill();
-   g.strokeStyle=shadeC(col,.55);g.lineWidth=1;g.stroke();
-   for(let i=-2;i<=2;i++){
-    g.beginPath();
-    g.moveTo(c.x+i*R*.30,c.y+R*.70);
-    g.quadraticCurveTo(c.x+i*R*.52,c.y+R*1.2,ch1.x+i*M.shoulder*P.h*.13*ch1.s,endY+M.chest*P.h*.02*ch1.s);
-    g.strokeStyle=shadeC(col,.68);g.lineWidth=1;g.stroke();
-   }
-  }
+  /* الطرحة: لفّة حوالين الراس وقصّة تحت الذقن بس — الرقبة ظاهرة لحد الكتف */
   g.beginPath();
   g.ellipse(c.x,c.y-R*.04,R*1.18,R*1.24,0,0,TAU);
   g.ellipse(c.x,c.y+R*.06,R*.80,R*.95,0,0,TAU);
@@ -17500,14 +17501,22 @@ function drawHijab(g,cam,P,ch,L,under){
   g.fillStyle=rg;g.fill("evenodd");
   g.strokeStyle=shadeC(col,.55);g.lineWidth=1;
   g.beginPath();g.ellipse(c.x,c.y+R*.06,R*.80,R*.95,0,0,TAU);g.stroke();
-  const nk=cam.proj(vadd(P.neck,vmul(P.headF,-P.headR*.3)));
-  if(nk.vis){
+  const chinY=c.y+R*1.02;
+  g.beginPath();
+  g.moveTo(c.x-R*1.00,c.y+R*.26);
+  g.quadraticCurveTo(c.x-R*.96,c.y+R*.80,c.x-R*.58,chinY);
+  g.quadraticCurveTo(c.x,chinY+R*.14,c.x+R*.58,chinY);
+  g.quadraticCurveTo(c.x+R*.96,c.y+R*.80,c.x+R*1.00,c.y+R*.26);
+  g.closePath();
+  const dg2=g.createLinearGradient(c.x,c.y+R*.2,c.x,chinY);
+  dg2.addColorStop(0,shadeC(col,1.10));dg2.addColorStop(1,dark);
+  g.fillStyle=dg2;g.fill();
+  g.strokeStyle=shadeC(col,.55);g.lineWidth=1;g.stroke();
+  for(let i=-2;i<=2;i++){
    g.beginPath();
-   g.moveTo(c.x-R*1.02,c.y+R*.42);
-   g.quadraticCurveTo(c.x-R*.92,nk.y+R*.35,c.x-R*.55,nk.y+R*.5);
-   g.quadraticCurveTo(c.x,nk.y+R*.62,c.x+R*.55,nk.y+R*.5);
-   g.quadraticCurveTo(c.x+R*.92,nk.y+R*.35,c.x+R*1.02,c.y+R*.42);
-   g.closePath();g.fillStyle=shadeC(col,.9);g.fill();
+   g.moveTo(c.x+i*R*.26,c.y+R*.62);
+   g.quadraticCurveTo(c.x+i*R*.40,c.y+R*.86,c.x+i*R*.44,chinY+R*.02);
+   g.strokeStyle=shadeC(col,.68);g.lineWidth=1;g.stroke();
   }
  }
  g.restore();
