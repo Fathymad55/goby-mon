@@ -19353,6 +19353,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
    ctx.save();
    ctx.translate(sgn*(-sidePx*0.5+W*cAbs*0.5),0);
    ctx.scale(sgn*sidePx/Lpx,1);
+   ctx.transform(1,-0.045*sgn,0,1,0,0);
    const L=Lpx;
    const swheel=(cx,r)=>{
     ctx.fillStyle="#15171b";ctx.beginPath();ctx.arc(cx,-r,r,0,TAU);ctx.fill();
@@ -19421,9 +19422,9 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     }
     /* القوايم */
     ctx.fillStyle=dark(body,.28);
-    for(const px of [L*0.19,L*0.55,L*0.83])rr(ctx,px,-H*0.98,W*0.030,H*0.20,0),ctx.fill();
+    for(const px of [L*0.19,L*0.55,L*0.83])rr(ctx,px,-H*0.94,W*0.030,H*0.16,0),ctx.fill();
     /* سقف القماش */
-    ctx.fillStyle=rgba(mix(body,[0,0,0],0.45),0.95);rr(ctx,L*0.14,-H*1.02,L*0.72,H*0.16,W*0.05);ctx.fill();
+    ctx.fillStyle=rgba(mix(body,[0,0,0],0.45),0.95);rr(ctx,L*0.14,-H*0.99,L*0.72,H*0.105,W*0.05);ctx.fill();
     /* لوحة مدهونة بنفس لون وش التوك توك */
     const st2=["#c8402f","#2f6ab0","#2f8a52","#e0a020"][v%4];
     ctx.fillStyle=st2;rr(ctx,L*0.02,-H*0.34,L*0.94,H*0.24,0);ctx.fill();
