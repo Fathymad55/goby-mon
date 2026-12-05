@@ -7022,7 +7022,13 @@ const ANIMP=[
  ["نبض","◎",c=>({sc:[[0,1,kfEase],[c.dur/2,1.16,kfEase],[c.dur,1,kfEase]]})],
  ["طفو","⇅",c=>({y:[[0,.55,kfEase],[c.dur/2,.45,kfEase],[c.dur,.55,kfEase]]})],
  ["اهتزاز سريع","≋",c=>{const k={x:[[0,.5,kfEase]]},n=6;for(let i=1;i<=n;i++)k.x.push([c.dur*i/n,.5+(i%2?.03:-.03),kfEase]);return k}],
- ["اختفاء متدرج","◌",c=>({op:[[0,1,kfEase],[c.dur,0,kfEase]]})]
+ ["اختفاء متدرج","◌",c=>({op:[[0,1,kfEase],[c.dur,0,kfEase]]})],
+ ["بوب أب","✦",c=>({sc:[[0,.05,kfEase],[Math.min(.35,c.dur*.4),1.14,kfEase],[Math.min(.55,c.dur*.6),1,kfEase]],op:[[0,0,kfEase],[Math.min(.2,c.dur*.3),1,kfEase]]})],
+ ["نبض متكرر","◉",c=>{const k={sc:[[0,1,kfEase]]},n=Math.max(2,Math.round(c.dur/.8));for(let i=1;i<=n*2;i++)k.sc.push([c.dur*i/(n*2),i%2?1.12:1,kfEase]);return k}],
+ ["كشف (Reveal)","▤",c=>({op:[[0,0,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]],x:[[0,.3,kfEase],[Math.min(.5,c.dur*.5),.5,kfEase]],sc:[[0,.82,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]]})],
+ ["انجراف هادي","≈",c=>({x:[[0,.47,kfEase],[c.dur,.53,kfEase]],y:[[0,.52,kfEase],[c.dur,.48,kfEase]],rot:[[0,-1.5,kfEase],[c.dur,1.5,kfEase]]})],
+ ["تكبير تدريجي","⤢",c=>({sc:[[0,.4,kfEase],[Math.min(.6,c.dur*.6),1,kfEase]],op:[[0,0,kfEase],[Math.min(.3,c.dur*.4),1,kfEase]]})],
+ ["دوران Y (قلب)","⟲",c=>({ry:[[0,-90,kfEase],[Math.min(.6,c.dur*.6),0,kfEase]],op:[[0,0,kfEase],[Math.min(.2,c.dur*.3),1,kfEase]]})]
 ];
 function fxGroup(g,t,n){const d=document.createElement("div");d.style.cssText="grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:10px 2px 2px;color:#cfd6ff;font-size:12px;font-weight:700";
  d.innerHTML=`<span>${t}</span><span style="flex:1;height:1px;background:#ffffff22"></span><span style="color:var(--mu);font-weight:400">${n}</span>`;g.appendChild(d);return d}
@@ -7340,7 +7346,7 @@ const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
 
 // ===== keyframes =====
-const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران°",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["ميل X °",-180,180,1,0],ry:["ميل Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0],
+const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران Z °",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["دوران X °",-180,180,1,0],ry:["دوران Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0],
  cl:["قص يسار",0,1,.01,0],cr:["قص يمين",0,1,.01,0],ct:["قص أعلى",0,1,.01,0],cb:["قص أسفل",0,1,.01,0],
  kx0:["قص داخلي x0",0,1,.01,0],ky0:["قص داخلي y0",0,1,.01,0],kx1:["قص داخلي x1",0,1,.01,1],ky1:["قص داخلي y1",0,1,.01,1],
  bl:["بلور",0,40,.5,0],sh:["ظل",0,80,1,0],kb:["كين برنز",0,1,.01,0],vol:["مستوى الصوت",0,2,.01,1]};
