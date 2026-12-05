@@ -503,7 +503,7 @@
   return null;
  }
  function totalDur(p){return p.shots&&p.shots.length?p.shots.reduce((a,s)=>a+Math.max(.5,+s.dur||3),0):(p.dur||6)}
- function render(cv,p,t,o){
+ function renderBase(cv,p,t,o){
   const W=p.w||1280,H=p.h||720;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
@@ -513,6 +513,45 @@
   renderScene(c,q,sh.tl,W,H);
   const fd=p.shotFade==null?.2:p.shotFade;
   if(sh.i>0&&fd>0&&sh.tl<fd){c.save();c.setTransform(1,0,0,1,0,0);c.globalAlpha=1-sm(sh.tl/fd);c.fillStyle="#000";c.fillRect(0,0,W,H);c.restore()}
+ }
+ /* ---------- reveal: المشهد يترسم قدامك (خلفية الأول وبعدها الشخصيات) ---------- */
+ let __rvCan=null;
+ function render(cv,p,t,o){
+  if(!p||!p.reveal)return renderBase(cv,p,t,o);
+  const W=cv.width||p.w||1280,H=cv.height||p.h||720;
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  if(!__rvCan)__rvCan=document.createElement("canvas");
+  if(__rvCan.width!==W||__rvCan.height!==H){__rvCan.width=W;__rvCan.height=H}
+  renderBase(__rvCan,p,t,o);
+  const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  const dur=Math.max(.3,+p.dur||6);
+  const ink1=Math.max(.05,Math.min(dur,p.rvInk==null?dur*.5:p.rvInk));
+  const ch0=Math.max(0,ink1*.9);
+  const ch1=Math.max(ch0+.05,Math.min(dur,p.rvChar==null?dur*.82:p.rvChar));
+  const a=Math.max(0,Math.min(1,t/ink1));
+  const b=Math.max(0,Math.min(1,(t-ch0)/Math.max(.001,ch1-ch0)));
+  if(a>=1&&b>=1){c.drawImage(__rvCan,0,0);return}
+  const cut=W*(.86*a+.14*b);
+  if(cut<=0.5)return;
+  const edge=(yy)=>{
+   const i=Math.round(yy/(H/24));
+   return Math.sin(i*1.7+t*5.5)*W*.008+Math.sin(i*.63+t*2.1)*W*.0045;
+  };
+  c.save();
+  c.beginPath();c.moveTo(-4,0);
+  const steps=24;
+  for(let i=0;i<=steps;i++)c.lineTo(cut+edge(H*i/steps),H*i/steps);
+  c.lineTo(-4,H);c.closePath();c.clip();
+  c.drawImage(__rvCan,0,0);
+  c.restore();
+  if(cut<W*.995){
+   const col=p.style==="bw"?"0,0,0":(p.style==="blueprint"?"255,255,255":"30,30,30");
+   c.save();c.beginPath();
+   for(let i=0;i<=steps;i++){const yy=H*i/steps;const xx=cut+edge(yy);i?c.lineTo(xx,yy):c.moveTo(xx,yy)}
+   c.lineWidth=Math.max(1.2,W*.0032);c.strokeStyle="rgba("+col+",.42)";c.stroke();
+   c.lineWidth=Math.max(2.5,W*.006);c.strokeStyle="rgba("+col+",.12)";c.stroke();
+   c.restore();
+  }
  }
  /* ---------- تحويل السكريبت لمشاهد (قواعد، من غير ذكاء اصطناعي) ---------- */
  const K_ENV=[["hospital",/مستشفى|عيادة|دكتور|طبيب/],["police",/قسم شرطة|قسم الشرطة|شرطة|ظابط|ضابط/],["school",/مدرسة|فصل|مدرس|حصة/],["bank",/بنك|ماكينة صراف/],["court",/محكمة|قاضي|جلسة/],["prison",/سجن|زنزانة|حبس/],
@@ -676,6 +715,11 @@
     <div class="ds-acts"><button class="ds-btn" id="sNewShot">+ مشهد جديد</button></div>`
    :sceneEd(p0,-1)}
    <hr>${sel(`id="sS"`,"الستايل (كل الحلقة)",STYLES,p0.style)}
+   <label class="ds-chk" style="margin-top:6px"><input type="checkbox" id="sRv" ${p0.reveal?"checked":""}><span>يترسم قدامك (يبدأ فاضي ويتكمل)</span></label>
+   <div class="ds-row" id="sRvRow" style="gap:6px;align-items:center;display:${p0.reveal?"flex":"none"}">
+     <label class="ds-lab" style="margin:0;flex:1">رسم الخلفية (ث)<input class="ds-in" type="number" min="0.05" max="30" step="0.1" id="sRvInk" value="${(+((p0.rvInk==null?0:p0.rvInk)||(+(p0.dur||6))*.5)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">رسم الشخصيات (ث)<input class="ds-in" type="number" min="0.05" max="30" step="0.1" id="sRvChar" value="${(+((p0.rvChar==null?0:p0.rvChar)||(+(p0.dur||6))*.82)).toFixed(1)}"></label>
+   </div>
    ${rng("blur","قوة موشن بلور",0,1,.05)}${rng("phys","قوة الفيزياء (استعداد وتجاوز)",0,1,.05)}${rng("speed","سرعة",.3,2.5,.1)}${hasShots?"":rng("dur","المدة (ثانية)",2,60,1)}
    <p class="ds-note">كل حاجة مرسومة بالكود. البلور في المعاينة والتصدير مع الحركة السريعة بس. الفم: بيتحرك من منحنى الصوت الحقيقي لو ولّدت صوت Gemini (محتاج مفتاحك المحلي وإنترنت)، وإلا من النص بتوقيت تقديري. الاتجاه 360 تقريب 2.5D مش مجسم 3D.</p>`;
   // ---- ربط ----
@@ -685,6 +729,18 @@
    ctx.set(si<0?{figs:pp.figs,env:pp.env,time:pp.time,weather:pp.weather,light:pp.light,cam:pp.cam,caption:pp.caption,say:pp.say,camKeys:pp.camKeys,camFollow:pp.camFollow,dur:pp.dur,shots:pp.shots}:{shots:pp.shots,dur:pp.dur});
    if(re)refresh()};
   h.querySelector("#sS").onchange=e=>ctx.set({style:e.target.value});
+  {const cb=h.querySelector("#sRv");if(cb)cb.onchange=()=>{const on=cb.checked?1:0;
+     const row=h.querySelector("#sRvRow");if(row)row.style.display=on?"flex":"none";
+     const d0=Math.max(.5,+(STU&&STU.dur||p0.dur||6));
+     const set={reveal:on};
+     if(on){const i1=h.querySelector("#sRvInk"),i2=h.querySelector("#sRvChar");
+       if(i1&&!+i1.value)i1.value=(d0*.5).toFixed(1);
+       if(i2&&!+i2.value)i2.value=(d0*.82).toFixed(1);
+       set.rvInk=Math.max(.05,+((i1&&i1.value)||d0*.5));set.rvChar=Math.max(.05,+((i2&&i2.value)||d0*.82));}
+     ctx.set(set)};
+   const i1=h.querySelector("#sRvInk"),i2=h.querySelector("#sRvChar");
+   if(i1)i1.onchange=()=>ctx.set({rvInk:Math.max(.05,+i1.value||0)});
+   if(i2)i2.onchange=()=>ctx.set({rvChar:Math.max(.05,+i2.value||0)});}
   h.querySelectorAll('input[type=range][data-k]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=r.value;ctx.set({[k]:+r.value})});
   const si_=el=>+el.dataset.sh;
   h.querySelectorAll("[data-sf]").forEach(el=>{el.onchange=el.oninput=()=>{const k=el.dataset.sf;let v=el.value;if(k==="dur")v=Math.max(.5,+v||3);if(k==="camFollow")v=+v;
