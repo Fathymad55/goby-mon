@@ -21,12 +21,11 @@ const gm=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMat
 gm.rotation.x=-Math.PI/2; gm.receiveShadow=true; sc.add(gm);
 /* الباليت المعتمد من كاست 2D */
 const CAST=[
- {shirt:'#4a7a6a',trousers:'#33384a',shoes:'#1c1c24',x:-1.35,z:0.45,ph:0.0},
- {shirt:'#b8a06e',trousers:'#3a3f52',shoes:'#241d18',x: 0.0, z:0.0, ph:0.35},
- {shirt:'#7d93b4',trousers:'#2c3550',shoes:'#1a1a22',x: 1.35,z:-0.45,ph:0.62}
+ {model:'man',  shirt:'#4a7a6a',trousers:'#33384a',shoes:'#1c1c24',x:-0.95,z:0.25,ph:0.0},
+ {model:'woman',shirt:'#7d93b4',trousers:'#2b3045',shoes:'#1a1a22',hijab:'#333b52',x: 0.95,z:-0.25,ph:0.4}
 ];
 const L=new GLTFLoader();
-const gltfs=await Promise.all(CAST.map(()=>L.loadAsync('./vendor/models/adult_cast.glb')));
+const gltfs=await Promise.all(CAST.map(c=>L.loadAsync(c.model==='woman'?'./vendor/models/woman_cast.glb':'./vendor/models/adult_cast.glb')));
 const mixers=[];
 gltfs.forEach((g,i)=>{
   const c=CAST[i], root=g.scene;
@@ -40,6 +39,7 @@ gltfs.forEach((g,i)=>{
       if(m&&m.name==='Shirt'){m.color=new THREE.Color(c.shirt); m.map=null; m.needsUpdate=true;}
       if(m&&m.name==='Trousers'){m.color=new THREE.Color(c.trousers); m.map=null; m.needsUpdate=true;}
       if(m&&m.name==='Shoes'){m.color=new THREE.Color(c.shoes); m.map=null; m.needsUpdate=true;}
+      if(m&&m.name==='Hijab'&&c.hijab){m.color=new THREE.Color(c.hijab); m.map=null; m.needsUpdate=true;}
     }
   });
   sc.add(root);

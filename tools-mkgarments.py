@@ -17,6 +17,21 @@ for v in me.vertices:
 from collections import Counter
 print('dominant',Counter(dom).most_common())
 if body.data.materials: body.data.materials[0].name='Body'
+
+from mathutils import Vector
+BONES=[(b.head_local.copy(), b.tail_local.copy()) for b in arm.data.bones]
+def inflate(co, off):
+    bd=1e18; bp=None
+    for h,t in BONES:
+        d=t-h; L=d.length_squared or 1e-9
+        u=max(0.0,min(1.0,(co-h).dot(d)/L))
+        p=h+d*u
+        dd=(co-p).length_squared
+        if dd<bd: bd=dd; bp=p
+    v=co-bp
+    if v.length<1e-6: v=Vector((0,0,1))
+    return co+v.normalized()*off
+
 def mkmat(name,rgb):
     m=bpy.data.materials.new(name); m.use_nodes=True
     b=m.node_tree.nodes.get('Principled BSDF')
@@ -39,10 +54,11 @@ def garment(name,keep,color,thick,groups=None):
             ok=True
         if not ok: kill.append(f)
     bmesh.ops.delete(bm,geom=kill,context='FACES')
+    bm.normal_update()
+    for v in bm.verts: v.co = v.co + v.normal*thick
     bm.to_mesh(o.data); bm.free()
     o.data.materials.clear(); o.data.materials.append(mkmat(name,color))
     for p in o.data.polygons: p.material_index=0
-    m=o.modifiers.new('shell','SOLIDIFY'); m.thickness=thick; m.offset=0.0
     print(name,'faces',len(o.data.polygons))
     return o
 import math
@@ -51,9 +67,9 @@ print('LOCAL bbox x',round(min(_xs),3),round(max(_xs),3),'y',round(min(_ys),3),r
 isShirt=lambda c: (100<=c.z<=158 and math.hypot(c.x,c.y)<26)
 isTrous=lambda c: (13<=c.z<106 and math.hypot(c.x,c.y)<23)
 isShoe =lambda c: (c.z<16)
-garment('Shirt',isShirt,(0.29,0.48,0.42),1.6,SHIRT)
-garment('Trousers',isTrous,(0.20,0.22,0.29),1.6,TROUS)
-garment('Shoes',isShoe,(0.13,0.11,0.10),1.4,SHOE)
+garment('Shirt',isShirt,(0.29,0.48,0.42),3.4,SHIRT)
+garment('Trousers',isTrous,(0.20,0.22,0.29),3.4,TROUS)
+garment('Shoes',isShoe,(0.13,0.11,0.10),1.6,SHOE)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath='/tmp/goby-mon/vendor/models/adult_cast.glb',export_format='GLB',
   export_animations=True,export_animation_mode='ACTIONS',export_skins=True,export_apply=True,use_selection=False)
