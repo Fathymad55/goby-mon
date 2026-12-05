@@ -9704,17 +9704,27 @@ window.CAM3=CAM3;
  function fmt(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
   return h?(h+" س "+m+" د"):(m+" د")}
  function line(){const id=curId();return "ساعات العمل — المشروع ده: "+fmt(D.proj[id]||0)+" • التطبيق كله: "+fmt(D.total)}
+ function shortLine(){const id=curId();return "ساعات العمل: "+fmt(D.proj[id]||0)+" • إجمالي التطبيق: "+fmt(D.total)}
+ /* الظهور الوحيد: وقت الرندر (شريط تقدم التصدير) + جوه الإعدادات. مفيش أي حاجة في واجهة المونتاج */
  function attach(){
-  const pan=document.getElementById("psPanel");if(!pan)return;
-  let d=pan.querySelector("#wlLine");
-  if(d){d.textContent=line();return}
-  d=document.createElement("div");d.id="wlLine";
-  d.style.cssText="margin:6px 0;padding:6px 9px;border-radius:9px;background:#ffffff12;border:1px solid #ffffff22;color:#cfe4ff;font-size:12px;direction:rtl";
-  d.textContent=line();
-  const card=pan.querySelector(".ds-card");(card||pan).appendChild(d);
+  const pan=document.getElementById("setPanel");if(!pan||!pan.classList.contains("on"))return;
+  let d=pan.querySelector("#wlSet");
+  if(d){d.textContent=shortLine();return}
+  d=document.createElement("div");d.id="wlSet";
+  d.style.cssText="position:absolute;inset-inline-start:12px;bottom:10px;padding:6px 10px;border-radius:9px;background:#ffffff10;border:1px solid #ffffff20;color:#cfe4ff;font-size:12px;direction:rtl;pointer-events:none";
+  d.textContent=shortLine();
+  const cs=getComputedStyle(pan);if(cs.position==="static")pan.style.position="relative";
+  pan.appendChild(d);
  }
- setInterval(()=>{try{attach()}catch(e){}},1500);
- window.WORKLOG={get:()=>({total:D.total,proj:Object.assign({},D.proj)}),fmt,line,flush,attach};
+ /* شريط تقدم الرندر: بياخد نفس نص التقدم ويضاف عليه الساعات والدقايق */
+ function wrapProg(){
+  if(!window.expProg||window.expProg.__wl)return;
+  const _ep=window.expProg;
+  const f=function(t){try{if(typeof t==="string"&&t.indexOf("ساعات العمل")<0)t=t+"  •  "+shortLine()}catch(e){}return _ep.apply(this,arguments)};
+  f.__wl=1;window.expProg=f;
+ }
+ setInterval(()=>{try{attach();wrapProg()}catch(e){}},1500);
+ window.WORKLOG={get:()=>({total:D.total,proj:Object.assign({},D.proj)}),fmt,line,shortLine,flush,attach,wrapProg};
 })();
 
 </script>
