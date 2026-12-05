@@ -113,12 +113,30 @@ for i,z0 in enumerate(zs):
     rings.append(se_ring(cx,cy,RX[i]+off,RY[i]+off,z0))
     if i%4==0: print('  z=%.3f rx=%.3f ry=%.3f'%(z0,RX[i]+OFF,RY[i]+OFF))
 # taper the top rings into a neck hole instead of a flat cap
-for k in (2,1):
+NZP=[p for i,p in enumerate(BW) if dom[i]=='neck']
+ncz=max(p.z for p in rings[-1])
+nr=0.075
+if NZP:
+    ncx=sum(p.x for p in NZP)/len(NZP); ncy=sum(p.y for p in NZP)/len(NZP)
+    nz=[p for p in NZP if p.z>ncz-0.07]
+    if nz: nr=max(math.hypot(p.x-ncx,p.y-ncy) for p in nz)+0.018
+print('COLLAR neck r=%.3f'%nr)
+for k,f in ((3,0.30),(2,0.68),(1,1.0)):
     idx=len(rings)-k
     cx,cy=centre(rings[idx][0].z)
-    f=0.55 if k==1 else 0.78
-    rings[idx]=[Vector((cx+(p.x-cx)*f, cy+(p.y-cy)*f, p.z)) for p in rings[idx]]
+    out=[]
+    for p in rings[idx]:
+        cur=math.hypot(p.x-cx,p.y-cy)
+        if cur<1e-6: out.append(p); continue
+        rr=lerp(cur,nr,f)
+        out.append(Vector((cx+(p.x-cx)/cur*rr, cy+(p.y-cy)/cur*rr, p.z)))
+    rings[idx]=out
 print('COLLAR top %.3f'%rings[-1][0].z)
+# tuck the hem in so it does not flare like a box
+for k,(f,dz) in enumerate([(0.975,-0.008),(0.945,-0.014)]):
+    r=rings[k]
+    cx,cy=centre(r[0].z)
+    rings[k]=[Vector((cx+(p.x-cx)*f, cy+(p.y-cy)*f, p.z+dz)) for p in r]
 
 def frame(a):
     a=a.normalized(); up=Vector((0,0,1))
@@ -137,7 +155,7 @@ def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None
         radii.append(rr[int(len(rr)*0.88)] if len(rr)>3 else rr[-1])
     radii=sm(radii,1)
     if r_start is not None:
-        k=max(2,int(0.38*nseg))
+        k=max(2,int(0.55*nseg))
         radii=[lerp(r_start,radii[i],smoothstep(i/float(k))) for i in range(len(radii))]
     out=[]
     for i in range(nseg+1):
@@ -147,8 +165,8 @@ def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None
         out.append([c+(u*math.cos(2*math.pi*j/nring)+v*math.sin(2*math.pi*j/nring))*r for j in range(nring)])
     return out
 la=sel(ARM_L); ra=sel(ARM_R); ll=sel(LEG_L); rl=sel(LEG_R)
-sleeveL=tube(Vector((bh('LeftArm').x-0.058,bh('LeftArm').y,bh('LeftArm').z)),bh('LeftForeArm'),la,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
-sleeveR=tube(Vector((bh('RightArm').x+0.058,bh('RightArm').y,bh('RightArm').z)),bh('RightForeArm'),ra,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
+sleeveL=tube(Vector((bh('LeftArm').x-0.052,bh('LeftArm').y,bh('LeftArm').z)),bh('LeftForeArm'),la,0.008,14,s_from=-0.26,s_to=0.56,r_start=0.026)
+sleeveR=tube(Vector((bh('RightArm').x+0.052,bh('RightArm').y,bh('RightArm').z)),bh('RightForeArm'),ra,0.008,14,s_from=-0.26,s_to=0.56,r_start=0.026)
 def waist(i,n):
     return 0.74 if i<3 else (0.88 if i==3 else 1.0)
 def leg_tube(a,b,c,pts):
@@ -245,55 +263,67 @@ if WOMAN:
         if gs and sum(1 for g in gs if g in EXP)*2>len(gs):
             p.material_index=sslot; nsk+=1
     print('SKIN faces',nsk)
-    # parametric hijab
+    # parametric hijab: smooth ellipsoid shell sized off the head, draping to the shoulders
     old=bpy.data.objects.get('Hijab')
-    mat_hij=bpy.data.materials.get('Hijab')
     if old is not None: bpy.data.objects.remove(old,do_unlink=True)
-    hb=bh('Head'); hx,hy,hz=hb.x,hb.y,hb.z
+    mat_hj=bpy.data.materials.new('HijabM'); mat_hj.use_nodes=True
+    bsj=mat_hj.node_tree.nodes.get('Principled BSDF')
+    bsj.inputs['Base Color'].default_value=(0.135,0.155,0.205,1)
+    bsj.inputs['Roughness'].default_value=0.88
+    mat_hj.use_backface_culling=False
+    if 'Metallic' in bsj.inputs: bsj.inputs['Metallic'].default_value=0.0
     HV=[p for i,p in enumerate(BW) if dom[i] in ('Head','head_end','headfront')]
     xs=[p.x for p in HV]; ys=[p.y for p in HV]; zs3=[p.z for p in HV]
     cx2=(min(xs)+max(xs))/2.0; cy2=(min(ys)+max(ys))/2.0; cz2=(min(zs3)+max(zs3))/2.0
-    a=min((max(xs)-min(xs))/2.0+0.018,0.126); b=min((max(ys)-min(ys))/2.0+0.018,0.130); c=min((max(zs3)-min(zs3))/2.0+0.018,0.148)
-    print('HEAD bbox a=%.3f b=%.3f c=%.3f cz=%.3f'%(a,b,c,cz2))
-    zs2=[]; zz=cz2-c*1.15
-    while zz<=cz2+c*0.94: zs2.append(round(zz,4)); zz+=0.008
-    hrings=[]
-    for z0 in zs2:
-        d=(z0-cz2)/c
+    def pct(v,q):
+        v=sorted(v); return v[min(len(v)-1,int(len(v)*q))]
+    a2=max(abs(p.x-cx2) for p in HV)+0.017
+    b2=max(abs(p.y-cy2) for p in HV)+0.017
+    c2=max(abs(p.z-cz2) for p in HV)+0.015
+    print('HIJAB bbox a=%.3f b=%.3f c=%.3f'%(a2,b2,c2))
+    def hull_at(z):
+        i=min(range(len(zs)),key=lambda j:abs(zs[j]-z))
+        cx,cy=centre(zs[i]); return cx,cy,RX[i],RY[i]
+    SHZ=min([bh('LeftShoulder').z,bh('RightShoulder').z])
+    hrings=[]; zz=cz2-c2*1.20
+    while zz<=cz2+c2*0.95:
+        d=(zz-cz2)/c2
         if abs(d)<=1.0:
-            r=a*math.sqrt(max(0.0,1.0-d*d))
+            r=a2*math.sqrt(max(0.0,1.0-d*d)); rx=r; ry=r*(b2/a2); cx,cy=cx2,cy2
         elif d<-1.0:
-            t=min(1.0,(abs(d)-1.0)/0.35)
-            r=a*(1.0-t)+0.150*t
-        else:
-            r=0.030
-        r=max(r,0.070)
-        hrings.append(se_ring(cx2,cy2,r,r*(b/a),z0,n=56,e=2.0))
-    hx,hy=float(cx2),float(cy2)
-    hz=float(cz2)
+            cx,cy,hx0,hy0=hull_at(zz)
+            t=min(1.0,(abs(d)-1.0)/0.85)
+            rx=lerp(a2*0.75,hx0+0.030,t); ry=lerp(b2*0.75,hy0+0.030,t)
+        else: rx,ry,cx,cy=0.032,0.032,cx2,cy2
+        rx=max(rx,0.072); ry=max(ry,0.072)
+        hrings.append(se_ring(cx,cy,rx,ry,zz,n=64,e=2.0))
+        if zz<SHZ-0.02 and abs(d)<1.0: break
+        zz+=0.008
+    print('HIJAB rings',len(hrings))
     front=min(HV,key=lambda p:p.y)
-    hx=float(front.x); hy=float(front.y)+0.055
-    hzface=float(front.z)-0.015
-    fb=[p for p in HV if p.y<hy-0.02 and hzface-0.075<p.z<hzface+0.075]
-    if fb: hx=sum(p.x for p in fb)/len(fb)
-    print('FACE axis x=%.3f y=%.3f z=%.3f n=%d'%(hx,hy,hzface,len(fb)))
-    hob=build('Hijab',hrings,mat_hij,capA=False,capB=True)
+    hx=float(front.x); fy=float(front.y); face_z=float(front.z)-0.012
+    fbv=[p for p in HV if p.y<fy+0.06 and abs(p.z-face_z)<0.085]
+    if fbv: hx=sum(p.x for p in fbv)/len(fbv)
+    print('FACE x=%.3f y=%.3f z=%.3f'%(hx,fy,face_z))
+    hob=build('Hijab',hrings,mat_hj,capA=False,capB=True)
     me3=hob.data; kill=[]
+    ao,co=0.076,0.102
     for p in me3.polygons:
         pc=p.center
-        if pc.y<hy-0.012:
-            u=(pc.x-hx)/(a*0.64); w=(pc.z-hzface)/0.084
+        if pc.y<fy+0.075:
+            u=(pc.x-hx)/ao; w=(pc.z-face_z)/co
             if u*u+w*w<1.0: kill.append(p.index)
     if kill:
         bm=bmesh.new(); bm.from_mesh(me3); bm.faces.ensure_lookup_table()
         bmesh.ops.delete(bm,geom=[bm.faces[i] for i in kill],context='FACES')
-        ao=a*0.64; co=0.084; czo=hzface
         for e in bm.edges:
             if len(e.link_faces)==1:
                 for v in e.verts:
-                    if math.hypot(v.co.x-hx,v.co.z-czo)<max(ao,co)*1.6 and v.co.y<hy+0.02:
-                        ang=math.atan2((v.co.z-czo)/co,(v.co.x-hx)/ao)
-                        v.co.x=hx+ao*math.cos(ang); v.co.z=czo+co*math.sin(ang)
+                    u=(v.co.x-hx)/ao; w=(v.co.z-face_z)/co
+                    rr=math.hypot(u,w)
+                    if 0.4<rr<1.6 and v.co.y<fy+0.09:
+                        ang=math.atan2(w,u)
+                        v.co.x=hx+ao*math.cos(ang); v.co.z=face_z+co*math.sin(ang)
         bm.to_mesh(me3); bm.free()
     print('HIJAB faces cut',len(kill))
 # cover the painted collar at the nape: recolour the body's neck faces behind the neck axis
@@ -311,7 +341,7 @@ if mat_shirt is not None:
     cnt=0
     for p in me.polygons:
         c=p.center; gs=[domv[i] for i in p.vertices]
-        if c.z>ztop-0.03 and c.y>ny+0.010 and gs.count('neck')*2>len(gs):
+        if ztop-0.095<c.z<ztop+0.03 and (gs.count('neck')+gs.count('Spine02'))*2>len(gs):
             p.material_index=slot; cnt+=1
     print('NAPE recolour',cnt)
 print('BUILT')
