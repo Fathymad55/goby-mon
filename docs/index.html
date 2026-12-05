@@ -17008,8 +17008,8 @@ function mixC(a,b,k){const A=hex2(a),B=hex2(b);return rgb([lerp(A[0],B[0],k),ler
 function shadeC(c,k,warm){const a=hex2(c),w=warm||0;return rgb([a[0]*k+w*26,a[1]*k+w*6,a[2]*k-w*18])}
 function alpha(c,a){const A=hex2(c);return "rgba("+A[0]+","+A[1]+","+A[2]+","+a+")"}
 
-const M={hipH:88,spine:26,chest:24,neck:13,headR:15.2,shoulder:19.5,upper:33,fore:30,hand:9,
- hipHalf:10,thigh:44,shin:42,ankle:7.5,footLen:25,eyeX:18,eyeY:-1};
+const M={hipH:112,spine:32,chest:30,neck:15,headR:15.2,shoulder:26.0,upper:42,fore:38,hand:10.5,
+ hipHalf:12.5,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
 
 function capPath(g,a,b,ra,rb){
  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
@@ -17962,8 +17962,8 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
     : [M.hipHalf*h*1.08*bd,M.hipHalf*h*1.14*bd,M.hipHalf*h*1.02*bd,
-       (bst?M.shoulder*h*.80:M.shoulder*h*.76)*bd,
-       (bst?M.shoulder*h*.69:M.shoulder*h*.74)*bd,M.shoulder*h*1.0*bd];
+       (bst?M.shoulder*h*.78:M.shoulder*h*.74)*bd,
+       (bst?M.shoulder*h*.76:M.shoulder*h*.73)*bd,M.shoulder*h*.80*bd];
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
@@ -18020,9 +18020,17 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    }
    if(wd==="shirt"){
     const nc=cam.proj(P.neck);
-    if(nc.vis){const cw=Math.max(1,M.shoulder*h*.34*nc.s),chh=Math.max(1,M.shoulder*h*.2*nc.s);
-     g.beginPath();g.moveTo(nc.x-cw,nc.y+chh*.1);g.lineTo(nc.x,nc.y+chh*1.15);g.lineTo(nc.x-cw*.15,nc.y-chh*.5);g.closePath();g.fillStyle=shadeC(shirt,.82);g.fill();
-     g.beginPath();g.moveTo(nc.x+cw,nc.y+chh*.1);g.lineTo(nc.x,nc.y+chh*1.15);g.lineTo(nc.x+cw*.15,nc.y-chh*.5);g.closePath();g.fillStyle=shadeC(shirt,.82);g.fill();}
+    if(nc.vis){const cw=Math.max(1,M.shoulder*h*.175*nc.s),chh=Math.max(1,M.shoulder*h*.125*nc.s);
+     /* قبة القميص: طرقتين مايلين بره، بينهم فتحة V، مش مثلثين لازقين في النص */
+     [-1,1].forEach(sd=>{
+      g.beginPath();
+      g.moveTo(nc.x+sd*cw*.22,nc.y-chh*.45);
+      g.lineTo(nc.x+sd*cw,nc.y+chh*.30);
+      g.quadraticCurveTo(nc.x+sd*cw*.62,nc.y+chh*1.25,nc.x+sd*cw*.10,nc.y+chh*1.05);
+      g.closePath();
+      g.fillStyle=shadeC(shirt,sd<0?.94:.88);g.fill();
+      g.strokeStyle=alpha(shadeC(shirt,.62),.20);g.lineWidth=Math.max(1,cw*.10);g.stroke();
+     });}
     for(let bi=1;bi<=4;bi++){const q=cam.proj(vlerp(a,b,.18+bi*.16));
      if(q.vis){g.beginPath();g.arc(q.x,q.y,Math.max(1,q.s*1.05),0,TAU);g.fillStyle=shadeC(shirt,.55);g.fill();}}
    }
@@ -18032,18 +18040,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
 
    const c1=cam.proj(P.neck);
    const sL=cam.proj(P.shL), sR=cam.proj(P.shR);
-   if(sL.vis&&sR.vis&&c1.vis){
-    const ny=c1.y-M.chest*h*.10*c1.s, dy=M.chest*h*.18*c1.s;
-    g.beginPath();
-    g.moveTo(sL.x,sL.y);
-    g.quadraticCurveTo(c1.x-M.shoulder*h*.42*c1.s,ny,c1.x,ny);
-    g.quadraticCurveTo(c1.x+M.shoulder*h*.42*c1.s,ny,sR.x,sR.y);
-    g.lineTo(sR.x,sR.y+dy);
-    g.quadraticCurveTo(c1.x,c1.y+M.chest*h*.10*c1.s,sL.x,sL.y+dy);
-    g.closePath();
-    g.fillStyle=shirt;g.fill();
-   }
-
+   /* خط الكتف بقى جزء من شكل الجسم نفسه: مفيش رقعة مستطيلة */
   }
  });
  push(dep(P.neck)-1,()=>{
@@ -18073,28 +18070,8 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const sg=g.createRadialGradient(b.x,b.y+rt*.2,rt*.1,b.x,b.y+rt*.2,rt*2.1);
    sg.addColorStop(0,alpha(shadeC(skin,.48),.40));sg.addColorStop(.55,alpha(shadeC(skin,.58),.15));sg.addColorStop(1,alpha(shadeC(skin,.58),0));
    g.fillStyle=sg;g.fillRect(b.x-rt*2.4,b.y-rt*1.2,rt*4.8,rt*4.2);
-   /* الياقة قاعدة على الرقبة: حدها العلوي خط على الرقبة نفسها، وبعدها تنزل على الكتف */
-   if(wd!=="jacket"&&wd!=="hoodie"){
-    const nb=cam.proj(P.neck), sL=cam.proj(P.shL), sR=cam.proj(P.shR);
-    if(sL.vis&&sR.vis){
-     const cy=nb.y-rb*1.05, hw=rb*1.55;
-     g.beginPath();
-     g.moveTo(sL.x,sL.y);
-     g.lineTo(nb.x-hw,cy);
-     g.quadraticCurveTo(nb.x,cy+rb*.62,nb.x+hw,cy);
-     g.lineTo(sR.x,sR.y);
-     g.lineTo(sR.x,sR.y+rb*3.4);
-     g.lineTo(sL.x,sL.y+rb*3.4);
-     g.closePath();
-     const cgr=g.createLinearGradient(nb.x,cy,nb.x,nb.y+rb*2);
-     cgr.addColorStop(0,shadeC(shirt,1.02));cgr.addColorStop(1,shadeC(shirt,.90));
-     g.fillStyle=cgr;g.fill();
-     g.beginPath();
-     g.moveTo(nb.x-hw,cy);
-     g.quadraticCurveTo(nb.x,cy+rb*.62,nb.x+hw,cy);
-     g.strokeStyle=alpha(shadeC(shirt,.62),.0);g.lineWidth=Math.max(1,rb*.10);g.stroke();
-    }
-   }
+   /* الرقبة بتدخل في القميص من غير خط ياقة مرسوم: الظل الناعم تحتها كفاية */
+
   }
  });
  function rr(g,x,y,w,h,r){
@@ -18204,7 +18181,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   const S=scale*pw.s;
   const nailCol=BT.nails?(ch.nail||"#c2384a"):"rgba(252,246,240,.92)";
   const nailL=BT.nails?1.75:1;
-  const palmL=S*1.24, palmW=S*1.08, knuck=palmL*.94;
+  const palmL=S*1.30, palmW=S*1.10, knuck=palmL*.92;
   g.save();
   g.lineJoin="round";g.lineCap="round";
   const palmPath=()=>{
@@ -18219,7 +18196,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   pg.addColorStop(0,shadeC(skin,1.14));pg.addColorStop(.55,skin);pg.addColorStop(1,shadeC(skin,.8));
   g.fillStyle=pg;g.fill();g.strokeStyle=line;g.lineWidth=1;g.stroke();
   const FING=[1.0,1.10,1.02,.88];
-  const segs=[S*.50,S*.40,S*.30];
+  const segs=[S*.54,S*.44,S*.34];
   for(let fi=0;fi<4;fi++){
    const off=(fi-1.5)*palmW*.30, fsc=FING[fi];
    let bx=pw.x+dx*knuck+px*off, by=pw.y+dy*knuck+py*off;
@@ -18230,8 +18207,12 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
     const nx=Math.cos(ang), ny=Math.sin(ang);
     const ex=bx+nx*segs[k]*fsc, ey=by+ny*segs[k]*fsc;
     g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
-    g.strokeStyle=shadeC(skin,.98);g.lineWidth=Math.max(1.4,S*.30*(1-k*.10));g.stroke();
-    g.strokeStyle=line;g.lineWidth=Math.max(1,S*.30*(1-k*.10)+1.6);g.globalAlpha=.0;g.stroke();g.globalAlpha=1;
+    g.strokeStyle=line;g.lineWidth=Math.max(1.6,S*.245*(1-k*.10)+1.7);g.stroke();
+    g.strokeStyle=k===0?shadeC(skin,1.02):shadeC(skin,.99);g.lineWidth=Math.max(1.4,S*.245*(1-k*.10));g.stroke();
+    /* فاصل بين الصوابع */
+    g.beginPath();g.moveTo(bx+nx*segs[k]*fsc*.35+px*S*.115,by+ny*segs[k]*fsc*.35+py*S*.115);
+    g.lineTo(ex-nx*S*.03+px*S*.115,ey-ny*S*.03+py*S*.115);
+    g.strokeStyle=alpha(shadeC(skin,.55),.30);g.lineWidth=Math.max(1,S*.035);g.stroke();
     if(k===2){
      g.beginPath();g.ellipse(ex-nx*segs[k]*fsc*.22,ey-ny*segs[k]*fsc*.22,Math.max(1,S*.11),Math.max(1,S*.14*nailL),ang,0,TAU);
      g.fillStyle=nailCol;g.fill();
@@ -18249,7 +18230,8 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
    const nx=Math.cos(tang), ny=Math.sin(tang);
    const ex=bx+nx*L2, ey=by+ny*L2;
    g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
-   g.strokeStyle=shadeC(skin,.96);g.lineWidth=Math.max(1.5,S*.34);g.stroke();
+   g.strokeStyle=line;g.lineWidth=Math.max(1.7,S*.285+1.7);g.stroke();
+   g.strokeStyle=shadeC(skin,.97);g.lineWidth=Math.max(1.5,S*.285);g.stroke();
    bx=ex;by=ey;tang+=curl*1.0+.12;
   }
   g.restore();
@@ -18301,7 +18283,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
     const cEnd2=clS?vadd(cEnd,V(clS.x*.42,clS.y*.3,clS.z*.42)):cEnd;
     const fl=clamp(ch.flare||0,0,1);
     const sleeveR2=rUp*(.88+fl*.95);
-    limbSil(g,cam,[vlerp(sh,el,-.26),cEnd2],[rUp*1.06,sleeveR2],shirt,L,OUT,1);
+    limbSil(g,cam,[vlerp(sh,el,.02),cEnd2],[rUp*1.08,sleeveR2],shirt,L,null,1);
     if(ch.outer){
      const wEnd=vadd(ha,vmul(hd,rFore*.06));
      const oR2=rUp*(1.24+fl*1.15);
