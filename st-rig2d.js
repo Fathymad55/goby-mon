@@ -1516,9 +1516,10 @@ function drawFace(g,cam,P,ch,L,tt){
  if(ch.beard){
   const hc=ch.hair||"#241a17";
   const top=[],bot=[];
-  for(let a=-58;a<=58;a+=14){
-   const t=surf(a,-27,.98); if(t.vis>.05)top.push(t);
-   const b2=surf(a,-70,.99); if(b2.vis>.05)bot.push(b2);
+  for(let a=-56;a<=56;a+=8){
+   const elTop=-18+23*Math.pow(Math.abs(a)/56,1.3);
+   const t=surf(a,elTop,.98); if(t.vis>.05)top.push(t);
+   const b2=surf(a,-74,.99); if(b2.vis>.05)bot.push(b2);
   }
   if(top.length>2&&bot.length>2){
    g.beginPath();
@@ -1527,7 +1528,7 @@ function drawFace(g,cam,P,ch,L,tt){
    for(let i=bot.length-1;i>=0;i--)g.lineTo(bot[i].x,bot[i].y);
    g.closePath();
    const bg=g.createLinearGradient(top[0].x,top[0].y,bot[Math.floor(bot.length/2)].x,bot[Math.floor(bot.length/2)].y);
-   bg.addColorStop(0,shadeC(hc,1.05));bg.addColorStop(1,shadeC(hc,.78));
+   bg.addColorStop(0,shadeC(hc,1.34));bg.addColorStop(1,shadeC(hc,1.02));
    g.fillStyle=bg;g.fill();
    g.strokeStyle=shadeC(hc,.55);g.lineWidth=Math.max(.8,R*.014);
    g.stroke();
@@ -1537,11 +1538,11 @@ function drawFace(g,cam,P,ch,L,tt){
     g.strokeStyle=shadeC(hc,.62);g.lineWidth=Math.max(.7,R*.012);g.stroke();
    }
   }
-  const mL=surf(-20,-9,1.0), mR=surf(20,-9,1.0), mM=surf(0,-7,1.01);
+  const mL=surf(-15,-2.5,1.0), mR=surf(15,-2.5,1.0), mM=surf(0,-1.5,1.01), mB=surf(0,-5.5,1.01);
   if(mL.vis>.1&&mR.vis>.1){
    g.beginPath();g.moveTo(mL.x,mL.y);
-   g.quadraticCurveTo(mM.x,mM.y+R*.15*mM.s,mR.x,mR.y);
-   g.quadraticCurveTo(mM.x,mM.y+R*.02*mM.s,mL.x,mL.y);
+   g.quadraticCurveTo(mM.x,mM.y+R*.05*mM.s,mR.x,mR.y);
+   g.quadraticCurveTo(mB.x,mB.y,mL.x,mL.y);
    g.closePath();g.fillStyle=shadeC(hc,1.0);g.fill();
   }
  }
@@ -1580,7 +1581,7 @@ function drawHair(g,cam,P,ch,L){
  g.fillStyle=gr;g.fillRect(pc.x-Rpx*1.3,pc.y-Rpx*1.3,Rpx*2.6,Rpx*2.6);
  if(dotF>-.35){
   g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.44,Rpx*.95,Rpx*(.3+.12*(1-Math.abs(dotF))),hang,0,TAU);
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.62,Rpx*.95,Rpx*(.26+.09*(1-Math.abs(dotF))),hang,0,TAU);
   g.fillStyle=shadeC(hairC,.98);g.fill();
  }
  g.save();
@@ -1608,10 +1609,10 @@ function drawHair(g,cam,P,ch,L){
  g.fillStyle=sg;g.fill();
  if(dotF>-.35){
   g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.44,Rpx*1.04,Rpx*(.40+.14*(1-Math.abs(dotF))),hang,0,TAU);
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.64,Rpx*1.02,Rpx*(.30+.10*(1-Math.abs(dotF))),hang,0,TAU);
   g.fillStyle=shadeC(hairC,.98);g.fill();
   g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.58,Rpx*.86,Rpx*.24,hang,Math.PI,TAU);
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.76,Rpx*.84,Rpx*.20,hang,Math.PI,TAU);
   g.fillStyle=shadeC(hairC,1.12);g.fill();
  }
  g.restore();
