@@ -11,6 +11,7 @@
   ["desert","طريق صحراوي",{ground:"sand",hillsType:"sand",hillsN:4,haze:.78,hour:16.3,trees:0,treesN:0,lamps:0,lampsN:0,cars:3,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.14,sunSize:1.30,camY:.6,camOrbit:22}],
   ["city","مدينة وميدان",{ground:"dirt",hillsType:"rock",hillsN:1,haze:.55,hour:19.4,trees:1,treesN:8,lamps:1,lampsN:16,cars:10,peds:1,pedsN:18,bikes:1,bikesN:6,curve:0,sunSize:1,camY:.4,camOrbit:16,rain:0}],
   ["mountain","طريق جبلي",{ground:"dirt",hillsType:"rock",hillsN:5,haze:.80,hour:17.2,trees:0,treesN:0,lamps:0,lampsN:0,cars:2,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.34,sunSize:1.10,camY:1.2,camOrbit:24}],
+  ["corniche","كورنيش بمية",{geo:"corniche",buildings:7,ground:"dirt",hillsType:"rock",hillsN:2,haze:.62,hour:18.1,trees:1,treesN:6,lamps:1,lampsN:9,cars:5,peds:1,pedsN:10,bikes:1,bikesN:2,curve:.04,sunSize:1.15,camY:.5,camX:-.35,camOrbit:18,rain:0}],
   ["show","مشهد عرض",{ground:"grass",hillsType:"rock",hillsN:4,haze:.45,hour:18.2,trees:1,treesN:26,lamps:1,lampsN:10,cars:4,peds:1,pedsN:8,bikes:1,bikesN:3,curve:.12,sunSize:1.35,camY:1.4,camOrbit:26,quality:"high",rain:0}]
  ];
 
@@ -99,6 +100,12 @@
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">اتجاه العواميد (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdLampsDir" value="${Math.round(+p.lampsDir||0)}"></label>
     </div>
+    <label class="ds-lab" style="margin-top:10px">نوع المكان</label>
+    <div class="ds-seg" id="wdGeo">
+     <button type="button" data-v="road" class="${(p.geo||"road")==="road"?"on":""}">طريق</button>
+     <button type="button" data-v="corniche" class="${p.geo==="corniche"?"on":""}">كورنيش بمية</button>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">عدد العمارات (كورنيش)<input class="ds-in" type="number" min="0" max="12" step="1" id="wdBld" value="${Math.round(p.buildings==null?7:p.buildings)}"></label>
     <label class="ds-lab" style="margin-top:10px">الأرض والتلال</label>
     <div class="ds-seg" id="wdGnd">
      <button type="button" data-v="grass" class="${(p.ground||"grass")==="grass"?"on":""}">عشب</button>
@@ -165,7 +172,7 @@
     el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
-   seg("#wdAsp","aspect");seg("#wdQ","quality");seg("#wdGnd","ground");seg("#wdHillsT","hillsType");
+   seg("#wdAsp","aspect");seg("#wdQ","quality");seg("#wdGnd","ground");seg("#wdHillsT","hillsType");seg("#wdGeo","geo");
    const sceneEl=host.querySelector("#wdScene");
    if(sceneEl)sceneEl.onclick=e=>{const b=e.target.closest("button");if(!b)return;
     const sc=SCENES.find(x=>x[0]===b.dataset.v);if(!sc)return;
@@ -180,7 +187,7 @@
    bind("#wdCarsDir","carsDir",1);bind("#wdTreesN","treesN",1);bind("#wdTreesSp","treesSpacing",1);
    bind("#wdTreesDir","treesDir",1);bind("#wdTreesDepth","treesDepth",1);
    bind("#wdLampsN","lampsN",1);bind("#wdLampsSp","lampsSpacing",1);bind("#wdLampsDir","lampsDir",1);
-   bind("#wdLamps","lamps");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
+   bind("#wdLamps","lamps");bind("#wdBld","buildings");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
    bind("#wdPeds","peds");bind("#wdBikes","bikes");bind("#wdPedsN","pedsN",1);bind("#wdPedsDens","pedsDensity",1);
    bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
    bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);

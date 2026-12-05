@@ -14,7 +14,7 @@
  function rnd(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return (s%100000)/100000}}
 
  const DEF={
-  aspect:"9:16", quality:"light",
+  aspect:"9:16", quality:"light", geo:"road", buildings:7,
   hour:17.4, sunAz:200, sunSize:1,
   curve:.18, road:1,
   cars:6, speed:1,
@@ -1282,7 +1282,107 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
   ctx.restore();
  }
 
- /* ---------------- الرسم الكامل ---------------- */
+ 
+/* ---------------- جغرافيا: كورنيش بمية وعمارات ---------------- */
+function drawGeo(ctx,p,t,w,h,sky,proj,q){
+ const geo=p.geo||"road";
+ if(geo!=="corniche")return;
+ const half=4, walk=2.9;
+ const zs=[];for(let i=0;i<44;i++)zs.push(2+Math.pow(i/43,1.65)*(q.far*0.80));
+ const zFar=zs[zs.length-1], prF=proj(zFar), ppmF=prF.halfW/half;
+ const innerX=(z)=>{const pr=proj(z),ppm=pr.halfW/half;return {x:pr.xc+(half+walk)*ppm,y:pr.y,ppm}};
+
+ /* ===== عمارات على الشمال (بتبدأ من الأبعد للأقرب) ===== */
+ const bN=Math.max(0,Math.round(n(p.buildings,7)));
+ if(bN>0){
+  for(let i=bN-1;i>=0;i--){
+   const zc=20+i*13.5;
+   if(zc>q.far*0.85)continue;
+   const pr=proj(zc),ppm=pr.halfW/half;
+   const bwM=9+((i*37)%5)*1.4, bhM=11+((i*53)%7)*1.9;
+   const xR=pr.xc-(half+walk+3.2)*ppm, bwPx=bwM*ppm, bhPx=bhM*ppm;
+   const x0=xR-bwPx, y0=pr.y-bhPx;
+   if(bwPx<3||bhPx<3)continue;
+   /* وش المبنى */
+   const pal=[[206,196,180],[186,190,196],[214,202,178],[176,172,164],[200,190,186],[190,196,188],[222,210,190]];
+   const base=pal[i%pal.length];
+   const fc=mix(base,mix(sky.bot,[255,255,255],.4),(1-pr.q)*0.30);
+   ctx.fillStyle=rgb(fc);ctx.fillRect(x0,y0,bwPx,bhPx);
+   /* حرف مضيء على الشمال + ظل على اليمين */
+   ctx.fillStyle=rgba(mix(fc,[255,255,255],.5),.35);ctx.fillRect(x0,y0,Math.max(1,bwPx*0.06),bhPx);
+   ctx.fillStyle="rgba(0,0,0,.16)";ctx.fillRect(x0+bwPx*0.94,y0,Math.max(1,bwPx*0.06),bhPx);
+   /* سقف */
+   ctx.fillStyle=rgb(mix(fc,[0,0,0],.18));ctx.fillRect(x0,y0,bwPx,Math.max(1,bhPx*0.035));
+   /* شبابيك */
+   const floors=Math.max(2,Math.floor(bhM/3.1)), cols=Math.max(2,Math.floor(bwM/2.6));
+   const gw=bwPx/cols, gh=bhPx/floors;
+   const lit=sky.light<0.55;
+   for(let f=0;f<floors;f++)for(let c2=0;c2<cols;c2++){
+    const wx=x0+gw*(c2+0.22), wy=y0+gh*(f+0.30), ww=gw*0.56, wh=gh*0.44;
+    if(ww<1||wh<1)continue;
+    const on=lit?((i*7+f*3+c2*5)%5<2):false;
+    ctx.fillStyle=on?rgba([255,226,160],.92):rgba(mix(fc,[26,34,44],.62),.85);
+    ctx.fillRect(wx,wy,ww,wh);
+    if(pr.q>0.10){ctx.fillStyle="rgba(255,255,255,.10)";ctx.fillRect(wx,wy,ww,Math.max(1,wh*0.22))}
+   }
+   /* بلكونات */
+   if(pr.q>0.16){
+    for(let f=1;f<floors;f++){
+     const by=y0+gh*f;
+     ctx.fillStyle="rgba(255,255,255,.14)";ctx.fillRect(x0+bwPx*0.06,by-gh*0.06,bwPx*0.88,Math.max(1,gh*0.055));
+    }
+   }
+  }
+ }
+
+ /* ===== المية على يمين الطريق ===== */
+ ctx.save();
+ ctx.beginPath();
+ for(let i=0;i<zs.length;i++){const a=innerX(zs[i]);if(!i)ctx.moveTo(a.x,a.y);else ctx.lineTo(a.x,a.y)}
+ ctx.lineTo(w,prF.y);ctx.lineTo(w,h);
+ const a0=innerX(zs[0]);ctx.lineTo(a0.x,h);ctx.closePath();
+ const wg=ctx.createLinearGradient(0,prF.y,0,h);
+ wg.addColorStop(0,rgba(mix(sky.bot,[110,152,178],.55),1));
+ wg.addColorStop(.28,rgba(mix([26,84,116],[104,166,194],sky.light),1));
+ wg.addColorStop(1,rgba(mix([6,34,60],[14,58,88],sky.light),1));
+ ctx.fillStyle=wg;ctx.fill();
+ ctx.clip();
+ if(sky.light>0.15){
+  const sx=(window.__sunX!=null?window.__sunX:.5)*w;
+  const rg=ctx.createLinearGradient(0,prF.y,0,h);
+  rg.addColorStop(0,rgba([255,214,150],.28*sky.light));rg.addColorStop(1,rgba([255,214,150],0));
+  ctx.fillStyle=rg;ctx.fillRect(0,prF.y,w,h-prF.y);
+  for(let i=0;i<24;i++){
+   const yy=prF.y+(h-prF.y)*Math.pow(i/24,1.22);
+   const spread=w*(0.045+i*0.011), wob=Math.sin(t*1.6+i*0.9)*w*0.014;
+   ctx.fillStyle=rgba([255,236,200],Math.max(0,(0.15-i*0.0045))*sky.light);
+   ctx.beginPath();ctx.ellipse(sx+wob,yy,spread,Math.max(1,h*0.0022),0,0,TAU);ctx.fill();
+  }
+ }
+ for(let i=0;i<32;i++){
+  const k=i/32, yy=prF.y+(h-prF.y)*Math.pow(k,1.3);
+  const x0=w*0.40+w*0.58*k, len=w*(0.09+0.14*Math.abs(Math.sin(i*2.1+t*0.7)));
+  ctx.strokeStyle="rgba(255,255,255,"+(0.045+0.045*Math.abs(Math.sin(i*1.7+t*1.2))).toFixed(3)+")";
+  ctx.lineWidth=Math.max(1,h*0.0015);
+  ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x0+len,yy);ctx.stroke();
+ }
+ ctx.restore();
+
+ /* ===== حاجز حجري على حد المية ===== */
+ ctx.save();
+ ctx.beginPath();
+ for(let i=0;i<zs.length;i++){const a=innerX(zs[i]);if(!i)ctx.moveTo(a.x,a.y);else ctx.lineTo(a.x,a.y)}
+ for(let i=zs.length-1;i>=0;i--){const a=innerX(zs[i]);ctx.lineTo(a.x,a.y-1.05*a.ppm)}
+ ctx.closePath();
+ const pg=ctx.createLinearGradient(0,prF.y-1.05*ppmF,0,h);
+ pg.addColorStop(0,rgba(mix([206,198,182],sky.bot,.35),1));
+ pg.addColorStop(1,rgba(mix([150,142,128],[176,168,152],sky.light),1));
+ ctx.fillStyle=pg;ctx.fill();
+ ctx.strokeStyle="rgba(0,0,0,.18)";ctx.lineWidth=Math.max(1,h*0.0012);ctx.stroke();
+ ctx.restore();
+}
+
+/* ---------------- الرسم الكامل ---------------- */
  function render(ctx,p,t,w,h){
   const P=Object.assign({},DEF,p||{});
   const q=Q(P.quality);
@@ -1412,6 +1512,7 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
 
   /* أرض + طريق + جنبات */
   drawGround(ctx,P,t,w,h,sky,proj,q);
+  drawGeo(ctx,P,t,w,h,sky,proj,q);
 
   /* شارع حي: عربيات ودراجات ومشاة في قائمة واحدة من الأبعد للأقرب */
   const busy=cl(n(P.streetBusy,1),0,3);
