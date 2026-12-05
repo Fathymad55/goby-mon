@@ -1333,7 +1333,7 @@ function expDialog(){
   const el=document.createElement("div");
   el.id="expDlg";
   if(!document.getElementById("expDlgCSS")){const st=document.createElement("style");st.id="expDlgCSS";st.textContent="#expDlg{position:fixed;inset:0;z-index:320;background:#000a;backdrop-filter:blur(6px);display:flex!important;align-items:center;justify-content:center;padding:14px}#expDlg.hide{display:none!important}";document.head.appendChild(st)}
-  const segK=[["mp4","MP4"],["webm","WebM"],["wav","WAV"],["m4a","M4A"],["mp3","MP3"]];
+  const segK=[["mp4","MP4"],["webm","WebM"],["mov","MOV"],["mkv","MKV"],["wav","WAV"],["m4a","M4A"],["mp3","MP3"]];
   const segF=[["100","100%"],["75","75%"],["50","50%"],["25","25%"]];
   const segB=(id,arr)=>`<div class="ds-seg" id="${id}">${arr.map(([v,l],i)=>`<button type="button" data-v="${v}" class="${i?"":"on"}">${l}</button>`).join("")}</div>`;
   el.innerHTML=`<div class="ds-card" style="width:min(430px,94vw);max-height:90vh;overflow:auto;margin:0">
@@ -1349,6 +1349,7 @@ function expDialog(){
    <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
    <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
+   <p class="ds-note">MOV و MKV: بيصدّر MP4 الأول وبعدين يحوّل الحاوية بس (stream copy) بمحرك ffmpeg المدمج — نفس الجودة بالظبط، والتحويل بياخد ثواني، وأول مرة بس بيحمّل المحرك.</p>
    <p class="ds-note">التصدير بيتعمل فريم فريم: كل فريم بيترسم على توقيته بالظبط (مش تسجيل شاشة)، وبنفس كود الرسم اللي في البريفيو. النسبة الافتراضية 100% — قلّلها بس لو التصدير طويل.</p>
   </div>`;
   const segSync=(segId,sel)=>{const seg=el.querySelector(segId),s2=el.querySelector(sel);seg.querySelectorAll("button").forEach(b=>b.onclick=()=>{seg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));s2.value=b.dataset.v;s2.dispatchEvent(new Event("change"))})};
@@ -1360,7 +1361,7 @@ function expDialog(){
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
   const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
-   EXPUI.info.textContent=(k==="mp4"||k==="webm")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}};
+   EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}};
   const rOn=()=>{const on=el.querySelector("#exRange").checked;el.querySelector("#exT0").disabled=!on;el.querySelector("#exT1").disabled=!on;info()};
   el.querySelector("#exRange").onchange=rOn;el.querySelector("#exT0").oninput=info;el.querySelector("#exT1").oninput=info;
   el.querySelector("#exT1").value=(S.dur||0).toFixed(2);
@@ -1382,6 +1383,14 @@ function expDialog(){
     if(k==="wav"){await exportWav()}
     else if(k==="m4a"){await exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else if(k==="mp3"){await exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
+    else if(k==="mov"||k==="mkv"){
+     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — MOV/MKV محتاجينه";return}
+     EXPUI.st.textContent="بيصدّر الفيديو وبعدين يحوّل الحاوية (بدون إعادة ترميز)…";
+     const r=await REMUX.exportAs(k,{mul:m,...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
+     await deliverBlob(r.blob,r.ext);
+     EXPUI.st.textContent="تم ✔ ("+k.toUpperCase()+" — "+(r.bytes?(Math.round(r.bytes/1048576*10)/10+" ميجا"):"")+")";
+     return;
+    }
     else{
      if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
