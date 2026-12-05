@@ -120,6 +120,42 @@
   return {code:L.join("\n"),names};
  }
 
+ /* ============ تحويل الحركة لكي فريمات حقيقية على التايم لاين ============ */
+ /* بياخد الكود اللي في الكارت، بيقيسه على طول الكليب، وبيحوّله كي فريمات في نظام الكي فريمات
+    الموجود في البرنامج نفسه (x, y, sc, rot, op) — فبتظهر على التايم لاين وتتعدّل من قسم «كي فريم وأتمتة». */
+ function toKeyframes(c,code){
+  if(!c||!code)return {err:"مفيش كود نحوّله"};
+  let f;
+  try{f=compile(code)}catch(e){return {err:"الكود فيه خطأ: "+((e&&e.message)||e)}}
+  const dur=Math.max(.1,+c.dur||1);
+  const N=Math.max(2,Math.min(40,Math.round(dur*10)));
+  const P=c.p||{};
+  const bx=(P.x!=null?P.x:.5), by=(P.y!=null?P.y:.5), bs=(P.sc||1), bop=(P.op!=null?P.op:1);
+  const brot=(P.rot||0); /* بالراديان في خصائص الكليب */
+  const K={x:[],y:[],sc:[],rot:[],op:[]};
+  for(let i=0;i<N;i++){
+   const t=dur*i/(N-1);
+   let o;
+   try{o=f(t,dur,1080,1920,P)}catch(e){return {err:"الكود وقع عند الثانية "+t.toFixed(2)+": "+((e&&e.message)||e)}}
+   if(!o||typeof o!=="object")return {err:"الكود مرجّعش كائن حركة عند الثانية "+t.toFixed(2)};
+   const dx=+o.dx||0, dy=+o.dy||0, sc=(o.scale==null?1:+o.scale), rt=+o.rot||0, al=(o.alpha==null?1:+o.alpha);
+   const e="ease";
+   K.x.push([+t.toFixed(3),+(bx+dx).toFixed(5),e]);
+   K.y.push([+t.toFixed(3),+(by+dy).toFixed(5),e]);
+   K.sc.push([+t.toFixed(3),+(bs*(isFinite(sc)&&sc!==0?sc:1)).toFixed(5),e]);
+   K.rot.push([+t.toFixed(3),+((brot+rt)*180/Math.PI).toFixed(3),e]);
+   K.op.push([+t.toFixed(3),+Math.max(0,Math.min(1,bop*(isFinite(al)?al:1))).toFixed(4),e]);
+  }
+  /* نشيل الخصائص اللي مش بتتغيّر — عشان التايم لاين يفضل نضيف */
+  const out={};
+  for(const k in K){
+   const a=K[k],first=a[0][1],moving=a.some(x=>Math.abs(x[1]-first)>1e-4);
+   if(moving)out[k]=a;
+  }
+  if(!Object.keys(out).length)return {err:"الحركة دي مش بتغيّر حاجة في العنصر (كل القيم ثابتة)"};
+  return {kf:out,keys:Object.keys(out),samples:N};
+ }
+
  /* ============ كروت الواجهة ============ */
  /* اقتراحات الحركة — بتتغيّر حسب نوع العنصر المحدد */
  const SUGS={
@@ -186,7 +222,7 @@
      '<div class="ds-hd" style="margin-bottom:6px"><span class="ds-ic">◈</span><b>كود حركة (JavaScript)</b><span class="ds-badge">بيشتغل في المعاينة والتصدير</span></div>'+
      '<div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px"><input id="caOn" type="checkbox" '+(P.on?"checked":"")+' style="width:auto"><span>تشغيل كود الحركة على العنصر</span></div>'+
      '<textarea id="caCode" dir="ltr" spellcheck="false" style="width:100%;min-height:132px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;background:#12141a;color:#e6e8ee;border:1px solid #2a2d36;border-radius:8px;padding:8px;resize:vertical">'+String(P.code||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</textarea>'+
-     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ds-btn" id="caPrev">معاينة</button><button class="ds-btn pri" id="caApply">تنفيذ على العنصر</button><button class="ds-btn" id="caClr">امسح الكود</button></div>'+
+     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ds-btn" id="caPrev">معاينة</button><button class="ds-btn pri" id="caApply">تنفيذ على العنصر</button><button class="ds-btn" id="caKf">حوّلها لكي فريمات</button><button class="ds-btn" id="caClr">امسح الكود</button></div>'+
      '<div id="caMsg" class="ds-lab" style="margin-top:6px;line-height:1.7"></div>'+
      '<div style="margin-top:10px;border-top:1px solid #2a2d36;padding-top:8px">'+
       '<div class="ds-lab" style="margin-bottom:4px">اكتب أمر بالعربي والبرنامج يحوّله كود:</div>'+
@@ -223,6 +259,21 @@
     commit(src,true);
     const on=el.querySelector("#caOn");if(on)on.checked=true;
     msg("اتنفذ على العنصر واتحفظ. شغّل المعاينة وشوفه بيتحرك.",true);
+   };
+   el.querySelector("#caKf").onclick=()=>{
+    const src=code();
+    if(!src){msg("اكتب كود الأول أو حوّل أمر بالعربي.",false);return}
+    const r=toKeyframes(c,src);
+    if(r.err){msg(r.err,false);return}
+    try{snap()}catch(e){}
+    window.__caPrev=null;clearTimeout(window.__caPrevT);
+    const prevCode=(c.ca&&c.ca.code)||src;
+    c.kf=r.kf;
+    c.ca={on:false,code:prevCode}; /* الكود بيتوقف عشان الحركة متتطبقش مرتين — الكود نفسه لسه محفوظ في الكارت */
+    try{buildTL()}catch(e){}
+    try{insp()}catch(e){}
+    try{req()}catch(e){}
+    msg("بقت "+r.samples+" كي فريم على التايم لاين ("+r.keys.join(", ")+"). الكود اتوقف عشان ميتطبقش مرتين، وتقدر ترجّعه من نفس الكارت. عدّل الكي فريمات من قسم «كي فريم وأتمتة».",true);
    };
    el.querySelector("#caClr").onclick=()=>{el.querySelector("#caCode").value="";commit("",false);const on=el.querySelector("#caOn");if(on)on.checked=false;msg("اتمسح، والحركة اتوقفت.",true)};
    el.querySelector("#caOn").onchange=e=>{const on=e.target.checked;const src=code();if(on&&!src){msg("اكتب كود الأول أو حوّل أمر بالعربي.",false);e.target.checked=false;return}commit(src,on);msg(on?"شغّال.":"متوقف.",true)};
