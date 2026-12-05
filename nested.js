@@ -6,13 +6,14 @@
  if(window.NEST)return;
  const CV=document.createElement("canvas");
  let depth=0;
+ const chain=[];   // سلسلة السيكوينسات اللي بتترندر دلوقتي (لمنع الدواير)
  const list=()=>{if(!Array.isArray(S.seqs))S.seqs=[];return S.seqs};
  const byId=id=>list().find(s=>s.id===id);
  const path=()=>{if(!Array.isArray(S.seqPath))S.seqPath=[];return S.seqPath};
  const stack=[];   // سياق التايم لاين الخارجي وقت الدخول
 
  function paint(ctx,c,t,w,h,P,lt){
-  const sq=byId(c.seqId);if(!sq||depth>=2)return;
+  const sq=byId(c.seqId);if(!sq||depth>=6||chain.indexOf(sq.id)>=0)return;
   const off=(P&&P.in)||0,inner=lt-off;
   if(inner<0||inner>=sq.dur)return;
   const sc=Math.min(1,CS||1);
@@ -21,9 +22,9 @@
   const g=CV.getContext("2d");g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cw,chh);
   const save={c:S.clips,tr:S.tracks,d:S.dur,ck:S.camK};
   S.clips=sq.clips;S.tracks=sq.tracks;S.dur=sq.dur;S.camK=sq.camK||[];
-  depth++;
+  depth++;chain.push(sq.id);
   try{draw(g,inner,w,h,sc,{})}catch(e){}
-  depth--;
+  chain.pop();depth--;
   S.clips=save.c;S.tracks=save.tr;S.dur=save.d;S.camK=save.ck;
   const k=(P&&P.fit==="contain"?Math.min:Math.max)(w/cw,h/chh);
   ctx.drawImage(CV,w/2-cw*k/2,h/2-chh*k/2,cw*k,chh*k);

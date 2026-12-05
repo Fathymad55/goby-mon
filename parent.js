@@ -18,6 +18,51 @@
   return {tx,ty,s,rot,a};
  }
 
+ const CROPK=["cl","cr","ct","cb","kx0","ky0","kx1","ky1"];
+ function crop(c,P,t){
+  // الابن بيورّث القص من الأب لو هو مش حاطط قص بنفسه
+  let cur=c,g=0;
+  while(cur&&cur.parent&&g++<20){
+   const p=S.clips.find(x=>x.id===cur.parent);if(!p)break;
+   const lt=t-p.start,PP=p.kf?Object.assign({},p.p||{},kfP(p,lt)):(p.p||{});
+   for(const k of CROPK)if(P[k]===undefined&&PP[k]!==undefined)P[k]=PP[k];
+   cur=p;
+  }
+  return P;
+ }
+ // كليب الأب اللي بيتسلف منه قناع عزل الشخص (لو الابن ملوش قناع)
+ function maskSrc(c){
+  if(!c||!window.VMASK)return null;
+  const VM=VMASK.VM||{};
+  if(VM[c.id])return c;
+  if(!c.parent)return null;
+  let cur=c,g=0;
+  while(cur&&cur.parent&&g++<20){
+   const p=S.clips.find(x=>x.id===cur.parent);if(!p)break;
+   if(VM[p.id]&&p.vm)return p;
+   cur=p;
+  }
+  return null;
+ }
+ function shareMask(c){
+  try{
+   if(!window.VMASK||!c||!c.parent)return;
+   const VM=VMASK.VM,p=S.clips.find(x=>x.id===c.parent);
+   if(p&&VM[p.id]&&p.vm){VM[c.id]=VM[p.id];c.vm=Object.assign({on:true,lo:0,hi:1,feather:.2,inv:false,step:.1},p.vm);c.vmFrom=p.id}
+  }catch(e){}
+ }
+ function unshare(c){
+  try{if(window.VMASK&&c&&c.vmFrom){const VM=VMASK.VM;if(VM[c.id]&&VM[c.id]===VM[c.vmFrom])delete VM[c.id];delete c.vmFrom}}catch(e){}
+ }
+ function sync(c){
+  try{
+   if(!window.VMASK||!c||!c.parent||!c.vmFrom)return;
+   const VM=VMASK.VM,p=S.clips.find(x=>x.id===c.parent);
+   if(!p||!VM[p.id])return;
+   if(VM[c.id]!==VM[p.id])VM[c.id]=VM[p.id];
+   if(c.vm&&p.vm)c.vm.on=p.vm.on;
+  }catch(e){}
+ }
  function setParent(c,pid){
   if(!c)return;
   if(pid===c.id)return toast("مش ممكن الكليب يكون أب لنفسه");
@@ -25,8 +70,8 @@
   let cur=S.clips.find(x=>x.id===pid),g=0;
   while(cur&&cur.parent&&g++<50){if(cur.parent===c.id)return toast("ده بيعمل دايرة (الكليب ده أصلاً أب للأب)");cur=S.clips.find(x=>x.id===cur.parent)}
   snap();
-  if(pid)c.parent=pid;else delete c.parent;
-  S.dirty=true;buildTL();insp();req();
+  if(pid){c.parent=pid;shareMask(c)}else{unshare(c);delete c.parent}
+  S.dirty=true;buildTL();try{insp()}catch(e){}req();
   toast(pid?"اتربط بالأب — حركته بقت تورّث":"اتفك الربط");
  }
 
@@ -55,5 +100,5 @@
  }
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",()=>setTimeout(init,250));else setTimeout(init,250);
  setTimeout(init,1500);
- window.PARENT={xf,setParent,kids};
+ window.PARENT={xf,setParent,kids,crop,maskSrc,shareMask,unshare,sync};
 })();

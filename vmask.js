@@ -33,8 +33,8 @@
   return {n,sec,fps:n/sec,w,h}}
  // ---- رسم ----
  const AC=document.createElement("canvas"),MC=document.createElement("canvas"),last={};
- function alphaFor(c,lt){const d=VM[c.id],p=c.vm;if(!d)return null;
-  const u=Math.max(0,Math.min(d.n-1,lt/d.step)),i0=Math.floor(u),i1=Math.min(d.n-1,i0+1),f=u-i0,key=[c.id,i0,i1,Math.round(f*20),p.lo,p.hi].join("|");
+ function alphaFor(c,lt,src){src=src||c;const d=VM[src.id],p=src.vm;if(!d)return null;
+  const u=Math.max(0,Math.min(d.n-1,lt/d.step)),i0=Math.floor(u),i1=Math.min(d.n-1,i0+1),f=u-i0,key=[src.id,i0,i1,Math.round(f*20),p.lo,p.hi].join("|");
   if(last.key===key)return AC;
   if(AC.width!==d.w||AC.height!==d.h){AC.width=d.w;AC.height=d.h}
   const x=AC.getContext("2d"),img=x.createImageData(d.w,d.h),o=img.data,A=d.masks[i0],B=d.masks[i1],lo=p.lo,hi=Math.max(lo+.01,p.hi);
