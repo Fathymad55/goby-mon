@@ -7624,10 +7624,11 @@ async function expStart(norm){
  const SR=48000;let acodec=null;
  for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
  const mv=isW?{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps}:{codec:(vc==="hevc"?"hevc":vc==="av1"?"av1":"avc"),width:W,height:H};
+ const audioFallback=!isW&&!!acodec&&acodec[0]==="opus";
  const ma=acodec?{codec:isW?"A_OPUS":acodec[1],numberOfChannels:2,sampleRate:SR}:null;
  const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{}),fastStart:"in-memory"});
  const bitrate=Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1));
- const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
+ const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,audioFallback,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
@@ -7670,7 +7671,8 @@ async function expRun(X){
  window.__lastExport={secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
-  const sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
+  let sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
+  if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
  X.done=true;EXPSESS=null;EXPPAUSED=null;try{await EXPS.clear()}catch(e){};return true;
