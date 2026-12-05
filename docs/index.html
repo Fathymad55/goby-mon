@@ -17214,7 +17214,7 @@ function cap(g,a,b,ra,rb,fill,light,stroke,lw){
  if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1.2;g.stroke()}
 }
 
-function limbSil(g,cam,pts,rads,fill,L,stroke,lw){
+function limbSil(g,cam,pts,rads,fill,L,stroke,lw,flat){
  const P=pts.map((p,i)=>{const q=cam.proj(p);return {x:q.x,y:q.y,r:Math.max(.8,rads[i]*q.s),vis:q.vis}});
  for(const q of P)if(!q.vis)return;
  const n=P.length, seg=[];
@@ -17247,7 +17247,8 @@ function limbSil(g,cam,pts,rads,fill,L,stroke,lw){
  if(stroke==="__path")return;
  const mid=Math.floor(n/2), rr=Math.max(2,P[mid].r), lx=(L&&L.x)||-.7, ly=(L&&L.y)||-.7;
  const gr=g.createLinearGradient(P[mid].x+lx*rr,P[mid].y+ly*rr,P[mid].x-lx*rr*1.15,P[mid].y-ly*rr*1.15);
- gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62));
+ if(flat){gr.addColorStop(0,shadeC(fill,1.06));gr.addColorStop(.5,fill);gr.addColorStop(1,shadeC(fill,.88))}
+ else{gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62))}
  g.fillStyle=gr;g.fill();
  if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1;g.stroke()}
 }
@@ -18104,9 +18105,18 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     // رقبة واقفة
     const nk=cam.proj(vadd(P.neck,V(0,-M.chest*h*.02,0)));
     if(nk.vis){
-     g.beginPath();g.ellipse(nk.x,nk.y,Math.max(2,M.shoulder*h*.30*nk.s),Math.max(1.4,M.shoulder*h*.12*nk.s),0,0,TAU);
-     g.fillStyle=shadeC(pants,1.06);g.fill();
-     g.strokeStyle=alpha(shadeC(pants,.5),.6);g.lineWidth=1.2;g.stroke();
+     const nw=Math.max(2,M.shoulder*h*.155*nk.s), nh=Math.max(1.2,M.shoulder*h*.072*nk.s);
+     /* فتحة رقبة صغيرة بشكلها عند قاعدة الرقبة، والقفلة تحتها — مش بيضة على الصدر */
+     g.beginPath();
+     g.moveTo(nk.x-nw,nk.y-nh*.15);
+     g.quadraticCurveTo(nk.x-nw*.55,nk.y+nh*1.45,nk.x,nk.y+nh*1.85);
+     g.quadraticCurveTo(nk.x+nw*.55,nk.y+nh*1.45,nk.x+nw,nk.y-nh*.15);
+     g.quadraticCurveTo(nk.x,nk.y-nh*.35,nk.x-nw,nk.y-nh*.15);
+     g.closePath();
+     g.fillStyle=shadeC(pants,.42);g.fill();
+     g.strokeStyle=alpha(shadeC(pants,.55),.55);g.lineWidth=Math.max(1,nw*.09);g.stroke();
+     g.beginPath();g.moveTo(nk.x,nk.y+nh*1.85);g.lineTo(nk.x,nk.y+nh*3.0);
+     g.strokeStyle=alpha(shadeC(pants,.6),.45);g.lineWidth=Math.max(1,nw*.09);g.stroke();
     }
     // تطريز على الصدر
     if(ch.embroidery){
@@ -18153,7 +18163,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     : (bst
        ? [M.shoulder*h*.86*bd,M.shoulder*h*.80*bd,M.shoulder*h*.84*bd,M.shoulder*h*.94*bd,M.shoulder*h*.90*bd,M.shoulder*h*.70*bd]
        : [M.shoulder*h*.82*bd,M.shoulder*h*.78*bd,M.shoulder*h*.80*bd,M.shoulder*h*.95*bd,M.shoulder*h*.92*bd,M.shoulder*h*.72*bd]);
-   limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
+   limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2,loose);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
    fabric(g,cam,low,P.neck,M.hipHalf*h*.9*bd,tcol,9);
