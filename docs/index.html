@@ -15689,9 +15689,8 @@ STU.addToTimeline=function(){
      LOADER.load(m.f,gl=>{
       CACHE[m.f]=gl;GRP.userData.ready=1;GRP.userData.url=m.f;
       GRP.add(gl.scene);
-      MX=new THREE.AnimationMixer(gl.scene);
-      const clip=gl.animations.find(a=>new RegExp(p.act,"i").test(a.name))||gl.animations[0];
-      if(clip)MX.clipAction(clip).play();
+      GRP.userData.clips=gl.animations||[];
+      GRP.userData.act="";
       place(p);
      },undefined,()=>{LOADING[m.f]=0});
     });
@@ -15701,11 +15700,22 @@ STU.addToTimeline=function(){
   const gl=CACHE[m.f];
   if(GRP.userData.url!==m.f&&gl){
    GRP.clear();GRP.add(gl.scene);GRP.userData.url=m.f;
-   MX=new THREE.AnimationMixer(gl.scene);
-   const clip=gl.animations.find(a=>new RegExp(p.act,"i").test(a.name))||gl.animations[0];
-   if(clip)MX.clipAction(clip).play();
+   GRP.userData.clips=gl.animations||[];GRP.userData.act="";
   }
-  if(MX){MX.timeScale=1;MX.update(1/60);const tt=(p.t0||0)+t;MX.setTime(tt%(MX._clipDur||4)||tt)}
+  const clips=GRP.userData.clips||[];
+  const want=p.act||"walk";
+  if(want!==GRP.userData.act&&clips.length){
+   GRP.userData.act=want;
+   if(!MX)MX=new THREE.AnimationMixer(gl.scene);
+   MX.stopAllAction();
+   const clip=clips.find(a=>new RegExp(want,"i").test(a.name))||clips[0];
+   GRP.userData.clip=clip;MX.clipAction(clip).play();
+  }
+  if(MX&&GRP.userData.clip){
+   const dur=GRP.userData.clip.duration||1;
+   const tt=want==="idle"?(p.t0||0):((p.t0||0)+t)%dur;
+   MX.setTime(tt);
+  }
   place(p);
   R.render(S,CAM);
   ctx.clearRect(0,0,cv.width,cv.height);
