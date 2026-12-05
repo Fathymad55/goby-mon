@@ -58,6 +58,43 @@ function cap(g,a,b,ra,rb,fill,light,stroke,lw){
  if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1.2;g.stroke()}
 }
 
+function limbSil(g,cam,pts,rads,fill,L,stroke,lw){
+ const P=pts.map((p,i)=>{const q=cam.proj(p);return {x:q.x,y:q.y,r:Math.max(.8,rads[i]*q.s),vis:q.vis}});
+ for(const q of P)if(!q.vis)return;
+ const n=P.length, seg=[];
+ for(let i=0;i<n-1;i++){
+  const dx=P[i+1].x-P[i].x, dy=P[i+1].y-P[i].y, d=Math.hypot(dx,dy)||1;
+  seg.push({nx:-dy/d, ny:dx/d, ux:dx/d, uy:dy/d});
+ }
+ const left=[], right=[];
+ for(let i=0;i<n;i++){
+  let nx,ny;
+  if(i===0){nx=seg[0].nx;ny=seg[0].ny}
+  else if(i===n-1){nx=seg[n-2].nx;ny=seg[n-2].ny}
+  else{
+   let ax=seg[i-1].nx+seg[i].nx, ay=seg[i-1].ny+seg[i].ny;
+   const al=Math.hypot(ax,ay)||1; ax/=al; ay/=al;
+   const c=ax*seg[i].nx+ay*seg[i].ny;
+   const kk=1/Math.max(.58,c);
+   nx=ax*kk; ny=ay*kk;
+  }
+  left.push({x:P[i].x+nx*P[i].r, y:P[i].y+ny*P[i].r});
+  right.push({x:P[i].x-nx*P[i].r, y:P[i].y-ny*P[i].r});
+ }
+ g.beginPath();
+ g.moveTo(left[0].x,left[0].y);
+ for(let i=1;i<n;i++)g.lineTo(left[i].x,left[i].y);
+ g.quadraticCurveTo(P[n-1].x+seg[n-2].ux*P[n-1].r*1.25,P[n-1].y+seg[n-2].uy*P[n-1].r*1.25,right[n-1].x,right[n-1].y);
+ for(let i=n-2;i>=0;i--)g.lineTo(right[i].x,right[i].y);
+ g.quadraticCurveTo(P[0].x-seg[0].ux*P[0].r*1.1,P[0].y-seg[0].uy*P[0].r*1.1,left[0].x,left[0].y);
+ g.closePath();
+ const mid=Math.floor(n/2), rr=Math.max(2,P[mid].r), lx=(L&&L.x)||-.7, ly=(L&&L.y)||-.7;
+ const gr=g.createLinearGradient(P[mid].x+lx*rr,P[mid].y+ly*rr,P[mid].x-lx*rr*1.15,P[mid].y-ly*rr*1.15);
+ gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62));
+ g.fillStyle=gr;g.fill();
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1;g.stroke()}
+}
+
 function ik2(root,target,a,b,pole){
  let d=vsub(target,root), dist=vlen(d);
  const maxL=a+b-0.6, minL=Math.abs(a-b)+0.6;
@@ -183,7 +220,7 @@ function gaitFoot(ph,S,lift){
 
 function buildPose(p,t){
  const S=resolveSeq(p,t);
- const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1};
+ const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12,bust:1,belly:0},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94,bust:0,belly:.7}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5};
  const h=clamp((p.char.height||1)*BT.h,.5,1.6), bd=clamp((p.char.build||1)*BT.bd,.6,1.5);
  const yawDeg=(p.dir&&(p.dir.auto===0||p.dir.auto===false))?(p.dir.yaw||0):S.yaw;
  const yaw=yawDeg*RAD, act=S.act, ph=S.phase;
@@ -513,15 +550,13 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  function leg(hip,knee,ank,toe){
   push(dep(vlerp(hip,ank,.5)),()=>{
    const skinL=alpha(line,.3);
-   if(cov<1){
-    cylT(g,cam,hip,knee,rThigh*1.02,rThigh*.82,skin,L,skinL);
-    cylT(g,cam,knee,ank,rShin*.94,rShin*.6,skin,L,skinL);
-    ball(g,cam,knee,rThigh*.8,skin,L,skinL);
-   }
-   cylT(g,cam,hip,knee,rThigh*1.14,rThigh*.9,pants,L,OUT);
-   if(cov>=1)cylT(g,cam,knee,ank,rShin*1.04,rShin*.66,pants,L,OUT);
-   else if(cov>.02)cylT(g,cam,knee,vlerp(knee,ank,cov*2-1),rShin*1.02,rShin*.9,pants,L,OUT);
-   ball(g,cam,knee,rThigh*.92,pants,L,OUT);
+   const calf=vlerp(knee,ank,.34), thg=vlerp(hip,knee,.28);
+   limbSil(g,cam,[hip,thg,knee,calf,ank],[rThigh*1.02,rThigh*1.08,rThigh*.84,rShin*.9,rShin*.58],skin,L,skinL,1);
+   const hem=cov>=1?ank:vlerp(knee,ank,clamp(cov,0,1));
+   limbSil(g,cam,[hip,thg,knee,calf,hem],[rThigh*1.14,rThigh*1.2,rThigh*.92,rShin*.98,rShin*.66],pants,L,OUT,1);
+   const gl=vadd(hip,vadd(vmul(F,-1),vmul(rightW(yaw),0)));
+   const gp=vadd(vadd(hip,vadd(vmul(F,-M.hipHalf*h*.52),V(0,-M.hipHalf*h*.5,0))),vmul(rightW(yaw),0));
+   ball(g,cam,gp,rThigh*.72,pants,L,null);
    ball(g,cam,ank,rShin*.62,shoes,L,alpha(shadeC(shoes,.4),.6));
    const a1=cam.proj(ank),a2=cam.proj(toe);
    if(a1.vis&&a2.vis)cap(g,a1,a2,Math.max(1,rShin*1.05*a1.s),Math.max(1,rShin*.7*a2.s),shoes,ls,alpha(shadeC(shoes,.4),.6),1);
@@ -554,6 +589,23 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const r1=M.hipHalf*h*1.16*bd*a.s, rw=M.hipHalf*h*1.04*bd*aw.s, r2=M.shoulder*h*1.0*bd*b.s;
    if(a0.vis&&aw.vis)cap(g,a0,aw,r1,rw,tcol,ls,OUT,1.2);
    if(aw.vis&&b.vis)cap(g,aw,b,rw,r2,tcol,ls,OUT,1.2);
+   if(BT.bust>0){
+    [-1,1].forEach(sd=>{
+     const c=cam.proj(vadd(vlerp(P.hip,P.chest,.74),vmul(rightW(P.yaw),sd*M.shoulder*h*.30*bd)));
+     if(c.vis){g.beginPath();g.ellipse(c.x,c.y,M.shoulder*h*.40*c.s,M.shoulder*h*.33*c.s,0,0,TAU);
+      g.fillStyle=shadeC(tcol,1.05);g.fill();g.strokeStyle=alpha(shadeC(tcol,.72),.45);g.lineWidth=1;g.stroke();}
+    });
+    const cl=cam.proj(vadd(vlerp(P.hip,P.chest,.58),V(0,0,0)));
+    if(cl.vis){g.beginPath();g.ellipse(cl.x,cl.y,M.shoulder*h*.26*cl.s,M.shoulder*h*.1*cl.s,0,0,TAU);
+     g.fillStyle=alpha(shadeC(tcol,.7),.35);g.fill();}
+   } else if(BT.belly>0){
+    const bl=cam.proj(vadd(vlerp(P.hip,P.chest,.42),vmul(F,M.hipHalf*h*.5)));
+    if(bl.vis){g.beginPath();g.ellipse(bl.x,bl.y,M.hipHalf*h*.62*bl.s,M.hipHalf*h*.5*bl.s,0,0,TAU);
+     g.fillStyle=alpha(shadeC(tcol,1.06),.5);g.fill();}
+    const pec=cam.proj(vadd(vlerp(P.hip,P.chest,.78),vmul(F,M.hipHalf*h*.4)));
+    if(pec.vis){g.beginPath();g.ellipse(pec.x,pec.y,M.shoulder*h*.42*pec.s,M.shoulder*h*.13*pec.s,0,0,TAU);
+     g.fillStyle=alpha(shadeC(tcol,.78),.4);g.fill();}
+   }
    if(wd==="jacket"){
     const hipP=vlerp(P.hip,P.chest,.55);
     [-1,1].forEach(sd=>{
@@ -581,20 +633,14 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  });
  push(dep(P.neck)-1,()=>{
   const a=cam.proj(P.neck),b=cam.proj(vadd(P.neck,vmul(P.headUp,P.headR*.5)));
-  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.neck*h*.42*a.s),Math.max(1,M.neck*h*.38*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
+  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.shoulder*h*.27*bd*a.s),Math.max(1,M.shoulder*h*.25*bd*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
  });
  function arm(sh,el,ha){
   push(dep(vlerp(sh,ha,.5)),()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
-   ball(g,cam,sh,rUp*1.0,sleeveLen>0.02?shirt:skin,L,sleeveLen>0.02?OUT:sl);
-   if(sleeveLen>0.02)cylT(g,cam,sh,midEl,rUp*.94,rUp*.86,shirt,L,OUT);
-   if(sleeveLen<.98)cylT(g,cam,midEl,el,rUp*.9,rUp*.78,skin,L,sl);
-   if(sleeveLen>0.02&&sleeveLen<.99){const cq=cam.proj(midEl);if(cq.vis){g.beginPath();g.arc(cq.x,cq.y,Math.max(1,rUp*cq.s*.9),0,TAU);g.fillStyle=shadeC(shirt,.8);g.fill();}}
-   ball(g,cam,el,rUp*.8,skin,L,sl);
-   cylT(g,cam,el,ha,rFore*.96,rFore*.62,skin,L,sl);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
-   cylT(g,cam,ha,tip,rFore*.6,rFore*.4,skin,L,sl);
-   ball(g,cam,tip,rFore*.42,skin,L,sl);
+   limbSil(g,cam,[sh,el,ha,tip],[rUp*.92,rUp*.78,rFore*.6,rFore*.4],skin,L,sl,1);
+   if(sleeveLen>0.02)limbSil(g,cam,[sh,vlerp(sh,el,Math.min(1,sleeveLen+.07))],[rUp*1.02,rUp*.86],shirt,L,OUT,1);
   });
  }
  arm(P.shL,P.elL,P.haL);
@@ -659,8 +705,14 @@ function drawFace(g,cam,P,ch,L){
  [-1,1].forEach(sd=>{
   const e=surf(sd*78,-5,1.0);
   if(e.vis>.05){
-   g.beginPath();g.ellipse(e.x,e.y,R*.145*e.s,R*.205*e.s,0,0,TAU);
-   g.fillStyle=shadeC(ch.skin,.88);g.fill();g.strokeStyle=alpha(dark,.45);g.lineWidth=1;g.stroke();
+   const ew=R*.15*e.s, eh=R*.215*e.s;
+   g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);
+   g.fillStyle=shadeC(ch.skin,.9);g.fill();
+   g.strokeStyle=alpha(dark,.5);g.lineWidth=Math.max(1,R*.035*e.s);g.stroke();
+   g.beginPath();g.ellipse(e.x+sd*ew*.16,e.y-eh*.06,ew*.54,eh*.6,0,0,TAU);
+   g.strokeStyle=alpha(dark,.48);g.lineWidth=Math.max(1.1,R*.034*e.s);g.stroke();
+   g.beginPath();g.arc(e.x+sd*ew*.08,e.y+eh*.4,ew*.34,0,TAU);
+   g.fillStyle=shadeC(ch.skin,.99);g.fill();
   }
  });
  [-1,1].forEach(sd=>{
@@ -678,7 +730,13 @@ function drawFace(g,cam,P,ch,L){
   g.save();g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.clip();
   g.beginPath();g.ellipse(e.x,e.y-eh*1.05,ew*1.25,eh*.95,0,0,TAU);g.fillStyle="rgba(120,78,54,.13)";g.fill();
   g.restore();
-  g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.92);g.lineWidth=Math.max(1.3,R*.052*e.s);g.lineCap="round";g.stroke();
+  g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.92);g.lineWidth=Math.max(1.3,R*.05*e.s);g.lineCap="round";g.stroke();
+  for(let li=0;li<5;li++){
+   const aa=Math.PI*(.14+li*.18), px=e.x+Math.cos(aa)*ew*.98, py=e.y-Math.sin(aa)*eh*.98;
+   const ox=Math.cos(aa)*ew*.24, oy=-Math.sin(aa)*eh*.26;
+   g.beginPath();g.moveTo(px,py);g.lineTo(px+ox,py+oy);
+   g.strokeStyle=alpha(dark,.85);g.lineWidth=Math.max(1,R*.026*e.s);g.stroke();
+  }
   g.beginPath();g.ellipse(e.x,e.y+eh*.02,ew,eh*.92,0,.12,Math.PI-.12);g.strokeStyle=alpha(dark,.30);g.lineWidth=Math.max(1,R*.028*e.s);g.stroke();
   const by=e.y-eh-R*.10*e.s*k, bw=ew*1.26;
   g.beginPath();g.moveTo(e.x-bw,e.y-eh-R*.14*e.s*k+brow*R*.20*e.s*sd*-1);
@@ -771,6 +829,19 @@ function drawHair(g,cam,P,ch,L){
   g.ellipse(bc.x-dy*.02,bc.y-Rpx*.44,Rpx*.95,Rpx*(.3+.12*(1-Math.abs(dotF))),hang,0,TAU);
   g.fillStyle=shadeC(hairC,.98);g.fill();
  }
+ g.save();
+ g.beginPath();g.arc(pc.x,pc.y,Rpx*1.02,0,TAU);g.clip();
+ for(let i=0;i<30;i++){
+  const t=i/29, a0=Math.PI*(.10+t*.80), r0=Rpx*.2;
+  const sx=pc.x+Math.cos(a0)*r0*1.5, sy=pc.y-Rpx*.5+Math.sin(a0)*r0*.6;
+  const ex=pc.x+Math.cos(a0)*Rpx*1.05, ey=pc.y-Rpx*.5+Math.sin(a0)*Rpx*1.08;
+  const cx=(sx+ex)/2+Math.cos(a0+1.1)*Rpx*.12, cy=(sy+ey)/2+Rpx*.05;
+  g.beginPath();g.moveTo(sx,sy);g.quadraticCurveTo(cx,cy,ex,ey);
+  g.strokeStyle=(i%3===0?shadeC(hairC,1.5):(i%3===1?shadeC(hairC,.7):shadeC(hairC,1.12)));
+  g.lineWidth=Math.max(1,Rpx*(i%3===0?.032:.022));
+  g.globalAlpha=.55;g.stroke();
+ }
+ g.globalAlpha=1;g.restore();
  g.save();
  if(dotF<-0.15){g.restore();}
  else{
