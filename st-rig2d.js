@@ -183,7 +183,8 @@ function gaitFoot(ph,S,lift){
 
 function buildPose(p,t){
  const S=resolveSeq(p,t);
- const h=clamp(p.char.height||1,.7,1.4), bd=clamp(p.char.build||1,.75,1.35);
+ const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1};
+ const h=clamp((p.char.height||1)*BT.h,.5,1.6), bd=clamp((p.char.build||1)*BT.bd,.6,1.5);
  const yawDeg=(p.dir&&(p.dir.auto===0||p.dir.auto===false))?(p.dir.yaw||0):S.yaw;
  const yaw=yawDeg*RAD, act=S.act, ph=S.phase;
  const legA=(M.thigh+M.shin)*h, hipH=M.hipH*h;
@@ -295,21 +296,21 @@ function buildPose(p,t){
  const hip=W(V(0,hipH+bob+bodyY,sway*.35));
  const chest=W(V(Math.sin(lean)*(M.spine*h),hipH+bob+bodyY+M.spine*h*Math.cos(lean),sway));
  const neckP=W(V(Math.sin(lean*1.15)*(M.spine+M.chest)*h,hipH+bob+bodyY+(M.spine+M.chest)*h*Math.cos(lean),sway*.8));
- const headC=vadd(neckP,vadd(vmul(dirUp,M.neck*h+M.headR*h*.78),vmul(rightW(yaw),Math.sin(chestYaw)*2)));
- const headR=M.headR*h;
+ const headC=vadd(neckP,vadd(vmul(dirUp,M.neck*h*BT.head+M.headR*h*BT.head*.78),vmul(rightW(yaw),Math.sin(chestYaw)*2)));
+ const headR=M.headR*h*BT.head;
  let F=dirW(yaw+headYawRel);
  F=vnorm(vadd(vmul(F,Math.cos(headNod)),V(0,-Math.sin(headNod),0)));
  let UP=vnorm(vcross(vcross(F,V(0,1,0)),F));
  UP=vnorm(vadd(vmul(UP,Math.cos(headTilt)),vmul(vcross(F,UP),Math.sin(headTilt))));
  const RIGHT=vnorm(vcross(UP,F));
 
- const shL=vadd(chest,vadd(vmul(rightW(yaw),-M.shoulder*h*bd),vmul(F,.6)));
- const shR=vadd(chest,vadd(vmul(rightW(yaw),M.shoulder*h*bd),vmul(F,.6)));
+ const shL=vadd(chest,vadd(vmul(rightW(yaw),-M.shoulder*h*bd*BT.sh),vmul(F,.6)));
+ const shR=vadd(chest,vadd(vmul(rightW(yaw),M.shoulder*h*bd*BT.sh),vmul(F,.6)));
  const poleA=vnorm(vadd(vmul(F,-1),vmul(rightW(yaw),.45)));
  const aL=ik2(shL,W(hL),M.upper*h,M.fore*h,vadd(vmul(F,-.95),vmul(rightW(yaw),-.55)));
  const aR=ik2(shR,W(hR),M.upper*h,M.fore*h,vadd(vmul(F,-.95),vmul(rightW(yaw),.55)));
- const hipL=vadd(hip,vadd(vmul(rightW(yaw),-M.hipHalf*h*bd),vmul(F,Math.sin(chestYaw)*1.5)));
- const hipR=vadd(hip,vadd(vmul(rightW(yaw),M.hipHalf*h*bd),vmul(F,Math.sin(chestYaw)*1.5)));
+ const hipL=vadd(hip,vadd(vmul(rightW(yaw),-M.hipHalf*h*bd*BT.hip),vmul(F,Math.sin(chestYaw)*1.5)));
+ const hipR=vadd(hip,vadd(vmul(rightW(yaw),M.hipHalf*h*bd*BT.hip),vmul(F,Math.sin(chestYaw)*1.5)));
  const kL=ik2(hipL,W(fL),M.thigh*h,M.shin*h,vadd(vmul(F,1),vmul(rightW(yaw),-.18)));
  const kR=ik2(hipR,W(fR),M.thigh*h,M.shin*h,vadd(vmul(F,1),vmul(rightW(yaw),.18)));
  const ankL=kL.end, ankR=kR.end;
@@ -1048,7 +1049,7 @@ function DEF(){
   w:1280,h:720,dur:dur,
   char:{skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
    eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
-   top:"sweater",bottom:"trousers",hat:"none",face:"auto"},
+   top:"sweater",bottom:"trousers",hat:"none",face:"auto",bodyType:"man"},
   dir:{auto:1,yaw:0},
   seq:[
    {t:0,dur:2.6,act:"walk",x0:-300,x1:-40,yaw0:90,yaw1:90},
@@ -1168,6 +1169,7 @@ function ui(host,ctx){
    <label class="ds-lab">قصة الشعر</label><select class="ds-in" data-path="char.hairStyle">${opts({short:"قصير",bun:"كعكة",long:"طويل",none:"بدون"},p.char.hairStyle)}</select>
    ${col("char.shirt","القميص",p.char.shirt)}${col("char.pants","البنطلون",p.char.pants)}${col("char.shoes","الجزمة",p.char.shoes)}
    ${row("char.height","الطول",p.char.height,.8,1.2,.01)}${row("char.build","الجسم",p.char.build,.8,1.25,.01)}${row("char.sleeve","طول الكم",p.char.sleeve,0,1,.05)}
+   <label class="ds-lab">نوع الجسم</label><select class="ds-in" data-path="char.bodyType">{opts({man:"شاب",woman:"بنت",child:"طفل"},p.char.bodyType)}</select>
    <label class="ds-lab">الهدوم (فوق)</label><select class="ds-in" data-path="char.top">${opts({sweater:"بلوفر",shirt:"قميص بأزرار",jacket:"جاكيت مفتوح",hoodie:"هودي",vest:"بدون أكمام"},p.char.top)}</select>
    <label class="ds-lab">تحت</label><select class="ds-in" data-path="char.bottom">${opts({trousers:"بنطلون",shorts:"شورت",skirt:"جيبة"},p.char.bottom)}</select>
    <label class="ds-lab">على الدماغ</label><select class="ds-in" data-path="char.hat">${opts({none:"بدون",cap:"كاب",beanie:"طاقية"},p.char.hat)}</select>
