@@ -1226,9 +1226,20 @@ function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{cons
   const sv=d.querySelector("svg");sv.setAttribute("width",W);sv.setAttribute("height",H);sv.innerHTML=svg;
   d.querySelector('[data-s=in]').style.left=(fi-8)+"px";d.querySelector('[data-s=out]').style.left=(W-fo-8)+"px"};
  render();
- d.querySelectorAll(".fh").forEach(hh=>{hh.addEventListener("pointerdown",e=>{e.stopPropagation();e.preventDefault();try{hh.setPointerCapture(e.pointerId)}catch(_){}snap();const inn=hh.dataset.s==="in",r=el.getBoundingClientRect(),y0=e.clientY,c0=inn?(P.fic||0):(P.foc||0);
-  const mv=ev=>{const x=ev.clientX-r.left,len=inn?x/S.zoom:(r.width-x)/S.zoom,L=clamp(len,0,c.dur*.9);const cc=clamp(c0+(ev.clientY-y0)/60,-1,1);if(inn){P.fi=L;P.fic=cc}else{P.fo=L;P.foc=cc}render();req()};
-  const up=()=>{hh.removeEventListener("pointermove",mv);hh.removeEventListener("pointerup",up);S.dirty=true;insp()};hh.addEventListener("pointermove",mv);hh.addEventListener("pointerup",up)})})})}
+ el.__fdRender=render;
+ if(!document.body.dataset.fdBound){document.body.dataset.fdBound="1";
+  document.addEventListener("pointerdown",e=>{
+   const hh=e.target&&e.target.closest?e.target.closest(".fh"):null;if(!hh)return;
+   const el2=hh.closest(".clip");if(!el2)return;
+   const c2=S.clips.find(x=>x.id==+el2.dataset.id);if(!c2)return;
+   e.stopPropagation();e.preventDefault();
+   const P2=c2.p,inn=hh.dataset.s==="in",r=el2.getBoundingClientRect(),y0=e.clientY,c0=inn?(P2.fic||0):(P2.foc||0);
+   const rd=el2.__fdRender||function(){};
+   const mv=ev=>{const x=ev.clientX-r.left,len=inn?x/S.zoom:(r.width-x)/S.zoom,L=clamp(len,0,c2.dur*.9),cc=clamp(c0+(ev.clientY-y0)/60,-1,1);if(inn){P2.fi=L;P2.fic=cc}else{P2.fo=L;P2.foc=cc}rd();req()};
+   const up=()=>{window.removeEventListener("pointermove",mv,true);window.removeEventListener("pointerup",up,true);S.dirty=true;try{insp()}catch(_){};try{startAudio()}catch(_){}};
+   window.addEventListener("pointermove",mv,true);window.addEventListener("pointerup",up,true);
+  },true)}
+})}
 {const _b=buildTL;buildTL=function(){_b();fadeDecor()}}
 fadeDecor();
 
