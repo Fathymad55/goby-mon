@@ -89,6 +89,7 @@
     <div class="ds-seg" id="wdGnd">
      <button type="button" data-v="grass" class="${(p.ground||"grass")==="grass"?"on":""}">عشب</button>
      <button type="button" data-v="sand" class="${p.ground==="sand"?"on":""}">رمل</button>
+     <button type="button" data-v="dirt" class="${p.ground==="dirt"?"on":""}">تراب</button>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">كثافة العشب<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdGrassD" value="${(+(p.grassDensity==null?1:p.grassDensity)).toFixed(2)}"></label>

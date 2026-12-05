@@ -18849,10 +18849,15 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  const CROSS_Z=[13,26,44,70];
  function drawGround(ctx,p,t,w,h,sky,proj,q){
   const hz=proj(1e6).y;
-  const sand=(p.ground==="sand");
+  const gtype=p.ground||"grass";
+  const sand=(gtype==="sand"), dirt=(gtype==="dirt");
   /* أرضية: عشب أو رمل */
   const g=ctx.createLinearGradient(0,hz,0,h);
-  if(sand){
+  if(dirt){
+   g.addColorStop(0,rgb(mix([168,152,124],[206,190,158],sky.light)));
+   g.addColorStop(.45,rgb(mix([138,120,94],[178,158,124],sky.light)));
+   g.addColorStop(1,rgb(mix([104,90,70],[142,126,98],sky.light)));
+  }else if(sand){
    g.addColorStop(0,rgb(mix([176,158,124],[214,196,158],sky.light)));
    g.addColorStop(.5,rgb(mix([150,132,100],[192,172,132],sky.light)));
    g.addColorStop(1,rgb(mix([118,102,76],[158,140,104],sky.light)));
@@ -18862,6 +18867,23 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    g.addColorStop(1,rgb(mix([44,54,38],[74,88,56],sky.light)));
   }
   ctx.fillStyle=g;ctx.fillRect(0,hz,w,h-hz);
+  /* بقع وتدرّج في الأرض عشان ما تبقاش سطح لون واحد */
+  {
+   const rr2=rnd(8801);
+   for(let i=0;i<46;i++){
+    const yy=hz+(h-hz)*Math.pow(rr2(),0.5);
+    const near=(yy-hz)/(h-hz);
+    const xx=rr2()*w;
+    const rw=w*(0.05+rr2()*0.16)*(0.35+near*1.1);
+    const rh=rw*(0.18+rr2()*0.16);
+    const tone=rr2();
+    const base=dirt?[150,132,104]:(sand?[186,168,134]:[86,104,66]);
+    const c2=mix(base,mix(sky.bot,[240,244,250],0.6),(1-near)*0.25);
+    ctx.save();ctx.globalAlpha=(0.05+0.07*tone)*(0.4+near*0.9);
+    ctx.fillStyle=rgb(tone>0.5?mix(c2,[255,255,255],0.16):mix(c2,[0,0,0],0.18));
+    ctx.beginPath();ctx.ellipse(xx,yy,rw,rh,0,0,TAU);ctx.fill();ctx.restore();
+   }
+  }
 
   /* تلال بطبقات: كل طبقة أغمق/أفتح حسب بعدها، وبينها ضباب */
   const hN=Math.max(0,Math.min(4,Math.round(n(p.hillsN,3))));
@@ -18878,15 +18900,24 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     else col=mix([104,92,80],[178,160,132],depthK);
     col=mix(col,mix(sky.bot,[240,244,250],0.6),hazeK*0.75);
     const r=rnd(700+li*137);
+    const segs=72;
+    const ridge=(x)=>{
+     const u=x/w;
+     const o1=Math.sin(u*3.1+li*1.7)*0.5+0.5;
+     const o2=Math.sin(u*7.3+li*3.1)*0.26;
+     const o3=Math.sin(u*15.7+li*5.3)*0.11;
+     const o4=Math.sin(u*29.1+li*2.2)*0.05;
+     const peaks=Math.pow(Math.abs(Math.sin(u*4.4+li*1.1)),1.7);
+     return baseH*cl(0.26+0.44*o1+o2+o3+o4+0.34*peaks,0.10,1.20);
+    };
     ctx.beginPath();ctx.moveTo(-2,hz+2);
-    const segs=26;
-    for(let i=0;i<=segs;i++){
-     const x=w*i/segs;
-     const hh=baseH*(0.55+0.45*Math.sin(i*0.55+li*1.7)+0.28*Math.sin(i*1.37+li*3.1)+0.16*Math.sin(i*2.9+li));
-     ctx.lineTo(x,hz-hh);
-    }
+    for(let i=0;i<=segs;i++){const x=w*i/segs;ctx.lineTo(x,hz-ridge(x))}
     ctx.lineTo(w+2,hz+2);ctx.closePath();
-    ctx.fillStyle=rgb(col);ctx.fill();
+    const vg=ctx.createLinearGradient(0,hz-baseH*1.1,0,hz);
+    vg.addColorStop(0,rgba(mix(col,[255,255,255],0.10+0.14*(1-depthK)),1));
+    vg.addColorStop(0.62,rgba(col,1));
+    vg.addColorStop(1,rgba(mix(col,[0,0,0],0.20),1));
+    ctx.fillStyle=vg;ctx.fill();
     /* إضاءة الشمس على جانب واحد + ظل على الجانب التاني */
     const lg=ctx.createLinearGradient(sunX>0.5?0:w,0,sunX>0.5?w:0,0);
     lg.addColorStop(0,rgba(mix([255,236,200],[255,255,255],0.3),0.16*depthK*sky.light));
@@ -18894,15 +18925,20 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     lg.addColorStop(1,"rgba(0,0,0,"+(0.14*depthK).toFixed(3)+")");
     ctx.fillStyle=lg;ctx.fill();
     /* حرف مضيء من ناحية الشمس */
-    ctx.strokeStyle=rgba(mix(col,[255,248,232],0.55),0.35*sky.light+0.10);
-    ctx.lineWidth=Math.max(1,w*0.0016);
+    ctx.strokeStyle=rgba(mix(col,[255,248,232],0.55),0.30*sky.light+0.08);
+    ctx.lineWidth=Math.max(1,w*0.0014);
     ctx.beginPath();
-    for(let i=0;i<=segs;i++){
-     const x=w*i/segs;
-     const hh=baseH*(0.55+0.45*Math.sin(i*0.55+li*1.7)+0.28*Math.sin(i*1.37+li*3.1)+0.16*Math.sin(i*2.9+li));
-     if(i===0)ctx.moveTo(x,hz-hh);else ctx.lineTo(x,hz-hh);
-    }
+    for(let i=0;i<=segs;i++){const x=w*i/segs;if(i===0)ctx.moveTo(x,hz-ridge(x));else ctx.lineTo(x,hz-ridge(x))}
     ctx.stroke();
+    /* ضباب جوّي بيتراكم على الطبقات الأبعد */
+    const hzA=0.16*(1-depthK);
+    if(hzA>0.01){
+     const bg=ctx.createLinearGradient(0,hz-baseH*1.25,0,hz+2);
+     bg.addColorStop(0,rgba(mix(sky.bot,[240,244,250],0.55),0));
+     bg.addColorStop(0.65,rgba(mix(sky.bot,[240,244,250],0.62),hzA*0.75));
+     bg.addColorStop(1,rgba(mix(sky.bot,[240,244,250],0.70),hzA));
+     ctx.fillStyle=bg;ctx.fillRect(0,hz-baseH*1.25,w,baseH*1.25+2);
+    }
     /* نسيج صخر/رمل على الطبقة القريبة بس */
     if(li===hN-1&&depthK>0.6){
      ctx.save();ctx.globalAlpha=0.20;
@@ -18910,7 +18946,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
      ctx.lineWidth=Math.max(0.7,w*0.0012);
      for(let i=0;i<130;i++){
       const x=r()*w;
-      const hh=baseH*(0.55+0.45*Math.sin((x/w)*segs*0.55+li*1.7));
+      const hh=ridge(x);
       const y0=hz-hh*(0.10+r()*0.72);
       const sz=w*0.0022*(0.5+r());
       ctx.beginPath();ctx.moveTo(x,y0);ctx.lineTo(x+sz,y0+sz*0.7);ctx.lineTo(x-sz*0.4,y0+sz*1.4);ctx.closePath();ctx.fill();
@@ -19079,8 +19115,8 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    }
   }
   /* عشب في المقدمة بس (بيخف مع البعد) */
-  if(!sand&&n(p.grassDensity,1)>0.01){
-   const gd=cl(n(p.grassDensity,1),0,2);
+  if(n(p.grassDensity,1)>0.01&&(!sand||dirt)){
+   const gd=cl(n(p.grassDensity,1),0,2)*(dirt?0.55:1);
    const nb=Math.round((q.blades||150)*gd);
    const r=rnd(5511);
    const curve0=n(p.curve,0);
@@ -19096,7 +19132,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     if(Math.abs(x-xc0)<halfW0*1.66)continue;    /* مفيش عشب على الطريق ولا على الرصيف */
     const len=h*0.016*near*(0.6+rl*0.9);
     const sway=Math.sin(t*1.6+x*0.05+rl*6)*len*0.22*cl(n(p.wind,1),0,2);
-    const col=mix([44,62,36],[126,150,88],0.25+near*0.55);
+    const col=dirt?mix([120,104,72],[176,158,112],0.25+near*0.55):mix([44,62,36],[126,150,88],0.25+near*0.55);
     ctx.strokeStyle=rgb(mix(col,mix(sky.bot,[240,244,250],0.6),(1-near)*0.35));
     ctx.lineWidth=Math.max(0.7,h*0.0012*(0.6+near));
     ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sway*0.6,y-len*0.6,x+sway,y-len);ctx.stroke();
@@ -19322,13 +19358,20 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
      for(const px of [-W*0.30,0,W*0.30]){ctx.beginPath();ctx.moveTo(px,-H*1.02);ctx.lineTo(px,-H*1.07);ctx.stroke()}
     }
    }else{
-    ctx.fillStyle=dark(body,.35);rr(ctx,-W*0.46,-H*0.99,W*0.92,H*0.14,W*0.02);ctx.fill();
+    ctx.fillStyle=dark(body,.35);rr(ctx,-W*0.46,-H*1.02,W*0.92,H*0.19,W*0.02);ctx.fill();
     ctx.fillStyle=lit?"#ffe9a8":"#f4f2e2";
-    rr(ctx,-W*0.34,-H*0.955,W*0.68,H*0.08,W*0.012);ctx.fill();
-    if(dk>0.35){
-     ctx.fillStyle="#1c2026";ctx.font="bold "+(W*0.072).toFixed(1)+"px system-ui,sans-serif";
+    rr(ctx,-W*0.36,-H*0.985,W*0.72,H*0.115,W*0.012);ctx.fill();
+    if(dk>0.30){
+     ctx.fillStyle="#1c2026";ctx.font="bold "+(H*0.10).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";
-     ctx.fillText(car.route||"الجيزة - الهرم",0,-H*0.915);
+     ctx.fillText(car.route||"الجيزة - الهرم",0,-H*0.925);
+    }
+    /* حمالة سقف */
+    ctx.strokeStyle=rgba([52,56,62],0.85);ctx.lineWidth=Math.max(1,W*0.018);
+    ctx.beginPath();ctx.moveTo(-W*0.40,-H*1.06);ctx.lineTo(W*0.40,-H*1.06);ctx.stroke();
+    for(const px of [-W*0.32,0,W*0.32]){
+     ctx.beginPath();ctx.moveTo(px,-H*1.06);ctx.lineTo(px,-H*1.11);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(px,-H*1.11);ctx.lineTo(px+W*0.06,-H*1.11);ctx.stroke();
     }
     const wX=-W*0.44,wY=-H*0.84,wW=W*0.88,wH=H*0.38;
     glassPanel(ctx,()=>{rr(ctx,wX,wY,wW,wH,W*0.02)},{x0:wX,y0:wY,x1:wX+wW,y1:wY+wH},sky,()=>{
@@ -19551,8 +19594,8 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
    if(taxi){
     ctx.fillStyle="#f4f2e2";rr(ctx,-W*0.13,-H*1.18,W*0.26,H*0.09,W*0.015);ctx.fill();
     if(dk>0.3){
-     ctx.fillStyle="#c8402f";ctx.font="bold "+(W*0.060).toFixed(1)+"px system-ui,sans-serif";
-     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("تاكسي",0,-H*1.135);
+     ctx.fillStyle="#c8402f";ctx.font="bold "+(H*0.085).toFixed(1)+"px system-ui,sans-serif";
+     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("تاكسي",0,-H*1.140);
     }
    }
   }
@@ -19588,7 +19631,8 @@ function pedestrian(p,i,t,dirK,dens,far){
   return {z,xf,away,walks,ph,h,skin,shirt,pants,cross};
 }
 function drawPed(ctx,ped,pr,sky,t,q){
-  const H=pr.scale*1.72*ped.h;
+  const U=pr.halfW/4;              /* بيكسل لكل متر: نص الطريق ٤ متر */
+  const H=U*1.72*ped.h;            /* الواحد ١٫٧٢ متر */
   const nearA=cl((1.02-pr.q)/0.10,0,1);
   if(nearA<=0.02||H<1.1)return;
   const x=pr.xc+ped.xf*pr.halfW, y=pr.y;
@@ -19660,8 +19704,9 @@ function bike(P,i,dirK,mixK){
 }
 function drawBike(ctx,b,pr,sky,t,w){
   const half=pr.halfW;
-  const W=half*(b.moto?0.125:0.100);
-  const wheelR=W*0.48;
+  const U=half/4;                 /* بيكسل لكل متر */
+  const W=U*(b.moto?1.00:0.92);   /* طول الموتوسيكل/العجلة بالمتر */
+  const wheelR=W*0.34;
   const nearA=cl((1.02-pr.q)/0.12,0,1);
   if(nearA<=0.02||W<1.1)return;
   const x=pr.xc+b.lane*half, y=pr.y;
@@ -20129,6 +20174,7 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
     <div class="ds-seg" id="wdGnd">
      <button type="button" data-v="grass" class="${(p.ground||"grass")==="grass"?"on":""}">عشب</button>
      <button type="button" data-v="sand" class="${p.ground==="sand"?"on":""}">رمل</button>
+     <button type="button" data-v="dirt" class="${p.ground==="dirt"?"on":""}">تراب</button>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">كثافة العشب<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdGrassD" value="${(+(p.grassDensity==null?1:p.grassDensity)).toFixed(2)}"></label>
