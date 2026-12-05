@@ -863,7 +863,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const isSkirt=botS==="skirt", isAbaya=botS==="abaya";
    const up=vadd(P.hip,V(0,M.hipH*h*(isSkirt?.16:.34),0));
    const kn=vlerp(P.knL,P.knR,.5);
-   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,M.ankle*h*(isAbaya?.85:.66),P.hip.z);
+   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,M.ankle*h*(isAbaya?.97:.80),P.hip.z);
    const hemR=M.hipHalf*h*(isSkirt?1.86:(isAbaya?1.98:1.80))*bd;
    const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
    const ring=[];
