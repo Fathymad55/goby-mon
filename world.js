@@ -86,7 +86,7 @@
      +Math.sin(yaw)*w*0.85*Math.pow(1-qq,1.5)
      +camX*w*0.45*Math.pow(1-qq,1.1);
    const scale=w*(0.02+0.30*Math.pow(qq,1.05))*fovK;
-   return {q:qq,y,xc,halfW,scale,z};
+   return {q:qq,y,xc,halfW,scale,z,yaw};
   };
  }
 
@@ -579,6 +579,133 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
    ctx.lineTo(W*1.5,H*1.1);ctx.lineTo(-W*1.5,H*1.1);ctx.closePath();ctx.fill();
   }
   const wheel=(cx,cyBot,ww,hh,st,side,clipY)=>{drawWheel(ctx,cx,cyBot,ww,hh,spin,dk,rim,st||0,side,clipY)};
+  /* ===== بدن بيتلف مع الكاميرا: جنب حقيقي بدل إسقاط مسطح ===== */
+  const ya=pr.yaw||0, sa=Math.sin(ya), ca=Math.cos(ya);
+  const sAbs=Math.min(1,Math.abs(sa)), cAbs=Math.max(0.38,Math.abs(ca));
+  const Lf=(car.kind==="bus"?2.85:(car.kind==="tuktuk"?1.55:2.15));
+  const Lpx=W*Lf, sidePx=Lpx*sAbs, sgn=sa>=0?1:-1;
+  const yawOn=sAbs>0.05;
+  if(yawOn){
+   ctx.save();
+   ctx.translate(sgn*(-sidePx*0.5+W*cAbs*0.5),0);
+   ctx.scale(sgn*sidePx/Lpx,1);
+   const L=Lpx;
+   const swheel=(cx,r)=>{
+    ctx.fillStyle="#15171b";ctx.beginPath();ctx.arc(cx,-r,r,0,TAU);ctx.fill();
+    ctx.strokeStyle="rgba(70,72,78,.55)";ctx.lineWidth=Math.max(1,r*0.10);ctx.stroke();
+    ctx.fillStyle=rim;ctx.beginPath();ctx.arc(cx,-r,r*0.56,0,TAU);ctx.fill();
+    ctx.fillStyle="rgba(30,32,36,.78)";ctx.beginPath();ctx.arc(cx,-r,r*0.34,0,TAU);ctx.fill();
+    ctx.fillStyle="#6e747c";ctx.beginPath();ctx.arc(cx,-r,r*0.13,0,TAU);ctx.fill();
+   };
+   const sarch=(cx,r)=>{ctx.save();ctx.fillStyle="rgba(14,16,20,.75)";
+    ctx.beginPath();ctx.ellipse(cx,-r*0.98,r*1.22,r*1.24,0,Math.PI,TAU);ctx.fill();ctx.restore()};
+   /* هيكل الجنب */
+   ctx.fillStyle=rgb(body);rr(ctx,0,-H,L,H*0.98,W*0.035);ctx.fill();
+   /* خط الكتف */
+   ctx.fillStyle=rgba(mix(body,[255,255,255],0.34),0.22);
+   rr(ctx,0,-H*0.665,L,H*0.020,0);ctx.fill();
+   /* تنورة غامقة + تراب تحت */
+   ctx.fillStyle=rgba([0,0,0],0.15);rr(ctx,0,-H*0.15,L,H*0.15,0);ctx.fill();
+   if(dk>0.12){const dg=ctx.createLinearGradient(0,-H*0.30,0,0);
+    dg.addColorStop(0,"rgba(94,82,64,0)");dg.addColorStop(1,"rgba(94,82,64,"+(0.42*dk).toFixed(3)+")");
+    ctx.fillStyle=dg;rr(ctx,0,-H*0.30,L,H*0.30,0);ctx.fill()}
+   /* مفصلات الأبواب */
+   if(dk>0.12&&car.kind!=="tuktuk"){
+    ctx.strokeStyle=rgba([0,0,0],0.22*dk);ctx.lineWidth=Math.max(1,W*0.010);
+    const dx=car.kind==="bus"?L*0.22:L*0.46;
+    ctx.beginPath();ctx.moveTo(dx,-H*0.62);ctx.lineTo(dx,-H*0.06);ctx.stroke();
+   }
+   if(car.kind==="bus"){
+    /* شبابيك طويلة + قوايم + باب قدام */
+    const wy=-H*0.865, wh=H*0.30;
+    ctx.fillStyle="rgba(24,30,38,.93)";rr(ctx,L*0.05,wy,L*0.90,wh,W*0.02);ctx.fill();
+    if(dk>0.10){
+     const s=wh*0.30;
+     for(let k=0;k<5;k++){
+      const cx=L*(0.13+0.175*k);
+      ctx.fillStyle="rgba(20,26,34,.95)";ctx.beginPath();ctx.arc(cx,wy+wh*0.72,s,Math.PI,TAU);ctx.fill();
+      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(cx,wy+wh*0.60,s*0.86,0,TAU);ctx.fill();
+      ctx.fillStyle=SHIRT;rr(ctx,cx-s*1.5,wy+wh*0.86,s*3.0,s*0.9,s*0.4);ctx.fill();
+     }
+    }
+    ctx.fillStyle=rgba([230,238,246],0.16);rr(ctx,L*0.05,wy,L*0.90,wh,W*0.02);ctx.fill();
+    ctx.strokeStyle=rgba([18,22,28],0.85);ctx.lineWidth=Math.max(1,W*0.014);
+    for(let k=0;k<=5;k++){const px=L*(0.05+0.90*k/5);
+     ctx.beginPath();ctx.moveTo(px,wy);ctx.lineTo(px,wy+wh);ctx.stroke()}
+    /* الباب */
+    ctx.fillStyle=rgba([22,28,36],0.90);rr(ctx,L*0.005,-H*0.90,L*0.075,H*0.86,W*0.02);ctx.fill();
+    ctx.fillStyle=rgba([230,238,246],0.14);rr(ctx,L*0.012,-H*0.86,L*0.060,H*0.50,W*0.015);ctx.fill();
+    /* شريط الدهان */
+    ctx.fillStyle=rgba(mix(body,[255,255,255],0.55),0.75);
+    rr(ctx,0,-H*0.50,L,H*0.045,0);ctx.fill();
+    sarch(L*0.16,H*0.115);sarch(L*0.80,H*0.115);
+    swheel(L*0.16,H*0.115);swheel(L*0.80,H*0.115);
+    /* رف سقف جانبي */
+    ctx.strokeStyle=rgba([52,56,62],0.8);ctx.lineWidth=Math.max(1,W*0.016);
+    ctx.beginPath();ctx.moveTo(L*0.04,-H*1.055);ctx.lineTo(L*0.96,-H*1.055);ctx.stroke();
+   }else if(car.kind==="tuktuk"){
+    /* توك توك: كابينة قماش على قوايم، جنب مفتوح، وراكبين */
+    const wy=-H*0.86, wh=H*0.34;
+    ctx.fillStyle="rgba(26,30,36,.9)";rr(ctx,L*0.18,wy,L*0.66,wh,W*0.02);ctx.fill();
+    if(dk>0.10){
+     for(const kx of [0.40,0.66]){
+      const cx=L*kx,s=wh*0.30;
+      ctx.fillStyle="rgba(20,26,34,.9)";ctx.beginPath();ctx.arc(cx,wy+wh*0.70,s,Math.PI,TAU);ctx.fill();
+      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(cx,wy+wh*0.58,s*0.86,0,TAU);ctx.fill();
+      ctx.fillStyle=SHIRT;rr(ctx,cx-s*1.5,wy+wh*0.84,s*3.0,s*0.9,s*0.4);ctx.fill();
+     }
+    }
+    /* القوايم */
+    ctx.fillStyle=dark(body,.28);
+    for(const px of [L*0.19,L*0.55,L*0.83])rr(ctx,px,-H*0.98,W*0.030,H*0.20,0),ctx.fill();
+    /* سقف القماش */
+    ctx.fillStyle=rgba(mix(body,[0,0,0],0.45),0.95);rr(ctx,L*0.14,-H*1.02,L*0.72,H*0.16,W*0.05);ctx.fill();
+    /* لوحة مدهونة بنفس لون وش التوك توك */
+    const st2=["#c8402f","#2f6ab0","#2f8a52","#e0a020"][v%4];
+    ctx.fillStyle=st2;rr(ctx,L*0.02,-H*0.34,L*0.94,H*0.24,0);ctx.fill();
+    if(dk>0.12){
+     ctx.fillStyle="rgba(255,255,255,.75)";rr(ctx,L*0.10,-H*0.30,L*0.16,H*0.05,W*0.008);ctx.fill();
+     ctx.fillStyle="rgba(240,230,200,.9)";rr(ctx,L*0.34,-H*0.30,L*0.10,H*0.06,W*0.008);ctx.fill();
+    }
+    /* صندوق ورا بملصقات */
+    ctx.fillStyle=rgba(mix(body,[0,0,0],0.12),1);rr(ctx,L*0.86,-H*0.70,L*0.14,H*0.66,W*0.02);ctx.fill();
+    if(dk>0.12){
+     ctx.fillStyle="#f2e6c8";rr(ctx,L*0.885,-H*0.55,L*0.10,H*0.10,W*0.01);ctx.fill();
+     ctx.fillStyle="#c8402f";rr(ctx,L*0.885,-H*0.40,L*0.10,H*0.08,W*0.01);ctx.fill();
+    }
+    sarch(L*0.10,H*0.135);sarch(L*0.72,H*0.135);
+    swheel(L*0.10,H*0.135);swheel(L*0.72,H*0.135);
+   }else{
+    /* عربية: كابينة، شباكين، عمود، مراية، عجلتين */
+    const roofY=-H*1.0;
+    ctx.fillStyle=rgba(mix(body,[255,255,255],0.10),1);
+    ctx.beginPath();ctx.moveTo(L*0.26,-H*0.60);ctx.lineTo(L*0.34,roofY);
+    ctx.lineTo(L*0.72,roofY);ctx.lineTo(L*0.80,-H*0.60);ctx.closePath();ctx.fill();
+    const wy=-H*0.90, wh=H*0.26;
+    ctx.fillStyle="rgba(24,30,38,.92)";
+    rr(ctx,L*0.345,wy,L*0.155,wh,W*0.012);ctx.fill();
+    rr(ctx,L*0.525,wy,L*0.175,wh,W*0.012);ctx.fill();
+    if(dk>0.10){
+     const s=wh*0.32;
+     ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(L*0.425,wy+wh*0.52,s,0,TAU);ctx.fill();
+     ctx.fillStyle=SHIRT;rr(ctx,L*0.425-s*1.4,wy+wh*0.78,s*2.8,s*0.9,s*0.4);ctx.fill();
+    }
+    ctx.fillStyle=rgba([230,238,246],0.15);
+    rr(ctx,L*0.345,wy,L*0.155,wh,W*0.012);ctx.fill();
+    rr(ctx,L*0.525,wy,L*0.175,wh,W*0.012);ctx.fill();
+    /* مقبض الباب */
+    if(dk>0.15){ctx.fillStyle=rgba([40,44,50],0.8);rr(ctx,L*0.50,-H*0.56,L*0.05,H*0.035,W*0.01);ctx.fill()}
+    /* مراية */
+    if(dk>0.15){ctx.fillStyle=dark(body,.35);rr(ctx,L*0.30,-H*0.70,W*0.035,H*0.075,W*0.01);ctx.fill()}
+    sarch(L*0.20,H*0.145);sarch(L*0.76,H*0.145);
+    swheel(L*0.20,H*0.145);swheel(L*0.76,H*0.145);
+   }
+   ctx.fillStyle="rgba(0,0,0,"+(0.10+0.10*sAbs).toFixed(3)+")";
+   rr(ctx,0,-H,L,H*0.98,W*0.035);ctx.fill();
+   ctx.restore();
+  }
+  ctx.save();
+  if(yawOn){ctx.translate(-sgn*sidePx*0.5,0);ctx.scale(cAbs,1)}
 
   if(car.kind==="bus"){
    /* ---- أتوبيس ---- */
@@ -857,6 +984,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     }
    }
   }
+  ctx.restore();
   ctx.restore();
 }
 
