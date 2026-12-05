@@ -29,6 +29,13 @@ const TRANS={
  wipeD:{n:"مسح تحت",f:(p,w,h)=>({clip:[0,0,w,h*eIO(p)]})},
  iris:{n:"فتحة دائرية",f:(p,w,h)=>({circ:eIO(p)})},
  glitch:{n:"جليتش",f:(p,w,h,t)=>({a:p<.15?0:1,tx:p<1?(rnd(Math.floor(t*30))-.5)*w*.12*(1-p):0,blur:p<1?(1-p)*3:0})},
+ blindsH:{n:"ستائر أفقية",f:(p,w,h)=>{const N=8,r=[];for(let i=0;i<N;i++){const bh=h/N;r.push([0,i*bh,w,bh*eIO(p)])}return {rects:r}}},
+ blindsV:{n:"ستائر رأسية",f:(p,w,h)=>{const N=10,r=[];for(let i=0;i<N;i++){const bw=w/N;r.push([i*bw,0,bw*eIO(p),h])}return {rects:r}}},
+ bars:{n:"أشرطة متتالية",f:(p,w,h)=>{const N=7,r=[];for(let i=0;i<N;i++){const k=clamp(p*1.6-i*0.1);const bh=h/N;r.push([0,i*bh,w*eIO(k),bh+1])}return {rects:r}}},
+ barn:{n:"باب مزدوج",f:(p,w,h)=>{const k=eIO(p);return {rects:[[w*(.5-.5*k),0,w*k,h]]}}},
+ mosaic:{n:"فسيفساء",f:(p,w,h)=>{const C=8,R=12,r=[];for(let i=0;i<C;i++)for(let j=0;j<R;j++){const d=(Math.sin(i*12.9898+j*78.233)*43758.5453)%1,v=Math.abs(d);const k=clamp((p-v*.55)/.45);if(k>0){const cw=w/C,ch=h/R;r.push([i*cw+cw*(1-k)/2,j*ch+ch*(1-k)/2,cw*k+1,ch*k+1])}}return {rects:r}}},
+ arrows:{n:"أسهم",f:(p,w,h)=>{const N=6,r=[];for(let i=0;i<N;i++){const bh=h/N,k=clamp(p*1.5-Math.abs(i-(N-1)/2)*0.12);r.push([w*(1-eIO(k)),i*bh,w*eIO(k),bh+1])}return {rects:r}}},
+ actionWipe:{n:"مسح مائل",f:(p,w,h)=>{const N=14,r=[];for(let i=0;i<N;i++){const bw=w/N,k=clamp(p*1.7-i/N*.7);r.push([i*bw,h*(1-eIO(k)),bw+1,h*eIO(k)])}return {rects:r}}},
  swing:{n:"تأرجح",f:p=>({a:clamp(p*3),rot:Math.sin(p*9)*(1-p)*.35,s:.8+.2*p})},
 };
 // ---------- Filters (ctx.filter strings)

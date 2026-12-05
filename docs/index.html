@@ -4155,6 +4155,13 @@ const TRANS={
  wipeD:{n:"مسح تحت",f:(p,w,h)=>({clip:[0,0,w,h*eIO(p)]})},
  iris:{n:"فتحة دائرية",f:(p,w,h)=>({circ:eIO(p)})},
  glitch:{n:"جليتش",f:(p,w,h,t)=>({a:p<.15?0:1,tx:p<1?(rnd(Math.floor(t*30))-.5)*w*.12*(1-p):0,blur:p<1?(1-p)*3:0})},
+ blindsH:{n:"ستائر أفقية",f:(p,w,h)=>{const N=8,r=[];for(let i=0;i<N;i++){const bh=h/N;r.push([0,i*bh,w,bh*eIO(p)])}return {rects:r}}},
+ blindsV:{n:"ستائر رأسية",f:(p,w,h)=>{const N=10,r=[];for(let i=0;i<N;i++){const bw=w/N;r.push([i*bw,0,bw*eIO(p),h])}return {rects:r}}},
+ bars:{n:"أشرطة متتالية",f:(p,w,h)=>{const N=7,r=[];for(let i=0;i<N;i++){const k=clamp(p*1.6-i*0.1);const bh=h/N;r.push([0,i*bh,w*eIO(k),bh+1])}return {rects:r}}},
+ barn:{n:"باب مزدوج",f:(p,w,h)=>{const k=eIO(p);return {rects:[[w*(.5-.5*k),0,w*k,h]]}}},
+ mosaic:{n:"فسيفساء",f:(p,w,h)=>{const C=8,R=12,r=[];for(let i=0;i<C;i++)for(let j=0;j<R;j++){const d=(Math.sin(i*12.9898+j*78.233)*43758.5453)%1,v=Math.abs(d);const k=clamp((p-v*.55)/.45);if(k>0){const cw=w/C,ch=h/R;r.push([i*cw+cw*(1-k)/2,j*ch+ch*(1-k)/2,cw*k+1,ch*k+1])}}return {rects:r}}},
+ arrows:{n:"أسهم",f:(p,w,h)=>{const N=6,r=[];for(let i=0;i<N;i++){const bh=h/N,k=clamp(p*1.5-Math.abs(i-(N-1)/2)*0.12);r.push([w*(1-eIO(k)),i*bh,w*eIO(k),bh+1])}return {rects:r}}},
+ actionWipe:{n:"مسح مائل",f:(p,w,h)=>{const N=14,r=[];for(let i=0;i<N;i++){const bw=w/N,k=clamp(p*1.7-i/N*.7);r.push([i*bw,h*(1-eIO(k)),bw+1,h*eIO(k)])}return {rects:r}}},
  swing:{n:"تأرجح",f:p=>({a:clamp(p*3),rot:Math.sin(p*9)*(1-p)*.35,s:.8+.2*p})},
 };
 // ---------- Filters (ctx.filter strings)
@@ -6403,8 +6410,8 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  if(c3.length){const ok=CAM3.render(ctx,c3,t,w,h);if(!ok)for(const c of c3)drawClipMB(ctx,c,t,w,h)}
  for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
-function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,circ:null};
- const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.circ!==undefined)o.circ=r.circ};
+function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,rects:null,circ:null};
+ const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.rects)o.rects=r.rects;if(r.circ!==undefined)o.circ=r.circ};
  if(c.p&&c.p.a12&&window.A12){const r=A12.eval(c.p.a12,lt);merge({tx:r.tx*w,ty:r.ty*h,sx:r.sx,sy:r.sy,s:r.s,rot:r.rot,a:r.a})}
  if(c.trIn!=="none"&&lt<c.trD)merge(TRANS[c.trIn].f(clamp(lt/c.trD),w,h,t));
  const rem=c.dur-lt;if(c.trOut!=="none"&&rem<c.trD)merge(TRANS[c.trOut].f(clamp(rem/c.trD),w,h,t));return o}
@@ -6418,6 +6425,7 @@ function drawClip(ctx,c,t,w,h,dt){
  ctx.globalAlpha=clamp(o.a)*(P.op??1)*fadeG(c,lt)*(MB||1);
  if(MBF)ctx.filter=(ctx.filter&&ctx.filter!=="none"?ctx.filter+" ":"")+`blur(${MBF*w/1080}px)`;
  if(P.sh){ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=P.sh*w/1080;ctx.shadowOffsetY=P.sh*.4*w/1080;ctx.shadowOffsetX=P.sh*.15*w/1080} if(P.bm)ctx.globalCompositeOperation=P.bm;if(P.bl)ctx.filter=(ctx.filter&&ctx.filter!=="none"?ctx.filter+" ":"")+`blur(${P.bl*w/1080}px)`;
+ if(o.rects){ctx.beginPath();for(const r of o.rects)ctx.rect(r[0],r[1],r[2],r[3]);ctx.clip()}
  if(o.clip){ctx.beginPath();ctx.rect(...[o.clip[0],o.clip[1],o.clip[2]-o.clip[0],o.clip[3]-o.clip[1]]);ctx.clip()}
  if(c.type==="media"&&(P.cl||P.cr||P.ct||P.cb)){ctx.beginPath();ctx.rect(w*(P.cl||0),h*(P.ct||0),w*(1-(P.cl||0)-(P.cr||0)),h*(1-(P.ct||0)-(P.cb||0)));ctx.clip()}
  if(o.circ!==null){ctx.beginPath();ctx.arc(cxm,cym,Math.hypot(w,h)*o.circ,0,7);ctx.clip()}
