@@ -93,7 +93,7 @@ for i,z0 in enumerate(zs):
     for p in sl:
         v=(abs(p.x-cx)/RX[i])**SE+(abs(p.y-cy)/RY[i])**SE
         sc=max(sc,v**(1.0/SE))
-    S.append(min(sc,1.35))
+    S.append(min(sc,1.35 if z0<HZ+0.55*DZ else 1.09))
 RX=[RX[i]*S[i] for i in range(len(RX))]; RY=[RY[i]*S[i] for i in range(len(RY))]
 print('SCALE max %.3f'%max(S))
 
