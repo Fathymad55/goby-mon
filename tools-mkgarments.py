@@ -133,7 +133,7 @@ for k,f in ((3,0.30),(2,0.68),(1,1.0)):
     rings[idx]=out
 print('COLLAR top %.3f'%rings[-1][0].z)
 # tuck the hem in so it does not flare like a box
-for k,(f,dz) in enumerate([(0.975,-0.008),(0.945,-0.014)]):
+for k,(f,dz) in enumerate([(0.990,-0.006),(0.972,-0.011)]):
     r=rings[k]
     cx,cy=centre(r[0].z)
     rings[k]=[Vector((cx+(p.x-cx)*f, cy+(p.y-cy)*f, p.z+dz)) for p in r]
@@ -171,7 +171,7 @@ def waist(i,n):
     return 0.74 if i<3 else (0.88 if i==3 else 1.0)
 def leg_tube(a,b,c,pts):
     r1=tube(a,b,pts,0.009,10,s_from=-0.45,s_to=1.0,taper=waist)
-    r2=tube(b,c,pts,0.009,10,s_from=0.0,s_to=0.96,taper=lambda i,n: 1.0-0.16*max(0.0,(i-2.0)/max(1.0,n-3)))
+    r2=tube(b,c,pts,0.009,12,s_from=0.0,s_to=0.96,taper=lambda i,n: 1.0-0.34*smoothstep(max(0.0,(i-1.0)/max(1.0,n-2.0))))
     return r1+r2[1:]
 trL=leg_tube(bh('LeftUpLeg'),bh('LeftLeg'),bh('LeftFoot'),ll)
 print('LEGR', [round(max((p-trL[i][0]).length for p in trL[i]),3) for i in range(0,len(trL),3)])
