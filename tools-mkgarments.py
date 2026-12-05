@@ -238,7 +238,7 @@ if WOMAN:
         for g in v.groups:
             if g.weight>bw: bw=g.weight; best=g.group
         domv0.append(gnames.get(best,'') if best is not None else '')
-    EXP={'LeftForeArm','LeftHand','RightForeArm','RightHand'}
+    EXP={'LeftForeArm','LeftHand','RightForeArm','RightHand','LeftArm','RightArm','LeftShoulder','RightShoulder'}
     nsk=0
     for p in body.data.polygons:
         gs=[domv0[i] for i in p.vertices]
