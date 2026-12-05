@@ -233,7 +233,7 @@ function drawText(ctx,c,lt,w,h,px,py){
 let raf=0,need=false,t0=0,tStart=0,actx,adest,srcs=[],fpsN=0,fpsT=performance.now();
 function req(){if(need)return;need=true;requestAnimationFrame(()=>{need=false;renderNow()})}
 function sizeCanvas(){cv.width=Math.round(S.w*S.q);cv.height=Math.round(S.h*S.q);cv.style.aspectRatio=S.w+"/"+S.h}
-function renderNow(){draw(cx,S.t,S.w,S.h,S.q);if(!S.playing)selBox();$("#tc").textContent=fmt(S.t)+" / "+fmt(S.dur);movePH()}
+function renderNow(){draw(cx,S.t,S.w,S.h,S.q);if(!S.playing&&(window.__pvHover||window.__pvDrag))selBox();$("#tc").textContent=fmt(S.t)+" / "+fmt(S.dur);movePH()}
 function fmt(t){const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,"0")+":"+s.toFixed(2).padStart(5,"0")}
 function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}if(actx.state==="suspended")actx.resume();return actx}
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
@@ -552,6 +552,7 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
    const key=cv.dataset.w;
    try{GRADE.drawWheel(cv,c.g&&c.g[key])}catch(e){}
    cv.style.cursor="crosshair";cv.style.touchAction="none";
+
    const set=e=>{const r=cv.getBoundingClientRect();let x=((e.clientX-r.left)/r.width-.5)*2,y=-((e.clientY-r.top)/r.height-.5)*2;
     const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}
     c.g=c.g||{};c.g[key]=[+x.toFixed(3),+y.toFixed(3)];GRADE.drawWheel(cv,c.g[key]);req()};
@@ -1082,6 +1083,15 @@ function selBox(){const c=sel();if(!c||!(c.type==="text"||c.type==="shape"||c.ty
  const hd=(p,col)=>{cx.beginPath();cx.arc(p[0],p[1],11*k,0,7);cx.fillStyle=col;cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2.5*k;cx.stroke()};
  const rp=toWorld(b,0,-b.h/2-42*k),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
  hd(pts[2],"#ff7ab6");hd(rp,"#ffd166");cx.restore()}
+// إطار التحديد بيظهر بس وقت ما بتشتغل على البريفيو (ماوس فوقه أو سحب)، مش طبقة دايمة على الصورة
+{const pv=document.getElementById("prev")||cv;
+ let ht=null;
+ const on=()=>{window.__pvHover=true;clearTimeout(ht);ht=setTimeout(()=>{window.__pvHover=false;try{req()}catch(e){}},2500);try{req()}catch(e){}};
+ const off=()=>{window.__pvHover=false;try{req()}catch(e){}};
+ pv.addEventListener("pointerenter",on);pv.addEventListener("pointermove",on);pv.addEventListener("pointerleave",off);
+ cv.addEventListener("pointerdown",()=>{window.__pvDrag=true;window.__pvHover=true});
+ addEventListener("pointerup",()=>{if(window.__pvDrag){window.__pvDrag=false;try{req()}catch(e){}}});
+ addEventListener("pointercancel",()=>{window.__pvDrag=false;window.__pvHover=false});}
 function setProp(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){const a=c.kf[k],i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}}else c.p[k]=v}
 function hitClip(x,y){const order=[];S.tracks.forEach(t=>S.clips.filter(c=>c.track===t.id).forEach(c=>order.push(c)));
  for(const c of order){if(!(c.type==="text"||c.type==="shape"||c.type==="media")||S.t<c.start||S.t>=c.start+c.dur)continue;const b=gbox(c);if(!b)continue;const[lx,ly]=toLocal(b,x,y);if(Math.abs(lx)<=b.w/2&&Math.abs(ly)<=b.h/2)return c}return null}
