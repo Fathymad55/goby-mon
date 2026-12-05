@@ -75,7 +75,11 @@ const CAM3=(()=>{
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
    if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
-   try{drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
+   /* سرعة كل طبقة لوحدها (اختياري): انزلاق بسرعة بكسل/ثانية لكل طبقة، فكل عمق
+      يتحرك بمعدله هو جنب حركة الكاميرا. صفر = مفيش أي تغيير في الرسم. */
+   const sp=+((it.c.p&&it.c.p.dspd)||0),spy=+((it.c.p&&it.c.p.dspdy)||0);
+   try{if(sp||spy){const dt=t-(it.c.start||0);x.save();x.translate(sp*dt,spy*dt);drawClipMB(x,strip(it.c),t,w,h);x.restore()}
+   else drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
    if(dof>0)x.filter="none";
    let tx=g.tex[i];if(!tx){tx=g.tex[i]=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,tx);
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
