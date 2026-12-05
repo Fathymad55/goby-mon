@@ -243,7 +243,7 @@
   const dir=away?1:-1;
   const lane=away?0.50:-0.50;                   /* بيسوق يمين: اللي بعيد يمين الشاشة */
   const slot=Math.floor(i/2);
-  return {i,kind,dir,lane,away,
+  return {i,kind,dir,lane,away,slot,
    v0:(kind==="tuktuk"?10:(kind==="bus"?13:16))*(0.85+r()*0.35)*n(p.speed,1),
    z0:5+slot*17+r()*4,
    w:0.5+r()*0.7, ph:r()*TAU,
@@ -488,6 +488,8 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
   const list=[];
   for(let i=0;i<carsN;i++){
    const car=vehicle(P,i);
+   /* توزيع العربيات على عمق الطريق كله بدل ما يتلموا في نقطة */
+   car.z0=6+car.slot*(q.far*0.40)+(car.away?0:q.far*0.13);
    const z=wrapZ(carZ(car,t),q.far);
    const pr=proj(z);
    if(pr.q<0.012||pr.q>1.02)continue;
