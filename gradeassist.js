@@ -46,7 +46,7 @@ function suggest(s){
  return {grade:g,notes};
 }
 function card(c){
- return DS.card({ic:"✧",title:"مساعد التلوين",badge:"قواعد",sub:"بيقيس الإطار اللي في المعاينة (سطوع، تباين، تشبع، ميل لوني) وبيقترح تلوين — مفيش AI، قواعد على أرقام حقيقية.",body:`
+ return DS.card({ic:IG("sparkle",14),title:"مساعد التلوين",badge:"قواعد",sub:"بيقيس الإطار اللي في المعاينة (سطوع، تباين، تشبع، ميل لوني) وبيقترح تلوين — مفيش AI، قواعد على أرقام حقيقية.",body:`
   <div id="gaStats" class="ds-note">لسه مفيش قياس — دوس «اقيس الإطار».</div>
   <div id="gaList" style="margin:6px 0"></div>
   <div class="ds-acts"><button class="ds-btn" id="gaRun">اقيس الإطار</button><button class="ds-btn" id="gaApply" disabled>طبّق الاقتراح</button></div>`});

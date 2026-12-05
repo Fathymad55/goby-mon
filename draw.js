@@ -444,7 +444,7 @@
    const row=document.createElement("div");row.style.cssText="display:flex;gap:6px;align-items:center";
    const ad=document.createElement("button");ad.textContent="أضف";ad.style.cssText="flex:1;padding:5px 8px;border-radius:8px;border:0;background:#2b6cff;color:#fff;font:700 11px Cairo,system-ui;cursor:pointer";
    ad.onclick=()=>{DRAW.add(g.id)};
-   const fv=document.createElement("button");fv.textContent="★";fv.title="مفضلة";
+   const fv=document.createElement("button");fv.innerHTML=IGF("star",14);fv.title="مفضلة";
    fv.style.cssText="width:28px;height:26px;border-radius:8px;border:1px solid #ffffff26;background:#0006;color:"+(favs.includes(g.id)?"#ffd166":"#5c6a8f")+";cursor:pointer";
    fv.onclick=()=>{const i=favs.indexOf(g.id);i<0?favs.push(g.id):favs.splice(i,1);saveF();fv.style.color=favs.includes(g.id)?"#ffd166":"#5c6a8f";paint()};
    row.appendChild(ad);row.appendChild(fv);

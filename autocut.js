@@ -76,7 +76,7 @@
   const o2=el.querySelector("#scBox");if(o2)o2.remove();
   if(!k||el.querySelector("#acBox"))return;
 
-  let h='<div id="acBox"><h3 style="margin-top:14px">✂ أوتو كات</h3>';
+  let h='<div id="acBox"><h3 style="margin-top:14px">'+IG('scissors',14)+' أوتو كات</h3>';
   if(k==="audio"){
    h+='<div class="ds-note">بيشيل الصمت من كليب الصوت ويلزق الكلام ورا بعضه.</div>';
    h+='<div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div>';

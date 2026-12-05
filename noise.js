@@ -180,7 +180,7 @@
   const c=(typeof sel==="function")?sel():null;
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
   if(!bufFor(c))return;
-  el.insertAdjacentHTML("beforeend",'<div id="nrBox"><h3 style="margin-top:14px">🔇 تقليل ضوضاء الصوت</h3><div class="ds-note">بيشيل الهسيس/الدوشة من صوت العنصر بطرح طيفي، من غير ما يغيّر الصورة. بيشتغل على الصوت المدمج في الفيديو كمان.</div><label>قوة التنقية <span id="nrAmtV">60</span></label><input type="range" id="nrAmt" min="0" max="100" step="5" value="60"><div class="row" style="margin-top:6px"><button id="nrGo">نقّي الصوت</button><button id="nrChk" class="ds-btn">قِس الضوضاء</button></div><div id="nrOut" class="ds-note" style="margin-top:6px"></div></div>');
+  el.insertAdjacentHTML("beforeend",'<div id="nrBox"><h3 style="margin-top:14px">'+IG('speaker',14)+' تقليل ضوضاء الصوت</h3><div class="ds-note">بيشيل الهسيس/الدوشة من صوت العنصر بطرح طيفي، من غير ما يغيّر الصورة. بيشتغل على الصوت المدمج في الفيديو كمان.</div><label>قوة التنقية <span id="nrAmtV">60</span></label><input type="range" id="nrAmt" min="0" max="100" step="5" value="60"><div class="row" style="margin-top:6px"><button id="nrGo">نقّي الصوت</button><button id="nrChk" class="ds-btn">قِس الضوضاء</button></div><div id="nrOut" class="ds-note" style="margin-top:6px"></div></div>');
   const amtEl=document.getElementById("nrAmt"),amtV=document.getElementById("nrAmtV");
   if(amtEl)amtEl.oninput=()=>{amtV.textContent=amtEl.value};
   const out=document.getElementById("nrOut");

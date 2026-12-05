@@ -10,7 +10,7 @@ function mgPanel(add,g){
  const mv=mgMoves();
  const opts=mv.map(k=>`<option value="${k}">${TRANS[k].n||k}</option>`).join("");
  const box=document.createElement("div");box.className="ds-panel";
- box.innerHTML=DS.card({ic:"🎬",title:"موشن جرافيكس",badge:"نموذج مشاهد",
+ box.innerHTML=DS.card({ic:IG("film",14),title:"موشن جرافيكس",badge:"نموذج مشاهد",
   sub:"اكتب المشهد، واختار الحركة، والتطبيق يحوّله طبقات متحركة في التايم لاين (تتصدّر زي أي كليب).",
   body:`<label class="ds-lab">العنوان</label><input id="mgT" class="ds-in" value="فكرة كبيرة">
   <label class="ds-lab">السطر الثاني (اختياري)</label><input id="mgS" class="ds-in" value="بسطر توضيحي صغير">

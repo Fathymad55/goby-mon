@@ -268,7 +268,7 @@
     const pr=c=>({country:0,state:0,city:0,district:1,village:1,other:3})[lvOf(c.type)];cands=cands.map((c,i)=>[c,i]).sort((a,b)=>(pr(a[0])-pr(b[0]))||((b[0].rings?1:0)-(a[0].rings?1:0))||(a[1]-b[1])).map(a=>a[0]);show();msg.textContent="اتحدد ("+cands.length+" نتيجة). ◻ = ليه حدود بعدد النقط، ● = نقطة بس."}catch(e){msg.textContent="فشل البحث: "+e.message}};
   ip.onkeydown=e=>{if(e.key==="Enter")go()};const b=btn("حدّد المكان",go);b.style.marginTop="6px";B.appendChild(b);
   const rl=lab("لو مفيش حدود: دايرة تقريبية بنصف قطر (كم، ٠ = بدون) — مش شكل حقيقي");B.appendChild(rl);const ri=inp(String(get().ringKm||0),"كم");ri.type="number";ri.min=0;ri.step=.1;ri.oninput=()=>ctx.set({ringKm:Math.max(0,parseFloat(ri.value)||0)});B.appendChild(ri)}
- STC.reg({id:ID,name:"خريطة تحليل",cat:"خرائط",icon:"🧭",
+ STC.reg({id:ID,name:"خريطة تحليل",cat:"خرائط",icon:IG("compass",16),
   desc:"خريطة بحدود دول، مسارات بعدّاد كم، دوائر مدى، وكروت تحليل",
   help:"اكتب اسم مكان من/إلى (أو أكتر من محطة لحد 50) أو مكان واحد، والخريطة بتحدده والعدّاد بيحسب المسافة. الـJSON القديم لسه موجود في تبويب «JSON متقدم».",
   defaults:()=>JSON.parse(JSON.stringify(DEF)),size:p=>({w:p.w,h:p.h}),render,ui,destroy(){}});

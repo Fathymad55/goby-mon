@@ -139,7 +139,7 @@
   const c=sel();
   if(!c||c.type!=="media")return;
   const isVid=(c.el&&c.el.tagName==="VIDEO")||c.src;
-  el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">✂ كشف المشاهد</h3><div class="ds-note">بيحلّل الفيديو ويقسّمه عند كل تغيير مشهد. '+(isVid?'':'العنصر ده مش فيديو — الأداة محتاجة فيديو.')+'</div><label>الحساسية</label><input type="range" id="scSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="scGo" '+(isVid?'':'disabled')+'>تحليل وتقسيم</button></div><div id="scOut" class="ds-note" style="margin-top:6px">${lastMsg}</div>');
+  el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">'+IG('scissors',14)+' كشف المشاهد</h3><div class="ds-note">بيحلّل الفيديو ويقسّمه عند كل تغيير مشهد. '+(isVid?'':'العنصر ده مش فيديو — الأداة محتاجة فيديو.')+'</div><label>الحساسية</label><input type="range" id="scSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="scGo" '+(isVid?'':'disabled')+'>تحليل وتقسيم</button></div><div id="scOut" class="ds-note" style="margin-top:6px">${lastMsg}</div>');
   const go=document.getElementById("scGo");
   const say=t=>{lastMsg=t;const n=document.getElementById("scOut");if(n)n.textContent=t};
   if(go)go.onclick=async()=>{

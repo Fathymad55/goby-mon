@@ -30,7 +30,7 @@
  const visual=c=>["text","shape","media","bg"].includes(c.type);
  const orig=showCM;
  function wrapped(x,y,c){orig(x,y,c);
-  const b=document.createElement("button");b.innerHTML="<b style=\"width:24px\">✨</b><span>تأثيرات تناسب «"+(c.type==="audio"?"الصوت":"العنصر")+"»</span>";
+  const b=document.createElement("button");b.innerHTML="<b style=\"width:24px\">"+IG("sparkle",14)+"</b><span>تأثيرات تناسب «"+(c.type==="audio"?"الصوت":"العنصر")+"»</span>";
   b.onclick=()=>subMenu(x,y,c);cm.insertBefore(b,cm.firstChild);cm.style.top=Math.min(y,innerHeight-cm.offsetHeight-8)+"px"}
  function subMenu(x,y,c){cm.innerHTML="";cm.style.display="flex";const g=document.createElement("div");g.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;max-height:320px;overflow:auto;width:100%";
   const add=(t,f)=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{hideCM();f()};g.appendChild(b)};

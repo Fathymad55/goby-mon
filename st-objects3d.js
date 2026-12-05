@@ -217,7 +217,7 @@
   h.querySelector("#oWire").onclick=()=>ctx.set({wire:p.wire?0:1},true);
  }
 
- STC.reg({id:ID,name:"مكتبة مجسمات 3D",cat:"3D",icon:"🧊",
+ STC.reg({id:ID,name:"مكتبة مجسمات 3D",cat:"3D",icon:IG("cube",16),
   desc:"ذرة، DNA، جزيء، ترس، كوكب، درع، صاروخ، هرم، شبكة، خلية، قلب، كرة أرضية، صندوق أدوات",
   help:"اختار المجسم ولفّه بسرعة والإضاءة والخامات. كل مجسم هندسة حقيقية بتلف في 3D.",
   defaults:()=>Object.assign({},DEF),

@@ -144,7 +144,7 @@
   const drawSlots=()=>{const box=h.querySelector("#cSl"),sl=ctx.get().slots||[];h.querySelector("#cSN").textContent=sl.length;box.innerHTML="";
    sl.forEach((s,i)=>{const d=document.createElement("div");d.style.cssText="position:relative;width:54px;height:54px;border-radius:8px;overflow:hidden;background:#222;border:1px solid #ffffff22";
     if(s.k==="i"){const im=document.createElement("img");im.src=s.d;im.style.cssText="width:100%;height:100%;object-fit:cover";d.appendChild(im)}
-    else{const v=VF[s.id];if(v&&v.frames[0]){const c=document.createElement("canvas");c.width=c.height=54;c.getContext("2d").drawImage(v.frames[0],0,0,54,54);c.style.cssText="width:100%;height:100%";d.appendChild(c)}else{d.textContent="🎞";d.style.cssText+=";display:grid;place-items:center;font-size:11px;text-align:center"}
+    else{const v=VF[s.id];if(v&&v.frames[0]){const c=document.createElement("canvas");c.width=c.height=54;c.getContext("2d").drawImage(v.frames[0],0,0,54,54);c.style.cssText="width:100%;height:100%";d.appendChild(c)}else{d.innerHTML=IG("film",18);d.style.cssText+=";display:grid;place-items:center;text-align:center"}
      const b=document.createElement("span");b.textContent="▶";b.style.cssText="position:absolute;bottom:1px;left:3px;font-size:10px;color:#fff;text-shadow:0 0 3px #000";d.appendChild(b)}
     const x=document.createElement("button");x.textContent="×";x.style.cssText="position:absolute;top:0;right:0;width:20px;height:20px;border:0;background:#000a;color:#fff;border-radius:0 0 0 8px;font-size:14px;line-height:1;padding:0";
     x.onclick=()=>{const a=(ctx.get().slots||[]).slice();a.splice(i,1);ctx.set({slots:a});drawSlots()};d.appendChild(x);box.appendChild(d)})};
@@ -157,7 +157,7 @@
    ctx.set({slots:a});drawSlots();msg("اتضاف "+(files.length-bad)+" ملف"+(bad?" ، وفشل "+bad:"")+". العناصر بتاخد الوسائط بالترتيب وبتتكرر.")};
  }
 
- STC.reg({id:ID,name:"كاروسيل 3D",cat:"3D",icon:"🌀",
+ STC.reg({id:ID,name:"كاروسيل 3D",cat:"3D",icon:IG("refresh",16),
   desc:"كرة أو حلقة أو أسطوانة أو شبكة بعناصر بتلف — نصوص وصور وفيديو",
   help:"اختار الشكل وعدد العناصر، وحط صور أو فيديوهات (كل عنصر ياخد واحد)، وظبط الحركة: السرعة والاتجاه والميلان والمحور والنعومة.",
   defaults:()=>JSON.parse(JSON.stringify(DEF)),

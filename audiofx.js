@@ -66,7 +66,7 @@ if(typeof renderAudioOffline==="function"){
 // ---- لوحة الصوت في خصائص العنصر ----
 function fxCard(c){
  const fx=c.p.fx||{};const g=(k,d)=>fx[k]!==undefined?fx[k]:d;
- return DS.card({ic:"🎚️",title:"أدوات الصوت",badge:"EQ · Comp · Reverb",
+ return DS.card({ic:IG("sliders",14),title:"أدوات الصوت",badge:"EQ · Comp · Reverb",
   sub:"المعالجة بتتحسب مرة واحدة على الكليب وبتتطبق في المعاينة والتصدير.",
   body:`<label class="ds-lab">EQ — ترددات منخفضة <span class="ds-slv" id="fxLv">${g("low",0)} dB</span></label>
    <input type="range" id="fxLow" min="-12" max="12" step="1" value="${g("low",0)}">

@@ -99,7 +99,7 @@ function cvRestore(c){
 function cvCard(c){
  const on=!!c._cvOrig,isImg=c.el&&c.el.tagName==="IMG";
  const amt=c.p.cvAmt==null?50:+c.p.cvAmt,den=c.p.cvDen==null?50:+c.p.cvDen;
- return DS.card({ic:"🎛️",title:"تحسين الصورة",badge:"OpenCV 4.10",
+ return DS.card({ic:IG("sliders",14),title:"تحسين الصورة",badge:"OpenCV 4.10",
   sub:isImg?"إزالة ضوضاء + توضيح الحواف (unsharp mask) — بيشتغل في Worker منفصل.":"الصور بس دلوقتي.",
   body:`<label class="ds-lab">قوة التوضيح <span id="cvAmtV">${amt}</span></label>
    <input id="cvAmt" class="ds-in" type="range" min="0" max="100" value="${amt}">

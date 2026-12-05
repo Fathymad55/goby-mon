@@ -245,7 +245,7 @@
   h.querySelector("#chL").onclick=()=>{p.showLbl=p.showLbl?0:1;ctx.set({showLbl:p.showLbl})};
  }
 
- STC.reg({id:ID,name:"إنفوجرافيك ورسوم بيانية",cat:"إنفوجرافيك",icon:"📊",
+ STC.reg({id:ID,name:"إنفوجرافيك ورسوم بيانية",cat:"إنفوجرافيك",icon:IG("chart",16),
   desc:"أعمدة، دائري، دونات، خطي، مساحي، عدادات، جدول، وخط زمني — ببياناتك",
   help:"اكتب كل صف: الاسم في خانة والرقم في خانة، وزوّد صفوف زي ما تحب (لحد ٢٠٠). اختار نوع الرسم والألوان، والأرقام بتتحرك لوحدها.",
   defaults:()=>JSON.parse(JSON.stringify(DEF)),

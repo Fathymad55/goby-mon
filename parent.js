@@ -86,7 +86,7 @@
     return "<option value='"+x.id+"'"+(c.parent===x.id?" selected":"")+">"+(nm.length>22?nm.slice(0,22)+"…":nm)+"</option>";
    }).join("");
    const n=kids(c.id).length;
-   el.insertAdjacentHTML("beforeend","<h3 style='margin-top:14px'>🔗 أب / ابن</h3>"+
+   el.insertAdjacentHTML("beforeend","<h3 style='margin-top:14px'>"+IG("link",14)+" أب / ابن</h3>"+
     (par?"<div class='row'><b style='flex:1;font-size:12px'>الأب: "+((par.name||par.text||par.kind||par.type)+"").slice(0,20)+"</b></div>":"")+
     "<div class='row'><select id='parSel' style='flex:1'><option value=''>— مفيش أب —</option>"+opts+"</select></div>"+
     "<div class='row'><button id='parSet'>اربط بالأب</button><button id='parClr'>افك الربط</button></div>"+

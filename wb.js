@@ -97,7 +97,7 @@ function wbAddClips(scenes,opt){
 let WBSCENES=[];
 function wbPanel(add,g){
  const box=document.createElement("div");box.className="ds-panel";
- box.innerHTML=DS.card({ic:"✍️",title:"سبورة: نص → مشاهد مرسومة",badge:wbNames().length+" أيقونة",
+ box.innerHTML=DS.card({ic:IG("pen",14),title:"سبورة: نص → مشاهد مرسومة",badge:wbNames().length+" أيقونة",
   sub:"الصق نص الحلقة، والتطبيق يقسّمه مشاهد، ويختار لكل مشهد أيقونة، ويرسمها بالمؤشر مع التعليق، ومزامنة بالمدة.",
   body:`<label class="ds-lab">نص الحلقة أو وصف المشهد</label>
   <textarea id="wbTxt" class="ds-in" placeholder="الصق نص الحلقة أو وصف المشهد هنا…"></textarea>

@@ -64,7 +64,7 @@ function mpRestore(c){
 function mpCard(c){
  const on=!!c._bgCut;
  const isImg=c.el&&c.el.tagName==="IMG";
- return DS.card({ic:"✂️",title:"إزالة الخلفية",badge:"MediaPipe",
+ return DS.card({ic:IG("scissors",14),title:"إزالة الخلفية",badge:"MediaPipe",
   sub:isImg?"بيشتغل على الصور: بيفصل الشخص ويحط مكانه خلفية لون أو شفافية.":"الفيديو لسه مش مدعوم في المرحلة دي.",
   body:`<label class="ds-lab">الخلفية البديلة</label>
    <div class="ds-seg" id="mpSeg"><button data-m="alpha"${!c.p.bgColor?' class="on"':''}>شفافة</button><button data-m="color"${c.p.bgColor?' class="on"':''}>لون</button></div>

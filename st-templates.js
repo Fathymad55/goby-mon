@@ -108,7 +108,7 @@
   h.querySelector("#tpS").oninput=e=>ctx.set({sub:e.target.value});
   h.querySelector("#tpG").oninput=e=>ctx.set({tag:e.target.value});
  }
- STC.reg({id:ID,name:"قوالب جاهزة",cat:"قوالب",icon:"🎬",
+ STC.reg({id:ID,name:"قوالب جاهزة",cat:"قوالب",icon:IG("film",16),
   desc:"مقدمة، خاتمة، عنوان، إحصائية، اقتباس، شريط سفلي، بودكاست، وثائقي",
   help:"اختار القالب واكتب العنوان والسطر، وظبط الألوان والسرعة. القالب بيتحرك مع الوقت.",
   defaults:()=>Object.assign({},DEF),

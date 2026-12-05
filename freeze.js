@@ -57,7 +57,7 @@
   const el=document.getElementById("insp");if(!el||el.querySelector("#fzBox"))return;
   const c=(typeof sel==="function")?sel():null;
   if(!c||c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")return;
-  el.insertAdjacentHTML("beforeend",'<div id="fzBox"><h3 style="margin-top:14px">❄ فريز فريم</h3><div class="ds-note">بياخد الفريم اللي المؤشر واقف عليه ويحطه كليب ثابت بالمدة اللي تحددها، والتايم لاين بيتزحلق بعده.</div><label>مدة الفريز (ثواني)</label><input class="ds-in" id="fzDur" type="number" min="0.1" max="30" step="0.1" value="2"><div class="row" style="margin-top:6px"><button id="fzGo">اعمل فريز فريم</button></div><div id="fzOut" class="ds-note" style="margin-top:6px"></div></div>');
+  el.insertAdjacentHTML("beforeend",'<div id="fzBox"><h3 style="margin-top:14px">'+IG('snow',14)+' فريز فريم</h3><div class="ds-note">بياخد الفريم اللي المؤشر واقف عليه ويحطه كليب ثابت بالمدة اللي تحددها، والتايم لاين بيتزحلق بعده.</div><label>مدة الفريز (ثواني)</label><input class="ds-in" id="fzDur" type="number" min="0.1" max="30" step="0.1" value="2"><div class="row" style="margin-top:6px"><button id="fzGo">اعمل فريز فريم</button></div><div id="fzOut" class="ds-note" style="margin-top:6px"></div></div>');
   const go=document.getElementById("fzGo");
   if(go)go.onclick=async()=>{
    const out=document.getElementById("fzOut");go.disabled=true;out.textContent="بياخد الفريم…";

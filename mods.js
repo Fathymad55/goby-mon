@@ -41,7 +41,7 @@ const MODS={
  paint(){const p=document.getElementById("modPill");if(!p)return;
   const on=this.active.size,tot=Object.keys(this.reg).length;
   const qn=(QL.find(x=>x[0]===S.q)||[1,"كاملة"])[1];
-  p.textContent=(this.auto?"⚙️ تلقائي · ":"⚙️ يدوي · ")+qn+" · "+on+"/"+tot;
+  p.innerHTML=(this.auto?IG("gear",13)+" تلقائي · ":IG("gear",13)+" يدوي · ")+qn+" · "+on+"/"+tot;
   p.title="الموديولات الشغالة: "+(Array.from(this.active).join(", ")||"لا شيء")+"\nالمعلّقة: "+Object.keys(this.reg).filter(k=>this.reg[k].state==="suspended").join(", ")+"\nالجهاز: "+this.dev.label+"\nوزن المشروع: "+this.weight().tier+"\nضغط الزرار للتبديل بين تلقائي/يدوي";
   p.style.cssText="display:"+(this.pillOn?"inline-flex":"none")+";align-items:center;gap:6px;font:700 11px Cairo,Tajawal,sans-serif;padding:4px 10px;border-radius:999px;background:#0006;border:1px solid var(--ln);color:var(--mu);cursor:pointer;margin-inline-start:8px";
   p.onclick=()=>{this.auto=!this.auto;this.paint()}},

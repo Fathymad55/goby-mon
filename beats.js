@@ -79,7 +79,7 @@
   const c=sel();
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
   if(!bufFor(c))return;
-  el.insertAdjacentHTML("beforeend",'<div id="btBox"><h3 style="margin-top:14px">🥁 كشف النبض</h3><div class="ds-note">بيحلّل صوت العنصر ويحط علامة على كل نبضة (تقدر تنقلها أو تحذفها زي أي علامة).</div><label>الحساسية</label><input type="range" id="btSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="btGo">حط علامات على النبضات</button></div><div id="btOut" class="ds-note" style="margin-top:6px"></div></div>');
+  el.insertAdjacentHTML("beforeend",'<div id="btBox"><h3 style="margin-top:14px">'+IG('drum',14)+' كشف النبض</h3><div class="ds-note">بيحلّل صوت العنصر ويحط علامة على كل نبضة (تقدر تنقلها أو تحذفها زي أي علامة).</div><label>الحساسية</label><input type="range" id="btSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="btGo">حط علامات على النبضات</button></div><div id="btOut" class="ds-note" style="margin-top:6px"></div></div>');
   const go=document.getElementById("btGo");
   if(go)go.onclick=()=>{
    const out=document.getElementById("btOut");

@@ -34,7 +34,16 @@
   im.onerror=()=>{TC[key]=-1;FAILED++;cb(null)};
   im.src="https://tile.openstreetmap.org/"+key+".png";
  }
- const VEH={circle:{n:"نقطة",kmh:0},plane:{n:"طيارة ✈",e:"✈",kmh:800,rot:-Math.PI/4},car:{n:"عربية 🚗",e:"🚗",kmh:80,rot:0},ship:{n:"مركب 🚢",e:"🚢",kmh:30,rot:0},train:{n:"قطر 🚆",e:"🚆",kmh:120,rot:0}};
+ const VEH={circle:{n:"نقطة",kmh:0},plane:{n:"طيارة",k:"plane",kmh:800,rot:-Math.PI/4},car:{n:"عربية",k:"car",kmh:80,rot:0},ship:{n:"مركب",k:"ship",kmh:30,rot:0},train:{n:"قطر",k:"train",kmh:120,rot:0}};
+ /* مركبات مرسومة بالكود على الكانفس — بدون إيموجي ولا صور */
+ function drawVeh(x,kind,W){
+  const r=W*.034,s=r*1.15;x.save();x.fillStyle="#fff";x.lineWidth=Math.max(1,r*.3);x.lineJoin="round";
+  if(kind==="plane"){x.beginPath();x.moveTo(0,-s);x.lineTo(s*.55,0);x.lineTo(s*.2,s*.15);x.lineTo(s*.3,s);x.lineTo(0,s*.62);x.lineTo(-s*.3,s);x.lineTo(-s*.2,s*.15);x.lineTo(-s*.55,0);x.closePath();x.fill()}
+  else if(kind==="car"){x.beginPath();x.moveTo(-s*.9,s*.45);x.lineTo(-s*.9,-s*.1);x.quadraticCurveTo(-s*.55,-s*.6,s*.35,-s*.5);x.lineTo(s*.9,-s*.1);x.lineTo(s*.9,s*.45);x.closePath();x.fill();x.fillStyle="#0b0b0f";x.beginPath();x.arc(-s*.5,s*.55,r*.22,0,7);x.arc(s*.5,s*.55,r*.22,0,7);x.fill()}
+  else if(kind==="ship"){x.beginPath();x.moveTo(-s,s*.1);x.lineTo(s,s*.1);x.lineTo(s*.6,s*.62);x.lineTo(-s*.6,s*.62);x.closePath();x.fill();x.fillRect(-s*.1,-s*.9,s*.2,s*.85)}
+  else{x.beginPath();x.moveTo(-s*.8,-s*.85);x.lineTo(s*.8,-s*.85);x.lineTo(s*.8,s*.85);x.lineTo(-s*.8,s*.85);x.closePath();x.fill();x.fillStyle="#0b0b0f";x.fillRect(-s*.55,-s*.55,s*1.1,s*.32);x.fillRect(-s*.55,s*.1,s*1.1,s*.32)}
+  x.restore();
+ }
  const hasStops=p=>p.mode!=="place"&&Array.isArray(p.stops)&&p.stops.filter(s=>s.lon!=null&&s.lat!=null).length>=2;
  function ptsOf(p){if(hasStops(p))return p.stops.filter(s=>s.lon!=null&&s.lat!=null).map(s=>({lat:s.lat,lon:s.lon,n:s.name||s.q||""}));return parse(p.route)}
  function dense(pts){/* قطع مستقيمة حقيقية (دائرة عظمى) بين المحطات */const o=[pts[0]],G=window.GEOX;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];const g=G?G.gc([a.lon,a.lat],[b.lon,b.lat]):null;if(g&&g.length>2){for(let j=1;j<g.length;j++)o.push({lat:g[j][1],lon:g[j][0],n:j===g.length-1?b.n:"",st:j===g.length-1?i:-1})}else o.push(Object.assign({st:i},b))}o[0].st=0;return o}
@@ -125,9 +134,9 @@
   const rr2=Math.max(7,W*.013);
   const pulse=1+Math.sin(t*6)*.12;
   const VV=VEH[p.vehicle]||VEH.circle;
-  if(NEW&&VV.e){const a0=seg[Math.max(0,idx-1)],a1=seg[idx];let ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);x.save();x.translate(cxp,cyp);x.fillStyle="#000000aa";x.beginPath();x.arc(0,0,W*.034,0,7);x.fill();
+  if(NEW&&VV.k){const a0=seg[Math.max(0,idx-1)],a1=seg[idx];let ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);x.save();x.translate(cxp,cyp);x.fillStyle="#000000aa";x.beginPath();x.arc(0,0,W*.034,0,7);x.fill();
    if(p.vehicle==="plane")x.rotate(ang+(VV.rot||0));else if(Math.cos(ang)<0)x.scale(-1,1);
-   x.font=Math.round(W*.05)+"px 'Noto Color Emoji',Segoe UI Emoji,Apple Color Emoji,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle="#fff";x.fillText(VV.e,0,0);x.restore()}
+   drawVeh(x,VV.k,W);x.restore()}
   else{
   x.beginPath();x.arc(cxp,cyp,rr2*2.1*pulse,0,7);x.fillStyle=p.c2+"44";x.fill();
   x.beginPath();x.arc(cxp,cyp,rr2,0,7);x.fillStyle=p.c2;x.fill();
@@ -172,7 +181,7 @@
   h.querySelector("#mpM").onclick=()=>ctx.set({marker:p.marker?0:1});h.querySelector("#mpL").onclick=()=>ctx.set({label:p.label?0:1});h.querySelector("#mpT").onclick=()=>ctx.set({trail:p.trail?0:1});
  }
 
- STC.reg({id:ID,name:"مسار على خريطة",cat:"خرايط",icon:"🗺️",
+ STC.reg({id:ID,name:"مسار على خريطة",cat:"خرايط",icon:IG("map",16),
   desc:"مسار على خريطة OpenStreetMap حقيقية: اكتب أسماء المحطات (لحد 50) وتتحدد لوحدها، عدّاد مسافة، مكان واحد بحدوده",
   help:"اكتب اسم كل محطة، اتأكد من العلامة على الخريطة أو اختار نتيجة تانية، والمركبة بتمشي بخط مستقيم بينهم مع عدّاد كم.",
   defaults:()=>Object.assign({},DEF),
