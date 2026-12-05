@@ -1445,6 +1445,37 @@ function drawHijab(g,cam,P,ch,L,under){
    g.strokeStyle=alpha(shadeC(col,.62),.35);g.lineWidth=Math.max(1,R*.030);g.stroke();
   });
  }
+ if(under){
+  /* شعر بسيط عند حرف القماش: شريط ناعم على الجبهة، وخصلات قصيرة عند الصُدغين بس.
+     الوش نفسه (الجبهة الوسطى والخدود والفك) فاضي تماماً. */
+  const hc=ch.hairColor||"#2b201b";
+  g.save();
+  g.beginPath();
+  g.moveTo(c.x,c.y-R*1.16);
+  g.bezierCurveTo(c.x+R*.66,c.y-R*1.16,c.x+R*.98,c.y-R*.44,c.x+R*.96,c.y+R*.04);
+  g.bezierCurveTo(c.x+R*.94,c.y+R*.52,c.x+R*.50,c.y+R*.90,c.x,c.y+R*.94);
+  g.bezierCurveTo(c.x-R*.50,c.y+R*.90,c.x-R*.94,c.y+R*.52,c.x-R*.96,c.y+R*.04);
+  g.bezierCurveTo(c.x-R*.98,c.y-R*.44,c.x-R*.66,c.y-R*1.16,c.x,c.y-R*1.16);
+  g.closePath();
+  g.clip();
+  g.lineJoin="round";g.lineCap="round";
+  g.strokeStyle=alpha(hc,.62);g.lineWidth=Math.max(1,R*.085);
+  g.beginPath();
+  g.moveTo(c.x-R*.94,c.y-R*.30);
+  g.bezierCurveTo(c.x-R*.90,c.y-R*.88,c.x-R*.44,c.y-R*1.13,c.x,c.y-R*1.13);
+  g.bezierCurveTo(c.x+R*.44,c.y-R*1.13,c.x+R*.90,c.y-R*.88,c.x+R*.94,c.y-R*.30);
+  g.stroke();
+  [-1,1].forEach(sd=>{
+   for(let j=0;j<3;j++){
+    const ax=sd*(.90-j*.055), ay=-.46+j*.10;
+    const bx=c.x+ax*R, by=c.y+ay*R;
+    g.beginPath();g.moveTo(bx,by);
+    g.quadraticCurveTo(bx+sd*R*.03,by+R*.10,bx+sd*R*.07,by+R*(.20+j*.03));
+    g.lineWidth=Math.max(.8,R*.036);g.strokeStyle=alpha(hc,.68);g.stroke();
+   }
+  });
+  g.restore();
+ }
  g.restore();
 }
 function drawHat(g,cam,P,ch,L){
