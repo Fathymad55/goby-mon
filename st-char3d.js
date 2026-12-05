@@ -71,12 +71,21 @@
    ctx.fillRect(0,0,cv.width,cv.height);
    ctx.fillStyle="#c9d2e6";ctx.font="600 "+Math.round(cv.width*.03)+"px Cairo,Tajawal,sans-serif";ctx.textAlign="center";
    ctx.fillText("بيحمّل "+m.l+"…",cv.width/2,cv.height/2);
+   if(CACHE[m.f]){
+    const gl=CACHE[m.f];
+    GRP.userData.ready=1;GRP.userData.url=m.f;
+    GRP.add(gl.scene);
+    GRP.userData.clips=gl.animations||[];
+    GRP.userData.act="";
+    place(p);
+    return;
+   }
    if(!LOADING[m.f]){
     LOADING[m.f]=1;
     ensureLoader(()=>{
      if(!LOADER){LOADING[m.f]=0;return}
      LOADER.load(m.f,gl=>{
-      CACHE[m.f]=gl;GRP.userData.ready=1;GRP.userData.url=m.f;
+      CACHE[m.f]=gl;LOADING[m.f]=0;GRP.userData.ready=1;GRP.userData.url=m.f;
       GRP.add(gl.scene);
       GRP.userData.clips=gl.animations||[];
       GRP.userData.act="";
