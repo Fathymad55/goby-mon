@@ -94,7 +94,7 @@
   <div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: ${hasKey?"محفوظ ✓":"مش محفوظ"}</div>
   <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%">
   <div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">اطلب مفتاح مجاني (حسابك)</a></div>
-  <b>2) الصوت</b><select id="ttV" style="width:100%">${(window.GV||[]).map(x=>`<option value="${x[0]}">${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
+  <b>2) الصوت</b><select id="ttV" style="width:100%">${((typeof GV!=="undefined"&&GV)||[]).map(x=>`<option value="${x[0]}">${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
   <b>3) الأسلوب</b><input id="ttS" value="${s.style.replace(/"/g,"&quot;")}" style="width:100%">
  </div>
  <div id="vvHttp" style="display:${s.engine==="http"?"":"none"}">
