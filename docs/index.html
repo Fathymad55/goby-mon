@@ -10218,7 +10218,9 @@ window.CAM3=CAM3;
   const bwBase=(d.bw==null||!isFinite(+d.bw)||+d.bw<=0)?(tall?.78:.62):+d.bw;
   const bwT=bwBase*S0*Math.max(.3,Math.min(2,n(d.scale,1)));
   const room=h-topY-hangMin-h*.06;
-  const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1))));
+  /* الميل بياكل مساحة رأسية: بنحجزها من الأول عشان الكابشن مايخرجش بره الكادر */
+  const tiltK=Math.sin(Math.min(70,Math.abs(n(d.angle0,0)))*Math.PI/180)*.5;
+  const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1)+tiltK)));
   const bh0=bw*1.28;
   let capH=capTxt?bh0*.13:0;
   let hangLen=cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
@@ -10294,6 +10296,23 @@ window.CAM3=CAM3;
   /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
   const level=(x,y,w2,h2,fn)=>{ctx.save();const mx=x+w2/2,my=y+h2/2;
    ctx.translate(mx,my);ctx.rotate(-ang);ctx.translate(-mx,-my);try{fn()}finally{ctx.restore()}};
+  /* شريحة تصنيف (عاجل/تحذير/تصحيح) — بتترسم أفقية زي النص */
+  const drawTag=(x,y)=>{
+   const txt=String(d.tag||"").trim();if(!txt)return 0;
+   const fam=(window.FONTS&&FONTS[0])||"sans-serif";
+   const fs2=Math.max(10,Math.min(bw*.075,bw*.062));
+   const mctx2=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   let tw=bw*.3;
+   if(mctx2){mctx2.font="800 "+fs2+"px "+fam;tw=mctx2.measureText(txt).width+fs2*1.1}
+   const th=fs2*1.75;
+   level(x,y,tw,th,()=>{
+    ctx.save();ctx.fillStyle=d.tagCol||"#c62828";
+    roundRect(ctx,x,y,tw,th,th*.34);ctx.fill();
+    ctx.fillStyle="#fff";ctx.direction="rtl";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="800 "+fs2+"px "+fam;ctx.fillText(txt,x+tw/2,y+th/2+fs2*.04);ctx.restore();
+   });
+   return th;
+  };
   const el=c.el||(c.media&&c.media.el);
   const lay=d.lay||"auto";
   const hasText=!!(ttl||sbb);
@@ -10301,6 +10320,7 @@ window.CAM3=CAM3;
    if(lay==="over"&&hasText){
     /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
+    drawTag(rx+pad,ry+pad);
     const scH=ih2*Math.max(.22,Math.min(.7,n(d.scrim,.5)));
     const gr=ctx.createLinearGradient(0,ry+pad+ih2-scH,0,ry+pad+ih2);
     gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(.55,"rgba(0,0,0,.55)");gr.addColorStop(1,"rgba(0,0,0,.86)");
@@ -10328,11 +10348,12 @@ window.CAM3=CAM3;
     const split=Math.max(.42,Math.min(.78,n(d.split,.62)));
     const ih3=ih2*split;
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad*.55);
+    drawTag(rx+pad,ry+pad);
     const ty0=ry+pad+ih3+pad*.45, room2=Math.max(pad*2,bh-(pad*2+ih3+pad*.45));
     level(rx+pad,ty0,iw2,sbb?room2*.62:room2,()=>{
-     drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2})});
+     drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:d.big?iw2*.34:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2})});
     if(sbb)level(rx+pad,ty0+room2*.62,iw2,room2*.34,()=>{
-     drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
+     drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:d.big?iw2*.07:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
    }else{
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
    }
@@ -10351,7 +10372,7 @@ window.CAM3=CAM3;
    ctx.beginPath();ctx.moveTo(gx-gs*.8,gy+gs*.6);ctx.lineTo(gx-gs*.1,gy-gs*.06);ctx.lineTo(gx+gs*.8,gy+gs*.62);ctx.closePath();ctx.fill();
    ctx.fillStyle="rgba(0,0,0,.42)";ctx.direction="rtl";ctx.textAlign="center";ctx.textBaseline="middle";
    const fam0=(window.FONTS&&FONTS[0])||"sans-serif";
-   let lbl="خانة صورة — اسحب صورة أو فيديو هنا",lf=Math.max(9,iw2*.062);
+   let lbl="خانة صورة — اختار صورة من اللوحة",lf=Math.max(9,iw2*.062);
    ctx.font="600 "+lf+"px "+fam0;
    let g2=0;
    while(ctx.measureText(lbl).width>iw2*.88&&lf>8&&g2++<40){lf*=0.94;ctx.font="600 "+lf+"px "+fam0}
@@ -10361,13 +10382,15 @@ window.CAM3=CAM3;
   }else{
    ctx.save();ctx.fillStyle=d.ink||"#151515";
    const title=ttl,sub=sbb;
-   const th2=sub?ih2*.56:ih2*.8;
+   const chipH=d.tag?drawTag(rx+pad,ry+pad)+pad*.35:0;
+   const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH);
+   const th2=sub?innerH*.56:innerH*.8;
    const al=d.align||"top";
-   const offY=al==="center"?ih2*.24:(al==="bottom"?ih2*.44:0);
-   level(rx+pad,ry+pad+offY,iw2,th2,()=>{
-    drawBlock(ctx,title,rx+pad,ry+pad+offY,iw2,th2,{fs:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3})});
-   if(sub){level(rx+pad,ry+pad+offY+ih2*.56,iw2,ih2*.34,()=>{ctx.globalAlpha=.72;
-    drawBlock(ctx,sub,rx+pad,ry+pad+offY+ih2*.56,iw2,ih2*.34,{fs:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})})}
+   const offY=al==="center"?innerH*.24:(al==="bottom"?innerH*.44:0);
+   level(rx+pad,innerY+offY,iw2,th2,()=>{
+    drawBlock(ctx,title,rx+pad,innerY+offY,iw2,th2,{fs:d.big?iw2*.40:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3})});
+   if(sub){level(rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,()=>{ctx.globalAlpha=.72;
+    drawBlock(ctx,sub,rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,{fs:d.big?iw2*.075:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})})}
    ctx.restore();
   }
   if(d.cap){
@@ -18345,7 +18368,8 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  function clipFromParams(p,t){
   const im=imgByName(p.img);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
-   lay:p.lay||"auto",scale:Math.max(.3,Math.min(1.6,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
+   lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
+   scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
    hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
    panel:p.panel||"#f4f1ea",ink:p.ink||"#151515"};
@@ -18360,11 +18384,11 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    TOOL.render(cv,p,.9,{dur:+p.dur||6});
    return cv.toDataURL("image/png")}catch(e){return""}
  }
- function trayAdd(p,label){
+ function trayAdd(p,label,group){
   const arr=trayArr();
   const rec={id:"ct"+Date.now().toString(36),label:(label||p.title||"كارت").slice(0,42),
-   thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
-  arr.unshift(rec);if(arr.length>40)arr.pop();S.dirty=true;return rec;
+   group:group||"",thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
+  arr.unshift(rec);if(arr.length>160)arr.pop();S.dirty=true;return rec;
  }
  function trayPlace(rec){
   if(!window.STCLIP||!STCLIP.addToTimeline)return null;
@@ -18376,7 +18400,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,
+  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
   size(p){
@@ -18418,6 +18442,11 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
     <input class="ds-in" id="cdS" placeholder="سطر تحت" value="${esc(p.sub)}" style="margin-top:6px">
     <input class="ds-in" id="cdC" placeholder="كابشن تحت الكارت" value="${esc(p.cap)}" style="margin-top:6px">
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">شريحة تصنيف (عاجل/تحذير)<input class="ds-in" id="cdTag" placeholder="مثال: عاجل" value="${esc(p.tag)}"></label>
+     <label class="ds-lab" style="margin:0;flex:none">لونها<input class="ds-in" type="color" id="cdTagCol" value="${p.tagCol||"#c62828"}"></label>
+    </div>
+    <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
     <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
     <div class="ds-seg" id="cdAl">${ALIGNS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.align||"top")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">شكل الكارت (صورة + نص)</label>
@@ -18450,7 +18479,8 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
     <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
-    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button></div>
+    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
+     <button class="ds-btn" id="cdTrayFill" style="flex:none">املا بالقوالب</button></div>
     <div id="cdTrayList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
     <p class="ds-note">الكارت المحفوظ بيتنسخ على التايم لاين عند المؤشر، وتعديله بعد كده مش بيغيّر النسخ اللي اتحطت.</p>
     <p class="ds-note">الصورة بتتقصّ cover من غير تشويه. النص العربي بيتصغّر ويلفّ جوه مساحته لوحده. الحركة من الوقت مباشرة، فالمعاينة والتصدير نفس الحاجة.</p>`;
@@ -18470,13 +18500,17 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
-   bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
+   bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
    const list=host.querySelector("#cdTrayList");
    const paintTray=()=>{
     if(!list)return;
     const arr=trayArr();
     if(!arr.length){list.innerHTML=`<p class="ds-note" style="margin:0">لسه فاضي — ظبط الكارت واضغط «احفظ الكارت في الصينية».</p>`;return}
-    list.innerHTML=arr.map(r=>`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
+    let lastG=null;
+    list.innerHTML=arr.map(r=>{
+     const head=(r.group&&r.group!==lastG)?`<div style="font-size:11px;font-weight:700;opacity:.75;margin:6px 0 2px">${esc(r.group)}</div>`:"";
+     lastG=r.group||lastG;
+     return head+`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
       <img src="${r.thumb||""}" style="width:56px;height:auto;border-radius:5px;flex:none" alt="">
       <div style="flex:1;min-width:0">
        <div style="font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.label)}</div>
@@ -18485,7 +18519,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
         <button class="ds-btn" data-load="${r.id}" style="padding:2px 6px;font-size:11px">تعديل</button>
         <button class="ds-btn" data-del="${r.id}" style="padding:2px 6px;font-size:11px">×</button>
        </div>
-      </div></div>`).join("");
+      </div></div>`}).join("");
     list.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{
      const r=trayArr().find(x=>x.id===b.dataset.place);if(!r)return;
      const c=trayPlace(r);
@@ -18497,6 +18531,17 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
      S.cardTray=trayArr().filter(x=>x.id!==b.dataset.del);S.dirty=true;paintTray();
      try{toast("اتشال من الصينية — الصور اللي على التايم لاين زي ما هي")}catch(e){}});
    };
+   const fillBtn=host.querySelector("#cdTrayFill");
+   if(fillBtn)fillBtn.onclick=()=>{
+    if(!window.CARDPRESETS){try{toast("مكتبة القوالب لسه بتحمّل")}catch(e){}return}
+    const arr=trayArr();let n=0;
+    CARDPRESETS.groups.forEach(g=>g.items.forEach(it=>{
+     const id="cp:"+g.id+":"+it.label;
+     if(arr.some(x=>x.id===id))return;
+     const rec=trayAdd(it.params,it.label,g.name);rec.id=id;n++;
+    }));
+    S.dirty=true;paintTray();
+    try{toast(n?("اتضاف "+n+" قالب للصينية"):"القوالب كلها موجودة في الصينية")}catch(e){}};
    const addBtn=host.querySelector("#cdTrayAdd");
    if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
    paintTray();
@@ -18505,6 +18550,106 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  };
  try{STC.reg(TOOL)}catch(e){}
  window.CARDTOOL=TOOL;
+})();
+
+</script>
+<script>
+/* Goby mon — مكتبة قوالب الكروت الجاهزة (الصينية)
+   كل قالب = إعدادات كارت كاملة + نص عربي مكتوب زي مادة النشرة (مش نص عشوائي).
+   التجميع على حسب اللي بينشر: عاجل وأخبار، أرقام، تصريحات، مقارنات،
+   «إيه اللي حصل»، تحذيرات وتصحيحات، رياضة، اقتصاد، ومحايدة لأي حاجة تانية. */
+(function(){
+ if(window.CARDPRESETS)return;
+ const P=o=>Object.assign({
+  tpl:"board",aspect:"9:16",lay:"auto",align:"top",hang:"chain",len:.42,angle0:24,damp:.11,
+  idle:.35,lock:0,shadow:1,scale:1,panel:"#f4f1ea",ink:"#151515",cap:"",tag:"",tagCol:"#c62828",
+  dur:6
+ },o||{});
+
+ const GROUPS=[
+  {id:"news",name:"عاجل وأخبار",items:[
+   {label:"عاجل — صورة وعنوان تحتها",p:P({lay:"under",tag:"عاجل",title:"انقطاع الكهرباء عن 3 مناطق في الجيزة",sub:"الشركة: الصيانة خلصت والساعة 8 بالليل",cap:"متابعة ميدانية"})},
+   {label:"عاجل — عنوان فوق الصورة",p:P({lay:"over",tag:"عاجل",panel:"#f4f1ea",title:"القبض على المتهم الثالث في واقعة المخزن",sub:"النيابة أمرت بحبسه 4 أيام على ذمة التحقيق"})},
+   {label:"خبر — كارت نص بس",p:P({lay:"auto",title:"مجلس الوزراء يوافق على لائحة جديدة للإيجار",sub:"بتتطبق من أول الشهر الجاي على العقود الجديدة",align:"center",angle0:12})},
+   {label:"خبر — كابشن أسود",p:P({lay:"under",title:"افتتاح محور جديد يربط 6 أكتوبر بالدائري",sub:"بيقلل المسافة 12 كيلومتر",cap:"تصوير: محمد سالم"})},
+   {label:"خبر محلي — ورق أبيض",p:P({lay:"under",panel:"#ffffff",ink:"#101010",title:"إغلاق طريق الهرم جزئيًا لمدة أسبوع",sub:"التحويلة من شارع الملك فيصل",angle0:6})},
+   {label:"عاجل — خلفية غامقة",p:P({lay:"over",panel:"#1f2430",ink:"#f4f1ea",tag:"عاجل",tagCol:"#ff5252",title:"رفع حالة الطوارئ في المحافظات الساحلية",sub:"متوقع أمطار غزيرة من بكرة الصبح"})}
+  ]},
+  {id:"numbers",name:"أرقام وإحصاءات",items:[
+   {label:"رقم كبير — نسبة",p:P({lay:"auto",big:1,title:"38%",sub:"زيادة في أسعار الشحن خلال 6 شهور",align:"center",angle0:10})},
+   {label:"رقم كبير — مبلغ",p:P({lay:"auto",big:1,title:"2.4 مليار",sub:"قيمة الصادرات الزراعية الربع الأول",align:"center",angle0:14,panel:"#ffffff"})},
+   {label:"رقم كبير — عدد",p:P({lay:"auto",big:1,title:"1.2 مليون",sub:"مشترك جديد في خدمات الإنترنت",align:"center",angle0:18})},
+   {label:"إحصائية — صورة ورقم",p:P({lay:"under",big:1,title:"17%",sub:"نسبة البطالة في الربع الأخير",cap:"المصدر: الجهاز المركزي للتعبئة"})},
+   {label:"رقم على خلفية غامقة",p:P({lay:"auto",big:1,panel:"#12161f",ink:"#f5f0e6",title:"9.7",sub:"مليار جنيه استثمارات جديدة",align:"center",angle0:0})},
+   {label:"مؤشر — تغيّر",p:P({lay:"auto",big:1,title:"+4.3%",sub:"مؤشر البورصة الرئيسي خلال الأسبوع",align:"center",angle0:8,panel:"#eef7ee",ink:"#146c2e"})}
+  ]},
+  {id:"quotes",name:"تصريحات",items:[
+   {label:"تصريح — نص كبير",p:P({lay:"auto",title:"«مش هنسمح بأي تلاعب في الأسعار»",sub:"وزير التموين في مؤتمر صحفي",align:"center",angle0:6})},
+   {label:"تصريح — مع صورة",p:P({lay:"under",title:"«المشروع هيفتح أبوابه قبل الصيف»",sub:"محافظ الجيزة خلال جولة تفقدية",cap:"تصوير: إسلام فتحي"})},
+   {label:"تصريح — عنوان فوق الصورة",p:P({lay:"over",title:"«الرقم اللي اتقال مش دقيق»",sub:"متحدث الوزارة يوضح تفاصيل القرار"})},
+   {label:"تصريح قصير",p:P({lay:"auto",title:"«محتاجين وقت»",sub:"مدير المستشفى عن أزمة الأسرّة",align:"center",angle0:0,panel:"#fff8e1"})},
+   {label:"تصريح — ورق كريمي",p:P({lay:"auto",panel:"#f3e9d2",title:"«التعليم مش هيبقى زي الأول»",sub:"نائب الوزير في لقاء تلفزيوني",align:"center",angle0:20})},
+   {label:"تصريح — خلفية غامقة",p:P({lay:"auto",panel:"#1b1b1b",ink:"#f6f2e8",title:"«الملف ده مش هيتقفل النهاردة»",sub:"مصدر قضائي لـ«جوبي مون»",align:"center",angle0:14})}
+  ]},
+  {id:"compare",name:"مقارنات",items:[
+   {label:"قبل وبعد — صورة ونص",p:P({lay:"under",title:"قبل: 45 جنيه",sub:"بعد: 62 جنيه للكيلو",cap:"مقارنة أسعار سوق العبور"})},
+   {label:"مقارنة رقمين",p:P({lay:"auto",big:1,title:"2023 ← 2024",sub:"من 12 ألف لـ 19 ألف جنيه",align:"center",angle0:10})},
+   {label:"الفرق بين العرضين",p:P({lay:"auto",title:"الفرق بين العرضين",sub:"الفرق 40% في السعر النهائي",align:"center",angle0:8})},
+   {label:"مقارنة — جدول بسيط",p:P({lay:"auto",title:"الأول: 3 شهور",sub:"التاني: 7 شهور — نفس التكلفة",align:"center",angle0:6})},
+   {label:"مقارنة — ورق أبيض",p:P({lay:"auto",panel:"#ffffff",title:"قبل القرار: 1200 جنيه",sub:"بعد القرار: 1650 جنيه",align:"center",angle0:16})},
+   {label:"مقارنة — صورة فوق",p:P({lay:"under",title:"سعر السنة اللي فاتت",sub:"وسعر النهاردة — نفس الصنف",cap:"المصدر: بيانات السوق"})}
+  ]},
+  {id:"recap",name:"إيه اللي حصل",items:[
+   {label:"ملخص — 3 نقاط",p:P({lay:"auto",title:"إيه اللي حصل النهاردة",sub:"1) وقفة في المحطة\n2) تأخير 40 دقيقة\n3) تحويل المسار",align:"top",angle0:8})},
+   {label:"تسلسل زمني",p:P({lay:"auto",title:"من 6 الصبح لـ 9 بالليل",sub:"بداية الأزمة — قرار الإغلاق — عودة التشغيل",align:"center",angle0:12})},
+   {label:"ملخص — مع صورة",p:P({lay:"under",title:"خمس ساعات من التوقف",sub:"السبب: عطل في خط الضغط",cap:"ملخص الواقعة"})},
+   {label:"ملخص — نقاط مرقمة",p:P({lay:"auto",panel:"#ffffff",title:"الخلاصة في 3 سطور",sub:"السبب — المتضررين — اللي جاي",align:"center",angle0:18})},
+   {label:"ملخص — خلفية غامقة",p:P({lay:"auto",panel:"#151a22",ink:"#efe9dd",title:"إيه اللي حصل في الجلسة",sub:"الشاهد الأول — المستندات — التأجيل",align:"center",angle0:0})},
+   {label:"ملخص — عنوان فوق الصورة",p:P({lay:"over",title:"قصة يوم واحد",sub:"من الاعتقال لحد الإفراج"})}
+  ]},
+  {id:"warn",name:"تحذيرات وتصحيحات",items:[
+   {label:"تحذير — ورق أصفر",p:P({lay:"auto",panel:"#fff4d6",ink:"#5a3d00",tag:"تحذير",tagCol:"#b26a00",title:"بلاش مية الصنبور في المناطق دي",sub:"حتى إشعار تاني من الشركة",align:"center",angle0:8})},
+   {label:"تصحيح — أحمر",p:P({lay:"auto",panel:"#fdecec",ink:"#7a1414",tag:"تصحيح",tagCol:"#c62828",title:"الرقم اللي نشرناه كان غلط",sub:"الصحيح 24 مش 42 — بنعتذر",align:"center",angle0:14})},
+   {label:"تحذير — صورة",p:P({lay:"under",tag:"تحذير",tagCol:"#b26a00",title:"إخلاء 12 وحدة سكنية",sub:"بعد تصدع في واجهة العمارة",cap:"الدفاع المدني"})},
+   {label:"تصحيح — خلفية غامقة",p:P({lay:"auto",panel:"#2a1212",ink:"#ffe9e9",tag:"تصحيح",tagCol:"#ff6b6b",title:"الخبر ده مش صحيح",sub:"المصدر نفى اللي اتداول",align:"center",angle0:0})},
+   {label:"تحذير — رقم كبير",p:P({lay:"auto",big:1,panel:"#fff4d6",ink:"#5a3d00",title:"40°",sub:"درجة الحرارة المتوقعة بكرة",align:"center",angle0:10})},
+   {label:"تحذير — مرور",p:P({lay:"auto",title:"إغلاق كوبري الجلاء 3 أيام",sub:"استخدم محور صفط اللبن",align:"center",angle0:20})}
+  ]},
+  {id:"sports",name:"رياضة",items:[
+   {label:"نتيجة مباراة",p:P({lay:"auto",big:1,title:"2 - 1",sub:"الأهلي × الزمالك — الدوري المصري",align:"center",angle0:10})},
+   {label:"نتيجة — صورة",p:P({lay:"under",big:1,title:"3 - 0",sub:"فوز خارج الأرض",cap:"الجولة 14"})},
+   {label:"هدف — كارت سريع",p:P({lay:"auto",panel:"#101820",ink:"#f2f2f2",title:"هدف في الدقيقة 89",sub:"من ضربة جزاء",align:"center",angle0:0})},
+   {label:"جدول — مركز",p:P({lay:"auto",title:"الأهلي في المركز الأول",sub:"26 نقطة من 10 ماتشات",align:"center",angle0:16})},
+   {label:"إصابة — خبر",p:P({lay:"auto",panel:"#fff1f1",ink:"#7a1414",title:"غياب 6 أسابيع",sub:"إصابة في أربطة الركبة",align:"center",angle0:6})},
+   {label:"مباراة — عنوان فوق الصورة",p:P({lay:"over",title:"الليلة 8 بالليل",sub:"الاستاد الدولي — بطولة أفريقيا"})}
+  ]},
+  {id:"econ",name:"اقتصاد",items:[
+   {label:"سعر — صورة",p:P({lay:"under",big:1,title:"62 جنيه",sub:"سعر كيلو اللحمة البلدى",cap:"سوق العبور النهاردة"})},
+   {label:"تغيّر — أحمر",p:P({lay:"auto",big:1,panel:"#fdecec",ink:"#7a1414",title:"-8%",sub:"تراجع مؤشر العقارات",align:"center",angle0:8})},
+   {label:"تغيّر — أخضر",p:P({lay:"auto",big:1,panel:"#eef7ee",ink:"#146c2e",title:"+12%",sub:"نمو الصادرات غير البترولية",align:"center",angle0:12})},
+   {label:"سعر الدولار",p:P({lay:"auto",big:1,title:"48.20",sub:"سعر الدولار في البنوك النهاردة",align:"center",angle0:0,panel:"#ffffff"})},
+   {label:"قرار اقتصادي",p:P({lay:"auto",title:"البنك المركزي يثبّت الفائدة",sub:"على 27.25% للعائد الأساسي",align:"center",angle0:18})},
+   {label:"اقتصاد — عنوان فوق الصورة",p:P({lay:"over",title:"رفع أسعار الوقود الليلة",sub:"القرار يسري من 12 بالليل"})}
+  ]},
+  {id:"neutral",name:"محايدة لأي حاجة",items:[
+   {label:"كارت أبيض بسيط",p:P({lay:"auto",panel:"#ffffff",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:10})},
+   {label:"كارت ورق كريمي",p:P({lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:18})},
+   {label:"صورة بس",p:P({lay:"auto",cap:"كابشن الصورة"})},
+   {label:"صورة وعنوان تحتها",p:P({lay:"under",title:"عنوان تحت الصورة",sub:"سطر توضيحي",cap:"مصدر الصورة"})},
+   {label:"عنوان فوق الصورة",p:P({lay:"over",title:"عنوان على الصورة",sub:"سطر توضيحي"})},
+   {label:"كارت نص بس",p:P({lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"top",angle0:6})}
+  ]}
+ ];
+
+ const ALL=[];
+ GROUPS.forEach(g=>g.items.forEach((it,i)=>{
+  it.params=it.p;                       /* نفس المرجع، عشان أي حد يقرأ items.params يلاقيها */
+  ALL.push({id:g.id+"-"+i,group:g.id,groupName:g.name,label:it.label,params:it.p});
+ }));
+
+ window.CARDPRESETS={groups:GROUPS,all:ALL,
+  byGroup(id){return ALL.filter(x=>x.group===id)},
+  count(){return ALL.length}};
 })();
 
 </script>
