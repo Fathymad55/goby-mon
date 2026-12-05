@@ -14,6 +14,15 @@
  const save=s=>{try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}};
  const base=s=>(s.url||"").trim().replace(/\/+$/,"");
  const auth=s=>s.key?{Authorization:"Bearer "+s.key}:{};
+ /* رسالة واضحة لو المتصفح منع محرك محلي http من صفحة https */
+ function why(e){
+  const m=String(e&&e.message||e),s=load();
+  if(location.protocol==="https:"&&/^http:\/\//i.test(base(s)))
+   return "المتصفح بيمنع الاتصال بمحرك محلي http من صفحة https. افتح المحرر من نسخة الويندوز، أو حط عنوان محرك https. ("+m+")";
+  if(/Failed to fetch/i.test(m))
+   return "المحرك مش راد: اتأكد إنه شغال على "+base(s)+" وإن الـ CORS مفتوح. ("+m+")";
+  return m;
+ }
 
  /* ---------- WAV: ترميز 16-bit PCM من AudioBuffer ---------- */
  function toWav(buf){
@@ -121,13 +130,13 @@
    el("vvTest").onclick=async()=>{persist();st("بيتصل…");
     try{const h=await jget("/health");
      st("متصل ✓ "+(h.name||"")+(h.languages?(" • لغات: "+[].concat(h.languages).slice(0,6).join(", ")):"")+(h.clone?" • بيدعم كلون":""));
-    }catch(e){st("فشل الاتصال: "+e.message)}};
+    }catch(e){st("فشل الاتصال: "+why(e))}};
    el("vvLoad").onclick=async()=>{persist();st("بيجيب الأصوات…");
     try{const j=await jget("/voices");const list=Array.isArray(j)?j:(j.voices||[]);
      const sel=el("vvVoice");sel.innerHTML=list.length?list.map(v=>`<option value="${v.id}">${v.name||v.id}${v.cloned?" (كلون)":""}</option>`).join(""):'<option value="">— المحرك مفيهوش أصوات —</option>';
      const cur=load().voice;if(cur&&list.some(v=>v.id===cur))sel.value=cur;
      st("الأصوات: "+list.length) ;
-    }catch(e){st("فشل: "+e.message)}};
+    }catch(e){st("فشل: "+why(e))}};
    let rec=null,chunks=[];
    el("vvRec").onclick=async()=>{
     if(rec&&rec.state==="recording"){rec.stop();return}
@@ -198,7 +207,7 @@
    let msg="اتضاف على مسار الصوت ("+buf.duration.toFixed(1)+" ث)";
    if(el("vvDuck").checked){const n=duckUnder(clip,+el("vvLvl").value);req();if(n)msg+=" — وطّينا "+n+" مقطع صوت تحته"}
    st("تم ✓ "+(clip.dur||buf.duration).toFixed(1)+" ث على التايم لاين");toast(msg);
-  }catch(e){st("فشل: "+(e.message||e));toast("فشل التوليد: "+(e.message||e))}
+  }catch(e){st("فشل: "+why(e));toast("فشل التوليد: "+why(e))}
   b.disabled=false;b.textContent=old;
  }
 
