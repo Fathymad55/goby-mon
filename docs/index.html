@@ -15119,8 +15119,10 @@ const STCLIP={
   if(!tr){tr={id:"t"+Date.now().toString(36),k:"media",n:"استوديو",studio:true};S.tracks.unshift(tr)}
   try{if(typeof snap==="function")snap()}catch(e){}
   const dur=Math.max(.5,proj.dur||5);
+  let wf=.6;
+  try{const pj=(S.w&&S.h)?S.w/S.h:0,ta=size.w/size.h;if(pj&&Math.abs(ta/pj-1)<.06)wf=1}catch(e){}
   const c={id:STC.newId(),type:"studio",track:tr.id,start:Math.max(0,S.t||0),dur,
-   p:{x:.5,y:.5,sc:1,op:1,w:.6},st:{tool:proj.tool,params:JSON.parse(JSON.stringify(proj.params)),w:size.w,h:size.h}};
+   p:{x:.5,y:.5,sc:1,op:1,w:wf},st:{tool:proj.tool,params:JSON.parse(JSON.stringify(proj.params)),w:size.w,h:size.h}};
   S.clips.push(c);S.dur=Math.max(S.dur||0,c.start+dur);S.sel=c.id;S.dirty=true;
   try{buildTL();insp();req();toast("اتضاف للتايم لاين — تقدر تحركه وتغيّر حجمه")}catch(e){}
   return c;
@@ -20355,11 +20357,14 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
   id:"world",name:"المشهد",cat:"مشاهد",icon:"◭",
   desc:"طريق بعربيات وشمس وقمر وسحاب ومطر — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
   help:"المشهد بيترسم بالكود خطوة بخطوة: الطريق بمنظور حقيقي، والعربيات بتسارع وتهدية ناعمة من غير تصادم، والشمس أو القمر هو مصدر الضوء والظل، والسحاب كتل ناعمة مع ضباب بكثافة واتجاه، والمطر خطوط بشدة وزاوية ريح. كل الحركة دالة في الوقت مباشرة، فالمعاينة والتصدير بيطلعوا نفس الصورة بالظبط. إعداد الجودة «خفيف» بيقلل عدد الجزيئات بس، من غير ما يغيّر الشكل.",
-  defaults(){return window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8}},
+  defaults(){
+   const d=window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8};
+   try{if(typeof S!=="undefined"&&S.w&&S.h)d.aspect=S.w>S.h*1.2?"16:9":(S.h>S.w*1.2?"9:16":"1:1")}catch(e){}
+   return d},
   size(p){
    const a=(p&&p.aspect)||"9:16";
-   if(a==="16:9")return {w:1280,h:720};
-   if(a==="1:1")return {w:900,h:900};
+   if(a==="16:9")return {w:1920,h:1080};
+   if(a==="1:1")return {w:1080,h:1080};
    return {w:720,h:1280};
   },
   render(cv,p,t,o){

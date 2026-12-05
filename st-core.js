@@ -68,8 +68,10 @@ const STCLIP={
   if(!tr){tr={id:"t"+Date.now().toString(36),k:"media",n:"استوديو",studio:true};S.tracks.unshift(tr)}
   try{if(typeof snap==="function")snap()}catch(e){}
   const dur=Math.max(.5,proj.dur||5);
+  let wf=.6;
+  try{const pj=(S.w&&S.h)?S.w/S.h:0,ta=size.w/size.h;if(pj&&Math.abs(ta/pj-1)<.06)wf=1}catch(e){}
   const c={id:STC.newId(),type:"studio",track:tr.id,start:Math.max(0,S.t||0),dur,
-   p:{x:.5,y:.5,sc:1,op:1,w:.6},st:{tool:proj.tool,params:JSON.parse(JSON.stringify(proj.params)),w:size.w,h:size.h}};
+   p:{x:.5,y:.5,sc:1,op:1,w:wf},st:{tool:proj.tool,params:JSON.parse(JSON.stringify(proj.params)),w:size.w,h:size.h}};
   S.clips.push(c);S.dur=Math.max(S.dur||0,c.start+dur);S.sel=c.id;S.dirty=true;
   try{buildTL();insp();req();toast("اتضاف للتايم لاين — تقدر تحركه وتغيّر حجمه")}catch(e){}
   return c;
