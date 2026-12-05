@@ -988,9 +988,9 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const loose=(botS==="abaya"||botS==="dress");
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
-    : [M.hipHalf*h*1.08*bd,M.hipHalf*h*1.14*bd,M.hipHalf*h*1.02*bd,
-       (bst?M.shoulder*h*.78:M.shoulder*h*.74)*bd,
-       (bst?M.shoulder*h*.70:M.shoulder*h*.68)*bd,M.shoulder*h*.74*bd];
+    : [M.hipHalf*h*1.02*bd,M.hipHalf*h*1.06*bd,M.shoulder*h*.70*bd,
+       (bst?M.shoulder*h*.74:M.shoulder*h*.72)*bd,
+       (bst?M.shoulder*h*.77:M.shoulder*h*.75)*bd,M.shoulder*h*.80*bd];
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
