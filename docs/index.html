@@ -17009,7 +17009,7 @@ function shadeC(c,k,warm){const a=hex2(c),w=warm||0;return rgb([a[0]*k+w*26,a[1]
 function alpha(c,a){const A=hex2(c);return "rgba("+A[0]+","+A[1]+","+A[2]+","+a+")"}
 
 const M={hipH:112,spine:32,chest:30,neck:15,headR:15.2,shoulder:26.0,upper:42,fore:38,hand:10.5,
- hipHalf:12.5,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
+ hipHalf:10.4,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
 
 function capPath(g,a,b,ra,rb){
  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
@@ -17065,6 +17065,7 @@ function limbSil(g,cam,pts,rads,fill,L,stroke,lw){
  for(let i=n-2;i>=0;i--)g.lineTo(right[i].x,right[i].y);
  g.quadraticCurveTo(P[0].x-seg[0].ux*P[0].r*1.1,P[0].y-seg[0].uy*P[0].r*1.1,left[0].x,left[0].y);
  g.closePath();
+ if(stroke==="__path")return;
  const mid=Math.floor(n/2), rr=Math.max(2,P[mid].r), lx=(L&&L.x)||-.7, ly=(L&&L.y)||-.7;
  const gr=g.createLinearGradient(P[mid].x+lx*rr,P[mid].y+ly*rr,P[mid].x-lx*rr*1.15,P[mid].y-ly*rr*1.15);
  gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62));
@@ -17717,9 +17718,9 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const rw=rightW(P.yaw);
   const ycol=(botS==="abaya"||botS==="dress"||botS==="skirt"||cov>=1)?pants:skin;
   const waistP=vadd(P.hip,V(0,M.hipH*h*.12,0));
-  const wl=vadd(waistP,vmul(rw,-M.hipHalf*h*1.06*bd)), wr2=vadd(waistP,vmul(rw,M.hipHalf*h*1.06*bd));
-  const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*1.08)),V(0,M.hipH*h*.06,0));
-  const hr=vadd(vadd(P.hipR,vmul(rw,rThigh*1.08)),V(0,M.hipH*h*.06,0));
+  const wl=vadd(waistP,vmul(rw,-M.hipHalf*h*.96*bd)), wr2=vadd(waistP,vmul(rw,M.hipHalf*h*.96*bd));
+  const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*.72)),V(0,M.hipH*h*.06,0));
+  const hr=vadd(vadd(P.hipR,vmul(rw,rThigh*.72)),V(0,M.hipH*h*.06,0));
   const tl=vadd(vlerp(P.hipL,P.knL,.30),vmul(rw,-rThigh*1.02));
   const tr=vadd(vlerp(P.hipR,P.knR,.30),vmul(rw,rThigh*1.02));
   const il=vadd(vlerp(P.hipL,P.knL,.16),vmul(rw,rThigh*.72));
@@ -17957,13 +17958,13 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const tcol=shirt;
    const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(P.hip);
    const bst=BT.bust>0;
-   const low=vlerp(P.hip,P.chest,-.13);
+   const low=vlerp(P.hip,P.chest,.02);
    const loose=(botS==="abaya"||botS==="dress");
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
     : [M.hipHalf*h*1.08*bd,M.hipHalf*h*1.14*bd,M.hipHalf*h*1.02*bd,
        (bst?M.shoulder*h*.78:M.shoulder*h*.74)*bd,
-       (bst?M.shoulder*h*.76:M.shoulder*h*.73)*bd,M.shoulder*h*.80*bd];
+       (bst?M.shoulder*h*.70:M.shoulder*h*.68)*bd,M.shoulder*h*.74*bd];
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
@@ -18178,64 +18179,71 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   const pf=cam.proj(vadd(wr,vmul(dir3,8)));
   let dx=pf.x-pw.x, dy=pf.y-pw.y; const dl=Math.hypot(dx,dy)||1; dx/=dl; dy/=dl;
   const px=-dy, py=dx;
-  const S=scale*pw.s;
-  const nailCol=BT.nails?(ch.nail||"#c2384a"):"rgba(252,246,240,.92)";
-  const nailL=BT.nails?1.75:1;
-  const palmL=S*1.30, palmW=S*1.10, knuck=palmL*.92;
-  g.save();
-  g.lineJoin="round";g.lineCap="round";
+  const S=Math.max(1.2,scale*pw.s);
+  const H=S*2.6, palmL=H*.55, palmW=S*1.9, knuck=palmL*.90, fingerL=H*.45;
+  const fw=palmW*.125, gap=palmW*.020;
+  g.save();g.lineJoin="round";g.lineCap="round";
+  /* الكف: الكتلة الأساسية */
   const palmPath=()=>{
    g.beginPath();
-   g.moveTo(pw.x-px*palmW*.42,pw.y-py*palmW*.42);
-   g.quadraticCurveTo(pw.x+dx*palmL*.55-px*palmW*.56,pw.y+dy*palmL*.55-py*palmW*.56,pw.x+dx*knuck-px*palmW*.5,pw.y+dy*knuck-py*palmW*.5);
-   g.quadraticCurveTo(pw.x+dx*knuck+px*palmW*.52,pw.y+dy*knuck+py*palmW*.52,pw.x+px*palmW*.44,pw.y+py*palmW*.44);
+   g.moveTo(pw.x-px*palmW*.46,pw.y-py*palmW*.46);
+   g.quadraticCurveTo(pw.x+dx*palmL*.48-px*palmW*.52,pw.y+dy*palmL*.48-py*palmW*.52,pw.x+dx*knuck-px*palmW*.50,pw.y+dy*knuck-py*palmW*.50);
+   g.quadraticCurveTo(pw.x+dx*knuck+px*palmW*.50,pw.y+dy*knuck+py*palmW*.50,pw.x+px*palmW*.46,pw.y+py*palmW*.46);
+   g.quadraticCurveTo(pw.x-dx*palmW*.10,pw.y-dy*palmW*.10,pw.x-px*palmW*.46,pw.y-py*palmW*.46);
    g.closePath();
   };
   palmPath();
-  const pg=g.createLinearGradient(pw.x-px*S*.6,pw.y-py*S*.6,pw.x+px*S*.6,pw.y+py*S*.6);
-  pg.addColorStop(0,shadeC(skin,1.14));pg.addColorStop(.55,skin);pg.addColorStop(1,shadeC(skin,.8));
-  g.fillStyle=pg;g.fill();g.strokeStyle=line;g.lineWidth=1;g.stroke();
-  const FING=[1.0,1.10,1.02,.88];
-  const segs=[S*.54,S*.44,S*.34];
+  const pg=g.createLinearGradient(pw.x-px*S*.8,pw.y-py*S*.8,pw.x+px*S*.9,pw.y+py*S*.9);
+  pg.addColorStop(0,shadeC(skin,1.12));pg.addColorStop(.55,skin);pg.addColorStop(1,shadeC(skin,.82));
+  g.fillStyle=pg;g.fill();
+  if(line){g.strokeStyle=line;g.lineWidth=1.1;g.stroke();}
+  /* الصوابع: عرضها تُمن الكف، لازقة في بعضها، وطولة ٤٥٪ من اليد */
+  const FL=[.86,.99,.95,.78];
+  const base=[],segs=[];
   for(let fi=0;fi<4;fi++){
-   const off=(fi-1.5)*palmW*.30, fsc=FING[fi];
-   let bx=pw.x+dx*knuck+px*off, by=pw.y+dy*knuck+py*off;
-   let ang=Math.atan2(dy,dx)+(fi-1.5)*.13;
-   let ax=px, ay=py;
-   for(let k=0;k<3;k++){
-    const bend=curl*(k===0?.95:1.05)+(k===0?.06:.04);
-    const nx=Math.cos(ang), ny=Math.sin(ang);
-    const ex=bx+nx*segs[k]*fsc, ey=by+ny*segs[k]*fsc;
-    g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
-    g.strokeStyle=line;g.lineWidth=Math.max(1.6,S*.245*(1-k*.10)+1.7);g.stroke();
-    g.strokeStyle=k===0?shadeC(skin,1.02):shadeC(skin,.99);g.lineWidth=Math.max(1.4,S*.245*(1-k*.10));g.stroke();
-    /* فاصل بين الصوابع */
-    g.beginPath();g.moveTo(bx+nx*segs[k]*fsc*.35+px*S*.115,by+ny*segs[k]*fsc*.35+py*S*.115);
-    g.lineTo(ex-nx*S*.03+px*S*.115,ey-ny*S*.03+py*S*.115);
-    g.strokeStyle=alpha(shadeC(skin,.55),.30);g.lineWidth=Math.max(1,S*.035);g.stroke();
-    if(k===2){
-     g.beginPath();g.ellipse(ex-nx*segs[k]*fsc*.22,ey-ny*segs[k]*fsc*.22,Math.max(1,S*.11),Math.max(1,S*.14*nailL),ang,0,TAU);
-     g.fillStyle=nailCol;g.fill();
-     g.strokeStyle=BT.nails?"rgba(150,40,60,.55)":"rgba(120,90,70,.45)";g.lineWidth=1;g.stroke();
-    }
-    bx=ex;by=ey;
-    ang+=bend*(side<0?1:1)*(k===0?.9:1.0);
+   const off=(fi-1.5)*(fw+gap);
+   const bx=pw.x+dx*knuck+px*off, by=pw.y+dy*knuck+py*off;
+   base.push({bx,by,ang:Math.atan2(dy,dx)+(fi-1.5)*.055});
+   segs.push([fingerL*FL[fi]*.42,fingerL*FL[fi]*.34,fingerL*FL[fi]*.24]);
+  }
+  const joint=base.map(b=>({x:b.bx,y:b.by,ang:b.ang}));
+  const path=[];
+  for(let k=0;k<3;k++){
+   for(let fi=0;fi<4;fi++){
+    const st=joint[fi];
+    const nx=Math.cos(st.ang), ny=Math.sin(st.ang);
+    const ex=st.x+nx*segs[fi][k], ey=st.y+ny*segs[fi][k];
+    path.push({x1:st.x,y1:st.y,x2:ex,y2:ey,w:fw*(1-k*.07)});
+    st.x=ex;st.y=ey;st.ang+=curl*(k===0?.45:.85)+.045;
    }
   }
-  const tb=pw.x+px*palmW*.40+dx*palmL*.18, tby=pw.y+py*palmW*.40+dy*palmL*.18;
-  let tang=Math.atan2(dy,dx)-.95;
-  let bx=tb, by=tby;
-  for(let k=0;k<2;k++){
-   const L2=S*(k===0?.44:.36);
-   const nx=Math.cos(tang), ny=Math.sin(tang);
-   const ex=bx+nx*L2, ey=by+ny*L2;
-   g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
-   g.strokeStyle=line;g.lineWidth=Math.max(1.7,S*.285+1.7);g.stroke();
-   g.strokeStyle=shadeC(skin,.97);g.lineWidth=Math.max(1.5,S*.285);g.stroke();
-   bx=ex;by=ey;tang+=curl*1.0+.12;
+  if(line){path.forEach(q=>{g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.strokeStyle=line;g.lineWidth=Math.max(2,q.w+1.7);g.stroke();});}
+  path.forEach((q,k)=>{g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);
+   g.strokeStyle=k<4?shadeC(skin,1.03):skin;g.lineWidth=Math.max(1.6,q.w);g.stroke();});
+  /* فواصل رفيعة بين الصوابع */
+  for(let fi=0;fi<3;fi++){
+   const a=joint[fi],b=joint[fi+1];
+   g.beginPath();g.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
+   g.lineTo((a.x+b.x)/2-dx*S*.9,(a.y+b.y)/2-dy*S*.9);
+   g.strokeStyle=alpha(shadeC(skin,.60),.22);g.lineWidth=Math.max(1,fw*.16);g.stroke();
+  }
+  /* الإبهام */
+  {
+   let bx=pw.x+px*palmW*.40+dx*palmL*.20, by=pw.y+py*palmW*.40+dy*palmL*.20;
+   let ang=Math.atan2(dy,dx)-.85;
+   const segsT=[S*.52,S*.44];
+   const pts=[];
+   for(let k=0;k<2;k++){
+    const nx=Math.cos(ang), ny=Math.sin(ang);
+    const ex=bx+nx*segsT[k], ey=by+ny*segsT[k];
+    pts.push({x1:bx,y1:by,x2:ex,y2:ey,w:fw*1.12});
+    bx=ex;by=ey;ang+=curl*.8+.10;
+   }
+   if(line){pts.forEach(q=>{g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.strokeStyle=line;g.lineWidth=Math.max(2,q.w+1.7);g.stroke();});}
+   pts.forEach(q=>{g.beginPath();g.moveTo(q.x1,q.y1);g.lineTo(q.x2,q.y2);g.strokeStyle=shadeC(skin,.99);g.lineWidth=Math.max(1.6,q.w);g.stroke();});
   }
   g.restore();
-  return {tip:{x:bx,y:by}};
+  return {tip:{x:joint[1].x,y:joint[1].y}};
  }
  function drawHold(tip,dir,type){
   if(!type||type==="none")return;
@@ -18274,16 +18282,29 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   push(dep(vlerp(sh,ha,.5))-2.2,()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
-   limbSil(g,cam,[sh,el,ha],[rUp*.92,rUp*.78,rFore*.52],skin,L,sl,1);
+   const armR=[rUp*.98,rUp*.88,rUp*.72];
+   limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
    const gripAmt=(ch.hold&&ch.hold.type&&((ch.hold.hand||"R")===side))?1:clamp(ch.grip==null?.34:ch.grip,0,1);
-   drawHand(ha,hd,side,gripAmt,rFore*.92,skin,sl);
+   drawHand(ha,hd,side,gripAmt,armR[2]*1.18,skin,sl);
    if(sleeveLen>0.02){
     const clS=(P.cloth&&P.cloth.hem)?P.cloth.hem[side==="L"?0:8]:null;
     const cEnd=vlerp(sh,el,Math.min(1,sleeveLen+.07));
     const cEnd2=clS?vadd(cEnd,V(clS.x*.42,clS.y*.3,clS.z*.42)):cEnd;
     const fl=clamp(ch.flare||0,0,1);
     const sleeveR2=rUp*(.88+fl*.95);
-    limbSil(g,cam,[vlerp(sh,el,.02),cEnd2],[rUp*1.08,sleeveR2],shirt,L,null,1);
+    const pce=cam.proj(cEnd2), psh2=cam.proj(sh);
+    if(pce.vis&&psh2.vis){
+     g.save();
+     limbSil(g,cam,[sh,el,ha],armR,skin,L,"__path",1);
+     g.clip();
+     const top=Math.min(pce.y,psh2.y)-rUp*psh2.s*2.4;
+     g.fillStyle=shirt;
+     g.fillRect(Math.min(pce.x,psh2.x)-rUp*psh2.s*3,top,Math.abs(pce.x-psh2.x)+rUp*psh2.s*6,Math.abs(pce.y-top));
+     const hg=g.createLinearGradient(0,pce.y-rUp*pce.s*.55,0,pce.y+rUp*pce.s*.55);
+     hg.addColorStop(0,alpha(shadeC(shirt,.72),0));hg.addColorStop(1,alpha(shadeC(shirt,.62),.34));
+     g.fillStyle=hg;g.fillRect(Math.min(pce.x,psh2.x)-rUp*psh2.s*3,pce.y-rUp*pce.s*.55,Math.abs(pce.x-psh2.x)+rUp*psh2.s*6,rUp*pce.s*1.1);
+     g.restore();
+    }
     if(ch.outer){
      const wEnd=vadd(ha,vmul(hd,rFore*.06));
      const oR2=rUp*(1.24+fl*1.15);
