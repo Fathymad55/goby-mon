@@ -326,6 +326,21 @@
    }catch(e){}
    return r;
   };CAM3.__cpWrap=1;
+  /* الحقن المستمر: أي إعادة رسم للوحة أثناء التشغيل بتمسح الشيب، فبنرجعه كل ٣٠٠ مللي */
+  setInterval(()=>{
+   try{
+    const panel=document.getElementById("cam3P");if(!panel||panel.style.display==="none")return;
+    panel.querySelectorAll("[data-c3]").forEach(inp=>{
+     const k=inp.dataset.c3,rule=RULES[k];if(!rule)return;
+     const sug=rule(+inp.value);if(sug==null)return;
+     const lab=panel.querySelector("#c3v_"+k);if(!lab||lab.parentNode.querySelector(".cpsug"))return;
+     lab.appendChild(chip((k==="d"?sug.toFixed(2):Math.round(sug))+(k==="d"?"×":(k==="fov"||k==="el")?"°":""),()=>{
+      try{CAM3.setVal(k,sug)}catch(e){}
+      CAM3.paint();try{req()}catch(e){}try{toast("اتظبط: "+PRN[k]+" = "+sug)}catch(e){}
+     }));
+    });
+   }catch(e){}
+  },300);
  }
 
  /* ====== واجهة البريسيتس ====== */

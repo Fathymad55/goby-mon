@@ -118,6 +118,22 @@
  async function restoreAutoIDB(){try{await migrate()}catch(e){}const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
   askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
   return true}
+ // ---- جلب ميديا بالاسم من مخزن المشاريع (للمسار الاحتياطي للحفظ التلقائي) ----
+ async function mediaByName(names){
+  if(!names||!names.length)return 0;
+  let blobs=[];try{blobs=await all("blobs")}catch(e){return 0}
+  const out=[];
+  for(const nm of names){
+   const cands=blobs.filter(b=>b.name===nm).sort((a,b)=>(b.size||0)-(a.size||0));
+   for(const e of cands){if(!e||!e.blob)continue;let m=null;
+    try{m=await mkMedia({name:nm,kind:(e.blob.type||"").startsWith("video")?"video":"image",key:e.key},e.blob)}catch(x){m=null}
+    if(m){out.push(m);break}}
+  }
+  if(!out.length)return 0;
+  S.media=(S.media||[]).filter(m=>!names.includes(m.name)).concat(out);
+  try{relink()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}
+  return out.length;
+ }
  // ---- ربط مع الاستيراد ----
  if(typeof importFiles==="function"){const _i=importFiles;importFiles=async function(files){const n0=S.media.length,fl=[...files];await _i.apply(this,arguments);
   for(let i=n0;i<S.media.length;i++){const m=S.media[i],f=fl.find(x=>x.name===m.name);if(f&&(m.kind==="audio"||m.kind==="image"))m.srcFile=f}
@@ -162,6 +178,6 @@
  migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
+ window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();

@@ -7204,7 +7204,11 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
 window.askBanner=askBanner;
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
  askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟ (الميديا لازم تتستورد تاني بنفس الاسم)").then(ok=>{if(!ok)return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}toast("تم استرجاع المشروع")})}catch(e){}}
+ S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+  /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
+  try{const need=[...new Set((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName))];
+   if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
+  toast("تم استرجاع المشروع")})}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
@@ -8968,6 +8972,22 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
  async function restoreAutoIDB(){try{await migrate()}catch(e){}const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
   askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
   return true}
+ // ---- جلب ميديا بالاسم من مخزن المشاريع (للمسار الاحتياطي للحفظ التلقائي) ----
+ async function mediaByName(names){
+  if(!names||!names.length)return 0;
+  let blobs=[];try{blobs=await all("blobs")}catch(e){return 0}
+  const out=[];
+  for(const nm of names){
+   const cands=blobs.filter(b=>b.name===nm).sort((a,b)=>(b.size||0)-(a.size||0));
+   for(const e of cands){if(!e||!e.blob)continue;let m=null;
+    try{m=await mkMedia({name:nm,kind:(e.blob.type||"").startsWith("video")?"video":"image",key:e.key},e.blob)}catch(x){m=null}
+    if(m){out.push(m);break}}
+  }
+  if(!out.length)return 0;
+  S.media=(S.media||[]).filter(m=>!names.includes(m.name)).concat(out);
+  try{relink()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}
+  return out.length;
+ }
  // ---- ربط مع الاستيراد ----
  if(typeof importFiles==="function"){const _i=importFiles;importFiles=async function(files){const n0=S.media.length,fl=[...files];await _i.apply(this,arguments);
   for(let i=n0;i<S.media.length;i++){const m=S.media[i],f=fl.find(x=>x.name===m.name);if(f&&(m.kind==="audio"||m.kind==="image"))m.srcFile=f}
@@ -9012,7 +9032,7 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
  migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia};
+ window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();
 
@@ -9584,6 +9604,21 @@ window.CAM3=CAM3;
    }catch(e){}
    return r;
   };CAM3.__cpWrap=1;
+  /* الحقن المستمر: أي إعادة رسم للوحة أثناء التشغيل بتمسح الشيب، فبنرجعه كل ٣٠٠ مللي */
+  setInterval(()=>{
+   try{
+    const panel=document.getElementById("cam3P");if(!panel||panel.style.display==="none")return;
+    panel.querySelectorAll("[data-c3]").forEach(inp=>{
+     const k=inp.dataset.c3,rule=RULES[k];if(!rule)return;
+     const sug=rule(+inp.value);if(sug==null)return;
+     const lab=panel.querySelector("#c3v_"+k);if(!lab||lab.parentNode.querySelector(".cpsug"))return;
+     lab.appendChild(chip((k==="d"?sug.toFixed(2):Math.round(sug))+(k==="d"?"×":(k==="fov"||k==="el")?"°":""),()=>{
+      try{CAM3.setVal(k,sug)}catch(e){}
+      CAM3.paint();try{req()}catch(e){}try{toast("اتظبط: "+PRN[k]+" = "+sug)}catch(e){}
+     }));
+    });
+   }catch(e){}
+  },300);
  }
 
  /* ====== واجهة البريسيتس ====== */
@@ -9639,6 +9674,47 @@ window.CAM3=CAM3;
  setTimeout(mount,800);setTimeout(wrapCam3,1200);setInterval(wrapCam3,4000);
  addEventListener("load",()=>{try{MODS.register("cam3presets",{label:"بريسيتس كاميرا 3D"})}catch(e){}});
  window.CAM3P={apply,clearAll,suggest,scene,fix,LIST,params:P,fixList:fix,paint,chips:wrapCam3,groups,count:LIST.length};
+})();
+
+</script>
+<script>
+/* ==========================================================
+   worklog.js — عداد ساعات العمل: لكل مشروع لوحده + إجمالي التطبيق.
+   خفيف جدًا: عداد كل ٣٠ ثانية + حفظ عند تصغير الصفحة أو قفلها.
+   مفيش أي شغل جوه حلقة الرسم (draw/req) ولا أي حساب لكل فريم.
+   ========================================================== */
+(function(){
+ const K="goby.worklog";
+ function load(){try{const j=JSON.parse(localStorage.getItem(K)||"{}");
+  return {total:+(j.total||0),proj:j.proj||{},last:+(j.last||0)}}catch(e){return {total:0,proj:{},last:0}}}
+ const D=load();
+ const curId=()=>{try{return (window.PS&&PS.cur&&PS.cur.id)||"unnamed"}catch(e){return "unnamed"}};
+ const visible=()=>{try{return document.visibilityState==="visible"}catch(e){return true}};
+ let lastTick=Date.now(),dirty=false;
+ function save(){if(!dirty)return;try{localStorage.setItem(K,JSON.stringify(D));dirty=false}catch(e){}}
+ function flush(){
+  const now=Date.now();let dt=(now-lastTick)/1000;lastTick=now;
+  if(!isFinite(dt)||dt<0||dt>120)dt=0;      /* الجهاز نايم أو الصفحة متجمدة: مش بنحسبها */
+  if(!visible()||!dt)return save();
+  D.total+=dt;const id=curId();D.proj[id]=(D.proj[id]||0)+dt;D.last=now;dirty=true;save();
+ }
+ setInterval(()=>{try{flush()}catch(e){}},30000);
+ addEventListener("visibilitychange",()=>{if(document.hidden)flush();else lastTick=Date.now()});
+ addEventListener("pagehide",flush);addEventListener("beforeunload",flush);
+ function fmt(s){s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
+  return h?(h+" س "+m+" د"):(m+" د")}
+ function line(){const id=curId();return "ساعات العمل — المشروع ده: "+fmt(D.proj[id]||0)+" • التطبيق كله: "+fmt(D.total)}
+ function attach(){
+  const pan=document.getElementById("psPanel");if(!pan)return;
+  let d=pan.querySelector("#wlLine");
+  if(d){d.textContent=line();return}
+  d=document.createElement("div");d.id="wlLine";
+  d.style.cssText="margin:6px 0;padding:6px 9px;border-radius:9px;background:#ffffff12;border:1px solid #ffffff22;color:#cfe4ff;font-size:12px;direction:rtl";
+  d.textContent=line();
+  const card=pan.querySelector(".ds-card");(card||pan).appendChild(d);
+ }
+ setInterval(()=>{try{attach()}catch(e){}},1500);
+ window.WORKLOG={get:()=>({total:D.total,proj:Object.assign({},D.proj)}),fmt,line,flush,attach};
 })();
 
 </script>
@@ -15991,173 +16067,6 @@ STU.addToTimeline=function(){
   size:p=>({w:p.w,h:p.h}),
   render,ui,lib:"THREE",libSrc:"vendor/three/three.min.js",
   destroy(){try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}R=null;S=null;GRP=null;SIG=""}
- });
-})();
-
-</script>
-<script>
-/* ==========================================================
-   st-char3d.js — شخوص 3D حقيقية (glTF) جوّه الاستوديو
-   بيحمّل مجسم glTF مجهّز (هيكل عظمي + سكينينج + كليب مشي/جري)
-   ويرسمه بـ three.js على كانفس مخفي، بعدين ينسخه على كانفس الأداة،
-   فالمعاينة والتصدير بيمشوا من نفس المسار.
-   ========================================================== */
-(function(){
- const ID="char3d";
- const MODELS={
-  man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
-  woman:{f:"vendor/models/adult_woman.glb",l:"ست بالغة"},
-  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"}
- };
- const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.5,ty:0,bg:"#20232c",ground:1,label:""};
-
- let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
-
- function ensureLoader(cb){
-  if(LOADER)return cb();
-  if(!window.THREE||!THREE.GLTFLoader){
-   const s=document.createElement("script");
-   s.src="vendor/three/GLTFLoader.js";
-   s.onload=()=>{LOADER=THREE.GLTFLoader?new THREE.GLTFLoader():null;cb()};
-   s.onerror=()=>cb();
-   document.head.appendChild(s);
-   return;
-  }
-  LOADER=new THREE.GLTFLoader();cb();
- }
-
- function build(p){
-  if(!R){
-   const c=document.createElement("canvas");
-   R=new THREE.WebGLRenderer({antialias:true,alpha:true,canvas:c,preserveDrawingBuffer:true});
-   R.setPixelRatio(1);
-  }
-  R.setSize(p.w,p.h,false);
-  S=new THREE.Scene();S.background=new THREE.Color(p.bg);
-  CAM=new THREE.PerspectiveCamera(32,p.w/p.h,.01,200);
-  S.add(new THREE.HemisphereLight(0xffffff,0x4a4a58,1.5));
-  const k=new THREE.DirectionalLight(0xfff2e0,1.7);k.position.set(-2,4,3);S.add(k);
-  const f=new THREE.DirectionalLight(0x9fb6ff,.5);f.position.set(3,2,-3);S.add(f);
-  GRP=new THREE.Group();S.add(GRP);
-  if(p.ground){
-   const g=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28}));
-   g.rotation.x=-Math.PI/2;GRP.add(g);
-  }
- }
-
- function place(p){
-  if(!GRP)return;
-  const box=new THREE.Box3(),v=new THREE.Vector3();
-  GRP.traverse(o=>{if(o.isBone||o.isSkinnedMesh){o.getWorldPosition(v);box.expandByPoint(v)}});
-  const size=new THREE.Vector3();box.getSize(size);
-  const ctr=new THREE.Vector3();box.getCenter(ctr);
-  const d=Math.max(size.y,.6)*(p.dist||2.5);
-  const yaw=(p.spin||0)*Math.PI/180;
-  CAM.position.set(Math.sin(yaw)*d,ctr.y+d*.05,Math.cos(yaw)*d);
-  CAM.lookAt(ctr.x,ctr.y+(p.ty||0),ctr.z);
-}
-
- function render(cv,p,t){
-  if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
-   c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
-  const m=MODELS[p.who]||MODELS.man;
-  const sig=[p.who,p.w,p.h,p.bg,p.ground].join("~");
-  if(sig!==SIG){SIG=sig;build(p)}
-  const ctx=cv.getContext("2d");
-  if(!GRP.userData.ready){
-   ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=new THREE.Color(p.bg).getStyle();
-   ctx.fillRect(0,0,cv.width,cv.height);
-   ctx.fillStyle="#c9d2e6";ctx.font="600 "+Math.round(cv.width*.03)+"px Cairo,Tajawal,sans-serif";ctx.textAlign="center";
-   ctx.fillText("بيحمّل "+m.l+"…",cv.width/2,cv.height/2);
-   if(CACHE[m.f]){
-    const gl=CACHE[m.f];
-    GRP.userData.ready=1;GRP.userData.url=m.f;
-    GRP.add(gl.scene);
-    GRP.userData.clips=gl.animations||[];
-    GRP.userData.act="";
-    place(p);
-    return;
-   }
-   if(!LOADING[m.f]){
-    LOADING[m.f]=1;
-    ensureLoader(()=>{
-     if(!LOADER){LOADING[m.f]=0;return}
-     LOADER.load(m.f,gl=>{
-      CACHE[m.f]=gl;LOADING[m.f]=0;GRP.userData.ready=1;GRP.userData.url=m.f;
-      GRP.add(gl.scene);
-      GRP.userData.clips=gl.animations||[];
-      GRP.userData.act="";
-      place(p);
-     },undefined,()=>{LOADING[m.f]=0});
-    });
-   }
-   return;
-  }
-  const gl=CACHE[m.f];
-  if(GRP.userData.url!==m.f&&gl){
-   GRP.clear();GRP.add(gl.scene);GRP.userData.url=m.f;
-   GRP.userData.clips=gl.animations||[];GRP.userData.act="";
-  }
-  const clips=GRP.userData.clips||[];
-  const want=p.act||"walk";
-  if(want!==GRP.userData.act&&clips.length){
-   GRP.userData.act=want;
-   if(!MX)MX=new THREE.AnimationMixer(gl.scene);
-   MX.stopAllAction();
-   let clip=clips.find(a=>new RegExp(want,"i").test(a.name));
-   if(!clip&&want==="idle")clip=clips.find(a=>/walk/i.test(a.name));
-   if(!clip)clip=clips[0];
-   GRP.userData.clip=clip;MX.clipAction(clip).play();
-  }
-  if(MX&&GRP.userData.clip){
-   const dur=GRP.userData.clip.duration||1;
-   const tt=want==="idle"?(p.t0||0):((p.t0||0)+t)%dur;
-   MX.setTime(tt);
-  }
-  place(p);
-  R.render(S,CAM);
-  ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.drawImage(R.domElement,0,0,cv.width,cv.height);
-  if(p.label){
-   ctx.fillStyle="#fff";ctx.font="700 "+Math.round(cv.width*.045)+"px Cairo,Tajawal,sans-serif";
-   ctx.textAlign="center";ctx.textBaseline="bottom";ctx.fillText(p.label,cv.width/2,cv.height-cv.height*.04);
-  }
- }
-
- function ui(h,ctx){
-  const p=ctx.get();
-  const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p[k]}</span></label>
-   <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p[k]}">`;
-  h.innerHTML=`<label class="ds-lab">الشخصية</label>
-   <div class="ds-seg" id="cWho">${Object.keys(MODELS).map(k=>`<button data-v="${k}" class="${p.who===k?"on":""}">${MODELS[k].l}</button>`).join("")}</div>
-   <label class="ds-lab">الحركة</label>
-   <div class="ds-seg" id="cAct">${["walk","run","idle"].map(k=>`<button data-v="${k}" class="${p.act===k?"on":""}">${k==="walk"?"مشي":k==="run"?"جري":"ثابت"}</button>`).join("")}</div>
-   ${rng("spin","زاوية الكاميرا°",-180,180,2)}
-   ${rng("dist","المسافة",1.4,4,.05)}
-   ${rng("ty","ارتفاع الكادر",-.6,.6,.02)}
-   ${rng("t0","بداية الحركة (ث)",0,4,.05)}
-   <label class="ds-lab">نص تحت الشخصية (اختياري)</label>
-   <input class="ds-in" id="cLab" value="${String(p.label).replace(/"/g,"&quot;")}">
-   <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
-   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button></div>
-   <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
-  const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
-   [...h.querySelector(id).children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({[k]:b.dataset.v},true)};
-  seg("#cWho","who");seg("#cAct","act");
-  h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;
-   const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=r.value;ctx.set({[k]:+r.value})});
-  h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
-  h.querySelector("#cLab").oninput=e=>ctx.set({label:e.target.value});
-  h.querySelector("#cGnd").onclick=()=>ctx.set({ground:p.ground?0:1},true);
- }
-
- STC.reg({id:ID,name:"شخصيات 3D",cat:"3D",icon:IG("user",16),
-  desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",
-  help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
-  defaults:()=>Object.assign({},DEF),
-  size:p=>({w:p.w,h:p.h}),
-  render,ui,lib:"THREE",libSrc:"vendor/three/three.min.js",
-  destroy(){try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}R=null;S=null;GRP=null;MX=null;SIG=""}
  });
 })();
 
