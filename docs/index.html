@@ -17428,7 +17428,7 @@ function buildPose(p,t){
  if(act==="walk"||act==="run"){
   const run=act==="run";
   const v=Math.max(28,S.v*(run?1.9:1));
-  const stride=clamp(v*(run?.78:.8),.75*legA,1.25*legA);
+  const stride=clamp(v*(run?.62:.66),.52*legA,.78*legA);
   const Tc=stride/Math.max(20,v);
   const phi=(ph/Math.max(.08,Tc))%1;
   const gL=gaitFoot(phi,stride,(run?.2:.13)*legA);
@@ -17436,14 +17436,22 @@ function buildPose(p,t){
   fL.x=gL.x;fL.y=M.ankle*h+gL.lift;
   fR.x=gR.x;fR.y=M.ankle*h+gR.lift;
   bob=-Math.cos(TAU*2*phi)*(run?1.8:1.1)*h;
+  /* الرجل لازم تكون أطول من المسافة اللي بتخطيها: الحوض ينزل شوية
+     عشان الرجل تتحرك لقدام وورا من غير ما الـIK يقص الخطوة */
+  bodyY=-legA*(run?.035:.040);
   sway=Math.sin(TAU*phi)*(run?.8:1.3)*h;
   lean=(run?.16:.055)*h;
   chestYaw=Math.sin(TAU*phi)*(run?9:5)*RAD;
   headNod=Math.sin(TAU*2*phi)*(run?2.6:1.4)*RAD;
-  const sw=(run?.85:.5);
+  const sw=(run?.95:.92);
   hL.x=-gL.x*sw; hR.x=-gR.x*sw;
   hL.y=hipH*.74+(run?.5:.14)*legA*.3; hR.y=hipH*.74+(run?.5:.14)*legA*.3;
-  hL.z=-M.shoulder*h*.82*bd; hR.z=M.shoulder*h*.82*bd;
+  /* من قدام، تأرجح الإيد لقدام وورا مش بيبان (بعمق الصورة)،
+     فالإيد بتتحرك جنب برضه في عكس الرجل عشان الحركة تبان */
+  const armOut=Math.sin(TAU*phi)*(run?11:9)*h;
+  hL.y+=-gL.x*.09; hR.y+=-gR.x*.09;   /* الإيد اللي بتروح قدام بترتفع شوية */
+
+  hL.z=-M.shoulder*h*1.26*bd+armOut; hR.z=M.shoulder*h*1.26*bd-armOut;
   if(run){hL.x+=8;hR.x+=8;hL.y=hipH*.88;hR.y=hipH*.88}
  }
  if(act==="turn"){
@@ -17588,7 +17596,7 @@ function buildPose(p,t){
   hipL:hipL,hipR:hipR,knL:kL.mid,knR:kR.mid,ankL:ankL,ankR:ankR,toeL:toeL,toeR:toeR,
   expr:expr,lean:lean,talkAmt:talkAmt,headNod:headNod,headYawRel:headYawRel,
   hipH:hipH,legA:legA,armA:(M.upper+M.fore)*h,h:h,bd:bd,shY:shY,BT:BT,
-  cloth:clothSim(p,t,h),settle:S.settle||0};
+  cloth:clothSim(p,t,h),settle:S.settle||0,act:act};
 }
 function headFwd_(F,yaw){return F}
 
@@ -17654,8 +17662,20 @@ function clothSim(p,t,h){
   for(let i=0;i<N;i++){
    const a=-Math.PI*.5+Math.PI*(i/(N-1));           // تفريق النقاط حوالين الجسم
    const gain=.55+.45*Math.cos(a);
-   const tx=clamp(-ax*.013*gain,-13,13), tz=clamp(-az*.013*gain,-13,13);
-   const ty=clamp(-ay*.010*gain-.0013*sp2,-9,7);
+   let tx=clamp(-ax*.013*gain,-13,13), tz=clamp(-az*.013*gain,-13,13);
+   let ty=clamp(-ay*.010*gain-.0013*sp2,-9,7);
+   /* المشي في نفس المكان: القماش بيتحرك من الرجل نفسها، مش من انتقال الجسم */
+   if(B.act==="walk"||B.act==="run"){
+    /* ذيل القماش بيتأرجح مع تبديل الرجلين، والفيزياء بتخليه يتأخر خطوة ورا الرجل */
+    const legA=(M.thigh+M.shin)*h, run2=B.act==="run";
+    const vv=Math.max(28,Math.hypot(vx,vz)*(run2?1.9:1));
+    const stride=clamp(vv*(run2?.78:.8),.75*legA,1.25*legA);
+    const Tc=stride/vv, phi=(tt/Math.max(.08,Tc))%1;
+    const g2=Math.sin(TAU*phi)*(run2?.95:.72);
+    const sl=Math.sin(a);
+    tx+=(sl<0?g2:-g2)*4;
+    ty+=Math.abs(g2)*2.6;
+   }
    const o=st[i];
    o.vx+=(K*(tx-o.x)-C*o.vx)*dt; o.x+=o.vx*dt;
    o.vz+=(K*(tz-o.z)-C*o.vz)*dt; o.z+=o.vz*dt;
@@ -18000,22 +18020,39 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   });
  }
  if(botS==="skirt"||botS==="dress"||botS==="abaya"){
-  const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))-6.0;
+  const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))+1.0;
   push(skZ,()=>{
    const rw=rightW(P.yaw), fw=P.headF;
    const isSkirt=botS==="skirt", isAbaya=botS==="abaya";
    const up=vadd(P.hip,V(0,M.hipH*h*(isSkirt?.16:.34),0));
    const kn=vlerp(P.knL,P.knR,.5);
-   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,M.ankle*h*(isAbaya?.97:.80),P.hip.z);
+   const hemY=M.ankle*h*(isAbaya?.97:.80);
+   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,hemY,P.hip.z);
    const hemR=M.hipHalf*h*(isSkirt?1.86:(isAbaya?1.98:1.80))*bd;
    const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
    const ring=[];
+   /* المشي: الرجل الأمامية ترفع طرف الذيل من ناحيتها وتدفعه لقدام،
+      فالخطوة تبان من غير ما القماش يقصر */
+   const walking=(P.act==="walk"||P.act==="run");
+   const spanRef=Math.max(20,(M.thigh+M.shin)*h*.42);
+   const dx=P.ankR.z-P.ankL.z;   /* الخطوة في محور التقدم (z) مش الجنب */
+   const leadDir=dx>=0?1:-1, la=clamp(Math.abs(dx)/spanRef,0,1);
    for(let i=0;i<9;i++){
-    const a=-Math.PI*.5+Math.PI*(i/8);
-    const off=vadd(vmul(rw,Math.sin(a)*hemR),vmul(fw,Math.cos(a)*hemR*.30));
+    const a=-Math.PI*.5+Math.PI*(i/8), sx=Math.sin(a), cz=Math.cos(a);
+    const off=vadd(vmul(rw,sx*hemR),vmul(fw,cz*hemR*.30));
     const cl=CL?CL[Math.min(8,i)]:{x:0,y:0,z:0};
-    const yk=Math.cos(a)>0?.45:1;
-    ring.push(vadd(vadd(hemC,off),V(cl.x,cl.y*.85*yk,cl.z)));
+    const yk=cz>0?.45:1;
+    let lift=0, push=0;
+    if(walking){
+     const front=Math.max(0,cz);
+     const lead=clamp(.5+.5*sx*leadDir,0,1);
+     const sideFade=1-Math.abs(sx);            /* الذيل عند الجناب يفضل على الأرض */
+     /* قوس ناعم: بيتفتح في النص وبيقل تدريجياً للجناب — من غير زاوية مكسورة */
+     const arc=(.35+.65*front)*(.40+.60*sideFade);
+     lift=arc*(6+la*30)*(.35+.65*lead);
+     push=arc*la*10*lead;
+    }
+    ring.push(vadd(vadd(vadd(hemC,off),vmul(fw,push)),V(cl.x,cl.y*.85*yk+lift,cl.z)));
    }
    /* مقطع القماش: أربع حلقات (الخصر، الحوض، الركبة، الذيل).
       مقاس الحوض والركبة مشتق من مفاصل الرجل نفسها + سمك الفخذ،
@@ -18032,7 +18069,10 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     const a=-Math.PI*.5+Math.PI*(i/8), wx=Math.sin(a), wz=Math.cos(a);
     waistRing.push(vadd(up,vadd(vmul(rw,wx*waistLat),vmul(fw,wz*M.hipHalf*h*.32*bd))));
     hipRing.push(vadd(hipC,vadd(vmul(rw,wx*hipLat),vmul(fw,wz*ease*.98))));
-    kneeRing.push(vadd(kn,vadd(vmul(rw,wx*kneeLat),vmul(fw,wz*Math.max(kneeLat*.42,rThigh*1.04)))));
+    /* القماش بيلف على الركبة اللي في النص: الرجل الأمامية بتدفع القماش لقدام */
+    const knSide=wx>0?P.knR:P.knL;
+    const knB=vlerp(kn,knSide,clamp(wz,0,1)*.55);
+    kneeRing.push(vadd(knB,vadd(vmul(rw,wx*kneeLat),vmul(fw,wz*Math.max(kneeLat*.42,rThigh*1.04)))));
    }
    const sp=waistRing.map(q=>cam.proj(q)).concat(hipRing.map(q=>cam.proj(q))).concat(kneeRing.map(q=>cam.proj(q))).concat(ring.map(q=>cam.proj(q)));
    const nC=9;
@@ -18070,6 +18110,16 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
       g.strokeStyle=alpha(shadeC(pants,.70),.30);g.lineWidth=1.1;g.stroke();
      }
     });
+   }
+   // فتحة القماش الأمامية: بتبان كخيط غامق بيتفتح مع الخطوة
+   if(walking&&la>.04){
+    const pA=cam.proj(vadd(vlerp(P.hip,P.chest,-.02),vmul(fw,hemR*.08)));
+    const pB=cam.proj(vadd(hemC,vmul(fw,hemR*.08)));
+    if(pA.vis&&pB.vis){
+     g.beginPath();g.moveTo(pA.x,pA.y);
+     g.quadraticCurveTo((pA.x+pB.x)/2+la*5,(pA.y+pB.y)/2,pB.x,pB.y);
+     g.strokeStyle=alpha(shadeC(pants,.40),.25+.45*la);g.lineWidth=Math.max(1.2,la*7*pA.s);g.stroke();
+    }
    }
    // طيات رأسية نازلة من الخصر للذيل + فتحة أمامية بأزرار + رقبة + تطريز
    const ph=(P.cloth?P.cloth.phase:0);
@@ -18156,16 +18206,18 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const tcol=shirt;
    const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(P.hip);
    const bst=BT.bust>0;
-   const low=vlerp(P.hip,P.chest,.02);
    const loose=(botS==="abaya"||botS==="dress");
+   const low=vlerp(P.hip,P.chest,loose?-.20:.02);
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
     : (bst
        ? [M.shoulder*h*.86*bd,M.shoulder*h*.80*bd,M.shoulder*h*.84*bd,M.shoulder*h*.94*bd,M.shoulder*h*.90*bd,M.shoulder*h*.70*bd]
        : [M.shoulder*h*.82*bd,M.shoulder*h*.78*bd,M.shoulder*h*.80*bd,M.shoulder*h*.95*bd,M.shoulder*h*.92*bd,M.shoulder*h*.72*bd]);
-   limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2,loose);
-   crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
-   crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
+   limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,loose?null:L,loose?null:OUT,1.2,loose);
+   if(!loose){
+    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
+    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
+   }
    fabric(g,cam,low,P.neck,M.hipHalf*h*.9*bd,tcol,9);
    if(BT.bust>0&&!(botS==="abaya"||botS==="dress")){
     const ub=cam.proj(vadd(vlerp(P.hip,P.chest,.60),vmul(F,M.hipHalf*h*.30)));
