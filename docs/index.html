@@ -17906,7 +17906,10 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   results:[{title:"إزاي تعمل فيديو احترافي في ٥ دقايق",url:"example.com › فيديو › بداية",desc:"دليل بسيط خطوة بخطوة لتحرير الفيديو من غير خبرة، مع نصائح للصوت والإضاءة."},
    {title:"أفضل برامج المونتاج المجانية",url:"example.org › مونتاج",desc:"مقارنة سريعة بين أدوات المونتاج على الكمبيوتر والموبايل ومميزات كل واحدة."},
    {title:"أخطاء شائعة في المونتاج وإزاي تتجنبها",url:"example.net › نصائح",desc:"أهم ٧ أخطاء بتخلي الفيديو يبان هواة، وحلول عملية لكل واحد."}],
-  resCount:"حوالي 4,380,000 نتيجة"};
+  resCount:"حوالي 4,380,000 نتيجة",
+  scroll:0,feed:[{name:"جوبي مون",text:"أول فيديو اتعمل بالكامل في جوبي مون! اتفرجوا للآخر.",likes:12840,comments:967,shares:412},{name:"منى سمير",text:"النهارده جربت مونتاج الموبايل وطلع أحلى من المتوقع.",likes:3210,comments:148,shares:22,time:"منذ 5 ساعات"},{name:"كريم علي",text:"نصيحة سريعة: ابدأ بالصوت قبل الصورة دايمًا.",likes:870,comments:41,shares:9,time:"منذ يوم"}],
+  cTitle:"التعليقات",cGap:1,cLikeDur:1,comments_list:[{name:"منى سمير",text:"فكرة جامدة جدًا، تسلم إيدك!",likes:248,time:"منذ دقيقتين"},{name:"كريم علي",text:"ممكن تعمل فيديو يشرح الخطوات؟",likes:57,time:"منذ دقيقة"},{name:"جوبي مون",text:"أكيد، الفيديو الجاي بإذن الله.",likes:19,time:"الآن",reply:1},{name:"ياسمين",text:"بجد أحلى فيديو شفته النهارده",likes:96,time:"الآن"}],
+  callName:"أحمد محمود",callNumber:"+20 100 123 4567",callLabel:"مكالمة واردة",acceptAt:0};
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
  const outB=t=>{t=clamp(t,0,1);const c1=1.7,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
  const IMGS=new Map();
@@ -17925,10 +17928,10 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   const g=x.createLinearGradient(a,b,a+w,b+h);g.addColorStop(0,`hsl(${hues[0]},70%,58%)`);g.addColorStop(1,`hsl(${hues[1]},70%,62%)`);x.fillStyle=g;x.fillRect(a,b,w,h);
   x.fillStyle="#ffffff30";x.beginPath();x.arc(a+w*.28,b+h*.35,h*.22,0,7);x.fill();x.beginPath();x.arc(a+w*.72,b+h*.7,h*.3,0,7);x.fill()}
 
- function renderPost(x,p,t,W,H){
+ function renderPost(x,p,t,W,H,opt){opt=opt||{};
   const C=PLAT[p.platform]||PLAT.fb,rtl=p.dir!=="ltr";
-  x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H);
-  const a=clamp(t/.55),pop=outB(a);
+  if(!opt.nobg){x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H)}
+  const a=opt.nobg?1:clamp(t/.55),pop=opt.nobg?1:outB(a);
   const cw=W-120,cx0=60,pad=36;
   x.direction=rtl?"rtl":"ltr";
   const al=rtl?"right":"left",ax=rtl?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
@@ -17936,10 +17939,10 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   let hHead=118,txtLines=[],hText=0,hMedia=0,hStats=0,hBar=0;
   x.font="600 38px "+FONT;txtLines=wrap(x,p.text,inner);hText=txtLines.length*56+24;
   const mediaH=Math.round(inner*(p.platform==="ig"?.78:.62));
-  hMedia=mediaH+20;hStats=(C.order.includes("stats"))?64:0;hBar=96;
+  hMedia=opt.noMedia?0:mediaH+20;hStats=(C.order.includes("stats"))?64:0;hBar=96;
   const used={head:hHead,text:hText,media:hMedia,stats:hStats,bar:hBar};
   let total=pad+C.order.reduce((s,k)=>s+used[k],0)+pad*.4;
-  const cy0=Math.max(40,(H-total)/2);
+  const cy0=opt.y!=null?opt.y:Math.max(40,(H-total)/2);
   x.save();x.translate(W/2,H/2);x.scale(.86+.14*pop,.86+.14*pop);x.globalAlpha=sm(a*1.6);x.translate(-W/2,-H/2);
   x.shadowColor="#0000003a";x.shadowBlur=40;x.shadowOffsetY=12;rr(x,cx0,cy0,cw,total,34);x.fillStyle=C.card;x.fill();x.shadowColor="transparent";
   let y=cy0+pad*.6;
@@ -17958,6 +17961,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     // الكتابة بتظهر كلها؛ بس بنقص الشفافية مع الدخول
     txtLines.forEach((l,i)=>x.fillText(l,ax,y+12+(i+1)*56-14));
    }else if(part==="media"){
+    if(opt.noMedia){continue}
     const mx=cx0+pad,my=y+4;x.save();rr(x,mx,my,inner,mediaH,p.platform==="ig"?0:22);x.clip();
     const im=img(p.media);
     if(im){const s=Math.max(inner/im.width,mediaH/im.height),dw=im.width*s,dh=im.height*s;x.drawImage(im,mx+(inner-dw)/2,my+(mediaH-dh)/2,dw,dh)}
@@ -17982,7 +17986,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    }
    y+=used[part];
   }
-  x.restore();x.direction="ltr";
+  x.restore();x.direction="ltr";return total;
  }
 
  function renderSearch(x,p,t,W,H){
@@ -18027,11 +18031,67 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     x.font="500 25px "+FONT;x.fillStyle=fg;const ds=wrap(x,r.desc,rw);ds.slice(0,2).forEach((l,j)=>x.fillText(l,ex,ya+86+j*34));yy+=170});x.restore()}
   x.direction="ltr";
  }
- function sizeOf(p){return p.kind==="search"?{w:1280,h:720}:{w:1080,h:1350}}
+ function renderFeed(x,p,t,W,H){
+  const C=PLAT[p.platform]||PLAT.fb;x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H);
+  const items=(p.feed&&p.feed.length?p.feed:[{}]);let y=40-(+p.scroll||0);
+  items.forEach((it,i)=>{const q=Object.assign({},p,it,{media:it.media!==undefined?it.media:(i===0?p.media:""),mediaTone:(p.mediaTone|0)+i});
+   if(!it.media&&i>0)q.media="";
+   const hh=renderPost(x,Object.assign({},q,{text:it.text||p.text}),t,W,H,{y:y,nobg:true,noMedia:!!(it.nomedia)});y+=hh+36});
+ }
+ function renderComments(x,p,t,W,H){
+  const D=p.dark,bg=D?"#14161b":"#ffffff",fg=D?"#eceff4":"#1c1e21",sub=D?"#9aa0a6":"#65676b",rtl=p.dir!=="ltr";
+  x.fillStyle=bg;x.fillRect(0,0,W,H);x.direction=rtl?"rtl":"ltr";x.textBaseline="alphabetic";
+  const al=rtl?"right":"left",ax=rtl?W-50:50;
+  const list=(p.comments_list||[]),gap=Math.max(.2,p.cGap||1);
+  x.textAlign=al;x.fillStyle=fg;x.font="800 42px "+FONT;
+  const shown=list.filter((c,i)=>t>=p.t0+i*gap).length;
+  x.fillText((p.cTitle||"التعليقات")+"  ·  "+fmt((+p.comments||0)+shown),ax,80);
+  x.strokeStyle=sub+"44";x.lineWidth=2;x.beginPath();x.moveTo(50,110);x.lineTo(W-50,110);x.stroke();
+  let y=150;const C=PLAT[p.platform]||PLAT.fb;
+  list.forEach((c,i)=>{const ti=p.t0+i*gap,a=clamp((t-ti)/.4);if(a<=0)return;
+   const ind=c.reply?90:0,r=c.reply?30:38,cx=rtl?W-50-ind-r:50+ind+r;
+   x.save();x.globalAlpha=sm(a);x.translate(0,(1-sm(a))*26);
+   avatar(x,cx,y+r+4,r,{name:c.name},C);
+   const tx=rtl?cx-r-20:cx+r+20,maxW=W-100-ind-r*2-30;
+   x.font="600 36px "+FONT;const lines=wrap(x,c.text,maxW-40);const bh=lines.length*50+84;
+   rr(x,rtl?tx-maxW:tx,y,maxW,bh,28);x.fillStyle=D?"#242830":"#f0f2f5";x.fill();
+   x.textAlign=al;const px=rtl?tx-24:tx+24;
+   x.fillStyle=fg;x.font="800 30px "+FONT;x.fillText(c.name,px,y+44);
+   x.font="600 34px "+FONT;lines.forEach((l,j)=>x.fillText(l,px,y+44+j*50+48));
+   const my=y+bh+34;x.fillStyle=sub;x.font="600 25px "+FONT;
+   const lk=(+c.likes||0)*sm(clamp((t-ti-.3)/Math.max(.3,p.cLikeDur||1)));
+   x.fillText((c.time||"الآن")+"   ·   رد   ·   "+fmt(lk)+" إعجاب",px,my);
+   x.restore();y+=bh+66});
+  x.direction="ltr";
+ }
+ function renderCall(x,p,t,W,H){
+  const rtl=p.dir!=="ltr";x.direction=rtl?"rtl":"ltr";
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#1c2340");g.addColorStop(1,"#0a0d1a");x.fillStyle=g;x.fillRect(0,0,W,H);
+  const acc=p.acceptAt>0&&t>=p.acceptAt,tt=acc?t-p.acceptAt:0;
+  x.textAlign="center";x.textBaseline="middle";
+  x.fillStyle="#ffffffaa";x.font="600 38px "+FONT;x.fillText(acc?"جاري المكالمة":(p.callLabel||"مكالمة واردة"),W/2,H*.16);
+  const cx=W/2,cy=H*.36,r=170;
+  if(!acc)for(let i=0;i<3;i++){const ph=((t*.9+i/3)%1);x.strokeStyle="#6c8cff";x.globalAlpha=(1-ph)*.55;x.lineWidth=6;x.beginPath();x.arc(cx,cy,r+20+ph*190,0,7);x.stroke()}
+  x.globalAlpha=1;
+  const ag=x.createLinearGradient(cx-r,cy-r,cx+r,cy+r);ag.addColorStop(0,"#6c8cff");ag.addColorStop(1,"#ff7ab6");x.fillStyle=ag;x.beginPath();x.arc(cx,cy,r,0,7);x.fill();
+  x.fillStyle="#fff";x.font="800 170px "+FONT;x.fillText((p.callName||"?").trim().charAt(0),cx,cy+10);
+  x.font="800 74px "+FONT;x.fillText(p.callName||"",W/2,H*.56);
+  x.fillStyle="#ffffffcc";x.direction="ltr";x.font="600 54px system-ui,sans-serif";x.fillText(p.callNumber||"",W/2,H*.61);x.direction=rtl?"rtl":"ltr";
+  if(acc){const sec=Math.floor(tt),mm=String(Math.floor(sec/60)).padStart(2,"0"),ss=String(sec%60).padStart(2,"0");
+   x.fillStyle="#7dffb0";x.font="700 56px system-ui,sans-serif";x.fillText(mm+":"+ss,W/2,H*.67)}
+  const by=H*.84,br=96,wig=acc?0:Math.sin(t*10)*7*(Math.sin(t*2)>0?1:0);
+  const bt=(bx,col,decline)=>{x.fillStyle=col;x.beginPath();x.arc(bx,by,br,0,7);x.fill();x.save();x.translate(bx,by);x.rotate(decline?2.36:0);x.fillStyle="#fff";
+   const p2=new Path2D("M-30 -34 Q-40 -34 -38 -20 Q-26 24 20 36 Q34 38 34 28 L34 14 Q34 8 28 6 L12 2 Q6 0 2 6 L-2 10 Q-16 4 -22 -10 L-18 -14 Q-14 -18 -16 -24 L-20 -36 Q-22 -38 -30 -34Z");x.scale(1.15,1.15);x.fill(p2);x.restore()};
+  if(acc)bt(W/2,"#ee3a5b",true);else{bt(W*.28,"#ee3a5b",true);bt(W*.72+wig,"#2fbf6b",false);
+   x.fillStyle="#ffffff99";x.font="600 30px "+FONT;x.fillText("رفض",W*.28,by+br+46);x.fillText("رد",W*.72,by+br+46)}
+  x.direction="ltr";
+ }
+
+ function sizeOf(p){return p.kind==="search"?{w:1280,h:720}:p.kind==="call"?{w:1080,h:1920}:{w:1080,h:1350}}
  function render(cv,p,t){
   const S=sizeOf(p);if(cv.width!==S.w||cv.height!==S.h){cv.width=S.w;cv.height=S.h}
   const x=cv.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,S.w,S.h);x.globalAlpha=1;x.shadowColor="transparent";
-  if(p.kind==="search")renderSearch(x,p,t,S.w,S.h);else renderPost(x,p,t,S.w,S.h);
+  if(p.kind==="search")renderSearch(x,p,t,S.w,S.h);else if(p.kind==="feed")renderFeed(x,p,t,S.w,S.h);else if(p.kind==="comments")renderComments(x,p,t,S.w,S.h);else if(p.kind==="call")renderCall(x,p,t,S.w,S.h);else renderPost(x,p,t,S.w,S.h);
  }
  const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
  function ui(h,ctx){
@@ -18055,20 +18115,39 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    <label class="ds-lab">النتايج (عنوان | رابط | وصف، سطر لكل نتيجة)</label><textarea class="ds-in" id="ssRs" rows="4">${esc((p.results||[]).map(r=>[r.title,r.url,r.desc].join(" | ")).join("\n"))}</textarea>
    <label class="ds-lab">عدد النتايج</label><input class="ds-in" data-t="resCount" value="${esc(p.resCount)}">
    <div class="ds-acts"><button class="ds-btn" id="ssD">الوضع: ${p.dark?"داكن":"فاتح"}</button></div>`;
-  h.innerHTML=`<label class="ds-lab">النوع</label>${seg("ssK",[["post","كارت منشور"],["search","بحث بيتكتب"]],p.kind)}
+  const feedUi=`
+   <label class="ds-lab">المنصة</label>${seg("ssP",Object.keys(PLAT).map(k=>[k,PLAT[k].n]),p.platform)}
+   <label class="ds-lab">المنشورات (اسم | نص | إعجابات | تعليقات | مشاركات، سطر لكل منشور)</label><textarea class="ds-in" id="ssFd" rows="5">${esc((p.feed||[]).map(f=>[f.name,f.text,f.likes,f.comments,f.shares].join(" | ")).join("\n"))}</textarea>
+   <div class="ds-row">${num("scroll","موضع السكرول (بكسل)",0,6000,10)}<button class="ds-btn" id="ssKs" style="align-self:flex-end">◆ مفتاح للسكرول</button></div>
+   <p class="ds-note">اختار العنصر على التايم لاين، حط المؤشر على وقت، غيّر السكرول، واضغط ◆ لتثبيت مفتاح. اعمل مفتاح تاني في وقت تاني والسكرول هيتحرك بينهم.</p>
+   <div class="ds-row">${num("reactT0","بداية العدّاد (ث)",0,30,.1)}${num("reactDur","مدة العدّاد (ث)",.2,10,.1)}</div>`;
+  const comUi=`
+   <label class="ds-lab">عنوان</label><input class="ds-in" data-t="cTitle" value="${esc(p.cTitle)}">
+   <label class="ds-lab">التعليقات (اسم | نص | إعجابات | رد؟ 1 أو 0 | وقت، سطر لكل تعليق)</label><textarea class="ds-in" id="ssCm" rows="6">${esc((p.comments_list||[]).map(c=>[c.name,c.text,c.likes,c.reply?1:0,c.time].join(" | ")).join("\n"))}</textarea>
+   <div class="ds-row">${num("t0","أول تعليق عند (ث)",0,30,.1)}${num("cGap","الفاصل بين التعليقات (ث)",.2,10,.1)}${num("comments","عدد التعليقات الأساسي",0,1e7,1)}</div>
+   <div class="ds-acts"><button class="ds-btn" id="ssD">الوضع: ${p.dark?"داكن":"فاتح"}</button></div>`;
+  const callUi=`
+   <label class="ds-lab">الاسم</label><input class="ds-in" data-t="callName" value="${esc(p.callName)}">
+   <label class="ds-lab">الرقم</label><input class="ds-in" data-t="callNumber" value="${esc(p.callNumber)}">
+   <label class="ds-lab">عنوان الشاشة</label><input class="ds-in" data-t="callLabel" value="${esc(p.callLabel)}">
+   <div class="ds-row">${num("acceptAt","وقت الرد بالثواني (0 = بيفضل يرن)",0,60,.1)}</div>`;
+  h.innerHTML=`<label class="ds-lab">النوع</label>${seg("ssK",[["post","كارت منشور"],["feed","فيد سكرول"],["comments","تعليقات"],["call","مكالمة واردة"],["search","بحث بيتكتب"]],p.kind)}
    <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" id="ssDir">الاتجاه: ${p.dir==="ltr"?"يسار لليمين":"يمين لليسار"}</button></div>
-   ${p.kind==="search"?search:post}
+   ${p.kind==="search"?search:p.kind==="feed"?feedUi:p.kind==="comments"?comUi:p.kind==="call"?callUi:post}
    <p class="ds-note">الرسم بالكود بالكامل، من غير شعارات المنصات. العدّاد والكتابة بيتحكموا بالوقت فالمعاينة والتصدير متطابقين.</p>`;
   const sg=(id,key)=>{const s=h.querySelector(id);if(s)s.onclick=e=>{const b=e.target.closest("button");if(!b)return;ctx.set({[key]:b.dataset.v},true)}};
   sg("#ssK","kind");sg("#ssP","platform");
   h.querySelector("#ssDir").onclick=()=>ctx.set({dir:p.dir==="ltr"?"rtl":"ltr"},true);
   h.querySelectorAll("[data-t]").forEach(i=>i.oninput=()=>ctx.set({[i.dataset.t]:i.value}));
-  h.querySelectorAll("[data-n]").forEach(i=>i.oninput=()=>ctx.set({[i.dataset.n]:+i.value}));
+  h.querySelectorAll("[data-n]").forEach(i=>i.oninput=()=>{const k=i.dataset.n,v=+i.value;const c=(S.clips||[]).find(x=>x.id===S.sel);if(k==="scroll"&&c&&c.st&&c.st.tool==="socialsim"&&c.kf&&c.kf["st.scroll"]&&c.kf["st.scroll"].length){try{kfSet(c,"st.scroll",v);req()}catch(e){}}else ctx.set({[k]:v})});
   const f=(id,fn)=>{const e=h.querySelector(id);if(e)e.onclick=fn};
   f("#ssA",()=>ctx.set({reactAnim:p.reactAnim?0:1},true));f("#ssV",()=>ctx.set({verified:p.verified?0:1},true));f("#ssD",()=>ctx.set({dark:p.dark?0:1},true));
   f("#ssMx",()=>ctx.set({media:""},true));
   const sgE=h.querySelector("#ssSg");if(sgE)sgE.oninput=()=>ctx.set({sugg:sgE.value.split("\n").map(s=>s.trim()).filter(Boolean)});
   const rsE=h.querySelector("#ssRs");if(rsE)rsE.oninput=()=>ctx.set({results:rsE.value.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(a=>a[0]).map(a=>({title:a[0],url:a[1]||"",desc:a[2]||""}))});
+  const fdE=h.querySelector("#ssFd");if(fdE)fdE.oninput=()=>ctx.set({feed:fdE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,comments:+a[3]||0,shares:+a[4]||0}))});
+  const cmE=h.querySelector("#ssCm");if(cmE)cmE.oninput=()=>ctx.set({comments_list:cmE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,reply:a[3]==="1",time:a[4]||"الآن"}))});
+  const ks=h.querySelector("#ssKs");if(ks)ks.onclick=()=>{const c=(S.clips||[]).find(x=>x.id===S.sel);if(!c||!c.st||c.st.tool!=="socialsim"){try{toast("اختار العنصر على التايم لاين الأول")}catch(e){}return}try{kfToggle(c,"st.scroll")}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
   const mf=h.querySelector("#ssM");if(mf)mf.onchange=()=>{const fl=mf.files&&mf.files[0];if(!fl)return;const fr=new FileReader();
    fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
     c.getContext("2d").drawImage(im,0,0,c.width,c.height);ctx.set({media:c.toDataURL("image/jpeg",.85)},true)};im.src=fr.result};fr.readAsDataURL(fl)};
