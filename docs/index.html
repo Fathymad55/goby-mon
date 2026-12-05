@@ -6106,6 +6106,91 @@ if (typeof module === "object" && typeof module.exports === "object") Object.ass
 
 </script>
 <script>
+/* expsess.js — جلسة تصدير متوقفة محفوظة على الجهاز (IndexedDB)
+   الهدف: لما التصدير يتوقف، الفريمات المضغوطة اللي خلصت تتحفظ، فالتصدير يكمّل
+   من نفس الفريم حتى بعد إعادة تحميل الصفحة أو قفل التطبيق.
+   التخزين: مخزن meta (سجل واحد id="cur") + مخزن chunk (سجل لكل فريم مضغوط). */
+window.EXPS=(function(){
+ const DB="gobyExps",VER=1,M="meta",C="chunk",ID="cur";
+ const CAP=420*1024*1024;            /* سقف الحفظ: تقريبًا 420 ميجا فريمات مضغوطة */
+ let dbp=null,fps=0,buf=[],bufBytes=0,pending=Promise.resolve(),tooBig=false,curBytes=0,off=false;
+
+ function db(){
+  if(dbp)return dbp;
+  dbp=new Promise((res,rej)=>{
+   let r;try{r=indexedDB.open(DB,VER)}catch(e){rej(e);return}
+   r.onupgradeneeded=()=>{const d=r.result;
+    if(!d.objectStoreNames.contains(M))d.createObjectStore(M,{keyPath:"id"});
+    if(!d.objectStoreNames.contains(C))d.createObjectStore(C,{keyPath:"k"})};
+   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("db blocked"));
+  });
+  return dbp;
+ }
+ function rq(r){return new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+ const pad=n=>String(Math.max(0,Math.round(n))).padStart(8,"0");
+ const keyOf=idx=>ID+":"+pad(idx);
+ function idxOf(ts){return fps>0?Math.round(ts*fps/1e6):0}
+ function dc(cfg){ /* decoderConfig قابل للتخزين */
+  const o={codec:cfg.codec,codedWidth:cfg.codedWidth,codedHeight:cfg.codedHeight};
+  try{if(cfg.description){const b=cfg.description;const ab=b instanceof ArrayBuffer?b.slice(0):new Uint8Array(b).slice().buffer;o.description=ab}}catch(e){}
+  try{if(cfg.colorSpace)o.colorSpace=cfg.colorSpace}catch(e){}
+  return o;
+ }
+
+ async function clear(){
+  buf=[];bufBytes=0;curBytes=0;tooBig=false;
+  try{const d=await db();const t=d.transaction([M,C],"readwrite");t.objectStore(M).clear();t.objectStore(C).clear();
+   await new Promise((res,rej)=>{t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}catch(e){}
+ }
+ async function begin(params,i){
+  buf=[];bufBytes=0;curBytes=0;tooBig=false;off=false;fps=params&&params.fps||0;
+  await clear();
+  await setMeta({id:ID,params:params,i:i||0,started:Date.now(),done:false});
+ }
+ async function setMeta(m){const d=await db();const t=d.transaction(M,"readwrite");await rq(t.objectStore(M).put(m))}
+ async function getMeta(){try{const d=await db();const t=d.transaction(M,"readonly");return (await rq(t.objectStore(M).get(ID)))||null}catch(e){return null}}
+ async function rebegin(i){ /* نكمل على نفس المحفوظ: بنحدّث رقم الفريم بس */
+  const m=await getMeta();if(!m)return false;m.i=i||0;m.done=false;await setMeta(m);return true}
+
+ function add(chunk,meta){
+  if(off||tooBig)return;
+  let sz=0;try{sz=chunk.byteLength||0}catch(e){}
+  curBytes+=sz;
+  if(curBytes>CAP){tooBig=true;off=true;return}
+  let data;try{data=new ArrayBuffer(sz);chunk.copyTo(data)}catch(e){return}
+  const rec={k:keyOf(idxOf(chunk.timestamp)),t:chunk.type,ts:chunk.timestamp,d:chunk.duration,data:data,
+   first:(meta&&meta.decoderConfig)?dc(meta.decoderConfig):null};
+  buf.push(rec);bufBytes+=sz;
+  if(buf.length>=48||bufBytes>=6*1024*1024)flushSoon();
+ }
+ function flushSoon(){pending=pending.then(doFlush).catch(()=>{})}
+ async function doFlush(){
+  if(!buf.length)return;
+  const rows=buf;buf=[];bufBytes=0;
+  try{const d=await db();const t=d.transaction(C,"readwrite");const s=t.objectStore(C);
+   for(const r of rows)s.put(r);
+   await new Promise((res,rej)=>{t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}catch(e){}
+ }
+ async function flush(){await pending;await doFlush()}
+ async function setI(i){await flush();const m=await getMeta();if(!m)return;m.i=i;await setMeta(m)}
+ async function has(){const m=await getMeta();return !!(m&&m.params&&!m.done&&m.i>0)}
+ async function load(){
+  const m=await getMeta();if(!m||!m.params)return null;
+  const d=await db();const t=d.transaction(C,"readonly");
+  const all=(await rq(t.objectStore(C).getAll()))||[];
+  all.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
+  let bytes=0;const chunks=[];const seen={};
+  for(const r of all){const idx=parseInt(r.k.slice(ID.length+1),10)||0;if(seen[idx])continue;seen[idx]=1;bytes+=r.data.byteLength;
+   chunks.push({t:r.t,ts:r.ts,d:r.d,data:r.data,first:r.first})}
+  return {params:m.params,i:m.i||0,total:m.params.total||0,chunks:chunks,bytes:bytes,started:m.started};
+ }
+ function info(){return {tooBig:tooBig,bytes:curBytes,cap:CAP}}
+
+ return {begin:begin,rebegin:rebegin,add:add,flush:flush,setI:setI,has:has,load:load,clear:clear,info:info};
+})();
+
+</script>
+<script>
 const $=s=>document.querySelector(s);
 const VERSION="0.23.0";
 const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Kufi Arabic","Arial"],
@@ -7358,16 +7443,23 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
  if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
  return out}
 async function fastExport(o){window.__EXPORTING=1;try{return await fastExport0(o)}finally{window.__EXPORTING=0;req()}}
-let EXPSESS=null;
-function expHasPaused(){return !!(EXPSESS&&EXPSESS.paused&&!EXPSESS.done)}
+let EXPSESS=null,EXPPAUSED=null;
+function expHasPaused(){return !!(EXPPAUSED||(EXPSESS&&EXPSESS.paused&&!EXPSESS.done))}
+function expSameNorm(a,b){return !!a&&!!b&&a.mul===b.mul&&a.container===b.container&&Math.abs(a.t0-b.t0)<1e-6&&Math.abs(a.t1-b.t1)<1e-6}
 async function fastExport0(o){
  o=o||{};
  const norm={mul:o.mul||100,container:o.container||"mp4",t0:o.t0||0,t1:o.t1==null?S.dur:o.t1};
- const X=EXPSESS;
- const same=X&&!X.done&&X.paused&&X.norm.mul===norm.mul&&X.norm.container===norm.container&&Math.abs(X.norm.t0-norm.t0)<1e-6&&Math.abs(X.norm.t1-norm.t1)<1e-6;
- if(!same){if(X&&!X.done){try{X.ve.close()}catch(e){}}
-  EXPSESS=await expStart(norm);if(!EXPSESS)return false}
- else EXPSESS.resumed=true;
+ /* فيه تصدير متوقف محفوظ بنفس الإعدادات؟ نكمّل من نفس الفريم */
+ if(EXPPAUSED&&expSameNorm(EXPPAUSED.norm,norm)){try{if(await EXPS.has()){EXPPAUSED=null;return await expResume()}}catch(e){}}
+ /* بعد إعادة تحميل الصفحة مفيش جلسة في الرام: نشوف المحفوظ على الجهاز */
+ if(!EXPPAUSED){try{const rec=await EXPS.load();
+  if(rec&&rec.params&&rec.i>0&&rec.i<rec.params.total){
+   const pn={mul:rec.params.mul,container:rec.params.isW?"webm":"mp4",t0:rec.params.t0,t1:rec.params.t1};
+   if(expSameNorm(pn,norm))return await expResume()}}catch(e){}}
+ if(EXPSESS&&!EXPSESS.done){try{EXPSESS.ve.close()}catch(e){}}
+ EXPSESS=null;EXPPAUSED=null;
+ try{await EXPS.clear()}catch(e){}
+ EXPSESS=await expStart(norm);if(!EXPSESS)return false;
  return await expRun(EXPSESS);
 }
 async function expStart(norm){
@@ -7378,11 +7470,15 @@ async function expStart(norm){
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodec(W,H,fps);if(!codec)return null;
  const SR=48000;let acodec=null;
  for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
- const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps},...(acodec?{audio:{codec:"A_OPUS",numberOfChannels:2,sampleRate:SR}}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H},...(acodec?{audio:{codec:acodec[1],numberOfChannels:2,sampleRate:SR}}:{}),fastStart:"in-memory"});
- const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false};
+ const mv=isW?{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps}:{codec:"avc",width:W,height:H};
+ const ma=acodec?{codec:isW?"A_OPUS":acodec[1],numberOfChannels:2,sampleRate:SR}:null;
+ const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{}),fastStart:"in-memory"});
+ const bitrate=Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1));
+ const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
- X.ve=new VideoEncoder({output:(ch,m)=>muxer.addVideoChunk(ch,m),error:e=>X.err=e});
- X.ve.configure({codec,width:W,height:H,bitrate:Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)),framerate:fps});
+ X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
+ X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
+ try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma})}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  return X;
 }
@@ -7392,13 +7488,18 @@ async function expRun(X){
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
-   expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — «ابدأ التصدير» يكمّل من نفس المكان");return "paused"}
+   try{await X.ve.flush()}catch(e){}
+   try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}
+   try{X.ve.close()}catch(e){}
+   X.done=true;EXPPAUSED={norm:X.norm,i:X.i,total:X.total};
+   expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");return "paused"}
   const i=X.i,t=t0+i/fps;S.t=t;
+  let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
   const td0=performance.now();draw(X.ex,t,W,H,1,{});X.TD+=performance.now()-td0;
   const fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
-  X.ve.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
+  X.ve.encode(fr,{keyFrame:kf});fr.close();
   while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
   if(X.err)throw X.err;
   if(i%6===0){expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);await new Promise(r=>setTimeout(r,0))}
@@ -7419,7 +7520,29 @@ async function expRun(X){
   const sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو MP4 (H.264)")+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
- X.done=true;EXPSESS=null;return true;
+ X.done=true;EXPSESS=null;EXPPAUSED=null;try{await EXPS.clear()}catch(e){};return true;
+}
+/* استكمال تصدير متوقف من الفريمات المحفوظة (نفس الصفحة أو بعد إعادة تحميل) */
+async function expResume(){
+ let rec=null;try{rec=await EXPS.load()}catch(e){}
+ if(!rec||!rec.params)return false;
+ const st=rec.params,fps=st.fps,W=st.W,H=st.H,t0=st.t0,t1=st.t1,total=st.total,isW=!!st.isW,codec=st.codec,acodec=st.acodec||null,SR=st.SR||48000;
+ if(!(rec.i>0)||rec.i>=total)return false;
+ if(!st.mv)return false;
+ pause();
+ const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:st.mv,...(st.ma?{audio:st.ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:st.mv,...(st.ma?{audio:st.ma}:{}),fastStart:"in-memory"});
+ const X={norm:{mul:st.mul,container:isW?"webm":"mp4",t0,t1},mul:st.mul,fps,W,H,t0,t1,ED:t1-t0,total,SR,isW,codec,acodec,muxer,i:rec.i,TD:0,err:null,t00:performance.now(),paused:false,done:false,resumed:true,bitrate:st.bitrate,mv:st.mv,ma:st.ma,forceKey:true};
+ X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
+ X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
+ X.ve.configure({codec,width:W,height:H,bitrate:st.bitrate||6e6,framerate:fps});
+ let replayed=0;
+ for(const c of rec.chunks){try{const ch=new EncodedVideoChunk({type:c.t,timestamp:c.ts,duration:c.d,data:c.data});muxer.addVideoChunk(ch,c.first?{decoderConfig:c.first}:undefined);replayed++}catch(e){}}
+ try{await EXPS.rebegin(rec.i)}catch(e){}
+ S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
+ window.__EXPORTING=1;
+ try{const r=await expRun(X);window.__lastResume={from:rec.i,replayed,total};return r}
+ catch(e){toast("التصدير المكمّل فشل: "+((e&&e.message)||e));return false}
+ finally{window.__EXPORTING=0;req()}
 }
 $("#bExp").onclick=()=>expDialog();
 /* زر استوديو الموشن والـ3D */
@@ -7563,6 +7686,7 @@ function expDialog(){
   };
  }
  EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent=expHasPaused()?"فيه تصدير متوقف عند فريم — «ابدأ التصدير» هيكمّل من نفس المكان":"";
+ try{EXPS.load().then(rec=>{if(EXPUI&&EXPUI.st&&rec&&rec.params&&rec.i>0&&rec.i<rec.params.total&&!window.__EXPORTING)EXPUI.st.textContent="فيه تصدير متوقف محفوظ عند فريم "+(rec.i+1)+" من "+rec.params.total+" — «ابدأ التصدير» يكمّل منه (أو «امسح» من الشريط لو عايز تبدأ من الأول)"}).catch(()=>{})}catch(e){}
  const ev=new Event("change");EXPUI.el.querySelector("#exKind").dispatchEvent(ev);
 }
 
@@ -8077,6 +8201,33 @@ function qBuildUI(g){
 {const t=document.getElementById("mvTog");
  if(t)t.onclick=()=>{const el=$("#insp");if(!el)return;el.classList.toggle("show");
   const on=el.classList.contains("show");t.textContent=on?"اقفل":"الخصائص";t.dataset.tip=on?"اقفل لوحة الخصائص":"خصائص العنصر المحدد"};}
+
+/* ===== شريط استكمال التصدير المتوقف (بعد إعادة تحميل الصفحة) ===== */
+(async function expResumeBar(){
+ try{
+  if(!window.EXPS)return;
+  const rec=await EXPS.load();
+  if(!rec||!rec.params||!(rec.i>0)||rec.i>=rec.params.total)return;
+  if(document.getElementById("expResBar"))return;
+  const kb=Math.round((rec.bytes||0)/1048576);
+  const changed=Math.abs((S.dur||0)-rec.params.t1)>0.05;
+  const bar=document.createElement("div");bar.id="expResBar";
+  bar.style.cssText="position:fixed;left:8px;right:8px;bottom:152px;z-index:299;display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:14px;background:#0f1a2bf5;border:1px solid #2b3a55;color:#dbeafe;font-size:11.5px;box-shadow:0 10px 26px #0009;direction:rtl";
+  const txt=document.createElement("span");
+  txt.style.cssText="flex:1;line-height:1.6;white-space:pre-wrap";
+  txt.textContent="⏸ تصدير متوقف محفوظ: فريم "+(rec.i+1)+" من "+rec.params.total+(kb?(" • "+kb+" ميجا"):"")+" — يكمّل من نفس الفريم."+(changed?"\nالمشروع اتغيّر بعد الإيقاف، فالنتيجة ممكن تختلف.":"");
+  const bGo=document.createElement("button"),bDel=document.createElement("button");
+  const bs="padding:7px 12px;font-size:11.5px;cursor:pointer;flex:0 0 auto;white-space:nowrap;min-width:78px;text-align:center";
+  bGo.className="pri";bGo.style.cssText=bs;
+  bGo.textContent="كمّل التصدير";bGo.dataset.tip="يكمّل التصدير من نفس الفريم المحفوظ";
+  bDel.style.cssText=bs;
+  bDel.textContent="امسح";bDel.dataset.tip="حذف التصدير المتوقف من الجهاز";
+  bGo.onclick=async()=>{bar.remove();try{expDialog()}catch(e){}setTimeout(()=>{try{expResume()}catch(e){toast("مش قادر أكمّل التصدير")}},60)};
+  bDel.onclick=async()=>{try{await EXPS.clear()}catch(e){}bar.remove();toast("اتمسح التصدير المتوقف")};
+  bar.appendChild(txt);bar.appendChild(bGo);bar.appendChild(bDel);
+  document.body.appendChild(bar);
+ }catch(e){}
+})();
 
 </script>
 <script>
