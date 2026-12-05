@@ -657,8 +657,8 @@ function drawFace(g,cam,P,ch,L){
  });
  [-1,1].forEach(sd=>{
   const e=surf(sd*M.eyeX,M.eyeY,1.0);
-  if(e.vis<=.08)return;
-  const k=Math.max(.22,e.vis);
+  if(e.vis<=.015)return;
+  const k=Math.max(.42,e.vis);
   const ew=R*.235*e.s*k, eh=R*.215*e.s*Math.max(.06,open);
   g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.fillStyle="#fbfbfd";g.fill();
   if(open>.12){
@@ -679,7 +679,7 @@ function drawFace(g,cam,P,ch,L){
   if(c.vis>.1){g.beginPath();g.ellipse(c.x,c.y,R*.18*c.s,R*.11*c.s,0,0,TAU);g.fillStyle="rgba(232,112,120,"+(.42*blush).toFixed(3)+")";g.fill();}
  });
  const nz=surf(0,-3,1.02);
- if(nz.vis>.1){
+ if(nz.vis>.03){
   g.beginPath();
   g.moveTo(nz.x-R*.07*nz.s,nz.y-R*.02*nz.s);
   g.quadraticCurveTo(nz.x,nz.y+R*.16*nz.s,nz.x+R*.07*nz.s,nz.y-R*.02*nz.s);
@@ -687,7 +687,7 @@ function drawFace(g,cam,P,ch,L){
   g.beginPath();g.ellipse(nz.x,nz.y+R*.1*nz.s,R*.12*nz.s,R*.06*nz.s,0,0,TAU);g.fillStyle="rgba(0,0,0,.10)";g.fill();
  }
  const m=surf(0,-15,1.0);
- if(m.vis>.1){
+ if(m.vis>.03){
   const mo=P.mouth||{v:"M",o:0};
   const vw=(VIS[mo.v]?VIS[mo.v].w:1)*(1+curve*.12);
   const mw=R*.24*m.s*Math.max(.3,m.vis)*vw;
@@ -753,13 +753,14 @@ function drawHair(g,cam,P,ch,L){
  if(dotF<0.28&&dl>Rpx*0.05){
   const ux=dx/dl,uy=dy/dl,BIG=Math.max(400,Rpx*6);
   g.beginPath();
-  g.moveTo(bc.x-uy*BIG,bc.y+ux*BIG);
-  g.lineTo(bc.x+uy*BIG,bc.y-ux*BIG);
-  g.lineTo(bc.x+uy*BIG+ux*BIG*2,bc.y-ux*BIG+uy*BIG*2);
-  g.lineTo(bc.x-uy*BIG+ux*BIG*2,bc.y+ux*BIG+uy*BIG*2);
+  const ox=ux*Rpx*.34, oy=uy*Rpx*.34;
+  g.moveTo(bc.x-uy*BIG-ox,bc.y+ux*BIG-oy);
+  g.lineTo(bc.x+uy*BIG-ox,bc.y-ux*BIG-oy);
+  g.lineTo(bc.x+uy*BIG+ux*BIG*2-ox,bc.y-ux*BIG+uy*BIG*2-oy);
+  g.lineTo(bc.x-uy*BIG+ux*BIG*2-ox,bc.y+ux*BIG+uy*BIG*2-oy);
   g.closePath();g.clip();
  }
- const rPerp=rc*bc.s, rAlong=Math.max(rPerp*.62,rPerp*Math.abs(dotF));
+ const rPerp=rc*bc.s, rAlong=Math.max(rPerp*.95,rPerp*Math.abs(dotF));
  g.beginPath();g.ellipse(bc.x,bc.y,rAlong,rPerp,ang,0,TAU);
  const sg=g.createRadialGradient(bc.x-rAlong*.35,bc.y-rPerp*.4,rPerp*.1,bc.x,bc.y,rPerp*1.15);
  sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.8));
