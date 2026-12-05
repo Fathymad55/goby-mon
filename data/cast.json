@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "note": "Character definitions for the cast picker. Data only - the editor and rig3d-cast.html both read this file.",
+  "models": {
+    "man":        "./vendor/models/adult_cast.glb",
+    "man_slim":   "./vendor/models/man_slim_cast.glb",
+    "woman":      "./vendor/models/woman_cast.glb",
+    "woman_slim": "./vendor/models/woman_slim_cast.glb",
+    "child":      "./vendor/models/child_cast.glb"
+  },
+  "characters": [
+    {
+      "id": "man", "label": "راجل", "model": "man", "build": "average", "scale": 1.0,
+      "outfits": [
+        {"id": "teal",  "label": "أخضر",  "shirt": "#4a7a6a", "trousers": "#33384a", "shoes": "#1c1c24"},
+        {"id": "clay",  "label": "طيني",  "shirt": "#9c6b52", "trousers": "#2f3a44", "shoes": "#1a1a20"},
+        {"id": "sand",  "label": "رملي",  "shirt": "#b8a184", "trousers": "#3a3f4a", "shoes": "#20202a"}
+      ]
+    },
+    {
+      "id": "man_slim", "label": "راجل رفيع", "model": "man_slim", "build": "slim", "scale": 1.0,
+      "outfits": [
+        {"id": "slate", "label": "أزرق", "shirt": "#5b7f96", "trousers": "#2b3040", "shoes": "#1c1c24"},
+        {"id": "olive", "label": "زيتي", "shirt": "#6b7a4e", "trousers": "#33384a", "shoes": "#1a1a20"}
+      ]
+    },
+    {
+      "id": "woman", "label": "ست", "model": "woman", "build": "average", "scale": 1.0,
+      "outfits": [
+        {"id": "blue",  "label": "أزرق",  "shirt": "#7d93b4", "trousers": "#2b3045", "shoes": "#1a1a22", "hijab": "#333b52"},
+        {"id": "rose",  "label": "وردي",  "shirt": "#b08894", "trousers": "#33303c", "shoes": "#1a1a22", "hijab": "#4a3a44"},
+        {"id": "sage",  "label": "مريمي", "shirt": "#8fa48f", "trousers": "#2f3634", "shoes": "#1a1a22", "hijab": "#3c4a42"}
+      ]
+    },
+    {
+      "id": "woman_slim", "label": "ست رفيعة", "model": "woman_slim", "build": "slim", "scale": 1.0,
+      "outfits": [
+        {"id": "blue", "label": "أزرق", "shirt": "#7d93b4", "trousers": "#2b3045", "shoes": "#1a1a22", "hijab": "#333b52"},
+        {"id": "sand", "label": "رملي", "shirt": "#c0a888", "trousers": "#33302c", "shoes": "#1a1a22", "hijab": "#4a4438"}
+      ]
+    },
+    {
+      "id": "child", "label": "طفل", "model": "child", "build": "child", "scale": 1.0,
+      "outfits": [
+        {"id": "sky",   "label": "سماوي", "shirt": "#6f96b8", "trousers": "#3a3a48", "shoes": "#242430"},
+        {"id": "mint",  "label": "أخضر",  "shirt": "#7fae96", "trousers": "#3a3a48", "shoes": "#242430"},
+        {"id": "ochre", "label": "أصفر",  "shirt": "#c4a05c", "trousers": "#3a3a48", "shoes": "#242430"}
+      ]
+    }
+  ]
+}
