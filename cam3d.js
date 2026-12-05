@@ -4,7 +4,7 @@
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0]};
  const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
  const st=()=>S.cam3||(S.cam3=def());
  const KS=()=>S.camK3||(S.camK3=[]);
@@ -50,6 +50,9 @@ const CAM3=(()=>{
  function render(ctx,list,t,w,h){const g=init();if(!g)return false;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
   if(g.c.width!==cw||g.c.height!==ch){g.c.width=cw;g.c.height=ch}
   const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
+  /* عمق الميدان (اختياري): الطبقات البعيدة عن مستوى التركيز بتتبلور، والقريبة منه بتفضل حادة.
+     لما القوة = 0 مفيش أي فلتر خالص، فالسلوك القديم ما بيتغيرش ولا بيتحسب أي حاجة زيادة. */
+  const dof=Math.max(0,Math.min(1,+cm.dof||0)),fz=+cm.dofF||0;
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    const M=model(w,h,z,P.rx||0,P.ry||0),mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -57,7 +60,9 @@ const CAM3=(()=>{
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
+   if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
    try{drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
+   if(dof>0)x.filter="none";
    let tx=g.tex[i];if(!tx){tx=g.tex[i]=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,tx);
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,lc);
