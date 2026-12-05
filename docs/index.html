@@ -17610,11 +17610,12 @@ function ball(g,cam,c,r,color,L,line){
 function headPath(g,cam,P,sc){
  const p=cam.proj(P.headC);if(!p.vis)return null;
  const R=Math.max(.8,P.headR*p.s)*(sc||1);
- const N=[[0,-1.00],[.40,-.97],[.74,-.83],[.92,-.56],[.975,-.16],[.965,.06],
-          [.935,.28],[.885,.48],[.745,.70],[.455,.86],[0,.90]];
- const pts=N.map(q=>[p.x+q[0]*R,p.y+q[1]*R]);
+ const N=[[0,-1.00],[.42,-.92],[.70,-.78],[.845,-.60],[.935,-.40],[.975,-.18],
+          [.955,.02],[.905,.20],[.878,.36],[.858,.48],[.802,.62],[.722,.755],[.600,.850],[.420,.915],[.200,.940],[0,.945]];
+ const XS=0.90;
+ const pts=N.map(q=>[p.x+q[0]*XS*R,p.y+q[1]*R]);
  const mir=N.slice(1).reverse().map(q=>[-q[0],q[1]]);
- for(const q of mir)pts.push([p.x+q[0]*R,p.y+q[1]*R]);
+ for(const q of mir)pts.push([p.x+q[0]*XS*R,p.y+q[1]*R]);
  g.beginPath();
  const n=pts.length;
  g.moveTo((pts[n-1][0]+pts[0][0])/2,(pts[n-1][1]+pts[0][1])/2);
@@ -17636,10 +17637,10 @@ function headShape(g,cam,P,fill,L){
  /* نعومة الوجنة وخط الفك: تظليل جوه الشكل نفسه، من غير حدود */
  g.save();g.clip();
  const cg=g.createRadialGradient(p.x-R*.30,p.y+R*.34,R*.02,p.x-R*.30,p.y+R*.34,R*.78);
- cg.addColorStop(0,alpha(shadeC(fill,.66),.26));cg.addColorStop(1,alpha(shadeC(fill,.66),0));
+ cg.addColorStop(0,alpha(shadeC(fill,.68),.17));cg.addColorStop(1,alpha(shadeC(fill,.66),0));
  g.fillStyle=cg;g.fillRect(p.x-R*1.2,p.y-R*1.2,R*2.4,R*2.4);
  const tg=g.createRadialGradient(p.x+R*.42,p.y-R*.30,R*.02,p.x+R*.42,p.y-R*.30,R*.72);
- tg.addColorStop(0,alpha(shadeC(fill,.70),.22));tg.addColorStop(1,alpha(shadeC(fill,.70),0));
+ tg.addColorStop(0,alpha(shadeC(fill,.72),.15));tg.addColorStop(1,alpha(shadeC(fill,.70),0));
  g.fillStyle=tg;g.fillRect(p.x-R*1.2,p.y-R*1.2,R*2.4,R*2.4);
  g.restore();
 }
@@ -18427,7 +18428,7 @@ function drawFace(g,cam,P,ch,L,tt){
  const wide=clamp(ex.wide==null?1:ex.wide,.8,1.3), tears=clamp(ex.tears||0,0,1), openX=clamp(ex.open||0,0,1);
  const TT=(tt||0);
  [-1,1].forEach(sd=>{
-  const br=surf(sd*M.eyeX,11,1.0);
+  const br=surf(sd*M.eyeX,17,1.0);
   if(br.vis>.1){
    const bw2=R*.30*br.s;
    const brg=g.createRadialGradient(br.x,br.y+bw2*.35,R*.02,br.x,br.y+bw2*.35,bw2);
@@ -18453,7 +18454,7 @@ function drawFace(g,cam,P,ch,L,tt){
   const k=Math.max(.42,e.vis);
   const male=!BT.makeup;
   const fem=BT.makeup?1:.80;
-  const ew=R*.172*e.s*k*fem, eh=R*.124*e.s*Math.max(.06,open)*(fem*.97);
+  const ew=R*.147*e.s*k*fem, eh=R*.110*e.s*Math.max(.06,open)*(fem*.97);
   const almond=()=>{
    g.beginPath();
    g.moveTo(e.x-ew,e.y+eh*.12);
@@ -18465,7 +18466,7 @@ function drawFace(g,cam,P,ch,L,tt){
   if(open>.12){
    const ix=e.x+sd*ew*.04, iy=e.y-eh*.24;
    g.save();almond();g.clip();
-   g.beginPath();g.arc(ix,iy,R*.098*e.s*k,0,TAU);g.fillStyle=ch.eye||"#4a3327";g.fill();
+   g.beginPath();g.arc(ix,iy,R*.081*e.s*k,0,TAU);g.fillStyle=ch.eye||"#4a3327";g.fill();
    g.beginPath();g.arc(ix,iy,R*.095*e.s*k,0,TAU);
    const irg=g.createRadialGradient(ix,iy,R*.03*e.s,ix,iy,R*.10*e.s);
    irg.addColorStop(0,alpha(shadeC(ch.eye||"#4a3327",.55),.85));irg.addColorStop(1,alpha(shadeC(ch.eye||"#4a3327",1.15),0));
@@ -18505,8 +18506,8 @@ function drawFace(g,cam,P,ch,L,tt){
   g.beginPath();g.moveTo(e.x-ew*.86,e.y-eh*.30);
   g.quadraticCurveTo(e.x-ew*.18,e.y-eh*1.46,e.x+ew*.86,e.y-eh*.66);
   g.strokeStyle=alpha(shadeC(ch.skin,.62),.22);g.lineWidth=Math.max(1,R*.018*e.s);g.lineCap="round";g.stroke();
-  const by=e.y-eh-R*.045*e.s*k, bw=ew*1.14;
-  const base=e.y-eh-R*.075*e.s*k;
+  const by=e.y-eh-R*.150*e.s*k, bw=ew*1.16;
+  const base=e.y-eh-R*.180*e.s*k;
   const yA=base+brow*R*.20*e.s*sd*-1+((sd<0)?0:tilt*R*.115*e.s);
   const yB=base+brow*R*.20*e.s*sd+((sd<0)?tilt*R*.115*e.s:0);
   const bcx=e.x, bcy=by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s+tilt*R*.02*e.s;
@@ -18563,15 +18564,15 @@ function drawFace(g,cam,P,ch,L,tt){
   }
   /* جناحين الأنف: ظل ناعم على الجنبين بس، من غير خطوط */
   [-1,1].forEach(sd=>{
-   const w=surf(sd*13,-16,1.0);
+   const w=surf(sd*15,-15,1.0);
    if(w.vis<.1)return;
-   const wg=g.createRadialGradient(w.x,tipY-R*.012*ns,R*.004,w.x,tipY-R*.012*ns,R*.055*ns);
-   wg.addColorStop(0,alpha(shadeC(ch.skin,.58),.30));wg.addColorStop(1,alpha(shadeC(ch.skin,.58),0));
-   g.beginPath();g.ellipse(w.x,tipY-R*.010*ns,R*.055*ns,R*.048*ns,0,0,TAU);g.fillStyle=wg;g.fill();
+   const wg=g.createRadialGradient(w.x,tipY-R*.010*ns,R*.004,w.x,tipY-R*.010*ns,R*.075*ns);
+   wg.addColorStop(0,alpha(shadeC(ch.skin,.55),.42));wg.addColorStop(.6,alpha(shadeC(ch.skin,.60),.16));wg.addColorStop(1,alpha(shadeC(ch.skin,.60),0));
+   g.beginPath();g.ellipse(w.x,tipY-R*.008*ns,R*.075*ns,R*.062*ns,0,0,TAU);g.fillStyle=wg;g.fill();
   });
   /* خرمين الأنف */
   [-1,1].forEach(sd=>{
-   g.beginPath();g.ellipse(nz.x+sd*R*.038*ns,tipY-R*.002*ns,R*.018*ns,R*.0115*ns,sd*.45,0,TAU);
+   g.beginPath();g.ellipse(nz.x+sd*R*.042*ns,tipY-R*.002*ns,R*.021*ns,R*.013*ns,sd*.5,0,TAU);
    g.fillStyle="rgba(84,50,38,.58)";g.fill();
   });
   /* نور صغير على طرف الأنف وظل تحته */
@@ -18580,9 +18581,9 @@ function drawFace(g,cam,P,ch,L,tt){
   /* حد الجناحين تحت، عشان الأنف يبان أنف */
   [-1,1].forEach(sd=>{
    g.beginPath();
-   g.moveTo(nz.x+sd*R*.070*ns,tipY-R*.032*ns);
-   g.quadraticCurveTo(nz.x+sd*R*.062*ns,tipY+R*.012*ns,nz.x+sd*R*.020*ns,tipY+R*.012*ns);
-   g.strokeStyle=alpha(shadeC(ch.skin,.56),.26);g.lineWidth=Math.max(1,R*.013*ns);g.lineCap="round";g.stroke();
+   g.moveTo(nz.x+sd*R*.082*ns,tipY-R*.036*ns);
+   g.quadraticCurveTo(nz.x+sd*R*.074*ns,tipY+R*.014*ns,nz.x+sd*R*.022*ns,tipY+R*.014*ns);
+   g.strokeStyle=alpha(shadeC(ch.skin,.50),.38);g.lineWidth=Math.max(1,R*.017*ns);g.lineCap="round";g.stroke();
   });
   const ug=g.createRadialGradient(nz.x,tipY+R*.03*ns,R*.008,nz.x,tipY+R*.03*ns,R*.10*ns);
   ug.addColorStop(0,alpha(shadeC(ch.skin,.55),.22));ug.addColorStop(1,alpha(shadeC(ch.skin,.55),0));
@@ -18607,10 +18608,10 @@ function drawFace(g,cam,P,ch,L,tt){
    g.quadraticCurveTo(cx+mw*.46,cy+lh*1.15,cx,cy+lh*1.22);
    g.quadraticCurveTo(cx-mw*.46,cy+lh*1.15,cx-mw,cy-lh*.10);
    g.closePath();
-   g.fillStyle=alpha(lipCol,BT.lips?.86:.52);g.fill();
+   g.fillStyle=alpha(lipCol,BT.lips?.88:.68);g.fill();
    g.beginPath();g.moveTo(cx-mw,cy-lh*.10);
    g.quadraticCurveTo(cx,cy+lh*.28+curve*R*.055*m.s,cx+mw,cy-lh*.10);
-   g.strokeStyle=alpha(shadeC(lipCol,.42),.85);g.lineWidth=Math.max(1.2,R*.028*m.s);g.lineCap="round";g.stroke();
+   g.strokeStyle=alpha(shadeC(lipCol,.34),.95);g.lineWidth=Math.max(1.3,R*.034*m.s);g.lineCap="round";g.stroke();
    if(BT.lips){g.beginPath();g.ellipse(cx,cy+lh*.78,mw*.30,lh*.24,0,0,TAU);
     g.fillStyle="rgba(255,246,240,.16)";g.fill();}
    else {g.beginPath();g.ellipse(cx,cy+lh*.92,mw*.50,lh*.34,0,0,TAU);
@@ -18708,6 +18709,19 @@ function drawFace(g,cam,P,ch,L,tt){
  }
 }
 
+function hairFringe(g,bc,Rpx,hang){
+ /* خط الشعر: صدغ مرتجع لجوه، وقمة خفيفة في النص، مش قصّة مستقيمة */
+ const pts=[[-1.08,-.26],[-.90,-.40],[-.60,-.46],[-.32,-.40],[0,-.36],[.32,-.40],[.60,-.46],[.90,-.40],[1.08,-.26]];
+ g.beginPath();
+ g.moveTo(bc.x+pts[0][0]*Rpx,bc.y+pts[0][1]*Rpx);
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i];
+  g.quadraticCurveTo(bc.x+(a[0]+b[0])/2*Rpx,bc.y+(a[1]+b[1])/2*Rpx+Rpx*.02,bc.x+b[0]*Rpx,bc.y+b[1]*Rpx);
+ }
+ g.lineTo(bc.x+Rpx*1.10,bc.y-Rpx*1.30);
+ g.lineTo(bc.x-Rpx*1.10,bc.y-Rpx*1.30);
+ g.closePath();
+}
 function drawHair(g,cam,P,ch,L){
  const C=P.headC,R=P.headR,F=P.headF,hairC=ch.hair||"#241a17",style=ch.hairStyle||"short";
  const pc=cam.proj(C); if(!pc.vis)return;
@@ -18729,8 +18743,7 @@ function drawHair(g,cam,P,ch,L){
  gr.addColorStop(0,shadeC(hairC,1.3));gr.addColorStop(.45,hairC);gr.addColorStop(1,shadeC(hairC,.55));
  g.fillStyle=gr;g.fillRect(pc.x-Rpx*1.3,pc.y-Rpx*1.3,Rpx*2.6,Rpx*2.6);
  if(dotF>-.35){
-  g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.62,Rpx*.95,Rpx*(.26+.09*(1-Math.abs(dotF))),hang,0,TAU);
+  hairFringe(g,bc,Rpx,hang);
   g.fillStyle=shadeC(hairC,.98);g.fill();
  }
  g.save();
@@ -18749,7 +18762,7 @@ function drawHair(g,cam,P,ch,L){
  g.save();
  if(dotF<-0.15){g.restore();}
  else{
- const rPerp=Rpx*1.07, rAlong=Math.max(Rpx*.48,Rpx*.94*Math.abs(dotF));
+ const rPerp=Rpx*1.07, rAlong=Math.max(Rpx*.52,Rpx*1.00*Math.abs(dotF));
  g.beginPath();g.ellipse(bc.x,bc.y+Rpx*.04,rAlong,rPerp,ang,0,TAU);
  const cheek=cam.proj(vadd(C,vadd(vmul(F,R*.2),vmul(P.headUp,-R*.22))));
  g.ellipse(cheek.x,cheek.y+Rpx*.06,Math.max(Rpx*.34,Rpx*.60*Math.abs(dotF)),Rpx*.52,ang,0,TAU);
@@ -18757,25 +18770,27 @@ function drawHair(g,cam,P,ch,L){
  sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.82));
  g.fillStyle=sg;g.fill();
  if(dotF>-.35){
-  g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.64,Rpx*1.02,Rpx*(.30+.10*(1-Math.abs(dotF))),hang,0,TAU);
+  hairFringe(g,bc,Rpx,hang);
   g.fillStyle=shadeC(hairC,.98);g.fill();
   g.beginPath();
-  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.76,Rpx*.84,Rpx*.20,hang,Math.PI,TAU);
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.80,Rpx*.86,Rpx*.20,hang,Math.PI,TAU);
   g.fillStyle=shadeC(hairC,1.12);g.fill();
  }
  g.restore();
  }
  g.restore();
+ g.save();headPath(g,cam,P,1.02);g.clip();
  [-1,1].forEach(sd=>{
   const long=(style==="long"||style==="bun");
-  const sx=pc.x+sd*Rpx*1.00, sy=pc.y-Rpx*.20;
-  g.beginPath();g.moveTo(sx,sy);
-  const drop=long?.92:.42;
-  g.quadraticCurveTo(sx+sd*Rpx*.20,sy+Rpx*drop*.6,sx+sd*Rpx*.04,sy+Rpx*drop);
-  g.quadraticCurveTo(sx-sd*Rpx*.16,sy+Rpx*drop*.55,sx-sd*Rpx*.14,sy);
+  const sx=pc.x+sd*Rpx*.90, sy=pc.y-Rpx*.26, drop=long?.95:.40;
+  /* سوالف مضمومة على شكل الراس، مرفوعة من فوق ومحددة لتحت */
+  g.beginPath();
+  g.moveTo(sx-sd*Rpx*.075,sy);
+  g.quadraticCurveTo(sx+sd*Rpx*.085,sy+Rpx*drop*.45,sx+sd*Rpx*.015,sy+Rpx*drop);
+  g.quadraticCurveTo(sx-sd*Rpx*.055,sy+Rpx*drop*.45,sx-sd*Rpx*.075,sy);
   g.closePath();g.fillStyle=shadeC(hairC,.92);g.fill();
  });
+ g.restore();
  if(style==="bun"){
   const bx=pc.x+(pc.x-fp.x)*.35, by=pc.y+(pc.y-fp.y)*.35-Rpx*.8;
   g.beginPath();g.arc(bx,by,Rpx*.3,0,TAU);g.fillStyle=shadeC(hairC,1.05);g.fill();
