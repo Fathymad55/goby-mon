@@ -70,11 +70,15 @@
  const has=(s,...w)=>w.some(x=>s.includes(x));
 
  function gen(txt){
-  let s=toEn(String(txt||"")).replace(/[\u064B-\u0652\u0640]/g,"").replace(/\s+/g," ").trim();
+  let s=toEn(String(txt||"")).replace(/[\u064B-\u0652\u0640]/g,"")
+   .replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+   .replace(/\s+/g," ").trim();
   if(!s)return {err:"اكتب أمر الأول، مثال: دخل من الشمال في ثانية"};
   let D=0.8;
   const dm=s.match(/([0-9]+(?:\.[0-9]+)?)\s*(ثانية|ثانيه|ثواني|ثوانى|ث)\b/);
   if(dm){const v=parseFloat(dm[1]);if(isFinite(v)&&v>0)D=Math.min(10,Math.max(.1,v))}
+  else if(/نص\s*(ثانية|ثانيه)/.test(s))D=0.5;
+  else if(/ربع\s*(ثانية|ثانيه)/.test(s))D=0.25;
   const names=[],vars=[],E={dx:"0",dy:"0",scale:"1",rot:"0",alpha:"1"};
   const needK=()=>{if(!vars.some(v=>v.includes("const k ="))){vars.push("const k = 1 - Math.pow(1 - Math.min(1, t / D), 3);   // منحنى حركة هادي (ease-out)")}};
   const needE=()=>{if(!vars.some(v=>v.includes("const e ="))){vars.push("const e = Math.min(1, Math.max(0, (dur - t) / D));   // نهاية الكليب")}};
@@ -83,10 +87,10 @@
   else if(moveVerb&&has(s,"تحت","أسفل","اسفل","لتحت")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dy="0.3 * kk";names.push("تحريك لتحت")}
   else if(moveVerb&&has(s,"شمال","يسار","لشمال","ليسار")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dx="-0.3 * kk";names.push("تحريك للشمال")}
   else if(moveVerb&&has(s,"يمين","يمنة","ليمين")){const kk="const kk = Math.min(1, t / D);";vars.push(kk);E.dx="0.3 * kk";names.push("تحريك لليمين")}
-  else if(has(s,"شمال","يسار","شمالك","يسرك")){needK();E.dx="-(1 - k)";names.push("دخل من الشمال")}
+  if(!moveVerb&&has(s,"شمال","يسار","شمالك","يسرك")){needK();E.dx="-(1 - k)";names.push("دخل من الشمال")}
   else if(has(s,"يمين","يمنة","يمينك")){needK();E.dx="(1 - k)";names.push("دخل من اليمين")}
   if(!moveVerb&&has(s,"فوق","أعلى","اعلى","الاعلى","الأعلى","فوقاني","لفوق")){needK();E.dy="-(1 - k)";names.push("نزل من فوق")}
-  else if(!moveVerb&&has(s,"تحت","أسفل","اسفل","الأسفل","تحتاني","لتحت")){needK();E.dy="(1 - k)";names.push("طلع من تحت")}
+  if(!moveVerb&&has(s,"تحت","أسفل","اسفل","الأسفل","تحتاني","لتحت")){needK();E.dy="(1 - k)";names.push("طلع من تحت")}
   if(has(s,"تكبير","زوم","كبر","قرب")){needK();E.scale="0.6 + 0.4 * k";names.push("تكبير")}
   else if(has(s,"تصغير","صغر","بعد")){needK();E.scale="1.4 - 0.4 * k";names.push("تصغير")}
   if(has(s,"نبض","نبضة","دقة")){E.scale="1 + 0.08 * Math.sin(t * 6.283)";names.push("نبض")}
@@ -104,6 +108,8 @@
    const kk="const kk = Math.min(1, t / D);";
    vars.push(kk);E.alpha="0.25 + 0.75 * kk";names.push("ضوء/وميض")
   }
+  if(has(s,"نطه","نطة","قفزه","يقفز","ينط")){E.dy="-(Math.abs(Math.sin(t * 6)) * 0.09)";names.push("نطة")}
+  if(has(s,"انجراف","يزحف","زحف")){E.dx="Math.min(1, t / D) * 0.25";names.push("انجراف")}
   if(has(s,"دوران مستمر","لف مستمر","بيلف","يدور")){E.rot="t * 1.5";names.push("دوران مستمر")}
   else if(has(s,"دوران","لفة","يلف","يدور","مائل","يتلفت")){needK();E.rot="(1 - k) * -0.6";names.push("دوران في البداية")}
   if(has(s,"اختفاء","اختفى","اختف","يختفي","خروج")){needE();E.alpha="e";names.push("اختفاء في النهاية")}
@@ -118,6 +124,60 @@
   L.push("  alpha: "+E.alpha);
   L.push("};");
   return {code:L.join("\n"),names};
+ }
+
+ /* ============ تحويل الحركة لكي فريمات حقيقية على التايم لاين ============ */
+ /* بياخد الكود اللي في الكارت، بيقيسه على طول الكليب، وبيحوّله كي فريمات في نظام الكي فريمات
+    الموجود في البرنامج نفسه (x, y, sc, rot, op) — فبتظهر على التايم لاين وتتعدّل من قسم «كي فريم وأتمتة». */
+ function toKeyframes(c,code){
+  if(!c||!code)return {err:"مفيش كود نحوّله"};
+  let f;
+  try{f=compile(code)}catch(e){return {err:"الكود فيه خطأ: "+((e&&e.message)||e)}}
+  const dur=Math.max(.1,+c.dur||1);
+  const N=Math.max(2,Math.min(40,Math.round(dur*10)));
+  const P=c.p||{};
+  const bx=(P.x!=null?P.x:.5), by=(P.y!=null?P.y:.5), bs=(P.sc||1), bop=(P.op!=null?P.op:1);
+  const brot=(P.rot||0); /* بالراديان في خصائص الكليب */
+  const K={x:[],y:[],sc:[],rot:[],op:[]};
+  for(let i=0;i<N;i++){
+   const t=dur*i/(N-1);
+   let o;
+   try{o=f(t,dur,1080,1920,P)}catch(e){return {err:"الكود وقع عند الثانية "+t.toFixed(2)+": "+((e&&e.message)||e)}}
+   if(!o||typeof o!=="object")return {err:"الكود مرجّعش كائن حركة عند الثانية "+t.toFixed(2)};
+   const dx=+o.dx||0, dy=+o.dy||0, sc=(o.scale==null?1:+o.scale), rt=+o.rot||0, al=(o.alpha==null?1:+o.alpha);
+   const e="ease";
+   K.x.push([+t.toFixed(3),+(bx+dx).toFixed(5),e]);
+   K.y.push([+t.toFixed(3),+(by+dy).toFixed(5),e]);
+   K.sc.push([+t.toFixed(3),+(bs*(isFinite(sc)&&sc!==0?sc:1)).toFixed(5),e]);
+   K.rot.push([+t.toFixed(3),+((brot+rt)*180/Math.PI).toFixed(3),e]);
+   K.op.push([+t.toFixed(3),+Math.max(0,Math.min(1,bop*(isFinite(al)?al:1))).toFixed(4),e]);
+  }
+  /* تنضيف: نشيل النقط اللي على خط مستقيم بين جيرانها، والخصائص اللي مش بتتغيّر —
+     عشان الكي فريمات تبقى قليلة ومقروءة على التايم لاين بدل ٣٠ علامة متلزقة. */
+  const TOL={x:0.0015,y:0.0015,sc:0.002,rot:0.25,op:0.004};
+  const prune=(arr,tol)=>{
+   const a=arr.map(v=>v.slice());
+   let changed=true;
+   while(changed&&a.length>2){
+    changed=false;
+    for(let i=1;i<a.length-1;i++){
+     const t0=a[i-1][0],v0=a[i-1][1],t1=a[i][0],v1=a[i][1],t2=a[i+1][0],v2=a[i+1][1];
+     const f=(t2-t0)?(t1-t0)/(t2-t0):0;
+     const lin=v0+(v2-v0)*f;
+     if(Math.abs(v1-lin)<=tol){a.splice(i,1);changed=true;i--}
+    }
+   }
+   return a;
+  };
+  const out={};
+  for(const k in K){
+   const a=K[k],first=a[0][1],moving=a.some(x=>Math.abs(x[1]-first)>1e-4);
+   if(!moving)continue;
+   const pr=prune(a,TOL[k]||0.002);
+   out[k]=pr;
+  }
+  if(!Object.keys(out).length)return {err:"الحركة دي مش بتغيّر حاجة في العنصر (كل القيم ثابتة)"};
+  return {kf:out,keys:Object.keys(out),samples:N,kept:Object.values(out).map(a=>a.length)};
  }
 
  /* ============ كروت الواجهة ============ */
@@ -186,7 +246,7 @@
      '<div class="ds-hd" style="margin-bottom:6px"><span class="ds-ic">◈</span><b>كود حركة (JavaScript)</b><span class="ds-badge">بيشتغل في المعاينة والتصدير</span></div>'+
      '<div style="display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px"><input id="caOn" type="checkbox" '+(P.on?"checked":"")+' style="width:auto"><span>تشغيل كود الحركة على العنصر</span></div>'+
      '<textarea id="caCode" dir="ltr" spellcheck="false" style="width:100%;min-height:132px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;background:#12141a;color:#e6e8ee;border:1px solid #2a2d36;border-radius:8px;padding:8px;resize:vertical">'+String(P.code||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</textarea>'+
-     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ds-btn" id="caPrev">معاينة</button><button class="ds-btn pri" id="caApply">تنفيذ على العنصر</button><button class="ds-btn" id="caClr">امسح الكود</button></div>'+
+     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="ds-btn" id="caPrev">معاينة</button><button class="ds-btn pri" id="caApply">تنفيذ على العنصر</button><button class="ds-btn" id="caKf">حوّلها لكي فريمات</button><button class="ds-btn" id="caClr">امسح الكود</button></div>'+
      '<div id="caMsg" class="ds-lab" style="margin-top:6px;line-height:1.7"></div>'+
      '<div style="margin-top:10px;border-top:1px solid #2a2d36;padding-top:8px">'+
       '<div class="ds-lab" style="margin-bottom:4px">اكتب أمر بالعربي والبرنامج يحوّله كود:</div>'+
@@ -223,6 +283,21 @@
     commit(src,true);
     const on=el.querySelector("#caOn");if(on)on.checked=true;
     msg("اتنفذ على العنصر واتحفظ. شغّل المعاينة وشوفه بيتحرك.",true);
+   };
+   el.querySelector("#caKf").onclick=()=>{
+    const src=code();
+    if(!src){msg("اكتب كود الأول أو حوّل أمر بالعربي.",false);return}
+    const r=toKeyframes(c,src);
+    if(r.err){msg(r.err,false);return}
+    try{snap()}catch(e){}
+    window.__caPrev=null;clearTimeout(window.__caPrevT);
+    const prevCode=(c.ca&&c.ca.code)||src;
+    c.kf=r.kf;
+    c.ca={on:false,code:prevCode}; /* الكود بيتوقف عشان الحركة متتطبقش مرتين — الكود نفسه لسه محفوظ في الكارت */
+    try{buildTL()}catch(e){}
+    try{insp()}catch(e){}
+    try{req()}catch(e){}
+    msg("بقت كي فريمات على التايم لاين ("+r.keys.join(", ")+" — "+r.kept.join("/")+" نقطة). الكود اتوقف عشان ميتطبقش مرتين، وتقدر ترجّعه من نفس الكارت. عدّل الكي فريمات من قسم «كي فريم وأتمتة».",true);
    };
    el.querySelector("#caClr").onclick=()=>{el.querySelector("#caCode").value="";commit("",false);const on=el.querySelector("#caOn");if(on)on.checked=false;msg("اتمسح، والحركة اتوقفت.",true)};
    el.querySelector("#caOn").onchange=e=>{const on=e.target.checked;const src=code();if(on&&!src){msg("اكتب كود الأول أو حوّل أمر بالعربي.",false);e.target.checked=false;return}commit(src,on);msg(on?"شغّال.":"متوقف.",true)};
