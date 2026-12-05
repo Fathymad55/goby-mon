@@ -192,7 +192,7 @@
  }
 
  function ui(h,ctx){
-  const p=ctx.p;
+  const p=ctx.get();
   const box=document.createElement("div");
   box.innerHTML=`
    <label class="ds-lab">العنوان</label><input class="ds-in" id="dnT" value="${(p.title||"").replace(/"/g,"&quot;")}">

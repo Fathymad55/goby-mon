@@ -193,7 +193,7 @@
  }
 
  function ui(h,ctx){
-  const p=ctx.p;
+  const p=ctx.get();
   const box=document.createElement("div");
   const v=k=>String(p[k]==null?"":p[k]).replace(/"/g,"&quot;");
   box.innerHTML=`
@@ -231,7 +231,7 @@
    </div>`;
   h.appendChild(box);
   const g=id=>box.querySelector("#"+id);
-  const set=(k,val)=>{p[k]=val;ctx.touch&&ctx.touch()};
+  const set=(k,val)=>{p[k]=val;ctx.set({[k]:val})};
   g("dcT").oninput=e=>set("title",e.target.value);
   g("dcK").oninput=e=>set("kicker",e.target.value);
   g("dcAL").oninput=e=>set("aLabel",e.target.value);
