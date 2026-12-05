@@ -21,7 +21,9 @@
   smoke:1, smokeLen:1,
   cloudDensity:.55, cloudDir:120, cloudDepth:.5, cloudSize:1,
   rain:.25, rainAngle:16, wind:1,
-  lamps:1, trees:1, haze:.5, hills:1
+  lamps:1, trees:1, haze:.5, hills:1,
+  treesN:14, treesSpacing:11, treesDir:0, treesDepth:1,
+  lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0
  };
  function Q(q){
   if(q==="high")return {drops:340,puffs:11,smokePerCar:18,stars:130,far:230};
@@ -151,7 +153,10 @@
   /* عواميد نور على الجنب */
   if(n(p.lamps,1)>0.5){
    const L=proj.__zFar||200;
-   for(let z=18;z<L;z+=26){
+   const lN=Math.max(0,Math.round(n(p.lampsN,7))), lSp=Math.max(6,n(p.lampsSpacing,26));
+   const lDir=cl(n(p.lampsDir,0),0,360)*Math.PI/180, lSide=Math.sin(lDir);
+   let li=0;
+   for(let z=18;z<L&&li<lN;z+=lSp,li++){
     for(const side of [-1,1]){
      const pr=proj(z);
      const poleH=pr.scale*2.4;
@@ -174,22 +179,47 @@
   if(n(p.trees,1)>0.5){
    const L=proj.__zFar||200;
    const r=rnd(4242);
-   for(let z=14;z<L;z+=11){
+   const tN=Math.max(0,Math.round(n(p.treesN,14))), tSp=Math.max(4,n(p.treesSpacing,11));
+   const tDir=cl(n(p.treesDir,0),0,360)*Math.PI/180, tDepth=cl(n(p.treesDepth,1),0,2);
+   let ti=0;
+   for(let z=14;z<L&&ti<tN;z+=tSp,ti++){
     for(const side of [-1,1]){
-     if(r()<0.35)continue;
-     const zz=z+r()*6;
+     const sideW=side*(0.5+0.5*Math.sin(tDir)*(side>0?1:-1));
+     if(r()<0.35+0.30*Math.abs(Math.sin(tDir))*tDepth)continue;
+     const zz=z+r()*6*tDepth;
      const pr=proj(zz);
      const x=pr.xc+side*(pr.halfW*1.08+pr.scale*(0.9+r()*1.4));
-     const hh=pr.scale*(1.7+r()*1.2);
+     const sp0=r();                                  /* نوع الشجرة */
+     const hh=pr.scale*((sp0<0.30?2.9:sp0<0.62?2.0:1.25)+r()*1.0);
      const haze=cl((1-pr.q)*1.2,0,1)*0.75;
      const trunk=rgba(mix([60,52,40],[92,80,60],sky.light),1);
      ctx.fillStyle=trunk;
      ctx.fillRect(x-hh*0.03,pr.y-hh*0.45,hh*0.06,hh*0.45);
-     const leaf=mix(mix([40,86,52],[86,150,80],sky.light),[150,170,175],haze);
+     const leafK=0.75+r()*0.5;
+     const leaf=mix(mix([34,80*leafK,48],[92,152*leafK,84],sky.light),[150,170,175],haze);
      ctx.fillStyle=rgb(leaf);
-     ctx.beginPath();ctx.ellipse(x,pr.y-hh*0.55,hh*0.30,hh*0.26,0,0,TAU);ctx.fill();
-     ctx.beginPath();ctx.ellipse(x-hh*0.16,pr.y-hh*0.42,hh*0.20,hh*0.17,0,0,TAU);ctx.fill();
-     ctx.beginPath();ctx.ellipse(x+hh*0.17,pr.y-hh*0.44,hh*0.21,hh*0.18,0,0,TAU);ctx.fill();
+     if(sp0<0.30){
+      /* نخل: جذع طويل وخوص */
+      const crownY=pr.y-hh*0.88;
+      for(let f=0;f<7;f++){
+       const a=-Math.PI/2+(f-3)*0.34;
+       const droop=0.10+0.05*Math.abs(f-3);
+       ctx.beginPath();
+       ctx.ellipse(x+Math.cos(a)*hh*0.15,crownY+Math.sin(a)*hh*0.06+hh*droop,hh*0.17,hh*0.045,a,0,TAU);ctx.fill();
+      }
+      ctx.fillStyle=rgb(mix(leaf,[30,50,34],0.35));
+      ctx.beginPath();ctx.ellipse(x,crownY,hh*0.055,hh*0.05,0,0,TAU);ctx.fill();
+      ctx.fillStyle=rgb(leaf);
+     }else if(sp0<0.62){
+      /* شجرة مدوّرة */
+      ctx.beginPath();ctx.ellipse(x,pr.y-hh*0.58,hh*0.32,hh*0.30,0,0,TAU);ctx.fill();
+      ctx.beginPath();ctx.ellipse(x-hh*0.18,pr.y-hh*0.44,hh*0.21,hh*0.18,0,0,TAU);ctx.fill();
+      ctx.beginPath();ctx.ellipse(x+hh*0.19,pr.y-hh*0.46,hh*0.22,hh*0.19,0,0,TAU);ctx.fill();
+     }else{
+      /* شجيرة قصيرة */
+      ctx.beginPath();ctx.ellipse(x,pr.y-hh*0.42,hh*0.34,hh*0.26,0,0,TAU);ctx.fill();
+      ctx.beginPath();ctx.ellipse(x+hh*0.20,pr.y-hh*0.30,hh*0.20,hh*0.16,0,0,TAU);ctx.fill();
+     }
     }
    }
   }
@@ -207,7 +237,9 @@
  function vehicle(p,i){
   const r=rnd(1337+i*977);
   const kind=i===0?"tuktuk":KINDS[i%KINDS.length];
-  const away=i%2===0;                           /* نص العربيات بيسوق بعيد والتاني جاي */
+  const dirK=cl(n(p.carsDir,0),0,360)*Math.PI/180;
+  const awayShare=0.5+0.5*Math.cos(dirK);        /* 0° كلهم رايحين، 180° كلهم جايين */
+  const away=(i%2===0)?(awayShare>=0.5):(awayShare>0.5?false:true);
   const dir=away?1:-1;
   const lane=away?0.50:-0.50;                   /* بيسوق يمين: اللي بعيد يمين الشاشة */
   const slot=Math.floor(i/2);
@@ -245,7 +277,9 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
   const hazeCol=mix(sky.bot,[240,244,250],.6);
   const tint=(col)=>mix(col,hazeCol,fog);
   const lit=sky.light<0.62;
-  ctx.save();ctx.translate(x,y);
+  const nearA=cl((1.02-pr.q)/0.14,0,1);            /* العربية بتخفّ بدل ما تتقص عند حد الكادر */
+  if(nearA<=0.02)return;
+  ctx.save();ctx.globalAlpha=nearA;ctx.translate(x,y);
   /* ظل */
   ctx.save();ctx.globalAlpha=.32*(0.35+0.65*sky.light);ctx.fillStyle="#000";
   const sx=((sunK!==undefined?sunK:0.5)-0.5)*W*1.4;
@@ -349,31 +383,43 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
   const dir=n(p.cloudDir,120)*Math.PI/180;
   const depth=cl(n(p.cloudDepth,.5),0,1);
   const size=n(p.cloudSize,1);
-  const cx=w*0.5+Math.cos(dir)*w*0.60*(0.4+depth);
-  const cy=h*0.19+Math.sin(dir)*h*0.07;
-  const base=w*0.13*size;
-  const puffs=Math.max(3,Math.round(q.puffs*Math.max(.45,dens)));
-  /* هالة ضباب */
-  const hz=ctx.createRadialGradient(cx,cy,base*0.3,cx,cy,base*(2.6+depth));
-  hz.addColorStop(0,"rgba(255,255,255,"+(0.22*dens).toFixed(3)+")");
-  hz.addColorStop(.5,"rgba(238,242,250,"+(0.12*dens).toFixed(3)+")");
-  hz.addColorStop(1,"rgba(238,242,250,0)");
-  ctx.fillStyle=hz;ctx.beginPath();ctx.arc(cx,cy,base*(2.6+depth),0,TAU);ctx.fill();
+  const drift=Math.sin(t*0.05)*w*0.01;
+  const cx=w*0.5+Math.cos(dir)*w*0.55*(0.35+depth)+drift;
+  const cy=h*0.19+Math.sin(dir)*h*0.06;
+  const base=w*0.115*size;
+  const puffs=Math.max(4,Math.round(q.puffs*Math.max(.5,dens)));
+  /* هالة ضباب حوالين الكتلة كلها (مش صندوق): طبقتين ناعمتين */
+  for(const [rad,a] of [[base*4.2,0.07],[base*2.8,0.10]]){
+   const hz=ctx.createRadialGradient(cx,cy,base*0.4,cx,cy,rad);
+   hz.addColorStop(0,"rgba(240,244,252,"+(a*dens).toFixed(3)+")");
+   hz.addColorStop(.6,"rgba(240,244,252,"+(a*dens*0.5).toFixed(3)+")");
+   hz.addColorStop(1,"rgba(240,244,252,0)");
+   ctx.fillStyle=hz;ctx.beginPath();ctx.arc(cx,cy,rad,0,TAU);ctx.fill();
+  }
+  /* كتل منفصلة: كل كتلة ليها قلب معتم وحرف ناعم، مرتبة على شكل سحابة (قاعدة مسطحة) */
+  const litK=0.55+0.45*sky.light;
   for(let i=0;i<puffs;i++){
-   const rr=base*(0.55+0.5*Math.abs(Math.sin(i*2.3+1)));
-   const spread=i/(Math.max(1,puffs-1))-0.5;
-   const px=cx+spread*base*2.6+Math.sin(t*0.06+i)*w*0.004;
-   const py=cy+Math.sin(i*1.7)*base*0.30+Math.cos(t*0.05+i*1.3)*h*0.003;
-   const a0=(0.34+0.12*Math.sin(i))*dens;
-   const g=ctx.createRadialGradient(px,py-rr*0.15,rr*0.05,px,py,rr);
-   g.addColorStop(0,"rgba(255,255,255,"+a0.toFixed(3)+")");
-   g.addColorStop(.55,"rgba(250,251,255,"+(a0*0.75).toFixed(3)+")");
-   g.addColorStop(1,"rgba(244,246,252,0)");
+   const u=i/(Math.max(1,puffs-1));
+   const arc=Math.sin(u*Math.PI);
+   const rr=base*(0.55+0.55*arc)*(0.85+0.30*Math.sin(i*2.7+1.3));
+   const px=cx+(u-0.5)*base*3.4+Math.sin(t*0.07+i*1.9)*w*0.004;
+   const py=cy-arc*base*0.55+Math.cos(i*2.1)*base*0.10+Math.cos(t*0.06+i)*h*0.003;
+   const g=ctx.createRadialGradient(px,py-rr*0.28,rr*0.10,px,py,rr);
+   const a0=(0.42+0.16*arc)*dens*litK;
+   g.addColorStop(0,"rgba(255,255,255,"+Math.min(1,a0*1.25).toFixed(3)+")");
+   g.addColorStop(.62,"rgba(250,251,255,"+a0.toFixed(3)+")");
+   g.addColorStop(.88,"rgba(232,238,250,"+(a0*0.45).toFixed(3)+")");
+   g.addColorStop(1,"rgba(226,234,248,0)");
    ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,rr,0,TAU);ctx.fill();
+   /* ظل خفيف أسفل الكتلة يبيّن إنها جسم مش بقعة */
+   const sg=ctx.createLinearGradient(0,py+rr*0.15,0,py+rr*0.95);
+   sg.addColorStop(0,"rgba(176,188,206,"+(0.16*dens).toFixed(3)+")");
+   sg.addColorStop(1,"rgba(176,188,206,0)");
+   ctx.fillStyle=sg;ctx.beginPath();ctx.ellipse(px,py+rr*0.42,rr*0.85,rr*0.42,0,0,TAU);ctx.fill();
   }
  }
 
- /* ---------------- مطر ---------------- */
+/* ---------------- مطر ---------------- */
  function drawRain(ctx,p,t,w,h,q){
   const inten=cl(n(p.rain,0),0,1);
   if(inten<=0.01)return;

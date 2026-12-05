@@ -63,6 +63,25 @@
     </div>
     <label class="ds-lab" style="margin-top:6px">قوة الريح</label>
     <input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdWind" value="${(+p.wind||1).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">الكثافة والاتجاه لكل طبقة</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">اتجاه المرور (0 كلهم رايحين / 180 كلهم جايين)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCarsDir" value="${Math.round(+p.carsDir||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد الشجر<input class="ds-in" type="number" min="0" max="80" step="1" id="wdTreesN" value="${Math.round(p.treesN==null?14:p.treesN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم<input class="ds-in" type="number" min="4" max="60" step="1" id="wdTreesSp" value="${Math.round(p.treesSpacing==null?11:p.treesSpacing)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">اتجاه الشجر (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdTreesDir" value="${Math.round(+p.treesDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">عمق الشجر<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdTreesDepth" value="${(+(p.treesDepth==null?1:p.treesDepth)).toFixed(2)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد عواميد النور<input class="ds-in" type="number" min="0" max="40" step="1" id="wdLampsN" value="${Math.round(p.lampsN==null?7:p.lampsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم<input class="ds-in" type="number" min="8" max="80" step="1" id="wdLampsSp" value="${Math.round(p.lampsSpacing==null?26:p.lampsSpacing)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">اتجاه العواميد (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdLampsDir" value="${Math.round(+p.lampsDir||0)}"></label>
+    </div>
     <label class="ds-lab" style="margin-top:10px">الجنبات</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
@@ -86,6 +105,9 @@
    bind("#wdCars","cars",1);bind("#wdSpeed","speed",1);bind("#wdSmoke","smoke",1);bind("#wdSmokeL","smokeLen",1);
    bind("#wdCd","cloudDensity",1);bind("#wdCdir","cloudDir",1);bind("#wdCsz","cloudSize",1);bind("#wdCdepth","cloudDepth",1);
    bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
+   bind("#wdCarsDir","carsDir",1);bind("#wdTreesN","treesN",1);bind("#wdTreesSp","treesSpacing",1);
+   bind("#wdTreesDir","treesDir",1);bind("#wdTreesDepth","treesDepth",1);
+   bind("#wdLampsN","lampsN",1);bind("#wdLampsSp","lampsSpacing",1);bind("#wdLampsDir","lampsDir",1);
    bind("#wdLamps","lamps");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
   }
  };
