@@ -19364,7 +19364,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     ctx.fillStyle=lit?"#ff5a4a":"#c8402f";
     rr(ctx,-W*0.46,-H*0.32,W*0.14,H*0.10,W*0.02);ctx.fill();
     rr(ctx,W*0.32,-H*0.32,W*0.14,H*0.10,W*0.02);ctx.fill();
-    if(dk>0.4){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,226,.9)";rr(ctx,-W*0.13,-H*0.19,W*0.26,H*0.075,W*0.015);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.085).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٧٤٢١",0,-H*0.152);
@@ -19376,10 +19376,17 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     ctx.fillStyle=dark(body,.35);rr(ctx,-W*0.46,-H*1.02,W*0.92,H*0.19,W*0.02);ctx.fill();
     ctx.fillStyle=lit?"#ffe9a8":"#f4f2e2";
     rr(ctx,-W*0.36,-H*0.985,W*0.72,H*0.115,W*0.012);ctx.fill();
-    if(dk>0.30){
-     ctx.fillStyle="#1c2026";ctx.font="bold "+(H*0.10).toFixed(1)+"px system-ui,sans-serif";
+    const bW0=W*0.72;
+    if(bW0>26){
+     const bW=W*0.72, fsz=Math.min(H*0.11,W*0.20);
+     ctx.fillStyle="#1c2026";ctx.font="bold "+fsz.toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";
-     ctx.fillText(car.route||"الجيزة - الهرم",0,-H*0.925);
+     const txt=car.route||"الجيزة - الهرم";
+     const mw=ctx.measureText(txt).width;
+     ctx.save();
+     if(mw>bW*0.92){ctx.translate(0,-H*0.925);ctx.scale((bW*0.92)/mw,1);ctx.translate(0,H*0.925)}
+     ctx.fillText(txt,0,-H*0.925);
+     ctx.restore();
     }
     /* حمالة سقف */
     ctx.strokeStyle=rgba([52,56,62],0.85);ctx.lineWidth=Math.max(1,W*0.018);
@@ -19398,7 +19405,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     ctx.fillStyle=lit?"#fff6d2":"#e8e6d8";
     rr(ctx,-W*0.40,-H*0.27,W*0.16,H*0.09,W*0.02);ctx.fill();
     rr(ctx,W*0.24,-H*0.27,W*0.16,H*0.09,W*0.02);ctx.fill();
-    if(dk>0.4){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,226,.9)";rr(ctx,-W*0.13,-H*0.22,W*0.26,H*0.07,W*0.015);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.075).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٥١٨",0,-H*0.185);
@@ -19459,7 +19466,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     rr(ctx,-W*0.34,-H*0.24,W*0.09,H*0.08,W*0.02);ctx.fill();
     rr(ctx,W*0.25,-H*0.24,W*0.09,H*0.08,W*0.02);ctx.fill();
     if(blink){ctx.fillStyle="#ffb020";rr(ctx,W*0.34,-H*0.235,W*0.07,H*0.07,W*0.01);ctx.fill()}
-    if(dk>0.35){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,226,.92)";rr(ctx,-W*0.11,-H*0.185,W*0.22,H*0.075,W*0.02);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.07).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٣٩٨٧",0,-H*0.148);
@@ -19497,7 +19504,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     ctx.fillStyle=lit?"#fff6d2":"#e8e6d8";
     ctx.beginPath();ctx.arc(0,-H*0.30,W*0.06,0,TAU);ctx.fill();
     if(blink){ctx.fillStyle="#ffb020";ctx.beginPath();ctx.arc(W*0.28,-H*0.42,W*0.05,0,TAU);ctx.fill()}
-    if(dk>0.35){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,226,.92)";rr(ctx,-W*0.11,-H*0.20,W*0.22,H*0.07,W*0.02);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.068).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٣٩٨٧",0,-H*0.165);
@@ -19555,7 +19562,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     rr(ctx,-W*0.46,-H*0.42,W*0.16,H*0.11,W*0.025);ctx.fill();
     rr(ctx,W*0.30,-H*0.42,W*0.16,H*0.11,W*0.025);ctx.fill();
     if(blink){ctx.fillStyle="#ffb020";rr(ctx,W*0.45,-H*0.46,W*0.08,H*0.08,W*0.02);ctx.fill()}
-    if(dk>0.35){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,228,.92)";rr(ctx,-W*0.12,-H*0.245,W*0.24,H*0.10,W*0.02);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.075).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٧٤٢١",0,-H*0.196);
@@ -19587,7 +19594,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     rr(ctx,-W*0.46,-H*0.44,W*0.16,H*0.12,W*0.03);ctx.fill();
     rr(ctx,W*0.30,-H*0.44,W*0.16,H*0.12,W*0.03);ctx.fill();
     if(blink){ctx.fillStyle="#ffb020";rr(ctx,W*0.46,-H*0.48,W*0.08,H*0.08,W*0.02);ctx.fill()}
-    if(dk>0.35){
+    if(dk>0.12){
      ctx.fillStyle="rgba(238,238,228,.92)";rr(ctx,-W*0.12,-H*0.185,W*0.24,H*0.08,W*0.02);ctx.fill();
      ctx.fillStyle="#20242a";ctx.font="bold "+(W*0.07).toFixed(1)+"px system-ui,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("٧٤٢١",0,-H*0.148);
