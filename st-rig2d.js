@@ -679,7 +679,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  push(dep(P.hip)-1.5,()=>{
   /* حوض واحد متصل: من الخصر لوسط الفخذين، من غير خطوط فواصل */
   const rw=rightW(P.yaw);
-  const ycol=(cov>=1)?pants:skin;
+  const ycol=(botS==="abaya"||botS==="dress"||botS==="skirt"||cov>=1)?pants:skin;
   const waistP=vadd(P.hip,V(0,M.hipH*h*.12,0));
   const wl=vadd(waistP,vmul(rw,-M.hipHalf*h*1.06*bd)), wr2=vadd(waistP,vmul(rw,M.hipHalf*h*1.06*bd));
   const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*.55)),V(0,M.hipH*h*.06,0));
