@@ -120,8 +120,8 @@
   if(ln)ln.classList.add("rtmode");
   if(chipEl)return;
   chipEl=document.createElement("div");chipEl.id="rtChip";
-  chipEl.style.cssText="position:fixed;z-index:63;left:50%;transform:translateX(-50%);bottom:152px;display:flex;align-items:center;gap:8px;background:#14161ff2;border:1px solid var(--ac);border-radius:999px;padding:6px 8px 6px 12px;box-shadow:0 10px 30px #000b;direction:rtl;font-size:12px;font-weight:700;color:var(--tx)";
-  chipEl.innerHTML="<span>وضع إعادة التوقيت شغال — اسحب حرف أي كليب فيديو أو صوت</span>";
+  chipEl.style.cssText="position:fixed;z-index:63;left:50%;transform:translateX(-50%);bottom:152px;display:flex;align-items:center;gap:8px;background:#14161ff2;border:1px solid var(--ac);border-radius:999px;padding:6px 8px 6px 12px;box-shadow:0 10px 30px #000b;direction:rtl;font-size:11.5px;font-weight:700;color:var(--tx);white-space:nowrap";
+  chipEl.innerHTML="<span>وضع إعادة التوقيت شغال — اسحب حرف الكليب</span>";
   const b=document.createElement("button");b.textContent="إيقاف";b.style.cssText="padding:4px 10px;font-size:11.5px";
   b.onclick=()=>{disarm();try{toast("وضع إعادة التوقيت اتوقف")}catch(e){}};
   chipEl.appendChild(b);document.body.appendChild(chipEl);
