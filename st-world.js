@@ -164,8 +164,49 @@
    bind("#wdPeds","peds");bind("#wdBikes","bikes");bind("#wdPedsN","pedsN",1);bind("#wdPedsDens","pedsDensity",1);
    bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
    bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);
-  }
+  },
+  init(p){try{camGestures(p)}catch(e){}},
+  destroy(){try{const c=window.STU&&STU.cv;if(c){c.__wg=0;c.style.cursor=""}}catch(e){}}
  };
+
+ /* ===== سحب بالماوس للدوران + عجلة الماوس للزوم على معاينة الأداة ===== */
+ const num=(v,d)=>{const n=+v;return isFinite(n)?n:(d===undefined?0:d)};
+ function syncCamInputs(p){
+  const set=(id,v)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=v};
+  set("wdCamYaw",Math.round(num(p.camYaw)));
+  set("wdCamPitch",Math.round(num(p.camPitch)));
+  set("wdCamFov",(num(p.camFov,1)).toFixed(2));
+  set("wdCamX",(num(p.camX)).toFixed(1));
+ }
+ function camGestures(p){
+  const S=window.STU;const cv=S&&S.cv;if(!cv||cv.__wg)return;
+  cv.__wg=1;cv.style.cursor="grab";cv.style.touchAction="none";
+  try{cv.title="اسحب بالماوس للدوران، وعجلة الماوس للزوم"}catch(e){}
+  let d=null;
+  cv.addEventListener("pointerdown",e=>{
+   if(e.button!==0)return;e.stopImmediatePropagation();e.preventDefault();
+   d={x:e.clientX,y:e.clientY,yaw:num(p.camYaw),pitch:num(p.camPitch)};
+   try{cv.setPointerCapture(e.pointerId)}catch(_){}
+   cv.style.cursor="grabbing";try{if(S.playing)S.stop()}catch(_){}
+  },true);
+  cv.addEventListener("pointermove",e=>{
+   if(!d)return;e.stopImmediatePropagation();
+   const dx=e.clientX-d.x,dy=e.clientY-d.y;
+   p.camYaw=Math.max(-80,Math.min(80,Math.round(d.yaw+dx*0.28)));
+   p.camPitch=Math.max(-40,Math.min(40,Math.round(d.pitch-dy*0.16)));
+   syncCamInputs(p);try{S.paint()}catch(_){}
+  },true);
+  const up=e=>{if(!d)return;d=null;cv.style.cursor="grab";
+   try{if(S.saveDraft)S.saveDraft()}catch(_){}
+   try{if(S.playing===false&&S.play)S.play()}catch(_){}};
+  cv.addEventListener("pointerup",up,true);cv.addEventListener("pointercancel",up,true);
+  cv.addEventListener("wheel",e=>{
+   e.preventDefault();e.stopImmediatePropagation();
+   const k=Math.exp(-e.deltaY*0.0014);
+   p.camFov=Math.max(0.45,Math.min(2.2,+(num(p.camFov,1)*k).toFixed(3)));
+   syncCamInputs(p);try{S.paint()}catch(_){}
+  },{passive:false,capture:true});
+ }
  try{STC.reg(TOOL)}catch(e){}
  window.WORLDTOOL=TOOL;
 })();
