@@ -1671,8 +1671,9 @@ function drawFace(g,cam,P,ch,L,tt){
    g.quadraticCurveTo(e.x+ew*.28,e.y+eh*(.92-Math.max(0,curve)*.34),e.x-ew,e.y+eh*(.12-Math.max(0,curve)*.08));
    g.closePath();
   };
-  almond();g.fillStyle="#f4efe9";g.fill();
-  if(open>.12){
+  const closedEye=open<.32;
+  if(!closedEye){almond();g.fillStyle="#f4efe9";g.fill();}
+  if(!closedEye&&open>.12){
    const ix=e.x+sd*ew*.04, iy=e.y-eh*.24;
    g.save();almond();g.clip();
    g.beginPath();g.arc(ix,iy,R*.070*e.s*k,0,TAU);g.fillStyle=ch.eye||"#4a3327";g.fill();
@@ -1698,19 +1699,29 @@ function drawFace(g,cam,P,ch,L,tt){
    g.fillStyle="rgba(120,62,86,.12)";g.fill();
    g.restore();
   }
+  if(closedEye){
+   /* عين مقفولة من الضحك: قوس لفوق، مش خط نايم */
+   g.beginPath();g.moveTo(e.x-ew,e.y+eh*.10);
+   g.quadraticCurveTo(e.x,e.y-ew*.30,e.x+ew,e.y-eh*.10);
+   g.strokeStyle=alpha(shadeC(dark,.72),.86);g.lineWidth=Math.max(1.2,R*(BT.makeup?.034:.016)*e.s);g.lineCap="round";g.stroke();
+   g.beginPath();g.moveTo(e.x-ew*.90,e.y+eh*.55);
+   g.quadraticCurveTo(e.x,e.y-ew*.06+eh*.9,e.x+ew*.90,e.y+eh*.55);
+   g.strokeStyle=alpha(shadeC(ch.skin,.66),.30);g.lineWidth=Math.max(1,R*.016*e.s);g.lineCap="round";g.stroke();
+  } else {
   g.beginPath();g.moveTo(e.x-ew,e.y+eh*.12);
   g.quadraticCurveTo(e.x-ew*.30,e.y-eh*1.42,e.x+ew*.96,e.y-eh*.46);
   g.strokeStyle=alpha(shadeC(dark,.75),.78);g.lineWidth=Math.max(1,R*(BT.makeup?.030:.0125)*e.s);g.lineCap="round";g.stroke();
+  }
   if(BT.makeup){g.beginPath();g.moveTo(e.x+ew*.90,e.y-eh*.48);
   g.quadraticCurveTo(e.x+ew*1.24,e.y-eh*.72,e.x+ew*1.42,e.y-eh*.42);
   g.strokeStyle=alpha(shadeC(dark,.8),.9);g.lineWidth=Math.max(1.1,R*.038*e.s);g.lineCap="round";g.stroke();}
-  if(BT.makeup)for(let li=0;li<4;li++){
+  if(BT.makeup&&!closedEye)for(let li=0;li<4;li++){
    const aa=Math.PI*(.20+li*.20), px=e.x+Math.cos(aa)*ew*.96, py=e.y-Math.sin(aa)*eh*1.05;
    const ox=Math.cos(aa)*ew*.07+sd*ew*.02, oy=-eh*.62;
    g.beginPath();g.moveTo(px,py);g.lineTo(px+ox,py+oy);
    g.strokeStyle=alpha(dark,.72);g.lineWidth=Math.max(1,R*.015*e.s);g.stroke();
   }
-  g.beginPath();g.ellipse(e.x,e.y+eh*.02,ew,eh*.92,0,.12,Math.PI-.12);g.strokeStyle=alpha(dark,.11);g.lineWidth=Math.max(1,R*.020*e.s);g.stroke();
+  if(!closedEye){g.beginPath();g.ellipse(e.x,e.y+eh*.02,ew,eh*(.92-Math.max(0,curve)*.34),0,.12,Math.PI-.12);g.strokeStyle=alpha(dark,.11);g.lineWidth=Math.max(1,R*.020*e.s);g.stroke();}
   /* تجويف الجفن العلوي */
   g.beginPath();g.moveTo(e.x-ew*.86,e.y-eh*.30);
   g.quadraticCurveTo(e.x-ew*.18,e.y-eh*1.46,e.x+ew*.86,e.y-eh*.66);
@@ -1837,7 +1848,7 @@ function drawFace(g,cam,P,ch,L,tt){
   const mo=P.mouth||{v:"M",o:0};
   const vw=(VIS[mo.v]?VIS[mo.v].w:1)*(1+curve*.20);
   const mw=R*.217*m.s*Math.max(.3,m.vis)*vw*wide*fMouthW;
-  const mh=R*(.025+.30*Math.max(clamp(mo.o,0,1),openX))*m.s*Math.max(.3,m.vis);
+  const mh=R*(.025+.40*Math.max(clamp(mo.o,0,1),openX))*m.s*Math.max(.3,m.vis);
   const cx=m.x, cy=m.y;
   g.beginPath();g.ellipse(cx,cy,mw,mh,0,0,TAU);
   if(mh<=R*.05*m.s){
@@ -1878,7 +1889,7 @@ function drawFace(g,cam,P,ch,L,tt){
    }
   } else {
    /* فم مفتوح حقيقى: شفة فوق وشفة تحت ليهم حد، وفتحة بينهم بسنان وجوف غامق */
-   const lipT=R*.072*m.s, omw=mw*1.04;
+   const lipT=R*.072*m.s, omw=mw*(1.04+Math.max(0,curve)*.16);
    const lc=ch.lip||(BT.makeup?mixC(ch.skin,"#9c4f4a",.42):mixC(ch.skin,"#a9605a",.18));
    const lcUp=shadeC(lc,.88), lcDn=shadeC(lc,1.05);
    g.beginPath();
@@ -1886,8 +1897,8 @@ function drawFace(g,cam,P,ch,L,tt){
    g.quadraticCurveTo(cx-omw*.58,cy-mh*.95-lipT,cx-omw*.10,cy-mh*.80-lipT*.55);
    g.quadraticCurveTo(cx,cy-mh*.66-lipT*.30,cx+omw*.10,cy-mh*.80-lipT*.55);
    g.quadraticCurveTo(cx+omw*.58,cy-mh*.95-lipT,cx+omw,cy-mh*.10);
-   g.quadraticCurveTo(cx+omw*.50,cy-mh*.02,cx,cy-mh*.02);
-   g.quadraticCurveTo(cx-omw*.50,cy-mh*.02,cx-omw,cy-mh*.10);
+   g.quadraticCurveTo(cx+omw*.50,cy-mh*.30,cx,cy-mh*.34);
+   g.quadraticCurveTo(cx-omw*.50,cy-mh*.30,cx-omw,cy-mh*.10);
    g.closePath();g.fillStyle=lcUp;g.fill();
    g.beginPath();
    g.moveTo(cx-omw,cy+mh*.08);
@@ -1900,10 +1911,11 @@ function drawFace(g,cam,P,ch,L,tt){
     g.quadraticCurveTo(cx,cy+mh*1.04,cx-omw*.94,cy+mh*.02);g.closePath();};
    opath();
    const og=g.createLinearGradient(cx,cy-mh*.5,cx,cy+mh);
-   og.addColorStop(0,"#3a1116");og.addColorStop(1,"#68212b");
+   og.addColorStop(0,"#2c0a0f");og.addColorStop(1,"#6d2029");
    g.fillStyle=og;g.fill();
    g.save();opath();g.clip();
-   g.beginPath();g.rect(cx-omw,cy-mh*.40,omw*2,mh*.44);g.fillStyle="rgba(246,242,236,.90)";g.fill();
+   g.beginPath();g.rect(cx-omw,cy-mh*.34,omw*2,mh*.46);g.fillStyle="rgba(250,247,242,.96)";g.fill();
+   g.beginPath();g.rect(cx-omw,cy-mh*.34+mh*.46,omw*2,mh*.035);g.fillStyle="rgba(70,20,26,.55)";g.fill();
    g.beginPath();g.ellipse(cx,cy+mh*1.06,omw*.30,mh*.20,0,0,TAU);g.fillStyle="rgba(140,68,76,.55)";g.fill();
    g.restore();
    g.beginPath();
