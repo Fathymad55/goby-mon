@@ -68,6 +68,13 @@
   try{ctx.drawImage(el,sx,sy,sw,sh,x,y,w,h)}catch(e){ctx.restore();return false}
   ctx.restore();return true;
  }
+
+ /* سجل مستطيلات مشترك للفريم الواحد: الكروت والكابشن والأسهم مايتصادموش */
+ function occ(ctx){const now=(typeof performance!=="undefined"?performance.now():Date.now());
+  const o=ctx.__cardOcc;if(!o||now-o.ts>150){ctx.__cardOcc={ts:now,rects:[]};return ctx.__cardOcc}return o}
+ function addRect(ctx,r){try{occ(ctx).rects.push(r)}catch(e){}}
+ function collides(ctx,r){try{return occ(ctx).rects.some(q=>!(r.x+r.w<=q.x||q.x+q.w<=r.x||r.y+r.h<=q.y||q.y+q.h<=r.y))}catch(e){return false}}
+
  /* ---------- التعريفات ---------- */
  const DEFS={
   board:{
@@ -79,7 +86,7 @@
   arrow:{
    name:"سهم ليبل",cat:"arrow",
    fields:[["text","نص السهم","نص"]],
-   def:{dir:"left",len:.34,th:.058,tip:.55,col:"#101010",ink:"#fff",fs:.034,off:.02,delay:0,follow:0,rad:.012}
+   def:{dir:"left",len:.30,th:.013,tip:2.4,col:"#141414",op:.82,ink:"#ffffff",fs:.030,off:.014,delay:0,follow:0,rad:.012,margin:.05}
   }
  };
  /* ---------- رسم اللوح المعلّق ---------- */
@@ -92,7 +99,24 @@
   const capH=(d.cap&&((c.card&&c.card.cap)||P.cap))?h*.085:0;
   const availH=Math.max(h*.18,h-topY-hangLen-capH-h*.06);
   const bw=Math.min(n(d.bw,.62)*w,availH/1.28*0.98);
-  const bh=bw*1.28;
+  const pad=n(d.pad,.042)*Math.min(w,h)*1.4;
+  const el0=c.el||(c.media&&c.media.el);
+  const hasImg=!!(el0&&(el0.videoWidth||el0.naturalWidth||el0.width));
+  const ttl=(c.card&&c.card.title!=null)?c.card.title:(P.title||"");
+  const sbb=(c.card&&c.card.sub!=null)?c.card.sub:(P.sub||"");
+  let bh=bw*1.28;
+  /* لو مفيش صورة: اللوح بيتقلّص على قد النص (أو يفضل مقاسه لو النص طويل) */
+  if(!hasImg&&(ttl||sbb)&&d.fit!==0){
+   const iw0=bw-pad*2;
+   const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   if(mctx){
+    const fam0=(window.FONTS&&FONTS[0])||"sans-serif";
+    const b1=fitBlock(mctx,ttl||" ",iw0,iw0*.9,iw0*.15,fam0,800,3);
+    const b2=sbb?fitBlock(mctx,sbb,iw0,iw0*.6,iw0*.075,fam0,500,3):null;
+    const need=pad*2+b1.lines.length*b1.lh+(b2?pad*.6+b2.lines.length*b2.lh:0)+pad*.8;
+    bh=cl(need,bw*.42,bw*1.28);
+   }
+  }
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
@@ -113,8 +137,8 @@
     const ex=cx+off*Math.cos(ang), ey=ry+off*Math.sin(ang);
     const dxs=ex-ax, dys=ey-ay, L2=Math.hypot(dxs,dys)||1;
     const ux=dxs/L2, uy=dys/L2;
-    const lw=Math.max(3,Math.min(w,h)*.011);        /* عرض الحلقة */
-    const lh=lw*1.75, step=lh*.72;
+    const lw=Math.max(5,Math.min(w,h)*.0165);       /* عرض الحلقة */
+    const lh=lw*1.9, step=lh*.74;
     const cnt=Math.max(1,Math.round(L2/step));
     for(let i=0;i<cnt;i++){
      const px2=ax+ux*(i+.5)*(L2/cnt), py2=ay+uy*(i+.5)*(L2/cnt);
@@ -138,10 +162,10 @@
   }
   ctx.restore();
   /* اللوح */
+  addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
   ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);ctx.translate(-ax,-ay);
   ctx.save();ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006;
   ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
-  const pad=n(d.pad,.042)*Math.min(w,h)*1.4;
   const iw2=bw-pad*2, ih2=bh-pad*2;
   const el=c.el||(c.media&&c.media.el);
   if(el&&(el.videoWidth||el.naturalWidth||el.width)){
@@ -170,12 +194,13 @@
    ctx.restore();
   }else{
    ctx.save();ctx.fillStyle=d.ink||"#151515";
-   const title=(c.card&&c.card.title!=null)?c.card.title:(P.title||"عنوان اللوح");
-   const sub=(c.card&&c.card.sub!=null)?c.card.sub:(P.sub||"");
+   const title=ttl,sub=sbb;
    const th2=sub?ih2*.56:ih2*.8;
-   drawBlock(ctx,title,rx+pad,ry+pad+ih2*.02,iw2,th2,{fs:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3});
+   const al=d.align||"top";
+   const offY=al==="center"?ih2*.24:(al==="bottom"?ih2*.44:0);
+   drawBlock(ctx,title,rx+pad,ry+pad+offY,iw2,th2,{fs:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3});
    if(sub){ctx.globalAlpha=.72;
-    drawBlock(ctx,sub,rx+pad,ry+pad+ih2*.60,iw2,ih2*.34,{fs:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})}
+    drawBlock(ctx,sub,rx+pad,ry+pad+offY+(sub?ih2*.56:0),iw2,ih2*.34,{fs:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})}
    ctx.restore();
   }
   if(d.cap){
@@ -202,62 +227,82 @@
   }
   const text=(c.card&&c.card.text)||P.text||"";
   const dir=d.dir||"left";
-  const off=n(d.off,.018)*Math.min(w,h);
+  const mS=Math.min(w,h);
+  const off=n(d.off,.014)*mS;
   const margin=n(d.margin,.05);
-  const fsBase=Math.max(9,n(d.fs,.042)*Math.min(w,h));
-  const th=fsBase*3.0;
-  const tip=th*n(d.tip,.62);
+  const th=Math.max(2,n(d.th,.013)*mS);          /* سُمك السهم — رفيع، هو مش الموضوع */
+  const tip=th*n(d.tip,2.4);
+  const fsBase=Math.max(9,n(d.fs,.030)*mS);
   const fam=(window.FONTS&&FONTS[0])||"sans-serif";
-  /* اتجاه المؤشر + اتجاه الجسم (عكس المؤشر) */
   const DV={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir]||[-1,0];
-  /* نقطة الربط تفضل جوه المنطقة الآمنة */
-  let ax=cl(n(P.ax,P.x!=null?P.x:.5)*w,margin*w,w-margin*w);
-  let ay=cl(n(P.ay,P.y!=null?P.y:.5)*h,margin*h,h-margin*h);
-  /* أقصى طول متاح في اتجاه معيّن قبل ما يخرج من الكادر */
+  const ax=cl(n(P.ax,P.x!=null?P.x:.5)*w,margin*w,w-margin*w);
+  const ay=cl(n(P.ay,P.y!=null?P.y:.5)*h,margin*h,h-margin*h);
   const roomFor=(v)=>{
    const rx=v[0]<0?(ax-margin*w):(v[0]>0?(w-margin*w-ax):Infinity);
    const ry=v[1]<0?(ay-margin*h):(v[1]>0?(h-margin*h-ay):Infinity);
    return Math.max(0,Math.min(rx,ry)-off);
   };
-  /* الجسم بيروح للناحية اللي فيها مساحة — الرأس يفضل على النقطة */
   let BD=[-DV[0],-DV[1]];
-  const want0=n(d.len,.34)*w;
-  if(roomFor(BD)<want0&&roomFor([-BD[0],-BD[1]])>roomFor(BD))BD=[-BD[0],-BD[1]];
-  const avail=Math.max(12,roomFor(BD));
-  let fs=fsBase;
-  ctx.save();ctx.font="700 "+fs+"px "+fam;
-  const needW=()=>ctx.measureText(text).width;
-  /* لو النص مش داخل في الطول المطلوب: السهم يكبر الأول، وبعدها الخط يصغر — ومش بيتقص */
-  let len=Math.max(12,n(d.len,.34)*w*k);
-  const needLen=needW()/0.92+tip+th*.35;
-  len=Math.min(avail,Math.max(len,needLen));
-  let guard=0;
-  while(needW()/0.92+tip+th*.35>len&&fs>6&&guard++<80){fs*=0.95;ctx.font="700 "+fs+"px "+fam}
-  ctx.restore();
-  const shaft=Math.max(8,len-tip-th*.35);
-  ctx.save();ctx.translate(ax,ay);
-  /* دوران الجسم في اتجاه الناحية المختارة */
-  ctx.rotate(Math.atan2(BD[1],BD[0]));
-  ctx.globalAlpha=k>=1?1:Math.max(0,k);
-  ctx.fillStyle=d.col||"#101010";
+  const want=Math.max(24,n(d.len,.30)*w*k);
+  if(roomFor(BD)<want&&roomFor([-BD[0],-BD[1]])>roomFor(BD))BD=[-BD[0],-BD[1]];
+  const avail=Math.max(16,roomFor(BD));
+  const len=Math.min(avail,Math.max(want,24));
+  const alpha=n(d.op,.82)*(k>=1?1:Math.max(0,k));
+  /* جسم السهم نفسه */
+  ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(BD[1],BD[0]));
+  ctx.globalAlpha=alpha;ctx.fillStyle=d.col||"#141414";
   const L=off+len;
   ctx.beginPath();
   ctx.moveTo(off,0);
-  ctx.lineTo(off+tip,-th/2);
-  ctx.lineTo(off+tip,-th*.3);
-  ctx.lineTo(L,-th*.3);
-  ctx.lineTo(L,th*.3);
-  ctx.lineTo(off+tip,th*.3);
-  ctx.lineTo(off+tip,th/2);
+  ctx.lineTo(off+tip,-th*1.15);
+  ctx.lineTo(off+tip,-th*.34);
+  ctx.lineTo(L,-th*.34);
+  ctx.lineTo(L,th*.34);
+  ctx.lineTo(off+tip,th*.34);
+  ctx.lineTo(off+tip,th*1.15);
   ctx.closePath();ctx.fill();
-  const tx=off+tip, tw=Math.max(8,L-tip-th*.35);
-  if(text&&tw>12){
-   ctx.save();ctx.beginPath();ctx.rect(tx,-th*.3,tw,th*.6);ctx.clip();
-   ctx.font="700 "+fs+"px "+fam;ctx.fillStyle=d.ink||"#fff";
-   ctx.direction=isRTL(text)?"rtl":"ltr";ctx.textAlign="center";ctx.textBaseline="middle";
-   ctx.fillText(text,tx+tw/2,0);
-   ctx.restore();
+  ctx.restore();
+  if(!text)return;
+  /* النص أفقي دايمًا — العربي مايتقريش بالعرض */
+  const mid=[ax+BD[0]*L/2,ay+BD[1]*L/2];
+  const N=[-BD[1],BD[0]];
+  const maxW=Math.min(w*.46,Math.max(w*.26,L*.95));
+  ctx.save();let fs=fsBase;ctx.font="700 "+fs+"px "+fam;
+  let g=0;
+  while(fs>8&&wrap(ctx,text,maxW).length>2&&g++<40){fs*=0.94;ctx.font="700 "+fs+"px "+fam}
+  const lines=wrap(ctx,text,maxW),lh=fs*1.26,bh2=lines.length*lh;
+  let bwid=8;for(const l2 of lines)bwid=Math.max(bwid,ctx.measureText(l2).width);
+  ctx.restore();
+  const padL=fs*.55;
+  const place=(sgn,extra)=>{
+   const dist=th*1.5+extra+bh2/2;
+   let x=mid[0]+N[0]*sgn*dist-bwid/2-padL, y=mid[1]+N[1]*sgn*dist-bh2/2-fs*.2;
+   x=cl(x,margin*w,w-margin*w-(bwid+padL*2));
+   y=cl(y,margin*h,h-margin*h-bh2);
+   return {x,y,w:bwid+padL*2,h:bh2+fs*.4};
+  };
+  let box=null;
+  for(const sgn of [1,-1]){
+   for(const extra of [0,bh2*.85,bh2*1.8]){
+    const cand=place(sgn,extra);
+    if(!collides(ctx,cand)){box=cand;break}
+   }
+   if(box)break;
   }
+  if(!box)box=place(1,0);
+  addRect(ctx,box);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,alpha+.2);
+  if(d.pill!==0){
+   ctx.fillStyle="rgba(8,8,10,"+n(d.pillOp,.55)+")";
+   roundRect(ctx,box.x,box.y,box.w,box.h,Math.min(box.h*.34,fs*.5));ctx.fill();
+  }
+  const rtl=isRTL(text);
+  ctx.direction=rtl?"rtl":"ltr";ctx.textAlign=rtl?"right":"left";ctx.textBaseline="top";
+  ctx.font="700 "+fs+"px "+fam;ctx.fillStyle=d.ink||"#fff";
+  let ty=box.y+(box.h-bh2)/2;
+  const tx2=rtl?box.x+box.w-padL:box.x+padL;
+  for(const l2 of lines){ctx.fillText(l2,tx2,ty);ty+=lh}
   ctx.restore();
  }
  /* ---------- نقطة الدخول من drawClip ---------- */
