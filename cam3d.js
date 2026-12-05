@@ -4,7 +4,7 @@
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0]};
  const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
  const st=()=>S.cam3||(S.cam3=def());
  const KS=()=>S.camK3||(S.camK3=[]);
@@ -46,8 +46,9 @@ const CAM3=(()=>{
   return G}
  const frag=(c,t)=>c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p;
  function strip(c){const k=c.kf?Object.assign({},c.kf):null;if(k){delete k.rx;delete k.ry;delete k.z3}const p=Object.assign({},c.p,{rx:0,ry:0});return Object.assign({},c,{p,kf:k&&Object.keys(k).length?k:null})}
- // بيرسم الطبقات 3D فوق الطبقات العادية. بيرجّع false لو WebGL مش متاح (الطبقات بتتجاهل)
- function render(ctx,list,t,w,h){const g=init();if(!g)return false;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
+ // بترسم فريم 3D واحد على كانفس WebGL وبترجّع الكانفس (أو null لو WebGL مش متاح)
+ let MBA=null;
+ function drawGL(ctx,list,t,w,h){const g=init();if(!g)return null;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
   if(g.c.width!==cw||g.c.height!==ch){g.c.width=cw;g.c.height=ch}
   const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
   /* عمق الميدان (اختياري): الطبقات البعيدة عن مستوى التركيز بتتبلور، والقريبة منه بتفضل حادة.
@@ -71,7 +72,25 @@ const CAM3=(()=>{
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,lc);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
    gl.uniformMatrix4fv(g.m,false,mul(vp.VP,it.M));gl.uniform1f(g.a,it.op);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(g.c,0,0,cw,ch);ctx.restore();return true}
+  return g.c}
+ /* موشن بلور كاميرا (اختياري): بيتحسب من سرعة الكاميرا نفسها على مدى الغالق،
+    فالكاميرا الثابتة = مفيش بلور خالص مهما كانت القوة. بنجمع ٦ فريمات فرعية على
+    كانفس تراكم ونعرضهم مرة واحدة. لما القوة = 0 بنرسم فريم واحد زي الأول بالظبط
+    (نفس المسار القديم، مفيش أي حساب ولا حمل إضافي). */
+ function render(ctx,list,t,w,h){
+  const mb=Math.max(0,Math.min(1,+at(t).mblur||0));
+  const cw=ctx.canvas.width,ch=ctx.canvas.height;
+  if(mb<=0){const c=drawGL(ctx,list,t,w,h);if(!c)return false;
+   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0,cw,ch);ctx.restore();return true}
+  const N=4,shut=mb*.09;
+  if(!MBA||MBA.width!==cw||MBA.height!==ch){MBA=document.createElement("canvas");MBA.width=cw;MBA.height=ch}
+  /* الجمع بـ lighter مش source-over: كل فريم فرعي بيضيف ألفا 1/N فالنتيجة ألفا 1 بالظبط
+     ومتوسط حقيقي للفريمات. لو جمعنا بـ source-over الطبقات بتبقى شفافة جزئيًا (غلط). */
+  const ax=MBA.getContext("2d");ax.setTransform(1,0,0,1,0,0);ax.globalCompositeOperation="source-over";ax.clearRect(0,0,cw,ch);
+  ax.globalCompositeOperation="lighter";ax.globalAlpha=1/N;
+  for(let k=0;k<N;k++){const c=drawGL(ctx,list,t+((k/(N-1))-.5)*shut,w,h);if(!c)return false;ax.drawImage(c,0,0,cw,ch)}
+  ax.globalAlpha=1;ax.globalCompositeOperation="source-over";
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(MBA,0,0,cw,ch);ctx.restore();return true}
  // ---- تحكم ----
  function setVal(k,v){const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
   if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;req()}
