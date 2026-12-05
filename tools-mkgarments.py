@@ -67,8 +67,8 @@ print('LOCAL bbox x',round(min(_xs),3),round(max(_xs),3),'y',round(min(_ys),3),r
 isShirt=lambda c: (100<=c.z<=158 and math.hypot(c.x,c.y)<26)
 isTrous=lambda c: (13<=c.z<106 and math.hypot(c.x,c.y)<23)
 isShoe =lambda c: (c.z<16)
-garment('Shirt',isShirt,(0.29,0.48,0.42),3.4,SHIRT)
-garment('Trousers',isTrous,(0.20,0.22,0.29),3.4,TROUS)
+garment('Shirt',isShirt,(0.29,0.48,0.42),4.2,SHIRT)
+garment('Trousers',isTrous,(0.20,0.22,0.29),4.2,TROUS)
 garment('Shoes',isShoe,(0.13,0.11,0.10),1.6,SHOE)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath='/tmp/goby-mon/vendor/models/adult_cast.glb',export_format='GLB',

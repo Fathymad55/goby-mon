@@ -56,14 +56,14 @@ def garment(name,pred,color,off,groups=None):
     for p in o.data.polygons: p.material_index=0
     print(name,'faces',len(o.data.polygons))
     return o
-isShirt=lambda c: (0.56*H<=c.z<=0.90*H and math.hypot(c.x,c.y)<0.17*H) or (0.80*H<=c.z<=0.90*H and abs(c.x)<0.30*H)
+isShirt=lambda c: (0.56*H<=c.z<=0.92*H and math.hypot(c.x,c.y)<0.19*H) or (0.74*H<=c.z<=0.92*H and abs(c.x)<0.34*H)
 isTrous=lambda c: (0.09*H<=c.z<0.58*H and math.hypot(c.x,c.y)<0.16*H)
 isShoe =lambda c: (c.z<0.09*H)
 isHij  =lambda c: (c.z>=0.76*H)
-garment('Shirt',isShirt,(0.49,0.58,0.71),3.4)
-garment('Trousers',isTrous,(0.17,0.19,0.27),3.4)
+garment('Shirt',isShirt,(0.49,0.58,0.71) ,4.2)
+garment('Trousers',isTrous,(0.17,0.19,0.27) ,4.2)
 garment('Shoes',isShoe,(0.10,0.09,0.10),1.6)
-garment('Hijab',isHij,(0.20,0.23,0.32),4.6,HEADG)
+garment('Hijab',isHij,(0.20,0.23,0.32),5.2,HEADG)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath='/tmp/goby-mon/vendor/models/woman_cast.glb',export_format='GLB',export_animations=True,export_animation_mode='ACTIONS',export_skins=True,use_selection=False)
 print('DONE %.1fs'%(time.time()-t0))
