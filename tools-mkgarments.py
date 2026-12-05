@@ -1,7 +1,7 @@
 import bpy, bmesh, math
 from mathutils import Vector
 bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.import_scene.gltf(filepath='/tmp/goby-mon/vendor/models/adult_man.glb')
+bpy.ops.import_scene.gltf(filepath='/tmp/man_dense_lite.glb')
 objs=list(bpy.data.objects)
 arm=[o for o in objs if o.type=='ARMATURE'][0]
 body=[o for o in objs if o.type=='MESH'][0]
@@ -51,7 +51,7 @@ def garment(name,keep,color,thick,groups=None):
         c=f.calc_center_median()
         ok=keep(c)
         if ok and groups is not None:
-            ok=True
+            ok=not any(dom[v.index] in groups for v in f.verts)
         if not ok: kill.append(f)
     bmesh.ops.delete(bm,geom=kill,context='FACES')
     bm.normal_update()
@@ -64,10 +64,10 @@ def garment(name,keep,color,thick,groups=None):
 import math
 _zs=[v.co.z for v in me.vertices]; _xs=[v.co.x for v in me.vertices]; _ys=[v.co.y for v in me.vertices]
 print('LOCAL bbox x',round(min(_xs),3),round(max(_xs),3),'y',round(min(_ys),3),round(max(_ys),3),'z',round(min(_zs),3),round(max(_zs),3))
-isShirt=lambda c: (100<=c.z<=158 and math.hypot(c.x,c.y)<26)
+isShirt=lambda c: (100<=c.z<=158 and math.hypot(c.x,c.y)<26) or (126<=c.z<=152 and math.hypot(c.x,c.y)<40)
 isTrous=lambda c: (13<=c.z<106 and math.hypot(c.x,c.y)<23)
 isShoe =lambda c: (c.z<16)
-garment('Shirt',isShirt,(0.29,0.48,0.42),4.2,SHIRT)
+garment('Shirt',isShirt,(0.29,0.48,0.42),4.2,{'neck','Head','head_end','headfront'})
 garment('Trousers',isTrous,(0.20,0.22,0.29),4.2,TROUS)
 garment('Shoes',isShoe,(0.13,0.11,0.10),1.6,SHOE)
 bpy.ops.object.select_all(action='SELECT')
