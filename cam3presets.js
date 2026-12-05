@@ -48,7 +48,8 @@
   {id:"depth",n:"رحلة عمق"},
   {id:"roll",n:"ميل ورول"},
   {id:"zoom",n:"زوم ناعم"},
-  {id:"end",n:"ختام وكارت نهائي"}
+  {id:"end",n:"ختام وكارت نهائي"},
+  {id:"dof",n:"عمق الميدان (فوكس)"}
  ];
 
  /* ====== المكتبة ====== */
@@ -226,6 +227,19 @@
   {id:"endCardOut",fam:"end",n:"ختام واسع",hint:"يبعد عن الكارت",
    need:s=>s.n>=1,why:()=>"بعد هادي عن الكارت في الآخر",
    make:()=>{const w=W();return [K(0,{az:0,el:5,d:.95,tx:w.x,ty:w.y,tz:w.z}),K(D(),{az:-12,el:8,d:1.35,tx:0,tz:0})]}},
+  /* --- عمق الميدان --- */
+  {id:"dofPull",fam:"dof",n:"سحب فوكس (قريب ← بعيد)",hint:"التركيز بينتقل من طبقة قريبة لطبقة بعيدة",
+   need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة — سحب الفوكس بيبان لما الطبقات متباعدة",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.near}),K(D(),{dof:.75,dofF:sc.far})]}},
+  {id:"dofPullBack",fam:"dof",n:"سحب فوكس (بعيد ← قريب)",hint:"نفس السحب بالعكس",
+   need:s=>s.n>=2&&s.spread>=250,why:()=>"اتجاه معاكس لسحب الفوكس",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.far}),K(D(),{dof:.75,dofF:sc.near})]}},
+  {id:"dofSoft",fam:"dof",n:"عمق ميدان ناعم",hint:"بلور خفيف يفصل العنصر عن الخلفية",
+   need:s=>s.n>=2,why:s=>s.n+" طبقات — البلور بيفصل العنصر المركّز عن اللي وراه",
+   make:()=>{const w=W();return [K(0,{dof:.45,dofF:w.z}),K(D(),{dof:.45,dofF:w.z})]}},
+  {id:"dollyZoom",fam:"dolly",n:"دولي زوم (فيرتيجو)",hint:"يقرب ويفتح مجال الرؤية في نفس الوقت — الخلفية بتتمد",
+   need:s=>s.n>=2,why:s=>s.n+" طبقات — دولي زوم بيبان لما فيه خلفية بعمق",
+   make:()=>[K(0,{d:1.9,fov:32}),K(D(),{d:.75,fov:76})]},
   /* --- مركّبات --- */
   {id:"craneOrbitUp",fam:"crane",n:"كرين + مدار",hint:"طلوع مع لف",
    need:s=>s.n>=2,why:()=>"مركّب: طلوع ولفة مع بعض",
@@ -299,7 +313,9 @@
   fov:v=>(v>85?60:v<20?35:null),
   dur:v=>(v>8?5:null),
   dist:v=>(v>1.8?1.2:v<0.5?1:null),
-  angle:v=>(v>120?60:null)
+  angle:v=>(v>120?60:null),
+  focal:v=>(v>120?50:null),
+  fnum:v=>(v<1.4?2.8:null)
  };
  const CHIPSTYLE="display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:9px;border:1px solid #f0a33c;background:#3a2a12;color:#ffd08a;font-size:10px;font-weight:800;cursor:pointer;vertical-align:middle";
  function chip(label,onTap){

@@ -9164,7 +9164,7 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4]};
  const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
  const st=()=>S.cam3||(S.cam3=def());
  const KS=()=>S.camK3||(S.camK3=[]);
@@ -9210,6 +9210,12 @@ const CAM3=(()=>{
  function render(ctx,list,t,w,h){const g=init();if(!g)return false;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
   if(g.c.width!==cw||g.c.height!==ch){g.c.width=cw;g.c.height=ch}
   const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
+  /* عمق الميدان (اختياري): الطبقات البعيدة عن مستوى التركيز بتتبلور، والقريبة منه بتفضل حادة.
+     لما القوة = 0 مفيش أي فلتر خالص، فالسلوك القديم ما بيتغيرش ولا بيتحسب أي حاجة زيادة. */
+  const dof=Math.max(0,Math.min(1,+cm.dof||0)),fz=+cm.dofF||0;
+  /* عدسة: البُعد البؤري الأطول والفتحة الأوسع = عمق ميدان أقل وبلور أقوى (اتجاه فيزيائي صحيح).
+     التأثير هنا على عمق الميدان بس؛ الكادر نفسه بيتحكم فيه مجال الرؤية fov. */
+  const lensK=Math.max(.2,Math.min(4,(+cm.focal||35)/50)), apK=Math.max(.25,Math.min(4,4/Math.max(1,+cm.fnum||4)));
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    const M=model(w,h,z,P.rx||0,P.ry||0),mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -9217,7 +9223,9 @@ const CAM3=(()=>{
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
+   if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
    try{drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
+   if(dof>0)x.filter="none";
    let tx=g.tex[i];if(!tx){tx=g.tex[i]=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,tx);
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,lc);
@@ -9326,7 +9334,8 @@ window.CAM3=CAM3;
   {id:"depth",n:"رحلة عمق"},
   {id:"roll",n:"ميل ورول"},
   {id:"zoom",n:"زوم ناعم"},
-  {id:"end",n:"ختام وكارت نهائي"}
+  {id:"end",n:"ختام وكارت نهائي"},
+  {id:"dof",n:"عمق الميدان (فوكس)"}
  ];
 
  /* ====== المكتبة ====== */
@@ -9504,6 +9513,19 @@ window.CAM3=CAM3;
   {id:"endCardOut",fam:"end",n:"ختام واسع",hint:"يبعد عن الكارت",
    need:s=>s.n>=1,why:()=>"بعد هادي عن الكارت في الآخر",
    make:()=>{const w=W();return [K(0,{az:0,el:5,d:.95,tx:w.x,ty:w.y,tz:w.z}),K(D(),{az:-12,el:8,d:1.35,tx:0,tz:0})]}},
+  /* --- عمق الميدان --- */
+  {id:"dofPull",fam:"dof",n:"سحب فوكس (قريب ← بعيد)",hint:"التركيز بينتقل من طبقة قريبة لطبقة بعيدة",
+   need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة — سحب الفوكس بيبان لما الطبقات متباعدة",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.near}),K(D(),{dof:.75,dofF:sc.far})]}},
+  {id:"dofPullBack",fam:"dof",n:"سحب فوكس (بعيد ← قريب)",hint:"نفس السحب بالعكس",
+   need:s=>s.n>=2&&s.spread>=250,why:()=>"اتجاه معاكس لسحب الفوكس",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.far}),K(D(),{dof:.75,dofF:sc.near})]}},
+  {id:"dofSoft",fam:"dof",n:"عمق ميدان ناعم",hint:"بلور خفيف يفصل العنصر عن الخلفية",
+   need:s=>s.n>=2,why:s=>s.n+" طبقات — البلور بيفصل العنصر المركّز عن اللي وراه",
+   make:()=>{const w=W();return [K(0,{dof:.45,dofF:w.z}),K(D(),{dof:.45,dofF:w.z})]}},
+  {id:"dollyZoom",fam:"dolly",n:"دولي زوم (فيرتيجو)",hint:"يقرب ويفتح مجال الرؤية في نفس الوقت — الخلفية بتتمد",
+   need:s=>s.n>=2,why:s=>s.n+" طبقات — دولي زوم بيبان لما فيه خلفية بعمق",
+   make:()=>[K(0,{d:1.9,fov:32}),K(D(),{d:.75,fov:76})]},
   /* --- مركّبات --- */
   {id:"craneOrbitUp",fam:"crane",n:"كرين + مدار",hint:"طلوع مع لف",
    need:s=>s.n>=2,why:()=>"مركّب: طلوع ولفة مع بعض",
@@ -9577,7 +9599,9 @@ window.CAM3=CAM3;
   fov:v=>(v>85?60:v<20?35:null),
   dur:v=>(v>8?5:null),
   dist:v=>(v>1.8?1.2:v<0.5?1:null),
-  angle:v=>(v>120?60:null)
+  angle:v=>(v>120?60:null),
+  focal:v=>(v>120?50:null),
+  fnum:v=>(v<1.4?2.8:null)
  };
  const CHIPSTYLE="display:inline-block;margin-inline-start:6px;padding:1px 7px;border-radius:9px;border:1px solid #f0a33c;background:#3a2a12;color:#ffd08a;font-size:10px;font-weight:800;cursor:pointer;vertical-align:middle";
  function chip(label,onTap){
