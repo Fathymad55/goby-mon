@@ -193,7 +193,7 @@ const EXPRS={
  cry:{eye:.7,brow:-.75,mouthCurve:-.55,tilt:-.5,cheek:-.25,wide:.88,squint:.32,tears:1,blush:.2},
  hurt:{eye:.45,brow:-.9,mouthCurve:-.5,tilt:.5,cheek:-.4,wide:.86,squint:.55,open:.3},
  shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65,squint:.3,cheek:.4}};
-const ACTS={idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
+const ACTS={bend:"انحناء",fall:"وقوع",idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
 function resolveSeq(p,t){
  const seq=(p.seq&&p.seq.length)?p.seq:[{t:0,dur:999,act:"idle"}];
  let x=0,z=0,yaw=0,cur=seq[0];
@@ -205,9 +205,26 @@ function resolveSeq(p,t){
   if(t>=s.t+s.dur){x=x1;z=z1;yaw=yaw1;continue}
   if(t<s.t){break}
   const x0=(s.x0!=null)?s.x0:x, z0=(s.z0!=null)?s.z0:z, yaw0=(s.yaw0!=null)?s.yaw0:yaw;
-  const u=clamp((t-s.t)/Math.max(.001,s.dur),0,1), e=(s.ease==="lin")?u:sm(u);
-  return {x:lerp(x0,x1,e),z:lerp(z0,z1,e),yaw:lerp(yaw0,yaw1,e),act:s.act||"idle",
+  const u=clamp((t-s.t)/Math.max(.001,s.dur),0,1);
+  const mode=s.ease||"smooth";
+  const e=mode==="lin"?u:mode==="in"?u*u:mode==="out"?1-(1-u)*(1-u)
+   :mode==="back"?(1+2.4*Math.pow(u-1,3)+1.4*Math.pow(u-1,2)):sm(u);
+  const dx=x1-x0, dyaw=yaw1-yaw0, sg=(dx!==0?Math.sign(dx):(dyaw!==0?Math.sign(dyaw):0));
+  const anticAmt=(s.antic===false||mode==="lin")?0:(s.antic==null?1:clamp(s.antic,0,2));
+  const ant=anticAmt*Math.sin(Math.PI*clamp(u/.24,0,1));
+  const antBack=Math.min(Math.abs(dx)*.14,11)*ant;
+  let settle=0,settleAge=null;
+  if(i>0){
+   const pv=seq[i-1], age=t-s.t;
+   if(age<1.2){
+    const px1=(pv.x1!=null)?pv.x1:((pv.x0!=null)?pv.x0:0), px0=(pv.x0!=null)?pv.x0:px1;
+    const amp=clamp(Math.abs(px1-px0)/140,0,1)+clamp(Math.abs(((pv.yaw1!=null?pv.yaw1:0)-(pv.yaw0!=null?pv.yaw0:0)))/120,0,.6);
+    settle=amp*Math.exp(-5.2*age)*Math.sin(age*16.5); settleAge=age;
+   }
+  }
+  return {x:lerp(x0,x1,e)-sg*antBack,z:lerp(z0,z1,e),yaw:lerp(yaw0,yaw1,e),act:s.act||"idle",
    phase:t-s.t,dur:s.dur,u:u,seg:s,x0:x0,x1:x1,yaw0:yaw0,yaw1:yaw1,
+   ant:ant,settle:settle,settleAge:settleAge,easeMode:mode,
    v:Math.abs(x1-x0)/Math.max(.05,s.dur)};
  }
  return {x:x,z:z,yaw:yaw,act:(cur.act||"idle"),phase:t-cur.t,dur:cur.dur,u:1,seg:cur,x0:x,x1:x,yaw0:yaw,yaw1:yaw,v:0};
@@ -222,7 +239,8 @@ function gaitFoot(ph,S,lift){
 
 function buildPose(p,t){
  const S=resolveSeq(p,t);
- const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12,bust:1,belly:0},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94,bust:0,belly:.7}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5};
+ const S2=resolveSeq(p,Math.max(0,t-.085)), S3=resolveSeq(p,Math.max(0,t-.17));
+ const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12,bust:1,belly:0,nails:1,lips:"#b8384f",makeup:1},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94,bust:0,belly:.7}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5};
  const h=clamp((p.char.height||1)*BT.h,.5,1.6), bd=clamp((p.char.build||1)*BT.bd,.6,1.5);
  const yawDeg=(p.dir&&(p.dir.auto===0||p.dir.auto===false))?(p.dir.yaw||0):S.yaw;
  const yaw=yawDeg*RAD, act=S.act, ph=S.phase;
@@ -334,12 +352,33 @@ function buildPose(p,t){
   fL={x:34*h,y:M.ankle*h,z:-M.hipHalf*h}; fR={x:34*h,y:M.ankle*h,z:M.hipHalf*h};
   hL={x:20,y:hipH*.62,z:-M.shoulder*h*.7}; hR={x:20,y:hipH*.62,z:M.shoulder*h*.7};
  }
+ if(act==="bend"){
+  const u=clamp(S.u,0,1), k=Math.sin(Math.PI*Math.min(1,u*1.1));
+  lean+=1.10*k; bob-=M.spine*h*.26*k; headNod+=.34*k;
+  hL={x:10+16*k,y:hipH*.52-6*k,z:-M.shoulder*h*.92}; hR={x:10+16*k,y:hipH*.52-6*k,z:M.shoulder*h*.92};
+  fL.x+=3*k; fR.x+=3*k;
+ }
+ if(act==="fall"){
+  const u=clamp(S.u,0,1), k=sm(Math.min(1,u*1.3));
+  lean+=1.42*k; bob-=hipH*.50*k; headNod+=.30*k; chestYaw+=-6*RAD*k;
+  hL={x:26*k,y:hipH*.52,z:-M.shoulder*h*1.05}; hR={x:26*k,y:hipH*.52,z:M.shoulder*h*1.05};
+  fL={x:20*k,y:M.ankle*h,z:-M.hipHalf*h}; fR={x:12*k,y:M.ankle*h,z:M.hipHalf*h};
+ }
  if(act==="idle"){
   bob=Math.sin(T*1.25)*.55*h; sway=Math.sin(T*.55)*.9*h;
   headNod=Math.sin(T*.9)*1.6*RAD; headYawRel=Math.sin(T*.33)*6*RAD;
   hL.x=2+Math.sin(T*1.1)*1.2; hR.x=2-Math.sin(T*1.05)*1.2;
   hL.y=hipH*.74+Math.sin(T*1.2)*.6; hR.y=hipH*.74-Math.sin(T*1.15)*.6;
  }
+
+ /* تراكب الحركة: الصدر يتأخر عن الحوض، والرأس أكثر، والأيدين أكثر */
+ const chestLag=clamp((S2.yaw-S.yaw)*RAD*.55,-.32,.32);
+ const headLag=clamp((S3.yaw-S2.yaw)*RAD*.85,-.42,.42);
+ chestYaw+=chestLag; headYawRel+=headLag;
+ if(S.settle){bob+=S.settle*1.7*h; lean+=S.settle*.022;
+  chestYaw+=S.settle*2.8*RAD; headYawRel-=S.settle*3.6*RAD; headNod+=S.settle*1.6*RAD;}
+ const trail=clamp(S.v*.030,0,6.5)*h*(act==="walk"||act==="run"?1:.5);
+ hL.x-=trail; hR.x-=trail;
 
  const root=V(S.x,0,S.z);
  const W=l=>vadd(root,toW(l,yaw));
@@ -376,7 +415,8 @@ function buildPose(p,t){
   shL:shL,shR:shR,elL:aL.mid,elR:aR.mid,haL:aL.end,haR:aR.end,
   hipL:hipL,hipR:hipR,knL:kL.mid,knR:kR.mid,ankL:ankL,ankR:ankR,toeL:toeL,toeR:toeR,
   expr:expr,lean:lean,talkAmt:talkAmt,headNod:headNod,headYawRel:headYawRel,
-  hipH:hipH,legA:legA,armA:(M.upper+M.fore)*h,h:h,bd:bd,shY:shY};
+  hipH:hipH,legA:legA,armA:(M.upper+M.fore)*h,h:h,bd:bd,shY:shY,BT:BT,
+  cloth:clothSim(p,t,h),settle:S.settle||0};
 }
 function headFwd_(F,yaw){return F}
 
@@ -421,6 +461,37 @@ function simulateHair(p,t){
   }
  }
  return nodes;
+}
+
+/* ---------- قماش: محاكاة ذيل الهدوم (ثانوي + استقرار) ---------- */
+function clothSim(p,t,h){
+ const N=6, dt=1/60, T0=Math.max(0,t-1.7);
+ const st=[]; for(let i=0;i<N;i++)st.push({x:0,z:0,y:0,vx:0,vz:0,vy:0});
+ let pvx=0,pvz=0,pvy=0;
+ const steps=Math.max(1,Math.round((t-T0)/dt));
+ const K=92, C=10.5, KY=120, CY=12;
+ for(let s2=0;s2<=steps;s2++){
+  const tt=T0+s2*dt;
+  const A=resolveSeq(p,tt-.05), B=resolveSeq(p,tt+.05);
+  const vx=(B.x-A.x)/.1, vz=(B.z-A.z)/.1;
+  const act=B.act||"idle";
+  const yy=act==="run"?Math.sin(tt*4.6)*1.9*h:act==="walk"?Math.sin(tt*3.1)*1.15*h
+   :act==="jump"?Math.max(0,Math.sin(tt*3.3))*4.5*h:act==="hit"?-Math.max(0,Math.sin(tt*9))*1.6*h:0;
+  const ax=clamp((vx-pvx)/dt,-2500,2500), az=clamp((vz-pvz)/dt,-2500,2500), ay=clamp((yy-pvy)/dt,-2500,2500);
+  const sp2=vx*vx+vz*vz;
+  for(let i=0;i<N;i++){
+   const a=-Math.PI*.5+Math.PI*(i/(N-1));           // تفريق النقاط حوالين الجسم
+   const gain=.55+.45*Math.cos(a);
+   const tx=clamp(-ax*.013*gain,-13,13), tz=clamp(-az*.013*gain,-13,13);
+   const ty=clamp(-ay*.010*gain-.0013*sp2,-9,7);
+   const o=st[i];
+   o.vx+=(K*(tx-o.x)-C*o.vx)*dt; o.x+=o.vx*dt;
+   o.vz+=(K*(tz-o.z)-C*o.vz)*dt; o.z+=o.vz*dt;
+   o.vy+=(KY*(ty-o.y)-CY*o.vy)*dt; o.y+=o.vy*dt;
+  }
+  pvx=vx;pvz=vz;pvy=yy;
+ }
+ return {hem:st.map(o=>({x:o.x,y:o.y,z:o.z})),phase:t,speed:Math.hypot(pvx,pvz)};
 }
 
 /* ---------- الكاميرا والإسقاط ---------- */
@@ -548,6 +619,8 @@ function ball(g,cam,c,r,color,L,line){
 
 /* ---------- رسم الشخصية ---------- */
 function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
+ const BT=P.BT||{};
+ const F=P.headF;
  const h=P.h,bd=P.bd, skin=ch.skin||"#e8b98f", shirt=ch.shirt||"#3f6fd8", pants=ch.pants||"#2a2f45",
   shoes=ch.shoes||"#1a1a22", hairC=ch.hair||"#241a17", line=shadeC(skin,.35);
  const OUT=ch.outline===0?null:alpha(shadeC(shirt,.25),.55);
@@ -559,40 +632,111 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  const wd=ch.top||"sweater", botS=ch.bottom||"trousers", hatS=ch.hat||"none";
  const inner=ch.shirt2||"#eef1f7";
  const sleeveLen=({sweater:sleeve,shirt:clamp(sleeve,.55,.7),jacket:clamp(sleeve,.78,.9),hoodie:.92,vest:0})[wd];
- const cov=(botS==="shorts")?.5:(botS==="skirt"?0:1);
+ const cov=(botS==="shorts")?.5:((botS==="skirt"||botS==="dress"||botS==="abaya")?0:1);
 
  function leg(hip,knee,ank,toe){
   push(dep(vlerp(hip,ank,.5)),()=>{
    const skinL=alpha(line,.3);
    const calf=vlerp(knee,ank,.34), thg=vlerp(hip,knee,.28);
    limbSil(g,cam,[hip,thg,knee,calf,ank],[rThigh*1.02,rThigh*1.08,rThigh*.84,rShin*.9,rShin*.58],skin,L,skinL,1);
-   const hem=cov>=1?ank:vlerp(knee,ank,clamp(cov,0,1));
+   const hem0=cov>=1?ank:vlerp(knee,ank,clamp(cov,0,1));
+   const clh=(P.cloth&&P.cloth.hem)?P.cloth.hem[2]:null;
+   const hem=clh?vadd(hem0,V(clh.x*.34,clh.y*.34,clh.z*.34)):hem0;
    limbSil(g,cam,[hip,thg,knee,calf,hem],[rThigh*1.14,rThigh*1.2,rThigh*.92,rShin*.98,rShin*.66],pants,L,OUT,1);
-   const gl=vadd(hip,vadd(vmul(F,-1),vmul(rightW(yaw),0)));
-   const gp=vadd(vadd(hip,vadd(vmul(F,-M.hipHalf*h*.52),V(0,-M.hipHalf*h*.5,0))),vmul(rightW(yaw),0));
+   const wr=(P.cloth&&P.cloth.hem)?P.cloth.hem[1]:null;
+   if(wr&&cov>=1){
+    const w1=cam.proj(vadd(vlerp(knee,hem,.35),V(wr.x*.5,0,wr.z*.5))), w2=cam.proj(vadd(vlerp(knee,hem,.85),V(wr.x*.9,wr.y*.6,wr.z*.9)));
+    if(w1.vis&&w2.vis){g.beginPath();g.moveTo(w1.x-w1.s*rShin*.35,w1.y);g.quadraticCurveTo(w1.x+w1.s*rShin*.2,(w1.y+w2.y)/2,w2.x-w2.s*rShin*.2,w2.y);
+     g.strokeStyle=alpha(shadeC(pants,.62),.5);g.lineWidth=1.2;g.stroke();}
+   }
+   const gl=vadd(hip,vadd(vmul(F,-1),vmul(rightW(P.yaw),0)));
+   const gp=vadd(vadd(hip,vadd(vmul(F,-M.hipHalf*h*.52),V(0,-M.hipHalf*h*.5,0))),vmul(rightW(P.yaw),0));
    ball(g,cam,gp,rThigh*.72,pants,L,null);
    ball(g,cam,ank,rShin*.62,shoes,L,alpha(shadeC(shoes,.4),.6));
    const a1=cam.proj(ank),a2=cam.proj(toe);
-   if(a1.vis&&a2.vis)cap(g,a1,a2,Math.max(1,rShin*1.05*a1.s),Math.max(1,rShin*.7*a2.s),shoes,ls,alpha(shadeC(shoes,.4),.6),1);
+   if(a1.vis&&a2.vis){
+    cap(g,a1,a2,Math.max(1,rShin*1.05*a1.s),Math.max(1,rShin*.72*a2.s),shoes,ls,alpha(shadeC(shoes,.4),.6),1);
+    // صوابع الرجل: خمسة نتوءات عند مقدمة القدم
+    const bare=(ch.shoes==="bare"||ch.feet==="bare");
+    const tcol2=bare?skin:shoes, tln=bare?alpha(line,.35):alpha(shadeC(shoes,.4),.5);
+    const dirx=a2.x-a1.x, diry=a2.y-a1.y, dl=Math.hypot(dirx,diry)||1;
+    const ux=dirx/dl, uy=diry/dl, vx=-uy, vy=ux;
+    for(let ti=0;ti<5;ti++){
+     const off=(ti-2)*rShin*.30*a2.s*.9;
+     const rr=Math.max(.9,rShin*(ti===0?.20:.24)*a2.s);
+     g.beginPath();g.ellipse(a2.x+ux*rr*.5+vx*off,a2.y+uy*rr*.5+vy*off,rr*1.15,rr*.95,Math.atan2(uy,ux),0,TAU);
+     g.fillStyle=shadeC(tcol2,.98);g.fill();if(tln){g.strokeStyle=tln;g.lineWidth=.9;g.stroke();}
+    }
+   }
   });
  }
  leg(P.hipL,P.knL,P.ankL,P.toeL);
  leg(P.hipR,P.knR,P.ankR,P.toeR);
 
 
- push(dep(P.hip)-1,()=>{
-  const a=cam.proj(vadd(P.hipL,V(0,-1,0))), b=cam.proj(vadd(P.hipR,V(0,-1,0)));
-  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,rThigh*1.12*a.s),Math.max(1,rThigh*1.12*b.s),pants,ls,OUT,1);
+ push(dep(P.hip)-1.5,()=>{
+  /* حوض واحد متصل: من الخصر لوسط الفخذين، من غير خطوط فواصل */
+  const rw=rightW(P.yaw);
+  const ycol=(cov>=1)?pants:skin;
+  const waistP=vadd(P.hip,V(0,M.hipH*h*.12,0));
+  const wl=vadd(waistP,vmul(rw,-M.hipHalf*h*1.06*bd)), wr2=vadd(waistP,vmul(rw,M.hipHalf*h*1.06*bd));
+  const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*.55)),V(0,M.hipH*h*.06,0));
+  const hr=vadd(vadd(P.hipR,vmul(rw,rThigh*.55)),V(0,M.hipH*h*.06,0));
+  const tl=vadd(vlerp(P.hipL,P.knL,.30),vmul(rw,-rThigh*.55));
+  const tr=vadd(vlerp(P.hipR,P.knR,.30),vmul(rw,rThigh*.55));
+  const il=vadd(vlerp(P.hipL,P.knL,.16),vmul(rw,rThigh*.55));
+  const ir=vadd(vlerp(P.hipR,P.knR,.16),vmul(rw,-rThigh*.55));
+  const cr=vadd(vlerp(P.hipL,P.hipR,.5),V(0,-M.hipH*h*.20,0));
+  const Q=[wl,hl,tl,il,cr,ir,tr,hr,wr2].map(q=>cam.proj(q));
+  if(Q.every(q=>q.vis)){
+   g.beginPath();
+   g.moveTo(Q[0].x,Q[0].y);
+   g.quadraticCurveTo(Q[1].x,Q[1].y,Q[2].x,Q[2].y);
+   g.quadraticCurveTo(Q[3].x,Q[3].y,Q[4].x,Q[4].y);
+   g.quadraticCurveTo(Q[5].x,Q[5].y,Q[6].x,Q[6].y);
+   g.quadraticCurveTo(Q[7].x,Q[7].y,Q[8].x,Q[8].y);
+   g.quadraticCurveTo((Q[8].x+Q[0].x)/2,(Q[8].y+Q[0].y)/2-2,Q[0].x,Q[0].y);
+   g.closePath();
+   const gr=g.createLinearGradient(Q[8].x,Q[8].y,Q[4].x,Q[4].y);
+   gr.addColorStop(0,shadeC(ycol,1.10));gr.addColorStop(.45,ycol);gr.addColorStop(1,shadeC(ycol,.88));
+   g.fillStyle=gr;g.fill();
+   g.strokeStyle=alpha(shadeC(ycol,.62),.4);g.lineWidth=1.2;
+   g.beginPath();g.moveTo(Q[0].x,Q[0].y);g.quadraticCurveTo(Q[1].x,Q[1].y,Q[2].x,Q[2].y);g.stroke();
+   g.beginPath();g.moveTo(Q[8].x,Q[8].y);g.quadraticCurveTo(Q[7].x,Q[7].y,Q[6].x,Q[6].y);g.stroke();
+  }
+  // خط الخصر ناعم من غير فاصل
+  const nz=cam.proj(waistP);
+  if(nz.vis){g.beginPath();g.ellipse(nz.x,nz.y,M.hipHalf*h*1.04*bd*nz.s,M.hipHalf*h*.26*bd*nz.s,0,0,TAU);
+   g.fillStyle=alpha(shadeC(ycol,.82),.35);g.fill();}
  });
- push(dep(vlerp(P.hip,P.chest,.35)),()=>{
-  const a=cam.proj(P.hip), b=cam.proj(vlerp(P.hip,P.chest,.42));
-  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.0*bd*a.s),Math.max(1,M.hipHalf*h*1.08*bd*b.s),pants,ls,OUT,1);
- });
- if(botS==="skirt"){
-  push(dep(P.hip)-1,()=>{
-   const a=cam.proj(vadd(P.hip,V(0,M.hipH*h*.08,0)));
-   const kn=vlerp(P.knL,P.knR,.5), b=cam.proj(vlerp(P.hip,kn,.98));
-   if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.15*bd*a.s),Math.max(1,M.hipHalf*h*2.15*bd*b.s),pants,ls,OUT,1);
+ if(botS==="skirt"||botS==="dress"||botS==="abaya"){
+  const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))-1.5;
+  push(skZ,()=>{
+   const rw=rightW(P.yaw), fw=P.headF;
+   const up=vadd(P.hip,V(0,M.hipH*h*(botS==="skirt"?.08:.34),0));
+   const kn=vlerp(P.knL,P.knR,.5);
+   const hemC=botS==="skirt"?vlerp(P.hip,kn,.98):vadd(P.hip,V(0,M.ankle*h*.62,0));
+   const hemR=M.hipHalf*h*(botS==="skirt"?1.78:1.62)*bd;
+   const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
+   const ring=[];
+   for(let i=0;i<6;i++){
+    const a=-Math.PI*.5+Math.PI*(i/5);
+    const off=vadd(vmul(rw,Math.sin(a)*hemR),vmul(fw,Math.cos(a)*hemR*.30));
+    const cl=CL?CL[i]:{x:0,y:0,z:0};
+    ring.push(vadd(vadd(hemC,off),V(cl.x,cl.y*.85,cl.z)));
+   }
+   const waistL=vadd(up,vmul(rw,-M.hipHalf*h*.92*bd)), waistR=vadd(up,vmul(rw,M.hipHalf*h*.92*bd));
+   poly(g,cam,[waistL].concat(ring).concat([waistR]),pants,OUT,1);
+   // كسرات القماش: بتتحرك مع الحركة
+   const ph=(P.cloth?P.cloth.phase:0);
+   for(let w=0;w<3;w++){
+    const a0=-.55+w*.55+Math.sin(ph*2.1+w*1.3)*.10;
+    const p1=cam.proj(vadd(up,vadd(vmul(rw,Math.sin(a0)*M.hipHalf*h*.9*bd),vmul(fw,Math.cos(a0)*M.hipHalf*h*.35))));
+    const p2=cam.proj(vadd(ring[1+w],V(Math.sin(ph*2.6+w)*1.4,0,0)));
+    if(p1.vis&&p2.vis){g.beginPath();g.moveTo(p1.x,p1.y);
+     g.quadraticCurveTo((p1.x+p2.x)/2+Math.sin(ph*1.7+w)*3,(p1.y+p2.y)/2,p2.x,p2.y);
+     g.strokeStyle=alpha(shadeC(pants,.6),.45);g.lineWidth=1.2;g.stroke();}
+   }
   });
  }
  push(dep(vlerp(P.chest,P.neck,.4)),()=>{
@@ -613,12 +757,20 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     if(cl.vis){g.beginPath();g.ellipse(cl.x,cl.y,M.shoulder*h*.26*cl.s,M.shoulder*h*.1*cl.s,0,0,TAU);
      g.fillStyle=alpha(shadeC(tcol,.7),.35);g.fill();}
    } else if(BT.belly>0){
-    const bl=cam.proj(vadd(vlerp(P.hip,P.chest,.42),vmul(F,M.hipHalf*h*.5)));
-    if(bl.vis){g.beginPath();g.ellipse(bl.x,bl.y,M.hipHalf*h*.62*bl.s,M.hipHalf*h*.5*bl.s,0,0,TAU);
-     g.fillStyle=alpha(shadeC(tcol,1.06),.5);g.fill();}
-    const pec=cam.proj(vadd(vlerp(P.hip,P.chest,.78),vmul(F,M.hipHalf*h*.4)));
-    if(pec.vis){g.beginPath();g.ellipse(pec.x,pec.y,M.shoulder*h*.42*pec.s,M.shoulder*h*.13*pec.s,0,0,TAU);
-     g.fillStyle=alpha(shadeC(tcol,.78),.4);g.fill();}
+    const bl=cam.proj(vadd(vlerp(P.hip,P.chest,.44),vmul(F,M.hipHalf*h*.34)));
+    if(bl.vis){
+     const rx=M.hipHalf*h*.60*bl.s, ry=M.hipHalf*h*.46*bl.s;
+     const bg=g.createRadialGradient(bl.x,bl.y-rx*.15,rx*.08,bl.x,bl.y,rx);
+     bg.addColorStop(0,alpha(shadeC(tcol,1.16),.34));bg.addColorStop(1,alpha(shadeC(tcol,1.16),0));
+     g.beginPath();g.ellipse(bl.x,bl.y,rx,ry,0,0,TAU);g.fillStyle=bg;g.fill();
+    }
+    const pec=cam.proj(vadd(vlerp(P.hip,P.chest,.80),vmul(F,M.hipHalf*h*.28)));
+    if(pec.vis){
+     const rx=M.shoulder*h*.40*pec.s, ry=M.shoulder*h*.12*pec.s;
+     const pg2=g.createRadialGradient(pec.x,pec.y,ry*.1,pec.x,pec.y,rx);
+     pg2.addColorStop(0,alpha(shadeC(tcol,.74),.26));pg2.addColorStop(1,alpha(shadeC(tcol,.74),0));
+     g.beginPath();g.ellipse(pec.x,pec.y,rx,ry,0,0,TAU);g.fillStyle=pg2;g.fill();
+    }
    }
    if(wd==="jacket"){
     const hipP=vlerp(P.hip,P.chest,.55);
@@ -661,6 +813,65 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const a=cam.proj(P.neck),b=cam.proj(vadd(P.neck,vmul(P.headUp,P.headR*.5)));
   if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.shoulder*h*.27*bd*a.s),Math.max(1,M.shoulder*h*.25*bd*b.s),shadeC(skin,.92),ls,alpha(line,.4),1);
  });
+ function drawHand(wr,dir3,side,curl,scale,skin,line){
+  const pw=cam.proj(wr); if(!pw.vis)return null;
+  const pf=cam.proj(vadd(wr,vmul(dir3,8)));
+  let dx=pf.x-pw.x, dy=pf.y-pw.y; const dl=Math.hypot(dx,dy)||1; dx/=dl; dy/=dl;
+  const px=-dy, py=dx;
+  const S=scale*pw.s;
+  const nailCol=BT.nails?(ch.nail||"#c2384a"):"rgba(252,246,240,.92)";
+  const nailL=BT.nails?1.75:1;
+  const palmL=S*1.05, palmW=S*.92, knuck=palmL*.95;
+  g.save();
+  g.lineJoin="round";g.lineCap="round";
+  const palmPath=()=>{
+   g.beginPath();
+   g.moveTo(pw.x-px*palmW*.42,pw.y-py*palmW*.42);
+   g.quadraticCurveTo(pw.x+dx*palmL*.55-px*palmW*.56,pw.y+dy*palmL*.55-py*palmW*.56,pw.x+dx*knuck-px*palmW*.5,pw.y+dy*knuck-py*palmW*.5);
+   g.quadraticCurveTo(pw.x+dx*knuck+px*palmW*.52,pw.y+dy*knuck+py*palmW*.52,pw.x+px*palmW*.44,pw.y+py*palmW*.44);
+   g.closePath();
+  };
+  palmPath();
+  const pg=g.createLinearGradient(pw.x-px*S*.6,pw.y-py*S*.6,pw.x+px*S*.6,pw.y+py*S*.6);
+  pg.addColorStop(0,shadeC(skin,1.14));pg.addColorStop(.55,skin);pg.addColorStop(1,shadeC(skin,.8));
+  g.fillStyle=pg;g.fill();g.strokeStyle=line;g.lineWidth=1;g.stroke();
+  const segs=[S*.46,S*.36,S*.28];
+  for(let fi=0;fi<4;fi++){
+   const off=(fi-1.5)*palmW*.30;
+   let bx=pw.x+dx*knuck+px*off, by=pw.y+dy*knuck+py*off;
+   let ang=Math.atan2(dy,dx)+(fi-1.5)*.10;
+   let ax=px, ay=py;
+   for(let k=0;k<3;k++){
+    const bend=curl*(k===0?.95:1.05)+(k===0?.06:.04);
+    const nx=Math.cos(ang), ny=Math.sin(ang);
+    const cx=bx+nx*segs[k]*.5, cy=by+ny*segs[k]*.5;
+    const ex=bx+nx*segs[k], ey=by+ny*segs[k];
+    g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
+    g.strokeStyle=shadeC(skin,.98);g.lineWidth=Math.max(1.4,S*.30*(1-k*.10));g.stroke();
+    g.strokeStyle=line;g.lineWidth=Math.max(1,S*.30*(1-k*.10)+1.6);g.globalAlpha=.0;g.stroke();g.globalAlpha=1;
+    if(k===2){
+     g.beginPath();g.ellipse(ex-nx*segs[k]*.22,ey-ny*segs[k]*.22,Math.max(1,S*.11),Math.max(1,S*.14*nailL),ang,0,TAU);
+     g.fillStyle=nailCol;g.fill();
+     g.strokeStyle=BT.nails?"rgba(150,40,60,.55)":"rgba(120,90,70,.45)";g.lineWidth=1;g.stroke();
+    }
+    bx=ex;by=ey;
+    ang+=bend*(side<0?1:1)*(k===0?.9:1.0);
+   }
+  }
+  const tb=pw.x+px*palmW*.40+dx*palmL*.18, tby=pw.y+py*palmW*.40+dy*palmL*.18;
+  let tang=Math.atan2(dy,dx)-.95;
+  let bx=tb, by=tby;
+  for(let k=0;k<2;k++){
+   const L2=S*(k===0?.44:.36);
+   const nx=Math.cos(tang), ny=Math.sin(tang);
+   const ex=bx+nx*L2, ey=by+ny*L2;
+   g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
+   g.strokeStyle=shadeC(skin,.96);g.lineWidth=Math.max(1.5,S*.34);g.stroke();
+   bx=ex;by=ey;tang+=curl*1.0+.12;
+  }
+  g.restore();
+  return {tip:{x:bx,y:by}};
+ }
  function drawHold(tip,dir,type){
   if(!type||type==="none")return;
   const up=V(0,1,0), fw=P.headF;
@@ -695,11 +906,18 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   }
  }
  function arm(sh,el,ha,side){
-  push(dep(vlerp(sh,ha,.5)),()=>{
+  push(dep(vlerp(sh,ha,.5))-2.2,()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
-   limbSil(g,cam,[sh,el,ha,tip],[rUp*.92,rUp*.78,rFore*.6,rFore*.4],skin,L,sl,1);
-   if(sleeveLen>0.02)limbSil(g,cam,[vlerp(sh,el,-.12),vlerp(sh,el,Math.min(1,sleeveLen+.07))],[rUp*.98,rUp*.88],shirt,L,OUT,1);
+   limbSil(g,cam,[sh,el,ha],[rUp*.92,rUp*.78,rFore*.52],skin,L,sl,1);
+   const gripAmt=(ch.hold&&ch.hold.type&&((ch.hold.hand||"R")===side))?1:clamp(ch.grip==null?.34:ch.grip,0,1);
+   drawHand(ha,hd,side,gripAmt,rFore*.92,skin,sl);
+   if(sleeveLen>0.02){
+    const clS=(P.cloth&&P.cloth.hem)?P.cloth.hem[side==="L"?0:5]:null;
+    const cEnd=vlerp(sh,el,Math.min(1,sleeveLen+.07));
+    const cEnd2=clS?vadd(cEnd,V(clS.x*.42,clS.y*.3,clS.z*.42)):cEnd;
+    limbSil(g,cam,[vlerp(sh,el,-.12),cEnd2],[rUp*.98,rUp*.88],shirt,L,OUT,1);
+   }
    const holdSide=(ch.hold&&ch.hold.hand)||"R";
    if(ch.hold&&ch.hold.type&&holdSide===side)drawHold(tip,vnorm(vsub(tip,el)),ch.hold.type);
   });
@@ -749,6 +967,7 @@ function drawHat(g,cam,P,ch,L){
  }
 }
 function drawFace(g,cam,P,ch,L,tt){
+ const BT=P.BT||{};
  const C=P.headC,R=P.headR,F=P.headF,UP=P.headUp,RG=P.headRight,ex=P.expr||{};
  function surf(az,el,rr){
   const a=az*RAD,e=el*RAD;
@@ -799,6 +1018,12 @@ function drawFace(g,cam,P,ch,L,tt){
   g.beginPath();g.ellipse(e.x,e.y-eh*1.05,ew*1.25,eh*.95,0,0,TAU);g.fillStyle="rgba(120,78,54,.13)";g.fill();
   if(squint>.03){g.beginPath();g.rect(e.x-ew*1.3,e.y-eh*1.4,ew*2.6,eh*2*squint*.6);g.fillStyle=shadeC(ch.skin,.98);g.fill();}
   g.restore();
+  if(BT.makeup){
+   g.save();g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.clip();
+   g.beginPath();g.ellipse(e.x,e.y-eh*.62,ew*1.08,eh*.75,0,0,TAU);
+   g.fillStyle="rgba(120,62,86,.22)";g.fill();
+   g.restore();
+  }
   g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.92);g.lineWidth=Math.max(1.3,R*.05*e.s);g.lineCap="round";g.stroke();
   for(let li=0;li<5;li++){
    const aa=Math.PI*(.14+li*.18), px=e.x+Math.cos(aa)*ew*.98, py=e.y-Math.sin(aa)*eh*.98;
@@ -857,7 +1082,7 @@ function drawFace(g,cam,P,ch,L,tt){
   if(mh<=R*.05*m.s){
    g.beginPath();g.moveTo(cx-mw,cy-mh*.2);
    g.quadraticCurveTo(cx,cy+mh*.5+curve*R*.075*m.s,cx+mw,cy-mh*.2);
-   g.strokeStyle="#9c4a52";g.lineWidth=Math.max(1.4,R*.058*m.s);g.lineCap="round";g.stroke();
+   g.strokeStyle=BT.lips||"#9c4a52";g.lineWidth=Math.max(1.4,R*(BT.lips?.075:.058)*m.s);g.lineCap="round";g.stroke();
    g.beginPath();g.ellipse(cx,cy+R*.045*m.s,mw*.62,R*.035*m.s,0,0,TAU);
    g.fillStyle="rgba(180,96,104,.35)";g.fill();
   } else if(1){
