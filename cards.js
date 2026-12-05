@@ -81,7 +81,7 @@
    name:"لوح معلّق",cat:"board",
    fields:[["title","العنوان","نص"],["sub","سطر تحت","نص"]],
    def:{hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,idleHz:.3,lock:0,shadow:1,
-        bw:.62,pad:.045,rad:.028,panel:"#f4f1ea",ink:"#151515",cap:1}
+        bw:null,pad:.045,rad:.028,panel:"#f4f1ea",ink:"#151515",cap:1}
   },
   arrow:{
    name:"سهم ليبل",cat:"arrow",
@@ -99,7 +99,9 @@
   const capTxt=(c.card&&c.card.cap)||P.cap||"";
   const hangMin=Math.max(h*.05,h*n(d.lenMin,.05));
   /* مقاس الكارت من الضلع الأقصر مش من العرض: تغيير الشكل مايصغّرش الكارت */
-  const bwT=n(d.bw,.62)*S0*Math.max(.3,Math.min(1.6,n(d.scale,1)));
+  const tall=h>w*1.2;
+  const bwBase=(d.bw==null||!isFinite(+d.bw)||+d.bw<=0)?(tall?.78:.62):+d.bw;
+  const bwT=bwBase*S0*Math.max(.3,Math.min(2,n(d.scale,1)));
   const room=h-topY-hangMin-h*.06;
   const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1))));
   const bh0=bw*1.28;
@@ -175,6 +177,9 @@
   ctx.save();ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006;
   ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
   const iw2=bw-pad*2, ih2=bh-pad*2;
+  /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
+  const level=(x,y,w2,h2,fn)=>{ctx.save();const mx=x+w2/2,my=y+h2/2;
+   ctx.translate(mx,my);ctx.rotate(-ang);ctx.translate(-mx,-my);try{fn()}finally{ctx.restore()}};
   const el=c.el||(c.media&&c.media.el);
   const lay=d.lay||"auto";
   const hasText=!!(ttl||sbb);
@@ -182,22 +187,29 @@
    if(lay==="over"&&hasText){
     /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
-    const scH=ih2*Math.max(.22,Math.min(.7,n(d.scrim,.46)));
+    const scH=ih2*Math.max(.22,Math.min(.7,n(d.scrim,.5)));
     const gr=ctx.createLinearGradient(0,ry+pad+ih2-scH,0,ry+pad+ih2);
     gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(.55,"rgba(0,0,0,.55)");gr.addColorStop(1,"rgba(0,0,0,.86)");
     ctx.save();roundRect(ctx,rx+pad,ry+pad,iw2,ih2,rad*.55);ctx.clip();
     ctx.fillStyle=gr;ctx.fillRect(rx+pad,ry+pad+ih2-scH,iw2,scH);ctx.restore();
-    const tw=iw2-pad*.7;
-    drawBlock(ctx,ttl,rx+pad+pad*.35,ry+pad+ih2-scH+scH*.12,tw,sbb?scH*.56:scH*.72,{fs:iw2*.125,col:"#ffffff",weight:800,maxLines:2});
-    if(sbb)drawBlock(ctx,sbb,rx+pad+pad*.35,ry+pad+ih2-scH*.40,tw,scH*.30,{fs:iw2*.058,col:"rgba(255,255,255,.92)",weight:500,maxLines:2});
+    const tw=iw2-pad*.7, tx3=rx+pad+pad*.35;
+    const subY=ry+pad+ih2-scH*.36, subH=scH*.26;
+    const ttlH=sbb?scH*.46:scH*.62;
+    const ttlY=sbb?(subY-ttlH-scH*.06):(ry+pad+ih2-ttlH-scH*.10);
+    level(tx3,ttlY,tw,ttlH,()=>{
+     drawBlock(ctx,ttl,tx3,ttlY,tw,ttlH,{fs:iw2*.125,col:"#ffffff",weight:800,maxLines:2})});
+    if(sbb)level(tx3,subY,tw,subH,()=>{
+     drawBlock(ctx,sbb,tx3,subY,tw,subH,{fs:iw2*.058,col:"rgba(255,255,255,.94)",weight:500,maxLines:2})});
    }else if(lay==="under"&&hasText){
     /* صورة فوق والنص تحتها جوه نفس الورقة */
     const split=Math.max(.42,Math.min(.78,n(d.split,.62)));
     const ih3=ih2*split;
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad*.55);
     const ty0=ry+pad+ih3+pad*.45, room2=Math.max(pad*2,bh-(pad*2+ih3+pad*.45));
-    drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2});
-    if(sbb)drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2});
+    level(rx+pad,ty0,iw2,sbb?room2*.62:room2,()=>{
+     drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2})});
+    if(sbb)level(rx+pad,ty0+room2*.62,iw2,room2*.34,()=>{
+     drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
    }else{
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
    }
@@ -229,9 +241,10 @@
    const th2=sub?ih2*.56:ih2*.8;
    const al=d.align||"top";
    const offY=al==="center"?ih2*.24:(al==="bottom"?ih2*.44:0);
-   drawBlock(ctx,title,rx+pad,ry+pad+offY,iw2,th2,{fs:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3});
-   if(sub){ctx.globalAlpha=.72;
-    drawBlock(ctx,sub,rx+pad,ry+pad+offY+(sub?ih2*.56:0),iw2,ih2*.34,{fs:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})}
+   level(rx+pad,ry+pad+offY,iw2,th2,()=>{
+    drawBlock(ctx,title,rx+pad,ry+pad+offY,iw2,th2,{fs:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3})});
+   if(sub){level(rx+pad,ry+pad+offY+ih2*.56,iw2,ih2*.34,()=>{ctx.globalAlpha=.72;
+    drawBlock(ctx,sub,rx+pad,ry+pad+offY+ih2*.56,iw2,ih2*.34,{fs:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})})}
    ctx.restore();
   }
   if(d.cap){
