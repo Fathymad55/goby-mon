@@ -528,10 +528,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  }
  leg(P.hipL,P.knL,P.ankL,P.toeL);
  leg(P.hipR,P.knR,P.ankR,P.toeR);
- push(dep(P.hip)-1,()=>{
-  ball(g,cam,P.hipL,rThigh*1.08,pants,L,OUT);
-  ball(g,cam,P.hipR,rThigh*1.08,pants,L,OUT);
- });
+
 
  push(dep(vlerp(P.hip,P.chest,.35)),()=>{
   const a=cam.proj(P.hip), b=cam.proj(vlerp(P.hip,P.chest,.42));
@@ -761,7 +758,7 @@ function drawHair(g,cam,P,ch,L){
   g.lineTo(bc.x-uy*BIG+ux*BIG*2,bc.y+ux*BIG+uy*BIG*2);
   g.closePath();g.clip();
  }
- const rPerp=rc*bc.s, rAlong=Math.max(rPerp*.3,rPerp*Math.abs(dotF));
+ const rPerp=rc*bc.s, rAlong=Math.max(rPerp*.62,rPerp*Math.abs(dotF));
  g.beginPath();g.ellipse(bc.x,bc.y,rAlong,rPerp,ang,0,TAU);
  const sg=g.createRadialGradient(bc.x-rAlong*.35,bc.y-rPerp*.4,rPerp*.1,bc.x,bc.y,rPerp*1.15);
  sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.8));
