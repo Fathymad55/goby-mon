@@ -18576,42 +18576,44 @@ function drawHijab(g,cam,P,ch,L,under){
   g.quadraticCurveTo(c.x,c.y+R*2.12,c.x-R*1.46,c.y+R*1.90);
   g.bezierCurveTo(c.x-R*1.40,c.y+R*1.50,c.x-R*1.26,c.y+R*1.05,c.x-R*1.16,c.y+R*.08);
   g.closePath();
-  g.moveTo(c.x,c.y-R*1.16);
-  g.bezierCurveTo(c.x+R*.66,c.y-R*1.16,c.x+R*.98,c.y-R*.44,c.x+R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x+R*.94,c.y+R*.52,c.x+R*.50,c.y+R*.90,c.x,c.y+R*.94);
-  g.bezierCurveTo(c.x-R*.50,c.y+R*.90,c.x-R*.94,c.y+R*.52,c.x-R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x-R*.98,c.y-R*.44,c.x-R*.66,c.y-R*1.16,c.x,c.y-R*1.16);
+  g.moveTo(c.x,c.y-R*1.044);
+  g.bezierCurveTo(c.x+R*.594,c.y-R*1.044,c.x+R*.882,c.y-R*.396,c.x+R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x+R*.846,c.y+R*.468,c.x+R*.45,c.y+R*.81,c.x,c.y+R*.846);
+  g.bezierCurveTo(c.x-R*.45,c.y+R*.81,c.x-R*.846,c.y+R*.468,c.x-R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x-R*.882,c.y-R*.396,c.x-R*.594,c.y-R*1.044,c.x,c.y-R*1.044);
   g.closePath();
   const rg=g.createLinearGradient(c.x-R,c.y-R,c.x+R,c.y+R);
   rg.addColorStop(0,lite);rg.addColorStop(.5,col);rg.addColorStop(1,dark);
   g.fillStyle=rg;g.fill("evenodd");
   g.strokeStyle=alpha(shadeC(col,.55),.85);g.lineWidth=1;
   g.beginPath();
-  g.moveTo(c.x,c.y-R*1.16);
-  g.bezierCurveTo(c.x+R*.66,c.y-R*1.16,c.x+R*.98,c.y-R*.44,c.x+R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x+R*.94,c.y+R*.52,c.x+R*.50,c.y+R*.90,c.x,c.y+R*.94);
-  g.bezierCurveTo(c.x-R*.50,c.y+R*.90,c.x-R*.94,c.y+R*.52,c.x-R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x-R*.98,c.y-R*.44,c.x-R*.66,c.y-R*1.16,c.x,c.y-R*1.16);
+  g.moveTo(c.x,c.y-R*1.044);
+  g.bezierCurveTo(c.x+R*.594,c.y-R*1.044,c.x+R*.882,c.y-R*.396,c.x+R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x+R*.846,c.y+R*.468,c.x+R*.45,c.y+R*.81,c.x,c.y+R*.846);
+  g.bezierCurveTo(c.x-R*.45,c.y+R*.81,c.x-R*.846,c.y+R*.468,c.x-R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x-R*.882,c.y-R*.396,c.x-R*.594,c.y-R*1.044,c.x,c.y-R*1.044);
   g.stroke();
   /* تلات طيات خفيفة في القماش على الكتف */
   [-1,0,1].forEach((sd,i)=>{
-   const x0=c.x+sd*R*.42, y0=c.y+R*1.05, y1=c.y+R*1.90;
+   const x0=c.x+sd*R*.378, y0=c.y+R*.945, y1=c.y+R*1.71;
    g.beginPath();g.moveTo(x0,y0);
-   g.quadraticCurveTo(x0+sd*R*.10,y0+R*.45,x0+sd*R*.16,y1);
-   g.strokeStyle=alpha(shadeC(col,.62),.35);g.lineWidth=Math.max(1,R*.030);g.stroke();
+   g.quadraticCurveTo(x0+sd*R*.09,y0+R*.405,x0+sd*R*.144,y1);
+   g.strokeStyle=alpha(shadeC(col,.62),.35);g.lineWidth=Math.max(1,R*.027);g.stroke();
   });
  }
  if(under){
   /* شعر بسيط عند حرف القماش: شريط ناعم على الجبهة، وخصلات قصيرة عند الصُدغين بس.
      الوش نفسه (الجبهة الوسطى والخدود والفك) فاضي تماماً. */
-  const hc=ch.hairColor||"#2b201b";
+  /* لون شعر داكن مضمون — لو اللوك مش حاطط لون شعر داكن بنستخدم بني غامق */
+  const hcx=String(ch.hairColor||"");
+  const hc=(/^#(0|1|2|3)/i.test(hcx)||/^#(4[0-9a-f]|5[0-5])/i.test(hcx.slice(0,3)))?hcx:"#241a16";
   g.save();
   g.beginPath();
-  g.moveTo(c.x,c.y-R*1.16);
-  g.bezierCurveTo(c.x+R*.66,c.y-R*1.16,c.x+R*.98,c.y-R*.44,c.x+R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x+R*.94,c.y+R*.52,c.x+R*.50,c.y+R*.90,c.x,c.y+R*.94);
-  g.bezierCurveTo(c.x-R*.50,c.y+R*.90,c.x-R*.94,c.y+R*.52,c.x-R*.96,c.y+R*.04);
-  g.bezierCurveTo(c.x-R*.98,c.y-R*.44,c.x-R*.66,c.y-R*1.16,c.x,c.y-R*1.16);
+  g.moveTo(c.x,c.y-R*1.044);
+  g.bezierCurveTo(c.x+R*.594,c.y-R*1.044,c.x+R*.882,c.y-R*.396,c.x+R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x+R*.846,c.y+R*.468,c.x+R*.45,c.y+R*.81,c.x,c.y+R*.846);
+  g.bezierCurveTo(c.x-R*.45,c.y+R*.81,c.x-R*.846,c.y+R*.468,c.x-R*.864,c.y+R*.036);
+  g.bezierCurveTo(c.x-R*.882,c.y-R*.396,c.x-R*.594,c.y-R*1.044,c.x,c.y-R*1.044);
   g.closePath();
   g.clip();
   g.lineJoin="round";g.lineCap="round";
