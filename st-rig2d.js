@@ -174,7 +174,7 @@ function gaitFoot(ph,S,lift){
 function buildPose(p,t){
  const S=resolveSeq(p,t);
  const h=clamp(p.char.height||1,.7,1.4), bd=clamp(p.char.build||1,.75,1.35);
- const yawDeg=(p.dir&&p.dir.auto===0)?(p.dir.yaw||0):S.yaw;
+ const yawDeg=(p.dir&&(p.dir.auto===0||p.dir.auto===false))?(p.dir.yaw||0):S.yaw;
  const yaw=yawDeg*RAD, act=S.act, ph=S.phase;
  const legA=(M.thigh+M.shin)*h, hipH=M.hipH*h;
  const shY=(hipH+M.spine*h+M.chest*h);
