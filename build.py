@@ -28,5 +28,14 @@ for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
 os.makedirs(o+"/vendor/three",exist_ok=True)
 for _f in os.listdir(d+"/vendor/three"):
     shutil.copyfile(d+"/vendor/three/"+_f,o+"/vendor/three/"+_f)
+for _d in ("three3","models"):
+    _src=d+"/vendor/"+_d
+    if not os.path.isdir(_src): continue
+    for _root,_dirs,_fs in os.walk(_src):
+        _rel=os.path.relpath(_root,_src)
+        _dst=os.path.join(o,"vendor",_d) if _rel=="." else os.path.join(o,"vendor",_d,_rel)
+        os.makedirs(_dst,exist_ok=True)
+        for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
 for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
+if os.path.exists(d+"/rig3d-human.html"): shutil.copyfile(d+"/rig3d-human.html",o+"/rig3d-human.html")
 print(os.listdir(o))

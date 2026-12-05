@@ -1,0 +1,39 @@
+<!doctype html><html><head><meta charset="utf-8"><title>OK</title><style>#cap{z-index:5;position:absolute;left:14px;bottom:12px;font:13px/1.5 system-ui,sans-serif;color:#e8e2d6;background:rgba(12,12,16,.55);padding:6px 10px;border-radius:8px}</style>
+<style>html,body{margin:0;background:#111;overflow:hidden}#wrap{position:relative;width:900px;height:600px}#bg,#gl{position:absolute;left:0;top:0;width:900px;height:600px}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three3/three.module.js","three/addons/":"./vendor/three3/"}}</script>
+</head><body><div id="wrap"><div id="cap">CC0 base: Teenager (grab3d) — skeleton, skinning and walk clip only. Not the final character.</div><canvas id="bg" width="900" height="600"></canvas><canvas id="gl" width="900" height="600"></canvas></div>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from './vendor/three3/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const yawDeg=parseFloat(q.get('yaw')||'0'), T=parseFloat(q.get('t')||'1.2'), act=q.get('act')||'walk';
+const model=q.get('model')||'./vendor/models/teen_lite.glb';
+function bg(){const c=document.getElementById('bg'),g=c.getContext('2d'),W=900,H=600;
+ const sky=g.createLinearGradient(0,0,0,H*.62);sky.addColorStop(0,'#4a3a63');sky.addColorStop(1,'#8f6a86');g.fillStyle=sky;g.fillRect(0,0,W,H*.62);
+ const hz=H*.62;
+ for(let i=0;i<9;i++){const w=60+((i*37)%50),x=i*104-30,y=hz-120-((i*53)%90);g.fillStyle='#2b2f45';g.fillRect(x,y,w,hz-y);
+  for(let r=0;r<4;r++)for(let cc=0;cc<3;cc++){if(((i+r+cc)%3)===0){g.fillStyle='#e8d27a';g.fillRect(x+10+cc*18,y+16+r*26,8,11);}}}
+ g.fillStyle='#3b3f52';g.fillRect(0,hz,W,H-hz);g.fillStyle='#5b6070';g.fillRect(0,hz+70,W,H-hz-70);
+ g.fillStyle='#d9d3c4';for(let x=20;x<W;x+=90)g.fillRect(x,hz+150,44,6);
+ g.fillStyle='#2a2d3a';for(let x=-40;x<W;x+=180)g.fillRect(x,hz+40,90,26);}
+bg();
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('gl'),alpha:true,antialias:true});
+renderer.setSize(900,600,false);renderer.setPixelRatio(1);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,900/600,.1,200);
+const yaw=yawDeg*Math.PI/180, dist=parseFloat(q.get('dist')||'14.5'), ty=parseFloat(q.get('ty')||'1.15');
+cam.position.set(Math.sin(yaw)*dist,ty+dist*0.16,Math.cos(yaw)*dist);cam.lookAt(0,ty,0);
+scene.add(new THREE.HemisphereLight(0xdfe6ff,0x3a2f3a,.9));
+const key=new THREE.DirectionalLight(0xfff0dc,1.2);key.position.set(-3,6,4);scene.add(key);
+const fill=new THREE.DirectionalLight(0x9fb6ff,.45);fill.position.set(4,2.5,-3);scene.add(fill);
+const gnd=new THREE.Mesh(new THREE.CircleGeometry(Math.max(0.5,dist*0.14),48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.3}));
+gnd.rotation.x=-Math.PI/2;gnd.position.y=.01;scene.add(gnd);
+new GLTFLoader().load(model,gl=>{
+ const root=gl.scene;scene.add(root);
+ const mx=new THREE.AnimationMixer(root);
+ const clip=gl.animations.find(a=>a.name.indexOf(act)>=0)||gl.animations[0];
+ if(clip){mx.clipAction(clip).play();}
+ mx.update(T);
+ document.title='OK '+gl.animations.length+' '+gl.animations.map(a=>a.name).join(',');
+ renderer.render(scene,cam);
+},undefined,e=>{document.title='ERR '+e;});
+</script></body></html>
