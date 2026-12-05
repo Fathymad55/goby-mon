@@ -545,8 +545,11 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  push(dep(vlerp(P.chest,P.neck,.4)),()=>{
   const a=cam.proj(vlerp(P.hip,P.chest,.55)), b=cam.proj(P.neck);
   if(a.vis&&b.vis){
-   const r1=M.hipHalf*h*1.35*bd*a.s, r2=M.shoulder*h*.8*bd*b.s;
-   cap(g,a,b,r1,r2,wd==="jacket"?inner:shirt,ls,OUT,1.2);
+   const tcol=wd==="jacket"?inner:shirt;
+   const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(vlerp(P.hip,P.chest,.42));
+   const r1=M.hipHalf*h*1.3*bd*a.s, rw=M.hipHalf*h*1.06*bd*aw.s, r2=M.shoulder*h*.8*bd*b.s;
+   if(a0.vis&&aw.vis)cap(g,a0,aw,r1,rw,tcol,ls,OUT,1.2);
+   if(aw.vis&&b.vis)cap(g,aw,b,rw,r2,tcol,ls,OUT,1.2);
    if(wd==="jacket"){
     const hipP=vlerp(P.hip,P.chest,.55);
     [-1,1].forEach(sd=>{
