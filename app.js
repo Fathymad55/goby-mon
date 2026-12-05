@@ -2330,3 +2330,73 @@ function qBuildUI(g){
   document.body.appendChild(bar);
  }catch(e){}
 })();
+
+// ===== تصدير .tscproj (كاميرتازيا) + مشروع ستيك مان التجريبي =====
+const TSCZ=(()=>{const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+ const crc=u=>{let c=~0;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return~c>>>0};
+ const enc=new TextEncoder();
+ return async files=>{const parts=[],cd=[];let off=0;
+  for(const f of files){const nm=enc.encode(f.name),u=f.data instanceof Uint8Array?f.data:new Uint8Array(await f.data.arrayBuffer()),cr=crc(u);
+   const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint32(14,cr,true);h.setUint32(18,u.length,true);h.setUint32(22,u.length,true);h.setUint16(26,nm.length,true);
+   parts.push(h.buffer,nm,u);
+   const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,cr,true);c.setUint32(20,u.length,true);c.setUint32(24,u.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+   cd.push(c.buffer,nm);off+=30+nm.length+u.length}
+  let cs=0;for(const x of cd)cs+=x.byteLength||x.length;
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cd,e.buffer],{type:"application/zip"})}})();
+function tscProject(o){ // o:{W,H,fps,dur,name,ext,hasAudio}
+ const F=o.fps,fr=Math.max(1,Math.round(o.dur*F)),vn="media/"+o.name+"."+o.ext;
+ const meta={WinSubProjectDisplayName:"",clipSpeedAttribute:false,effectApplied:"none"};
+ const com=()=>({effects:[],start:0,duration:fr,mediaStart:0,mediaDuration:fr,scalar:1,metadata:{...meta},animationTracks:{}});
+ const st=[{range:[0,fr],type:0,editRate:F,trackRect:[0,0,o.W,o.H],sampleRate:F,bitDepth:0,numChannels:0,metaData:o.name+"."+o.ext+";"}];
+ if(o.hasAudio)st.push({range:[0,Math.round(o.dur*44100)],type:2,editRate:44100,trackRect:[0,0,0,0],sampleRate:44100,bitDepth:16,numChannels:2,metaData:""});
+ const vid={id:5,_type:"VMFile",src:1,trackNumber:0,attributes:{ident:o.name},parameters:{},...com()};
+ const clip=o.hasAudio?{id:4,_type:"UnifiedMedia",video:vid,audio:{id:6,_type:"AMFile",src:1,trackNumber:1,attributes:{ident:o.name,gain:1.0,mixToMono:false},channelNumber:"0,1",...com()},...com()}:{...vid,id:4,video:undefined};
+ if(!o.hasAudio){delete clip.video}
+ return{title:"Goby mon",description:"",author:"",targetLoudness:-18.0,shouldApplyLoudnessNormalization:true,videoFormatFrameRate:F,audioFormatSampleRate:44100,width:o.W,height:o.H,version:"3.0",editRate:F,
+  authoringClientName:{name:"Camtasia",platform:"Mac",version:"2019.0.9"},
+  sourceBin:[{id:1,src:vn,rect:[0,0,o.W,o.H],lastMod:"20260101T000000",sourceTracks:st}],
+  timeline:{id:3,sceneTrack:{scenes:[{duration:fr/F,title:"",type:"",csml:{tracks:[{trackIndex:0,medias:[clip]}]}}]},trackAttributes:[{ident:"Track 1",audioMuted:false,videoHidden:false,magnetic:false,matte:0,metadata:{IsLocked:"False",trackHeight:"48"}}],
+   captionAttributes:{enabled:true,fontName:"Arial",fontSize:64,backgroundColor:[0,0,0,191],foregroundColor:[255,255,255,255],lang:"en",alignment:0,defaultFontSize:true,opacity:0.5,backgroundEnabled:true,backgroundOnlyAroundText:true},backgroundColor:[0,0,0,255]},
+  metadata:{CanvasZoom:100,Date:"2026-01-01 00:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}}}
+let TSCBUSY=false;
+async function tscExport(){
+ if(TSCBUSY)return;TSCBUSY=true;const hook0=window.__testHook;let cap=null;
+ const hasAudio=S.clips.some(c=>c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute));
+ try{
+  toast("هيصدّر الفيديو الأول وبعدها يلفّه كمشروع كاميرتازيا");
+  window.__testHook=(b,e)=>{cap={b,e}};
+  expDialog();await new Promise(r=>setTimeout(r,350));
+  const go=document.getElementById("exGo");if(!go)throw new Error("نافذة التصدير ماظهرتش");go.click();
+  for(let i=0;i<3000&&!cap;i++){await new Promise(r=>setTimeout(r,300));const t=(document.getElementById("exSt")||{}).textContent||"";if(/فشل|مش مدعوم/.test(t))break}
+  window.__testHook=hook0;
+  if(!cap)throw new Error("التصدير ماخلصش — شوف رسالة الخطأ في نافذة التصدير");
+  const ext=cap.e||"mp4",u=URL.createObjectURL(cap.b),v=document.createElement("video");v.muted=true;v.preload="metadata";v.src=u;
+  await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error("مقدرتش أقرا الفيديو المصدّر"))});
+  const W=v.videoWidth||S.w,H=v.videoHeight||S.h,dur=isFinite(v.duration)&&v.duration>0?v.duration:S.dur;URL.revokeObjectURL(u);
+  const nm="goby-video",proj=tscProject({W,H,fps:FPS(),dur,name:nm,ext,hasAudio});
+  const zip=await TSCZ([{name:"project.tscproj",data:new TextEncoder().encode(JSON.stringify(proj,null,2))},{name:"media/"+nm+"."+ext,data:cap.b},
+   {name:"README.txt",data:new TextEncoder().encode("افتح project.tscproj في Camtasia. لو الميديا ظهرت offline استعمل Relink ووجّه لمجلد media.\n")}]);
+  await deliverBlob(zip,"zip");
+  if(ext!=="mp4")toast("تنبيه: الفيديو اتصدّر "+ext+" — كاميرتازيا بتفضّل mp4");
+ }catch(e){toast("تصدير كاميرتازيا فشل: "+(e&&e.message||e))}
+ finally{window.__testHook=hook0;TSCBUSY=false;try{const x=document.getElementById("exX");if(x)x.click()}catch(_){}}
+}
+function loadStickDemo(){
+ try{snap()}catch(_){}
+ if(S.clips.length&&!confirm("ده هيستبدل المشروع الحالي بمشروع ستيك مان التجريبي (تقدر تتراجع بـ Ctrl+Z). كمّل؟"))return;
+ S.clips=[];S.t=0;S.sel=null;S.w=1920;S.h=1080;try{chromeSet("bAspect","16:9","16:9");sizeCanvas()}catch(_){}
+ const fig=(act,expr)=>[{act,expr:expr||"happy",size:1.8,color:"#222222",hat:0,glasses:0,tie:0,dress:0}];
+ const shots=[{env:"plain",time:"day",weather:"clear",light:"none",cam:"static",figs:fig("stand","neutral"),caption:"وقفة عادية (Idle)",dur:3},
+  {env:"plain",time:"day",weather:"clear",light:"none",cam:"static",figs:fig("walk","happy"),caption:"مشي (Walk)",dur:4},
+  {env:"plain",time:"day",weather:"clear",light:"none",cam:"static",figs:fig("wave","happy"),caption:"سلام (Wave)",dur:3}];
+ addClip({type:"bg",track:"bg",kind:"clay",pal:0,start:0,dur:10,p:{}},false);
+ const c=window.STCLIP&&STCLIP.addToTimeline({tool:"stickman",dur:10,params:Object.assign(JSON.parse(JSON.stringify(window.STC.get("stickman").defaults())),{env:"plain",bg:"#e6ecf7",shots})});
+ if(c){c.start=0;c.p.w=1}
+ S.dur=10;S.t=0;buildTL();insp();req();toast("مشروع ستيك مان جاهز — دوس تشغيل");
+}
+(function(){const bar=document.getElementById("bPF");if(!bar)return;
+ const b1=document.createElement("button");b1.id="bTsc";b1.textContent="تصدير Camtasia";b1.title="تصدير المشروع كملف .tscproj يتفتح في Camtasia";b1.onclick=tscExport;
+ const b2=document.createElement("button");b2.id="bStkDemo";b2.textContent="مشروع ستيك مان";b2.title="مشروع تجريبي جاهز: وقفة، مشي، سلام";b2.onclick=loadStickDemo;
+ bar.before(b2,b1)})();
+try{IM.bTsc="exp";IM.bStkDemo="first";TIPS.bTsc=["تصدير مشروع Camtasia (.tscproj)",""];TIPS.bStkDemo=["مشروع ستيك مان جاهز (وقفة، مشي، سلام)",""]}catch(e){}

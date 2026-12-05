@@ -7,7 +7,7 @@
    ========================================================== */
 (function(){
  const ID="stickman",TAU=Math.PI*2;
- const ACTS={explain:"شرح (بيشاور ويتكلم)",stand:"وقوف",walk:"مشي",run:"جري",jump:"نط",fall:"وقوع (كعبلة)",point:"إشارة",talk:"كلام",think:"تفكير",drag:"سحب",hold:"شايل",throw:"رمي",sit:"قعدة",celebrate:"فرحة",shrug:"مش عارف",sleep:"نوم",fight:"خناق",climb:"تسلق",cry:"عياط",surprise:"مفاجأة"};
+ const ACTS={explain:"شرح (بيشاور ويتكلم)",stand:"وقوف",walk:"مشي",wave:"سلام (بيلوّح)",run:"جري",jump:"نط",fall:"وقوع (كعبلة)",point:"إشارة",talk:"كلام",think:"تفكير",drag:"سحب",hold:"شايل",throw:"رمي",sit:"قعدة",celebrate:"فرحة",shrug:"مش عارف",sleep:"نوم",fight:"خناق",climb:"تسلق",cry:"عياط",surprise:"مفاجأة"};
  const EXPR={neutral:"عادي",happy:"مبسوط",angry:"غضبان",sad:"حزين",shocked:"مصدوم",tired:"تعبان"};
  const ENVS={plain:"لون سادة",street:"شارع",road:"طريق عام",desert:"صحرا",river:"نهر (النيل)",home:"بيت (صالة)",office:"مكتب",beach:"شاطئ"};
  const TIMES={day:"نهار",sunset:"غروب",night:"ليل"};
@@ -69,6 +69,7 @@
    else{const q=u-.85;P.lean=.28*ph*Math.exp(-q*3);P.A=[[.2,.1],[1.9-q*1.2,1.7-q]];}
    P.mouth=u>.6&&u<1.1?.6:0;break}
   case"sit":{P.y=-.22;P.L=[[1.5,.2],[1.45,.1]];P.A=[[.35,.9],[.3,.9]];P.lean=-.02;P.z=2;break}
+  case"wave":{const sw=Math.sin(t*7);P.A=[[2.55+Math.sin(t*3.5)*.06,2.45+sw*.55],[.12,.08]];P.lean=.02;P.mouth=.25*(Math.sin(t*5)>0.6);break}
   case"celebrate":{const w=t*TAU*1.3;const jb=Math.abs(Math.sin(w));P.y=jb*.1*ph;
    P.A=[[2.6+Math.sin(w*2)*.3,2.8],[-2.6-Math.sin(w*2)*.3,-2.8]];P.L=[[.2,-.2*jb],[-.2,.2*jb]];P.mouth=.9;P.sy=1+.03*ph*jb;break}
   case"shrug":{const k=.5+.5*Math.sin(t*2.4);P.A=[[.9+.3*k,2.3+.2*k],[-.9-.3*k,-2.3-.2*k]];P.tilt=.14*k;P.y=.02*k;break}
