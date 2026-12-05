@@ -150,10 +150,10 @@ la=sel(ARM_L); ra=sel(ARM_R); ll=sel(LEG_L); rl=sel(LEG_R)
 sleeveL=tube(Vector((bh('LeftArm').x-0.058,bh('LeftArm').y,bh('LeftArm').z)),bh('LeftForeArm'),la,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
 sleeveR=tube(Vector((bh('RightArm').x+0.058,bh('RightArm').y,bh('RightArm').z)),bh('RightForeArm'),ra,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
 def waist(i,n):
-    return 0.80 if i<3 else (0.92 if i==3 else 1.0)
+    return 0.74 if i<3 else (0.88 if i==3 else 1.0)
 def leg_tube(a,b,c,pts):
-    r1=tube(a,b,pts,0.016,10,s_from=-0.45,s_to=1.0,taper=waist)
-    r2=tube(b,c,pts,0.016,10,s_from=0.0,s_to=0.96)
+    r1=tube(a,b,pts,0.009,10,s_from=-0.45,s_to=1.0,taper=waist)
+    r2=tube(b,c,pts,0.009,10,s_from=0.0,s_to=0.96,taper=lambda i,n: 1.0-0.16*max(0.0,(i-2.0)/max(1.0,n-3)))
     return r1+r2[1:]
 trL=leg_tube(bh('LeftUpLeg'),bh('LeftLeg'),bh('LeftFoot'),ll)
 print('LEGR', [round(max((p-trL[i][0]).length for p in trL[i]),3) for i in range(0,len(trL),3)])
@@ -223,6 +223,76 @@ if False:
         if c.z>rings[-1][0].z-0.008 and gs.count('neck')*2>len(gs):
             p.material_index=slot; cnt+=1
     print('RECOLOUR faces',cnt)
+WOMAN=bpy.data.objects.get('Hijab') is not None
+if WOMAN:
+    skin=bpy.data.materials.new('Skin'); skin.use_nodes=True
+    bs=skin.node_tree.nodes.get('Principled BSDF')
+    bs.inputs['Base Color'].default_value=(0.62,0.47,0.37,1)
+    bs.inputs['Roughness'].default_value=0.92
+    if 'Metallic' in bs.inputs: bs.inputs['Metallic'].default_value=0.0
+    body.data.materials.append(skin)
+    sslot=len(body.data.materials)-1
+    domv0=[]
+    for v in body.data.vertices:
+        best=None;bw=-1.0
+        for g in v.groups:
+            if g.weight>bw: bw=g.weight; best=g.group
+        domv0.append(gnames.get(best,'') if best is not None else '')
+    EXP={'LeftForeArm','LeftHand','RightForeArm','RightHand'}
+    nsk=0
+    for p in body.data.polygons:
+        gs=[domv0[i] for i in p.vertices]
+        if gs and sum(1 for g in gs if g in EXP)*2>len(gs):
+            p.material_index=sslot; nsk+=1
+    print('SKIN faces',nsk)
+    # parametric hijab
+    old=bpy.data.objects.get('Hijab')
+    mat_hij=bpy.data.materials.get('Hijab')
+    if old is not None: bpy.data.objects.remove(old,do_unlink=True)
+    hb=bh('Head'); hx,hy,hz=hb.x,hb.y,hb.z
+    zs2=[]; zz=hz-0.185
+    while zz<=hz+0.150: zs2.append(round(zz,4)); zz+=0.011
+    hrings=[]
+    for z0 in zs2:
+        d=z0-hz
+        if d>=0:
+            r=0.118*math.sqrt(max(0.0,1.0-(d/0.165)**2))+0.016
+        elif d>-0.020:
+            r=0.120
+        else:
+            t=min(1.0,(-0.020-d)/0.165)
+            r=0.120+0.045*(t*t*(3-2*t))
+        hrings.append(se_ring(hx,hy,r,r*1.04,z0,n=36,e=2.0))
+    hob=build('Hijab',hrings,mat_hij,capA=False,capB=True)
+    me3=hob.data; kill=[]
+    for p in me3.polygons:
+        c=p.center
+        if c.y<hy-0.012:
+            u=(c.x-hx)/0.060; w=(c.z-(hz-0.010))/0.082
+            if u*u+w*w<1.0: kill.append(p.index)
+    if kill:
+        bm=bmesh.new(); bm.from_mesh(me3); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm,geom=[bm.faces[i] for i in kill],context='FACES')
+        bm.to_mesh(me3); bm.free()
+    print('HIJAB faces cut',len(kill))
+# cover the painted collar at the nape: recolour the body's neck faces behind the neck axis
+if mat_shirt is not None:
+    body.data.materials.append(mat_shirt)
+    slot=len(body.data.materials)-1
+    me=body.data
+    domv=[]
+    for v in me.vertices:
+        best=None;bw=-1.0
+        for g in v.groups:
+            if g.weight>bw: bw=g.weight; best=g.group
+        domv.append(gnames.get(best,'') if best is not None else '')
+    ny=centre(NZ)[1]; ztop=rings[-1][0].z
+    cnt=0
+    for p in me.polygons:
+        c=p.center; gs=[domv[i] for i in p.vertices]
+        if c.z>ztop-0.03 and c.y>ny+0.010 and gs.count('neck')*2>len(gs):
+            p.material_index=slot; cnt+=1
+    print('NAPE recolour',cnt)
 print('BUILT')
 bpy.ops.export_scene.gltf(filepath=DST,export_format='GLB')
 print('EXPORTED',DST)
