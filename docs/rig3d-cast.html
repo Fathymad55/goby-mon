@@ -51,7 +51,7 @@ gltfs.forEach((g,i)=>{
 });
 function frame(){
   mixers.forEach(m=>m.setTime(T));
-  const R=parseFloat(Q.get('r')||'9'), ty=1.0, YAW=YAWD*Math.PI/180;
+  const R=parseFloat(Q.get('r')||'9'), ty=parseFloat(Q.get('ty')||'1.0'), YAW=YAWD*Math.PI/180;
   cam.position.set(Math.sin(YAW)*R,1.75,Math.cos(YAW)*R);
   cam.lookAt(parseFloat(Q.get('tx')||'0'),ty,0);
   rn.render(sc,cam);
