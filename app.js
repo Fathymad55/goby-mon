@@ -376,7 +376,7 @@ $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropaga
    const _k=clipSrcKey(c);let _rep=false;
    if(_k&&c.type==="media"){if(_seenSrc[_k])_rep=true;_seenSrc[_k]=(_seenSrc[_k]||0)+1}
    d.className="clip "+clipClass(c)+(_rep?" rep":"")+(isSel(c)?" sel":"");d.dataset.id=c.id;
-   d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r"></i>`+clipBadges(c);ln.appendChild(d);
+   d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+clipBadges(c);ln.appendChild(d);
    if(c.type==="audio"&&!c.buf&&c.synth){try{c.buf=bufferOf(c)}catch(e){}}
    if(c.type==="audio"&&!c.buf&&!c.synth&&!c._dec&&(c.file||c.src)){c._dec=1;try{ensureClipAudio().then(()=>{c._dec=0;setTimeout(()=>{document.querySelectorAll("#lanes .clip").forEach(el2=>{const cc=S.clips.find(x=>x.id==+el2.dataset.id);if(cc&&cc.type==="audio"&&cc.buf){const o2=el2.querySelector("canvas.cv");if(o2)o2.remove();paintClip(el2,cc)}})},80)}).catch(()=>{c._dec=0})}catch(e){c._dec=0}}
    paintClip(d,c);
@@ -832,7 +832,7 @@ function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.s
  it.push(["dup","تكرار بعده مباشرة",dup]);
  it.push(["split","قص عند المؤشر",split]);
  if(vid||aud||c.type==="media")it.push(["rev",c.p.rev?"إلغاء العكس":"عكس التشغيل",()=>{snap();c.p.rev=!c.p.rev;c.rb=null;insp();req()}]);
- if(vid||aud){it.push(["fast","تسريع ×2",()=>spd(c,2)]);it.push(["slow","إبطاء ÷2",()=>spd(c,.5)])}
+ if(vid||aud)it.push(["fast","السرعة والتوقيت…",()=>{if(window.SPEEDP)SPEEDP.open(c);else toast("لوحة السرعة مش جاهزة")}]);
  if(vid||aud)it.push(["vol","مستوى الصوت",()=>volMenu(x,y,c)]);
  if(vid)it.push(["detach","فصل الصوت عن الفيديو",()=>detach(c)]);
  if(["text","shape","media","bg"].includes(c.type))it.push(["fx","إضافة مؤثر بصري",()=>fxMenu(x,y,c)]);

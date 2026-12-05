@@ -31,7 +31,7 @@
   else{S.msel=[c.id];S.sel=c.id;document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");insp()}
   const els=set.map(x=>{const n=document.querySelector('.clip[data-id="'+x.id+'"]');return {c:x,el:n,s0:x.start,d0:x.dur}});
   const mode=(set.length===1)?(e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m"):"m";
-  const x0=e.clientX,y0=e.clientY,s0=c.start,d0=c.dur,sc0=sc.scrollLeft;let px=x0,py=y0,moved=false,raf=0,snapped=null,snapAnchor=null;snap();
+  const x0=e.clientX,y0=e.clientY,s0=c.start,d0=c.dur,sc0=sc.scrollLeft,src0=d0*(c.p.speed||1);let px=x0,py=y0,moved=false,raf=0,snapped=null,snapAnchor=null;snap();
   try{el.setPointerCapture(e.pointerId)}catch(_){}
   const pts=[S.t,0,...S.clips.filter(o=>!set.includes(o)).flatMap(o=>[o.start,o.start+o.dur])];
   const R=5/S.zoom;
@@ -39,7 +39,7 @@
    if(snapAnchor!=null&&Math.abs(snapAnchor-v)*S.zoom<9)return{v:snapAnchor,p:snapAnchor};
    if(best!=null&&bd<R){snapAnchor=best;return{v:best,p:best}}snapAnchor=null;return{v,p:null}};
   const frame=()=>{raf=0;
-   const dt=((px-x0)+(sc.scrollLeft-sc0))/S.zoom;let guide=null;
+   const dt=((px-x0)+(sc.scrollLeft-sc0))/S.zoom;let guide=null,rtInfo=null;
    if(mode==="m"){
     let ns=Math.max(0,s0+dt);const a=sn(ns),b=sn(ns+c.dur);
     if(a.p!=null&&(b.p==null||Math.abs(a.v-ns)<=Math.abs(b.v-(ns+c.dur)))){ns=Math.max(0,a.v);guide=a.p}else if(b.p!=null){ns=Math.max(0,b.v-c.dur);guide=b.p}
@@ -48,9 +48,17 @@
    }
    else if(mode==="l"){const a=sn(s0+dt);let ns=clamp(a.v,0,s0+d0-.1);guide=a.p;c.dur=d0-(ns-s0);c.start=ns;if(el){el.style.left=c.start*S.zoom+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px"}}
    else{const a=sn(s0+d0+dt);c.dur=Math.max(.1,a.v-c.start);guide=a.p;if(el)el.style.width=Math.max(14,c.dur*S.zoom)+"px"}
+   /* وضع إعادة التوقيت (Rate Stretch): الطول والسرعة بيتغيّروا مع بعض ومحتوى المصدر بيفضل هو */
+   if(window.SPEEDP&&SPEEDP.retime&&(mode==="l"||mode==="r")&&(c.type==="media"||c.type==="audio")){
+    const lim=SPEEDP.limit(c);let nd=Math.max(.1,c.dur),nsp=clamp(src0/nd,.25,8);
+    if(lim!=null&&nd>lim){nd=lim;nsp=clamp(src0/nd,.25,8)}
+    c.dur=nd;c.p.speed=Math.round(nsp*100)/100;
+    if(el){el.style.left=c.start*S.zoom+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px"}
+    rtInfo="سرعة "+c.p.speed+"× · مدة "+nd.toFixed(2)+"ث"}
    if(guide!=null){ln.style.display="block";ln.style.left=guide*S.zoom+"px"}else ln.style.display="none";
    tip.style.display="block";
    tip.textContent=(set.length>1?"×"+set.length+" · ":"")+((mode==="r")?"المدة "+c.dur.toFixed(2)+"ث":fmt(c.start))+((mode==="m"&&set.length===1)?"  ·  "+c.dur.toFixed(1)+"ث":"");
+   if(rtInfo)tip.textContent=rtInfo;
    tip.style.left=Math.min(innerWidth-120,Math.max(4,px-30))+"px";tip.style.top=Math.max(4,py-46)+"px";
    if(mode==="m"){const l=document.elementsFromPoint(px,py).find(x=>x.classList&&x.classList.contains("lane"));
     if(l&&+l.dataset.id!==c.track&&kindOfTrack(+l.dataset.id)===kindOfTrack(c.track)){const t=S.tracks.find(t=>t.id===+l.dataset.id);
