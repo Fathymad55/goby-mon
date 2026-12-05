@@ -49,5 +49,5 @@
    const set=o=>{kids.forEach(k=>k.style.display=o?"":"none");d.textContent=(o?"▾ ":"▸ ")+d.dataset.t+" ("+kids.length+")"};d.dataset.t=d.textContent;d.style.cursor="pointer";d.style.fontWeight="800";d.style.color="var(--tx)";d.onclick=()=>set(kids[0]&&kids[0].style.display==="none");set(i===0)});
   cm.appendChild(g);cm.style.top=Math.min(y,innerHeight-cm.offsetHeight-8)+"px"}
  showCM=wrapped;window.showCM=wrapped;
- window.FXMENU={panel,applyEfx};
+ window.FXMENU={panel,applyEfx,applyFilt,applyTr,applyTA,applyA12};
 })();
