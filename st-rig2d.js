@@ -34,8 +34,8 @@ function mixC(a,b,k){const A=hex2(a),B=hex2(b);return rgb([lerp(A[0],B[0],k),ler
 function shadeC(c,k,warm){const a=hex2(c),w=warm||0;return rgb([a[0]*k+w*26,a[1]*k+w*6,a[2]*k-w*18])}
 function alpha(c,a){const A=hex2(c);return "rgba("+A[0]+","+A[1]+","+A[2]+","+a+")"}
 
-const M={hipH:112,spine:32,chest:30,neck:15,headR:15.2,shoulder:26.0,upper:42,fore:38,hand:10.5,
- hipHalf:10.4,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
+const M={hipH:112,spine:32,chest:30,neck:15,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
+ hipHalf:9.45,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
 
 function capPath(g,a,b,ra,rb){
  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
@@ -689,7 +689,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  const items=[];
  const push=(z,fn)=>items.push({z:z,f:fn});
  const dep=pt=>{const q=cam.proj(pt);return q.vis?q.z:0};
- const rThigh=M.thigh*h*.17*bd, rShin=M.shin*h*.125*bd, rUp=M.upper*h*.115*bd, rFore=M.fore*h*.098*bd;
+ const rThigh=M.thigh*h*.148*bd, rShin=M.shin*h*.109*bd, rUp=M.upper*h*.105*bd, rFore=M.fore*h*.090*bd;
  const sleeve=clamp(ch.sleeve==null?.55:ch.sleeve,0,1);
  const wd=ch.top||"sweater", botS=ch.bottom||"trousers", hatS=ch.hat||"none";
  const inner=ch.shirt2||"#eef1f7";
@@ -752,7 +752,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const tr=vadd(vlerp(P.hipR,P.knR,.30),vmul(rw,rThigh*1.02));
   const il=vadd(vlerp(P.hipL,P.knL,.16),vmul(rw,rThigh*.72));
   const ir=vadd(vlerp(P.hipR,P.knR,.16),vmul(rw,-rThigh*.72));
-  const cr=vadd(vlerp(P.hipL,P.hipR,.5),V(0,-M.hipH*h*.20,0));
+  const cr=vadd(vlerp(P.hipL,P.hipR,.5),V(0,-M.hipH*h*.09,0));
   const Q=[wl,hl,tl,il,cr,ir,tr,hr,wr2].map(q=>cam.proj(q));
   if(Q.every(q=>q.vis)){
    g.beginPath();
@@ -989,9 +989,9 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const loose=(botS==="abaya"||botS==="dress");
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
-    : [M.shoulder*h*.845*bd,M.shoulder*h*.86*bd,M.shoulder*h*.88*bd,
-       (bst?M.shoulder*h*.91:M.shoulder*h*.90)*bd,
-       (bst?M.shoulder*h*.90:M.shoulder*h*.89)*bd,M.shoulder*h*.78*bd];
+    : (bst
+       ? [M.shoulder*h*.86*bd,M.shoulder*h*.80*bd,M.shoulder*h*.84*bd,M.shoulder*h*.94*bd,M.shoulder*h*.90*bd,M.shoulder*h*.70*bd]
+       : [M.shoulder*h*.82*bd,M.shoulder*h*.78*bd,M.shoulder*h*.80*bd,M.shoulder*h*.95*bd,M.shoulder*h*.92*bd,M.shoulder*h*.72*bd]);
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
