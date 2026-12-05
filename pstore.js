@@ -35,7 +35,7 @@
  function snapJSON(){return ser()}
  function thumbURL(){try{const c=document.createElement("canvas");c.width=160;c.height=Math.round(160*S.h/S.w);c.getContext("2d").drawImage(cv,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.6)}catch(e){return""}}
  async function saveRec(id,name,extra){const media=await storeMedia();
-  const rec=Object.assign({id,prof:profId(),name,ts:Date.now(),json:snapJSON(),media,w:S.w,h:S.h,dur:S.dur,clips:S.clips.length,th:thumbURL()},extra||{});
+  const rec=Object.assign({id,prof:profId(),name,ts:Date.now(),json:snapJSON(),media,masks:(window.VMASK&&VMASK.dumpAll)?VMASK.dumpAll():null,w:S.w,h:S.h,dur:S.dur,clips:S.clips.length,th:thumbURL()},extra||{});
   await put("projects",rec);return rec}
  async function save(name){name=(name||cur.name||"").trim();if(!name)throw new Error("اكتب اسم للمشروع");
   const id=cur.id||("p:"+uid());const rec=await saveRec(id,name);cur.id=id;cur.name=name;S.dirty=false;try{localStorage.gm_cur=id}catch(e){}return rec}
@@ -59,6 +59,7 @@
   sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
   S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
   // الصوت المدمج بيتعمل له ديكود تاني، وأي تنقية صوت كانت متطبقة بتتعاد أوتوماتيك
+  try{if(rec.masks&&window.VMASK&&VMASK.loadAll)await VMASK.loadAll(rec.masks)}catch(e){}
   try{await ensureClipAudio()}catch(e){}
   try{if(window.NR&&NR.reapplyAll)await NR.reapplyAll()}catch(e){}
   cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
@@ -73,7 +74,7 @@
  async function exportRec(rec){const parts=[],media=[];
   for(const r of rec.media||[]){let b=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)b=e.blob}
    media.push({name:r.name,kind:r.kind,dur:r.dur,size:b?b.size:0,type:b?b.type:""});if(b)parts.push(b)}
-  const head=new TextEncoder().encode(JSON.stringify({v:1,app:"gobymon",name:rec.name,json:rec.json,w:rec.w,h:rec.h,dur:rec.dur,clips:rec.clips,th:rec.th||"",media,exported:Date.now()}));
+  const head=new TextEncoder().encode(JSON.stringify({v:1,app:"gobymon",name:rec.name,json:rec.json,w:rec.w,h:rec.h,dur:rec.dur,clips:rec.clips,th:rec.th||"",masks:rec.masks||null,media,exported:Date.now()}));
   const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
   return new Blob([MAGIC,len,head].concat(parts),{type:"application/octet-stream"})}
  async function importFile(file){
@@ -88,7 +89,7 @@
   for(const m of h.media||[]){if(!m.size){media.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
    const b=file.slice(off,off+m.size,m.type||"");off+=m.size;const k=profId()+"|"+m.name+"|"+m.size;
    if(!(await get("blobs",k)))await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:m.size});media.push({name:m.name,kind:m.kind,key:k,dur:m.dur})}
-  const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:h.json,media,w:h.w,h:h.h,dur:h.dur,clips:h.clips,th:h.th||""};
+  const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:h.json,media,masks:h.masks||null,w:h.w,h:h.h,dur:h.dur,clips:h.clips,th:h.th||""};
   await put("projects",rec);return rec}
  function dl(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 

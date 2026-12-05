@@ -75,6 +75,43 @@
     el.querySelectorAll("[data-vm]").forEach(i=>{i.oninput=()=>{p[i.dataset.vm]=+i.value;$("#vmv_"+i.dataset.vm).textContent=(+i.value).toFixed(2);req()};i.onchange=()=>snap()});
     $("#vmInv").onchange=e=>{snap();p.inv=e.target.checked;req()}}};
   insp.__vm=1;window.insp=insp}
- window.VMASK={analyze,VM,wrap,ui,getSeg};
+ // ---- حفظ القناع مع المشروع (PNG في قناة الألفا، فالحجم يفضل صغير) ----
+ function dumpOne(d){
+  if(!d||!d.masks||!d.masks.length)return null;
+  const c2=document.createElement("canvas");c2.width=d.w;c2.height=d.h;
+  const x=c2.getContext("2d");const img=x.createImageData(d.w,d.h);
+  const out=[];
+  for(const m of d.masks){
+   for(let i=0;i<m.length;i++){const o=i*4;img.data[o]=255;img.data[o+1]=255;img.data[o+2]=255;img.data[o+3]=m[i]}
+   x.putImageData(img,0,0);
+   out.push(c2.toDataURL("image/png"));
+  }
+  return {step:d.step,w:d.w,h:d.h,n:d.n,sec:d.sec,masks:out};
+ }
+ function dumpAll(){
+  const o={};
+  for(const id in VM){try{const d=dumpOne(VM[id]);if(d)o[id]=d}catch(e){}}
+  return Object.keys(o).length?o:null;
+ }
+ async function loadAll(obj){
+  if(!obj)return 0;let n=0;
+  for(const id in obj){
+   const d=obj[id];if(!d||!d.masks||!d.masks.length)continue;
+   const masks=[];
+   for(const u of d.masks){
+    const im=new Image();im.src=u;
+    try{await im.decode()}catch(e){continue}
+    const c2=document.createElement("canvas");c2.width=d.w;c2.height=d.h;
+    const x=c2.getContext("2d",{willReadFrequently:true});x.drawImage(im,0,0,d.w,d.h);
+    const px=x.getImageData(0,0,d.w,d.h).data;
+    const m=new Uint8Array(d.w*d.h);
+    for(let i=0;i<m.length;i++)m[i]=px[i*4+3];
+    masks.push(m);
+   }
+   if(masks.length){VM[id]={step:d.step,w:d.w,h:d.h,n:masks.length,masks,sec:d.sec||0};n++}
+  }
+  return n;
+ }
+ window.VMASK={analyze,VM,wrap,ui,getSeg,dumpAll,loadAll,dumpOne};
  try{wrap();ui();addEventListener("load",()=>{try{MODS.register("vmask",{label:"عزل الشخص بالفيديو"})}catch(e){console.error("vmask reg",e)}})}catch(e){console.error("vmask",e)}
 })();
