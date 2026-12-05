@@ -250,29 +250,50 @@ if WOMAN:
     mat_hij=bpy.data.materials.get('Hijab')
     if old is not None: bpy.data.objects.remove(old,do_unlink=True)
     hb=bh('Head'); hx,hy,hz=hb.x,hb.y,hb.z
-    zs2=[]; zz=hz-0.185
-    while zz<=hz+0.150: zs2.append(round(zz,4)); zz+=0.011
+    HV=[p for i,p in enumerate(BW) if dom[i] in ('Head','head_end','headfront')]
+    xs=[p.x for p in HV]; ys=[p.y for p in HV]; zs3=[p.z for p in HV]
+    cx2=(min(xs)+max(xs))/2.0; cy2=(min(ys)+max(ys))/2.0; cz2=(min(zs3)+max(zs3))/2.0
+    a=min((max(xs)-min(xs))/2.0+0.018,0.126); b=min((max(ys)-min(ys))/2.0+0.018,0.130); c=min((max(zs3)-min(zs3))/2.0+0.018,0.148)
+    print('HEAD bbox a=%.3f b=%.3f c=%.3f cz=%.3f'%(a,b,c,cz2))
+    zs2=[]; zz=cz2-c*1.15
+    while zz<=cz2+c*0.94: zs2.append(round(zz,4)); zz+=0.008
     hrings=[]
     for z0 in zs2:
-        d=z0-hz
-        if d>=0:
-            r=0.118*math.sqrt(max(0.0,1.0-(d/0.165)**2))+0.016
-        elif d>-0.020:
-            r=0.120
+        d=(z0-cz2)/c
+        if abs(d)<=1.0:
+            r=a*math.sqrt(max(0.0,1.0-d*d))
+        elif d<-1.0:
+            t=min(1.0,(abs(d)-1.0)/0.35)
+            r=a*(1.0-t)+0.150*t
         else:
-            t=min(1.0,(-0.020-d)/0.165)
-            r=0.120+0.045*(t*t*(3-2*t))
-        hrings.append(se_ring(hx,hy,r,r*1.04,z0,n=36,e=2.0))
+            r=0.030
+        r=max(r,0.070)
+        hrings.append(se_ring(cx2,cy2,r,r*(b/a),z0,n=56,e=2.0))
+    hx,hy=float(cx2),float(cy2)
+    hz=float(cz2)
+    front=min(HV,key=lambda p:p.y)
+    hx=float(front.x); hy=float(front.y)+0.055
+    hzface=float(front.z)-0.015
+    fb=[p for p in HV if p.y<hy-0.02 and hzface-0.075<p.z<hzface+0.075]
+    if fb: hx=sum(p.x for p in fb)/len(fb)
+    print('FACE axis x=%.3f y=%.3f z=%.3f n=%d'%(hx,hy,hzface,len(fb)))
     hob=build('Hijab',hrings,mat_hij,capA=False,capB=True)
     me3=hob.data; kill=[]
     for p in me3.polygons:
-        c=p.center
-        if c.y<hy-0.012:
-            u=(c.x-hx)/0.060; w=(c.z-(hz-0.010))/0.082
+        pc=p.center
+        if pc.y<hy-0.012:
+            u=(pc.x-hx)/(a*0.64); w=(pc.z-hzface)/0.084
             if u*u+w*w<1.0: kill.append(p.index)
     if kill:
         bm=bmesh.new(); bm.from_mesh(me3); bm.faces.ensure_lookup_table()
         bmesh.ops.delete(bm,geom=[bm.faces[i] for i in kill],context='FACES')
+        ao=a*0.64; co=0.084; czo=hzface
+        for e in bm.edges:
+            if len(e.link_faces)==1:
+                for v in e.verts:
+                    if math.hypot(v.co.x-hx,v.co.z-czo)<max(ao,co)*1.6 and v.co.y<hy+0.02:
+                        ang=math.atan2((v.co.z-czo)/co,(v.co.x-hx)/ao)
+                        v.co.x=hx+ao*math.cos(ang); v.co.z=czo+co*math.sin(ang)
         bm.to_mesh(me3); bm.free()
     print('HIJAB faces cut',len(kill))
 # cover the painted collar at the nape: recolour the body's neck faces behind the neck axis
