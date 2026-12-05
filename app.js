@@ -57,6 +57,9 @@ const sel=()=>S.clips.find(c=>c.id===S.sel);
 function isSel(c){return !!c&&(c.id===S.sel||(S.msel||[]).includes(c.id))}
 function mselList(){const a=(S.msel||[]).map(id=>S.clips.find(c=>c.id===id)).filter(Boolean);const p=sel();if(!a.length)return p?[p]:[];if(p&&!a.some(c=>c.id===p.id))a.unshift(p);return a}
 function setSel(ids,primary){S.msel=[...new Set(ids)];S.sel=primary??(S.msel[0]??null);buildTL();insp()}
+function selectAllClips(){const ids=S.clips.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !(t&&t.hid)}).map(c=>c.id);
+ if(!ids.length){toast("مفيش عناصر على التايم لاين");return}
+ setSel(ids,ids[0]);toast("اتحدد "+ids.length+" عنصر — Delete يحذفهم، Ctrl+D ينسخهم، والسحب بتحركهم كلهم")}
 
 // ================= RENDER =================
 const GCV=[document.createElement("canvas"),document.createElement("canvas")];
@@ -268,6 +271,8 @@ function aspLabel(){const a=ASPS.find(x=>x[1]===S.w&&x[2]===S.h);return a?a[0]:S
 $("#bAspect").onclick=()=>{let i=ASPS.findIndex(x=>x[1]===S.w&&x[2]===S.h);const a=ASPS[(i+1)%ASPS.length];S.w=a[1];S.h=a[2];chromeSet("bAspect",a[0],a[0]);sizeCanvas();req();toast("نسبة العرض "+a[0]+" ("+S.w+"×"+S.h+")")};
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.code==="Space"){e.preventDefault();S.playing?pause():play()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){e.preventDefault();selectAllClips()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"){e.preventDefault();dup()}
  else if(e.key==="Delete"||e.key==="Backspace")delSel();else if(e.key==="ArrowLeft")seek(S.t-(e.shiftKey?1:1/30));else if(e.key==="ArrowRight")seek(S.t+(e.shiftKey?1:1/30));
  else if(e.key==="s")split();else if(e.key==="+"||e.key==="=")setZ(S.zoom*1.3);else if(e.key==="-")setZ(S.zoom/1.3);else if(e.key==="q")trimTo("l");else if(e.key==="w")trimTo("r");else if(e.key==="r")ripple();else if((e.ctrlKey||e.metaKey)&&e.key==="z"){e.preventDefault();if(e.shiftKey)redoStep();else undo()}
  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();redoStep()}});
@@ -466,10 +471,14 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
  const el=e.target.closest(".clip");if(!el){if(e.target.classList.contains("lane")){S.sel=null;S.msel=[];buildTL();insp();scrubFrom(e)}return}
  const c=S.clips.find(x=>x.id==+el.dataset.id);
  if(e.ctrlKey||e.metaKey||e.shiftKey){const cur=S.msel||[];const has=cur.includes(c.id);setSel(has?cur.filter(i=>i!==c.id):[...cur,c.id],has?(cur.find(i=>i!==c.id)??null):c.id);return}
- S.msel=[c.id];S.sel=c.id;document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");insp();
+ const keepGrp=(S.msel||[]).length>1&&(S.msel||[]).includes(c.id);if(!keepGrp)S.msel=[c.id];S.sel=c.id;
+ document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));document.querySelectorAll(".clip").forEach(x=>{const o=S.clips.find(y=>y.id==+x.dataset.id);if(o&&isSel(o))x.classList.add("sel")});insp();
+ const grpStart=keepGrp?mselList().map(o=>[o,o.start]):null;
  const mode=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m",x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();try{el.setPointerCapture(e.pointerId)}catch(_e){}
  const pts=[S.t,0,...S.clips.filter(o=>o!==c).flatMap(o=>[o.start,o.start+o.dur])];const sn=v=>{if(S.nosnap)return v;for(const p of pts)if(Math.abs(p-v)*S.zoom<7)return p;return v};
  const mv=ev=>{moved=true;const dt=(ev.clientX-x0)/S.zoom;
+  if(mode==="m"&&grpStart&&grpStart.length>1){const d=Math.max(0,sn(s0+dt))-s0;grpStart.forEach(([o,os])=>{o.start=Math.max(0,os+d)});
+   document.querySelectorAll(".clip.sel").forEach(el2=>{const o=S.clips.find(y=>y.id==+el2.dataset.id);if(o)el2.style.left=o.start*S.zoom+"px"});req();return}
   if(mode==="m"){c.start=Math.max(0,sn(s0+dt));const e2=sn(c.start+c.dur);if(e2!==c.start+c.dur&&Math.abs(e2-(s0+dt+c.dur))<Math.abs(c.start-(s0+dt)))c.start=Math.max(0,e2-c.dur)}
   else if(mode==="l"){const ns=clamp(sn(s0+dt),0,s0+d0-.1);c.dur=d0-(ns-s0);c.start=ns}
   else c.dur=Math.max(.1,sn(s0+d0+dt)-c.start);
@@ -494,7 +503,9 @@ function split(){const c=sel();if(!c||S.t<=c.start+.05||S.t>=c.start+c.dur-.05)r
 function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req()}
 function trimTo(side){const c=sel();if(!c)return;if(S.t<=c.start||S.t>=c.start+c.dur)return toast("حط المؤشر داخل العنصر");snap();
  if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req()}
-function dup(){const c=sel();if(!c)return;snap();const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);S.sel=n.id;S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur+1));buildTL();req()}
+function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
+ for(const c of L){const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);made.push(n.id);S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur+1))}
+ S.msel=made;S.sel=made[0];buildTL();req();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
@@ -503,7 +514,14 @@ $("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$(
 $("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
 $("#bKeys").onclick=()=>alert("اختصارات:\nمسافة = تشغيل/إيقاف\nS = قص عند المؤشر\nQ = قص قبل المؤشر\nW = قص بعد المؤشر\nR = حذف وسد الفراغ\nDelete = حذف\n← → = إطار بإطار (Shift = ثانية)\n+ / - = تكبير/تصغير التايم لاين\nCtrl+Z = تراجع\nCtrl+عجلة الماوس = تكبير");
 $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
-$("#bInsp").onclick=()=>$("#insp").classList.toggle("show");
+$("#bInsp").onclick=()=>{const el=$("#insp");if(!el)return;
+ const L=mselList();
+ if(!L.length){el.classList.add("show");toast("مفيش عنصر محدد — دوس على عنصر في التايم لاين الأول");return}
+ try{insp()}catch(e){}
+ el.classList.add("show");try{el.scrollIntoView({block:"nearest"})}catch(e){}
+ el.classList.remove("flashp");void el.offsetWidth;el.classList.add("flashp");
+ const c=sel()||L[0];
+ toast(L.length>1?("خصائص "+L.length+" عنصر محدد"):("خصائص: "+(label?label(c):"العنصر")+" — البداية "+c.start.toFixed(2)+"ث · المدة "+c.dur.toFixed(2)+"ث"))};
 // ================= INSPECTOR =================
 function opt(obj,cur,fn){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===cur?"selected":""}>${fn?fn(v):v}</option>`).join("")}
 function insp(){const el=$("#insp"),c=sel();
@@ -868,6 +886,7 @@ try{
   window.montageNative.onMenu(what=>{
    if(what==="import")openImportDialog();
    else if(what==="export"){const b=$("#bExp");if(b)b.click()}
+   else if(what==="selectAll"){selectAllClips()}
   });
  }
 }catch(e){}
