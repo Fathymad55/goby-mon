@@ -1,0 +1,62 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;background:#2a2630;overflow:hidden}canvas{display:block}</style></head><body>
+<script type="importmap">{"imports":{"three":"./vendor/three3/three.module.js","three/addons/":"./vendor/three3/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const {GLTFLoader}=await import('./vendor/three3/loaders/GLTFLoader.js');
+const Q=new URLSearchParams(location.search);
+const T=parseFloat(Q.get('t')||'0'), YAW=parseFloat(Q.get('yaw')||'0')*Math.PI/180;
+const W=parseInt(Q.get('w')||'540'), H=parseInt(Q.get('h')||'960');
+const rn=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+rn.setSize(W,H); rn.setPixelRatio(1); rn.outputColorSpace=THREE.SRGBColorSpace;
+rn.shadowMap.enabled=true; rn.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(rn.domElement);
+const sc=new THREE.Scene(); sc.background=new THREE.Color('#3a3340');
+const cam=new THREE.PerspectiveCamera(32,W/H,0.1,100);
+sc.add(new THREE.HemisphereLight(0xffffff,0x554455,1.25));
+const dl=new THREE.DirectionalLight(0xffffff,1.6); dl.position.set(-3,6,4); dl.castShadow=true;
+dl.shadow.mapSize.set(1024,1024); dl.shadow.camera.left=-6;dl.shadow.camera.right=6;dl.shadow.camera.top=6;dl.shadow.camera.bottom=-2;
+sc.add(dl);
+const gm=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#4a4450',roughness:1}));
+gm.rotation.x=-Math.PI/2; gm.receiveShadow=true; sc.add(gm);
+/* الباليت المعتمد من كاست 2D */
+const CAST=[
+ {shirt:'#4a7a6a',trousers:'#33384a',shoes:'#1c1c24',x:-1.35,z:0.45,ph:0.0},
+ {shirt:'#b8a06e',trousers:'#3a3f52',shoes:'#241d18',x: 0.0, z:0.0, ph:0.35},
+ {shirt:'#7d93b4',trousers:'#2c3550',shoes:'#1a1a22',x: 1.35,z:-0.45,ph:0.62}
+];
+const L=new GLTFLoader();
+const gltfs=await Promise.all(CAST.map(()=>L.loadAsync('./vendor/models/adult_cast.glb')));
+const mixers=[];
+gltfs.forEach((g,i)=>{
+  const c=CAST[i], root=g.scene;
+  root.position.set(c.x,0,c.z);
+  root.rotation.y=Math.PI;               /* يبص ناحية الكاميرا */
+  root.traverse(o=>{
+    if(o.isMesh||o.isSkinnedMesh){
+      o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
+      const m=o.material;
+      if(m&&m.name==='Shirt'){m.color=new THREE.Color(c.shirt); m.map=null; m.needsUpdate=true;}
+      if(m&&m.name==='Trousers'){m.color=new THREE.Color(c.trousers); m.map=null; m.needsUpdate=true;}
+      if(m&&m.name==='Shoes'){m.color=new THREE.Color(c.shoes); m.map=null; m.needsUpdate=true;}
+    }
+  });
+  sc.add(root);
+  {const bb=new THREE.Box3().setFromObject(root); (window.__dbg=window.__dbg||[]).push({i:i,pal:c.shirt,box:[bb.min.toArray().map(v=>+v.toFixed(2)),bb.max.toArray().map(v=>+v.toFixed(2))],mats:(()=>{const o=[];root.traverse(m=>{if(m.material)o.push(m.material.name+':'+(m.material.color?m.material.color.getHexString():'-')+':'+((m.geometry.attributes.position.count)||0))});return o})()});}
+  const mx=new THREE.AnimationMixer(root);
+  const clip=g.animations.find(a=>/walk/i.test(a.name))||g.animations[0];
+  const act=mx.clipAction(clip); act.play(); act.time=c.ph;
+  mixers.push(mx);
+});
+function frame(){
+  mixers.forEach(m=>m.setTime(T));
+  const R=parseFloat(Q.get('r')||'6.3'), ty=1.0;
+  cam.position.set(Math.sin(YAW)*R,1.75,Math.cos(YAW)*R);
+  cam.lookAt(parseFloat(Q.get('tx')||'0'),ty,0);
+  rn.render(sc,cam);
+  window.__ok=true;
+}
+frame();
+window.__frame=frame;
+function loop(){frame();requestAnimationFrame(loop);} loop();
+</script></body></html>
