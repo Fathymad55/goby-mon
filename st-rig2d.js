@@ -40,7 +40,10 @@ const FACES={
  C:{skullW:1.06,jawW:1.08,jawL:0.91,chinW:1.12,soft:0,eyeGap:1.06,eyeSize:0.97,browW:1.40,browLen:1.06,noseW:1.14,mouthW:1.05,age:0},
  D:{skullW:1.02,jawW:1.00,jawL:1.03,chinW:1.02,soft:0,eyeGap:1.02,eyeSize:0.91,browW:1.15,browLen:1.04,noseW:1.20,mouthW:1.02,age:1},
  E:{skullW:0.94,jawW:0.86,jawL:0.94,chinW:0.80,soft:1,eyeGap:0.96,eyeSize:1.16,browW:0.58,browLen:0.80,noseW:0.80,mouthW:0.90,eyeShape:1,age:0},
- F:{skullW:1.01,jawW:0.92,jawL:0.90,chinW:0.86,soft:1,eyeGap:1.08,eyeSize:1.02,browW:0.70,browLen:0.90,noseW:1.02,mouthW:1.06,eyeShape:2,age:0}};
+ F:{skullW:1.01,jawW:0.92,jawL:0.90,chinW:0.86,soft:1,eyeGap:1.08,eyeSize:1.02,browW:0.70,browLen:0.90,noseW:1.02,mouthW:1.06,eyeShape:2,age:0},
+ G:{skullW:1.06,jawW:0.89,jawL:0.85,chinW:0.80,soft:1,eyeGap:1.08,eyeSize:1.12,browW:0.50,browLen:0.82,noseW:0.86,mouthW:1.02,eyeShape:1,age:0},
+ H:{skullW:0.96,jawW:0.99,jawL:1.01,chinW:0.95,soft:.4,eyeGap:0.96,eyeSize:0.92,browW:0.88,browLen:1.04,noseW:1.12,mouthW:0.92,eyeShape:2,age:0},
+ I:{skullW:1.00,jawW:0.93,jawL:1.05,chinW:0.87,soft:1,eyeGap:1.02,eyeSize:1.00,browW:0.60,browLen:0.92,noseW:0.95,mouthW:1.05,eyeShape:1,age:1}};
 const M={hipH:112,spine:32,chest:30,neck:13.4,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
  hipHalf:9.45,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
 
@@ -206,16 +209,16 @@ const EXPRS={
  hurt:{eye:.45,brow:-.9,mouthCurve:-.5,tilt:.5,cheek:-.4,wide:.86,squint:.55,open:.3},
  shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65,squint:.3,cheek:.4}};
 const LOOKS={
- f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#33415c",shirt:"#e7e2d6",pants:"#2b3350",hairStyle:"none"},
- f_hair:{skin:"#f2cdb0",bodyType:"woman",face:"E",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#d9e3ef",pants:"#2b3350"},
- f_abaya:{bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#1f2436",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
- f_dress:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
- f_openabaya:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#12141c",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
- f_lace:{bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#141018",hairStyle:"none",lace:1,trim:"#efe6d2"},
+ f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",hairColor:"#241a16",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#33415c",shirt:"#e7e2d6",pants:"#2b3350",hairStyle:"none"},
+ f_hair:{skin:"#f2cdb0",bodyType:"woman",face:"E",hairColor:"#3a2418",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#d9e3ef",pants:"#2b3350"},
+ f_abaya:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"shirt",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#1f2436",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
+ f_dress:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
+ f_openabaya:{face:"H",hairColor:"#1d1512",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#12141c",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
+ f_lace:{face:"I",hairColor:"#2a1c15",bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#141018",hairStyle:"none",lace:1,trim:"#efe6d2"},
  m_bisht:{skin:"#d9a273",bodyType:"man",face:"C",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a",beard:1},
  m_casual:{skin:"#e8b98f",bodyType:"man",face:"A",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7ec4",pants:"#333a4d"},
  m_suit:{skin:"#f0c9a8",bodyType:"man",face:"B",top:"jacket",bottom:"trousers",sleeve:.85,shirt:"#22293d",shirt2:"#f2f4f8",pants:"#22293d"},
- m_galabeya:{skin:"#e3bb98",bodyType:"man",face:"D",brow:"#8d8983",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",beard:1}
+ m_galabeya:{skin:"#e3bb98",bodyType:"man",face:"D",brow:"#8d8983",top:"shirt",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",beard:1}
 };
 const ACTS={bend:"انحناء",fall:"وقوع",idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
 function resolveSeq(p,t){
