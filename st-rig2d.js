@@ -1513,7 +1513,10 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   if((ch.hairStyle||"short")!=="none"&&!ch.hijab)drawHair(g,cam,P,ch,L);
   drawHat(g,cam,P,ch,L);
   if(ch.hijab)drawHijab(g,cam,P,ch,L,false);
+  g.save();
+  {const hp=headPath(g,cam,P,1.0);if(hp)g.clip();}
   drawFace(g,cam,P,ch,L,t);
+  g.restore();
   if(ch.hijab)drawHijab(g,cam,P,ch,L,true);
  });
  items.sort((a,b)=>b.z-a.z);
@@ -1918,7 +1921,7 @@ function drawFace(g,cam,P,ch,L,tt){
   const A=q(-57,-16,1.075), B=q(-48,-38,1.075), C=q(-23,-52,1.07), D=q(0,-57,1.07), E=q(23,-52,1.07), F=q(48,-38,1.075), G=q(57,-16,1.075);
   const H=q(36,-26,1.0), L1=q(18,-38,1.0), I=q(0,-42,1.0), L2=q(-18,-38,1.0), J=q(-36,-26,1.0);
   const all=[A,B,C,D,E,F,G,H,L1,I,L2,J];
-  if(all.every(p2=>p2.vis>.02)){
+  if(D.vis>-.05&&all.filter(p2=>p2.vis>0).length>=6){
    g.save();
    headPath(g,cam,P,1.14);g.clip();
    g.beginPath();
