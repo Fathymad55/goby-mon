@@ -9164,7 +9164,7 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
  const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
  const st=()=>S.cam3||(S.cam3=def());
  const KS=()=>S.camK3||(S.camK3=[]);
@@ -9217,8 +9217,18 @@ const CAM3=(()=>{
   /* عدسة: البُعد البؤري الأطول والفتحة الأوسع = عمق ميدان أقل وبلور أقوى (اتجاه فيزيائي صحيح).
      التأثير هنا على عمق الميدان بس؛ الكادر نفسه بيتحكم فيه مجال الرؤية fov. */
   const lensK=Math.max(.2,Math.min(4,(+cm.focal||35)/50)), apK=Math.max(.25,Math.min(4,4/Math.max(1,+cm.fnum||4)));
+  /* إسقاط كاميرا (اختياري): الطبقة اللي على عمق بتتكبر بمقدار قسمة المنظور بالظبط،
+     فمقاسها على الشاشة بيفضل زي ما هو وهي على عمقها. ده اللي بيخلي تفكيك الصورة
+     لطبقات عمق يبان عمق حقيقي بدل ما يبان كل عنصر صغر/كبر لوحده. */
+  const proj=(+cm.proj||0)>=.5;
+  const scrW=M=>{const a=mul(vp.VP,M);
+   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+   const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
-   const M=model(w,h,z,P.rx||0,P.ry||0),mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
+   let M=model(w,h,z,P.rx||0,P.ry||0);
+   if(proj&&Math.abs(z)>1){const r0=scrW(model(w,h,0,P.rx||0,P.ry||0)),r1=scrW(M);
+    if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k,h*k,z,P.rx||0,P.ry||0)}}
+   const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(g.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
@@ -9545,6 +9555,9 @@ window.CAM3=CAM3;
   {id:"whipPan",fam:"fly",n:"بان سريع (موشن بلور)",hint:"لفة سريعة — الحواف بتسيح مع اتجاه الحركة",
    need:s=>s.n>=1,why:s=>"بيشتغل مع "+s.n+" طبقة — البلور بيطلع من سرعة الكاميرا نفسها",
    make:()=>[K(0,{az:-70,mblur:.75}),K(D(),{az:70,mblur:.75})]},
+  {id:"depthPush",fam:"dolly",n:"دخول في العمق ورجوع",hint:"الكاميرا تدخل جوه طبقات المشهد وترجع — بارالاكس قوي",
+   need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة بين "+s.n+" طبقات — الدخول بيبان لما الطبقات متباعدة",
+   make:()=>[K(0,{d:1.7,proj:1}),K(D()*.45,{d:.55,proj:1}),K(D(),{d:1.7,proj:1})]},
   {id:"dollyZoom",fam:"dolly",n:"دولي زوم (فيرتيجو)",hint:"يقرب ويفتح مجال الرؤية في نفس الوقت — الخلفية بتتمد",
    need:s=>s.n>=2,why:s=>s.n+" طبقات — دولي زوم بيبان لما فيه خلفية بعمق",
    make:()=>[K(0,{d:1.9,fov:32}),K(D(),{d:.75,fov:76})]},
