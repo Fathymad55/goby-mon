@@ -19,7 +19,8 @@ const STC={
  saveProject(p){const all=this.projects();const i=all.findIndex(x=>x.id===p.id);p.ts=Date.now();
   if(i<0)all.unshift(p);else all[i]=p;this.write("projects",all.slice(0,40));return p},
  delProject(id){this.write("projects",this.projects().filter(x=>x.id!==id))},
- newId(){return "st"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)},
+ newId(){try{if(typeof S!=="undefined"&&S&&typeof S.uid==="number")return S.uid++}catch(e){}
+  return Date.now()},
  clamp(v,a,b){return Math.max(a,Math.min(b,v))},
  ease(k,t){const E={lin:t=>t,smooth:t=>t*t*(3-2*t),in:t=>t*t*t,out:t=>1-Math.pow(1-t,3),back:t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}};
   return (E[k]||E.lin)(STC.clamp(t,0,1))}
