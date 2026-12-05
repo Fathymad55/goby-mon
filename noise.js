@@ -152,20 +152,22 @@
 }
 
  // بعد ما المشروع يفتح ويعمل ديكود للصوت، نعيد تطبيق التقليل على الكليبات اللي كانت متقفلة
- function reapplyAll(){
-  if(!window.S||!S.clips)return 0;
+ async function reapplyAll(){
+  if(typeof S==="undefined"||!S||!S.clips)return 0;
   let n=0;
   for(const c of S.clips){
    const amt=c.p&&c.p.nr;
    if(!amt||c._nrDone)continue;
    const b=bufFor(c);if(!b)continue;
    c._nrDone=1;
-   reduce(b,{amount:amt}).then(r=>{if(r.err)return;
+   try{
+    const r=await reduce(b,{amount:amt});
+    if(r.err)continue;
     if(c.type==="audio"){c.buf=r.buf;c.rb=null}else{c.abuf=r.buf}
     n++;
-    try{buildTL();req()}catch(e){}
-   });
+   }catch(e){}
   }
+  if(n){try{buildTL();req()}catch(e){}}
   return n;
  }
 

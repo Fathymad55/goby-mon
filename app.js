@@ -866,7 +866,7 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,mediaName:c.name}))});
+const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,mediaName:c.name}))});
 function autosave(){if(!S.dirty||!S.clips.length)return;try{localStorage.setItem(AK,ser());S.dirty=false;S.lastSave=Date.now();const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}catch(e){}}
 setInterval(autosave,30000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
 function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createElement("div");d.style.cssText="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9500;background:#1b1d23;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;max-width:92vw;direction:rtl;font-size:13px";
@@ -875,7 +875,7 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
 window.askBanner=askBanner;
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
  askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟ (الميديا لازم تتستورد تاني بنفس الاسم)").then(ok=>{if(!ok)return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();toast("تم استرجاع المشروع")})}catch(e){}}
+ S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}toast("تم استرجاع المشروع")})}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});req()}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);

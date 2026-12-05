@@ -57,7 +57,10 @@
   S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
   S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;S.marks=j.marks||[];
   sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
-  S.sel=null;S.msel=[];S.marks=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
+  S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
+  // الصوت المدمج بيتعمل له ديكود تاني، وأي تنقية صوت كانت متطبقة بتتعاد أوتوماتيك
+  try{await ensureClipAudio()}catch(e){}
+  try{if(window.NR&&NR.reapplyAll)await NR.reapplyAll()}catch(e){}
   cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
   toast(miss.length?"اتفتح المشروع، وفيه "+miss.length+" ملف مفقود":"اتفتح المشروع بالميديا");return miss}
  async function newProject(){if(S.clips.length)await backup("قبل مشروع جديد");
