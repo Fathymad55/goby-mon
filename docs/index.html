@@ -16430,7 +16430,7 @@ function gaitFoot(ph,S,lift){
 }
 
 function buildPose(p,t){
- if(p.char&&p.char.look&&LOOKS[p.char.look])p=Object.assign({},p,{char:Object.assign({},LOOKS[p.char.look],p.char)});
+ if(p.char&&p.char.look&&LOOKS[p.char.look])p=Object.assign({},p,{char:Object.assign({},p.char,LOOKS[p.char.look])});
  const S=resolveSeq(p,t);
  const S2=resolveSeq(p,Math.max(0,t-.085)), S3=resolveSeq(p,Math.max(0,t-.17));
  const BT=({man:{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5},woman:{h:.95,bd:.88,head:1.02,sh:.9,hip:1.12,bust:1,belly:0,nails:1,lips:"#b8384f",makeup:1},child:{h:.72,bd:.94,head:1.32,sh:.84,hip:.94,bust:0,belly:.7}})[(p.char&&p.char.bodyType)||"man"]||{h:1,bd:1,head:1,sh:1,hip:1,bust:0,belly:.5};
@@ -16812,7 +16812,7 @@ function ball(g,cam,c,r,color,L,line){
 
 /* ---------- رسم الشخصية ---------- */
 function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
- if(ch.look&&LOOKS[ch.look])ch=Object.assign({},LOOKS[ch.look],ch);
+ if(ch.look&&LOOKS[ch.look])ch=Object.assign({},ch,LOOKS[ch.look]);
  const BT=P.BT||{};
  const F=P.headF;
  const h=P.h,bd=P.bd, skin=ch.skin||"#e8b98f", shirt=ch.shirt||"#3f6fd8", pants=ch.pants||"#2a2f45",
@@ -16963,7 +16963,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     [-1,1].forEach(sd=>{
      const lo=cam.proj(vadd(hipP,vmul(rightW(P.yaw),sd*M.hipHalf*h*.62*bd)));
      const hi=cam.proj(vadd(sd<0?P.shL:P.shR,V(0,-1,0)));
-     if(lo.vis&&hi.vis)cap(g,lo,hi,Math.max(1,r1*.5),Math.max(1,r2*.46),shirt,ls,OUT,1);
+     if(lo.vis&&hi.vis)cap(g,lo,hi,Math.max(1,M.hipHalf*h*.58*bd*lo.s),Math.max(1,M.shoulder*h*.48*bd*hi.s),shirt,ls,OUT,1);
     });
    }
    if(wd==="shirt"){
@@ -17427,6 +17427,14 @@ function drawHair(g,cam,P,ch,L){
  const sg=g.createRadialGradient(bc.x-rAlong*.35,bc.y-rPerp*.4,rPerp*.1,bc.x,bc.y,rPerp*1.25);
  sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.82));
  g.fillStyle=sg;g.fill();
+ if(dotF>-.35){
+  g.beginPath();
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.46,Rpx*.97,Rpx*(.30+.13*(1-Math.abs(dotF))),hang,0,TAU);
+  g.fillStyle=shadeC(hairC,.98);g.fill();
+  g.beginPath();
+  g.ellipse(bc.x-dy*.02,bc.y-Rpx*.58,Rpx*.86,Rpx*.24,hang,Math.PI,TAU);
+  g.fillStyle=shadeC(hairC,1.12);g.fill();
+ }
  g.restore();
  }
  g.restore();
