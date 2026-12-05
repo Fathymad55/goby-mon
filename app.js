@@ -1679,23 +1679,6 @@ async function ttsOne(text,voice,style,key){
  let d=null;for(const s of j.steps||[])for(const c of s.content||[])if(c.type==="audio"&&c.data)d=c.data;if(!d)throw new Error("الرد مفيهوش صوت");
  const bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return await ac().decodeAudioData(u.buffer)}
 function ttsConcat(bufs){if(bufs.length===1)return bufs[0];const sr=bufs[0].sampleRate,n=bufs.reduce((s,b)=>s+b.length+Math.round(sr*.25),0),o=ac().createBuffer(1,n,sr),ch=o.getChannelData(0);let p=0;for(const b of bufs){ch.set(b.getChannelData(0),p);p+=b.length+Math.round(sr*.25)}return o}
-async function ttsGo(){const key=localStorage.getItem("montage_gk"),txt=$("#ttT").value.trim();if(!key)return toast("حط مفتاحك الأول (الخطوة 1)");if(!txt)return toast("اكتب النص");
- const v=$("#ttV").value,st=$("#ttS").value.trim(),parts=ttsSplit(txt),b=$("#ttG");b.disabled=true;const bufs=[];
- try{for(let i=0;i<parts.length;i++){b.textContent=`بيولد ${i+1}/${parts.length} ...`;bufs.push(await ttsOne(parts[i],v,st,key))}
-  const buf=ttsConcat(bufs);snap();addClip({type:"audio",track:"audio",buf,name:"تعليق "+v,dur:buf.duration,p:{vol:1}});buildTL();req();toast("اتضاف التعليق الصوتي على مسار الصوت")}
- catch(e){toast("فشل التوليد: "+e.message)}b.disabled=false;b.textContent="ولّد التعليق"}
-{const _bg3=buildGrid;buildGrid=function(){_bg3();if(tab!=="tts")return;const g=$("#grid");g.innerHTML="";const has=!!localStorage.getItem("montage_gk");
- const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.innerHTML=`<div style="padding:10px;line-height:1.7;font-size:12px;cursor:default">
- <b>1) مفتاحك (Gemini API key)</b><div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: ${has?"محفوظ ✓":"مش محفوظ"}</div>
- <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%"><div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">اطلب مفتاح مجاني (حسابك)</a></div>
- <b>2) الصوت</b><select id="ttV" style="width:100%">${GV.map(x=>`<option value="${x[0]}">${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
- <b>3) الأسلوب</b><input id="ttS" value="اقرأ بالعامية المصرية بنبرة وثائقية واضحة" style="width:100%">
- <b>4) النص</b><textarea id="ttT" rows="6" style="width:100%" placeholder="اكتب أو الصق النص (بيتقسم تلقائيا عند نهاية الجمل)"></textarea>
- <button id="ttG" style="width:100%">ولّد التعليق</button>
- <div style="color:var(--mu);font-size:11px;margin-top:6px">الحصة المجانية محدودة (حوالي 10 طلبات يوميا حسب ملاحظة سابقة). الأصوات هنا أصوات جوجل الجاهزة، مش نسخة طبق الأصل من إعدادات صوت مصر AI. الصوت المصري بيتحكم فيه حقل الأسلوب. ما اتجربش بمفتاح حقيقي.</div></div>`;g.appendChild(d);
- $("#ttKs").onclick=()=>{const k=$("#ttK").value.trim();if(!k)return;localStorage.setItem("montage_gk",k);$("#ttK").value="";toast("اتحفظ المفتاح على جهازك");buildGrid()};
- $("#ttKd").onclick=()=>{localStorage.removeItem("montage_gk");toast("اتمسح المفتاح");buildGrid()};$("#ttG").onclick=ttsGo}}
-
 // ===== v0.10.0: quick controls, 3-axis rotation, preview context menu, non-destructive crop on preview =====
 window.__cropEdit=null;
 const cropOf=c=>({x0:c.p.kx0||0,y0:c.p.ky0||0,x1:c.p.kx1??1,y1:c.p.ky1??1});

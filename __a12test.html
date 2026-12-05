@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><body><script src="/a12.js"></script><script>
+window.__f={};try{
+const keys=Object.keys(A12.PRE),W=1280,rowH=130,cv=document.createElement("canvas");cv.width=W;cv.height=rowH*keys.length+20;const c=cv.getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,W,cv.height);
+const T=2.4;let issues=[];
+keys.forEach((k,i)=>{const y0=10+i*rowH;c.fillStyle="#000";c.font="14px sans-serif";c.fillText(k+" — "+A12.PRE[k].n,8,y0+14);
+ // curves
+ const cx=(t)=>240+t/T*400;
+ [["ty","#d32f2f",-.3,.3],["sy","#1565c0",.5,1.5],["s","#2e7d32",0,1.6]].forEach(([p,col,lo,hi])=>{c.strokeStyle=col;c.beginPath();for(let t=0;t<=T;t+=.01){const r=A12.eval({k},t);const v=r[p];if(!isFinite(v))issues.push(k+":"+p+" NaN@"+t);const y=y0+rowH-22-(v-lo)/(hi-lo)*(rowH-40);t?c.lineTo(cx(t),y):c.moveTo(cx(t),y)}c.stroke()});
+ c.fillStyle="#555";c.font="11px sans-serif";c.fillText("ty (أحمر) sy (أزرق) s (أخضر)",240,y0+rowH-6);
+ // frames: box with squash/stretch at 8 times
+ for(let j=0;j<8;j++){const t=j*T/8*.9;const r=A12.eval({k,half:.12},t);const bx=680+j*70,by=y0+rowH*.65;c.save();c.globalAlpha=r.a;c.translate(bx+r.tx*60,by+r.ty*rowH);c.rotate(r.rot);c.scale(r.sx*r.s,r.sy*r.s);c.fillStyle="#ff7043";c.fillRect(-16,-32,32,32);c.restore();c.fillStyle="#999";c.fillRect(bx-24,by+1,48,1);c.fillStyle="#333";c.font="10px sans-serif";c.fillText(t.toFixed(2),bx-10,y0+rowH-6)}
+ // checks
+ const a=A12.eval({k},0),b=A12.eval({k},T);
+ const mn=keys.map(()=>0);
+});
+window.__f.curves=cv.toDataURL("image/jpeg",.9);
+// numeric checks
+const rep={};
+const e=(k,t)=>A12.eval({k},t);
+rep.jump_peakTy=Math.min(...[...Array(200)].map((_,i)=>e("jump",i*.01).ty)).toFixed(3);
+rep.jump_minSy=Math.min(...[...Array(200)].map((_,i)=>e("jump",i*.01).sy)).toFixed(3);
+rep.jump_maxSy=Math.max(...[...Array(200)].map((_,i)=>e("jump",i*.01).sy)).toFixed(3);
+rep.drop_end=JSON.stringify(e("drop",3));rep.popin_end=JSON.stringify(e("popin",3));rep.slideL_end=JSON.stringify(e("slideL",3));rep.slideL_0=JSON.stringify(e("slideL",0));
+rep.vol=[...Array(200)].map((_,i)=>{const r=e("jump",i*.01);return r.sx*r.sy}).reduce((a,b)=>Math.max(a,Math.abs(b-1)),0).toFixed(3);
+rep.easeEnds=Object.keys(A12.EASE).map(k=>k+":"+A12.EASE[k](0).toFixed(2)+","+A12.EASE[k](1).toFixed(2)).join(" ");
+rep.issues=issues.join(";");
+document.title="RES "+JSON.stringify(rep);
+}catch(e){document.title="RES ERR "+e+e.stack}
+</script>
