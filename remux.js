@@ -46,7 +46,7 @@
   let ok=false;
   try{ok=await fastExport(Object.assign({},opts,{container:"mp4"}))}
   finally{window.__captureExport=null}
-  if(!ok)throw new Error("التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده");
+  if(ok!==true)throw new Error("التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده");
   const r=await got;
   if(!r||!r.blob)throw new Error("مفيش ملف اتولد من التصدير");
   return await convert(r.blob,kind);

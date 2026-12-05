@@ -7345,28 +7345,69 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
  if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
  return out}
 async function fastExport(o){window.__EXPORTING=1;try{return await fastExport0(o)}finally{window.__EXPORTING=0;req()}}
-async function fastExport0(o){o=o||{};const mul=o.mul||100,fps=Math.max(1,Math.round(FPS()*mul/100));const b=$("#bExp"),W=S.w-S.w%2,H=S.h-S.h%2;const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,o.t1==null?S.dur:o.t1)),ED=t1-t0;const total=Math.max(1,Math.floor(ED*fps)),t00=performance.now();pause();
- const isW=o.container==="webm";const codec=isW?await pickVpCodec(W,H,fps):await pickCodec(W,H,fps);if(!codec)return false;
- const SR=48000;let acodec=null;for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
+let EXPSESS=null;
+function expHasPaused(){return !!(EXPSESS&&EXPSESS.paused&&!EXPSESS.done)}
+async function fastExport0(o){
+ o=o||{};
+ const norm={mul:o.mul||100,container:o.container||"mp4",t0:o.t0||0,t1:o.t1==null?S.dur:o.t1};
+ const X=EXPSESS;
+ const same=X&&!X.done&&X.paused&&X.norm.mul===norm.mul&&X.norm.container===norm.container&&Math.abs(X.norm.t0-norm.t0)<1e-6&&Math.abs(X.norm.t1-norm.t1)<1e-6;
+ if(!same){if(X&&!X.done){try{X.ve.close()}catch(e){}}
+  EXPSESS=await expStart(norm);if(!EXPSESS)return false}
+ else EXPSESS.resumed=true;
+ return await expRun(EXPSESS);
+}
+async function expStart(norm){
+ const mul=norm.mul,fps=Math.max(1,Math.round(FPS()*mul/100)),W=S.w-S.w%2,H=S.h-S.h%2;
+ const t0=Math.max(0,Math.min(norm.t0,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,norm.t1)),ED=t1-t0;
+ const total=Math.max(1,Math.floor(ED*fps));pause();
+ const isW=norm.container==="webm";
+ const codec=isW?await pickVpCodec(W,H,fps):await pickCodec(W,H,fps);if(!codec)return null;
+ const SR=48000;let acodec=null;
+ for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
  const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps},...(acodec?{audio:{codec:"A_OPUS",numberOfChannels:2,sampleRate:SR}}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H},...(acodec?{audio:{codec:acodec[1],numberOfChannels:2,sampleRate:SR}}:{}),fastStart:"in-memory"});
- let err=null,TD=0;const ve=new VideoEncoder({output:(ch,m)=>muxer.addVideoChunk(ch,m),error:e=>err=e});ve.configure({codec,width:W,height:H,bitrate:Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)),framerate:fps});
- const ec=document.createElement("canvas");ec.width=W;ec.height=H;const ex=ec.getContext("2d");
+ const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false};
+ X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
+ X.ve=new VideoEncoder({output:(ch,m)=>muxer.addVideoChunk(ch,m),error:e=>X.err=e});
+ X.ve.configure({codec,width:W,height:H,bitrate:Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)),framerate:fps});
+ S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
+ return X;
+}
+async function expRun(X){
+ const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
+ X.paused=false;window.__EXPPAUSE=false;
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
- vids().forEach(c=>{try{c.el.pause()}catch(e){}});
- for(let i=0;i<total;i++){const t=t0+i/fps;S.t=t;
+ for(;X.i<total;X.i++){
+  if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
+   expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — «ابدأ التصدير» يكمّل من نفس المكان");return "paused"}
+  const i=X.i,t=t0+i/fps;S.t=t;
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
-  const td0=performance.now();draw(ex,t,W,H,1,{});TD+=performance.now()-td0;const fr=new VideoFrame(ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});ve.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
-  while(ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
-  if(err)throw err;if(i%6===0){expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);await new Promise(r=>setTimeout(r,0))}}
- await ve.flush();
- b.textContent="تجهيز الصوت…";const ab=acodec?await renderAudioOffline(ED,SR,t0):null;
- if(ab){const ae=new AudioEncoder({output:(ch,m)=>muxer.addAudioChunk(ch,m),error:e=>err=e});ae.configure({codec:acodec[0],sampleRate:SR,numberOfChannels:2,bitrate:128000});
-  const CH=4800,L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;for(let o=0;o<ab.length;o+=CH){const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);const ad=new AudioData({format:"f32-planar",sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/SR*1e6),data:d});ae.encode(ad);ad.close();if((o/CH)%50===0)await new Promise(r=>setTimeout(r,0))}await ae.flush()}
- muxer.finalize();const blob=new Blob([muxer.target.buffer],{type:isW?"video/webm":"video/mp4"});await deliverBlob(blob,isW?"webm":"mp4");S.t=0;req();
- const secs=(performance.now()-t00)/1000;window.__lastExport={secs,dur:ED,frames:total,fps,mul,t0,t1,bytes:blob.size,codec,audio:acodec?acodec[1]:"none",drawSecs:TD/1000};b.textContent="تصدير فيديو";{const expF=Math.max(1,Math.floor(ED*fps)),okF=total===expF,okA=!!acodec,okB=blob.size>1024;
+  const td0=performance.now();draw(X.ex,t,W,H,1,{});X.TD+=performance.now()-td0;
+  const fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+  X.ve.encode(fr,{keyFrame:i%(fps*2)===0});fr.close();
+  while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
+  if(X.err)throw X.err;
+  if(i%6===0){expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);await new Promise(r=>setTimeout(r,0))}
+ }
+ await X.ve.flush();
+ b.textContent="تجهيز الصوت…";const ab=X.acodec?await renderAudioOffline(X.ED,X.SR,t0):null;
+ if(ab){const ae=new AudioEncoder({output:(ch,m)=>X.muxer.addAudioChunk(ch,m),error:e=>X.err=e});ae.configure({codec:X.acodec[0],sampleRate:X.SR,numberOfChannels:2,bitrate:128000});
+  const CH=4800,L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;
+  for(let o=0;o<ab.length;o+=CH){const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);const ad=new AudioData({format:"f32-planar",sampleRate:X.SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/X.SR*1e6),data:d});ae.encode(ad);ad.close();if((o/CH)%50===0)await new Promise(r=>setTimeout(r,0))}
+  await ae.flush()}
+ X.muxer.finalize();
+ const blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ await deliverBlob(blob,X.isW?"webm":"mp4");S.t=0;req();
+ const secs=(performance.now()-X.t00)/1000;
+ window.__lastExport={secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
+ b.textContent="تصدير فيديو";
+ {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
   const sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
-  expSummary((isW?"فيديو WebM ("+(codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو MP4 (H.264)")+(t0>0||ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:ED,secs,bytes:blob.size,audio:acodec?acodec[1]:"لا",sc});}toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+ED+" ث ("+(ED/secs).toFixed(1)+"x)");return true}
+  expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو MP4 (H.264)")+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
+ toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
+ X.done=true;EXPSESS=null;return true;
+}
 $("#bExp").onclick=()=>expDialog();
 /* زر استوديو الموشن والـ3D */
 try{if(!document.getElementById("bStudio")){const top=document.getElementById("top");
@@ -7454,7 +7495,7 @@ function expDialog(){
    <div class="ds-row"><input id="exT0" class="ds-in" type="number" step="0.1" min="0" value="0" disabled><input id="exT1" class="ds-in" type="number" step="0.1" min="0" disabled></div>
    <div id="exInfo" class="ds-note" style="background:#0006;border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-m);padding:8px;white-space:pre-wrap"></div>
    <div class="ds-row" style="align-items:flex-start"><div id="exDev" class="ds-note" style="margin:0;flex:2"></div><button type="button" id="exDevGo" class="ds-btn gh" style="flex:0 0 auto;padding:6px 9px;font-size:11.5px">طبّق المقترح</button></div>
-   <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
+   <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exPause" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏸ إيقاف</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
    <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
    <p class="ds-note">MOV و MKV: بيصدّر MP4 الأول وبعدين يحوّل الحاوية بس (stream copy) بمحرك ffmpeg المدمج — نفس الجودة بالظبط، والتحويل بياخد ثواني، وأول مرة بس بيحمّل المحرك.</p>
@@ -7467,6 +7508,7 @@ function expDialog(){
   document.body.appendChild(el);
   EXPUI={el,st:el.querySelector("#exSt"),sum:el.querySelector("#exSum"),info:el.querySelector("#exInfo"),dev:el.querySelector("#exDev")};
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
+  el.querySelector("#exPause").onclick=()=>{if(window.__EXPORTING){window.__EXPPAUSE=true;EXPUI.st.textContent="بيوقف بعد الفريم الحالي…"}else toast("مفيش تصدير شغال دلوقتي")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
   const info=()=>{const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
    EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}};
@@ -7507,7 +7549,7 @@ function expDialog(){
    }catch(e){EXPUI.st.textContent="فشل: "+(e.message||e);console.error(e)}
   };
  }
- EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent="";
+ EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent=expHasPaused()?"فيه تصدير متوقف عند فريم — «ابدأ التصدير» هيكمّل من نفس المكان":"";
  const ev=new Event("change");EXPUI.el.querySelector("#exKind").dispatchEvent(ev);
 }
 
@@ -12030,7 +12072,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   let ok=false;
   try{ok=await fastExport(Object.assign({},opts,{container:"mp4"}))}
   finally{window.__captureExport=null}
-  if(!ok)throw new Error("التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده");
+  if(ok!==true)throw new Error("التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده");
   const r=await got;
   if(!r||!r.blob)throw new Error("مفيش ملف اتولد من التصدير");
   return await convert(r.blob,kind);
