@@ -87,6 +87,7 @@
 
  const ALL=[];
  GROUPS.forEach(g=>g.items.forEach((it,i)=>{
+  it.params=it.p;                       /* نفس المرجع، عشان أي حد يقرأ items.params يلاقيها */
   ALL.push({id:g.id+"-"+i,group:g.id,groupName:g.name,label:it.label,params:it.p});
  }));
 

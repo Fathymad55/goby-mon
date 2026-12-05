@@ -13,7 +13,8 @@
  function clipFromParams(p,t){
   const im=imgByName(p.img);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
-   lay:p.lay||"auto",scale:Math.max(.3,Math.min(1.6,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
+   lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
+   scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
    hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
    panel:p.panel||"#f4f1ea",ink:p.ink||"#151515"};
@@ -28,11 +29,11 @@
    TOOL.render(cv,p,.9,{dur:+p.dur||6});
    return cv.toDataURL("image/png")}catch(e){return""}
  }
- function trayAdd(p,label){
+ function trayAdd(p,label,group){
   const arr=trayArr();
   const rec={id:"ct"+Date.now().toString(36),label:(label||p.title||"كارت").slice(0,42),
-   thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
-  arr.unshift(rec);if(arr.length>40)arr.pop();S.dirty=true;return rec;
+   group:group||"",thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
+  arr.unshift(rec);if(arr.length>160)arr.pop();S.dirty=true;return rec;
  }
  function trayPlace(rec){
   if(!window.STCLIP||!STCLIP.addToTimeline)return null;
@@ -44,7 +45,7 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,
+  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
   size(p){
@@ -86,6 +87,11 @@
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
     <input class="ds-in" id="cdS" placeholder="سطر تحت" value="${esc(p.sub)}" style="margin-top:6px">
     <input class="ds-in" id="cdC" placeholder="كابشن تحت الكارت" value="${esc(p.cap)}" style="margin-top:6px">
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">شريحة تصنيف (عاجل/تحذير)<input class="ds-in" id="cdTag" placeholder="مثال: عاجل" value="${esc(p.tag)}"></label>
+     <label class="ds-lab" style="margin:0;flex:none">لونها<input class="ds-in" type="color" id="cdTagCol" value="${p.tagCol||"#c62828"}"></label>
+    </div>
+    <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
     <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
     <div class="ds-seg" id="cdAl">${ALIGNS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.align||"top")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">شكل الكارت (صورة + نص)</label>
@@ -118,7 +124,8 @@
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
     <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
-    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button></div>
+    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
+     <button class="ds-btn" id="cdTrayFill" style="flex:none">املا بالقوالب</button></div>
     <div id="cdTrayList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
     <p class="ds-note">الكارت المحفوظ بيتنسخ على التايم لاين عند المؤشر، وتعديله بعد كده مش بيغيّر النسخ اللي اتحطت.</p>
     <p class="ds-note">الصورة بتتقصّ cover من غير تشويه. النص العربي بيتصغّر ويلفّ جوه مساحته لوحده. الحركة من الوقت مباشرة، فالمعاينة والتصدير نفس الحاجة.</p>`;
@@ -138,13 +145,17 @@
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
-   bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
+   bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
    const list=host.querySelector("#cdTrayList");
    const paintTray=()=>{
     if(!list)return;
     const arr=trayArr();
     if(!arr.length){list.innerHTML=`<p class="ds-note" style="margin:0">لسه فاضي — ظبط الكارت واضغط «احفظ الكارت في الصينية».</p>`;return}
-    list.innerHTML=arr.map(r=>`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
+    let lastG=null;
+    list.innerHTML=arr.map(r=>{
+     const head=(r.group&&r.group!==lastG)?`<div style="font-size:11px;font-weight:700;opacity:.75;margin:6px 0 2px">${esc(r.group)}</div>`:"";
+     lastG=r.group||lastG;
+     return head+`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
       <img src="${r.thumb||""}" style="width:56px;height:auto;border-radius:5px;flex:none" alt="">
       <div style="flex:1;min-width:0">
        <div style="font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.label)}</div>
@@ -153,7 +164,7 @@
         <button class="ds-btn" data-load="${r.id}" style="padding:2px 6px;font-size:11px">تعديل</button>
         <button class="ds-btn" data-del="${r.id}" style="padding:2px 6px;font-size:11px">×</button>
        </div>
-      </div></div>`).join("");
+      </div></div>`}).join("");
     list.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{
      const r=trayArr().find(x=>x.id===b.dataset.place);if(!r)return;
      const c=trayPlace(r);
@@ -165,6 +176,17 @@
      S.cardTray=trayArr().filter(x=>x.id!==b.dataset.del);S.dirty=true;paintTray();
      try{toast("اتشال من الصينية — الصور اللي على التايم لاين زي ما هي")}catch(e){}});
    };
+   const fillBtn=host.querySelector("#cdTrayFill");
+   if(fillBtn)fillBtn.onclick=()=>{
+    if(!window.CARDPRESETS){try{toast("مكتبة القوالب لسه بتحمّل")}catch(e){}return}
+    const arr=trayArr();let n=0;
+    CARDPRESETS.groups.forEach(g=>g.items.forEach(it=>{
+     const id="cp:"+g.id+":"+it.label;
+     if(arr.some(x=>x.id===id))return;
+     const rec=trayAdd(it.params,it.label,g.name);rec.id=id;n++;
+    }));
+    S.dirty=true;paintTray();
+    try{toast(n?("اتضاف "+n+" قالب للصينية"):"القوالب كلها موجودة في الصينية")}catch(e){}};
    const addBtn=host.querySelector("#cdTrayAdd");
    if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
    paintTray();
