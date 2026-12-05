@@ -124,6 +124,7 @@ function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,
 function drawClip(ctx,c,t,w,h,dt){
  c=(window.KFX&&KFX.apply(c,t))||c;
  const tr=t+(dt||0),lt=tr-c.start,ltr=t-c.start,P=c.kf?Object.assign({},c.p,kfP(c,lt)):c.p,px=(P.x??.5)*w,py=(P.y??.5)*h,o=trState(c,tr,w,h);
+ if(c.parent&&window.PARENT){const pr=PARENT.xf(c,t);o.tx+=pr.tx*w;o.ty+=pr.ty*h;o.s*=pr.s;o.rot+=pr.rot;o.a*=pr.a}
  let cxm=c.type==="media"||c.type==="bg"?w/2:px,cym=c.type==="media"||c.type==="bg"?h/2:py;
  ctx.save();
  const f=[FILT[c.filt]?.[1]||"",P.ac?"contrast(1.12) saturate(1.2) brightness(1.04)":"",o.blur?`blur(${o.blur*w/1080}px)`:""].filter(Boolean).join(" ");if(f)ctx.filter=f;
