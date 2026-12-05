@@ -17590,9 +17590,17 @@ function drawFace(g,cam,P,ch,L,tt){
   const base=e.y-eh-R*.14*e.s*k;
   const yA=base+brow*R*.20*e.s*sd*-1+((sd<0)?0:tilt*R*.115*e.s);
   const yB=base+brow*R*.20*e.s*sd+((sd<0)?tilt*R*.115*e.s:0);
-  g.beginPath();g.moveTo(e.x-bw,yA);
-  g.quadraticCurveTo(e.x,by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s+tilt*R*.02*e.s,e.x+bw,yB);
-  g.strokeStyle=ch.hair||"#241a17";g.lineWidth=Math.max(1.4,R*.085*e.s);g.lineCap="round";g.stroke();
+  const bcx=e.x, bcy=by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s+tilt*R*.02*e.s;
+  const bcol=ch.brow||shadeC(ch.hair||"#241a17",1.06);
+  g.strokeStyle=bcol;g.lineCap="round";
+  for(let bi=0;bi<3;bi++){
+   const u0=bi/3, u1=(bi+1)/3;
+   const q=(u)=>{const iu=1-u;return {x:iu*iu*(e.x-bw)+2*iu*u*bcx+u*u*(e.x+bw), y:iu*iu*yA+2*iu*u*bcy+u*u*yB};};
+   const p0=q(u0), p1=q((u0+u1)/2), p2=q(u1);
+   const tw=R*.085*e.s*(bi===1?1:(bi===0?.72:.5));
+   g.beginPath();g.moveTo(p0.x,p0.y);g.quadraticCurveTo(p1.x,p1.y,p2.x,p2.y);
+   g.lineWidth=Math.max(1.1,tw);g.stroke();
+  }
  });
  if(Math.abs(cheekF)>.06)[-1,1].forEach(sd=>{
   const c=surf(sd*40,-15,1.0);
