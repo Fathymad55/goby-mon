@@ -127,7 +127,7 @@ function drawClip(ctx,c,t,w,h,dt){
  if(c.parent&&window.PARENT){if(PARENT.sync)PARENT.sync(c);const pr=PARENT.xf(c,t);o.tx+=pr.tx*w;o.ty+=pr.ty*h;o.s*=pr.s;o.rot+=pr.rot;o.a*=pr.a;if(PARENT.crop)PARENT.crop(c,P,t)}
  let cxm=c.type==="media"||c.type==="bg"?w/2:px,cym=c.type==="media"||c.type==="bg"?h/2:py;
  ctx.save();
- const f=[FILT[c.filt]?.[1]||"",P.ac?"contrast(1.12) saturate(1.2) brightness(1.04)":"",o.blur?`blur(${o.blur*w/1080}px)`:""].filter(Boolean).join(" ");if(f)ctx.filter=f;
+ const f=[FILT[c.filt]?.[1]||"",P.ac?"contrast(1.12) saturate(1.2) brightness(1.04)":"",(window.TM?TM.frag(c):""),o.blur?`blur(${o.blur*w/1080}px)`:""].filter(Boolean).join(" ");if(f)ctx.filter=f;
  ctx.globalAlpha=clamp(o.a)*(P.op??1)*fadeG(c,lt)*(MB||1);
  if(MBF)ctx.filter=(ctx.filter&&ctx.filter!=="none"?ctx.filter+" ":"")+`blur(${MBF*w/1080}px)`;
  if(P.sh){ctx.shadowColor="rgba(0,0,0,.6)";ctx.shadowBlur=P.sh*w/1080;ctx.shadowOffsetY=P.sh*.4*w/1080;ctx.shadowOffsetX=P.sh*.15*w/1080} if(P.bm)ctx.globalCompositeOperation=P.bm;if(P.bl)ctx.filter=(ctx.filter&&ctx.filter!=="none"?ctx.filter+" ":"")+`blur(${P.bl*w/1080}px)`;
