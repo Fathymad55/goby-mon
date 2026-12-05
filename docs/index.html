@@ -16327,6 +16327,16 @@ function analyzeBuffer(buf){
 }
 
 /* ---------- الحركة: مقاطع (مشي/لف/كلام/إشارة…) ---------- */
+const EXPRS={
+ auto:null,
+ neutral:{eye:1,brow:0,mouthCurve:.2},
+ smile:{eye:.96,brow:.35,mouthCurve:.75,blush:.25},
+ laugh:{eye:.22,brow:.55,mouthCurve:.95,blush:.45},
+ sad:{eye:.82,brow:-.6,mouthCurve:-.7},
+ angry:{eye:.86,brow:-.85,mouthCurve:-.45},
+ surprise:{eye:1.25,brow:.8,mouthCurve:.05},
+ think:{eye:.76,brow:.42,mouthCurve:.05},
+ shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65}};
 const ACTS={idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين"};
 function resolveSeq(p,t){
  const seq=(p.seq&&p.seq.length)?p.seq:[{t:0,dur:999,act:"idle"}];
@@ -16490,6 +16500,8 @@ function buildPose(p,t){
  const toeL=vadd(ankL,vmul(toeDirL,M.footLen*h*.62));
  const toeR=vadd(ankR,vmul(vnorm(dirW(yaw+footDirR)),M.footLen*h*.62));
 
+ const fx=(p.char&&p.char.face)||"auto";
+ if(EXPRS[fx])Object.assign(expr,EXPRS[fx]);
  return {S:S,yaw:yaw,root:root,hip:hip,chest:chest,neck:neckP,headC:headC,headR:headR,
   headF:headFwd_(F,yaw),headUp:UP,headRight:RIGHT,
   shL:shL,shR:shR,elL:aL.mid,elR:aR.mid,haL:aL.end,haR:aR.end,
@@ -16670,11 +16682,17 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  const dep=pt=>{const q=cam.proj(pt);return q.vis?q.z:0};
  const rThigh=M.thigh*h*.17*bd, rShin=M.shin*h*.125*bd, rUp=M.upper*h*.115*bd, rFore=M.fore*h*.098*bd;
  const sleeve=clamp(ch.sleeve==null?.55:ch.sleeve,0,1);
+ const wd=ch.top||"sweater", botS=ch.bottom||"trousers", hatS=ch.hat||"none";
+ const inner=ch.shirt2||"#eef1f7";
+ const sleeveLen=({sweater:sleeve,shirt:clamp(sleeve,.55,.7),jacket:clamp(sleeve,.78,.9),hoodie:.92,vest:0})[wd];
+ const cov=(botS==="shorts")?.5:(botS==="skirt"?0:1);
 
  function leg(hip,knee,ank,toe){
   push(dep(vlerp(hip,ank,.5)),()=>{
+   if(cov<1){cyl(g,cam,hip,knee,rThigh*.94,skin,L,alpha(line,.3));cyl(g,cam,knee,ank,rShin*.94,skin,L,alpha(line,.3));}
    cyl(g,cam,hip,knee,rThigh,pants,L,OUT);
-   cyl(g,cam,knee,ank,rShin,pants,L,OUT);
+   if(cov>=1)cyl(g,cam,knee,ank,rShin,pants,L,OUT);
+   else if(cov>.02)cyl(g,cam,knee,vlerp(knee,ank,cov*2-1),rShin*.98,pants,L,OUT);
    const a1=cam.proj(ank),a2=cam.proj(toe);
    if(a1.vis&&a2.vis)cap(g,a1,a2,Math.max(1,rShin*1.05*a1.s),Math.max(1,rShin*.7*a2.s),shoes,ls,alpha(shadeC(shoes,.4),.6),1);
   });
@@ -16686,11 +16704,37 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const a=cam.proj(P.hip), b=cam.proj(vlerp(P.hip,P.chest,.42));
   if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.2*bd*a.s),Math.max(1,M.hipHalf*h*1.3*bd*b.s),pants,ls,OUT,1);
  });
+ if(botS==="skirt"){
+  push(dep(P.hip)-1,()=>{
+   const a=cam.proj(vadd(P.hip,V(0,M.hipH*h*.08,0)));
+   const kn=vlerp(P.knL,P.knR,.5), b=cam.proj(vlerp(P.hip,kn,.98));
+   if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.15*bd*a.s),Math.max(1,M.hipHalf*h*2.15*bd*b.s),pants,ls,OUT,1);
+  });
+ }
  push(dep(vlerp(P.chest,P.neck,.4)),()=>{
   const a=cam.proj(vlerp(P.hip,P.chest,.55)), b=cam.proj(P.neck);
   if(a.vis&&b.vis){
    const r1=M.hipHalf*h*1.35*bd*a.s, r2=M.shoulder*h*.8*bd*b.s;
-   cap(g,a,b,r1,r2,shirt,ls,OUT,1.2);
+   cap(g,a,b,r1,r2,wd==="jacket"?inner:shirt,ls,OUT,1.2);
+   if(wd==="jacket"){
+    const hipP=vlerp(P.hip,P.chest,.55);
+    [-1,1].forEach(sd=>{
+     const lo=cam.proj(vadd(hipP,vmul(rightW(P.yaw),sd*M.hipHalf*h*.62*bd)));
+     const hi=cam.proj(vadd(sd<0?P.shL:P.shR,V(0,-1,0)));
+     if(lo.vis&&hi.vis)cap(g,lo,hi,Math.max(1,r1*.5),Math.max(1,r2*.46),shirt,ls,OUT,1);
+    });
+   }
+   if(wd==="shirt"){
+    const nc=cam.proj(P.neck);
+    if(nc.vis){const cw=Math.max(1,M.shoulder*h*.34*nc.s),chh=Math.max(1,M.shoulder*h*.2*nc.s);
+     g.beginPath();g.moveTo(nc.x-cw,nc.y+chh*.1);g.lineTo(nc.x,nc.y+chh*1.15);g.lineTo(nc.x-cw*.15,nc.y-chh*.5);g.closePath();g.fillStyle=shadeC(shirt,.82);g.fill();
+     g.beginPath();g.moveTo(nc.x+cw,nc.y+chh*.1);g.lineTo(nc.x,nc.y+chh*1.15);g.lineTo(nc.x+cw*.15,nc.y-chh*.5);g.closePath();g.fillStyle=shadeC(shirt,.82);g.fill();}
+    for(let bi=1;bi<=4;bi++){const q=cam.proj(vlerp(a,b,.18+bi*.16));
+     if(q.vis){g.beginPath();g.arc(q.x,q.y,Math.max(1,q.s*1.05),0,TAU);g.fillStyle=shadeC(shirt,.55);g.fill();}}
+   }
+   if(wd==="hoodie"){
+    ball(g,cam,vadd(P.neck,vadd(vmul(P.headF,-M.headR*h*.62),V(0,-M.chest*h*.1,0))),M.headR*h*.66,shadeC(shirt,.86),L,OUT);
+   }
    const sl=cam.proj(vadd(P.shL,V(0,-2,0))), sr=cam.proj(vadd(P.shR,V(0,-2,0)));
    if(sl.vis&&sr.vis)cap(g,sl,sr,Math.max(1,M.shoulder*h*.28*bd*sl.s),Math.max(1,M.shoulder*h*.28*bd*sr.s),shirt,ls,OUT,1);
    const c1=cam.proj(P.neck);
@@ -16704,9 +16748,10 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  });
  function arm(sh,el,ha){
   push(dep(vlerp(sh,ha,.5)),()=>{
-   const midEl=vlerp(sh,el,sleeve);
-   cyl(g,cam,sh,midEl,rUp*1.02,shirt,L,OUT);
-   if(sleeve<.98)cyl(g,cam,midEl,el,rUp*.92,skin,L,alpha(line,.35));
+   const midEl=vlerp(sh,el,sleeveLen);
+   if(sleeveLen>0.02)cyl(g,cam,sh,midEl,rUp*1.02,shirt,L,OUT);
+   if(sleeveLen<.98)cyl(g,cam,midEl,el,rUp*.92,skin,L,alpha(line,.35));
+   if(sleeveLen>0.02&&sleeveLen<.99){const cq=cam.proj(midEl);if(cq.vis){g.beginPath();g.arc(cq.x,cq.y,Math.max(1,rUp*cq.s*.95),0,TAU);g.fillStyle=shadeC(shirt,.8);g.fill();}}
    cyl(g,cam,el,ha,rFore,skin,L,alpha(line,.35));
    ball(g,cam,vlerp(el,ha,.82),rFore*1.15,skin,L,alpha(line,.35));
   });
@@ -16731,12 +16776,30 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  push(dep(P.headC)-2,()=>{
   ball(g,cam,P.headC,P.headR,skin,L,alpha(shadeC(skin,.4),.6));
   if((ch.hairStyle||"short")!=="none")drawHair(g,cam,P,ch,L);
+  drawHat(g,cam,P,ch,L);
   drawFace(g,cam,P,ch,L);
  });
  items.sort((a,b)=>b.z-a.z);
  for(const it of items){try{it.f()}catch(e){try{window.__rigerr=String(e&&e.stack||e)}catch(x){}}}
 }
 
+function drawHat(g,cam,P,ch,L){
+ const hat=ch.hat||"none"; if(hat==="none")return;
+ const C=P.headC,R=P.headR;
+ const pc=cam.proj(vadd(C,vmul(P.headUp,R*.5))); if(!pc.vis)return;
+ const Rpx=R*pc.s, col=ch.hatColor||ch.shirt||"#c2452f";
+ g.beginPath();g.ellipse(pc.x,pc.y,Rpx*1.05,Rpx*.92,0,Math.PI,TAU);g.fillStyle=col;g.fill();
+ g.strokeStyle=alpha(shadeC(col,.4),.7);g.lineWidth=Math.max(1,R*.05*pc.s);g.stroke();
+ if(hat==="beanie"){
+  g.fillStyle=col;g.fillRect(pc.x-Rpx*1.05,pc.y-Rpx*.06,Rpx*2.1,Rpx*.3);
+  g.fillStyle=shadeC(col,.78);g.fillRect(pc.x-Rpx*1.05,pc.y+Rpx*.2,Rpx*2.1,Rpx*.12);
+ } else {
+  const fw=cam.proj(vadd(C,vmul(P.headF,R*1.1)));
+  let dx=fw.x-pc.x, dy=fw.y-pc.y; const dl=Math.hypot(dx,dy)||1;
+  g.beginPath();g.ellipse(pc.x+dx/dl*Rpx*.62,pc.y+dy/dl*Rpx*.3+Rpx*.06,Rpx*.9,Rpx*.3,Math.atan2(dy,dx),0,TAU);
+  g.fillStyle=shadeC(col,.82);g.fill();
+ }
+}
 function drawFace(g,cam,P,ch,L){
  const C=P.headC,R=P.headR,F=P.headF,UP=P.headUp,RG=P.headRight,ex=P.expr||{};
  function surf(az,el,rr){
@@ -16772,9 +16835,14 @@ function drawFace(g,cam,P,ch,L){
   }
   g.beginPath();g.ellipse(e.x,e.y-eh*.55,ew*1.02,eh*.35,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.75);g.lineWidth=Math.max(1,R*.035*e.s);g.stroke();
   const by=e.y-eh-R*.2*e.s*k, bw=ew*1.25;
-  g.beginPath();g.moveTo(e.x-bw,e.y-eh-R*.26*e.s*k+brow*R*.12*e.s*sd*-1);
-  g.quadraticCurveTo(e.x,by-R*.09*e.s*(1-Math.abs(brow)*.4),e.x+bw,e.y-eh-R*.26*e.s*k+brow*R*.12*e.s*sd);
+  g.beginPath();g.moveTo(e.x-bw,e.y-eh-R*.26*e.s*k+brow*R*.26*e.s*sd*-1);
+  g.quadraticCurveTo(e.x,by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s,e.x+bw,e.y-eh-R*.26*e.s*k+brow*R*.26*e.s*sd);
   g.strokeStyle=ch.hair||"#241a17";g.lineWidth=Math.max(1.2,R*.07*e.s);g.lineCap="round";g.stroke();
+ });
+ const blush=clamp(ex.blush||0,0,1);
+ if(blush>0)[-1,1].forEach(sd=>{
+  const c=surf(sd*64,-14,1.0);
+  if(c.vis>.1){g.beginPath();g.ellipse(c.x,c.y,R*.18*c.s,R*.11*c.s,0,0,TAU);g.fillStyle="rgba(232,112,120,"+(.42*blush).toFixed(3)+")";g.fill();}
  });
  const nz=surf(0,-3,1.02);
  if(nz.vis>.1){
@@ -17144,7 +17212,8 @@ function DEF(){
  return {
   w:1280,h:720,dur:dur,
   char:{skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
-   eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1},
+   eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
+   top:"sweater",bottom:"trousers",hat:"none",face:"auto"},
   dir:{auto:1,yaw:0},
   seq:[
    {t:0,dur:2.6,act:"walk",x0:-300,x1:-40,yaw0:90,yaw1:90},
@@ -17264,6 +17333,10 @@ function ui(host,ctx){
    <label class="ds-lab">قصة الشعر</label><select class="ds-in" data-path="char.hairStyle">${opts({short:"قصير",bun:"كعكة",long:"طويل",none:"بدون"},p.char.hairStyle)}</select>
    ${col("char.shirt","القميص",p.char.shirt)}${col("char.pants","البنطلون",p.char.pants)}${col("char.shoes","الجزمة",p.char.shoes)}
    ${row("char.height","الطول",p.char.height,.8,1.2,.01)}${row("char.build","الجسم",p.char.build,.8,1.25,.01)}${row("char.sleeve","طول الكم",p.char.sleeve,0,1,.05)}
+   <label class="ds-lab">الهدوم (فوق)</label><select class="ds-in" data-path="char.top">${opts({sweater:"بلوفر",shirt:"قميص بأزرار",jacket:"جاكيت مفتوح",hoodie:"هودي",vest:"بدون أكمام"},p.char.top)}</select>
+   <label class="ds-lab">تحت</label><select class="ds-in" data-path="char.bottom">${opts({trousers:"بنطلون",shorts:"شورت",skirt:"جيبة"},p.char.bottom)}</select>
+   <label class="ds-lab">على الدماغ</label><select class="ds-in" data-path="char.hat">${opts({none:"بدون",cap:"كاب",beanie:"طاقية"},p.char.hat)}</select>
+   <label class="ds-lab">تعبير الوش</label><select class="ds-in" data-path="char.face">${opts({auto:"تلقائي مع الحركة",neutral:"عادي",smile:"مبتسم",laugh:"ضحك",sad:"زعلان",angry:"متضايق",surprise:"مندهش",think:"بيفكر",shy:"مكسوف"},p.char.face)}</select>
    ${chk("char.glasses","نضارة",p.char.glasses)}${chk("char.beard","دقن",p.char.beard)}
   </details>
   <details><summary><b>🧭 الاتجاه الحر (لف 360°)</b></summary>
