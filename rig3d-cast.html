@@ -5,14 +5,14 @@
 import * as THREE from 'three';
 const {GLTFLoader}=await import('./vendor/three3/loaders/GLTFLoader.js');
 const Q=new URLSearchParams(location.search);
-const T=parseFloat(Q.get('t')||'0'), YAW=parseFloat(Q.get('yaw')||'0')*Math.PI/180;
+let T=parseFloat(Q.get('t')||'0'), YAWD=parseFloat(Q.get('yaw')||'0');
 const W=parseInt(Q.get('w')||'540'), H=parseInt(Q.get('h')||'960');
 const rn=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 rn.setSize(W,H); rn.setPixelRatio(1); rn.outputColorSpace=THREE.SRGBColorSpace;
 rn.shadowMap.enabled=true; rn.shadowMap.type=THREE.PCFSoftShadowMap;
 document.body.appendChild(rn.domElement);
 const sc=new THREE.Scene(); sc.background=new THREE.Color('#3a3340');
-const cam=new THREE.PerspectiveCamera(32,W/H,0.1,100);
+const cam=new THREE.PerspectiveCamera(parseFloat(Q.get('fov')||'40'),W/H,0.1,100);
 sc.add(new THREE.HemisphereLight(0xffffff,0x554455,1.25));
 const dl=new THREE.DirectionalLight(0xffffff,1.6); dl.position.set(-3,6,4); dl.castShadow=true;
 dl.shadow.mapSize.set(1024,1024); dl.shadow.camera.left=-6;dl.shadow.camera.right=6;dl.shadow.camera.top=6;dl.shadow.camera.bottom=-2;
@@ -36,6 +36,7 @@ gltfs.forEach((g,i)=>{
     if(o.isMesh||o.isSkinnedMesh){
       o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
       const m=o.material;
+      if(m){m.transparent=false;m.depthWrite=true;m.alphaTest=0;m.side=THREE.FrontSide;m.needsUpdate=true;}
       if(m&&m.name==='Shirt'){m.color=new THREE.Color(c.shirt); m.map=null; m.needsUpdate=true;}
       if(m&&m.name==='Trousers'){m.color=new THREE.Color(c.trousers); m.map=null; m.needsUpdate=true;}
       if(m&&m.name==='Shoes'){m.color=new THREE.Color(c.shoes); m.map=null; m.needsUpdate=true;}
@@ -50,7 +51,7 @@ gltfs.forEach((g,i)=>{
 });
 function frame(){
   mixers.forEach(m=>m.setTime(T));
-  const R=parseFloat(Q.get('r')||'6.3'), ty=1.0;
+  const R=parseFloat(Q.get('r')||'9'), ty=1.0, YAW=YAWD*Math.PI/180;
   cam.position.set(Math.sin(YAW)*R,1.75,Math.cos(YAW)*R);
   cam.lookAt(parseFloat(Q.get('tx')||'0'),ty,0);
   rn.render(sc,cam);
@@ -58,5 +59,6 @@ function frame(){
 }
 frame();
 window.__frame=frame;
+window.__set=(t,yaw)=>{T=t;YAWD=yaw;frame();};
 function loop(){frame();requestAnimationFrame(loop);} loop();
 </script></body></html>
