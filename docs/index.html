@@ -9235,7 +9235,11 @@ const CAM3=(()=>{
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
    if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
-   try{drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
+   /* سرعة كل طبقة لوحدها (اختياري): انزلاق بسرعة بكسل/ثانية لكل طبقة، فكل عمق
+      يتحرك بمعدله هو جنب حركة الكاميرا. صفر = مفيش أي تغيير في الرسم. */
+   const sp=+((it.c.p&&it.c.p.dspd)||0),spy=+((it.c.p&&it.c.p.dspdy)||0);
+   try{if(sp||spy){const dt=t-(it.c.start||0);x.save();x.translate(sp*dt,spy*dt);drawClipMB(x,strip(it.c),t,w,h);x.restore()}
+   else drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
    if(dof>0)x.filter="none";
    let tx=g.tex[i];if(!tx){tx=g.tex[i]=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,tx);
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
@@ -9555,9 +9559,12 @@ window.CAM3=CAM3;
   {id:"whipPan",fam:"fly",n:"بان سريع (موشن بلور)",hint:"لفة سريعة — الحواف بتسيح مع اتجاه الحركة",
    need:s=>s.n>=1,why:s=>"بيشتغل مع "+s.n+" طبقة — البلور بيطلع من سرعة الكاميرا نفسها",
    make:()=>[K(0,{az:-70,mblur:.75}),K(D(),{az:70,mblur:.75})]},
-  {id:"depthPush",fam:"dolly",n:"دخول في العمق ورجوع",hint:"الكاميرا تدخل جوه طبقات المشهد وترجع — بارالاكس قوي",
+  {id:"depthPush",fam:"dolly",n:"دخول في العمق (يعدّي القريبة)",hint:"الكاميرا تدخل وتعدّي الطبقة القريبة وترجع — أقوى إحساس بالدخول",
    need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة بين "+s.n+" طبقات — الدخول بيبان لما الطبقات متباعدة",
    make:()=>[K(0,{d:1.7,proj:1}),K(D()*.45,{d:.55,proj:1}),K(D(),{d:1.7,proj:1})]},
+  {id:"depthPushSoft",fam:"dolly",n:"دخول في العمق (يقف قبل القريبة)",hint:"دخول أهدى: يقف قبل ما يعدّي الطبقة القريبة ويرجع",
+   need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة — الدخول الهادي محتاج مسافة بين الطبقات",
+   make:()=>[K(0,{d:1.6,proj:1}),K(D()*.45,{d:.95,proj:1}),K(D(),{d:1.6,proj:1})]},
   {id:"dollyZoom",fam:"dolly",n:"دولي زوم (فيرتيجو)",hint:"يقرب ويفتح مجال الرؤية في نفس الوقت — الخلفية بتتمد",
    need:s=>s.n>=2,why:s=>s.n+" طبقات — دولي زوم بيبان لما فيه خلفية بعمق",
    make:()=>[K(0,{d:1.9,fov:32}),K(D(),{d:.75,fov:76})]},
@@ -9792,6 +9799,115 @@ window.CAM3=CAM3;
  }
  setInterval(()=>{try{attach();wrapProg()}catch(e){}},1500);
  window.WORKLOG={get:()=>({total:D.total,proj:Object.assign({},D.proj)}),fmt,line,shortLine,flush,attach,wrapProg,idleSecs:IDLE_S,active,lastInputAt:()=>lastInput};
+})();
+
+</script>
+<script>
+/* ==========================================================
+   depthstack.js — تقسيم صورة واحدة لطبقات عمق بضغطة
+   الأصل بيقعد في النص، وكل نسخة بتاخد عمق مختلف بنفس المقاس على الشاشة
+   (بالإسقاط)، فالكاميرا لما تتحرك بتطلع بارالاكس حقيقي بين الطبقات.
+   المستخدم بعد كده بيقص كل طبقة بالماسك اللي عايزه.
+   ========================================================== */
+(function(){
+ if(window.DSTK)return;
+ const LBL="قسّم لطبقات عمق";
+ function cur(){try{return (typeof sel==="function")?sel():null}catch(e){return null}}
+ function split(n,spread,drift){
+  const c=cur();
+  if(!c)return toast("اختار العنصر الأول (صورة أو فيديو)");
+  if(c.type!=="media")return toast("التقسيم بيشتغل على صورة أو فيديو");
+  n=Math.max(2,Math.min(8,n|0||3));spread=Math.max(200,Math.min(4000,spread|0||1400));drift=Math.max(-200,Math.min(200,+drift||0));
+  snap();
+  const base=JSON.parse(JSON.stringify(c.p||{}));
+  const step=n>1?spread/(n-1):0, made=[];
+  for(let i=0;i<n;i++){
+   const z=Math.round(spread/2-i*step);
+   const sp=drift?Math.round(drift*(z/(spread/2))):0;
+   if(i===0){c.p=Object.assign({},base,{d3:true,z3:z,dspd:sp});made.push(c);continue}
+   const at=Math.max(0,S.tracks.findIndex(t=>t.id===c.track));
+   const tr={id:S.tid++,k:"media",n:"طبقة عمق "+(i+1)};
+   S.tracks.splice(at,0,tr);
+   const cp=Object.assign({},c,{id:S.uid++,track:tr.id,p:Object.assign({},base,{d3:true,z3:z,dspd:sp})});
+   if(c.kf)cp.kf=JSON.parse(JSON.stringify(c.kf));
+   S.clips.push(cp);made.push(cp);
+  }
+  S.cam3=Object.assign({},(S.cam3||{}),{on:true,proj:1});
+  S.sel=made[0].id;
+  buildTL();insp();req();
+  toast(n+" طبقة عمق من "+Math.round(spread/2)+" لـ −"+Math.round(spread/2)+" — الإسقاط اشتغل، حرّك الكاميرا");
+  return made;
+ }
+ window.DSTK={split:split,layers:()=>S.clips.filter(c=>c.p&&c.p.d3&&c.type==="media")};
+ /* زرار في لوحة الخصائص جنب «نسخة فوق الأصل» */
+ const _i=insp;
+ insp=function(){
+  _i();
+  try{
+   const el=document.getElementById("insp");if(!el||el.querySelector("#dsBtn"))return;
+   const c=cur();if(!c||c.type!=="media")return;
+   el.insertAdjacentHTML("beforeend",'<div style="margin-top:8px;display:flex;gap:6px;align-items:center;direction:rtl"><button id="dsBtn" style="flex:1;border-radius:14px">'+LBL+'</button><select id="dsN" style="width:70px;padding:4px"><option value="2">طبقتين</option><option value="3" selected>٣ طبقات</option><option value="4">٤ طبقات</option><option value="5">٥ طبقات</option><option value="6">٦ طبقات</option></select></div><div style="margin-top:6px;display:flex;gap:6px;align-items:center;direction:rtl"><span style="font-size:11px;color:#8b9bb8">سرعة كل طبقة (القريبة بتتحرك أكتر)</span><select id="dsSpd" style="flex:1;padding:4px"><option value="0" selected>ثابتة (زي الكاميرا بس)</option><option value="12">خفيفة</option><option value="25">متوسطة</option><option value="50">قوية</option></select></div>');
+   document.getElementById("dsBtn").onclick=()=>{const s=document.getElementById("dsN"),v=document.getElementById("dsSpd");split(s?+s.value:3,1400,v?+v.value:0)};
+  }catch(e){}
+ };
+})();
+
+</script>
+<script>
+/* ==========================================================
+   expguard.js — حماية من التصدير الفاضي في الآخر
+   قبل أي تصدير: لو نهاية التصدير بعد آخر محتوى في المشروع، بيظهر
+   تحذير بالمدة بالأرقام، ومعاه اختيار: قصّر المدة، ثبّت آخر فريم،
+   أو كمّل زي ما هو. الافتراضي إنه ميسيبكش تصدّر فريمات فاضية بالساكت.
+   ========================================================== */
+(function(){
+ if(window.__expGuard)return;window.__expGuard=1;
+ const rawStart=expStart, rawDraw=draw, rawRun=expRun;
+ function lastContent(){
+  let e=0;
+  for(const c of (S.clips||[])){
+   if(!c||c.type==="fx"||c.type==="audio")continue;
+   const b=+c.start||0,d=+c.dur||0;if(b+d>e)e=b+d;
+  }
+  return e;
+ }
+ function ask(msg,labels){
+  return new Promise(res=>{
+   const o=document.createElement("div");
+   o.id="expGuardOv";
+   o.style.cssText="position:fixed;inset:0;z-index:400;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px";
+   o.innerHTML='<div style="max-width:460px;width:100%;background:#151a2b;border:1px solid #2a3350;border-radius:16px;padding:14px;direction:rtl">'
+    +'<h3 style="margin:0 0 8px;font-size:15px">قبل التصدير</h3>'
+    +'<p id="egMsg" style="margin:0 0 12px;font-size:12.5px;line-height:1.8;color:#cbd6ea"></p>'
+    +labels.map((L,i)=>'<button id="egB'+i+'" style="width:100%;margin-top:6px;padding:9px;border-radius:12px;border:1px solid #2a3350;background:'+(i===0?"#1d4ed8":"#1b2136")+';color:#fff;font-size:12.5px;cursor:pointer">'+L+'</button>').join("")
+    +'</div>';
+   document.body.appendChild(o);
+   o.querySelector("#egMsg").textContent=msg;
+   labels.forEach((L,i)=>{const b=o.querySelector("#egB"+i);if(b)b.onclick=()=>{o.remove();res(i)}});
+  });
+ }
+ expStart=async function(norm){
+  try{
+   norm=norm||{};
+   const t0=Math.max(0,+norm.t0||0), t1=Math.min(+norm.t1||S.dur,S.dur), last=lastContent();
+   if(last>0.01 && t1>last+0.05 && t1-t0>0.1){
+    const empty=+(t1-last).toFixed(2);
+    const msg="التصدير لآخر "+t1.toFixed(2)+" ثانية، وآخر حاجة في المشروع بتخلص عند "+last.toFixed(2)+" ثانية. "
+      +"يعني آخر "+empty+" ثانية هتطلع فاضية (سودة).";
+    const pick=await ask(msg,["قصّر المدة لـ "+last.toFixed(2)+" ثانية","ثبّت آخر فريم لحد النهاية","كمّل زي ما هو (هيكون فيه فاضي في الآخر)"]);
+    if(pick===0)norm=Object.assign({},norm,{t1:last});
+    else if(pick===1)window.__EXPHOLD_END=last;
+   }
+  }catch(e){console.error("expguard",e)}
+  return await rawStart(norm)
+ };
+ draw=function(cx,t,w,h,s,o){
+  if(window.__EXPHOLD_END!=null && t>window.__EXPHOLD_END-0.001)t=window.__EXPHOLD_END-0.001;
+  return rawDraw(cx,t,w,h,s,o);
+ };
+ /* علامة «ثبّت آخر فريم» لازم تفضل شغالة طول التصدير، فبتتشال لما expRun يخلص */
+ expRun=async function(X){try{return await rawRun(X)}finally{window.__EXPHOLD_END=null}};
+ window.EXPGUARD={lastContent};
 })();
 
 </script>
@@ -20947,6 +21063,10 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   shadow:{n:"ظل ساقط",d:{str:.5,dist:24,ang:60,r:12},c:[["str","القوة",0,1,.01],["dist","المسافة",0,120,1],["ang","الزاوية °",0,360,1],["r","نعومة",0,60,1]]},
   trail:{n:"أثر حركة",d:{n:5,str:.5,dt:.05},c:[["n","عدد النسخ",1,8,1],["str","القوة",0,1,.01],["dt","التباعد (ث)",.01,.2,.005]]},
   glitch:{n:"Glitch",d:{str:.5,sp:6,split:.012},c:[["str","القوة",0,1,.01],["sp","سرعة التغيّر",1,24,1],["split","فصل الألوان",0,.04,.001]]},
+  edge:{n:"حواف",d:{side:"out",th:10,col:"#ffd400",col2:"",op:1,join:"round",glow:0,glowR:18,glowCol:"",bev:0,bevD:12,bevAng:135},
+   c:[["side","مكان الحافة",{out:"خارجية",in:"داخلية",mid:"وسط"}],["th","السمك",0,60,.5],["col","اللون","color"],["col2","لون تدرج (اختياري)","color"],["op","الشفافية",0,1,.01],
+      ["join","شكل الوصلة",{round:"مدور",miter:"حاد",bevel:"مشطوف"}],["glow","توهج حول الحافة",0,1,.01],["glowR","نصف قطر التوهج",2,60,1],
+      ["glowCol","لون التوهج (اختياري)","color"],["bev","بروز 3D",0,1,.01],["bevD","عمق البروز (بكسل)",0,60,1],["bevAng","اتجاه الإضاءة °",0,360,1]]},
   wave:{n:"موجة / Ripple",d:{amp:.015,freq:30,sp:3,dir:"h"},c:[["dir","الاتجاه",{h:"أفقي",v:"رأسي"}],["amp","الارتفاع",0,.08,.001],["freq","الكثافة",3,100,1],["sp","السرعة",0,10,.1]]}
  };
  const pool=[];
@@ -20959,6 +21079,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   else{for(let xx=0;xx<w;xx+=st){const dy=Math.sin(xx/w*freq+t*sp)*amp*h;x.drawImage(src,xx,0,st,h,xx,dy,st,h)}}
  }
  function render(ctx,c,t,w,h,dt,E,base){
+  const BEHIND=[];
   const raw=document.createElement("canvas");// خلفية شفافة للعنصر لوحده
   const draw1=(tt)=>{const o=cvs(w,h),x=o.getContext("2d");const p0=c.p;c.p=Object.assign({},p0,{efx:null});try{orig(x,c,tt,w,h,dt)}finally{c.p=p0}return o};
   const o0=draw1(t);const sec=[];
@@ -20992,6 +21113,44 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   if(E.trail&&E.trail.on){const T=E.trail;for(let i=T.n;i>=1;i--){const tt=t-i*T.dt,q=draw1(Math.max(c.start,tt));ctx.save();ctx.globalAlpha*=T.str*(1-i/(T.n+1))*.8;ctx.drawImage(q,0,0,w,h);ctx.restore();free(q)}}
   if(E.glow&&E.glow.on){const G=E.glow;ctx.save();ctx.globalCompositeOperation="lighter";ctx.filter="blur("+(G.r*w/1080)+"px) brightness(1.3)";ctx.globalAlpha*=Math.min(1,G.str);ctx.drawImage(cur,0,0,w,h);if(G.str>1){ctx.globalAlpha=G.str-1;ctx.drawImage(cur,0,0,w,h)}ctx.restore()}
   ctx.drawImage(cur,0,0,w,h);
+  for(const [gq,ga] of BEHIND){ctx.save();ctx.globalCompositeOperation="lighter";ctx.globalAlpha*=ga;ctx.drawImage(gq,0,0,w,h);ctx.restore();free(gq)}
+  /* حواف: حد خارجي/داخلي/وسط حول حدود ألفا العنصر (بعد الماسك)، بلون أو تدرج،
+     مع توهج وبروز 3D. صفر سمك = مفيش أي رسم ولا أي حساب زيادة. */
+  if(E.edge&&E.edge.on){
+   const V=E.edge,th=+V.th||0;
+   if(th>0.05){
+    const solid=(src,col)=>{const q=cvs(w,h),x=q.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="source-in";x.fillStyle=col;x.fillRect(0,0,w,h);return q};
+    const dil=(src,t)=>{const q=cvs(w,h),x=q.getContext("2d");const n=Math.max(8,Math.round(t*2));
+     for(let i=0;i<n;i++){const a=i/n*Math.PI*2;x.drawImage(src,Math.cos(a)*t,Math.sin(a)*t)}x.drawImage(src,0,0);return q};
+    const ero=(src,t)=>{const q=cvs(w,h),x=q.getContext("2d");x.drawImage(src,0,0);x.globalCompositeOperation="destination-in";const n=Math.max(8,Math.round(t*2));
+     for(let i=0;i<n;i++){const a=i/n*Math.PI*2;x.drawImage(src,Math.cos(a)*t,Math.sin(a)*t)}return q};
+    const sil=solid(cur,"#fff");
+    const paint=(q)=>{ // لون أو تدرج
+     const x=q.getContext("2d");x.globalCompositeOperation="source-in";
+     if(V.col2&&String(V.col2).trim()){const a=(+V.bevAng||135)*Math.PI/180,g=x.createLinearGradient(w/2-Math.cos(a)*w*.6,h/2-Math.sin(a)*h*.6,w/2+Math.cos(a)*w*.6,h/2+Math.sin(a)*h*.6);
+      g.addColorStop(0,V.col||"#fff");g.addColorStop(1,V.col2);x.fillStyle=g}
+     else x.fillStyle=V.col||"#fff";
+     x.fillRect(0,0,w,h)};
+    let ring;
+    if(V.side==="in"){const e=ero(sil,th);ring=cvs(w,h);const rx=ring.getContext("2d");rx.drawImage(sil,0,0);rx.globalCompositeOperation="destination-out";rx.drawImage(e,0,0);free(e)}
+    else if(V.side==="mid"){const hf=th/2;const d=dil(sil,hf),e=ero(sil,hf),a=cvs(w,h),ax=a.getContext("2d");
+     ax.drawImage(d,0,0);ax.globalCompositeOperation="destination-out";ax.drawImage(sil,0,0);free(d);
+     const b=cvs(w,h),bx=b.getContext("2d");bx.drawImage(sil,0,0);bx.globalCompositeOperation="destination-out";bx.drawImage(e,0,0);free(e);
+     ring=cvs(w,h);const rx=ring.getContext("2d");rx.drawImage(a,0,0);rx.drawImage(b,0,0);free(a);free(b)}
+    else{const d=dil(sil,th);ring=cvs(w,h);const rx=ring.getContext("2d");rx.drawImage(d,0,0);rx.globalCompositeOperation="destination-out";rx.drawImage(sil,0,0);free(d)}
+    paint(ring);
+    // توهج: نفس الحلقة مبلورة ورا العنصر
+    if((+V.glow||0)>0){const gg=cvs(w,h),gx=gg.getContext("2d");gx.filter="blur("+Math.max(1,(+V.glowR||18)*w/1080)+"px)";gx.drawImage(ring,0,0);gx.filter="none";
+     if(V.glowCol&&String(V.glowCol).trim()){gx.globalCompositeOperation="source-in";gx.fillStyle=V.glowCol;gx.fillRect(0,0,w,h)}
+     BEHIND.push([gg,Math.min(1,+V.glow)])}
+    // بروز 3D: لمعة على اتجاه الإضاءة وظل على العكس، جوّه حدود الحلقة
+    if((+V.bev||0)>0){const b=Math.max(1,(+V.bev||0)*(+V.bevD||th)),a=(+V.bevAng||135)*Math.PI/180,dx=Math.cos(a)*b,dy=-Math.sin(a)*b;
+     const lit=solid(ring,"#ffffff"),sh=solid(ring,"#000000");
+     ctx.save();ctx.globalAlpha*=Math.min(1,+V.bev);ctx.drawImage(sh,-dx,-dy,w,h);ctx.globalCompositeOperation="lighter";ctx.drawImage(lit,dx,dy,w,h);ctx.restore();free(lit);free(sh)}
+    ctx.save();ctx.globalAlpha*=Math.max(0,Math.min(1,+V.op==null?1:+V.op));ctx.drawImage(ring,0,0,w,h);ctx.restore();
+    free(ring);free(sil);
+   }
+  }
   free(cur);if(cur!==o0)free(o0);
  }
  const wrapped=function(ctx,c,t,w,h,dt){
@@ -21006,13 +21165,14 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    const el=document.querySelector("#insp");if(!el||el.querySelector("#efxbox"))return;const E=c.p.efx||{};
    let h=`<details id="efxbox" ${Object.keys(E).some(k=>E[k]&&E[k].on)?"open":""} style="border:1px solid #444;border-radius:8px;padding:6px;margin:6px 0"><summary>تأثيرات العنصر (مرايا، توهج، ظل، أثر، glitch، موجة)</summary>`;
    for(const k in SPEC){const S=SPEC[k],V=Object.assign({},S.d,E[k]||{});h+=`<div style="border-top:1px solid #333;margin-top:6px;padding-top:4px"><label><input type="checkbox" data-efx="${k}" data-p="on" ${V.on?"checked":""} style="width:auto"> <b>${S.n}</b></label>`;
-    if(V.on)for(const r of S.c){if(typeof r[2]==="object")h+=`<label>${r[1]} <select data-efx="${k}" data-p="${r[0]}" style="width:auto">${Object.keys(r[2]).map(o=>`<option value="${o}" ${V[r[0]]===o?"selected":""}>${r[2][o]}</option>`).join("")}</select></label>`;
+    if(V.on)for(const r of S.c){if(r[2]==="color")h+=`<label>${r[1]}</label><input type="color" data-efx="${k}" data-p="${r[0]}" value="${V[r[0]]||"#ffffff"}" style="width:100%;height:28px;background:none;border:1px solid #444;border-radius:6px">`;
+     else if(typeof r[2]==="object")h+=`<label>${r[1]} <select data-efx="${k}" data-p="${r[0]}" style="width:auto">${Object.keys(r[2]).map(o=>`<option value="${o}" ${V[r[0]]===o?"selected":""}>${r[2][o]}</option>`).join("")}</select></label>`;
      else h+=`<label>${r[1]}</label><input type="range" min="${r[2]}" max="${r[3]}" step="${r[4]}" data-efx="${k}" data-p="${r[0]}" value="${V[r[0]]}">`}
     h+="</div>"}
    h+="<small>التأثيرات اختيارية وبتتطبق على العنصر كله (للمشهد الستيكمان كله مش لشخصية لوحدها). المعاينة والتصدير بنفس الكود.</small></details>";
    el.insertAdjacentHTML("beforeend",h);
    el.querySelectorAll("[data-efx]").forEach(i=>{const k=i.dataset.efx,p=i.dataset.p;
-    const set=()=>{c.p.efx=c.p.efx||{};c.p.efx[k]=Object.assign({},SPEC[k].d,c.p.efx[k]||{});c.p.efx[k][p]=i.type==="checkbox"?i.checked:(i.tagName==="SELECT"?i.value:parseFloat(i.value))};
+    const set=()=>{c.p.efx=c.p.efx||{};c.p.efx[k]=Object.assign({},SPEC[k].d,c.p.efx[k]||{});c.p.efx[k][p]=i.type==="checkbox"?i.checked:(i.tagName==="SELECT"||i.type==="color"?i.value:parseFloat(i.value))};
     if(i.type==="checkbox")i.onchange=()=>{snap();set();req();insp()};else{i.oninput=()=>{set();req()};i.onchange=()=>{if(i.tagName==="SELECT"){snap();set();req()}else snap()}}});
   };insp.__efx=1;window.insp=insp}
  addEventListener("load",()=>{try{ui()}catch(e){console.error("efx ui",e)}try{MODS.register("efx",{label:"تأثيرات العناصر"})}catch(e){}});
