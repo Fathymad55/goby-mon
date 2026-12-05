@@ -19469,7 +19469,7 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
   /* ===== بدن بيتلف مع الكاميرا: جنب حقيقي بدل إسقاط مسطح ===== */
   const ya=pr.yaw||0, sa=Math.sin(ya), ca=Math.cos(ya);
   const sAbs=Math.min(1,Math.abs(sa)), cAbs=Math.max(0.38,Math.abs(ca));
-  const Lf=(car.kind==="bus"?2.85:(car.kind==="tuktuk"?1.55:2.15));
+  const Lf=(car.kind==="bus"?2.85:(car.kind==="tuktuk"?2.00:2.15));
   const Lpx=W*Lf, sidePx=Lpx*sAbs, sgn=sa>=0?1:-1;
   const yawOn=sAbs>0.05;
   if(yawOn){
@@ -19487,11 +19487,14 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
    };
    const sarch=(cx,r)=>{ctx.save();ctx.fillStyle="rgba(14,16,20,.75)";
     ctx.beginPath();ctx.ellipse(cx,-r*0.98,r*1.22,r*1.24,0,Math.PI,TAU);ctx.fill();ctx.restore()};
-   /* هيكل الجنب */
-   ctx.fillStyle=rgb(body);rr(ctx,0,-H,L,H*0.98,W*0.035);ctx.fill();
-   /* خط الكتف */
-   ctx.fillStyle=rgba(mix(body,[255,255,255],0.34),0.22);
-   rr(ctx,0,-H*0.665,L,H*0.020,0);ctx.fill();
+   /* هيكل الجنب — التوك توك بدنه واطي والجنب مفتوح */
+   ctx.fillStyle=rgb(body);
+   if(car.kind==="tuktuk")rr(ctx,0,-H*0.44,L,H*0.44,W*0.035);else rr(ctx,0,-H,L,H*0.98,W*0.035);
+   ctx.fill();
+   if(car.kind!=="tuktuk"){
+    /* خط الكتف */
+    ctx.fillStyle=rgba(mix(body,[255,255,255],0.34),0.22);
+    rr(ctx,0,-H*0.665,L,H*0.020,0);ctx.fill();}
    /* تنورة غامقة + تراب تحت */
    ctx.fillStyle=rgba([0,0,0],0.15);rr(ctx,0,-H*0.15,L,H*0.15,0);ctx.fill();
    if(dk>0.12){const dg=ctx.createLinearGradient(0,-H*0.30,0,0);
@@ -19532,37 +19535,41 @@ function drawCar(ctx,car,pr,sky,t,w,sunK){
     ctx.strokeStyle=rgba([52,56,62],0.8);ctx.lineWidth=Math.max(1,W*0.016);
     ctx.beginPath();ctx.moveTo(L*0.04,-H*1.055);ctx.lineTo(L*0.96,-H*1.055);ctx.stroke();
    }else if(car.kind==="tuktuk"){
-    /* توك توك: كابينة قماش على قوايم، جنب مفتوح، وراكبين */
-    const wy=-H*0.86, wh=H*0.34;
-    ctx.fillStyle="rgba(26,30,36,.9)";rr(ctx,L*0.18,wy,L*0.66,wh,W*0.02);ctx.fill();
+    /* توك توك من الجنب: الصالون مفتوح على الآخر — قوايم رفيعة وسقف قماش بس */
+    const roofY=-H*0.99, floorY=-H*0.44;
+    /* ضلمة جوّه الصالون */
+    const gI=ctx.createLinearGradient(0,roofY,0,floorY);
+    gI.addColorStop(0,"rgba(10,12,16,.62)");gI.addColorStop(1,"rgba(26,22,18,.80)");
+    ctx.fillStyle=gI;rr(ctx,L*0.04,roofY,L*0.92,floorY-roofY,0);ctx.fill();
+    /* بنش + راكبين */
+    ctx.fillStyle="rgba(78,62,48,.95)";rr(ctx,L*0.30,floorY-H*0.055,L*0.56,H*0.055,W*0.01);ctx.fill();
     if(dk>0.10){
-     for(const kx of [0.40,0.66]){
-      const cx=L*kx,s=wh*0.30;
-      ctx.fillStyle="rgba(20,26,34,.9)";ctx.beginPath();ctx.arc(cx,wy+wh*0.70,s,Math.PI,TAU);ctx.fill();
-      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(cx,wy+wh*0.58,s*0.86,0,TAU);ctx.fill();
-      ctx.fillStyle=SHIRT;rr(ctx,cx-s*1.5,wy+wh*0.84,s*3.0,s*0.9,s*0.4);ctx.fill();
+     for(const kx of [0.44,0.70]){
+      const cx=L*kx,s=H*0.115;
+      ctx.fillStyle="rgba(16,18,22,.85)";ctx.beginPath();ctx.arc(cx,floorY-H*0.19,s*0.72,Math.PI,TAU);ctx.fill();
+      ctx.fillStyle=SKIN;ctx.beginPath();ctx.arc(cx,floorY-H*0.205,s*0.60,0,TAU);ctx.fill();
+      ctx.fillStyle=SHIRT;rr(ctx,cx-s*1.0,floorY-H*0.16,s*2.0,s*0.75,s*0.3);ctx.fill();
      }
     }
-    /* القوايم */
-    ctx.fillStyle=dark(body,.28);
-    for(const px of [L*0.19,L*0.55,L*0.83])rr(ctx,px,-H*0.94,W*0.030,H*0.16,0),ctx.fill();
-    /* سقف القماش */
-    ctx.fillStyle=rgba(mix(body,[0,0,0],0.45),0.95);rr(ctx,L*0.14,-H*0.99,L*0.72,H*0.105,W*0.05);ctx.fill();
-    /* لوحة مدهونة بنفس لون وش التوك توك */
+    /* القوايم الرفيعة */
+    ctx.fillStyle=dark(body,.32);
+    for(const px of [L*0.07,L*0.50,L*0.93]){rr(ctx,px,roofY-H*0.01,W*0.020,floorY-roofY+H*0.01,0);ctx.fill()}
+    /* سقف القماش ببروز وحرف مايل */
+    ctx.fillStyle=rgba(mix(body,[0,0,0],0.44),0.96);
+    ctx.beginPath();ctx.moveTo(L*0.01,roofY-H*0.055);ctx.lineTo(L*0.99,roofY-H*0.055);
+    ctx.lineTo(L*0.96,roofY);ctx.lineTo(L*0.04,roofY);ctx.closePath();ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.12)";rr(ctx,L*0.03,roofY-H*0.055,L*0.94,H*0.011,0);ctx.fill();
+    /* اللوحة المدهونة على البدن الواطي + ملصقات */
     const st2=["#c8402f","#2f6ab0","#2f8a52","#e0a020"][v%4];
-    ctx.fillStyle=st2;rr(ctx,L*0.02,-H*0.34,L*0.94,H*0.24,0);ctx.fill();
+    ctx.fillStyle=st2;rr(ctx,L*0.02,-H*0.34,L*0.94,H*0.20,0);ctx.fill();
     if(dk>0.12){
-     ctx.fillStyle="rgba(255,255,255,.75)";rr(ctx,L*0.10,-H*0.30,L*0.16,H*0.05,W*0.008);ctx.fill();
-     ctx.fillStyle="rgba(240,230,200,.9)";rr(ctx,L*0.34,-H*0.30,L*0.10,H*0.06,W*0.008);ctx.fill();
+     ctx.fillStyle="rgba(255,255,255,.75)";rr(ctx,L*0.10,-H*0.30,L*0.16,H*0.045,W*0.008);ctx.fill();
+     ctx.fillStyle="rgba(240,230,200,.9)";rr(ctx,L*0.34,-H*0.30,L*0.10,H*0.055,W*0.008);ctx.fill();
     }
-    /* صندوق ورا بملصقات */
-    ctx.fillStyle=rgba(mix(body,[0,0,0],0.12),1);rr(ctx,L*0.86,-H*0.70,L*0.14,H*0.66,W*0.02);ctx.fill();
-    if(dk>0.12){
-     ctx.fillStyle="#f2e6c8";rr(ctx,L*0.885,-H*0.55,L*0.10,H*0.10,W*0.01);ctx.fill();
-     ctx.fillStyle="#c8402f";rr(ctx,L*0.885,-H*0.40,L*0.10,H*0.08,W*0.01);ctx.fill();
-    }
-    sarch(L*0.10,H*0.135);sarch(L*0.72,H*0.135);
-    swheel(L*0.10,H*0.135);swheel(L*0.72,H*0.135);
+    /* صندوق ورا */
+    ctx.fillStyle=rgba(mix(body,[0,0,0],0.12),1);rr(ctx,L*0.88,-H*0.70,L*0.12,H*0.62,W*0.02);ctx.fill();
+    sarch(L*0.14,H*0.135);sarch(L*0.78,H*0.135);
+    swheel(L*0.14,H*0.135);swheel(L*0.78,H*0.135);
    }else{
     /* عربية: كابينة، شباكين، عمود، مراية، عجلتين */
     const roofY=-H*1.0;
