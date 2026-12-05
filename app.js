@@ -2360,23 +2360,34 @@ function tscProject(o){ // o:{W,H,fps,dur,name,ext,hasAudio}
    captionAttributes:{enabled:true,fontName:"Arial",fontSize:64,backgroundColor:[0,0,0,191],foregroundColor:[255,255,255,255],lang:"en",alignment:0,defaultFontSize:true,opacity:0.5,backgroundEnabled:true,backgroundOnlyAroundText:true},backgroundColor:[0,0,0,255]},
   metadata:{CanvasZoom:100,Date:"2026-01-01 00:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}}}
 let TSCBUSY=false;
+async function tscPackage(blob,ext,hasAudio){
+  const u=URL.createObjectURL(blob),v=document.createElement("video");v.muted=true;v.preload="metadata";v.src=u;
+  await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error("مقدرتش أقرا الفيديو المصدّر"))});
+  const W=v.videoWidth||S.w,H=v.videoHeight||S.h,dur=isFinite(v.duration)&&v.duration>0?v.duration:S.dur;URL.revokeObjectURL(u);
+  const nm="goby-video",proj=tscProject({W,H,fps:FPS(),dur,name:nm,ext,hasAudio});
+  return await TSCZ([{name:"project.tscproj",data:new TextEncoder().encode(JSON.stringify(proj,null,2))},{name:"media/"+nm+"."+ext,data:blob},
+   {name:"README.txt",data:new TextEncoder().encode("افتح project.tscproj في Camtasia. لو الميديا ظهرت offline استعمل Relink ووجّه لمجلد media.\n")}]);
+}
+function tscModeOn(){try{const p=JSON.parse(localStorage.getItem("goby.exprof")||"null");return !!(p&&p.id==="camtasia")}catch(e){return false}}
+(function(){const o=deliverBlob;deliverBlob=async function(blob,ext){
+  if(!TSCBUSY&&tscModeOn()&&(ext==="mp4"||ext==="webm")){
+   try{const hasAudio=S.clips.some(c=>c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute));
+    const z=await tscPackage(blob,ext,hasAudio);toast("اتجهّز مشروع كمتازيا (zip فيه project.tscproj + media)");return o(z,"zip")}
+   catch(e){toast("تعذّر تجهيز مشروع كمتازيا: "+(e&&e.message||e));return o(blob,ext)}}
+  return o(blob,ext)}})();
 async function tscExport(){
  if(TSCBUSY)return;TSCBUSY=true;const hook0=window.__testHook;let cap=null;
  const hasAudio=S.clips.some(c=>c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute));
  try{
   toast("هيصدّر الفيديو الأول وبعدها يلفّه كمشروع كاميرتازيا");
   window.__testHook=(b,e)=>{cap={b,e}};
-  expDialog();await new Promise(r=>setTimeout(r,350));
+  const dlgOpen=document.getElementById("exGo")&&!document.getElementById("exGo").closest(".hide");
+  if(!dlgOpen){expDialog();await new Promise(r=>setTimeout(r,350))}
   const go=document.getElementById("exGo");if(!go)throw new Error("نافذة التصدير ماظهرتش");go.click();
   for(let i=0;i<3000&&!cap;i++){await new Promise(r=>setTimeout(r,300));const t=(document.getElementById("exSt")||{}).textContent||"";if(/فشل|مش مدعوم/.test(t))break}
   window.__testHook=hook0;
   if(!cap)throw new Error("التصدير ماخلصش — شوف رسالة الخطأ في نافذة التصدير");
-  const ext=cap.e||"mp4",u=URL.createObjectURL(cap.b),v=document.createElement("video");v.muted=true;v.preload="metadata";v.src=u;
-  await new Promise((r,j)=>{v.onloadedmetadata=r;v.onerror=()=>j(new Error("مقدرتش أقرا الفيديو المصدّر"))});
-  const W=v.videoWidth||S.w,H=v.videoHeight||S.h,dur=isFinite(v.duration)&&v.duration>0?v.duration:S.dur;URL.revokeObjectURL(u);
-  const nm="goby-video",proj=tscProject({W,H,fps:FPS(),dur,name:nm,ext,hasAudio});
-  const zip=await TSCZ([{name:"project.tscproj",data:new TextEncoder().encode(JSON.stringify(proj,null,2))},{name:"media/"+nm+"."+ext,data:cap.b},
-   {name:"README.txt",data:new TextEncoder().encode("افتح project.tscproj في Camtasia. لو الميديا ظهرت offline استعمل Relink ووجّه لمجلد media.\n")}]);
+  const zip=await tscPackage(cap.b,cap.e||"mp4",hasAudio);
   await deliverBlob(zip,"zip");
   if(ext!=="mp4")toast("تنبيه: الفيديو اتصدّر "+ext+" — كاميرتازيا بتفضّل mp4");
  }catch(e){toast("تصدير كاميرتازيا فشل: "+(e&&e.message||e))}
@@ -2395,8 +2406,11 @@ function loadStickDemo(){
  if(c){c.start=0;c.p.w=1}
  S.dur=10;S.t=0;buildTL();insp();req();toast("مشروع ستيك مان جاهز — دوس تشغيل");
 }
-(function(){const bar=document.getElementById("bPF");if(!bar)return;
- const b1=document.createElement("button");b1.id="bTsc";b1.textContent="تصدير Camtasia";b1.title="تصدير المشروع كملف .tscproj يتفتح في Camtasia";b1.onclick=tscExport;
- const b2=document.createElement("button");b2.id="bStkDemo";b2.textContent="مشروع ستيك مان";b2.title="مشروع تجريبي جاهز: وقفة، مشي، سلام";b2.onclick=loadStickDemo;
- bar.before(b2,b1)})();
-try{IM.bTsc="exp";IM.bStkDemo="first";TIPS.bTsc=["تصدير مشروع Camtasia (.tscproj)",""];TIPS.bStkDemo=["مشروع ستيك مان جاهز (وقفة، مشي، سلام)",""]}catch(e){}
+(function(){const top=document.getElementById("top");if(!top)return;
+ const mk=(id,txt,tip,fn,bg)=>{const b=document.createElement("button");b.id=id;b.textContent=txt;b.title=tip;b.onclick=fn;b.style.cssText="flex:0 0 auto;white-space:nowrap;font-weight:700;padding:4px 10px;border-radius:8px;border:1px solid #fff3;color:#fff;background:"+bg;return b};
+ const b1=mk("bTsc","⬇ Camtasia","تصدير المشروع كملف .tscproj يتفتح في Camtasia",tscExport,"linear-gradient(90deg,#6c8cff,#a06cff)");
+ const b2=mk("bStkDemo","▶ مشروع ستيك مان","مشروع تجريبي جاهز: وقفة، مشي، سلام",loadStickDemo,"#2a8f6a");
+ top.insertBefore(b2,top.firstChild);top.insertBefore(b1,top.firstChild);
+ const hook=()=>{const row=document.getElementById("exGo")&&document.getElementById("exGo").parentElement;if(row&&!document.getElementById("exTsc")){const b=document.createElement("button");b.type="button";b.id="exTsc";b.className="ds-btn gh";b.textContent="تصدير Camtasia (.tscproj)";b.style.cssText="flex:0 0 auto";b.onclick=tscExport;row.appendChild(b)}};
+ new MutationObserver(hook).observe(document.body,{childList:true,subtree:true});hook()})();
+
