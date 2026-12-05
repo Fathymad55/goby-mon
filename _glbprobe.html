@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>START</title>
+<script type="importmap">{"imports":{"three":"./vendor/three3/three.module.js","three/addons/":"./vendor/three3/"}}</script></head>
+<body><canvas id="c" width="400" height="300"></canvas>
+<script type="module">
+document.title='MODULE_LOADED';
+try{
+import('./vendor/three3/loaders/GLTFLoader.js').then(m=>{
+  document.title='LOADER_IMPORTED';
+  const L=m.GLTFLoader;
+  new L().load('./vendor/models/teen_lite.glb',g=>{document.title='LOADED anims='+g.animations.map(a=>a.name).join('|');},p=>{document.title='PROG '+(p.loaded||0);},e=>{document.title='LOADERR '+(e&&e.message||e);});
+}).catch(e=>{document.title='IMPORTERR '+e.message});
+}catch(e){document.title='ERR '+e.message}
+</script></body></html>
