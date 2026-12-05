@@ -106,7 +106,9 @@
    GRP.userData.act=want;
    if(!MX)MX=new THREE.AnimationMixer(gl.scene);
    MX.stopAllAction();
-   const clip=clips.find(a=>new RegExp(want,"i").test(a.name))||clips[0];
+   let clip=clips.find(a=>new RegExp(want,"i").test(a.name));
+   if(!clip&&want==="idle")clip=clips.find(a=>/walk/i.test(a.name));
+   if(!clip)clip=clips[0];
    GRP.userData.clip=clip;MX.clipAction(clip).play();
   }
   if(MX&&GRP.userData.clip){
