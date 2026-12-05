@@ -27,6 +27,7 @@ jobs:
           name: goby-mon-windows
           path: |
             electron/release/*.exe
+            electron/release/*.blockmap
             electron/release/latest.yml
           retention-days: 30
       - name: Publish release (tags only)
@@ -35,4 +36,5 @@ jobs:
         with:
           files: |
             electron/release/*.exe
+            electron/release/*.blockmap
             electron/release/latest.yml

@@ -71,6 +71,27 @@
   hIn.oninput=()=>{R.ch=ev(hIn.value);if(lk.checked)R.cw=ev(R.ch*ar()),wIn.value=R.cw;R.save();dropPaused();refresh()};
   lk.onchange=()=>{if(lk.checked){R.ch=ev(R.cw/ar()),hIn.value=R.ch;R.save();dropPaused();refresh()}};
   el.__exResRefresh=refresh;
+
+  /* خلي سطر المعلومات فوق يقول الدقة الحقيقية للتصدير مش دقة المشروع */
+  try{
+   const inf=el.querySelector("#exInfo");
+   if(inf&&!inf.__exResObs){
+    inf.__exResObs=1;
+    const fix=()=>{
+     const t=R.target();if(!t)return;
+     const cur=inf.textContent||"";
+     const want="الدقة "+t.w+"×"+t.h;
+     const bad=new RegExp("الدقة "+S.w+"×"+S.h);
+     if(bad.test(cur)&&cur.indexOf(want)<0){
+      const qbr=Math.max(1,Math.min(3,(t.w*t.h)/3.5e6));
+      let out=cur.replace(bad,want);
+      out=out.replace(/(الحجم المتوقع ~ )([0-9.]+)/,(m,a,n)=>a+(Math.round(parseFloat(n)*qbr*10)/10));
+      inf.textContent=out;
+     }
+    };
+    new MutationObserver(()=>{try{fix()}catch(e){}}).observe(inf,{childList:true,characterData:true,subtree:true});
+   }
+  }catch(e){}
   refresh();
  }
  function dropPaused(){ /* تصدير متوقف بدقة تانية مايكملش بالدقة الجديدة */
