@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Adult base in the browser</title>
+<style>html,body{margin:0;background:#20222b}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three3/three.module.js","three/addons/":"./vendor/three3/"}}</script>
+</head><body>
+<script type="module">
+const q=new URLSearchParams(location.search);
+const T=parseFloat(q.get('t')||'0'), YAW=parseFloat(q.get('yaw')||'0'), ACT=q.get('act')||'walk';
+const THREE=await import('three');
+const {GLTFLoader}=await import('./vendor/three3/loaders/GLTFLoader.js');
+const c=document.createElement('canvas'); c.width=600;c.height=800; document.body.appendChild(c);
+const rn=new THREE.WebGLRenderer({canvas:c,antialias:true}); rn.setClearColor(0x2b2f3a,1);
+const g=await new GLTFLoader().loadAsync('./vendor/models/adult_man.glb');
+const scene=new THREE.Scene(); scene.add(g.scene);
+scene.add(new THREE.HemisphereLight(0xffffff,0x555566,1.5));
+const k=new THREE.DirectionalLight(0xfff0dc,1.6); k.position.set(-2,4,3); scene.add(k);
+const mx=new THREE.AnimationMixer(g.scene); const clip=g.animations.find(a=>new RegExp(ACT,'i').test(a.name))||g.animations[0];
+mx.clipAction(clip).play(); mx.update(T);
+g.scene.updateMatrixWorld(true);
+const box=new THREE.Box3(); const v=new THREE.Vector3();
+g.scene.traverse(o=>{ if(o.isBone||o.isSkinnedMesh){ o.getWorldPosition(v); box.expandByPoint(v);} });
+const size=new THREE.Vector3(); box.getSize(size); const ctr=new THREE.Vector3(); box.getCenter(ctr);
+const cam=new THREE.PerspectiveCamera(32,600/800,.01,100);
+const d=Math.max(size.y,size.x)*2.5; const yaw=YAW*Math.PI/180;
+cam.position.set(Math.sin(yaw)*d, ctr.y+d*0.05, Math.cos(yaw)*d); cam.lookAt(ctr.x,ctr.y,ctr.z);
+rn.render(scene,cam);
+document.title='OK '+size.y.toFixed(2)+' '+ctr.y.toFixed(2);
+</script></body></html>
