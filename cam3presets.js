@@ -48,7 +48,8 @@
   {id:"depth",n:"رحلة عمق"},
   {id:"roll",n:"ميل ورول"},
   {id:"zoom",n:"زوم ناعم"},
-  {id:"end",n:"ختام وكارت نهائي"}
+  {id:"end",n:"ختام وكارت نهائي"},
+  {id:"dof",n:"عمق الميدان (فوكس)"}
  ];
 
  /* ====== المكتبة ====== */
@@ -226,6 +227,16 @@
   {id:"endCardOut",fam:"end",n:"ختام واسع",hint:"يبعد عن الكارت",
    need:s=>s.n>=1,why:()=>"بعد هادي عن الكارت في الآخر",
    make:()=>{const w=W();return [K(0,{az:0,el:5,d:.95,tx:w.x,ty:w.y,tz:w.z}),K(D(),{az:-12,el:8,d:1.35,tx:0,tz:0})]}},
+  /* --- عمق الميدان --- */
+  {id:"dofPull",fam:"dof",n:"سحب فوكس (قريب ← بعيد)",hint:"التركيز بينتقل من طبقة قريبة لطبقة بعيدة",
+   need:s=>s.n>=2&&s.spread>=250,why:s=>"عمق "+Math.round(s.spread)+" وحدة — سحب الفوكس بيبان لما الطبقات متباعدة",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.near}),K(D(),{dof:.75,dofF:sc.far})]}},
+  {id:"dofPullBack",fam:"dof",n:"سحب فوكس (بعيد ← قريب)",hint:"نفس السحب بالعكس",
+   need:s=>s.n>=2&&s.spread>=250,why:()=>"اتجاه معاكس لسحب الفوكس",
+   make:()=>{const sc=s0();return [K(0,{dof:.75,dofF:sc.far}),K(D(),{dof:.75,dofF:sc.near})]}},
+  {id:"dofSoft",fam:"dof",n:"عمق ميدان ناعم",hint:"بلور خفيف يفصل العنصر عن الخلفية",
+   need:s=>s.n>=2,why:s=>s.n+" طبقات — البلور بيفصل العنصر المركّز عن اللي وراه",
+   make:()=>{const w=W();return [K(0,{dof:.45,dofF:w.z}),K(D(),{dof:.45,dofF:w.z})]}},
   /* --- مركّبات --- */
   {id:"craneOrbitUp",fam:"crane",n:"كرين + مدار",hint:"طلوع مع لف",
    need:s=>s.n>=2,why:()=>"مركّب: طلوع ولفة مع بعض",
