@@ -24,6 +24,7 @@
   lamps:1, trees:1, haze:.5, hills:1,
   ground:"grass", grassDensity:1, hillsType:"rock", hillsN:3,
   treesN:14, treesSpacing:11, treesDir:0, treesDepth:1,
+  camX:0, camY:0, camZ:0, camYaw:0, camPitch:0, camFov:1,
   lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0,
   peds:1, pedsN:10, pedsDensity:1, pedsDir:0, pedCross:.35,
   bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1
@@ -67,16 +68,24 @@
  function projector(p,w,h){
   const q=Q(p.quality);
   const zFar=q.far;
-  const horizon=h*(p.horizon||0.50);
+  /* كاميرا: ارتفاع، إزاحة، دوران حول الهدف، ميل، وعدسة */
+  const camX=n(p.camX,0), camY=n(p.camY,0), camZ=n(p.camZ,0);
+  const yaw=cl(n(p.camYaw,0),-80,80)*Math.PI/180;
+  const pitch=cl(n(p.camPitch,0),-40,40)*Math.PI/180;
+  const fovK=cl(n(p.camFov,1),0.45,2.2);
+  const horizon=h*cl((p.horizon||0.50)+Math.tan(pitch)*0.42-camY*0.010,0.06,0.94);
   const sNear=1/ZNEAR, sFar=1/zFar;
   const curve=n(p.curve,0);
   return function proj(z){
-   const s=1/Math.max(0.4,z);
+   const zz=Math.max(0.4,z+camZ);
+   const s=1/zz;
    const qq=cl((s-sFar)/(sNear-sFar),0,1);
    const y=horizon+(h*1.0-horizon)*qq;
-   const halfW=w*(0.035+0.50*Math.pow(qq,1.05));
-   const xc=w*0.5+curve*w*0.55*Math.pow(1-qq,2);
-   const scale=w*(0.02+0.30*Math.pow(qq,1.05));
+   const halfW=w*(0.035+0.50*Math.pow(qq,1.05))*fovK;
+   const xc=w*0.5+curve*w*0.55*Math.pow(1-qq,2)
+     +Math.sin(yaw)*w*0.85*Math.pow(1-qq,1.5)
+     +camX*w*0.45*Math.pow(1-qq,1.1);
+   const scale=w*(0.02+0.30*Math.pow(qq,1.05))*fovK;
    return {q:qq,y,xc,halfW,scale,z};
   };
  }

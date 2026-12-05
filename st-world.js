@@ -100,6 +100,19 @@
      <button type="button" data-v="sand" class="${p.hillsType==="sand"?"on":""}">رمل</button>
      <button type="button" data-v="snow" class="${p.hillsType==="snow"?"on":""}">تلج</button>
     </div>
+    <label class="ds-lab" style="margin-top:10px">الكاميرا</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">ارتفاع<input class="ds-in" type="number" min="-2" max="12" step="0.1" id="wdCamY" value="${(+(p.camY||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">يمين/شمال<input class="ds-in" type="number" min="-6" max="6" step="0.1" id="wdCamX" value="${(+(p.camX||0)).toFixed(1)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">قرب/بعد<input class="ds-in" type="number" min="-8" max="40" step="0.5" id="wdCamZ" value="${(+(p.camZ||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">دوران حول الهدف<input class="ds-in" type="number" min="-80" max="80" step="1" id="wdCamYaw" value="${Math.round(p.camYaw||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">ميل فوق/تحت<input class="ds-in" type="number" min="-40" max="40" step="1" id="wdCamPitch" value="${Math.round(p.camPitch||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">العدسة<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(p.camFov||1)).toFixed(2)}"></label>
+    </div>
     <label class="ds-lab" style="margin-top:10px">الشارع</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdPeds" ${p.peds?"checked":""}><span>مشاة</span></label>

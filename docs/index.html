@@ -18788,6 +18788,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   lamps:1, trees:1, haze:.5, hills:1,
   ground:"grass", grassDensity:1, hillsType:"rock", hillsN:3,
   treesN:14, treesSpacing:11, treesDir:0, treesDepth:1,
+  camX:0, camY:0, camZ:0, camYaw:0, camPitch:0, camFov:1,
   lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0,
   peds:1, pedsN:10, pedsDensity:1, pedsDir:0, pedCross:.35,
   bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1
@@ -18831,16 +18832,24 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  function projector(p,w,h){
   const q=Q(p.quality);
   const zFar=q.far;
-  const horizon=h*(p.horizon||0.50);
+  /* كاميرا: ارتفاع، إزاحة، دوران حول الهدف، ميل، وعدسة */
+  const camX=n(p.camX,0), camY=n(p.camY,0), camZ=n(p.camZ,0);
+  const yaw=cl(n(p.camYaw,0),-80,80)*Math.PI/180;
+  const pitch=cl(n(p.camPitch,0),-40,40)*Math.PI/180;
+  const fovK=cl(n(p.camFov,1),0.45,2.2);
+  const horizon=h*cl((p.horizon||0.50)+Math.tan(pitch)*0.42-camY*0.010,0.06,0.94);
   const sNear=1/ZNEAR, sFar=1/zFar;
   const curve=n(p.curve,0);
   return function proj(z){
-   const s=1/Math.max(0.4,z);
+   const zz=Math.max(0.4,z+camZ);
+   const s=1/zz;
    const qq=cl((s-sFar)/(sNear-sFar),0,1);
    const y=horizon+(h*1.0-horizon)*qq;
-   const halfW=w*(0.035+0.50*Math.pow(qq,1.05));
-   const xc=w*0.5+curve*w*0.55*Math.pow(1-qq,2);
-   const scale=w*(0.02+0.30*Math.pow(qq,1.05));
+   const halfW=w*(0.035+0.50*Math.pow(qq,1.05))*fovK;
+   const xc=w*0.5+curve*w*0.55*Math.pow(1-qq,2)
+     +Math.sin(yaw)*w*0.85*Math.pow(1-qq,1.5)
+     +camX*w*0.45*Math.pow(1-qq,1.1);
+   const scale=w*(0.02+0.30*Math.pow(qq,1.05))*fovK;
    return {q:qq,y,xc,halfW,scale,z};
   };
  }
@@ -20184,6 +20193,19 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
      <button type="button" data-v="rock" class="${(p.hillsType||"rock")==="rock"?"on":""}">صخر جاف</button>
      <button type="button" data-v="sand" class="${p.hillsType==="sand"?"on":""}">رمل</button>
      <button type="button" data-v="snow" class="${p.hillsType==="snow"?"on":""}">تلج</button>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">الكاميرا</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">ارتفاع<input class="ds-in" type="number" min="-2" max="12" step="0.1" id="wdCamY" value="${(+(p.camY||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">يمين/شمال<input class="ds-in" type="number" min="-6" max="6" step="0.1" id="wdCamX" value="${(+(p.camX||0)).toFixed(1)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">قرب/بعد<input class="ds-in" type="number" min="-8" max="40" step="0.5" id="wdCamZ" value="${(+(p.camZ||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">دوران حول الهدف<input class="ds-in" type="number" min="-80" max="80" step="1" id="wdCamYaw" value="${Math.round(p.camYaw||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">ميل فوق/تحت<input class="ds-in" type="number" min="-40" max="40" step="1" id="wdCamPitch" value="${Math.round(p.camPitch||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">العدسة<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(p.camFov||1)).toFixed(2)}"></label>
     </div>
     <label class="ds-lab" style="margin-top:10px">الشارع</label>
     <div class="ds-row" style="gap:6px;align-items:center">
