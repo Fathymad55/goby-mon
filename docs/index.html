@@ -14583,7 +14583,7 @@ STU.addToTimeline=function(){
   kicker:"مقارنة",title:"قبل وبعد",
   aLabel:"الشهر ده",aVal:81,aSub:"أبريل",bLabel:"الشهر اللي فات",bVal:64,bSub:"مارس",
   suffix:"%",ratioLabel:"الفرق",
-  showRatio:1,showBar:1,
+  showCards:1,showRatio:1,showBar:1,
   gauge:72,gaugeLabel:"نسبة الإنجاز",showGauge:1,
   ticker:"الرقم زاد 26% • أعلى قراءة في 6 شهور • التفاصيل تحت",showTicker:1,
   callout:"أعلى قراءة",calloutSub:"أبريل — 81%",showCallout:1,
@@ -14631,7 +14631,7 @@ STU.addToTimeline=function(){
    {lbl:p.aLabel,v:A,sub:p.aSub,x:W-pad-cardW,col:p.c1,delay:0},
    {lbl:p.bLabel,v:B,sub:p.bSub,x:pad,col:p.c2,delay:.18}
   ];
-  cards.forEach((c,i)=>{
+  if(p.showCards!==0)cards.forEach((c,i)=>{
    const a=ez(Math.max(0,Math.min(1,(tt-c.delay)/0.55)));
    if(a<=0)return;
    const dy=(1-a)*u*3;
@@ -14657,7 +14657,7 @@ STU.addToTimeline=function(){
   });
 
   /* ---------- النسبة في النص ---------- */
-  let y=cardTop+cardH+u*4;
+  let y=p.showCards!==0?cardTop+cardH+u*4:pad+u*2;
   if(p.showRatio){
    const a=ez(Math.max(0,Math.min(1,(tt-.45)/.6)));
    if(a>0){
@@ -14796,7 +14796,7 @@ STU.addToTimeline=function(){
    <input class="ds-in" id="dcCO2" value="${v("calloutSub")}">
    <label class="ds-lab">سطر المصدر</label><input class="ds-in" id="dcCite" value="${v("cite")}">
    <div class="ds-row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
-    <button class="ds-btn" id="dcO1">النسبة</button><button class="ds-btn" id="dcO2">شريط النصيب</button>
+    <button class="ds-btn" id="dcO0">الكروت</button><button class="ds-btn" id="dcO1">النسبة</button><button class="ds-btn" id="dcO2">شريط النصيب</button>
     <button class="ds-btn" id="dcO3">الجيج</button><button class="ds-btn" id="dcO4">شريط الأخبار</button>
     <button class="ds-btn" id="dcO5">كول أوت</button><button class="ds-btn" id="dcO6">سطر المصدر</button>
     <button class="ds-btn" id="dcO7">الخلفية</button>
@@ -14820,7 +14820,7 @@ STU.addToTimeline=function(){
   g("dcCO").oninput=e=>set("callout",e.target.value);
   g("dcCO2").oninput=e=>set("calloutSub",e.target.value);
   g("dcCite").oninput=e=>set("cite",e.target.value);
-  [["dcO1","showRatio"],["dcO2","showBar"],["dcO3","showGauge"],["dcO4","showTicker"],["dcO5","showCallout"],["dcO6","showCite"],["dcO7","bgOn"]].forEach(([id,k])=>{
+  [["dcO0","showCards"],["dcO1","showRatio"],["dcO2","showBar"],["dcO3","showGauge"],["dcO4","showTicker"],["dcO5","showCallout"],["dcO6","showCite"],["dcO7","bgOn"]].forEach(([id,k])=>{
    const b=g(id);const paint=()=>b.classList.toggle("on",!!p[k]);
    paint();b.onclick=()=>{set(k,p[k]?0:1);setTimeout(paint,30)};
   });
