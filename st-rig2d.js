@@ -188,6 +188,7 @@ function analyzeBuffer(buf){
 const EXPRS={
  auto:null,
  neutral:{eye:1,brow:0,mouthCurve:.2},
+ talk:{eye:.95,brow:.14,mouthCurve:.28,wide:1.0,open:.34},
  smile:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,tilt:.08,cheek:.55,wide:1.07},
  laugh:{eye:.22,brow:.55,mouthCurve:.95,blush:.45,squint:.5,cheek:.85,wide:1.14,open:.45},
  sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,cheek:-.3,wide:.92,squint:.12},
@@ -745,8 +746,8 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const ycol=(botS==="abaya"||botS==="dress"||botS==="skirt"||cov>=1)?pants:skin;
   const waistP=vadd(P.hip,V(0,M.hipH*h*.12,0));
   const wl=vadd(waistP,vmul(rw,-M.hipHalf*h*.96*bd)), wr2=vadd(waistP,vmul(rw,M.hipHalf*h*.96*bd));
-  const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*.72)),V(0,M.hipH*h*.06,0));
-  const hr=vadd(vadd(P.hipR,vmul(rw,rThigh*.72)),V(0,M.hipH*h*.06,0));
+  const hl=vadd(vadd(P.hipL,vmul(rw,-rThigh*1.22)),V(0,M.hipH*h*.06,0));
+  const hr=vadd(vadd(P.hipR,vmul(rw,rThigh*1.22)),V(0,M.hipH*h*.06,0));
   const tl=vadd(vlerp(P.hipL,P.knL,.30),vmul(rw,-rThigh*1.02));
   const tr=vadd(vlerp(P.hipR,P.knR,.30),vmul(rw,rThigh*1.02));
   const il=vadd(vlerp(P.hipL,P.knL,.16),vmul(rw,rThigh*.72));
@@ -988,9 +989,9 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const loose=(botS==="abaya"||botS==="dress");
    const trArr=loose
     ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
-    : [M.hipHalf*h*1.02*bd,M.hipHalf*h*1.06*bd,M.shoulder*h*.70*bd,
-       (bst?M.shoulder*h*.74:M.shoulder*h*.72)*bd,
-       (bst?M.shoulder*h*.77:M.shoulder*h*.75)*bd,M.shoulder*h*.80*bd];
+    : [M.shoulder*h*.845*bd,M.shoulder*h*.86*bd,M.shoulder*h*.88*bd,
+       (bst?M.shoulder*h*.91:M.shoulder*h*.90)*bd,
+       (bst?M.shoulder*h*.90:M.shoulder*h*.89)*bd,M.shoulder*h*.78*bd];
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,L,OUT,1.2);
    crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
    crease(g,cam,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.38),M.hipHalf*h*.98*bd,.5,-1.4,shadeC(tcol,1.18),.28,1.1);
