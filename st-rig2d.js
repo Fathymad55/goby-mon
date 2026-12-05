@@ -210,12 +210,12 @@ const EXPRS={
  hurt:{eye:.45,brow:-.9,mouthCurve:-.5,tilt:.5,cheek:-.4,wide:.86,squint:.55,open:.3},
  shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65,squint:.3,cheek:.4}};
 const LOOKS={
- f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",hairColor:"#241a16",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#33415c",shirt:"#e7e2d6",pants:"#2b3350",hairStyle:"none"},
+ f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",hairColor:"#241a16",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#5b6684",shirt:"#e7e2d6",pants:"#2b3350",hairStyle:"none"},
  f_hair:{skin:"#f2cdb0",bodyType:"woman",face:"E",hairColor:"#3a2418",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#d9e3ef",pants:"#2b3350"},
- f_abaya:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"shirt",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#1f2436",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
+ f_abaya:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"shirt",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#5b6684",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
  f_dress:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
- f_openabaya:{face:"H",hairColor:"#1d1512",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#12141c",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
- f_lace:{face:"I",hairColor:"#2a1c15",bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#141018",hairStyle:"none",lace:1,trim:"#efe6d2"},
+ f_openabaya:{face:"H",hairColor:"#1d1512",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#3d4256",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
+ f_lace:{face:"I",hairColor:"#2a1c15",bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#5a4f66",hairStyle:"none",lace:1,trim:"#efe6d2"},
  m_bisht:{skin:"#d9a273",bodyType:"man",face:"C",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a",beard:1},
  m_casual:{skin:"#e8b98f",bodyType:"man",face:"A",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7ec4",pants:"#333a4d"},
  m_suit:{skin:"#f0c9a8",bodyType:"man",face:"B",top:"jacket",bottom:"trousers",sleeve:.85,shirt:"#22293d",shirt2:"#f2f4f8",pants:"#22293d"},
