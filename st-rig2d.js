@@ -200,10 +200,10 @@ const LOOKS={
  f_dress:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
  f_openabaya:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#12141c",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
  f_lace:{bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#141018",hairStyle:"none",lace:1,trim:"#efe6d2"},
- m_bisht:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a"},
+ m_bisht:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a",beard:1},
  m_casual:{bodyType:"man",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7ec4",pants:"#333a4d"},
  m_suit:{bodyType:"man",top:"jacket",bottom:"trousers",sleeve:.85,shirt:"#22293d",shirt2:"#f2f4f8",pants:"#22293d"},
- m_galabeya:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd"}
+ m_galabeya:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",beard:1}
 };
 const ACTS={bend:"انحناء",fall:"وقوع",idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
 function resolveSeq(p,t){
@@ -1470,10 +1470,35 @@ function drawFace(g,cam,P,ch,L,tt){
   }
  }
  if(ch.beard){
-  const b=surf(0,-26,.99);
-  if(b.vis>.1){
-   g.beginPath();g.ellipse(b.x,b.y+R*.1*b.s,R*.42*b.s,R*.3*b.s,0,0,Math.PI);
-   g.fillStyle=alpha(ch.hair||"#241a17",.85);g.fill();
+  const hc=ch.hair||"#241a17";
+  const top=[],bot=[];
+  for(let a=-58;a<=58;a+=14){
+   const t=surf(a,-27,.98); if(t.vis>.05)top.push(t);
+   const b2=surf(a,-70,.99); if(b2.vis>.05)bot.push(b2);
+  }
+  if(top.length>2&&bot.length>2){
+   g.beginPath();
+   g.moveTo(top[0].x,top[0].y);
+   for(let i=1;i<top.length;i++)g.lineTo(top[i].x,top[i].y);
+   for(let i=bot.length-1;i>=0;i--)g.lineTo(bot[i].x,bot[i].y);
+   g.closePath();
+   const bg=g.createLinearGradient(top[0].x,top[0].y,bot[Math.floor(bot.length/2)].x,bot[Math.floor(bot.length/2)].y);
+   bg.addColorStop(0,shadeC(hc,1.05));bg.addColorStop(1,shadeC(hc,.78));
+   g.fillStyle=bg;g.fill();
+   g.strokeStyle=shadeC(hc,.55);g.lineWidth=Math.max(.8,R*.014);
+   g.stroke();
+   for(let i=1;i<Math.min(top.length,bot.length)-1;i++){
+    g.beginPath();g.moveTo(top[i].x,top[i].y+1);
+    g.quadraticCurveTo((top[i].x+bot[i].x)/2+1,(top[i].y+bot[i].y)/2,bot[i].x,bot[i].y-1);
+    g.strokeStyle=shadeC(hc,.62);g.lineWidth=Math.max(.7,R*.012);g.stroke();
+   }
+  }
+  const mL=surf(-20,-9,1.0), mR=surf(20,-9,1.0), mM=surf(0,-7,1.01);
+  if(mL.vis>.1&&mR.vis>.1){
+   g.beginPath();g.moveTo(mL.x,mL.y);
+   g.quadraticCurveTo(mM.x,mM.y+R*.15*mM.s,mR.x,mR.y);
+   g.quadraticCurveTo(mM.x,mM.y+R*.02*mM.s,mL.x,mL.y);
+   g.closePath();g.fillStyle=shadeC(hc,1.0);g.fill();
   }
  }
  if(ch.glasses){
