@@ -7227,8 +7227,9 @@ function kfStartEnd(c){snap();c.kf??={};for(const k of ["sc","op","x","y","rot"]
 function kfCopy(c){if(!c.kf)return toast("مفيش حركة للنسخ");window.__kfClip=JSON.parse(JSON.stringify(c.kf));toast("اتنسخت الحركة")}
 function kfPaste(c,all){if(!window.__kfClip)return toast("انسخ حركة الأول");snap();const tg=all?S.clips.filter(x=>x.type!=="audio"&&x.type!=="fx"):[c];tg.forEach(x=>{const kf=JSON.parse(JSON.stringify(window.__kfClip)),sc=x.dur/(kfPaste.src||x.dur);for(const k in kf)kf[k].forEach(a=>a[0]=Math.min(x.dur,a[0]));x.kf=kf});buildTL();insp();req();toast("اتطبقت على "+tg.length+" عنصر")}
 const _insp0=insp;insp=function(){_insp0();const c=sel();if(!c||c.type==="audio"||c.type==="fx")return;const el=$("#insp");const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
- let h=`<h3 style="margin-top:14px">◆ كي فريم وحركة 3D</h3><div class="row"><button id="kse">بداية/نهاية</button><select id="kez">${Object.entries(EASE).map(([k,v])=>`<option value="${k}" ${k===kfEase?"selected":""}>${v[0]}</option>`).join("")}</select></div>`;
+ let h=`<h3 style="margin-top:14px">◆ كي فريم وأتمتة</h3><div class="row"><button id="kse">بداية/نهاية</button><select id="kez">${Object.entries(EASE).map(([k,v])=>`<option value="${k}" ${k===kfEase?"selected":""}>${v[0]}</option>`).join("")}</select></div>`;
  for(const k in KFP){const f=KFP[k],v=kfVal(c,k,lt),on=c.kf&&c.kf[k]&&c.kf[k].some(a=>Math.abs(a[0]-lt)<.04);h+=`<label>${f[0]}${c.kf&&c.kf[k]?" ("+c.kf[k].length+" كي)":""}</label><div class="row" style="align-items:center"><input type="range" min="${f[1]}" max="${f[2]}" step="${f[3]}" data-kv="${k}" value="${v}" style="flex:4"><button data-kk="${k}" style="flex:1;${on?"background:#ff5d8f":""}">◆</button></div>`}
+ h+=`<div id="kfxBox"></div>`;
  h+=`<div class="row" style="margin-top:6px"><button id="kcp">نسخ الحركة</button><button id="kps">لصق</button><button id="kpa">لصق للكل</button></div>`;
  el.insertAdjacentHTML("beforeend",h);$("#kse").onclick=()=>kfStartEnd(c);$("#kez").onchange=e=>kfEase=e.target.value;$("#kcp").onclick=()=>kfCopy(c);$("#kps").onclick=()=>kfPaste(c,false);$("#kpa").onclick=()=>kfPaste(c,true);
  el.querySelectorAll("[data-kk]").forEach(b=>b.onclick=()=>kfToggle(c,b.dataset.kk));el.querySelectorAll("[data-kv]").forEach(i=>i.oninput=()=>kfSet(c,i.dataset.kv,+i.value))};
@@ -11143,7 +11144,10 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(!c)return;
   const el=document.getElementById("insp");if(!el)return;
   if(!el.querySelector("#kfxBox")){
-   el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">◆ كي فريم لأي معامل</h3><div id="kfxBox"></div>');
+   /* قسم واحد للكي فريم: قسم app.js بيحط #kfxBox جواه. لو العنصر نوعه صوت/مؤثر
+      (مالوش قسم KFP) بنعمل القسم هنا بعنوانه. */
+   if(c.type==="audio"||c.type==="fx")el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">◆ كي فريم</h3><div id="kfxBox"></div>');
+   else el.insertAdjacentHTML("beforeend",'<div id="kfxBox"></div>');
   }
   const box=document.getElementById("kfxBox");if(!box)return;
   const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
@@ -11154,14 +11158,14 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(opts.length){
    h+='<label>اختار المعامل</label><select id="kfxSel" style="width:100%">'+opts.map(([k,n])=>`<option value="${k}" ${k===cur?"selected":""}>${n}</option>`).join("")+'</select>';
    const on=c.kf&&c.kf[cur]&&c.kf[cur].some(a=>Math.abs(a[0]-lt)<.04);
-   h+=`<div class="row" style="margin-top:6px"><button id="kfxAdd" style="flex:1;${on?"background:#ff5d8f":""}">◆ ${on?"شيل المفتاح":"حط مفتاح هنا"}</button><button id="kfxGo0" style="flex:1">⏮ أول مفتاح</button></div>`;
+   h+=`<div class="row" style="margin-top:6px"><button id="kfxAdd" style="flex:1;${on?"background:#ff5d8f":""}">◆ ${on?"شيل المفتاح":"حط مفتاح هنا"}</button><button id="kfxGo0" style="flex:1">${IG("refresh",12)} أول مفتاح</button></div>`;
   }
   const act=Object.keys(c.kf||{}).filter(k=>c.kf[k]&&c.kf[k].length);
   if(act.length){
    h+='<label style="margin-top:8px">مفاتيح موجودة ('+act.length+' معامل)</label>';
    for(const k of act){
     const n=c.kf[k].length;
-    h+=`<div class="row" style="align-items:center;gap:4px;margin:2px 0"><span style="flex:3;font-size:11px">${nice(k)} <b style="color:#ff5d8f">${n}</b></span><button data-kfxgo="${k}" style="flex:1">⏮</button><button data-kfxdel="${k}" style="flex:1">×</button></div>`;
+    h+=`<div class="row" style="align-items:center;gap:4px;margin:2px 0"><span style="flex:3;font-size:11px">${nice(k)} <b style="color:#ff5d8f">${n}</b></span><button data-kfxgo="${k}" style="flex:1" title="أول مفتاح">${IG("refresh",12)}</button><button data-kfxdel="${k}" style="flex:1" title="امسح مفاتيح المعامل">${IG("close",12)}</button></div>`;
    }
   }else h+='<div class="ds-note" style="margin-top:6px">لسه مفيش مفاتيح على المعاملات — حط مفتاح، اتحرك في الزمن، غيّر القيمة، وهيتعمل مفتاح تاني تلقائي.</div>';
   box.innerHTML=h;
@@ -12903,6 +12907,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  const kids=id=>S.clips.filter(c=>c.parent===id);
 
  function init(){
+  if(window.__parInit)return;window.__parInit=1;
   const _insp=insp;insp=function(){
    _insp();const c=sel();if(!c)return;const el=document.getElementById("insp");if(!el)return;
    const par=c.parent?S.clips.find(x=>x.id===c.parent):null;
@@ -16221,7 +16226,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  const TTSBUF={};
 
 
- STC.reg({id:ID,name:"ستيك مان",cat:"شخصيات",icon:"🕴️",
+ STC.reg({id:ID,name:"ستيك مان",cat:"شخصيات",icon:IG("person",16),
   desc:"مشاهد ستيك مان بالكود: 1-4 شخصيات، أكشنات وتعابير، بيئات، طقس وإضاءة، وموشن بلور وفيزياء حركة",
   help:"اختار البيئة والوقت والطقس والإضاءة، وظبّط كل شخصية (حركة وتعبير ومظهر). قوة الفيزياء بتتحكم في الاستعداد والتجاوز، وقوة البلور على الحركة السريعة.",
   defaults:()=>JSON.parse(JSON.stringify(DEF)),

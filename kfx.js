@@ -61,7 +61,10 @@
   if(!c)return;
   const el=document.getElementById("insp");if(!el)return;
   if(!el.querySelector("#kfxBox")){
-   el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">◆ كي فريم لأي معامل</h3><div id="kfxBox"></div>');
+   /* قسم واحد للكي فريم: قسم app.js بيحط #kfxBox جواه. لو العنصر نوعه صوت/مؤثر
+      (مالوش قسم KFP) بنعمل القسم هنا بعنوانه. */
+   if(c.type==="audio"||c.type==="fx")el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">◆ كي فريم</h3><div id="kfxBox"></div>');
+   else el.insertAdjacentHTML("beforeend",'<div id="kfxBox"></div>');
   }
   const box=document.getElementById("kfxBox");if(!box)return;
   const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
@@ -72,14 +75,14 @@
   if(opts.length){
    h+='<label>اختار المعامل</label><select id="kfxSel" style="width:100%">'+opts.map(([k,n])=>`<option value="${k}" ${k===cur?"selected":""}>${n}</option>`).join("")+'</select>';
    const on=c.kf&&c.kf[cur]&&c.kf[cur].some(a=>Math.abs(a[0]-lt)<.04);
-   h+=`<div class="row" style="margin-top:6px"><button id="kfxAdd" style="flex:1;${on?"background:#ff5d8f":""}">◆ ${on?"شيل المفتاح":"حط مفتاح هنا"}</button><button id="kfxGo0" style="flex:1">⏮ أول مفتاح</button></div>`;
+   h+=`<div class="row" style="margin-top:6px"><button id="kfxAdd" style="flex:1;${on?"background:#ff5d8f":""}">◆ ${on?"شيل المفتاح":"حط مفتاح هنا"}</button><button id="kfxGo0" style="flex:1">${IG("refresh",12)} أول مفتاح</button></div>`;
   }
   const act=Object.keys(c.kf||{}).filter(k=>c.kf[k]&&c.kf[k].length);
   if(act.length){
    h+='<label style="margin-top:8px">مفاتيح موجودة ('+act.length+' معامل)</label>';
    for(const k of act){
     const n=c.kf[k].length;
-    h+=`<div class="row" style="align-items:center;gap:4px;margin:2px 0"><span style="flex:3;font-size:11px">${nice(k)} <b style="color:#ff5d8f">${n}</b></span><button data-kfxgo="${k}" style="flex:1">⏮</button><button data-kfxdel="${k}" style="flex:1">×</button></div>`;
+    h+=`<div class="row" style="align-items:center;gap:4px;margin:2px 0"><span style="flex:3;font-size:11px">${nice(k)} <b style="color:#ff5d8f">${n}</b></span><button data-kfxgo="${k}" style="flex:1" title="أول مفتاح">${IG("refresh",12)}</button><button data-kfxdel="${k}" style="flex:1" title="امسح مفاتيح المعامل">${IG("close",12)}</button></div>`;
    }
   }else h+='<div class="ds-note" style="margin-top:6px">لسه مفيش مفاتيح على المعاملات — حط مفتاح، اتحرك في الزمن، غيّر القيمة، وهيتعمل مفتاح تاني تلقائي.</div>';
   box.innerHTML=h;

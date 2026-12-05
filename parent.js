@@ -78,6 +78,7 @@
  const kids=id=>S.clips.filter(c=>c.parent===id);
 
  function init(){
+  if(window.__parInit)return;window.__parInit=1;
   const _insp=insp;insp=function(){
    _insp();const c=sel();if(!c)return;const el=document.getElementById("insp");if(!el)return;
    const par=c.parent?S.clips.find(x=>x.id===c.parent):null;
