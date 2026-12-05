@@ -1,0 +1,143 @@
+/* ==========================================================
+   st-char3d.js — شخوص 3D حقيقية (glTF) جوّه الاستوديو
+   بيحمّل مجسم glTF مجهّز (هيكل عظمي + سكينينج + كليب مشي/جري)
+   ويرسمه بـ three.js على كانفس مخفي، بعدين ينسخه على كانفس الأداة،
+   فالمعاينة والتصدير بيمشوا من نفس المسار.
+   ========================================================== */
+(function(){
+ const ID="char3d";
+ const MODELS={
+  man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
+  woman:{f:"vendor/models/adult_woman.glb",l:"ست بالغة"},
+  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"}
+ };
+ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.5,ty:0,bg:"#20232c",ground:1,label:""};
+
+ let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
+
+ function ensureLoader(cb){
+  if(LOADER)return cb();
+  if(!window.THREE||!THREE.GLTFLoader){
+   const s=document.createElement("script");
+   s.src="vendor/three/GLTFLoader.js";
+   s.onload=()=>{LOADER=THREE.GLTFLoader?new THREE.GLTFLoader():null;cb()};
+   s.onerror=()=>cb();
+   document.head.appendChild(s);
+   return;
+  }
+  LOADER=new THREE.GLTFLoader();cb();
+ }
+
+ function build(p){
+  if(!R){
+   const c=document.createElement("canvas");
+   R=new THREE.WebGLRenderer({antialias:true,alpha:true,canvas:c,preserveDrawingBuffer:true});
+   R.setPixelRatio(1);
+  }
+  R.setSize(p.w,p.h,false);
+  S=new THREE.Scene();S.background=new THREE.Color(p.bg);
+  CAM=new THREE.PerspectiveCamera(32,p.w/p.h,.01,200);
+  S.add(new THREE.HemisphereLight(0xffffff,0x4a4a58,1.5));
+  const k=new THREE.DirectionalLight(0xfff2e0,1.7);k.position.set(-2,4,3);S.add(k);
+  const f=new THREE.DirectionalLight(0x9fb6ff,.5);f.position.set(3,2,-3);S.add(f);
+  GRP=new THREE.Group();S.add(GRP);
+  if(p.ground){
+   const g=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28}));
+   g.rotation.x=-Math.PI/2;GRP.add(g);
+  }
+ }
+
+ function place(p){
+  if(!GRP)return;
+  const box=new THREE.Box3(),v=new THREE.Vector3();
+  GRP.traverse(o=>{if(o.isBone||o.isSkinnedMesh){o.getWorldPosition(v);box.expandByPoint(v)}});
+  const size=new THREE.Vector3();box.getSize(size);
+  const ctr=new THREE.Vector3();box.getCenter(ctr);
+  const d=Math.max(size.y,.6)*(p.dist||2.5);
+  const yaw=(p.spin||0)*Math.PI/180;
+  CAM.position.set(Math.sin(yaw)*d,ctr.y+d*.05,Math.cos(yaw)*d);
+  CAM.lookAt(ctr.x,ctr.y+(p.ty||0),ctr.z);
+}
+
+ function render(cv,p,t){
+  if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
+   c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
+  const m=MODELS[p.who]||MODELS.man;
+  const sig=[p.who,p.w,p.h,p.bg,p.ground].join("~");
+  if(sig!==SIG){SIG=sig;build(p)}
+  const ctx=cv.getContext("2d");
+  if(!GRP.userData.ready){
+   ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=new THREE.Color(p.bg).getStyle();
+   ctx.fillRect(0,0,cv.width,cv.height);
+   ctx.fillStyle="#c9d2e6";ctx.font="600 "+Math.round(cv.width*.03)+"px Cairo,Tajawal,sans-serif";ctx.textAlign="center";
+   ctx.fillText("بيحمّل "+m.l+"…",cv.width/2,cv.height/2);
+   if(!LOADING[m.f]){
+    LOADING[m.f]=1;
+    ensureLoader(()=>{
+     if(!LOADER){LOADING[m.f]=0;return}
+     LOADER.load(m.f,gl=>{
+      CACHE[m.f]=gl;GRP.userData.ready=1;GRP.userData.url=m.f;
+      GRP.add(gl.scene);
+      MX=new THREE.AnimationMixer(gl.scene);
+      const clip=gl.animations.find(a=>new RegExp(p.act,"i").test(a.name))||gl.animations[0];
+      if(clip)MX.clipAction(clip).play();
+      place(p);
+     },undefined,()=>{LOADING[m.f]=0});
+    });
+   }
+   return;
+  }
+  const gl=CACHE[m.f];
+  if(GRP.userData.url!==m.f&&gl){
+   GRP.clear();GRP.add(gl.scene);GRP.userData.url=m.f;
+   MX=new THREE.AnimationMixer(gl.scene);
+   const clip=gl.animations.find(a=>new RegExp(p.act,"i").test(a.name))||gl.animations[0];
+   if(clip)MX.clipAction(clip).play();
+  }
+  if(MX){MX.timeScale=1;MX.update(1/60);const tt=(p.t0||0)+t;MX.setTime(tt%(MX._clipDur||4)||tt)}
+  place(p);
+  R.render(S,CAM);
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.drawImage(R.domElement,0,0,cv.width,cv.height);
+  if(p.label){
+   ctx.fillStyle="#fff";ctx.font="700 "+Math.round(cv.width*.045)+"px Cairo,Tajawal,sans-serif";
+   ctx.textAlign="center";ctx.textBaseline="bottom";ctx.fillText(p.label,cv.width/2,cv.height-cv.height*.04);
+  }
+ }
+
+ function ui(h,ctx){
+  const p=ctx.get();
+  const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p[k]}</span></label>
+   <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p[k]}">`;
+  h.innerHTML=`<label class="ds-lab">الشخصية</label>
+   <div class="ds-seg" id="cWho">${Object.keys(MODELS).map(k=>`<button data-v="${k}" class="${p.who===k?"on":""}">${MODELS[k].l}</button>`).join("")}</div>
+   <label class="ds-lab">الحركة</label>
+   <div class="ds-seg" id="cAct">${["walk","run","idle"].map(k=>`<button data-v="${k}" class="${p.act===k?"on":""}">${k==="walk"?"مشي":k==="run"?"جري":"ثابت"}</button>`).join("")}</div>
+   ${rng("spin","زاوية الكاميرا°",-180,180,2)}
+   ${rng("dist","المسافة",1.4,4,.05)}
+   ${rng("ty","ارتفاع الكادر",-.6,.6,.02)}
+   ${rng("t0","بداية الحركة (ث)",0,4,.05)}
+   <label class="ds-lab">نص تحت الشخصية (اختياري)</label>
+   <input class="ds-in" id="cLab" value="${String(p.label).replace(/"/g,"&quot;")}">
+   <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
+   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button></div>
+   <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
+  const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
+   [...h.querySelector(id).children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({[k]:b.dataset.v},true)};
+  seg("#cWho","who");seg("#cAct","act");
+  h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;
+   const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=r.value;ctx.set({[k]:+r.value})});
+  h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
+  h.querySelector("#cLab").oninput=e=>ctx.set({label:e.target.value});
+  h.querySelector("#cGnd").onclick=()=>ctx.set({ground:p.ground?0:1},true);
+ }
+
+ STC.reg({id:ID,name:"شخصيات 3D",cat:"3D",icon:IG("user",16),
+  desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",
+  help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
+  defaults:()=>Object.assign({},DEF),
+  size:p=>({w:p.w,h:p.h}),
+  render,ui,lib:"THREE",libSrc:"vendor/three/three.min.js",
+  destroy(){try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}R=null;S=null;GRP=null;MX=null;SIG=""}
+ });
+})();
