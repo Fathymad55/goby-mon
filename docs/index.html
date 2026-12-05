@@ -16381,6 +16381,8 @@ const LOOKS={
  f_hair:{bodyType:"woman",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#d9e3ef",pants:"#2b3350"},
  f_abaya:{bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#1f2436",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
  f_dress:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
+ f_openabaya:{bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#12141c",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
+ m_bisht:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a"},
  m_casual:{bodyType:"man",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7ec4",pants:"#333a4d"},
  m_suit:{bodyType:"man",top:"jacket",bottom:"trousers",sleeve:.85,shirt:"#22293d",shirt2:"#f2f4f8",pants:"#22293d"},
  m_galabeya:{bodyType:"man",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd"}
@@ -16911,6 +16913,53 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    g.fillStyle=rg2;g.fill();
   }
  });
+ if(ch.outer){
+  const skZ0=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))-3.0;
+  push(skZ0,()=>{
+   const outerC=ch.outer, trimC=ch.trim||shadeC(outerC,1.55);
+   const rw=rightW(P.yaw), fw=P.headF;
+   const hemY=M.ankle*h*.74;
+   const hemC=V(P.hip.x,hemY,P.hip.z);
+   const hemR=M.hipHalf*h*2.06*bd;
+   const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
+   const neckF=vadd(vadd(P.neck,vmul(fw,M.hipHalf*h*.30)),V(0,-M.chest*h*.10,0));
+   [-1,1].forEach(sd=>{
+    const shP=sd<0?P.shL:P.shR;
+    const shOut=vadd(shP,vadd(vmul(rw,sd*M.shoulder*h*.26*bd),V(0,M.chest*h*.04,0)));
+    const sideHem=vadd(hemC,vadd(vmul(rw,sd*hemR),vmul(fw,hemR*.06)));
+    const cl=CL?CL[sd<0?2:6]:{x:0,y:0,z:0};
+    const sideH2=vadd(sideHem,V(cl.x*.6,cl.y*.5,cl.z*.6));
+    const frontHem=vadd(hemC,vadd(vadd(vmul(fw,hemR*.30),vmul(rw,sd*hemR*.30)),V(cl.x*.4,cl.y*.5,cl.z*.4)));
+    const neckS=vadd(neckF,vmul(rw,sd*M.hipHalf*h*.10*bd));
+    const A=cam.proj(shOut), B=cam.proj(sideH2), C=cam.proj(frontHem), D=cam.proj(neckS);
+    if(!(A.vis&&B.vis&&C.vis&&D.vis))return;
+    g.beginPath();
+    g.moveTo(A.x,A.y);
+    g.quadraticCurveTo((A.x+B.x)/2+sd*3,(A.y+B.y)/2,B.x,B.y);
+    g.quadraticCurveTo((B.x+C.x)/2,(B.y+C.y)/2,C.x,C.y);
+    g.quadraticCurveTo((C.x+D.x)/2+sd*2,(C.y+D.y)/2,D.x,D.y);
+    g.quadraticCurveTo((D.x+A.x)/2,(D.y+A.y)/2,A.x,A.y);
+    g.closePath();
+    const og=g.createLinearGradient(A.x,A.y,B.x,B.y);
+    og.addColorStop(0,shadeC(outerC,1.16));og.addColorStop(.55,outerC);og.addColorStop(1,shadeC(outerC,.72));
+    g.fillStyle=og;g.fill();
+    if(OUT){g.strokeStyle=alpha(shadeC(outerC,.35),.6);g.lineWidth=1.2;g.stroke();}
+    g.beginPath();g.moveTo(D.x,D.y);g.quadraticCurveTo((C.x+D.x)/2+sd*2,(C.y+D.y)/2,C.x,C.y);
+    g.strokeStyle=trimC;g.lineWidth=Math.max(1.8,2.4*Math.min(1.4,D.s));g.stroke();
+    g.beginPath();g.moveTo(D.x,D.y);g.quadraticCurveTo((C.x+D.x)/2+sd*2,(C.y+D.y)/2,C.x,C.y);
+    g.strokeStyle=alpha(shadeC(trimC,.55),.55);g.lineWidth=Math.max(.8,1.1*D.s*.4);g.stroke();
+    for(let k=0;k<2;k++){
+     const u=.28+k*.34;
+     const p1=cam.proj(vlerp(shOut,neckF,u*.35)), p2=cam.proj(vlerp(sideH2,frontHem,u));
+     if(p1.vis&&p2.vis){
+      g.beginPath();g.moveTo(p1.x,p1.y);
+      g.quadraticCurveTo((p1.x+p2.x)/2+sd*(3+k*2),(p1.y+p2.y)/2,p2.x,p2.y);
+      g.strokeStyle=alpha(shadeC(outerC,.66),.4);g.lineWidth=1.3;g.stroke();
+     }
+    }
+   });
+  });
+ }
  if(botS==="skirt"||botS==="dress"||botS==="abaya"){
   const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))-1.5;
   push(skZ,()=>{
