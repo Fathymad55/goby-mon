@@ -301,20 +301,34 @@ const sc=$("#scroll"),lanes=$("#lanes"),inner=$("#inner");
 function layerThumbs(){const t=S.t;document.querySelectorAll('#names canvas.lth').forEach(cv=>{const id=+cv.dataset.id;const x=cv.getContext("2d");if(!x)return;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.fillStyle="#000";x.fillRect(0,0,cv.width,cv.height);try{draw(x,t,cv.width,cv.height,1,{onlyTrack:id})}catch(e){}})}
 function buildTL(){
  const W=Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
- $("#names").innerHTML=S.tracks.map(t=>`<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}${t.solo?" solo":""}${S.tracks.some(x=>x.solo)&&!t.solo?" muted":""}" data-id="${t.id}" style="height:${tlH(t)}px">
-  <button class="lb leye" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",14)}</button>
-  <button class="lb llk" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",14)}</button>
-  <canvas class="lth" data-id="${t.id}" width="46" height="26" title="معاينة الطبقة عند المؤشر"></canvas>
-  <span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span>
-  <span class="lcnt" data-id="${t.id}" title="عدد العناصر في الطبقة">${S.clips.filter(c=>c.track===t.id).length}</span>
-  <b class="lmore" data-id="${t.id}" title="إعدادات الطبقة">${lIcon("more",14)}</b>
+ const K2L={media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"};
+ const TLC={media:"#ffb04a",audio:"#b184ff",text:"#ff6fa5",shape:"#3fd9b4",fx:"#8d96c0",bg:"#5b7bff",seq:"#67e8f9"};
+ const num={};
+ $("#names").innerHTML=S.tracks.map(t=>{const L=K2L[t.k]||"T";num[L]=(num[L]||0)+1;const tag=L+num[L];
+  const n=S.clips.filter(c=>c.track===t.id).length;
+  return `<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}${t.solo?" solo":""}${(S.tracks.some(x=>x.solo)&&!t.solo)?" dim":""}" data-id="${t.id}" style="height:${tlH(t)}px;--tlc:${TLC[t.k]||"#3b4256"}">
+  <div class="l1"><b class="ltype" title="نوع الطبقة: ${tag}">${tag}</b><span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span><span class="lcnt" title="عدد العناصر في الطبقة">${n}</span></div>
+  <div class="l2"><canvas class="lth" data-id="${t.id}" width="34" height="18" title="معاينة الطبقة عند المؤشر"></canvas>
+   <button class="lb leye${t.hid?"":" on"}" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",13)}</button>
+   <button class="lb llk${t.lock?" on":""}" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",13)}</button>
+   <button class="lb lmut${t.mute?" on":""}" data-id="${t.id}" title="كتم صوت الطبقة">M</button>
+   <button class="lb lsol${t.solo?" on":""}" data-id="${t.id}" title="عزل الطبقة: تشوف وتسمع دي بس">S</button>
+   <b class="lmore" data-id="${t.id}" title="إعدادات الطبقة">${lIcon("more",13)}</b></div>
   <b class="rz" data-id="${t.id}" title="اسحب لتغيير ارتفاع المسار"></b>
- </div>`).join("");
+ </div>`}).join("");
 layerThumbs();
 $("#names").querySelectorAll(".leye").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();
  if(e.altKey){tr.solo=!tr.solo;if(tr.solo)tr.hid=false;buildTL();req();toast(tr.solo?"عزل الطبقة: "+tr.n+" (الباقي اتخبى مؤقتًا)":"إلغاء العزل: "+tr.n);return}
  tr.hid=!tr.hid;buildTL();req();toast(tr.hid?"الطبقة اتخفت: "+tr.n:"الطبقة ظهرت: "+tr.n)});
 $("#names").querySelectorAll(".llk").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();tr.lock=!tr.lock;buildTL();req();toast(tr.lock?"الطبقة اتقفلت: "+tr.n:"الطبقة اتفتحت: "+tr.n)});
+$("#names").querySelectorAll(".lmut").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();
+ tr.mute=!tr.mute;try{audTrackApply(tr)}catch(e2){}
+ S.clips.filter(c=>c.track===tr.id).forEach(c=>{if(c.el&&c.el.tagName==="VIDEO")try{c.el.muted=!!tr.mute}catch(e3){}});
+ buildTL();req();toast(tr.mute?"الطبقة اتكتمت: "+tr.n:"صوت الطبقة رجع: "+tr.n)});
+$("#names").querySelectorAll(".lsol").forEach(b=>b.onclick=e=>{e.stopPropagation();const tr=S.tracks.find(t=>t.id==b.dataset.id);if(!tr)return;snap();
+ tr.solo=!tr.solo;if(tr.solo)tr.hid=false;
+ try{S.tracks.forEach(x=>audTrackApply(x))}catch(e2){}
+ buildTL();req();toast(tr.solo?"عزل الطبقة: "+tr.n+" — الباقي اتكتم واتخبى":"إلغاء العزل: "+tr.n)});
 $("#names").querySelectorAll(".lmore").forEach(b=>b.onclick=e=>{e.stopPropagation();layerPop(+b.dataset.id,b)});
 $("#names").querySelectorAll(".lrow").forEach(row=>{
  row.addEventListener("pointerdown",e=>{
@@ -409,7 +423,7 @@ function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;const
  else if(c.type==="media"&&c.el&&c.el.tagName==="VIDEO"){const t=thumbs(c.el);const pk=vidPeaks(c);if(!t.a.length){if(pk){waveDraw(g,cv.width,H,pk);d.prepend(cv)}else d.classList.add("film");return}const sp=c.p.speed||1,i0=c.p.in||0,dur=c.el.duration||c.dur,tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw){const tt=i0+(x/S.zoom)*sp;const th=t.a[Math.min(t.a.length-1,Math.floor(tt/dur*14))];if(th)g.drawImage(th,x,0,tw,H)}if(pk)waveDraw(g,cv.width,H,pk);d.prepend(cv);d.classList.add("film")}
  else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(c.el,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
-function label(c){return c.type==="text"?(c.text||"").slice(0,24):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
+function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
 function movePH(){$("#ph").style.transform=`translateX(${S.t*S.zoom}px)`}
 function followPH(){const x=S.t*S.zoom,l=sc.scrollLeft,w=sc.clientWidth;if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}
 // scrub on ruler
@@ -1240,7 +1254,9 @@ async function ensureClipAudio(){const pend=S.clips.filter(c=>c.type==="media"&&
 async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAudio()}catch(e){}
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
  const master=oc.createGain();master.gain.value=(S.master==null?1:Math.max(0,Math.min(2,S.master)));master.connect(oc.destination);
- for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute;if(c.type!=="audio"&&!isVid)continue;const b=c.type==="audio"?bufferOf(c):c.abuf;if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="media"?1:.5))*(c.p.gain??1);g.gain.value=vol;
+ const anySolo=S.tracks.some(t=>t.solo);
+ for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute;if(c.type!=="audio"&&!isVid)continue;
+  const _tr=S.tracks.find(t=>t.id===c.track);if(_tr&&(_tr.mute||(anySolo&&!_tr.solo)))continue;const b=c.type==="audio"?bufferOf(c):c.abuf;if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="media"?1:.5))*(c.p.gain??1);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
@@ -1898,7 +1914,7 @@ document.addEventListener("click",e=>{if(suppressClick){suppressClick=false;e.st
 setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"));chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"));chromeSet("bAspect",aspLabel(),aspLabel());qLabel()}catch(e){}},0);
 
 // ================= تايم لاين: زووم حر + ارتفاع المسارات + موجات الصوت =================
-function tlH(tr){return Math.max(24,Math.min(140,(tr&&tr.h)||36))}
+function tlH(tr){return Math.max(40,Math.min(140,(tr&&tr.h)||44))}
 function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
  const total=Math.max(S.dur+4,1),vw=sc.clientWidth/S.zoom,a=sc.scrollLeft/S.zoom;
  const need=total*S.zoom>sc.clientWidth+6;w.style.display=need?"block":"none";if(!need)return;
