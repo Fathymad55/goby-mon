@@ -56,6 +56,9 @@
      <label class="ds-lab" style="margin:0;flex:1">الحجم<input class="ds-in" type="number" min="0.4" max="2.5" step="0.05" id="wdCsz" value="${(+p.cloudSize||1).toFixed(2)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">العمق<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCdepth" value="${(+p.cloudDepth||0).toFixed(2)}"></label>
     </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد مجموعات السحاب<input class="ds-in" type="number" min="1" max="4" step="1" id="wdCloudsN" value="${Math.round(p.cloudsN==null?1:p.cloudsN)}"></label>
+    </div>
     <label class="ds-lab" style="margin-top:10px">المطر</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-lab" style="margin:0;flex:1">الشدة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdRain" value="${(+p.rain||0).toFixed(2)}"></label>
@@ -104,7 +107,7 @@
    bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
    bind("#wdCars","cars",1);bind("#wdSpeed","speed",1);bind("#wdSmoke","smoke",1);bind("#wdSmokeL","smokeLen",1);
    bind("#wdCd","cloudDensity",1);bind("#wdCdir","cloudDir",1);bind("#wdCsz","cloudSize",1);bind("#wdCdepth","cloudDepth",1);
-   bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
+   bind("#wdCloudsN","cloudsN",1);bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
    bind("#wdCarsDir","carsDir",1);bind("#wdTreesN","treesN",1);bind("#wdTreesSp","treesSpacing",1);
    bind("#wdTreesDir","treesDir",1);bind("#wdTreesDepth","treesDepth",1);
    bind("#wdLampsN","lampsN",1);bind("#wdLampsSp","lampsSpacing",1);bind("#wdLampsDir","lampsDir",1);

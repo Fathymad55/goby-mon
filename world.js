@@ -19,7 +19,7 @@
   curve:.18, road:1,
   cars:6, speed:1,
   smoke:1, smokeLen:1,
-  cloudDensity:.55, cloudDir:120, cloudDepth:.5, cloudSize:1,
+  cloudDensity:.55, cloudDir:120, cloudDepth:.5, cloudSize:1, cloudsN:1,
   rain:.25, rainAngle:16, wind:1,
   lamps:1, trees:1, haze:.5, hills:1,
   treesN:14, treesSpacing:11, treesDir:0, treesDepth:1,
@@ -384,10 +384,14 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
   const depth=cl(n(p.cloudDepth,.5),0,1);
   const size=n(p.cloudSize,1);
   const drift=Math.sin(t*0.05)*w*0.01;
-  const cx=w*0.5+Math.cos(dir)*w*0.55*(0.35+depth)+drift;
-  const cy=h*0.19+Math.sin(dir)*h*0.06;
-  const base=w*0.115*size;
-  const puffs=Math.max(4,Math.round(q.puffs*Math.max(.5,dens)));
+  const nCl=Math.max(1,Math.min(4,Math.round(n(p.cloudsN,1))));
+  for(let ci=0;ci<nCl;ci++){
+  const dirC=dir+ci*0.35;
+  const sideK=(nCl>1)?(ci-(nCl-1)/2):0;          /* كل مجموعة في ناحية مختلفة من السما */
+  const cx=w*0.5+Math.cos(dirC)*w*0.45*(0.35+depth)+drift+sideK*w*0.52;
+  const cy=h*(0.20+Math.abs(sideK)*0.07)+Math.sin(dirC)*h*0.05;
+  const base=w*0.105*size*(1-Math.abs(sideK)*0.18);
+  const puffs=Math.max(4,Math.round(q.puffs*Math.max(.5,dens)*(1-ci*0.12)));
   /* هالة ضباب حوالين الكتلة كلها (مش صندوق): طبقتين ناعمتين */
   for(const [rad,a] of [[base*4.2,0.07],[base*2.8,0.10]]){
    const hz=ctx.createRadialGradient(cx,cy,base*0.4,cx,cy,rad);
@@ -416,6 +420,7 @@ function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&
    sg.addColorStop(0,"rgba(176,188,206,"+(0.16*dens).toFixed(3)+")");
    sg.addColorStop(1,"rgba(176,188,206,0)");
    ctx.fillStyle=sg;ctx.beginPath();ctx.ellipse(px,py+rr*0.42,rr*0.85,rr*0.42,0,0,TAU);ctx.fill();
+  }
   }
  }
 
