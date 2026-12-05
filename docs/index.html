@@ -17235,11 +17235,48 @@ function drawBubble(g,cam,P,text,W,H){
  g.restore();
 }
 
+function drawSayBubble(g,cam,P,text,W,H){
+ if(!text)return;
+ const fs=Math.round(Math.max(14,Math.min(22,W/64)));
+ g.save();
+ g.font="600 "+fs+"px Cairo,Tajawal,system-ui,sans-serif";
+ g.direction="rtl";g.textAlign="center";g.textBaseline="middle";
+ const maxW=Math.min(W*.40,480);
+ const words=String(text).split(" ");const lines=[];let cur="";
+ for(const w of words){const tt=cur?cur+" "+w:w;if(g.measureText(tt).width>maxW&&cur){lines.push(cur);cur=w}else cur=tt}
+ if(cur)lines.push(cur);
+ const lh=Math.round(fs*1.42);
+ const bw=Math.min(maxW+40,Math.max.apply(null,lines.map(l=>g.measureText(l).width))+40);
+ const bh=lines.length*lh+20;
+ const hp=cam.proj(vadd(P.headC,vmul(P.headUp,P.headR*1.05)));
+ let cx=clamp(hp.x,bw/2+10,W-bw/2-10), cy=clamp(hp.y-bh*.5-20,bh/2+10,H-bh/2-10);
+ const bx=cx-bw/2, by=cy-bh/2, r=13;
+ g.beginPath();g.moveTo(cx-9,cy+bh/2-3);g.lineTo(clamp(hp.x,cx-40,cx+40),hp.y+2);g.lineTo(cx+9,cy+bh/2-3);g.closePath();
+ g.fillStyle="rgba(12,16,26,.90)";g.fill();
+ g.beginPath();
+ g.moveTo(bx+r,by);g.arcTo(bx+bw,by,bx+bw,by+bh,r);g.arcTo(bx+bw,by+bh,bx,by+bh,r);g.arcTo(bx,by+bh,bx,by,r);g.arcTo(bx,by,bx+bw,by,r);g.closePath();
+ g.fillStyle="rgba(12,16,26,.90)";g.fill();
+ g.strokeStyle="rgba(255,255,255,.22)";g.lineWidth=1.5;g.stroke();
+ g.fillStyle="#f5f8fd";
+ lines.forEach((l,i)=>g.fillText(l,cx,by+10+lh*(i+.5)));
+ g.restore();
+}
+
 /* ---------- الافتراضي: الديمو ---------- */
 const DEMO_TEXT="أهلاً يا فتحي! أنا أول شخصية في الاستوديو: عظام، وحركة فيزيائية، ولف ٣٦٠ درجة، وفم بيتحرك مع الكلام.";
+function castDef(){
+ return [{char:{skin:"#d8a179",hair:"#3a2418",hairStyle:"bun",shirt:"#c2456e",pants:"#2b2740",shoes:"#15161c",
+   eye:"#2f2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
+   top:"shirt",bottom:"trousers",hat:"none",face:"smile",bodyType:"woman"},
+  dir:{auto:1,yaw:-55},
+  seq:[{t:0,dur:1.3,act:"idle",x0:130,x1:130,yaw0:-55,yaw1:-55},
+       {t:1.3,dur:2.9,act:"explain",x0:130,x1:130,yaw0:-55,yaw1:-55},
+       {t:4.2,dur:20,act:"idle",x0:130,x1:130,yaw0:-55,yaw1:-55}],
+  say:{text:"أهلاً! أنا الشخصية التانية في المشهد.",t0:1.1,rate:1,bubble:1}}];
+}
 function DEF(){
  const vt=visemeTrack(DEMO_TEXT,1);
- const t0=4.95, dur=Math.round((t0+vt.dur+1.3)*10)/10;
+ const t0=5.4, dur=Math.round((t0+vt.dur+1.3)*10)/10;
  return {
   w:1280,h:720,dur:dur,
   char:{skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
@@ -17264,7 +17301,7 @@ function DEF(){
   cam:{yaw:18,pitch:9,dist:430,fov:42,follow:0,tx:-40,tz:-40,ty:110,keys:[
    {t:0,yaw:24,pitch:8,dist:470},{t:4.8,yaw:-12,pitch:7,dist:420},{t:9,yaw:36,pitch:6,dist:450},{t:13.5,yaw:12,pitch:9,dist:430}]},
   light:{azimuth:142,elevation:40,inten:1},
-  phys:.7,mouth:1
+  phys:.7,mouth:1,dialog:1
  };
 }
 
@@ -17288,6 +17325,11 @@ function render(cv,p,t,opts){
  const time=p.scene.time||"day", env=p.scene.env||"street", weather=p.scene.weather||"clear";
  const T=TIMES[time]||TIMES.day;
  const L=lightDir(p);
+ let castSrc=[];
+ if(p.cast&&p.cast.length)castSrc=p.cast; else if(p.dialog)castSrc=castDef();
+ const actors=[{char:p.char,seq:p.seq||[],say:p.say||{},dir:p.dir||{},phys:p.phys}]
+  .concat(castSrc.map(c=>({char:Object.assign({},p.char,c.char||{}),seq:c.seq||[],say:c.say||{},
+   dir:c.dir||{auto:1,yaw:0},phys:(c.phys!=null?c.phys:p.phys)})));
  const P=buildPose(p,t);
  const cam=makeCam(p,W,H,t,P);
  const ls=cam.lightScreen(L);
@@ -17301,20 +17343,35 @@ function render(cv,p,t,opts){
   shadow(g,cam,V(o.st.x,0,o.st.z),40*(o.st.s||1),.22*(T.inten||1)+.05);
   try{fn.draw(g,cam,o.st,o.pr,L,T)}catch(e){}
  };
- plist.filter(o=>o.d>chD).forEach(drawProp);
- shadow(g,cam,V(P.root.x,0,P.root.z),P.headR*3.1,.26*(T.inten||1)+.05);
- shadow(g,cam,V(P.ankL.x,0,P.ankL.z),P.headR*.8,.22*(T.inten||1)+.05);
- shadow(g,cam,V(P.ankR.x,0,P.ankR.z),P.headR*.8,.22*(T.inten||1)+.05);
- P.mouth=mouthFor(p,t);
- const hs=p.char.hairStyle||"short";
- const hair=(hs==="long"||hs==="bun")?simulateHair(p,t):null;
- drawChar(g,cam,P,p.char,p,t,hair,L,ls);
- plist.filter(o=>o.d<=chD).forEach(drawProp);
+ const actorsPose=actors.map((a,i)=>{
+  const Pa=(i===0)?P:buildPose(a,t);
+  Pa.mouth=mouthFor(a,t);
+  const hs=a.char.hairStyle||"short";
+  const hair=(hs==="long"||hs==="bun")?simulateHair(a,t):null;
+  return {a:a,P:Pa,hair:hair,d:cam.proj(Pa.hip).z};
+ }).sort((x,y)=>y.d-x.d);
+ const items=[];
+ plist.forEach(o=>items.push({d:o.d,fn:()=>drawProp(o)}));
+ actorsPose.forEach(ap=>items.push({d:ap.d,fn:()=>{
+  shadow(g,cam,V(ap.P.root.x,0,ap.P.root.z),ap.P.headR*3.1,.26*(T.inten||1)+.05);
+  shadow(g,cam,V(ap.P.ankL.x,0,ap.P.ankL.z),ap.P.headR*.8,.22*(T.inten||1)+.05);
+  shadow(g,cam,V(ap.P.ankR.x,0,ap.P.ankR.z),ap.P.headR*.8,.22*(T.inten||1)+.05);
+  drawChar(g,cam,ap.P,ap.a.char,ap.a,t,ap.hair,L,ls);
+ }}));
+ items.sort((x,y)=>y.d-x.d);
+ items.forEach(it=>it.fn());
  drawWeather(g,W,H,weather,t,0);
  const vg=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.95);
  vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.28)");
  g.fillStyle=vg;g.fillRect(0,0,W,H);
- if(p.say&&p.say.bubble)drawBubble(g,cam,P,p.say.text,W,H);
+ if(actors.length>1){
+  actorsPose.forEach(ap=>{const sp=ap.a.say;
+   if(!sp||!sp.text||sp.bubble===0)return;
+   const local=t-(sp.t0||0); if(local<0)return;
+   const vt=visemeTrack(sp.text,sp.rate||1);
+   if(local>vt.dur+.45)return;
+   drawSayBubble(g,cam,ap.P,sp.text,W,H);});
+ } else if(p.say&&p.say.bubble)drawBubble(g,cam,P,p.say.text,W,H);
  return {mouth:P.mouth};
 }
 
@@ -17383,7 +17440,7 @@ function ui(host,ctx){
   <details open><summary><b>🎤 الكلام والفم</b></summary>
    <textarea class="ds-in" rows="3" data-path="say.text">${esc(p.say.text)}</textarea>
    <div class="ds-row">${num("say.t0","بداية الكلام (ث)",p.say.t0,.1)}${num("say.rate","سرعة الكلام",p.say.rate||1,.05)}</div>
-   ${chk("say.bubble","فقاعة كلام",p.say.bubble)}
+   ${chk("say.bubble","فقاعة كلام",p.say.bubble)}${chk("dialog","محادثة بين شخصيتين",p.dialog)}
    <div class="ds-acts"><button class="ds-btn" data-audio="1">🔊 حلّل ملف صوت (دقة أعلى)</button>${typeof ttsOne==="function"?'<button class="ds-btn" data-tts="1">🗣️ ولّد صوت Gemini وزامن الفم</button>':""}</div>
    <p class="ds-note">${p.say.env?"الفم بيتحرك من مظروف الصوت الحقيقي.":"من غير صوت: الفم بيتحرك من فيزيمات النص العربي (تقديري)."}</p>
    <input type="file" accept="audio/*" id="r2audio" style="display:none">
