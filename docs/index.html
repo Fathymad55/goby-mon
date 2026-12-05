@@ -9577,7 +9577,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  if(window.KEYS)return;
  const KSTORE="goby.keys";
  const K=[];
- function add(id,label,def,run){K.push({id,label,def,run})}
+ function add(id,label,def,run,own){K.push({id,label,def,run,own:!!own})}
  const G=n=>{try{return window[n]}catch(e){return null}};
  add("play","تشغيل / إيقاف","Space",()=>{try{S.playing?pause():play()}catch(e){}});
  add("split","قص عند المؤشر","KeyS",()=>{const f=G("split");f&&f()});
@@ -9598,6 +9598,9 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  add("mark","علامة عند المؤشر","KeyM",()=>{if(window.EDIT4)EDIT4.add(S.t);toast("علامة عند "+S.t.toFixed(2)+"ث")});
  add("group","مجموعة من المحدد","Ctrl+KeyG",()=>{if(window.EDIT5)EDIT5.group()});
  add("ungroup","فك المجموعة","Ctrl+Shift+KeyG",()=>{if(window.EDIT5)EDIT5.ungroup()});
+ add("safe","مساحات الأمان (تيك توك / ريلز)","Shift+KeyS",()=>{if(window.SAFEAREA)SAFEAREA.toggle()});
+ add("freeze","فريز فريم عند المؤشر","KeyF",()=>{const f=G("FREEZE");if(f)f.freeze(null,2).then(r=>{if(r&&r.err)toast(r.err)})},true);
+ add("exp","نافذة التصدير","Ctrl+KeyE",()=>{const f=G("expDialog");f&&f()},true);
 
  const NAME={Space:"مسافة",Delete:"Delete",Backspace:"Backspace",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Equal:"=",Minus:"-",Comma:",",Period:".",Slash:"/",Semicolon:"؛",Quote:"'",BracketLeft:"[",BracketRight:"]",Backslash:"\\",Enter:"Enter",Tab:"Tab",Escape:"Esc",NumpadAdd:"+ (رقمي)",NumpadSubtract:"- (رقمي)",NumpadEnter:"Enter (رقمي)"};
  function pretty(code){
@@ -9628,6 +9631,8 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   const cb=comboOf(e);
   const hit=K.find(k=>eff(k)===cb&&eff(k)!==k.def);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{hit.run()}catch(x){};return}
+  const own=K.find(k=>k.own&&eff(k)===cb);
+  if(own){e.preventDefault();e.stopImmediatePropagation();try{own.run()}catch(x){};return}
   const stale=K.find(k=>k.def===cb&&eff(k)!==k.def);
   if(stale){e.preventDefault();e.stopImmediatePropagation();return}
  }
@@ -9636,9 +9641,9 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  function row(k,host){
   const r=document.createElement("div");r.className="row";r.style.cssText="display:flex;align-items:center;gap:6px;margin:5px 0";
   const lab=document.createElement("span");lab.textContent=k.label;lab.style.cssText="flex:1;font-size:12px";
-  const chip=document.createElement("b");chip.textContent=pretty(eff(k));chip.style.cssText="font:700 11px Cairo,system-ui;padding:3px 8px;border-radius:7px;border:1px solid #ffffff2a;background:#ffffff10;color:#e8eefc;min-width:64px;text-align:center;direction:ltr";
-  const ch=document.createElement("button");ch.textContent="غيّر";ch.className="sbtn";ch.style.cssText="font-size:11px;padding:3px 8px";
-  const rs=document.createElement("button");rs.textContent="افتراضي";rs.className="sbtn";rs.style.cssText="font-size:11px;padding:3px 8px";
+  const chip=document.createElement("b");chip.textContent=pretty(eff(k));chip.style.cssText="flex:0 0 auto;white-space:nowrap;font:700 11px Cairo,system-ui;padding:3px 8px;border-radius:7px;border:1px solid #ffffff2a;background:#ffffff10;color:#e8eefc;min-width:64px;text-align:center;direction:ltr";
+  const ch=document.createElement("button");ch.textContent="غيّر";ch.className="sbtn";ch.style.cssText="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:56px;font-size:11px;padding:0 8px;white-space:nowrap";
+  const rs=document.createElement("button");rs.textContent="افتراضي";rs.className="sbtn";rs.style.cssText="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:56px;font-size:11px;padding:0 8px;white-space:nowrap";
   ch.onclick=()=>{
    chip.textContent="دوس المفتاح..."; chip.style.borderColor="#6c8cff";
    KEYS._capture=(cb,e)=>{
@@ -12318,7 +12323,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  function btn(){
   const stage=document.getElementById("stage");if(!stage||document.getElementById("saBtn"))return;
   const b=document.createElement("button");b.id="saBtn";b.type="button";b.textContent="⌗ آمن";
-  b.title="مساحات الأمان ومناطق واجهة تيك توك (إرشادات بس، مش بتتصدّر)";
+  b.title="مساحات الأمان ومناطق واجهة تيك توك (Shift+S) — إرشادات بس، مش بتتصدّر";
   b.style.cssText="position:absolute;top:6px;right:6px;z-index:7;font:700 10.5px/1 Cairo,sans-serif;color:#fff;background:#0009;border:1px solid #ffffff33;border-radius:8px;padding:5px 8px;cursor:pointer";
   b.onclick=ev=>{ev.stopPropagation();toggle()};
   stage.appendChild(b);
@@ -12330,9 +12335,11 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  function init(){
   try{on=localStorage.getItem("goby.safe")==="1"}catch(e){}
   btn();
+  const comboOf=e=>{const c=[];if(e.ctrlKey||e.metaKey)c.push("Ctrl");if(e.shiftKey)c.push("Shift");if(e.altKey)c.push("Alt");c.push(e.code||e.key);return c.join("+")};
+  const wantKey=()=>{try{const k=window.KEYS&&KEYS.list&&KEYS.list.find(x=>x.id==="safe");if(k&&KEYS.eff)return KEYS.eff(k)}catch(e){}return "Shift+KeyS"};
   addEventListener("keydown",e=>{
-   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
-   if(e.key==="s"||e.key==="س"){e.preventDefault();toggle()}
+   const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+   if(comboOf(e)===wantKey()){e.preventDefault();toggle()}
   });
  }
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",init);else init();

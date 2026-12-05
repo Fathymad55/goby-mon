@@ -57,7 +57,7 @@
  function btn(){
   const stage=document.getElementById("stage");if(!stage||document.getElementById("saBtn"))return;
   const b=document.createElement("button");b.id="saBtn";b.type="button";b.textContent="⌗ آمن";
-  b.title="مساحات الأمان ومناطق واجهة تيك توك (إرشادات بس، مش بتتصدّر)";
+  b.title="مساحات الأمان ومناطق واجهة تيك توك (Shift+S) — إرشادات بس، مش بتتصدّر";
   b.style.cssText="position:absolute;top:6px;right:6px;z-index:7;font:700 10.5px/1 Cairo,sans-serif;color:#fff;background:#0009;border:1px solid #ffffff33;border-radius:8px;padding:5px 8px;cursor:pointer";
   b.onclick=ev=>{ev.stopPropagation();toggle()};
   stage.appendChild(b);
@@ -69,9 +69,11 @@
  function init(){
   try{on=localStorage.getItem("goby.safe")==="1"}catch(e){}
   btn();
+  const comboOf=e=>{const c=[];if(e.ctrlKey||e.metaKey)c.push("Ctrl");if(e.shiftKey)c.push("Shift");if(e.altKey)c.push("Alt");c.push(e.code||e.key);return c.join("+")};
+  const wantKey=()=>{try{const k=window.KEYS&&KEYS.list&&KEYS.list.find(x=>x.id==="safe");if(k&&KEYS.eff)return KEYS.eff(k)}catch(e){}return "Shift+KeyS"};
   addEventListener("keydown",e=>{
-   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
-   if(e.key==="s"||e.key==="س"){e.preventDefault();toggle()}
+   const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="SELECT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+   if(comboOf(e)===wantKey()){e.preventDefault();toggle()}
   });
  }
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",init);else init();

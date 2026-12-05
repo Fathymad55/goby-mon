@@ -5,7 +5,7 @@
  if(window.KEYS)return;
  const KSTORE="goby.keys";
  const K=[];
- function add(id,label,def,run){K.push({id,label,def,run})}
+ function add(id,label,def,run,own){K.push({id,label,def,run,own:!!own})}
  const G=n=>{try{return window[n]}catch(e){return null}};
  add("play","تشغيل / إيقاف","Space",()=>{try{S.playing?pause():play()}catch(e){}});
  add("split","قص عند المؤشر","KeyS",()=>{const f=G("split");f&&f()});
@@ -26,6 +26,9 @@
  add("mark","علامة عند المؤشر","KeyM",()=>{if(window.EDIT4)EDIT4.add(S.t);toast("علامة عند "+S.t.toFixed(2)+"ث")});
  add("group","مجموعة من المحدد","Ctrl+KeyG",()=>{if(window.EDIT5)EDIT5.group()});
  add("ungroup","فك المجموعة","Ctrl+Shift+KeyG",()=>{if(window.EDIT5)EDIT5.ungroup()});
+ add("safe","مساحات الأمان (تيك توك / ريلز)","Shift+KeyS",()=>{if(window.SAFEAREA)SAFEAREA.toggle()});
+ add("freeze","فريز فريم عند المؤشر","KeyF",()=>{const f=G("FREEZE");if(f)f.freeze(null,2).then(r=>{if(r&&r.err)toast(r.err)})},true);
+ add("exp","نافذة التصدير","Ctrl+KeyE",()=>{const f=G("expDialog");f&&f()},true);
 
  const NAME={Space:"مسافة",Delete:"Delete",Backspace:"Backspace",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Equal:"=",Minus:"-",Comma:",",Period:".",Slash:"/",Semicolon:"؛",Quote:"'",BracketLeft:"[",BracketRight:"]",Backslash:"\\",Enter:"Enter",Tab:"Tab",Escape:"Esc",NumpadAdd:"+ (رقمي)",NumpadSubtract:"- (رقمي)",NumpadEnter:"Enter (رقمي)"};
  function pretty(code){
@@ -56,6 +59,8 @@
   const cb=comboOf(e);
   const hit=K.find(k=>eff(k)===cb&&eff(k)!==k.def);
   if(hit){e.preventDefault();e.stopImmediatePropagation();try{hit.run()}catch(x){};return}
+  const own=K.find(k=>k.own&&eff(k)===cb);
+  if(own){e.preventDefault();e.stopImmediatePropagation();try{own.run()}catch(x){};return}
   const stale=K.find(k=>k.def===cb&&eff(k)!==k.def);
   if(stale){e.preventDefault();e.stopImmediatePropagation();return}
  }
@@ -64,9 +69,9 @@
  function row(k,host){
   const r=document.createElement("div");r.className="row";r.style.cssText="display:flex;align-items:center;gap:6px;margin:5px 0";
   const lab=document.createElement("span");lab.textContent=k.label;lab.style.cssText="flex:1;font-size:12px";
-  const chip=document.createElement("b");chip.textContent=pretty(eff(k));chip.style.cssText="font:700 11px Cairo,system-ui;padding:3px 8px;border-radius:7px;border:1px solid #ffffff2a;background:#ffffff10;color:#e8eefc;min-width:64px;text-align:center;direction:ltr";
-  const ch=document.createElement("button");ch.textContent="غيّر";ch.className="sbtn";ch.style.cssText="font-size:11px;padding:3px 8px";
-  const rs=document.createElement("button");rs.textContent="افتراضي";rs.className="sbtn";rs.style.cssText="font-size:11px;padding:3px 8px";
+  const chip=document.createElement("b");chip.textContent=pretty(eff(k));chip.style.cssText="flex:0 0 auto;white-space:nowrap;font:700 11px Cairo,system-ui;padding:3px 8px;border-radius:7px;border:1px solid #ffffff2a;background:#ffffff10;color:#e8eefc;min-width:64px;text-align:center;direction:ltr";
+  const ch=document.createElement("button");ch.textContent="غيّر";ch.className="sbtn";ch.style.cssText="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:56px;font-size:11px;padding:0 8px;white-space:nowrap";
+  const rs=document.createElement("button");rs.textContent="افتراضي";rs.className="sbtn";rs.style.cssText="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:56px;font-size:11px;padding:0 8px;white-space:nowrap";
   ch.onclick=()=>{
    chip.textContent="دوس المفتاح..."; chip.style.borderColor="#6c8cff";
    KEYS._capture=(cb,e)=>{
