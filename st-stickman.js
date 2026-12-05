@@ -507,6 +507,7 @@
   const W=p.w||1280,H=p.h||720;
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
   const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  if(p.rvBg){c.save();c.fillStyle=p.rvBg;c.fillRect(0,0,W,H);c.restore()}
   const sh=shotAt(p,t);
   if(!sh){renderScene(c,Object.assign({},p,o&&o.dur?{dur:o.dur}:{}),t,W,H);return}
   const q=Object.assign({},p);delete q.shots;SHOT_KEYS.forEach(k=>{if(sh.s[k]!==undefined)q[k]=sh.s[k]});q.dur=sh.dur;q.shotIdx=sh.i;
@@ -524,6 +525,7 @@
   if(__rvCan.width!==W||__rvCan.height!==H){__rvCan.width=W;__rvCan.height=H}
   renderBase(__rvCan,p,t,o);
   const c=cv.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  if(p.rvBg){c.save();c.fillStyle=p.rvBg;c.fillRect(0,0,W,H);c.restore()}
   const dur=Math.max(.3,+p.dur||6);
   const ink1=Math.max(.05,Math.min(dur,p.rvInk==null?dur*.5:p.rvInk));
   const ch0=Math.max(0,ink1*.9);
@@ -720,6 +722,11 @@
      <label class="ds-lab" style="margin:0;flex:1">رسم الخلفية (ث)<input class="ds-in" type="number" min="0.05" max="30" step="0.1" id="sRvInk" value="${(+((p0.rvInk==null?0:p0.rvInk)||(+(p0.dur||6))*.5)).toFixed(1)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">رسم الشخصيات (ث)<input class="ds-in" type="number" min="0.05" max="30" step="0.1" id="sRvChar" value="${(+((p0.rvChar==null?0:p0.rvChar)||(+(p0.dur||6))*.82)).toFixed(1)}"></label>
    </div>
+   <div class="ds-row" id="sRvBgRow" style="gap:6px;align-items:center;display:${p0.reveal?"flex":"none"}">
+     <label class="ds-lab" style="margin:0;flex:1">لون اللي لسه مااترسمش<input class="ds-in" type="color" id="sRvBg" value="${p0.rvBg||"#ffffff"}"></label>
+     <button class="ds-btn" id="sRvPaper" style="flex:none">ورقة بيضا</button>
+     <button class="ds-btn" id="sRvNone" style="flex:none">زي خلفية المشروع</button>
+   </div>
    ${rng("blur","قوة موشن بلور",0,1,.05)}${rng("phys","قوة الفيزياء (استعداد وتجاوز)",0,1,.05)}${rng("speed","سرعة",.3,2.5,.1)}${hasShots?"":rng("dur","المدة (ثانية)",2,60,1)}
    <p class="ds-note">كل حاجة مرسومة بالكود. البلور في المعاينة والتصدير مع الحركة السريعة بس. الفم: بيتحرك من منحنى الصوت الحقيقي لو ولّدت صوت Gemini (محتاج مفتاحك المحلي وإنترنت)، وإلا من النص بتوقيت تقديري. الاتجاه 360 تقريب 2.5D مش مجسم 3D.</p>`;
   // ---- ربط ----
@@ -731,6 +738,7 @@
   h.querySelector("#sS").onchange=e=>ctx.set({style:e.target.value});
   {const cb=h.querySelector("#sRv");if(cb)cb.onchange=()=>{const on=cb.checked?1:0;
      const row=h.querySelector("#sRvRow");if(row)row.style.display=on?"flex":"none";
+     const rowB=h.querySelector("#sRvBgRow");if(rowB)rowB.style.display=on?"flex":"none";
      const d0=Math.max(.5,+(STU&&STU.dur||p0.dur||6));
      const set={reveal:on};
      if(on){const i1=h.querySelector("#sRvInk"),i2=h.querySelector("#sRvChar");
@@ -738,6 +746,10 @@
        if(i2&&!+i2.value)i2.value=(d0*.82).toFixed(1);
        set.rvInk=Math.max(.05,+((i1&&i1.value)||d0*.5));set.rvChar=Math.max(.05,+((i2&&i2.value)||d0*.82));}
      ctx.set(set)};
+   const bg=h.querySelector("#sRvBg");
+   if(bg)bg.oninput=()=>ctx.set({rvBg:bg.value});
+   {const bp=h.querySelector("#sRvPaper");if(bp)bp.onclick=()=>{if(bg)bg.value="#ffffff";ctx.set({rvBg:"#ffffff"})};
+    const bn=h.querySelector("#sRvNone");if(bn)bn.onclick=()=>ctx.set({rvBg:null})}
    const i1=h.querySelector("#sRvInk"),i2=h.querySelector("#sRvChar");
    if(i1)i1.onchange=()=>ctx.set({rvInk:Math.max(.05,+i1.value||0)});
    if(i2)i2.onchange=()=>ctx.set({rvChar:Math.max(.05,+i2.value||0)});}

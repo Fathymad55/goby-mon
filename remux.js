@@ -38,6 +38,25 @@
   }
  }
 
+ async function aacFix(blob){
+  if(!window.FFIMP)throw new Error("محرك ffmpeg مش محمّل");
+  const msg=m=>{try{expProg(m)}catch(e){}};
+  const f=await FFIMP.load(msg);
+  const ts=Date.now(),inn="aac_in_"+ts+".mp4",out="aac_out_"+ts+".mp4";
+  const prog=({progress})=>{if(progress>0&&progress<=1)msg("تحويل الصوت لـ AAC… "+Math.round(progress*100)+"%")};
+  f.on("progress",prog);
+  try{
+   await f.writeFile(inn,new Uint8Array(await blob.arrayBuffer()));
+   const rc=await f.exec(["-i",inn,"-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","-f","mp4","-y",out]);
+   if(rc!==0)throw new Error("ffmpeg exit "+rc);
+   const d=await f.readFile(out);
+   return new Blob([d.buffer],{type:"video/mp4"});
+  }finally{
+   f.off("progress",prog);
+   for(const n of [inn,out]){try{await f.deleteFile(n)}catch(e){}}
+  }
+ }
+
  async function exportAs(kind,opts){
   opts=opts||{};
   if(typeof fastExport!=="function")throw new Error("التصدير السريع مش متاح");
@@ -52,5 +71,5 @@
   return await convert(r.blob,kind);
  }
 
- window.REMUX={convert,exportAs};
+ window.REMUX={convert,exportAs,aacFix};
 })();

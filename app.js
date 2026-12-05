@@ -1345,7 +1345,8 @@ async function expStart(norm){
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
  const SR=48000;let acodec=null;
- for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
+ const hasAudio=S.clips.some(c=>c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute));
+ if(hasAudio)for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
  const mv=isW?{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps}:{codec:(vc==="hevc"?"hevc":vc==="av1"?"av1":"avc"),width:W,height:H};
  const audioFallback=!isW&&!!acodec&&acodec[0]==="opus";
  const ma=acodec?{codec:isW?"A_OPUS":acodec[1],numberOfChannels:2,sampleRate:SR}:null;
@@ -1388,13 +1389,21 @@ async function expRun(X){
   for(let o=0;o<ab.length;o+=CH){const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);const ad=new AudioData({format:"f32-planar",sampleRate:X.SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/X.SR*1e6),data:d});ae.encode(ad);ad.close();if((o/CH)%50===0)await new Promise(r=>setTimeout(r,0))}
   await ae.flush()}
  X.muxer.finalize();
- const blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ let blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0&&window.REMUX&&window.REMUX.aacFix){
+  try{b.textContent="تحويل الصوت لـ AAC…";expProg("المتصفح مش بيدعم ترميز AAC — بنحوّل الصوت بمحرك ffmpeg المدمج عشان الملف يتبعت على واتساب…");
+   const fx=await window.REMUX.aacFix(blob);
+   if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true}
+  }catch(e){try{console.warn("aacFix",e)}catch(_){}}
+  b.textContent="تصدير فيديو";
+ }
  await deliverBlob(blob,X.isW?"webm":"mp4");S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
  window.__lastExport={secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
   let sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
+  if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");

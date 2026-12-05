@@ -7,7 +7,11 @@
  try{const j=JSON.parse(localStorage.getItem("goby.expres")||"null");
   if(j&&typeof j==="object"){if(["proj","1080","1440","2160","custom"].indexOf(j.mode)>=0)R.mode=j.mode;
    if(j.cw>0)R.cw=ev(j.cw);if(j.ch>0)R.ch=ev(j.ch)}}catch(e){}
+ R.compat=true;
+ try{if(localStorage.getItem("goby.expcompat")==="0")R.compat=false}catch(e){}
+ window.EXPCOMPAT=R.compat;
  R.save=()=>{try{localStorage.setItem("goby.expres",JSON.stringify({mode:R.mode,cw:R.cw,ch:R.ch}))}catch(e){}};
+ R.saveCompat=()=>{try{localStorage.setItem("goby.expcompat",R.compat?"1":"0")}catch(e){}};
  /* المقاس الحقيقي للتصدير: الضلع الأصغر = الهدف، والنسبة تفضل زي المشروع */
  R.target=function(){
   const w=Math.max(2,S.w|0),h=Math.max(2,S.h|0);
@@ -45,11 +49,27 @@
     <input id="exResH" class="ds-in" type="number" min="16" max="7680" step="2" value="${R.ch}" style="flex:1;min-width:0">
     <label class="ds-chk" style="margin:0;flex:0 0 auto"><input type="checkbox" id="exResLock" checked><span>قفل النسبة</span></label>
    </div>
+   <label class="ds-lab" style="margin-top:8px">توافق الملف</label>
+   <label class="ds-chk" style="margin:0"><input type="checkbox" id="exCompat" ${R.compat?"checked":""}><span>يفتح ويتبعت في أي مكان (H.264 + AAC)</span></label>
+   <p class="ds-note" id="exCompatNote" style="margin:2px 0 0"></p>
    <p class="ds-note" id="exResNote" style="margin:4px 0 0"></p>`;
   const anchor=el.querySelector("#exInfo");
   if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(box,anchor);else el.appendChild(box);
   const seg=box.querySelector("#exResSeg"),cus=box.querySelector("#exResCustom");
   const note=box.querySelector("#exResNote");
+  const cbox=box.querySelector("#exCompat"),cnote=box.querySelector("#exCompatNote");
+  let aacOk=null;
+  const compatNote=()=>{
+   if(!cnote)return;
+   if(!R.compat){cnote.textContent="من غير التحويل: الصوت بيتكتب Opus جوه MP4 — أسرع شوية، بس واتساب وبعض برامج المونتاج بترفضه.";return}
+   if(aacOk===null){cnote.textContent="بنتأكد من ترميز الصوت…";return}
+   cnote.textContent=aacOk
+    ? "المتصفح بيدعم AAC: الفيديو H.264 والصوت AAC، والملف بيبدأ يشتغل من أول ثانية (faststart)."
+    : "المتصفح مش بيدعم ترميز AAC، فهنحوّل الصوت بعد التصدير بمحرك ffmpeg المدمج (ثواني، وأول مرة بس بيحمّل المحرك). الملف النهائي H.264 + AAC زي أي فيديو عادي.";
+  };
+  if(cbox)cbox.onchange=()=>{R.compat=!!cbox.checked;window.EXPCOMPAT=R.compat;R.saveCompat();compatNote()};
+  compatNote();
+  (async()=>{try{aacOk=(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:48000,numberOfChannels:2,bitrate:128000})).supported}catch(e){aacOk=false}compatNote()})();
   const refresh=()=>{
    const t=R.target(),px=R.px(t),base=S.w*S.h,ratio=px/Math.max(1,base);
    let s=R.label(t);
