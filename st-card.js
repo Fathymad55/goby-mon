@@ -13,6 +13,7 @@
  function clipFromParams(p,t){
   const im=imgByName(p.img);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
+   lay:p.lay||"auto",scale:Math.max(.3,Math.min(1.6,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
    hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
    panel:p.panel||"#f4f1ea",ink:p.ink||"#151515"};
@@ -23,7 +24,7 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",
+  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
   size(p){
@@ -67,6 +68,16 @@
     <input class="ds-in" id="cdC" placeholder="كابشن تحت الكارت" value="${esc(p.cap)}" style="margin-top:6px">
     <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
     <div class="ds-seg" id="cdAl">${ALIGNS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.align||"top")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">شكل الكارت (صورة + نص)</label>
+    <div class="ds-seg" id="cdLay">
+     <button type="button" data-v="auto" class="${(p.lay||"auto")==="auto"?"on":""}">تلقائي</button>
+     <button type="button" data-v="over" class="${p.lay==="over"?"on":""}">عنوان فوق الصورة</button>
+     <button type="button" data-v="under" class="${p.lay==="under"?"on":""}">صورة فوق وعنوان تحتها</button>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">حجم الكارت في الكادر<input class="ds-in" type="number" min="0.3" max="1.6" step="0.05" id="cdScale" value="${(+p.scale||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">نسبة الصورة<input class="ds-in" type="number" min="0.42" max="0.78" step="0.02" id="cdSplit" value="${(+p.split||.62).toFixed(2)}"></label>
+    </div>
     <label class="ds-lab" style="margin-top:8px">الحركة</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <select class="ds-in" id="cdHang" style="flex:1;min-width:0">${HANGS.map(([v,l])=>`<option value="${v}" ${(p.hang||"chain")===v?"selected":""}>${l}</option>`).join("")}</select>
@@ -92,7 +103,7 @@
     el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
-   seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");
+   seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    const up=host.querySelector("#cdUp"),file=host.querySelector("#cdFile");
    if(up&&file){up.onclick=()=>file.click();
@@ -104,7 +115,7 @@
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
    bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
-   bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
+   bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
   }
  };
  try{STC.reg(TOOL)}catch(e){}
