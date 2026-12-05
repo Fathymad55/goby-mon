@@ -16940,8 +16940,66 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
     g.fillStyle=sg;g.fill();
     if(OUT){g.strokeStyle=OUT;g.lineWidth=1.2;g.stroke();}
    }
-   // كسرات القماش: بتتحرك مع الحركة
+   // طيات رأسية نازلة من الخصر للذيل + فتحة أمامية بأزرار + رقبة + تطريز
    const ph=(P.cloth?P.cloth.phase:0);
+   const isLong=(botS==="abaya"||botS==="dress");
+   if(isLong){
+    for(let fi2=0;fi2<5;fi2++){
+     const a0=-.62+fi2*.31;
+     const top=vadd(up,vadd(vmul(rw,Math.sin(a0)*M.hipHalf*h*.92*bd),vmul(fw,Math.cos(a0)*M.hipHalf*h*.40)));
+     const bot=vadd(ring[1+fi2],V(Math.sin(ph*1.6+fi2)*1.2,0,0));
+     const t1=cam.proj(top), b1=cam.proj(bot);
+     if(t1.vis&&b1.vis){
+      g.beginPath();g.moveTo(t1.x,t1.y);
+      g.quadraticCurveTo((t1.x+b1.x)/2+Math.sin(ph*1.2+fi2)*4,(t1.y+b1.y)/2,b1.x,b1.y);
+      g.strokeStyle=alpha(shadeC(pants,.66),.45);g.lineWidth=1.4;g.stroke();
+      g.beginPath();g.moveTo(t1.x+1.6,t1.y);
+      g.quadraticCurveTo((t1.x+b1.x)/2+2.4+Math.sin(ph*1.2+fi2)*4,(t1.y+b1.y)/2,b1.x+1.6,b1.y);
+      g.strokeStyle=alpha(shadeC(pants,1.22),.30);g.lineWidth=1.1;g.stroke();
+     }
+    }
+    // فتحة أمامية
+    const pTop=cam.proj(vadd(up,vmul(fw,M.hipHalf*h*.42))), pBot=cam.proj(vadd(ring[4],vmul(fw,1)));
+    if(pTop.vis&&pBot.vis){
+     const w2=Math.max(1.6,M.hipHalf*h*.05*pTop.s);
+     g.beginPath();g.moveTo(pTop.x-w2,pTop.y);g.lineTo(pBot.x-w2*1.6,pBot.y);g.strokeStyle=alpha(shadeC(pants,.55),.55);g.lineWidth=1.2;g.stroke();
+     g.beginPath();g.moveTo(pTop.x+w2,pTop.y);g.lineTo(pBot.x+w2*1.6,pBot.y);g.stroke();
+     for(let bi2=1;bi2<=4;bi2++){
+      const u2=bi2/5;
+      g.beginPath();g.arc(pTop.x+(pBot.x-pTop.x)*u2,pTop.y+(pBot.y-pTop.y)*u2,Math.max(1,w2*.8),0,TAU);
+      g.fillStyle=shadeC(pants,1.45);g.fill();
+      g.strokeStyle=alpha(shadeC(pants,.45),.8);g.lineWidth=.8;g.stroke();
+     }
+    }
+    // رقبة واقفة
+    const nk=cam.proj(vadd(P.neck,V(0,-M.chest*h*.02,0)));
+    if(nk.vis){
+     g.beginPath();g.ellipse(nk.x,nk.y,Math.max(2,M.shoulder*h*.30*nk.s),Math.max(1.4,M.shoulder*h*.12*nk.s),0,0,TAU);
+     g.fillStyle=shadeC(pants,1.06);g.fill();
+     g.strokeStyle=alpha(shadeC(pants,.5),.6);g.lineWidth=1.2;g.stroke();
+    }
+    // تطريز على الصدر
+    if(ch.embroidery){
+     const ec=cam.proj(vadd(vlerp(P.hip,P.chest,.72),vmul(fw,M.hipHalf*h*.30)));
+     if(ec.vis){
+      const ew=M.shoulder*h*.62*ec.s, eh=M.chest*h*.34*ec.s;
+      g.save();
+      g.beginPath();g.rect(ec.x-ew,ec.y-eh*.7,ew*2,eh*1.4);g.clip();
+      for(let r2=0;r2<7;r2++){
+       const yy=ec.y-eh*.7+r2*eh*.24;
+       g.beginPath();g.moveTo(ec.x-ew,yy);g.lineTo(ec.x+ew,yy);
+       g.strokeStyle="rgba(206,170,86,.85)";g.lineWidth=1.1;g.stroke();
+       for(let sx2=-ew;sx2<ew;sx2+=Math.max(3,ew*.18)){
+        g.beginPath();g.moveTo(ec.x+sx2,yy-1.6);g.lineTo(ec.x+sx2+1.6,yy+1.6);
+        g.strokeStyle="rgba(232,206,140,.9)";g.lineWidth=.9;g.stroke();
+       }
+      }
+      g.restore();
+      g.beginPath();g.rect(ec.x-ew,ec.y-eh*.7,ew*2,eh*1.4);
+      g.strokeStyle="rgba(198,160,74,.9)";g.lineWidth=1.2;g.stroke();
+     }
+    }
+   }
    for(let w=0;w<3;w++){
     const a0=-.55+w*.55+Math.sin(ph*2.1+w*1.3)*.10;
     const p1=cam.proj(vadd(up,vadd(vmul(rw,Math.sin(a0)*M.hipHalf*h*.9*bd),vmul(fw,Math.cos(a0)*M.hipHalf*h*.35))));
@@ -17320,11 +17378,32 @@ function drawHijab(g,cam,P,ch,L,under){
   g.strokeStyle=alpha(dark,.45);g.lineWidth=1;
   g.beginPath();g.ellipse(c.x,c.y+R*.05,R*.79,R*.93,0,0,TAU);g.stroke();
  } else {
+  // الحجاب تحت الذقن
   g.beginPath();
   g.moveTo(c.x-R*.80,c.y+R*.34);
   g.quadraticCurveTo(c.x,c.y+R*1.30,c.x+R*.80,c.y+R*.34);
   g.quadraticCurveTo(c.x,c.y+R*.98,c.x-R*.80,c.y+R*.34);
   g.closePath();g.fillStyle=col;g.fill();
+  // الطرحة السايبة على الصدر
+  const ch1=cam.proj(vadd(P.chest,vmul(P.headF,M.hipHalf*.2)));
+  if(ch1.vis){
+   g.beginPath();
+   g.moveTo(c.x-R*.86,c.y+R*.30);
+   g.quadraticCurveTo(c.x-R*1.15,c.y+R*1.5,ch1.x-M.shoulder*P.h*.34*ch1.s,ch1.y+M.chest*P.h*.18*ch1.s);
+   g.quadraticCurveTo(ch1.x,ch1.y+M.chest*P.h*.34*ch1.s,ch1.x+M.shoulder*P.h*.34*ch1.s,ch1.y+M.chest*P.h*.18*ch1.s);
+   g.quadraticCurveTo(c.x+R*1.15,c.y+R*1.5,c.x+R*.86,c.y+R*.30);
+   g.closePath();
+   const dg2=g.createLinearGradient(c.x,c.y+R*.4,ch1.x,ch1.y+M.chest*P.h*.3*ch1.s);
+   dg2.addColorStop(0,shadeC(col,1.08));dg2.addColorStop(1,dark);
+   g.fillStyle=dg2;g.fill();
+   g.strokeStyle=alpha(dark,.5);g.lineWidth=1;g.stroke();
+   for(let i=-1;i<=1;i++){
+    g.beginPath();
+    g.moveTo(c.x+i*R*.36,c.y+R*.62);
+    g.quadraticCurveTo(c.x+i*R*.62,c.y+R*1.4,ch1.x+i*M.shoulder*P.h*.18*ch1.s,ch1.y+M.chest*P.h*.24*ch1.s);
+    g.strokeStyle=alpha(dark,.38);g.lineWidth=1.1;g.stroke();
+   }
+  }
  }
  g.restore();
 }
