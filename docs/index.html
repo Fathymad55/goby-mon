@@ -6423,7 +6423,7 @@ function drawClip(ctx,c,t,w,h,dt){
  if(o.circ!==null){ctx.beginPath();ctx.arc(cxm,cym,Math.hypot(w,h)*o.circ,0,7);ctx.clip()}
  if(c.type==="media"||c.type==="bg"){if(P.x!==undefined)o.tx+=(P.x-.5)*w;if(P.y!==undefined)o.ty+=(P.y-.5)*h}
  const crx=Math.cos((P.rx||0)*Math.PI/180),cry=Math.cos((P.ry||0)*Math.PI/180);
- ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
+ ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(P.sw||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(P.sh||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
  if(c.type==="media"&&window.__cropEdit!==c.id&&(P.kx0||P.ky0||P.kx1<1||P.ky1<1)){const x0=(P.kx0||0)*w,y0=(P.ky0||0)*h;ctx.beginPath();ctx.rect(x0,y0,(P.kx1??1)*w-x0,(P.ky1??1)*h-y0);ctx.clip()}
  if(c.type==="bg"){BG[c.kind][1](ctx,w,h,t-c.start+(P.off||0),PAL[c.pal||0])}
  else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
@@ -7526,7 +7526,7 @@ function gbox(c){const P=curP(c),w=S.w,h=S.h;let bw,bh,x,y;
  else if(c.type==="studio"){const ar=(c.st&&c.st.w&&c.st.h)?(c.st.h/c.st.w):(h/w);bw=(P.w??1)*w;bh=bw*ar;x=(P.x??.5)*w;y=(P.y??.5)*h}
  else if(c.type==="card"||c.type==="wb"||c.type==="seq"){bw=(P.w??.8)*w;bh=bw*((c.type==="card")?1.35:0.7);x=(P.x??.5)*w;y=(P.y??.5)*h}
  else return null;
- const sc=P.sc||1,rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);return{x,y,w:bw*sc,h:bh*sc,rot,sc}}
+ const sc=P.sc||1,sw=sc*(P.sw||1),sh=sc*(P.sh||1),rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);return{x,y,w:bw*sw,h:bh*sh,rot,sc,sw,sh,bw,bh}}
 function toLocal(b,px,py){const dx=px-b.x,dy=py-b.y,c=Math.cos(-b.rot),s=Math.sin(-b.rot);return[dx*c-dy*s,dx*s+dy*c]}
 function toWorld(b,lx,ly){const c=Math.cos(b.rot),s=Math.sin(b.rot);return[b.x+lx*c-ly*s,b.y+lx*s+ly*c]}
 function kcss(){const r=cv.getBoundingClientRect();return S.w/r.width}
@@ -7535,7 +7535,15 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke();cx.setLineDash([]);
  const hd=(p,col)=>{cx.beginPath();cx.arc(p[0],p[1],11*k,0,7);cx.fillStyle=col;cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2.5*k;cx.stroke()};
  const rp=toWorld(b,0,-b.h/2-42*k),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
- hd(pts[2],"#ff7ab6");hd(rp,"#ffd166");cx.restore()}
+ hd(pts[2],"#ff7ab6");hd(rp,"#ffd166");
+ const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);hd(rm,"#6ee7b7");hd(bm,"#93c5fd");
+ const lx=b.x,ly=b.y+b.h/2+26*k;
+ cx.font="600 "+(13*k).toFixed(1)+"px system-ui,sans-serif";cx.textAlign="center";cx.textBaseline="middle";
+ const lbl=Math.round(b.w)+"×"+Math.round(b.h);
+ const tw=cx.measureText(lbl).width+14*k;
+ cx.fillStyle="rgba(10,12,18,.72)";cx.beginPath();cx.roundRect?cx.roundRect(lx-tw/2,ly-11*k,tw,22*k,7*k):cx.rect(lx-tw/2,ly-11*k,tw,22*k);cx.fill();
+ cx.fillStyle="#e8ecf5";cx.direction="ltr";cx.fillText(lbl,lx,ly);cx.direction="rtl";
+ cx.restore()}
 // إطار التحديد بيظهر بس وقت ما بتشتغل على البريفيو (ماوس فوقه أو سحب)، مش طبقة دايمة على الصورة
 {const pv=document.getElementById("prev")||cv;
  let ht=null;
@@ -7553,13 +7561,17 @@ cv.style.touchAction="none";
  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S.w,(e.clientY-r.top)/r.height*S.h]};
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
-  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,-b.h/2-42*k);if(Math.hypot(x-sp[0],y-sp[1])<22*k)mode="s";else if(Math.hypot(x-rp[0],y-rp[1])<22*k)mode="r"}}
+  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,-b.h/2-42*k);const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
+   if(Math.hypot(x-sp[0],y-sp[1])<22*k)mode="s";else if(Math.hypot(x-rp[0],y-rp[1])<22*k)mode="r";
+   else if(Math.hypot(x-rm[0],y-rm[1])<22*k)mode="sw";else if(Math.hypot(x-bm[0],y-bm[1])<22*k)mode="sh"}}
   if(!mode){const h=hitClip(x,y);if(!h)return;if(!c||c.id!==h.id){S.sel=h.id;buildTL();insp()}c=h;mode="m"}
-  snap();const b=gbox(c),P=curP(c);drag={c,mode,x0:x,y0:y,px:P.x??.5,py:P.y??.5,sc:P.sc||1,rot:b.rot,d0:Math.hypot(x-b.x,y-b.y)||1,b,id:e.pointerId};cv.setPointerCapture(e.pointerId);e.preventDefault()});
+  snap();const b=gbox(c),P=curP(c);drag={c,mode,x0:x,y0:y,px:P.x??.5,py:P.y??.5,sc:P.sc||1,sw:P.sw||1,sh:P.sh||1,rot:b.rot,d0:Math.hypot(x-b.x,y-b.y)||1,b,id:e.pointerId};cv.setPointerCapture(e.pointerId);e.preventDefault()});
  cv.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=pt(e),d=drag,c=d.c;
   if(Math.hypot(x-d.x0,y-d.y0)>6*kcss())window.__dragged=true;if(!window.__dragged)return;
   if(d.mode==="m"){setProp(c,"x",d.px+(x-d.x0)/S.w);setProp(c,"y",d.py+(y-d.y0)/S.h)}
   else if(d.mode==="s"){setProp(c,"sc",clamp(d.sc*Math.hypot(x-d.b.x,y-d.b.y)/d.d0,.1,8))}
+  else if(d.mode==="sw"){const dx=Math.max(1,Math.abs(d.x0-d.b.x));setProp(c,"sw",clamp(d.sw*Math.abs(x-d.b.x)/dx,.05,8))}
+  else if(d.mode==="sh"){const dy=Math.max(1,Math.abs(d.y0-d.b.y));setProp(c,"sh",clamp(d.sh*Math.abs(y-d.b.y)/dy,.05,8))}
   else{let a=Math.atan2(y-d.b.y,x-d.b.x)+Math.PI/2;setProp(c,"rot",c.kf&&c.kf.rot?a*180/Math.PI:a)}
   req()});
  const end=e=>{if(!drag)return;const d=drag;drag=null;if(window.__dragged){buildTL();insp();setTimeout(()=>window.__dragged=false,50)}};
@@ -7622,6 +7634,31 @@ function dupStack(c){c=c||sel();if(!c||c.type==="audio"&&false)return;snap();con
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();dupStack()}});
 {const _s=showCM;showCM=function(x,y,c){_s(x,y,c);const b=document.createElement("button");b.innerHTML="<span>نسخة فوقه (Ctrl+D)</span>";b.onclick=()=>{hideCM();dupStack(c)};cm.insertBefore(b,cm.firstChild)}}
 {const _i=insp;insp=function(){_i();const c=sel();if(!c)return;const el=$("#insp");if(el.querySelector("#dupS"))return;el.insertAdjacentHTML("beforeend",`<button id="dupS" style="width:100%;margin-top:8px;border-radius:14px">⧉ نسخة فوق الأصل (Ctrl+D)</button>`);$("#dupS").onclick=()=>dupStack(c)}}
+
+// ===== أبعاد العنصر بالبكسل + كتابة العرض/الطول + ملاءمة الكادر =====
+{const _i2=insp;insp=function(){_i2();try{
+ const el=$("#insp"),c=sel();if(!el||!c||!boxy(c))return;
+ if(el.querySelector("#dimBox"))return;
+ const b=gbox(c);if(!b)return;
+ el.insertAdjacentHTML("beforeend",`<div id="dimBox" style="margin-top:10px;border-top:1px solid var(--ln);padding-top:8px">
+  <div style="font-size:11px;color:var(--mu);margin-bottom:5px">المقاس الحقيقي (بكسل) — عدّل العرض أو الطول لوحده</div>
+  <div style="display:flex;gap:6px">
+   <label style="flex:1;font-size:11px;color:var(--mu)">العرض<input id="dimW" type="number" min="4" step="1" value="${Math.round(b.w)}" style="width:100%"></label>
+   <label style="flex:1;font-size:11px;color:var(--mu)">الطول<input id="dimH" type="number" min="4" step="1" value="${Math.round(b.h)}" style="width:100%"></label>
+  </div>
+  <button id="dimFit" class="ds-btn gh" style="width:100%;margin-top:7px">ملاءمة الكادر (${S.w}×${S.h})</button>
+ </div>`);
+ const applyDim=(axis,px)=>{const bb=gbox(c);if(!bb||!px)return;const cur=axis==="w"?bb.w:bb.h;
+  if(cur<1)return;snap();const key=axis==="w"?"sw":"sh";
+  setProp(c,key,clamp((curP(c)[key]||1)*(px/cur),.02,20));buildTL();req();insp()};
+ el.querySelector("#dimW").onchange=e=>applyDim("w",+e.target.value);
+ el.querySelector("#dimH").onchange=e=>applyDim("h",+e.target.value);
+ el.querySelector("#dimFit").onclick=()=>{const bb=gbox(c);if(!bb||bb.w<1||bb.h<1)return;snap();
+  setProp(c,"x",.5);setProp(c,"y",.5);
+  setProp(c,"sw",clamp((curP(c).sw||1)*(S.w/bb.w),.02,20));
+  setProp(c,"sh",clamp((curP(c).sh||1)*(S.h/bb.h),.02,20));
+  buildTL();req();insp();toast("العنصر بقى بمقاس الكادر "+S.w+"×"+S.h)};
+}catch(e){}}}
 
 // ===== fade handles with curve (in/out) =====
 function fadeG(c,lt){const P=c.p;let g=1;const fi=P.fi||0,fo=P.fo||0;if(fi>0&&lt<fi)g*=Math.pow(Math.max(0,lt/fi),Math.pow(2,2*(P.fic||0)));const rem=c.dur-lt;if(fo>0&&rem<fo)g*=Math.pow(Math.max(0,rem/fo),Math.pow(2,2*(P.foc||0)));return g}
