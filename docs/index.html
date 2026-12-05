@@ -17148,7 +17148,8 @@ const TIMES={
  dawn:{sky:["#4a5b93","#a98fb0","#ffd9b8"],light:"#ffe2c6",amb:.46,inten:.8,night:.35}
 };
 const WEATHERS={clear:"صافي",rain:"مطر",snow:"تلج",fog:"ضباب",wind:"رياح"};
-const ENVS={street:"شارع",room:"أوضة",office:"مكتب",studio:"استوديو",park:"حديقة"};
+const ENVS={street:"شارع",room:"أوضة",office:"مكتب",studio:"استوديو",park:"حديقة",
+ hospital:"مستشفى",police:"قسم شرطة",pitch:"ملعب كورة",cinema:"سينما",sea:"بحر",beach:"شط",ocean:"محيط"};
 
 function lightDir(p){
  const az=(p.light&&p.light.azimuth!=null?p.light.azimuth:140)*RAD;
@@ -17188,8 +17189,129 @@ function groundQuad(g,cam,col,y){
 function groundQuad2(g,cam,col,z0,z1){
  return poly(g,cam,[V(-9000,0,z0),V(9000,0,z0),V(9000,0,z1),V(-9000,0,z1)],col);
 }
+
+function waterScene(g,cam,p,t,L,T,ch,sand){
+ const W=cam.W,H=cam.H;
+ const sky=g.createLinearGradient(0,0,0,H*.62);
+ sky.addColorStop(0,"#8fc3e6");sky.addColorStop(.62,"#dceff8");sky.addColorStop(1,"#f3e9d2");
+ g.fillStyle=sky;g.fillRect(0,0,W,H);
+ const sun=cam.proj(V(-900,700,-3200));
+ if(sun.vis){const rg=g.createRadialGradient(sun.x,sun.y,2,sun.x,sun.y,140);
+  rg.addColorStop(0,"rgba(255,246,214,.95)");rg.addColorStop(1,"rgba(255,246,214,0)");
+  g.fillStyle=rg;g.beginPath();g.arc(sun.x,sun.y,140,0,TAU);g.fill();}
+ poly(g,cam,[V(-4000,0,-4000),V(4000,0,-4000),V(4000,0,1400),V(-4000,0,1400)],"#2b7ea6");
+ for(let i=0;i<7;i++){
+  const z=-3600+i*700, w=3800-i*120;
+  poly(g,cam,[V(-w,0,z),V(w,0,z),V(w,0,z+160),V(-w,0,z+160)],i%2?"#3b93bb":"#3590b8");
+ }
+ if(sand){
+  poly(g,cam,[V(-4000,0,1400),V(4000,0,1400),V(4000,0,2600),V(-4000,0,2600)],"#e6d3a4");
+  poly(g,cam,[V(-4000,0,1380),V(4000,0,1380),V(4000,0,1500),V(-4000,0,1500)],"#f0e3c2");
+  [[-320,1500],[220,1620],[-140,1780]].forEach(o=>{
+   const sh=cam.proj(V(o[0],0,o[1]));
+   if(sh.vis){g.beginPath();g.ellipse(sh.x,sh.y,7*sh.s,3*sh.s,0,0,TAU);g.fillStyle="rgba(190,160,120,.8)";g.fill();}
+  });
+  const um=cam.proj(V(360,0,1620));
+  if(um.vis){
+   poly(g,cam,[V(360,0,1620),V(364,0,1620),V(364,150,1620),V(360,150,1620)],"#8a6a45");
+   poly(g,cam,[V(280,150,1620),V(440,150,1620),V(400,196,1620),V(320,196,1620)],"#e05a4a");
+   poly(g,cam,[V(280,150,1620),V(440,150,1620),V(420,168,1620),V(300,168,1620)],"#f2f2f2");
+  }
+ }
+}
+const ENVX={
+ sea:function(g,cam,p,t,L,T,ch){waterScene(g,cam,p,t,L,T,ch,false);
+  poly(g,cam,[V(-500,0,900),V(500,0,900),V(500,0,-900),V(-500,0,-900)],"#a97f52");
+  for(let i=0;i<12;i++){const z=-860+i*150;poly(g,cam,[V(-500,0,z),V(500,0,z),V(500,0,z+10),V(-500,0,z+10)],"#8e6a43");}
+  poly(g,cam,[V(-500,0,900),V(-490,0,900),V(-490,0,-900),V(-500,0,-900)],"#7d5c39");
+  poly(g,cam,[V(490,0,900),V(500,0,900),V(500,0,-900),V(490,0,-900)],"#7d5c39");},
+ beach:function(g,cam,p,t,L,T,ch){waterScene(g,cam,p,t,L,T,ch,true);
+  poly(g,cam,[V(-1400,0,900),V(1400,0,900),V(1400,0,-700),V(-1400,0,-700)],"#e6d3a4");},
+ ocean:function(g,cam,p,t,L,T,ch){waterScene(g,cam,p,t,L,T,ch,false)},
+ hospital:function(g,cam,p,t,L,T,ch){
+  const W=cam.W,H=cam.H;g.fillStyle="#d7e4e0";g.fillRect(0,0,W,H);
+  groundQuad(g,cam,"#c3d0cd",0);
+  poly(g,cam,[V(-700,0,-700),V(700,0,-700),V(700,520,-700),V(-700,520,-700)],"#e6efec");
+  poly(g,cam,[V(-700,0,-700),V(-700,0,900),V(-700,520,900),V(-700,520,-700)],"#cfdcd8");
+  poly(g,cam,[V(-700,240,-694),V(-120,240,-694),V(-120,300,-694),V(-700,300,-694)],"#bfe3d6");
+  poly(g,cam,[V(-460,250,-690),V(-440,250,-690),V(-440,290,-690),V(-460,290,-690)],"#3f9d7a");
+  poly(g,cam,[V(-410,255,-690),V(-390,255,-690),V(-390,285,-690),V(-410,285,-690)],"#3f9d7a");
+  poly(g,cam,[V(120,0,-500),V(560,0,-500),V(560,90,-500),V(120,90,-500)],"#9fb0b8");
+  poly(g,cam,[V(120,90,-500),V(560,90,-500),V(560,130,-500),V(120,130,-500)],"#f2f6f8");
+  poly(g,cam,[V(150,130,-520),V(210,130,-520),V(210,160,-520),V(150,160,-520)],"#ffffff");
+  poly(g,cam,[V(600,0,-380),V(606,0,-380),V(606,190,-380),V(600,190,-380)],"#8a949a");
+  poly(g,cam,[V(586,150,-380),V(620,150,-380),V(620,200,-380),V(586,200,-380)],"rgba(180,220,240,.85)");
+  poly(g,cam,[V(-680,0,-300),V(-560,0,-300),V(-560,300,-300),V(-680,300,-300)],"#bcd6cf");
+ },
+ police:function(g,cam,p,t,L,T,ch){
+  const W=cam.W,H=cam.H;g.fillStyle="#c9cfd9";g.fillRect(0,0,W,H);
+  groundQuad(g,cam,"#9aa2ad",0);
+  poly(g,cam,[V(-700,0,-700),V(700,0,-700),V(700,520,-700),V(-700,520,-700)],"#dde2ea");
+  poly(g,cam,[V(-700,0,-700),V(-700,0,900),V(-700,520,900),V(-700,520,-700)],"#c2c8d3");
+  for(let i=0;i<7;i++){const x=-620+i*58;
+   poly(g,cam,[V(x,200,-694),V(x+7,200,-694),V(x+7,470,-694),V(x,470,-694)],"#8d96a3");}
+  poly(g,cam,[V(-200,300,-690),V(120,300,-690),V(120,470,-690),V(-200,470,-690)],"#e8e2cf");
+  poly(g,cam,[V(-160,320,-686),V(-40,320,-686),V(-40,420,-686),V(-160,420,-686)],"#ffffff");
+  poly(g,cam,[V(0,330,-686),V(90,330,-686),V(90,400,-686),V(0,400,-686)],"#ffffff");
+  poly(g,cam,[V(180,0,-460),V(600,0,-460),V(600,110,-460),V(180,110,-460)],"#8a6a45");
+  poly(g,cam,[V(180,110,-460),V(600,110,-460),V(600,124,-460),V(180,124,-460)],"#a9825a");
+  poly(g,cam,[V(260,124,-480),V(380,124,-480),V(380,230,-480),V(260,230,-480)],"#20242c");
+  poly(g,cam,[V(268,132,-478),V(372,132,-478),V(372,222,-478),V(268,222,-478)],"#5b7fa8");
+  poly(g,cam,[V(620,240,-690),V(690,240,-690),V(690,320,-690),V(620,320,-690)],"#c0392b");
+  poly(g,cam,[V(620,280,-690),V(690,280,-690),V(690,320,-690),V(620,320,-690)],"#1b1b1b");
+ },
+ pitch:function(g,cam,p,t,L,T,ch){
+  const W=cam.W,H=cam.H;
+  const sky=g.createLinearGradient(0,0,0,H*.55);
+  sky.addColorStop(0,"#7fb6dd");sky.addColorStop(1,"#d6ebf7");
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  for(let i=0;i<10;i++){
+   const z=-3200+i*420;
+   poly(g,cam,[V(-3600,0,z),V(3600,0,z),V(3600,0,z+420),V(-3600,0,z+420)],i%2?"#2f7a3a":"#358540");
+  }
+  poly(g,cam,[V(-260,0,-300),V(260,0,-300),V(260,0,-240),V(-260,0,-240)],"rgba(255,255,255,.85)");
+  poly(g,cam,[V(-260,0,-300),V(-240,0,-300),V(-240,0,900),V(-260,0,900)],"rgba(255,255,255,.8)");
+  poly(g,cam,[V(240,0,-300),V(260,0,-300),V(260,0,900),V(240,0,900)],"rgba(255,255,255,.8)");
+  poly(g,cam,[V(-90,0,-300),V(90,0,-300),V(90,0,-292),V(-90,0,-292)],"rgba(255,255,255,.75)");
+  const g1=cam.proj(V(-150,0,-300)), g2=cam.proj(V(150,0,-300));
+  if(g1.vis&&g2.vis){g.beginPath();g.moveTo(g1.x,g1.y);g.lineTo(g1.x,g1.y-70*g1.s);g.lineTo(g2.x,g2.y-70*g2.s);g.lineTo(g2.x,g2.y);
+   g.strokeStyle="#f4f6f8";g.lineWidth=Math.max(2,3*g1.s);g.stroke();}
+  for(let i=0;i<26;i++){
+   const x=-1500+i*120, c=["#e8e2d8","#d8b04a","#c0392b","#3f6fd8"][i%4];
+   poly(g,cam,[V(x,120,-1900),V(x+70,120,-1900),V(x+70,150,-1900),V(x,150,-1900)],c);
+   poly(g,cam,[V(x,90,-1900),V(x+70,90,-1900),V(x+70,120,-1900),V(x,120,-1900)],shadeC(c,.7));
+  }
+  poly(g,cam,[V(-1500,150,-1900),V(1500,150,-1900),V(1500,175,-1900),V(-1500,175,-1900)],"#8d96a3");
+  [[-900,-2600],[900,-2600]].forEach(o=>{
+   poly(g,cam,[V(o[0],0,o[1]),V(o[0]+16,0,o[1]),V(o[0]+16,700,o[1]),V(o[0],700,o[1])],"#6d7684");
+   poly(g,cam,[V(o[0]-60,700,o[1]),V(o[0]+76,700,o[1]),V(o[0]+76,740,o[1]),V(o[0]-60,740,o[1])],"#e9edf2");
+  });
+ },
+ cinema:function(g,cam,p,t,L,T,ch){
+  const W=cam.W,H=cam.H;
+  g.fillStyle="#0d0f16";g.fillRect(0,0,W,H);
+  groundQuad(g,cam,"#171a24",0);
+  poly(g,cam,[V(-900,0,-900),V(900,0,-900),V(900,600,-900),V(-900,600,-900)],"#191d29");
+  poly(g,cam,[V(-620,180,-894),V(620,180,-894),V(620,520,-894),V(-620,520,-894)],"#0a0c12");
+  const scr=g.createLinearGradient(0,0,0,H);
+  scr.addColorStop(0,"#7fa8d8");scr.addColorStop(1,"#3d5a86");
+  poly(g,cam,[V(-600,190,-890),V(600,190,-890),V(600,510,-890),V(-600,510,-890)],scr);
+  for(let r=0;r<3;r++){
+   const z=-160+r*300, y=0;
+   for(let i=0;i<7;i++){
+    const x=-620+i*200;
+    poly(g,cam,[V(x,y+30,z),V(x+150,y+30,z),V(x+150,y+95,z),V(x,y+95,z)],"#2a1f26");
+    poly(g,cam,[V(x,y+95,z),V(x+150,y+95,z),V(x+150,y+120,z),V(x,y+120,z)],"#3a2b33");
+   }
+  }
+  poly(g,cam,[V(-900,0,-120),V(-880,0,-120),V(-880,0,900),V(-900,0,900)],"rgba(255,190,120,.35)");
+  poly(g,cam,[V(880,0,-120),V(900,0,-120),V(900,0,900),V(880,0,900)],"rgba(255,190,120,.35)");
+ }
+};
+
 function drawEnv(g,cam,p,t,L,T,env,ch){
  const W=cam.W,H=cam.H;
+ if(ENVX[env]){ENVX[env](g,cam,p,t,L,T,ch);return;}
  if(env==="studio"){
   const gr=g.createLinearGradient(0,H*.35,0,H);
   gr.addColorStop(0,"#2a2f42");gr.addColorStop(1,"#12151f");
@@ -17467,6 +17589,26 @@ function DEF(){
 
 /* ---------- الرسم النهائي ---------- */
 const VT_CACHE=new Map();
+const SFXAR={footstep:"خطوة",impact:"خبطة",glass:"إزاز",rain:"مطر",thunder:"رعد",wind:"هوا",traffic:"عربيات",horn:"كلاكس",crowd:"زحمة",sea:"بحر",engine:"موتور"};
+function pickSfx(input,kind){
+ const f=input.files&&input.files[0]; if(!f)return;
+ const fr=new FileReader();
+ fr.onload=function(){
+  const pp=window.__rigP; if(!pp)return;
+  pp.sfx=pp.sfx||{}; pp.sfx[kind]=fr.result;
+  pp.sfxName=pp.sfxName||{}; pp.sfxName[kind]=f.name;
+  try{if(window.STU&&STU.save)STU.save()}catch(e){}
+  try{if(window.STU&&STU.paint)STU.paint()}catch(e){}
+ };
+ fr.readAsDataURL(f);
+}
+function clearSfx(kind){
+ const pp=window.__rigP; if(!pp)return;
+ if(pp.sfx)delete pp.sfx[kind];
+ if(pp.sfxName)delete pp.sfxName[kind];
+ try{if(window.STU&&STU.save)STU.save()}catch(e){}
+ try{if(window.STU&&STU.paint)STU.paint()}catch(e){}
+}
 function footstepTrack(p){
  const out=[]; const h=clamp((p.char&&p.char.height)||1,.5,1.6);
  const legA=(M.thigh+M.shin)*h;
@@ -17489,6 +17631,8 @@ function footstepTrack(p){
  const hits=(p.hits||[]).concat(p.say&&p.say.hits||[]);
  for(const hit of hits)out.push({t:Math.round((hit.t||0)*1000)/1000,kind:hit.kind||"impact",x:hit.x,z:hit.z});
  out.sort((a,b)=>a.t-b.t);
+ const sfx=p.sfx||{};
+ out.forEach(e=>{e.asset=sfx[e.kind]||null});
  return out;
 }
 function soundEvents(p){return footstepTrack(p)}
@@ -17518,6 +17662,7 @@ function mixPlan(p){
   ambient:amb.map(a=>({kind:a.kind,gain:a.gain,duckTo:Math.round(a.gain*.32*1000)/1000,why:a.why})),
   effects:{gain:.7,duckTo:.22},
   speech:speak,
+  assets:(p.sfx||{}),
   sounds:footstepTrack(p)};
 }
 function mouthFor(p,t){
@@ -17531,6 +17676,7 @@ function mouthFor(p,t){
  return mouthAtTrack(vt,local);
 }
 function render(cv,p,t,opts){
+ try{window.__rigP=p}catch(e){}
  const g=cv.getContext("2d");
  const W=cv.width,H=cv.height;
  g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,W,H);
@@ -17548,7 +17694,8 @@ function render(cv,p,t,opts){
  const ls=cam.lightScreen(L);
  drawSky(g,W,H,time,weather);
  drawEnv(g,cam,p,t,L,T,env,p.char);
- const props=p.scene.props||[];
+ const ENVSTREET=(env==="street"||env==="park");
+ const props=(p.scene.props||[]).filter(pr=>ENVSTREET||["streetlamp","bench","sign","tree","car"].indexOf(pr.type)<0||pr.always);
  const chD=cam.proj(P.hip).z;
  const plist=props.map(pr=>{const st=propState(pr,t);return {pr:pr,st:st,d:cam.proj(V(st.x,0,st.z)).z}}).sort((a,b)=>b.d-a.d);
  const drawProp=o=>{
@@ -17639,6 +17786,13 @@ function ui(host,ctx){
    <label class="ds-lab">تحت</label><select class="ds-in" data-path="char.bottom">${opts({trousers:"بنطلون",shorts:"شورت",skirt:"جيبة"},p.char.bottom)}</select>
    <label class="ds-lab">على الدماغ</label><select class="ds-in" data-path="char.hat">${opts({none:"بدون",cap:"كاب",beanie:"طاقية"},p.char.hat)}</select>
    <label class="ds-lab">تعبير الوش</label><select class="ds-in" data-path="char.face">${opts({auto:"تلقائي مع الحركة",neutral:"عادي",smile:"مبتسم",laugh:"ضحك",sad:"زعلان",cry:"بكاء",hurt:"متألم",angry:"متضايق",surprise:"مندهش",think:"بيفكر",shy:"مكسوف"},p.char.face)}</select><label class="ds-lab">الشخصية ماسكة إيه</label><select class="ds-in" data-path="char.hold.type">${opts({none:"لا شيء",glass:"كوب مية",cigarette:"سيجارة",vape:"فيب",shisha:"شيشة",phone:"موبايل",food:"أكل"},(p.char.hold&&p.char.hold.type)||"none")}</select>
+<label class="ds-lab">أصوات من جهازك (اختياري)</label>
+${Object.keys(SFXAR).map(k=>`<div style="display:flex;gap:6px;align-items:center;margin:3px 0">
+<span style="flex:0 0 70px;font-size:11px">${SFXAR[k]}</span>
+<input type="file" accept="audio/*" style="flex:1;font-size:10px;min-width:0" onchange="RIG2D.pickSfx(this,'${k}')">
+<button type="button" onclick="RIG2D.clearSfx('${k}')" title="مسح">✕</button>
+<span style="font-size:10px;opacity:.65;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(p.sfxName&&p.sfxName[k])||""}</span>
+</div>`).join("")}
    ${chk("char.glasses","نضارة",p.char.glasses)}${chk("char.beard","دقن",p.char.beard)}
   </details>
   <details><summary><b>🧭 الاتجاه الحر (لف 360°)</b></summary>
@@ -17778,7 +17932,7 @@ STC.reg({id:ID,name:"شخصية بعظام (ريج 2D)",cat:"شخصيات",icon:
  defaults:()=>JSON.parse(JSON.stringify(DEF())),
  size:p=>({w:(p&&p.w)||1280,h:(p&&p.h)||720}),
  render:render,ui:ui,destroy(){}});
-try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,footstepTrack:footstepTrack,soundEvents:soundEvents,ambientTrack:ambientTrack,mixPlan:mixPlan,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
+try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,footstepTrack:footstepTrack,soundEvents:soundEvents,pickSfx:pickSfx,clearSfx:clearSfx,ambientTrack:ambientTrack,mixPlan:mixPlan,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
 })();
 
 </script>
