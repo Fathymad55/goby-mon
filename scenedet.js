@@ -58,16 +58,34 @@
   return times.map(()=>{g.drawImage(el,0,0,64,36);return sig(g,64,36)});
  }
 
- function findCuts(sigs,times,thr,minGap){
-  const cuts=[];
-  for(let i=1;i<sigs.length;i++){
-   const d=diff(sigs[i-1],sigs[i]);
-   if(d>=thr){
-    const t=(times[i-1]+times[i])/2;
-    if(!cuts.length||t-cuts[cuts.length-1]>=minGap)cuts.push(t);
+ // كشف القطع الحاد + الانتقال التدريجي (fade/dissolve):
+ // الحاد = فرق خطوة واحدة فوق الحد. التدريجي = تغيّر كبير عبر نافذة زمنية
+ // من غير أي خطوة كبيرة لوحدها (يعني تغيّر ناعم ومستمر).
+ function findCuts(sigs,times,thr,minGap,opt){
+  opt=opt||{};
+  const n=sigs.length;if(n<2)return [];
+  const d=new Array(n).fill(0);
+  for(let i=1;i<n;i++)d[i]=diff(sigs[i-1],sigs[i]);
+  const cand=[];
+  for(let i=1;i<n;i++)if(d[i]>=thr)cand.push({t:(times[i-1]+times[i])/2,s:d[i]});
+  if(opt.gradual!==false){
+   const w=Math.max(2,Math.round((opt.winSec||1.2)/Math.max(.001,(times[1]-times[0])||.25)));
+   for(let i=w;i<n-w;i++){
+    const total=diff(sigs[i-w],sigs[i+w]);
+    let localMax=0;for(let j=i-w+1;j<=i+w;j++)if(d[j]>localMax)localMax=d[j];
+    if(total>=Math.max(18,thr*.7)&&localMax<thr){
+     let bi=i,bv=d[i];for(let j=i-w+1;j<=i+w;j++)if(d[j]>bv){bv=d[j];bi=j}
+     cand.push({t:times[bi],s:total});
+    }
    }
   }
-  return cuts;
+  cand.sort((a,b)=>a.t-b.t);
+  const out=[];
+  for(const c of cand){
+   if(out.length&&c.t-out[out.length-1]<minGap)continue;
+   out.push(c.t);
+  }
+  return out;
  }
 
  function splitAt(c,times){
@@ -101,7 +119,7 @@
   const src=videoOf(c);
   if(!src)throw new Error("العنصر مش فيديو");
   const sigs=await sampleVideo(src,times);
-  const cutsFile=findCuts(sigs,times,thr,opt.minGap===undefined?0.5:opt.minGap);
+  const cutsFile=findCuts(sigs,times,thr,opt.minGap===undefined?0.5:opt.minGap,{gradual:opt.gradual,winSec:opt.winSec});
   const cutsTL=cutsFile.map(t=>c.start+(t-inOff));
   return {thr,cuts:cutsTL,samples:n,diffs:sigs.map((s,i)=>i?Math.round(diff(sigs[i-1],s)):0)};
  }
