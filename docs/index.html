@@ -18065,7 +18065,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  push(dep(P.neck)-1,()=>{
   /* عمود الرقبة: من قاعدة الرقبة لفك الرأس، بعرض طبيعي وطوله ظاهر بين الكتف والذقن */
   const a=cam.proj(vadd(P.neck,V(0,-M.chest*h*.06,0)));
-  const b=cam.proj(vadd(P.neck,vmul(P.headUp,M.neck*h*BT.head+M.headR*h*BT.head*.86)));
+  const b=cam.proj(vadd(P.neck,vmul(P.headUp,(M.neck*h+M.headR*h*.86)*BT.head*(BT.makeup?.88:1))));
   if(a.vis&&b.vis){
    const rb=Math.max(1.4,M.shoulder*h*.232*bd*a.s), rt=Math.max(1.1,M.shoulder*h*.182*bd*b.s);
    const dx=b.x-a.x, dy=b.y-a.y, dl=Math.hypot(dx,dy)||1;
@@ -18727,7 +18727,7 @@ function drawFace(g,cam,P,ch,L,tt){
    g.fillStyle=og;g.fill();
    g.save();opath();g.clip();
    g.beginPath();g.rect(cx-omw,cy-mh*.40,omw*2,mh*.44);g.fillStyle="rgba(246,242,236,.90)";g.fill();
-   g.beginPath();g.ellipse(cx,cy+mh*.86,omw*.44,mh*.32,0,0,TAU);g.fillStyle="rgba(150,72,80,.80)";g.fill();
+   g.beginPath();g.ellipse(cx,cy+mh*1.06,omw*.30,mh*.20,0,0,TAU);g.fillStyle="rgba(140,68,76,.55)";g.fill();
    g.restore();
    g.beginPath();
    g.moveTo(cx-omw,cy-mh*.10);
@@ -18776,8 +18776,20 @@ function drawFace(g,cam,P,ch,L,tt){
    g.quadraticCurveTo((L2.x+I.x)/2,(L2.y+I.y)/2-.03*R,L2.x,L2.y);
    g.quadraticCurveTo((J.x+L2.x)/2,(J.y+L2.y)/2,J.x,J.y);
    g.quadraticCurveTo(A.x+(J.x-A.x)*.55,A.y+(J.y-A.y)*.45,A.x,A.y);
-   g.strokeStyle=alpha(shadeC(hc,1.55),.26);
+   g.strokeStyle=alpha(shadeC(hc,1.55),.22);
    g.lineWidth=Math.max(2,R*.085*I.s);g.lineCap="round";g.stroke();
+   /* حرف الشعر: خصلات قصيرة بتكسر الحد، فمش حتة مليانة ملزوقة */
+   const edge=[G,H,L1,I,L2,J];
+   for(let k=0;k<26;k++){
+    const t=k/25, seg=Math.min(edge.length-2,Math.floor(t*(edge.length-1))), u=t*(edge.length-1)-seg;
+    const p0=edge[seg], p1=edge[seg+1];
+    const ex=p0.x+(p1.x-p0.x)*u, ey=p0.y+(p1.y-p0.y)*u;
+    const len=R*(.022+.040*((k*7)%5)/4)*I.s, jx=(((k*13)%7)-3)*R*.006*I.s;
+    g.beginPath();g.moveTo(ex,ey);
+    g.lineTo(ex+jx,ey-len);
+    g.strokeStyle=alpha(shadeC(hc,(k%3===0)?1.35:.72),(k%3===0)?.52:.34);
+    g.lineWidth=Math.max(.7,R*(.008+.004*(k%2))*I.s);g.lineCap="round";g.stroke();
+   }
    /* خصلات على الكتلة */
    for(let k=1;k<6;k++){
     const u=k/6;
