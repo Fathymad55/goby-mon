@@ -386,7 +386,7 @@ function makeCam(p,W,H,t,P){
  if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=P.hipH*.9}
  const target=V(tx,ty,tz);
  const fov=clamp((c.fov||42)*RAD,.25,1.4);
- const focal=H/(2*Math.tan(fov/2));
+ const focal=Math.min(W,H*1.15)/(2*Math.tan(fov/2));
  const dir=V(Math.sin(cyaw)*Math.cos(cpitch),Math.sin(cpitch),Math.cos(cyaw)*Math.cos(cpitch));
  const pos=vadd(target,vmul(dir,dist));
  const fwd=vmul(dir,-1);
