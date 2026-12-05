@@ -17,7 +17,10 @@
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
    hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
-   panel:p.panel||"#f4f1ea",ink:p.ink||"#151515"};
+   panel:p.panel||"#f4f1ea",ink:p.ink||"#151515",
+   m3d:p.m3d?1:0,rotY:+p.rotY||0,rotSpd:+p.rotSpd||0.6,rotDir:(+p.rotDir<0?-1:1),yaw0:+p.yaw0||0,
+   tiltX:+p.tiltX||0,rollK:p.rollK==null?1:+p.rollK,swAmp:+p.swAmp||1,swSpd:+p.swSpd||1,
+   swDamp:p.swDamp==null?.5:+p.swDamp,chainFlex:p.chainFlex==null?.6:+p.chainFlex};
   return {start:0,dur:+p.dur||6,el:im,card:card,p:{x:.5,posx:+p.posx||.5,posy:+p.posy||.5}};
  }
 
@@ -45,7 +48,7 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
   size(p){
@@ -103,6 +106,39 @@
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">حجم الكارت في الكادر<input class="ds-in" type="number" min="0.3" max="1.6" step="0.05" id="cdScale" value="${(+p.scale||1).toFixed(2)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">نسبة الصورة<input class="ds-in" type="number" min="0.42" max="0.78" step="0.02" id="cdSplit" value="${(+p.split||.62).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">الكارت 2D ولا 3D</label>
+    <div class="ds-seg" id="cd3d">
+     <button type="button" data-v="0" class="${p.m3d?"":"on"}">مسطّح 2D</button>
+     <button type="button" data-v="1" class="${p.m3d?"on":""}">مجسّم 3D (النص على السطح)</button>
+    </div>
+    <div id="cd3dBox" style="display:${p.m3d?"block":"none"};margin-top:6px">
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <label class="ds-lab" style="margin:0;flex:1">زاوية اللف (درجة)<input class="ds-in" type="number" min="0" max="80" step="1" id="cdRotY" value="${Math.round(+p.rotY||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">سرعة اللف<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdRotSpd" value="${(+p.rotSpd||.6).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">اتجاه اللف<input class="ds-in" type="number" min="-1" max="1" step="2" id="cdRotDir" value="${(+p.rotDir<0?-1:1)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">زاوية ثابتة<input class="ds-in" type="number" min="-80" max="80" step="1" id="cdYaw0" value="${Math.round(+p.yaw0||0)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">ميل رأسي (درجة)<input class="ds-in" type="number" min="-70" max="70" step="1" id="cdTiltX" value="${Math.round(+p.tiltX||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">مقدار الترجمح<input class="ds-in" type="number" min="0" max="3" step="0.05" id="cdSwAmp" value="${(+p.swAmp||1).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">سرعة الترجمح<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdSwSpd" value="${(+p.swSpd||1).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">التخميد<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdSwDamp" value="${(+(p.swDamp==null?.5:p.swDamp)).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">تفاعل السلسلة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdChainF" value="${(+(p.chainFlex==null?.6:p.chainFlex)).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">دوران مع الترجمح<input class="ds-in" type="number" min="0" max="2" step="0.05" id="cdRollK" value="${(+(p.rollK==null?1:p.rollK)).toFixed(2)}"></label>
+     </div>
+     <label class="ds-lab" style="margin-top:8px">مفاتيح الحركة (حط المؤشر في الوقت اللي عايزه على التايم لاين)</label>
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <button class="ds-btn" id="cdKf_rotY" style="flex:1;padding:3px 4px;font-size:11px">◆ لف</button>
+      <button class="ds-btn" id="cdKf_swAmp" style="flex:1;padding:3px 4px;font-size:11px">◆ ترجمح</button>
+      <button class="ds-btn" id="cdKf_chainFlex" style="flex:1;padding:3px 4px;font-size:11px">◆ سلسلة</button>
+     </div>
     </div>
     <label class="ds-lab" style="margin-top:8px">الحركة</label>
     <div class="ds-row" style="gap:6px;align-items:center">
@@ -190,6 +226,18 @@
    const addBtn=host.querySelector("#cdTrayAdd");
    if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
    paintTray();
+   const seg3=host.querySelector("#cd3d");
+   if(seg3)seg3.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    seg3.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const on=b.dataset.v==="1";ctx.set({m3d:on?1:0},true);
+    const box=host.querySelector("#cd3dBox");if(box)box.style.display=on?"block":"none"};
+   bind("#cdRotY","rotY",1);bind("#cdRotSpd","rotSpd",1);bind("#cdRotDir","rotDir",1);bind("#cdYaw0","yaw0",1);
+   bind("#cdTiltX","tiltX",1);bind("#cdSwAmp","swAmp",1);bind("#cdSwSpd","swSpd",1);bind("#cdSwDamp","swDamp",1);
+   bind("#cdChainF","chainFlex",1);bind("#cdRollK","rollK",1);
+   const kfBtn=k=>{const c=(S.clips||[]).find(x=>x.id===S.sel);
+    if(!c||!c.st||c.st.tool!=="card"){try{toast("اختار الكارت على التايم لاين الأول")}catch(e){}return}
+    try{if(typeof kfToggle==="function")kfToggle(c,"st."+k)}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
+   ["rotY","swAmp","chainFlex"].forEach(k=>{const b=host.querySelector("#cdKf_"+k);if(b)b.onclick=()=>kfBtn(k)});
    bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
   }
  };

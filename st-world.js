@@ -1,0 +1,94 @@
+/* Goby mon — أداة «المشهد»: عالم مرسوم بالكود (طريق، عربيات، سما، سحاب، مطر).
+   المحرك في world.js. هنا الواجهة بس: نفس دالة الرسم في المعاينة والتصدير. */
+(function(){
+ if(window.STC&&STC.get&&STC.get("world"))return;
+ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const ASPECTS=[["9:16","طولي 9:16"],["16:9","عريض 16:9"],["1:1","مربع 1:1"]];
+ const QUALS=[["light","خفيف"],["balanced","متوازن"],["high","عالي"]];
+
+ const TOOL={
+  id:"world",name:"المشهد",cat:"مشاهد",icon:"◭",
+  desc:"طريق بعربيات وشمس وقمر وسحاب ومطر — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
+  help:"المشهد بيترسم بالكود خطوة بخطوة: الطريق بمنظور حقيقي، والعربيات بتسارع وتهدية ناعمة من غير تصادم، والشمس أو القمر هو مصدر الضوء والظل، والسحاب كتل ناعمة مع ضباب بكثافة واتجاه، والمطر خطوط بشدة وزاوية ريح. كل الحركة دالة في الوقت مباشرة، فالمعاينة والتصدير بيطلعوا نفس الصورة بالظبط. إعداد الجودة «خفيف» بيقلل عدد الجزيئات بس، من غير ما يغيّر الشكل.",
+  defaults(){return window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8}},
+  size(p){
+   const a=(p&&p.aspect)||"9:16";
+   if(a==="16:9")return {w:1280,h:720};
+   if(a==="1:1")return {w:900,h:900};
+   return {w:720,h:1280};
+  },
+  render(cv,p,t,o){
+   if(!window.WORLD)return;
+   const g=cv.getContext("2d");
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+   try{WORLD.render(g,p||{},Math.max(0,t||0),cv.width,cv.height)}
+   catch(e){try{console.error("world render",e)}catch(_){}}
+  },
+  ui(host,ctx){
+   const p=ctx.get();
+   host.innerHTML=`
+    <label class="ds-lab">الشكل</label>
+    <div class="ds-seg" id="wdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"9:16")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">الجودة (بتحكم عدد الجزيئات بس)</label>
+    <div class="ds-seg" id="wdQ">${QUALS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.quality||"light")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:10px">وقت اليوم (بالساعة)</label>
+    <input class="ds-in" type="number" min="0" max="24" step="0.1" id="wdHour" value="${(+p.hour||17.4).toFixed(1)}">
+    <p class="ds-note" style="margin:2px 0 0">6 الصبح شروق، 12 الضهر، 18 الغروب، 22 بالليل — والشمس/القمر بيتحركوا لوحدهم.</p>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">حجم الشمس<input class="ds-in" type="number" min="0.5" max="2" step="0.05" id="wdSunS" value="${(+p.sunSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">انحناء الطريق<input class="ds-in" type="number" min="-0.6" max="0.6" step="0.02" id="wdCurve" value="${(+p.curve||0).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">العربيات</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">العدد<input class="ds-in" type="number" min="0" max="14" step="1" id="wdCars" value="${Math.round(+p.cars||6)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">السرعة<input class="ds-in" type="number" min="0.3" max="2.5" step="0.05" id="wdSpeed" value="${(+p.speed||1).toFixed(2)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">دخان الشكمان<input class="ds-in" type="number" min="0" max="1.5" step="0.05" id="wdSmoke" value="${(+p.smoke||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">طول الدخان<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdSmokeL" value="${(+p.smokeLen||1).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">السحاب</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">الكثافة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCd" value="${(+p.cloudDensity||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">الاتجاه (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCdir" value="${Math.round(+p.cloudDir||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">الحجم<input class="ds-in" type="number" min="0.4" max="2.5" step="0.05" id="wdCsz" value="${(+p.cloudSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">العمق<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCdepth" value="${(+p.cloudDepth||0).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">المطر</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">الشدة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdRain" value="${(+p.rain||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">زاوية الريح<input class="ds-in" type="number" min="-45" max="45" step="1" id="wdRang" value="${Math.round(+p.rainAngle||0)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:6px">قوة الريح</label>
+    <input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdWind" value="${(+p.wind||1).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">الجنبات</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdTrees" ${p.trees?"checked":""}><span>شجر</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdHills" ${p.hills?"checked":""}><span>تلال</span></label>
+    </div>
+    <label class="ds-lab" style="margin-top:6px">ضباب الأفق</label>
+    <input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdHaze" value="${(+p.haze||0).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">المدة (ثانية)</label>
+    <input class="ds-in" type="number" min="1" max="60" step="1" id="wdDur" value="${Math.round(+p.dur||8)}">
+    <p class="ds-note">كل حاجة بتتحرك من الوقت مباشرة: نفس الثانية = نفس الفريم في المعاينة والتصدير.</p>`;
+
+   const seg=(id,k)=>{const el=host.querySelector(id);if(!el)return;
+    el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+     el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+     ctx.set({[k]:b.dataset.v},true)}};
+   seg("#wdAsp","aspect");seg("#wdQ","quality");
+   const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
+    el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
+   bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
+   bind("#wdCars","cars",1);bind("#wdSpeed","speed",1);bind("#wdSmoke","smoke",1);bind("#wdSmokeL","smokeLen",1);
+   bind("#wdCd","cloudDensity",1);bind("#wdCdir","cloudDir",1);bind("#wdCsz","cloudSize",1);bind("#wdCdepth","cloudDepth",1);
+   bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
+   bind("#wdLamps","lamps");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
+  }
+ };
+ try{STC.reg(TOOL)}catch(e){}
+ window.WORLDTOOL=TOOL;
+})();

@@ -44,7 +44,11 @@ const STCLIP={
   let local=Math.max(0,t-(c.start||0));
   if(c.st&&c.st.rev)local=Math.max(0,(c.dur||1)-local);
   try{
-   o.tool.render(o.gl,c.st.params,local,c.st);
+   let sp=c.st.params;
+   if(c.kf){let any=false;const cp=Object.assign({},sp);
+    for(const k in c.kf){if(k.indexOf("st.")!==0)continue;if(!c.kf[k]||!c.kf[k].length)continue;cp[k.slice(3)]=kfVal(c,k,local);any=true}
+    if(any)sp=cp}
+   o.tool.render(o.gl,sp,local,c.st);
    const g2=o.cv.getContext("2d");
    g2.clearRect(0,0,o.cv.width,o.cv.height);
    g2.drawImage(o.gl,0,0,o.cv.width,o.cv.height);

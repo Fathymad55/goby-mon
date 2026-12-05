@@ -7220,14 +7220,14 @@ const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",
  kx0:["قص داخلي x0",0,1,.01,0],ky0:["قص داخلي y0",0,1,.01,0],kx1:["قص داخلي x1",0,1,.01,1],ky1:["قص داخلي y1",0,1,.01,1],
  bl:["بلور",0,40,.5,0],sh:["ظل",0,80,1,0],kb:["كين برنز",0,1,.01,0],vol:["مستوى الصوت",0,2,.01,1]};
 const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}]};
-function kfBase(c,k){const P=c.p||{};if(k.indexOf("fx.")===0){const i=+k.slice(3);return (c.fx&&c.fx[i]&&+c.fx[i].amt)||0}if(k.indexOf("g.")===0){const gk=k.slice(2);return (c.g&&+c.g[gk])||0}if(k==="kx1")return P.kx1??1;if(k==="ky1")return P.ky1??1;if(k==="vol")return P.vol??1;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
+function kfBase(c,k){const P=c.p||{};if(k.indexOf("st.")===0){const sp=(c.st&&c.st.params)||{};const v=+sp[k.slice(3)];return isFinite(v)?v:0}if(k.indexOf("fx.")===0){const i=+k.slice(3);return (c.fx&&c.fx[i]&&+c.fx[i].amt)||0}if(k.indexOf("g.")===0){const gk=k.slice(2);return (c.g&&+c.g[gk])||0}if(k==="kx1")return P.kx1??1;if(k==="ky1")return P.ky1??1;if(k==="vol")return P.vol??1;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
  for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const f=(EASE[p[2]]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
 function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}
 function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(c.kf[k]||[]).forEach(a=>ts.add(+a[0].toFixed(2)));return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
 let kfEase="ease",kfClip=null;
 function kfToggle(c,k){const lt=S.t-c.start;if(lt<0||lt>c.dur)return toast("حط المؤشر داخل العنصر");snap();c.kf??={};const a=c.kf[k]??=[];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0){a.splice(i,1);if(!a.length)delete c.kf[k]}else{a.push([lt,kfVal(c,k,lt),kfEase]);a.sort((p,q)=>p[0]-q[0])}if(c.kf&&!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req()}
-function kfSet(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){snap();const a=c.kf[k];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}buildTL()}else{if(k==="rot")c.p.rot=v;else c.p[k]=v}req()}
+function kfSet(c,k,v){const lt=S.t-c.start;if(k.indexOf("st.")===0&&!(c.kf&&c.kf[k]&&c.kf[k].length)){c.st&&c.st.params&&(c.st.params[k.slice(3)]=v);return}if(c.kf&&c.kf[k]&&c.kf[k].length){snap();const a=c.kf[k];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}buildTL()}else{if(k==="rot")c.p.rot=v;else c.p[k]=v}req()}
 function kfStartEnd(c){snap();c.kf??={};for(const k of ["sc","op","x","y","rot"]){c.kf[k]=[[0,kfVal(c,k,0),kfEase],[c.dur,kfVal(c,k,c.dur),kfEase]]}buildTL();insp();req();toast("ضفت كي فريم بداية ونهاية، روح للنهاية وعدّل القيم")}
 function kfCopy(c){if(!c.kf)return toast("مفيش حركة للنسخ");window.__kfClip=JSON.parse(JSON.stringify(c.kf));toast("اتنسخت الحركة")}
 function kfPaste(c,all){if(!window.__kfClip)return toast("انسخ حركة الأول");snap();const tg=all?S.clips.filter(x=>x.type!=="audio"&&x.type!=="fx"):[c];tg.forEach(x=>{const kf=JSON.parse(JSON.stringify(window.__kfClip)),sc=x.dur/(kfPaste.src||x.dur);for(const k in kf)kf[k].forEach(a=>a[0]=Math.min(x.dur,a[0]));x.kf=kf});buildTL();insp();req();toast("اتطبقت على "+tg.length+" عنصر")}
@@ -10204,6 +10204,7 @@ window.CAM3=CAM3;
  };
  /* ---------- رسم اللوح المعلّق ---------- */
  function drawBoard(ctx,c,t,w,h){
+  const FACE=(typeof window!=="undefined")&&window.__CARDFACE;
   const P=c.p||{},d=Object.assign({},DEFS.board.def,c.card||{},P.card||{});
   const lt=Math.max(0,t-c.start);
   /* المقاس بيتحدد من المساحة المتاحة عشان اللوح والتعليق يفضلوا جوه الكادر */
@@ -10246,17 +10247,23 @@ window.CAM3=CAM3;
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
-  const ang=(d.lock?0:ph.angle)*Math.PI/180;
+  const ang=FACE?0:((d.lock?0:ph.angle)*Math.PI/180);
   const ax=px, ay=topY;                                  /* نقطة التعليق */
   const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
   ctx.save();
-  if(d.shadow){
+  if(d.shadow&&!FACE){
    ctx.save();ctx.globalAlpha=.34*d.shadow;ctx.filter="blur("+Math.max(2,w*.012)+"px)";ctx.fillStyle="#000";
    ctx.beginPath();ctx.ellipse(cx+Math.sin(ang)*bh*.3,cy+bh*1.02,bw*.42,bh*.055,0,0,TAU);ctx.fill();ctx.restore();
   }
   /* التعليق */
   const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;   /* نهاية التعليق = حد اللوح العلوي، فاللوح كله تحت المشبك */
+  if(FACE){
+   /* الكابشن جزء من سطح الكارت: بنضمه لمساحة الوش عشان يتلف مع الكارت */
+   const capTxt0=(c.card&&c.card.cap)||P.cap||"";
+   FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad};
+  }
   ctx.save();ctx.strokeStyle=d.hang==="string"?"#d8cfbb":"#a9a9a9";ctx.fillStyle=ctx.strokeStyle;
+  if(!FACE){
   if(d.hang==="chain"||d.hang==="chain2"){
    const cols=d.hang==="chain2"?[-bw*.3,bw*.3]:[0];
    for(const off of cols){
@@ -10286,11 +10293,12 @@ window.CAM3=CAM3;
   }else{
    ctx.lineWidth=Math.max(1,w*.003);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(cx,ry);ctx.stroke();
   }
-  ctx.restore();
+  ctx.restore();}
   /* اللوح */
-  addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
+  if(!FACE)addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
   ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);ctx.translate(-ax,-ay);
-  ctx.save();ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006;
+  ctx.save();
+  if(!FACE){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006}
   ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
   const iw2=bw-pad*2, ih2=bh-pad*2;
   /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
@@ -10395,11 +10403,21 @@ window.CAM3=CAM3;
   }
   if(d.cap){
    const txt=(c.card&&c.card.cap)||P.cap;
-   if(txt){
+   if(txt&&FACE){
+    /* في مود 3D الكابشن مطبوع على سطح الكارت نفسه، مقصوص على حدوده */
+    const ch2=Math.max(h*.055,capH*0.92);
+    const cy2=ry+bh-ch2;
+    ctx.save();
+    ctx.beginPath();roundRect(ctx,rx,ry,bw,bh,rad);ctx.clip();
+    ctx.fillStyle="rgba(8,8,10,.94)";
+    ctx.fillRect(rx,cy2,bw,ch2+rad);
+    drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
+    ctx.restore();
+   }else if(txt){
     const ch2=Math.max(h*.055,capH*0.92);
     const cy2=ry+bh+capGap;
     addRect(ctx,{x:rx,y:cy2,w:bw,h:ch2});
-    ctx.save();ctx.fillStyle="rgba(8,8,10,.88)";
+    ctx.save();ctx.fillStyle=FACE?"rgba(8,8,10,1)":"rgba(8,8,10,.88)";
     roundRect(ctx,rx,cy2,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
     drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
     ctx.restore();
@@ -10512,9 +10530,19 @@ window.CAM3=CAM3;
  }
  /* ---------- نقطة الدخول من drawClip ---------- */
  function draw(ctx,c,t,w,h,px,py){
+  if((c.card&&c.card.m3d)||c.m3d){if(window.CARD3D){try{CARD3D.draw(ctx,c,t,w,h);return}catch(e){try{console.error("card3d",e)}catch(_){}}}}
   const kind=(c.card&&c.card.tpl)||c.tpl||"board";
   if(kind==="arrow")drawArrow(ctx,c,t,w,h);
   else drawBoard(ctx,c,t,w,h);
+ }
+ /* ---------- رسم وش الكارت لوحده (للنسخة الـ3D) ---------- */
+ function face(c,t,w,h){
+  const cv=document.createElement("canvas");cv.width=Math.max(2,Math.round(w));cv.height=Math.max(2,Math.round(h));
+  const g=cv.getContext("2d");
+  const hold={rect:null};window.__CARDFACE=hold;
+  try{drawBoard(g,c,t,cv.width,cv.height)}catch(e){try{console.error("face",e)}catch(_){}}
+  finally{window.__CARDFACE=null}
+  return {cv:cv,rect:hold.rect};
  }
  /* ---------- معاينة داخل اللوح (نفس دالة الرسم) ---------- */
  function preview(cv,c,t){
@@ -10543,7 +10571,7 @@ window.CAM3=CAM3;
   });
   return cv;
  }
- window.CARDS={defs:DEFS,draw,preview,sheet,fitBlock,drawBlock,drawCover};
+ window.CARDS={face:face,defs:DEFS,draw,preview,sheet,fitBlock,drawBlock,drawCover};
 })();
 
 </script>
@@ -14971,7 +14999,11 @@ const STCLIP={
   let local=Math.max(0,t-(c.start||0));
   if(c.st&&c.st.rev)local=Math.max(0,(c.dur||1)-local);
   try{
-   o.tool.render(o.gl,c.st.params,local,c.st);
+   let sp=c.st.params;
+   if(c.kf){let any=false;const cp=Object.assign({},sp);
+    for(const k in c.kf){if(k.indexOf("st.")!==0)continue;if(!c.kf[k]||!c.kf[k].length)continue;cp[k.slice(3)]=kfVal(c,k,local);any=true}
+    if(any)sp=cp}
+   o.tool.render(o.gl,sp,local,c.st);
    const g2=o.cv.getContext("2d");
    g2.clearRect(0,0,o.cv.width,o.cv.height);
    g2.drawImage(o.gl,0,0,o.cv.width,o.cv.height);
@@ -18372,7 +18404,10 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
    hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
-   panel:p.panel||"#f4f1ea",ink:p.ink||"#151515"};
+   panel:p.panel||"#f4f1ea",ink:p.ink||"#151515",
+   m3d:p.m3d?1:0,rotY:+p.rotY||0,rotSpd:+p.rotSpd||0.6,rotDir:(+p.rotDir<0?-1:1),yaw0:+p.yaw0||0,
+   tiltX:+p.tiltX||0,rollK:p.rollK==null?1:+p.rollK,swAmp:+p.swAmp||1,swSpd:+p.swSpd||1,
+   swDamp:p.swDamp==null?.5:+p.swDamp,chainFlex:p.chainFlex==null?.6:+p.chainFlex};
   return {start:0,dur:+p.dur||6,el:im,card:card,p:{x:.5,posx:+p.posx||.5,posy:+p.posy||.5}};
  }
 
@@ -18400,7 +18435,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
   size(p){
@@ -18458,6 +18493,39 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">حجم الكارت في الكادر<input class="ds-in" type="number" min="0.3" max="1.6" step="0.05" id="cdScale" value="${(+p.scale||1).toFixed(2)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">نسبة الصورة<input class="ds-in" type="number" min="0.42" max="0.78" step="0.02" id="cdSplit" value="${(+p.split||.62).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">الكارت 2D ولا 3D</label>
+    <div class="ds-seg" id="cd3d">
+     <button type="button" data-v="0" class="${p.m3d?"":"on"}">مسطّح 2D</button>
+     <button type="button" data-v="1" class="${p.m3d?"on":""}">مجسّم 3D (النص على السطح)</button>
+    </div>
+    <div id="cd3dBox" style="display:${p.m3d?"block":"none"};margin-top:6px">
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <label class="ds-lab" style="margin:0;flex:1">زاوية اللف (درجة)<input class="ds-in" type="number" min="0" max="80" step="1" id="cdRotY" value="${Math.round(+p.rotY||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">سرعة اللف<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdRotSpd" value="${(+p.rotSpd||.6).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">اتجاه اللف<input class="ds-in" type="number" min="-1" max="1" step="2" id="cdRotDir" value="${(+p.rotDir<0?-1:1)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">زاوية ثابتة<input class="ds-in" type="number" min="-80" max="80" step="1" id="cdYaw0" value="${Math.round(+p.yaw0||0)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">ميل رأسي (درجة)<input class="ds-in" type="number" min="-70" max="70" step="1" id="cdTiltX" value="${Math.round(+p.tiltX||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">مقدار الترجمح<input class="ds-in" type="number" min="0" max="3" step="0.05" id="cdSwAmp" value="${(+p.swAmp||1).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">سرعة الترجمح<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdSwSpd" value="${(+p.swSpd||1).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">التخميد<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdSwDamp" value="${(+(p.swDamp==null?.5:p.swDamp)).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">تفاعل السلسلة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdChainF" value="${(+(p.chainFlex==null?.6:p.chainFlex)).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">دوران مع الترجمح<input class="ds-in" type="number" min="0" max="2" step="0.05" id="cdRollK" value="${(+(p.rollK==null?1:p.rollK)).toFixed(2)}"></label>
+     </div>
+     <label class="ds-lab" style="margin-top:8px">مفاتيح الحركة (حط المؤشر في الوقت اللي عايزه على التايم لاين)</label>
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <button class="ds-btn" id="cdKf_rotY" style="flex:1;padding:3px 4px;font-size:11px">◆ لف</button>
+      <button class="ds-btn" id="cdKf_swAmp" style="flex:1;padding:3px 4px;font-size:11px">◆ ترجمح</button>
+      <button class="ds-btn" id="cdKf_chainFlex" style="flex:1;padding:3px 4px;font-size:11px">◆ سلسلة</button>
+     </div>
     </div>
     <label class="ds-lab" style="margin-top:8px">الحركة</label>
     <div class="ds-row" style="gap:6px;align-items:center">
@@ -18545,11 +18613,718 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    const addBtn=host.querySelector("#cdTrayAdd");
    if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
    paintTray();
+   const seg3=host.querySelector("#cd3d");
+   if(seg3)seg3.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    seg3.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const on=b.dataset.v==="1";ctx.set({m3d:on?1:0},true);
+    const box=host.querySelector("#cd3dBox");if(box)box.style.display=on?"block":"none"};
+   bind("#cdRotY","rotY",1);bind("#cdRotSpd","rotSpd",1);bind("#cdRotDir","rotDir",1);bind("#cdYaw0","yaw0",1);
+   bind("#cdTiltX","tiltX",1);bind("#cdSwAmp","swAmp",1);bind("#cdSwSpd","swSpd",1);bind("#cdSwDamp","swDamp",1);
+   bind("#cdChainF","chainFlex",1);bind("#cdRollK","rollK",1);
+   const kfBtn=k=>{const c=(S.clips||[]).find(x=>x.id===S.sel);
+    if(!c||!c.st||c.st.tool!=="card"){try{toast("اختار الكارت على التايم لاين الأول")}catch(e){}return}
+    try{if(typeof kfToggle==="function")kfToggle(c,"st."+k)}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
+   ["rotY","swAmp","chainFlex"].forEach(k=>{const b=host.querySelector("#cdKf_"+k);if(b)b.onclick=()=>kfBtn(k)});
    bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
   }
  };
  try{STC.reg(TOOL)}catch(e){}
  window.CARDTOOL=TOOL;
+})();
+
+</script>
+<script>
+/* Goby mon — كارت 3D: وش الكارت نفسه بيتلف في الفراغ، والنص والصورة مطبوعين عليه.
+   السلسلة حلقات 3D متوصلة بنقطة التعليق، والكارت يتمرجح ببندول (جاذبية + تخميد + زيادة).
+   كل حاجة دالة نقية في الوقت: المعاينة والتصدير نفس الصورة. */
+(function(){
+ if(window.CARD3D)return;
+ const TAU=Math.PI*2, DEG=Math.PI/180;
+ const n=(v,d)=>{v=+v;return isFinite(v)?v:d};
+ const cl=(v,a,b)=>v<a?a:(v>b?b:v);
+
+ /* البندول: تكامل بخطوة ثابتة من الصفر — نفس النتيجة كل مرة */
+ function swing(d,t){
+  const L=Math.max(.10,n(d.len,.42));
+  const amp=cl(n(d.swAmp,1),0,3), spd=cl(n(d.swSpd,1),0,4), dk=cl(n(d.swDamp,.5),0,1);
+  const damp=0.35+(1-dk)*3.4;
+  let th=n(d.angle0,0)*DEG, om=0;
+  const dt=1/120, steps=Math.min(1500,Math.max(0,Math.round((t||0)/dt)));
+  for(let i=0;i<steps;i++){
+   const tt=i*dt;
+   const drive=amp*2.2*Math.sin(tt*spd*2.1+0.6);
+   const acc=-(9.81/L)*Math.sin(th)-damp*om+drive;
+   om+=acc*dt; th+=om*dt;
+  }
+  return th;
+ }
+
+ function draw(g,c,t,w,h){
+  if(!window.CARDS||!CARDS.face)return;
+  const d=Object.assign({},c.card||{});
+  const fac=CARDS.face(c,t,w,h);
+  const R=fac.rect;
+  if(!R)return;
+  const bw=R.w, bh=R.h, src=fac.cv;
+  const th=swing(d,t);
+  const roll=th*(cl(n(d.rollK,1),0,2));
+  const yawA=cl(n(d.rotY,0),0,80)*DEG;
+  const yawSpd=n(d.rotSpd,.6), dir=(n(d.rotDir,1)>=0?1:-1);
+  const yaw=yawA*Math.sin((t||0)*yawSpd*1.6)*dir+cl(n(d.yaw0,0),-80,80)*DEG;
+  const pitch=cl(n(d.tiltX,0),-70,70)*DEG;
+  const ax=(R.ax!=null)?R.ax:(n(c.p&&c.p.x,.5)*w);
+  const topY=(R.ay!=null)?R.ay:(n(d.top,.055)*h);
+  const hangLen=(R.cy!=null&&R.ay!=null)?Math.max(20,R.cy-R.ay):n(d.len,.42)*h;
+  const cx=ax+Math.sin(th)*hangLen, cy=topY+Math.cos(th)*hangLen;
+  const foc=Math.max(w,h)*1.6;
+  let K=1;
+  const P=(lx,ly)=>{
+   const x1=lx*Math.cos(yaw), z1=-lx*Math.sin(yaw);
+   const y2=ly*Math.cos(pitch)-z1*Math.sin(pitch), z2=ly*Math.sin(pitch)+z1*Math.cos(pitch);
+   const x3=x1*Math.cos(roll)-y2*Math.sin(roll), y3=x1*Math.sin(roll)+y2*Math.cos(roll);
+   const k=foc/(foc+z2);
+   return {x:cx+x3*k, y:cy+y3*k, k:k};
+  };
+  /* ملاءمة: لو الكارت المايل خرج عن الكادر بنصغّره لحد ما يدخل */
+  (function(){
+   const pts=[[-bw/2,0],[bw/2,0],[bw/2,bh],[-bw/2,bh]];
+   for(let it=0;it<10;it++){
+    let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;
+    for(const [lx,ly] of pts){const q=P(lx*K,ly*K);mnx=Math.min(mnx,q.x);mxx=Math.max(mxx,q.x);mny=Math.min(mny,q.y);mxy=Math.max(mxy,q.y)}
+    const fx=(w*0.96)/(mxx-mnx), fy=(h*0.97)/(mxy-mny), fl=(w*0.03)/(Math.min(mnx,mxx)===0?1:Math.min(mnx+1e-6,1));
+    let need=1;
+    if(mxx>w*0.97||mnx<w*0.03)need=Math.min(need,fx);
+    if(mxy>h*0.97)need=Math.min(need,fy);
+    if(need>=0.999)break;
+    K*=Math.max(0.5,need*0.97);
+   }
+  })();
+  /* ظل */
+  if(d.shadow){
+   g.save();g.globalAlpha=.30*cl(n(d.shadow,1),0,1.6);g.filter="blur("+Math.max(2,w*.014)+"px)";g.fillStyle="#000";
+   g.beginPath();g.ellipse(cx+Math.sin(th)*bh*.25,cy+bh*1.02,bw*.44,bh*.05,0,0,TAU);g.fill();g.restore();
+  }
+  /* السلسلة: حلقات حقيقية متوصلة من نقطة التعليق لحد حرف الكارت */
+  const dist=Math.hypot(cx-ax,cy-topY);
+  const flex=cl(n(d.chainFlex,.6),0,1);
+  const linkW=Math.max(6,bw*0.072);
+  const links=Math.max(3,Math.min(44,Math.round(dist/Math.max(5,linkW*0.72))));
+  const tan=Math.atan2(cy-topY,cx-ax);
+  for(let i=0;i<links;i++){
+   const u=(i+.5)/links;
+   const sag=flex*dist*0.13*Math.sin(u*Math.PI);
+   const px=ax+(cx-ax)*u+sag*0.30, py=topY+(cy-topY)*u+sag;
+   const lw=linkW*(1-u*0.10);
+   const wide=(i%2===0);
+   const rx0=wide?lw*0.60:lw*0.22, ry0=wide?lw*0.30:lw*0.44;
+   g.save();g.translate(px,py);g.rotate(tan);
+   g.lineWidth=Math.max(1.8,lw*0.20);g.strokeStyle="rgba(108,110,118,.98)";
+   g.beginPath();g.ellipse(0,0,rx0,ry0,0,0,TAU);g.stroke();
+   g.lineWidth=Math.max(.7,lw*0.06);g.strokeStyle="rgba(240,242,246,.9)";
+   g.beginPath();g.ellipse(0,-ry0*0.12,rx0*0.86,ry0*0.72,0,Math.PI*1.02,Math.PI*1.92);g.stroke();
+   g.restore();
+  }
+  /* حلقة التعليق على حرف الكارت */
+  g.save();g.translate(cx,cy);
+  g.lineWidth=Math.max(1.6,linkW*0.20);g.strokeStyle="rgba(128,130,136,.95)";
+  g.beginPath();g.ellipse(0,0,linkW*0.34,linkW*0.24,0,0,TAU);g.stroke();g.restore();
+  /* خلفية ورق قبل الشرائح: تسدّ أي خط رفيع بين الشرائح */
+  (function(){
+   const b00=P(-bw*K/2,0), b10=P(bw*K/2,0), b11=P(bw*K/2,bh*K), b01=P(-bw*K/2,bh*K);
+   g.save();g.fillStyle=d.panel||"#f4f1ea";
+   g.beginPath();g.moveTo(b00.x,b00.y);g.lineTo(b10.x,b10.y);g.lineTo(b11.x,b11.y);g.lineTo(b01.x,b01.y);g.closePath();g.fill();g.restore();
+  })();
+  /* وش الكارت: شرائح مضروبة في المنظور — النص والصورة على السطح مش طبقة فوقه */
+  const N=Math.max(12,Math.min(34,Math.round(bw/13)));
+  for(let i=0;i<N;i++){
+   const x0=R.x+(bw*i)/N, x1=R.x+(bw*(i+1))/N;
+   const ov=1.6;                                  /* تداخل بسيط بين الشرائح عشان مايبانش خط فاصل */
+   const sx0=Math.max(R.x,x0-ov), sx1=Math.min(R.x+bw,x1+ov);
+   const lx0=sx0-(R.x+bw/2), lx1=sx1-(R.x+bw/2);
+   const p00=P(lx0*K,0), p10=P(lx1*K,0), p01=P(lx0*K,bh*K), p11=P(lx1*K,bh*K);
+   const sw=Math.max(1,sx1-sx0), sh=bh;
+   const a=(p10.x-p00.x)/sw, b=(p10.y-p00.y)/sw;
+   const cc=(p01.x-p00.x)/(bh*K), dd=(p01.y-p00.y)/(bh*K);
+   const e=p00.x-a*sx0-cc*R.y, f=p00.y-b*sx0-dd*R.y;
+   g.save();
+   g.setTransform(a,b,cc,dd,e,f);
+   g.drawImage(src,sx0,R.y,sw,sh,sx0,R.y,sw,sh);
+   g.restore();
+  }
+  /* حرف الكارت: خط رفيع يبيّن السماكة */
+  const q00=P(-bw*K/2,0), q10=P(bw*K/2,0), q11=P(bw*K/2,bh*K), q01=P(-bw*K/2,bh*K);
+  g.save();g.lineWidth=Math.max(1,w*.0018);g.strokeStyle="rgba(0,0,0,.22)";
+  g.beginPath();g.moveTo(q00.x,q00.y);g.lineTo(q10.x,q10.y);g.lineTo(q11.x,q11.y);g.lineTo(q01.x,q01.y);g.closePath();g.stroke();
+  g.restore();
+ }
+ window.CARD3D={draw:draw,swing:swing};
+})();
+
+</script>
+<script>
+/* Goby mon — «المشهد»: عالم مرسوم بالكود، كله دالة نقية في الوقت.
+   الشريحة 1: طريق بمنظور حقيقي + عربيات بتسارع ناعم + دخان شكمان
+   + سما بشمس وقمر + سحابة ناعمة بهالة + مطر بخطوط.
+   مافيش أي حالة مخزنة بين الفريمات: نفس t = نفس الصورة، فالمعاينة والتصدير واحد. */
+(function(){
+ if(window.WORLD)return;
+ const TAU=Math.PI*2;
+ const n=(v,d)=>{v=+v;return isFinite(v)?v:d};
+ const cl=(v,a,b)=>v<a?a:(v>b?b:v);
+ const lerp=(a,b,k)=>a+(b-a)*k;
+ const mix=(c1,c2,k)=>[Math.round(lerp(c1[0],c2[0],k)),Math.round(lerp(c1[1],c2[1],k)),Math.round(lerp(c1[2],c2[2],k))];
+ const rgb=c=>"rgb("+c[0]+","+c[1]+","+c[2]+")";
+ const rgba=(c,a)=>"rgba("+c[0]+","+c[1]+","+c[2]+","+a+")";
+ function rnd(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return (s%100000)/100000}}
+
+ const DEF={
+  aspect:"9:16", quality:"light",
+  hour:17.4, sunAz:200, sunSize:1,
+  curve:.18, road:1,
+  cars:6, speed:1,
+  smoke:1, smokeLen:1,
+  cloudDensity:.55, cloudDir:120, cloudDepth:.5, cloudSize:1,
+  rain:.25, rainAngle:16, wind:1,
+  lamps:1, trees:1, haze:.5, hills:1
+ };
+ function Q(q){
+  if(q==="high")return {drops:340,puffs:11,smokePerCar:18,stars:130,far:230};
+  if(q==="balanced")return {drops:180,puffs:9,smokePerCar:12,stars:80,far:200};
+  return {drops:90,puffs:7,smokePerCar:8,stars:44,far:170};
+ }
+
+ /* ---------------- السما ---------------- */
+ function skyColors(hour){
+  const stops=[
+   {h:0,  top:[7,11,28],  bot:[16,20,44],  light:.10, tint:[110,140,215]},
+   {h:4.6,top:[18,26,60], bot:[70,60,92],  light:.22, tint:[255,150,140]},
+   {h:6.4,top:[74,116,186],bot:[255,176,124],light:.60,tint:[255,208,172]},
+   {h:12, top:[66,148,226],bot:[190,222,247],light:1, tint:[255,250,240]},
+   {h:16.6,top:[62,132,212],bot:[238,192,152],light:.88,tint:[255,226,192]},
+   {h:18.6,top:[40,60,124], bot:[236,138,96], light:.46,tint:[255,170,130]},
+   {h:20.6,top:[13,19,46],  bot:[42,42,84],  light:.16,tint:[130,150,220]},
+   {h:24, top:[7,11,28],   bot:[16,20,44],  light:.10,tint:[110,140,215]}
+  ];
+  for(let i=0;i<stops.length-1;i++){
+   const a=stops[i],b=stops[i+1];
+   if(hour>=a.h&&hour<=b.h){
+    const k=(hour-a.h)/Math.max(.001,b.h-a.h);
+    return {top:mix(a.top,b.top,k),bot:mix(a.bot,b.bot,k),light:lerp(a.light,b.light,k),tint:mix(a.tint,b.tint,k)};
+   }
+  }
+  return stops[0];
+ }
+ function sunPos(hour){
+  const day=(hour-6)/12, isDay=hour>=6&&hour<=18;
+  const moonDay=(((hour+12)%24)-6)/12;
+  return {isDay,dayK:cl(day,0,1),sunUp:Math.sin(cl(day,0,1)*Math.PI),
+          moonUp:Math.sin(cl(moonDay,0,1)*Math.PI),moonX:cl(moonDay,0,1)};
+ }
+
+ /* ---------------- الإسقاط: عمق حقيقي 1/z ---------------- */
+ const ZNEAR=5.5;
+ function projector(p,w,h){
+  const q=Q(p.quality);
+  const zFar=q.far;
+  const horizon=h*(p.horizon||0.50);
+  const sNear=1/ZNEAR, sFar=1/zFar;
+  const curve=n(p.curve,0);
+  return function proj(z){
+   const s=1/Math.max(0.4,z);
+   const qq=cl((s-sFar)/(sNear-sFar),0,1);
+   const y=horizon+(h*1.0-horizon)*qq;
+   const halfW=w*(0.035+0.50*Math.pow(qq,1.05));
+   const xc=w*0.5+curve*w*0.55*Math.pow(1-qq,2);
+   const scale=w*(0.02+0.30*Math.pow(qq,1.05));
+   return {q:qq,y,xc,halfW,scale,z};
+  };
+ }
+
+ /* ---------------- الطريق والأرض ---------------- */
+ function drawGround(ctx,p,t,w,h,sky,proj,fg){
+  const hz=proj(1e6).y;
+  /* أرضية */
+  const g=ctx.createLinearGradient(0,hz,0,h);
+  g.addColorStop(0,rgb(mix([88,104,86],[132,148,120],sky.light)));
+  g.addColorStop(.45,rgb(mix([62,78,62],[104,126,96],sky.light)));
+  g.addColorStop(1,rgb(mix([36,46,36],[64,80,62],sky.light)));
+  ctx.fillStyle=g;ctx.fillRect(0,hz,w,h-hz);
+
+  /* تلال بعيدة */
+  if(n(p.hills,1)>0.5){
+   ctx.save();ctx.globalAlpha=.85;
+   ctx.fillStyle=rgba(mix([110,126,132],[150,168,170],sky.light),.9);
+   ctx.beginPath();ctx.moveTo(0,hz+2);
+   for(let i=0;i<=24;i++){
+    const x=w*i/24;
+    const hh=hz*(0.025+0.035*Math.sin(i*0.55)+0.022*Math.sin(i*1.35+1.1)+0.012*Math.sin(i*2.9));
+    ctx.lineTo(x,hz-hh);
+   }
+   ctx.lineTo(w,hz+2);ctx.closePath();ctx.fill();ctx.restore();
+  }
+
+  /* الطريق */
+  const nseg=28;
+  ctx.beginPath();
+  for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW,pr.y)}
+  for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW,pr.y)}
+  ctx.closePath();
+  const rg=ctx.createLinearGradient(0,hz,0,h);
+  rg.addColorStop(0,rgb(mix([74,78,84],[104,108,112],sky.light)));
+  rg.addColorStop(1,rgb(mix([38,40,44],[60,62,66],sky.light)));
+  ctx.fillStyle=rg;ctx.fill();
+
+  /* نسيج أسفلت خفيف */
+  ctx.save();ctx.globalAlpha=.10;ctx.fillStyle="#000";
+  for(let k=1;k<=3;k++){
+   const kk=k/4;
+   ctx.beginPath();
+   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4),pr.y)}
+   for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4-0.06),pr.y)}
+   ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  /* لمعة أسفلت لما يكون فيه مطر */
+  const wet=cl(n(p.rain,0),0,1);
+  if(wet>0.05){
+   const wg=ctx.createLinearGradient(0,hz,0,h);
+   wg.addColorStop(0,"rgba(190,205,225,0)");
+   wg.addColorStop(.6,"rgba(190,205,225,"+(0.05*wet).toFixed(3)+")");
+   wg.addColorStop(1,"rgba(210,225,245,"+(0.10*wet).toFixed(3)+")");
+   ctx.save();ctx.globalCompositeOperation="lighter";ctx.fillStyle=wg;
+   ctx.beginPath();
+   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*.9,pr.y)}
+   for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW*.9,pr.y)}
+   ctx.closePath();ctx.fill();ctx.restore();
+  }
+  /* حواف الطريق */
+  ctx.lineWidth=Math.max(1.2,w*0.004);ctx.strokeStyle=rgba([240,242,238],.55);
+  for(const side of [-1,1]){
+   ctx.beginPath();
+   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*0.94,pr.y)}
+   ctx.stroke();
+  }
+  /* خط المنتصف المتقطع */
+  ctx.strokeStyle=rgba([250,246,225],.85);
+  for(let i=0;i<nseg;i++){
+   if(i%2)continue;
+   const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg)),pr2=proj(lerp(ZNEAR,proj.__zFar||200,(i+1)/nseg));
+   ctx.lineWidth=Math.max(1,pr.scale*0.055);
+   ctx.beginPath();ctx.moveTo(pr.xc,pr.y);ctx.lineTo(pr2.xc,pr2.y);ctx.stroke();
+  }
+  /* عواميد نور على الجنب */
+  if(n(p.lamps,1)>0.5){
+   const L=proj.__zFar||200;
+   for(let z=18;z<L;z+=26){
+    for(const side of [-1,1]){
+     const pr=proj(z);
+     const poleH=pr.scale*2.4;
+     const x=pr.xc+side*(pr.halfW*1.06);
+     ctx.strokeStyle=rgba(mix([70,74,80],[150,154,160],sky.light),.9);
+     ctx.lineWidth=Math.max(1,pr.scale*0.06);
+     ctx.beginPath();ctx.moveTo(x,pr.y);ctx.lineTo(x,pr.y-poleH);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(x,pr.y-poleH);ctx.lineTo(x-side*pr.scale*0.5,pr.y-poleH*0.97);ctx.stroke();
+     const on=sky.light<0.55;
+     if(on){
+      const gx=x-side*pr.scale*0.5, gy=pr.y-poleH*0.95;
+      const gg=ctx.createRadialGradient(gx,gy,1,gx,gy,pr.scale*1.5);
+      gg.addColorStop(0,"rgba(255,236,180,.85)");gg.addColorStop(1,"rgba(255,236,180,0)");
+      ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gx,gy,pr.scale*1.5,0,TAU);ctx.fill();
+     }
+    }
+   }
+  }
+  /* شجر على الجنب */
+  if(n(p.trees,1)>0.5){
+   const L=proj.__zFar||200;
+   const r=rnd(4242);
+   for(let z=14;z<L;z+=11){
+    for(const side of [-1,1]){
+     if(r()<0.35)continue;
+     const zz=z+r()*6;
+     const pr=proj(zz);
+     const x=pr.xc+side*(pr.halfW*1.08+pr.scale*(0.9+r()*1.4));
+     const hh=pr.scale*(1.7+r()*1.2);
+     const haze=cl((1-pr.q)*1.2,0,1)*0.75;
+     const trunk=rgba(mix([60,52,40],[92,80,60],sky.light),1);
+     ctx.fillStyle=trunk;
+     ctx.fillRect(x-hh*0.03,pr.y-hh*0.45,hh*0.06,hh*0.45);
+     const leaf=mix(mix([40,86,52],[86,150,80],sky.light),[150,170,175],haze);
+     ctx.fillStyle=rgb(leaf);
+     ctx.beginPath();ctx.ellipse(x,pr.y-hh*0.55,hh*0.30,hh*0.26,0,0,TAU);ctx.fill();
+     ctx.beginPath();ctx.ellipse(x-hh*0.16,pr.y-hh*0.42,hh*0.20,hh*0.17,0,0,TAU);ctx.fill();
+     ctx.beginPath();ctx.ellipse(x+hh*0.17,pr.y-hh*0.44,hh*0.21,hh*0.18,0,0,TAU);ctx.fill();
+    }
+   }
+  }
+  /* ضباب الأفق */
+  const hzz=ctx.createLinearGradient(0,hz-h*0.10,0,hz+h*0.16);
+  const hm=cl(n(p.haze,.5),0,1);
+  hzz.addColorStop(0,rgba(mix(sky.bot,[240,244,250],.6),0));
+  hzz.addColorStop(.42,rgba(mix(sky.bot,[240,244,250],.7),.55*hm));
+  hzz.addColorStop(1,rgba(mix(sky.bot,[240,244,250],.7),0));
+  ctx.fillStyle=hzz;ctx.fillRect(0,hz-h*0.10,w,h*0.26);
+ }
+
+ /* ---------------- عربيات ---------------- */
+ const KINDS=["car","car2","tuktuk","bus"];
+ function vehicle(p,i){
+  const r=rnd(1337+i*977);
+  const kind=i===0?"tuktuk":KINDS[i%KINDS.length];
+  const away=i%2===0;                           /* نص العربيات بيسوق بعيد والتاني جاي */
+  const dir=away?1:-1;
+  const lane=away?0.50:-0.50;                   /* بيسوق يمين: اللي بعيد يمين الشاشة */
+  const slot=Math.floor(i/2);
+  return {i,kind,dir,lane,away,
+   v0:(kind==="tuktuk"?10:(kind==="bus"?13:16))*(0.85+r()*0.35)*n(p.speed,1),
+   z0:5+slot*17+r()*4,
+   w:0.5+r()*0.7, ph:r()*TAU,
+   col:kind==="car2"?"#c9524f":(kind==="bus"?"#3f7f6a":"#3f78c9")};
+ }
+ function carZ(car,t){
+  const v=car.v0*(1+0.16*Math.sin(car.w*t+car.ph)+0.05*Math.sin(2.3*car.w*t));
+  const s=car.v0*(t-(0.16/car.w)*Math.cos(car.w*t+car.ph)-(0.05/(2.3*car.w))*Math.cos(2.3*car.w*t));
+  return car.z0-car.dir*s;
+ }
+ function wrapZ(z,far){
+  /* إعادة تدوير على الطريق */
+  const span=far-3;
+  let u=((z-3)%span+span)%span;
+  return 3+u;
+ }
+ function rr(ctx,x,y,w,h,r){
+ ctx.beginPath();
+ ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+ ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+ ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+ ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+/* عربية من ورا (بعيدة) أو من قدام (جاية) — زي ما بتشوفها على طريق بيمشي بعيد */
+function drawCar(ctx,car,pr,sky,t,w,sunK){
+  const half=pr.halfW;
+  const x=pr.xc+car.lane*half, y=pr.y;
+  const away=car.away;
+  const W=half*(car.kind==="bus"?0.60:0.52), H=W*(car.kind==="bus"?1.45:(car.kind==="tuktuk"?1.05:0.72));
+  const fog=cl((1-pr.q)*1.15,0,1)*0.5;
+  const hazeCol=mix(sky.bot,[240,244,250],.6);
+  const tint=(col)=>mix(col,hazeCol,fog);
+  const lit=sky.light<0.62;
+  ctx.save();ctx.translate(x,y);
+  /* ظل */
+  ctx.save();ctx.globalAlpha=.32*(0.35+0.65*sky.light);ctx.fillStyle="#000";
+  const sx=((sunK!==undefined?sunK:0.5)-0.5)*W*1.4;
+  ctx.beginPath();ctx.ellipse(sx,-W*0.02,W*0.62,W*0.13,0,0,TAU);ctx.fill();ctx.restore();
+  const body=tint(hexToRgb(car.col));
+  const dark=(c,k)=>rgb(mix(c,[0,0,0],k));
+  const lighten=(c,k)=>rgb(mix(c,[255,255,255],k));
+  /* عجل */
+  ctx.fillStyle=rgb(mix([24,25,28],hazeCol,fog*0.6));
+  rr(ctx,-W*0.52,-W*0.24,W*0.20,W*0.24,W*0.05);ctx.fill();
+  rr(ctx,W*0.32,-W*0.24,W*0.20,W*0.24,W*0.05);ctx.fill();
+  if(car.kind==="bus"){
+   /* أتوبيس من ورا */
+   ctx.fillStyle=rgb(body);
+   rr(ctx,-W*0.5,-H,W,H,W*0.05);ctx.fill();
+   ctx.fillStyle="rgba(210,232,248,.85)";
+   rr(ctx,-W*0.40,-H*0.88,W*0.80,H*0.30,W*0.03);ctx.fill();
+   ctx.fillStyle=dark(body,.45);
+   rr(ctx,-W*0.5,-H*0.16,W,H*0.16,W*0.02);ctx.fill();
+   ctx.fillStyle=lit?"#ff5a4a":"#c8402f";
+   rr(ctx,-W*0.44,-H*0.30,W*0.13,H*0.10,W*0.02);ctx.fill();
+   rr(ctx,W*0.31,-H*0.30,W*0.13,H*0.10,W*0.02);ctx.fill();
+  }else if(car.kind==="tuktuk"){
+   /* توك توك من ورا */
+   ctx.fillStyle=rgb(body);
+   rr(ctx,-W*0.44,-H*0.98,W*0.88,H*0.98,W*0.07);ctx.fill();
+   ctx.fillStyle="rgba(40,44,52,.9)";              /* فتحة الكنبة */
+   rr(ctx,-W*0.34,-H*0.80,W*0.68,H*0.44,W*0.04);ctx.fill();
+   ctx.fillStyle=lighten(body,.35);                 /* إطار السقف */
+   rr(ctx,-W*0.46,-H*1.02,W*0.92,H*0.16,W*0.05);ctx.fill();
+   ctx.fillStyle=dark(body,.5);
+   rr(ctx,-W*0.44,-H*0.20,W*0.88,H*0.20,W*0.03);ctx.fill();
+   ctx.fillStyle=lit?"#ff6a55":"#c8402f";
+   rr(ctx,-W*0.40,-H*0.34,W*0.10,H*0.09,W*0.02);ctx.fill();
+   rr(ctx,W*0.30,-H*0.34,W*0.10,H*0.09,W*0.02);ctx.fill();
+  }else{
+   /* عربية من ورا: بودي + شنطة + زجاج */
+   ctx.fillStyle=rgb(body);
+   rr(ctx,-W*0.5,-H*0.86,W,H*0.86,W*0.06);ctx.fill();
+   /* سقف أضيق (منظور) */
+   ctx.fillStyle=lighten(body,.06);
+   ctx.beginPath();
+   ctx.moveTo(-W*0.44,-H*0.80);ctx.lineTo(-W*0.34,-H*1.06);
+   ctx.lineTo(W*0.34,-H*1.06);ctx.lineTo(W*0.44,-H*0.80);ctx.closePath();ctx.fill();
+   /* زجاج خلفي */
+   ctx.fillStyle="rgba(38,44,54,.92)";
+   ctx.beginPath();
+   ctx.moveTo(-W*0.37,-H*0.82);ctx.lineTo(-W*0.30,-H*1.00);
+   ctx.lineTo(W*0.30,-H*1.00);ctx.lineTo(W*0.37,-H*0.82);ctx.closePath();ctx.fill();
+   ctx.fillStyle="rgba(180,205,228,.25)";
+   ctx.beginPath();
+   ctx.moveTo(-W*0.36,-H*0.84);ctx.lineTo(-W*0.30,-H*0.97);
+   ctx.lineTo(-W*0.10,-H*0.97);ctx.lineTo(-W*0.16,-H*0.84);ctx.closePath();ctx.fill();
+   /* شنطة و لمبات */
+   ctx.fillStyle=dark(body,.42);
+   rr(ctx,-W*0.5,-H*0.26,W,H*0.26,W*0.03);ctx.fill();
+   const tl=lit?"#ff5747":"#c33a2c";
+   ctx.fillStyle=tl;
+   rr(ctx,-W*0.46,-H*0.40,W*0.16,H*0.11,W*0.025);ctx.fill();
+   rr(ctx,W*0.30,-H*0.40,W*0.16,H*0.11,W*0.025);ctx.fill();
+   /* نمرة */
+   ctx.fillStyle="rgba(238,238,228,.9)";
+   rr(ctx,-W*0.12,-H*0.22,W*0.24,H*0.10,W*0.02);ctx.fill();
+   if(lit){
+    const gg=ctx.createRadialGradient(0,-H*0.30,W*0.05,0,-H*0.30,W*1.1);
+    gg.addColorStop(0,"rgba(255,90,70,.35)");gg.addColorStop(1,"rgba(255,90,70,0)");
+    ctx.fillStyle=gg;ctx.beginPath();ctx.arc(0,-H*0.30,W*1.1,0,TAU);ctx.fill();
+   }
+  }
+  /* لمبات قدام للجاية */
+  if(!away&&lit){
+   const gg=ctx.createRadialGradient(0,-H*0.34,W*0.1,0,-H*0.34,W*2.0);
+   gg.addColorStop(0,"rgba(255,246,210,.45)");gg.addColorStop(1,"rgba(255,246,210,0)");
+   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(0,-H*0.34,W*2.0,0,TAU);ctx.fill();
+  }
+  ctx.restore();
+}
+function hexToRgb(h){const v=parseInt(h.slice(1),16);return [(v>>16)&255,(v>>8)&255,v&255]}
+
+ function drawSmoke(ctx,p,t,car,pr,q,sky){
+  if(n(p.smoke,1)<=0.01)return;
+  const s=pr.halfW*0.30, x=pr.xc+car.lane*pr.halfW, y=pr.y;
+  const cnt=Math.round(q.smokePerCar*cl(n(p.smoke,1),0,1.5));
+  const life=1.5;
+  for(let k=0;k<cnt;k++){
+   const age0=((t*(1/1.5)+k/cnt)%1)*life;      /* عمر ثابت التوزيع */
+   const k2=age0/life;
+   const px=x-car.dir*s*0.6-(age0*s*0.9)+Math.sin(age0*3+car.ph)*s*0.10;
+   const py=y-s*0.18-(age0*s*0.35)+Math.cos(age0*2.6+car.ph)*s*0.05;
+   const rr=s*(0.10+age0*0.22);
+   const a=(1-k2)*0.30*cl(n(p.smokeLen,1),0,2);
+   ctx.fillStyle="rgba(196,196,204,"+a.toFixed(3)+")";
+   ctx.beginPath();ctx.arc(px,py,rr,0,TAU);ctx.fill();
+  }
+ }
+
+ /* ---------------- سحاب ---------------- */
+ function drawClouds(ctx,p,t,w,h,q,sky){
+  const dens=cl(n(p.cloudDensity,.55),0,1);
+  if(dens<=0.01)return;
+  const dir=n(p.cloudDir,120)*Math.PI/180;
+  const depth=cl(n(p.cloudDepth,.5),0,1);
+  const size=n(p.cloudSize,1);
+  const cx=w*0.5+Math.cos(dir)*w*0.60*(0.4+depth);
+  const cy=h*0.19+Math.sin(dir)*h*0.07;
+  const base=w*0.13*size;
+  const puffs=Math.max(3,Math.round(q.puffs*Math.max(.45,dens)));
+  /* هالة ضباب */
+  const hz=ctx.createRadialGradient(cx,cy,base*0.3,cx,cy,base*(2.6+depth));
+  hz.addColorStop(0,"rgba(255,255,255,"+(0.22*dens).toFixed(3)+")");
+  hz.addColorStop(.5,"rgba(238,242,250,"+(0.12*dens).toFixed(3)+")");
+  hz.addColorStop(1,"rgba(238,242,250,0)");
+  ctx.fillStyle=hz;ctx.beginPath();ctx.arc(cx,cy,base*(2.6+depth),0,TAU);ctx.fill();
+  for(let i=0;i<puffs;i++){
+   const rr=base*(0.55+0.5*Math.abs(Math.sin(i*2.3+1)));
+   const spread=i/(Math.max(1,puffs-1))-0.5;
+   const px=cx+spread*base*2.6+Math.sin(t*0.06+i)*w*0.004;
+   const py=cy+Math.sin(i*1.7)*base*0.30+Math.cos(t*0.05+i*1.3)*h*0.003;
+   const a0=(0.34+0.12*Math.sin(i))*dens;
+   const g=ctx.createRadialGradient(px,py-rr*0.15,rr*0.05,px,py,rr);
+   g.addColorStop(0,"rgba(255,255,255,"+a0.toFixed(3)+")");
+   g.addColorStop(.55,"rgba(250,251,255,"+(a0*0.75).toFixed(3)+")");
+   g.addColorStop(1,"rgba(244,246,252,0)");
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,rr,0,TAU);ctx.fill();
+  }
+ }
+
+ /* ---------------- مطر ---------------- */
+ function drawRain(ctx,p,t,w,h,q){
+  const inten=cl(n(p.rain,0),0,1);
+  if(inten<=0.01)return;
+  const cnt=Math.round(q.drops*inten);
+  const ang=n(p.rainAngle,16)*Math.PI/180;
+  const wind=n(p.wind,1);
+  ctx.save();ctx.lineCap="round";
+  for(let i=0;i<cnt;i++){
+   const r=rnd(i*7919+13);
+   const sx=r()*w, sy=r()*h, sp=0.55+r()*1.1, near=r();
+   const len=h*(0.018+0.030*near);
+   const y=((sy+t*sp*h*1.1)%(h*1.1));
+   const x=((sx+Math.sin(ang)*t*sp*h*0.7*wind)%(w*1.3)+w*1.3)%(w*1.3);
+   ctx.strokeStyle="rgba(214,230,246,"+(0.10+0.20*inten*near).toFixed(3)+")";
+   ctx.lineWidth=Math.max(0.8,w*(0.0009+0.0011*near));
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-Math.sin(ang)*len,y+len);ctx.stroke();
+  }
+  ctx.restore();
+ }
+
+ /* ---------------- الرسم الكامل ---------------- */
+ function render(ctx,p,t,w,h){
+  const P=Object.assign({},DEF,p||{});
+  const q=Q(P.quality);
+  const hour=cl(n(P.hour,17.4),0,24);
+  const sky=skyColors(hour), sun=sunPos(hour);
+  const proj=projector(P,w,h);
+  proj.__zFar=q.far;
+  ctx.save();ctx.clearRect(0,0,w,h);
+
+  /* سما */
+  const horizon=proj(1e6).y;
+  const sg=ctx.createLinearGradient(0,0,0,horizon+2);
+  sg.addColorStop(0,rgb(sky.top));sg.addColorStop(1,rgb(sky.bot));
+  ctx.fillStyle=sg;ctx.fillRect(0,0,w,horizon+2);
+  /* نجوم */
+  if(sky.light<0.34){
+   const a=(0.34-sky.light)/0.34;
+   for(let i=0;i<q.stars;i++){
+    const r=rnd(i*3571+7);
+    ctx.fillStyle="rgba(255,255,255,"+(a*(0.25+r()*0.65)).toFixed(3)+")";
+    ctx.fillRect(r()*w,r()*horizon*0.9,Math.max(1,w*0.0015),Math.max(1,w*0.0015));
+   }
+  }
+  /* شمس/قمر */
+  const sunR=w*0.048*n(P.sunSize,1);
+  const disc=(cx,cy,rr,col,glow)=>{
+   const gg=ctx.createRadialGradient(cx,cy,rr*0.15,cx,cy,rr*glow);
+   gg.addColorStop(0,rgba(col,.95));gg.addColorStop(.35,rgba(col,.34));gg.addColorStop(1,rgba(col,0));
+   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(cx,cy,rr*glow,0,TAU);ctx.fill();
+   ctx.fillStyle=rgba(col,1);ctx.beginPath();ctx.arc(cx,cy,rr,0,TAU);ctx.fill();
+  };
+  if(sun.isDay&&sun.sunUp>0.03){
+   disc(lerp(w*0.08,w*0.92,sun.dayK),horizon*(1-sun.sunUp*0.80),sunR,[255,240,190],4.4);
+  }else if(sun.moonUp>0.03){
+   disc(lerp(w*0.10,w*0.90,sun.moonX),horizon*(1-sun.moonUp*0.72),sunR*0.78,[230,236,248],3.4);
+  }
+  /* سحاب */
+  drawClouds(ctx,P,t,w,h,q,sky);
+
+  /* أرض + طريق + جنبات */
+  drawGround(ctx,P,t,w,h,sky,proj);
+
+  /* عربيات مرتبة من الأبعد للأقرب */
+  const carsN=Math.max(0,Math.round(n(P.cars,4)));
+  const list=[];
+  for(let i=0;i<carsN;i++){
+   const car=vehicle(P,i);
+   const z=wrapZ(carZ(car,t),q.far);
+   const pr=proj(z);
+   if(pr.q<0.012||pr.q>1.02)continue;
+   list.push({car,pr,z});
+  }
+  list.sort((a,b)=>b.z-a.z);
+  for(const it of list){
+   drawCar(ctx,it.car,it.pr,sky,t,w,sun.isDay?(sun.dayK):sun.moonX);
+   drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
+  }
+
+  /* مطر */
+  drawRain(ctx,P,t,w,h,q);
+
+  /* جو عام */
+  if(sky.light<0.55){
+   ctx.fillStyle=rgba(sky.tint,(0.55-sky.light)*0.30);ctx.fillRect(0,0,w,h);
+  }
+  ctx.restore();
+ }
+
+ window.WORLD={defaults:()=>Object.assign({},DEF),render:render,Q:Q,skyColors:skyColors,sunPos:sunPos,vehicle:vehicle,carZ:carZ};
+})();
+
+</script>
+<script>
+/* Goby mon — أداة «المشهد»: عالم مرسوم بالكود (طريق، عربيات، سما، سحاب، مطر).
+   المحرك في world.js. هنا الواجهة بس: نفس دالة الرسم في المعاينة والتصدير. */
+(function(){
+ if(window.STC&&STC.get&&STC.get("world"))return;
+ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const ASPECTS=[["9:16","طولي 9:16"],["16:9","عريض 16:9"],["1:1","مربع 1:1"]];
+ const QUALS=[["light","خفيف"],["balanced","متوازن"],["high","عالي"]];
+
+ const TOOL={
+  id:"world",name:"المشهد",cat:"مشاهد",icon:"◭",
+  desc:"طريق بعربيات وشمس وقمر وسحاب ومطر — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
+  help:"المشهد بيترسم بالكود خطوة بخطوة: الطريق بمنظور حقيقي، والعربيات بتسارع وتهدية ناعمة من غير تصادم، والشمس أو القمر هو مصدر الضوء والظل، والسحاب كتل ناعمة مع ضباب بكثافة واتجاه، والمطر خطوط بشدة وزاوية ريح. كل الحركة دالة في الوقت مباشرة، فالمعاينة والتصدير بيطلعوا نفس الصورة بالظبط. إعداد الجودة «خفيف» بيقلل عدد الجزيئات بس، من غير ما يغيّر الشكل.",
+  defaults(){return window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8}},
+  size(p){
+   const a=(p&&p.aspect)||"9:16";
+   if(a==="16:9")return {w:1280,h:720};
+   if(a==="1:1")return {w:900,h:900};
+   return {w:720,h:1280};
+  },
+  render(cv,p,t,o){
+   if(!window.WORLD)return;
+   const g=cv.getContext("2d");
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+   try{WORLD.render(g,p||{},Math.max(0,t||0),cv.width,cv.height)}
+   catch(e){try{console.error("world render",e)}catch(_){}}
+  },
+  ui(host,ctx){
+   const p=ctx.get();
+   host.innerHTML=`
+    <label class="ds-lab">الشكل</label>
+    <div class="ds-seg" id="wdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"9:16")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">الجودة (بتحكم عدد الجزيئات بس)</label>
+    <div class="ds-seg" id="wdQ">${QUALS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.quality||"light")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:10px">وقت اليوم (بالساعة)</label>
+    <input class="ds-in" type="number" min="0" max="24" step="0.1" id="wdHour" value="${(+p.hour||17.4).toFixed(1)}">
+    <p class="ds-note" style="margin:2px 0 0">6 الصبح شروق، 12 الضهر، 18 الغروب، 22 بالليل — والشمس/القمر بيتحركوا لوحدهم.</p>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">حجم الشمس<input class="ds-in" type="number" min="0.5" max="2" step="0.05" id="wdSunS" value="${(+p.sunSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">انحناء الطريق<input class="ds-in" type="number" min="-0.6" max="0.6" step="0.02" id="wdCurve" value="${(+p.curve||0).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">العربيات</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">العدد<input class="ds-in" type="number" min="0" max="14" step="1" id="wdCars" value="${Math.round(+p.cars||6)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">السرعة<input class="ds-in" type="number" min="0.3" max="2.5" step="0.05" id="wdSpeed" value="${(+p.speed||1).toFixed(2)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">دخان الشكمان<input class="ds-in" type="number" min="0" max="1.5" step="0.05" id="wdSmoke" value="${(+p.smoke||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">طول الدخان<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdSmokeL" value="${(+p.smokeLen||1).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">السحاب</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">الكثافة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCd" value="${(+p.cloudDensity||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">الاتجاه (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCdir" value="${Math.round(+p.cloudDir||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">الحجم<input class="ds-in" type="number" min="0.4" max="2.5" step="0.05" id="wdCsz" value="${(+p.cloudSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">العمق<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCdepth" value="${(+p.cloudDepth||0).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">المطر</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">الشدة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdRain" value="${(+p.rain||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">زاوية الريح<input class="ds-in" type="number" min="-45" max="45" step="1" id="wdRang" value="${Math.round(+p.rainAngle||0)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:6px">قوة الريح</label>
+    <input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdWind" value="${(+p.wind||1).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">الجنبات</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdTrees" ${p.trees?"checked":""}><span>شجر</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdHills" ${p.hills?"checked":""}><span>تلال</span></label>
+    </div>
+    <label class="ds-lab" style="margin-top:6px">ضباب الأفق</label>
+    <input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdHaze" value="${(+p.haze||0).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">المدة (ثانية)</label>
+    <input class="ds-in" type="number" min="1" max="60" step="1" id="wdDur" value="${Math.round(+p.dur||8)}">
+    <p class="ds-note">كل حاجة بتتحرك من الوقت مباشرة: نفس الثانية = نفس الفريم في المعاينة والتصدير.</p>`;
+
+   const seg=(id,k)=>{const el=host.querySelector(id);if(!el)return;
+    el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+     el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+     ctx.set({[k]:b.dataset.v},true)}};
+   seg("#wdAsp","aspect");seg("#wdQ","quality");
+   const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
+    el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
+   bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
+   bind("#wdCars","cars",1);bind("#wdSpeed","speed",1);bind("#wdSmoke","smoke",1);bind("#wdSmokeL","smokeLen",1);
+   bind("#wdCd","cloudDensity",1);bind("#wdCdir","cloudDir",1);bind("#wdCsz","cloudSize",1);bind("#wdCdepth","cloudDepth",1);
+   bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
+   bind("#wdLamps","lamps");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
+  }
+ };
+ try{STC.reg(TOOL)}catch(e){}
+ window.WORLDTOOL=TOOL;
 })();
 
 </script>

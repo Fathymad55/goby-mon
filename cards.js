@@ -91,6 +91,7 @@
  };
  /* ---------- رسم اللوح المعلّق ---------- */
  function drawBoard(ctx,c,t,w,h){
+  const FACE=(typeof window!=="undefined")&&window.__CARDFACE;
   const P=c.p||{},d=Object.assign({},DEFS.board.def,c.card||{},P.card||{});
   const lt=Math.max(0,t-c.start);
   /* المقاس بيتحدد من المساحة المتاحة عشان اللوح والتعليق يفضلوا جوه الكادر */
@@ -133,17 +134,23 @@
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
-  const ang=(d.lock?0:ph.angle)*Math.PI/180;
+  const ang=FACE?0:((d.lock?0:ph.angle)*Math.PI/180);
   const ax=px, ay=topY;                                  /* نقطة التعليق */
   const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
   ctx.save();
-  if(d.shadow){
+  if(d.shadow&&!FACE){
    ctx.save();ctx.globalAlpha=.34*d.shadow;ctx.filter="blur("+Math.max(2,w*.012)+"px)";ctx.fillStyle="#000";
    ctx.beginPath();ctx.ellipse(cx+Math.sin(ang)*bh*.3,cy+bh*1.02,bw*.42,bh*.055,0,0,TAU);ctx.fill();ctx.restore();
   }
   /* التعليق */
   const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;   /* نهاية التعليق = حد اللوح العلوي، فاللوح كله تحت المشبك */
+  if(FACE){
+   /* الكابشن جزء من سطح الكارت: بنضمه لمساحة الوش عشان يتلف مع الكارت */
+   const capTxt0=(c.card&&c.card.cap)||P.cap||"";
+   FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad};
+  }
   ctx.save();ctx.strokeStyle=d.hang==="string"?"#d8cfbb":"#a9a9a9";ctx.fillStyle=ctx.strokeStyle;
+  if(!FACE){
   if(d.hang==="chain"||d.hang==="chain2"){
    const cols=d.hang==="chain2"?[-bw*.3,bw*.3]:[0];
    for(const off of cols){
@@ -173,11 +180,12 @@
   }else{
    ctx.lineWidth=Math.max(1,w*.003);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(cx,ry);ctx.stroke();
   }
-  ctx.restore();
+  ctx.restore();}
   /* اللوح */
-  addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
+  if(!FACE)addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
   ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);ctx.translate(-ax,-ay);
-  ctx.save();ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006;
+  ctx.save();
+  if(!FACE){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006}
   ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
   const iw2=bw-pad*2, ih2=bh-pad*2;
   /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
@@ -282,11 +290,21 @@
   }
   if(d.cap){
    const txt=(c.card&&c.card.cap)||P.cap;
-   if(txt){
+   if(txt&&FACE){
+    /* في مود 3D الكابشن مطبوع على سطح الكارت نفسه، مقصوص على حدوده */
+    const ch2=Math.max(h*.055,capH*0.92);
+    const cy2=ry+bh-ch2;
+    ctx.save();
+    ctx.beginPath();roundRect(ctx,rx,ry,bw,bh,rad);ctx.clip();
+    ctx.fillStyle="rgba(8,8,10,.94)";
+    ctx.fillRect(rx,cy2,bw,ch2+rad);
+    drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
+    ctx.restore();
+   }else if(txt){
     const ch2=Math.max(h*.055,capH*0.92);
     const cy2=ry+bh+capGap;
     addRect(ctx,{x:rx,y:cy2,w:bw,h:ch2});
-    ctx.save();ctx.fillStyle="rgba(8,8,10,.88)";
+    ctx.save();ctx.fillStyle=FACE?"rgba(8,8,10,1)":"rgba(8,8,10,.88)";
     roundRect(ctx,rx,cy2,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
     drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
     ctx.restore();
@@ -399,9 +417,19 @@
  }
  /* ---------- نقطة الدخول من drawClip ---------- */
  function draw(ctx,c,t,w,h,px,py){
+  if((c.card&&c.card.m3d)||c.m3d){if(window.CARD3D){try{CARD3D.draw(ctx,c,t,w,h);return}catch(e){try{console.error("card3d",e)}catch(_){}}}}
   const kind=(c.card&&c.card.tpl)||c.tpl||"board";
   if(kind==="arrow")drawArrow(ctx,c,t,w,h);
   else drawBoard(ctx,c,t,w,h);
+ }
+ /* ---------- رسم وش الكارت لوحده (للنسخة الـ3D) ---------- */
+ function face(c,t,w,h){
+  const cv=document.createElement("canvas");cv.width=Math.max(2,Math.round(w));cv.height=Math.max(2,Math.round(h));
+  const g=cv.getContext("2d");
+  const hold={rect:null};window.__CARDFACE=hold;
+  try{drawBoard(g,c,t,cv.width,cv.height)}catch(e){try{console.error("face",e)}catch(_){}}
+  finally{window.__CARDFACE=null}
+  return {cv:cv,rect:hold.rect};
  }
  /* ---------- معاينة داخل اللوح (نفس دالة الرسم) ---------- */
  function preview(cv,c,t){
@@ -430,5 +458,5 @@
   });
   return cv;
  }
- window.CARDS={defs:DEFS,draw,preview,sheet,fitBlock,drawBlock,drawCover};
+ window.CARDS={face:face,defs:DEFS,draw,preview,sheet,fitBlock,drawBlock,drawCover};
 })();
