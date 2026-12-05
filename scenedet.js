@@ -113,6 +113,7 @@
   return Object.assign(r,{clips:clips.map(x=>({start:+x.start.toFixed(2),dur:+x.dur.toFixed(2),in:+(x.p.in||0).toFixed(2)}))});
  }
 
+ let lastMsg="";
  const _insp0=insp;
  window.insp=function(){
   _insp0();
@@ -120,15 +121,15 @@
   const c=sel();
   if(!c||c.type!=="media")return;
   const isVid=(c.el&&c.el.tagName==="VIDEO")||c.src;
-  el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">✂ كشف المشاهد</h3><div class="ds-note">بيحلّل الفيديو ويقسّمه عند كل تغيير مشهد. '+(isVid?'':'العنصر ده مش فيديو — الأداة محتاجة فيديو.')+'</div><label>الحساسية</label><input type="range" id="scSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="scGo" '+(isVid?'':'disabled')+'>تحليل وتقسيم</button></div><div id="scOut" class="ds-note" style="margin-top:6px"></div>');
+  el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">✂ كشف المشاهد</h3><div class="ds-note">بيحلّل الفيديو ويقسّمه عند كل تغيير مشهد. '+(isVid?'':'العنصر ده مش فيديو — الأداة محتاجة فيديو.')+'</div><label>الحساسية</label><input type="range" id="scSens" min="0" max="100" step="5" value="50"><div class="row" style="margin-top:6px"><button id="scGo" '+(isVid?'':'disabled')+'>تحليل وتقسيم</button></div><div id="scOut" class="ds-note" style="margin-top:6px">${lastMsg}</div>');
   const go=document.getElementById("scGo");
+  const say=t=>{lastMsg=t;const n=document.getElementById("scOut");if(n)n.textContent=t};
   if(go)go.onclick=async()=>{
-   const out=document.getElementById("scOut");
-   out.textContent="بيحلّل…";
+   say("بيحلّل…");
    try{
     const r=await run(c,{sens:+document.getElementById("scSens").value});
-    out.textContent=r.cuts.length?("لقى "+r.cuts.length+" قطع — اتقسم لـ "+r.clips.length+" مقطع ("+r.samples+" عيّنة، حد الفرق "+Math.round(r.thr)+")"):("مفيش قطع فوق الحساسية دي ("+r.samples+" عيّنة) — جرّب حساسية أعلى");
-   }catch(e){out.textContent="فشل: "+e.message}
+    say(r.cuts.length?("لقى "+r.cuts.length+" قطع — اتقسم لـ "+r.clips.length+" مقطع ("+r.samples+" عيّنة، حد الفرق "+Math.round(r.thr)+")"):("مفيش قطع فوق الحساسية دي ("+r.samples+" عيّنة) — جرّب حساسية أعلى"));
+   }catch(e){say("فشل: "+e.message)}
   };
  };
 
