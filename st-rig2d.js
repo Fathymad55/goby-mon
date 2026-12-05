@@ -31,7 +31,7 @@ function mixC(a,b,k){const A=hex2(a),B=hex2(b);return rgb([lerp(A[0],B[0],k),ler
 function shadeC(c,k,warm){const a=hex2(c),w=warm||0;return rgb([a[0]*k+w*26,a[1]*k+w*6,a[2]*k-w*18])}
 function alpha(c,a){const A=hex2(c);return "rgba("+A[0]+","+A[1]+","+A[2]+","+a+")"}
 
-const M={hipH:88,spine:26,chest:24,neck:9,headR:14,shoulder:19.5,upper:27,fore:24,hand:8,
+const M={hipH:88,spine:26,chest:24,neck:7,headR:15.2,shoulder:19.5,upper:33,fore:30,hand:9,
  hipHalf:10,thigh:44,shin:42,ankle:7.5,footLen:25,eyeX:21,eyeY:4};
 
 function capPath(g,a,b,ra,rb){
@@ -192,7 +192,7 @@ function buildPose(p,t){
  const expr=Object.assign({brow:0,eye:1,mouthCurve:.25},S.seg&&S.seg.expr||{});
  let bob=0,sway=0,lean=0,bodyY=0,chestYaw=0,headNod=0,headYawRel=0,headTilt=0,talkAmt=0;
  let fL={x:0,y:M.ankle*h,z:-M.hipHalf*h}, fR={x:0,y:M.ankle*h,z:M.hipHalf*h};
- let hL={x:2,y:hipH*.74,z:-M.shoulder*h*.92*bd}, hR={x:2,y:hipH*.74,z:M.shoulder*h*.92*bd};
+ let hL={x:5,y:hipH*.80,z:-M.shoulder*h*.80*bd}, hR={x:5,y:hipH*.80,z:M.shoulder*h*.80*bd};
  let footDirL=0,footDirR=0;
  const T=t;
 
@@ -214,7 +214,7 @@ function buildPose(p,t){
   const sw=(run?.85:.5);
   hL.x=-gL.x*sw; hR.x=-gR.x*sw;
   hL.y=hipH*.74+(run?.5:.14)*legA*.3; hR.y=hipH*.74+(run?.5:.14)*legA*.3;
-  hL.z=-M.shoulder*h*.9*bd; hR.z=M.shoulder*h*.9*bd;
+  hL.z=-M.shoulder*h*.82*bd; hR.z=M.shoulder*h*.82*bd;
   if(run){hL.x+=8;hR.x+=8;hL.y=hipH*.88;hR.y=hipH*.88}
  }
  if(act==="turn"){
@@ -304,8 +304,8 @@ function buildPose(p,t){
  UP=vnorm(vadd(vmul(UP,Math.cos(headTilt)),vmul(vcross(F,UP),Math.sin(headTilt))));
  const RIGHT=vnorm(vcross(UP,F));
 
- const shL=vadd(chest,vadd(vmul(rightW(yaw),-M.shoulder*h*bd*BT.sh),vmul(F,.6)));
- const shR=vadd(chest,vadd(vmul(rightW(yaw),M.shoulder*h*bd*BT.sh),vmul(F,.6)));
+ const shL=vadd(neckP,vadd(vadd(vmul(rightW(yaw),-M.shoulder*h*bd*BT.sh),vmul(F,.6)),V(0,-M.chest*h*.10,0)));
+ const shR=vadd(neckP,vadd(vadd(vmul(rightW(yaw),M.shoulder*h*bd*BT.sh),vmul(F,.6)),V(0,-M.chest*h*.10,0)));
  const poleA=vnorm(vadd(vmul(F,-1),vmul(rightW(yaw),.45)));
  const aL=ik2(shL,W(hL),M.upper*h,M.fore*h,vadd(vmul(F,-.95),vmul(rightW(yaw),-.55)));
  const aR=ik2(shR,W(hR),M.upper*h,M.fore*h,vadd(vmul(F,-.95),vmul(rightW(yaw),.55)));
@@ -531,9 +531,13 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  leg(P.hipR,P.knR,P.ankR,P.toeR);
 
 
+ push(dep(P.hip)-1,()=>{
+  const a=cam.proj(vadd(P.hipL,V(0,-1,0))), b=cam.proj(vadd(P.hipR,V(0,-1,0)));
+  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,rThigh*1.12*a.s),Math.max(1,rThigh*1.12*b.s),pants,ls,OUT,1);
+ });
  push(dep(vlerp(P.hip,P.chest,.35)),()=>{
   const a=cam.proj(P.hip), b=cam.proj(vlerp(P.hip,P.chest,.42));
-  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.2*bd*a.s),Math.max(1,M.hipHalf*h*1.3*bd*b.s),pants,ls,OUT,1);
+  if(a.vis&&b.vis)cap(g,a,b,Math.max(1,M.hipHalf*h*1.0*bd*a.s),Math.max(1,M.hipHalf*h*1.08*bd*b.s),pants,ls,OUT,1);
  });
  if(botS==="skirt"){
   push(dep(P.hip)-1,()=>{
@@ -546,8 +550,8 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
   const a=cam.proj(vlerp(P.hip,P.chest,.55)), b=cam.proj(P.neck);
   if(a.vis&&b.vis){
    const tcol=wd==="jacket"?inner:shirt;
-   const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(vlerp(P.hip,P.chest,.42));
-   const r1=M.hipHalf*h*1.3*bd*a.s, rw=M.hipHalf*h*1.06*bd*aw.s, r2=M.shoulder*h*.8*bd*b.s;
+   const aw=cam.proj(vlerp(P.hip,P.chest,.8)), a0=cam.proj(P.hip);
+   const r1=M.hipHalf*h*1.16*bd*a.s, rw=M.hipHalf*h*1.04*bd*aw.s, r2=M.shoulder*h*1.0*bd*b.s;
    if(a0.vis&&aw.vis)cap(g,a0,aw,r1,rw,tcol,ls,OUT,1.2);
    if(aw.vis&&b.vis)cap(g,aw,b,rw,r2,tcol,ls,OUT,1.2);
    if(wd==="jacket"){
@@ -569,8 +573,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    if(wd==="hoodie"){
     ball(g,cam,vadd(P.neck,vadd(vmul(P.headF,-M.headR*h*.62),V(0,-M.chest*h*.1,0))),M.headR*h*.66,shadeC(shirt,.86),L,OUT);
    }
-   const sl=cam.proj(vadd(P.shL,V(0,-2,0))), sr=cam.proj(vadd(P.shR,V(0,-2,0)));
-   if(sl.vis&&sr.vis)cap(g,sl,sr,Math.max(1,M.shoulder*h*.28*bd*sl.s),Math.max(1,M.shoulder*h*.28*bd*sr.s),shirt,ls,OUT,1);
+
    const c1=cam.proj(P.neck);
    g.beginPath();g.ellipse(c1.x,c1.y+2,c1.s*M.shoulder*h*.3,c1.s*M.shoulder*h*.13,0,0,TAU);
    g.fillStyle=shadeC(shirt,.78);g.fill();
@@ -583,13 +586,15 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  function arm(sh,el,ha){
   push(dep(vlerp(sh,ha,.5)),()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
-   ball(g,cam,sh,rUp*1.12,sleeveLen>0.02?shirt:skin,L,sleeveLen>0.02?OUT:sl);
-   if(sleeveLen>0.02)cylT(g,cam,sh,midEl,rUp*1.06,rUp*.92,shirt,L,OUT);
+   ball(g,cam,sh,rUp*1.0,sleeveLen>0.02?shirt:skin,L,sleeveLen>0.02?OUT:sl);
+   if(sleeveLen>0.02)cylT(g,cam,sh,midEl,rUp*.94,rUp*.86,shirt,L,OUT);
    if(sleeveLen<.98)cylT(g,cam,midEl,el,rUp*.9,rUp*.78,skin,L,sl);
    if(sleeveLen>0.02&&sleeveLen<.99){const cq=cam.proj(midEl);if(cq.vis){g.beginPath();g.arc(cq.x,cq.y,Math.max(1,rUp*cq.s*.9),0,TAU);g.fillStyle=shadeC(shirt,.8);g.fill();}}
    ball(g,cam,el,rUp*.8,skin,L,sl);
    cylT(g,cam,el,ha,rFore*.96,rFore*.62,skin,L,sl);
-   ball(g,cam,ha,rFore*.72,skin,L,sl);
+   const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
+   cylT(g,cam,ha,tip,rFore*.6,rFore*.4,skin,L,sl);
+   ball(g,cam,tip,rFore*.42,skin,L,sl);
   });
  }
  arm(P.shL,P.elL,P.haL);
@@ -652,9 +657,9 @@ function drawFace(g,cam,P,ch,L){
  const curve=clamp(ex.mouthCurve==null?.25:ex.mouthCurve,-1,1);
  const dark=shadeC(ch.skin||"#e8b98f",.35);
  [-1,1].forEach(sd=>{
-  const e=surf(sd*80,0,1.0);
+  const e=surf(sd*78,-5,1.0);
   if(e.vis>.05){
-   g.beginPath();g.ellipse(e.x,e.y,R*.19*e.s,R*.26*e.s,0,0,TAU);
+   g.beginPath();g.ellipse(e.x,e.y,R*.145*e.s,R*.205*e.s,0,0,TAU);
    g.fillStyle=shadeC(ch.skin,.88);g.fill();g.strokeStyle=alpha(dark,.45);g.lineWidth=1;g.stroke();
   }
  });
@@ -662,19 +667,23 @@ function drawFace(g,cam,P,ch,L){
   const e=surf(sd*M.eyeX,M.eyeY,1.0);
   if(e.vis<=.015)return;
   const k=Math.max(.42,e.vis);
-  const ew=R*.235*e.s*k, eh=R*.215*e.s*Math.max(.06,open);
-  g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.fillStyle="#fbfbfd";g.fill();
+  const ew=R*.185*e.s*k, eh=R*.168*e.s*Math.max(.05,open);
+  g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.fillStyle="#fcfcfe";g.fill();
   if(open>.12){
-   const ix=e.x, iy=e.y+eh*.06;
-   g.beginPath();g.arc(ix,iy,R*.095*e.s*k,0,TAU);g.fillStyle=ch.eye||"#2a2320";g.fill();
-   g.beginPath();g.arc(ix-R*.035*e.s,iy-R*.045*e.s,R*.028*e.s*k,0,TAU);g.fillStyle="#fff";g.fill();
+   const ix=e.x, iy=e.y+eh*.04;
+   g.beginPath();g.arc(ix,iy,R*.088*e.s*k,0,TAU);g.fillStyle=ch.eye||"#2a2320";g.fill();
+   g.beginPath();g.arc(ix,iy,R*.042*e.s*k,0,TAU);g.fillStyle="#120e0c";g.fill();
+   g.beginPath();g.arc(ix-R*.032*e.s,iy-R*.04*e.s,R*.024*e.s*k,0,TAU);g.fillStyle="rgba(255,255,255,.95)";g.fill();
   }
-  g.beginPath();g.ellipse(e.x,e.y-eh*.52,ew*1.06,eh*.4,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.85);g.lineWidth=Math.max(1.2,R*.045*e.s);g.stroke();
-  g.beginPath();g.moveTo(e.x+ew*(sd>0?1:-1),e.y-eh*.5);g.lineTo(e.x+ew*(sd>0?1.35:-1.35),e.y-eh*.72);g.strokeStyle=alpha(dark,.7);g.lineWidth=Math.max(1,R*.035*e.s);g.stroke();
-  const by=e.y-eh-R*.2*e.s*k, bw=ew*1.25;
-  g.beginPath();g.moveTo(e.x-bw,e.y-eh-R*.26*e.s*k+brow*R*.26*e.s*sd*-1);
-  g.quadraticCurveTo(e.x,by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s,e.x+bw,e.y-eh-R*.26*e.s*k+brow*R*.26*e.s*sd);
-  g.strokeStyle=ch.hair||"#241a17";g.lineWidth=Math.max(1.2,R*.07*e.s);g.lineCap="round";g.stroke();
+  g.save();g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.clip();
+  g.beginPath();g.ellipse(e.x,e.y-eh*1.05,ew*1.25,eh*.95,0,0,TAU);g.fillStyle="rgba(120,78,54,.13)";g.fill();
+  g.restore();
+  g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,Math.PI,TAU);g.strokeStyle=alpha(dark,.92);g.lineWidth=Math.max(1.3,R*.052*e.s);g.lineCap="round";g.stroke();
+  g.beginPath();g.ellipse(e.x,e.y+eh*.02,ew,eh*.92,0,.12,Math.PI-.12);g.strokeStyle=alpha(dark,.30);g.lineWidth=Math.max(1,R*.028*e.s);g.stroke();
+  const by=e.y-eh-R*.10*e.s*k, bw=ew*1.26;
+  g.beginPath();g.moveTo(e.x-bw,e.y-eh-R*.14*e.s*k+brow*R*.20*e.s*sd*-1);
+  g.quadraticCurveTo(e.x,by-R*.09*e.s*(1-Math.abs(brow)*.4)+brow*R*.1*e.s,e.x+bw,e.y-eh-R*.14*e.s*k+brow*R*.20*e.s*sd);
+  g.strokeStyle=ch.hair||"#241a17";g.lineWidth=Math.max(1.4,R*.085*e.s);g.lineCap="round";g.stroke();
  });
  const blush=clamp(ex.blush||0,0,1);
  if(blush>0)[-1,1].forEach(sd=>{
@@ -684,10 +693,11 @@ function drawFace(g,cam,P,ch,L){
  const nz=surf(0,-3,1.02);
  if(nz.vis>.03){
   g.beginPath();
-  g.moveTo(nz.x-R*.07*nz.s,nz.y-R*.02*nz.s);
-  g.quadraticCurveTo(nz.x,nz.y+R*.16*nz.s,nz.x+R*.07*nz.s,nz.y-R*.02*nz.s);
-  g.strokeStyle=alpha(dark,.55);g.lineWidth=Math.max(1,R*.055*nz.s);g.stroke();
-  g.beginPath();g.ellipse(nz.x,nz.y+R*.1*nz.s,R*.12*nz.s,R*.06*nz.s,0,0,TAU);g.fillStyle="rgba(0,0,0,.10)";g.fill();
+  g.beginPath();g.ellipse(nz.x+R*.03*nz.s,nz.y+R*.03*nz.s,R*.085*nz.s,R*.13*nz.s,0,0,TAU);
+  g.fillStyle="rgba(150,96,62,.16)";g.fill();
+  g.beginPath();g.moveTo(nz.x-R*.075*nz.s,nz.y+R*.09*nz.s);
+  g.quadraticCurveTo(nz.x,nz.y+R*.155*nz.s,nz.x+R*.075*nz.s,nz.y+R*.09*nz.s);
+  g.strokeStyle=alpha(dark,.5);g.lineWidth=Math.max(1,R*.045*nz.s);g.lineCap="round";g.stroke();
  }
  const m=surf(0,-15,1.0);
  if(m.vis>.03){
@@ -697,9 +707,15 @@ function drawFace(g,cam,P,ch,L){
   const mh=R*(.025+.22*clamp(mo.o,0,1))*m.s*Math.max(.3,m.vis);
   const cx=m.x, cy=m.y+R*.02*m.s;
   g.beginPath();g.ellipse(cx,cy,mw,mh,0,0,TAU);
-  g.fillStyle="#4a2028";g.fill();
-  g.strokeStyle="#8d3b45";g.lineWidth=Math.max(1.2,R*.045*m.s);g.stroke();
-  if(mh>R*.06*m.s){
+  if(mh<=R*.05*m.s){
+   g.beginPath();g.moveTo(cx-mw,cy-mh*.2);
+   g.quadraticCurveTo(cx,cy+mh*.5+curve*R*.075*m.s,cx+mw,cy-mh*.2);
+   g.strokeStyle="#9c4a52";g.lineWidth=Math.max(1.4,R*.058*m.s);g.lineCap="round";g.stroke();
+   g.beginPath();g.ellipse(cx,cy+R*.045*m.s,mw*.62,R*.035*m.s,0,0,TAU);
+   g.fillStyle="rgba(180,96,104,.35)";g.fill();
+  } else if(1){
+   g.beginPath();g.ellipse(cx,cy,mw,mh,0,0,TAU);g.fillStyle="#4a2028";g.fill();
+   g.strokeStyle="#8d3b45";g.lineWidth=Math.max(1.2,R*.045*m.s);g.stroke();
    g.beginPath();g.ellipse(cx,cy+mh*.45,mw*.62,mh*.42,0,0,TAU);g.fillStyle="#b1546a";g.fill();
    if(mo.v==="F"||mo.v==="S"){
     g.beginPath();g.rect(cx-mw*.8,cy-mh*.55,mw*1.6,mh*.3);g.fillStyle="#fff";g.fill();
@@ -750,30 +766,22 @@ function drawHair(g,cam,P,ch,L){
  const gr=g.createLinearGradient(pc.x-Rpx*.7,pc.y-Rpx*.7,pc.x+Rpx*.8,pc.y+Rpx*.8);
  gr.addColorStop(0,shadeC(hairC,1.3));gr.addColorStop(.45,hairC);gr.addColorStop(1,shadeC(hairC,.55));
  g.fillStyle=gr;g.fillRect(pc.x-Rpx*1.3,pc.y-Rpx*1.3,Rpx*2.6,Rpx*2.6);
- g.save();
- if(dotF<-0.12){g.restore();}
- else{
- if(dotF<0.28&&dl>Rpx*0.05){
-  const ux=dx/dl,uy=dy/dl,BIG=Math.max(400,Rpx*6);
-  g.beginPath();
-  const ox=ux*Rpx*.34, oy=uy*Rpx*.34;
-  g.moveTo(bc.x-uy*BIG-ox,bc.y+ux*BIG-oy);
-  g.lineTo(bc.x+uy*BIG-ox,bc.y-ux*BIG-oy);
-  g.lineTo(bc.x+uy*BIG+ux*BIG*2-ox,bc.y-ux*BIG+uy*BIG*2-oy);
-  g.lineTo(bc.x-uy*BIG+ux*BIG*2-ox,bc.y+ux*BIG+uy*BIG*2-oy);
-  g.closePath();g.clip();
- }
- const rPerp=rc*bc.s, rAlong=Math.max(rPerp*.95,rPerp*Math.abs(dotF));
- g.beginPath();g.ellipse(bc.x,bc.y,rAlong,rPerp,ang,0,TAU);
- const sg=g.createRadialGradient(bc.x-rAlong*.35,bc.y-rPerp*.4,rPerp*.1,bc.x,bc.y,rPerp*1.15);
- sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.8));
- g.fillStyle=sg;g.fill();
- g.restore();
- }
  if(dotF>-.35){
   g.beginPath();
   g.ellipse(bc.x-dy*.02,bc.y-Rpx*.44,Rpx*.95,Rpx*(.3+.12*(1-Math.abs(dotF))),hang,0,TAU);
   g.fillStyle=shadeC(hairC,.98);g.fill();
+ }
+ g.save();
+ if(dotF<-0.15){g.restore();}
+ else{
+ const rPerp=Rpx*.72, rAlong=Math.max(Rpx*.32,Rpx*.6*Math.abs(dotF));
+ g.beginPath();g.ellipse(bc.x,bc.y,rAlong,rPerp,ang,0,TAU);
+ const cheek=cam.proj(vadd(C,vadd(vmul(F,R*.2),vmul(P.headUp,-R*.22))));
+ g.ellipse(cheek.x,cheek.y,Math.max(Rpx*.30,Rpx*.53*Math.abs(dotF)),Rpx*.47,ang,0,TAU);
+ const sg=g.createRadialGradient(bc.x-rAlong*.35,bc.y-rPerp*.4,rPerp*.1,bc.x,bc.y,rPerp*1.25);
+ sg.addColorStop(0,shadeC(skin,1.12));sg.addColorStop(.62,skin);sg.addColorStop(1,shadeC(skin,.82));
+ g.fillStyle=sg;g.fill();
+ g.restore();
  }
  g.restore();
  [-1,1].forEach(sd=>{
