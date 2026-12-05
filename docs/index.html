@@ -17310,7 +17310,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   const S=scale*pw.s;
   const nailCol=BT.nails?(ch.nail||"#c2384a"):"rgba(252,246,240,.92)";
   const nailL=BT.nails?1.75:1;
-  const palmL=S*1.05, palmW=S*.92, knuck=palmL*.95;
+  const palmL=S*1.24, palmW=S*1.08, knuck=palmL*.94;
   g.save();
   g.lineJoin="round";g.lineCap="round";
   const palmPath=()=>{
@@ -17324,22 +17324,22 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   const pg=g.createLinearGradient(pw.x-px*S*.6,pw.y-py*S*.6,pw.x+px*S*.6,pw.y+py*S*.6);
   pg.addColorStop(0,shadeC(skin,1.14));pg.addColorStop(.55,skin);pg.addColorStop(1,shadeC(skin,.8));
   g.fillStyle=pg;g.fill();g.strokeStyle=line;g.lineWidth=1;g.stroke();
-  const segs=[S*.46,S*.36,S*.28];
+  const FING=[1.0,1.10,1.02,.88];
+  const segs=[S*.50,S*.40,S*.30];
   for(let fi=0;fi<4;fi++){
-   const off=(fi-1.5)*palmW*.30;
+   const off=(fi-1.5)*palmW*.30, fsc=FING[fi];
    let bx=pw.x+dx*knuck+px*off, by=pw.y+dy*knuck+py*off;
-   let ang=Math.atan2(dy,dx)+(fi-1.5)*.10;
+   let ang=Math.atan2(dy,dx)+(fi-1.5)*.13;
    let ax=px, ay=py;
    for(let k=0;k<3;k++){
     const bend=curl*(k===0?.95:1.05)+(k===0?.06:.04);
     const nx=Math.cos(ang), ny=Math.sin(ang);
-    const cx=bx+nx*segs[k]*.5, cy=by+ny*segs[k]*.5;
-    const ex=bx+nx*segs[k], ey=by+ny*segs[k];
+    const ex=bx+nx*segs[k]*fsc, ey=by+ny*segs[k]*fsc;
     g.beginPath();g.moveTo(bx,by);g.lineTo(ex,ey);
     g.strokeStyle=shadeC(skin,.98);g.lineWidth=Math.max(1.4,S*.30*(1-k*.10));g.stroke();
     g.strokeStyle=line;g.lineWidth=Math.max(1,S*.30*(1-k*.10)+1.6);g.globalAlpha=.0;g.stroke();g.globalAlpha=1;
     if(k===2){
-     g.beginPath();g.ellipse(ex-nx*segs[k]*.22,ey-ny*segs[k]*.22,Math.max(1,S*.11),Math.max(1,S*.14*nailL),ang,0,TAU);
+     g.beginPath();g.ellipse(ex-nx*segs[k]*fsc*.22,ey-ny*segs[k]*fsc*.22,Math.max(1,S*.11),Math.max(1,S*.14*nailL),ang,0,TAU);
      g.fillStyle=nailCol;g.fill();
      g.strokeStyle=BT.nails?"rgba(150,40,60,.55)":"rgba(120,90,70,.45)";g.lineWidth=1;g.stroke();
     }
@@ -17435,7 +17435,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
     }
    }
    const holdSide=(ch.hold&&ch.hold.hand)||"R";
-   if(ch.hold&&ch.hold.type&&holdSide===side)drawHold(tip,vnorm(vsub(tip,el)),ch.hold.type);
+   if(ch.hold&&ch.hold.type&&holdSide===side)drawHold(vadd(ha,vmul(hd,rFore*.62)),hd,ch.hold.type);
   });
  }
  arm(P.shL,P.elL,P.haL,"L");
