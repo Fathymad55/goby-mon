@@ -1,4 +1,4 @@
-import bpy, math, os
+import bpy, bmesh, math, os
 from mathutils import Vector, Matrix, kdtree
 
 SRC=os.environ['SRC']; DST=os.environ['DST']
@@ -70,7 +70,7 @@ N=32; SE=2.5
 zs=[]; z=Z_HEM
 while z<=Z_TOP+1e-6: zs.append(round(z,4)); z+=0.045*DZ
 z=Z_TOP+0.007
-while z<=NZ+0.020: zs.append(round(z,4)); z+=0.0075
+while z<=NZ+0.075: zs.append(round(z,4)); z+=0.0075
 RX=[];RY=[]
 for z0 in zs:
     cx,cy=centre(z0)
@@ -78,10 +78,25 @@ for z0 in zs:
     sl=[p for p in pts if abs(p.z-z0)<=0.016] or [p for p in pts if abs(p.z-z0)<=0.05]
     if z0>NZ-0.03:
         cx0,cy0=centre(z0)
-        sl=[p for p in BW if abs(p.z-z0)<=0.014 and math.hypot(p.x-cx0,p.y-cy0)<0.105] or sl
+        sl=[p for p in BW if abs(p.z-z0)<=0.012 and math.hypot(p.x-cx0,p.y-cy0)<0.30] or sl
     RX.append(max([abs(p.x-cx) for p in sl]+[0.05]))
     RY.append(max([abs(p.y-cy) for p in sl]+[0.05]))
 RX=sm(RX,2); RY=sm(RY,2)
+S=[]
+for i,z0 in enumerate(zs):
+    cx,cy=centre(z0)
+    pts=hippts if z0<HZ+0.04 else tv
+    sl=[p for p in pts if abs(p.z-z0)<=0.016] or [p for p in pts if abs(p.z-z0)<=0.05]
+    if z0>NZ-0.03:
+        sl=[p for p in BW if abs(p.z-z0)<=0.012 and math.hypot(p.x-cx,p.y-cy)<0.30] or sl
+    sc=1.0
+    for p in sl:
+        v=(abs(p.x-cx)/RX[i])**SE+(abs(p.y-cy)/RY[i])**SE
+        sc=max(sc,v**(1.0/SE))
+    S.append(min(sc,1.35))
+RX=[RX[i]*S[i] for i in range(len(RX))]; RY=[RY[i]*S[i] for i in range(len(RY))]
+print('SCALE max %.3f'%max(S))
+
 def se_ring(cx,cy,rx,ry,z,n=N,e=SE):
     out=[]
     for j in range(n):
@@ -94,9 +109,15 @@ def se_ring(cx,cy,rx,ry,z,n=N,e=SE):
 rings=[]
 for i,z0 in enumerate(zs):
     cx,cy=centre(z0)
-    off=OFF+(0.022 if z0<Z_HEM+0.045 else 0.0)
+    off=OFF
     rings.append(se_ring(cx,cy,RX[i]+off,RY[i]+off,z0))
     if i%4==0: print('  z=%.3f rx=%.3f ry=%.3f'%(z0,RX[i]+OFF,RY[i]+OFF))
+# taper the top rings into a neck hole instead of a flat cap
+for k in (2,1):
+    idx=len(rings)-k
+    cx,cy=centre(rings[idx][0].z)
+    f=0.55 if k==1 else 0.78
+    rings[idx]=[Vector((cx+(p.x-cx)*f, cy+(p.y-cy)*f, p.z)) for p in rings[idx]]
 print('COLLAR top %.3f'%rings[-1][0].z)
 
 def frame(a):
@@ -104,7 +125,7 @@ def frame(a):
     if abs(a.dot(up))>0.95: up=Vector((0,1,0))
     u=a.cross(up).normalized(); v=a.cross(u).normalized()
     return u,v
-def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None):
+def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None,r_start=None):
     ax=p1-p0; L=ax.length; a=ax.normalized(); u,v=frame(a)
     radii=[]
     for i in range(nseg+1):
@@ -112,8 +133,12 @@ def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None
         sl=[p for p in pts if abs((p-c).dot(a))<=max(0.018,L*0.06)]
         if len(sl)<8: sl=[p for p in pts if abs((p-c).dot(a))<=max(0.045,L*0.14)]
         if not sl: radii.append(0.06); continue
-        radii.append(max((p-c-(u*((p-c).dot(u)))).length for p in sl))
+        rr=sorted(((p-c)-a*((p-c).dot(a))).length for p in sl)
+        radii.append(rr[int(len(rr)*0.88)] if len(rr)>3 else rr[-1])
     radii=sm(radii,1)
+    if r_start is not None:
+        k=max(2,int(0.38*nseg))
+        radii=[lerp(r_start,radii[i],smoothstep(i/float(k))) for i in range(len(radii))]
     out=[]
     for i in range(nseg+1):
         s=lerp(s_from,s_to,i/nseg); c=p0+ax*s
@@ -122,18 +147,19 @@ def tube(p0,p1,pts,off,nseg,nring=16,s_from=-0.30,s_to=1.0,minr=0.030,taper=None
         out.append([c+(u*math.cos(2*math.pi*j/nring)+v*math.sin(2*math.pi*j/nring))*r for j in range(nring)])
     return out
 la=sel(ARM_L); ra=sel(ARM_R); ll=sel(LEG_L); rl=sel(LEG_R)
-sleeveL=tube(bh('LeftArm'),bh('LeftForeArm'),la,0.013,12,s_from=-0.30,s_to=0.58)
-sleeveR=tube(bh('RightArm'),bh('RightForeArm'),ra,0.013,12,s_from=-0.30,s_to=0.58)
+sleeveL=tube(Vector((bh('LeftArm').x-0.058,bh('LeftArm').y,bh('LeftArm').z)),bh('LeftForeArm'),la,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
+sleeveR=tube(Vector((bh('RightArm').x+0.058,bh('RightArm').y,bh('RightArm').z)),bh('RightForeArm'),ra,0.008,12,s_from=0.0,s_to=0.56,r_start=0.042)
 def waist(i,n):
-    return 0.74 if i<4 else (0.88 if i==4 else 1.0)
+    return 0.80 if i<3 else (0.92 if i==3 else 1.0)
 def leg_tube(a,b,c,pts):
     r1=tube(a,b,pts,0.016,10,s_from=-0.45,s_to=1.0,taper=waist)
     r2=tube(b,c,pts,0.016,10,s_from=0.0,s_to=0.96)
     return r1+r2[1:]
 trL=leg_tube(bh('LeftUpLeg'),bh('LeftLeg'),bh('LeftFoot'),ll)
+print('LEGR', [round(max((p-trL[i][0]).length for p in trL[i]),3) for i in range(0,len(trL),3)])
 trR=leg_tube(bh('RightUpLeg'),bh('RightLeg'),bh('RightFoot'),rl)
 
-def build(name,rings,mat,capA=True,capB=True,hip_lock=False):
+def build(name,rings,mat,capA=True,capB=True,hip_lock=False,lock_below=None):
     verts=[]; faces=[]; n=len(rings[0])
     for r in rings: verts.extend([tuple(p) for p in r])
     for i in range(len(rings)-1):
@@ -152,6 +178,7 @@ def build(name,rings,mat,capA=True,capB=True,hip_lock=False):
         verts.append(tuple(acc/n))
         for j in range(n): faces.append((c,o+j,o+(j+1)%n))
     me=bpy.data.meshes.new(name); me.from_pydata(verts,[],faces); me.validate()
+    bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free()
     ob=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(ob)
     for p in me.polygons: p.use_smooth=True
     if mat: ob.data.materials.append(mat)
@@ -159,10 +186,12 @@ def build(name,rings,mat,capA=True,capB=True,hip_lock=False):
     ob.matrix_parent_inverse=M.inverted()
     vg={}
     vh=None
-    if hip_lock:
+    if hip_lock or lock_below is not None:
         vh=ob.vertex_groups.new(name='Hips')
     for i,p in enumerate(verts):
-        if hip_lock and p[2]>HZ-0.01:
+        if hip_lock and p[2]>HZ-0.130:
+            vh.add([i],1.0,'REPLACE'); continue
+        if lock_below is not None and p[2]<lock_below:
             vh.add([i],1.0,'REPLACE'); continue
         _,bi,_=kd.find(Vector(p))
         for gi,w in wts[bi].items():
@@ -171,11 +200,29 @@ def build(name,rings,mat,capA=True,capB=True,hip_lock=False):
             g.add([i],w,'REPLACE')
     md=ob.modifiers.new('Arm','ARMATURE'); md.object=arm
     return ob
-build('Shirt',rings,mat_shirt,capA=True,capB=True)
+build('Shirt',rings,mat_shirt,capA=True,capB=False,hip_lock=True,lock_below=HZ+0.02)
 build('ShirtSleeveL',sleeveL,mat_shirt)
 build('ShirtSleeveR',sleeveR,mat_shirt)
 build('TrousersL',trL,mat_tr,hip_lock=True)
 build('TrousersR',trR,mat_tr,hip_lock=True)
+# recolour the body's own painted collar band to the shirt material so no grey shows at the neck
+if False:
+    body.data.materials.append(mat_shirt)
+    slot=len(body.data.materials)-1
+    me=body.data
+    domv=[]
+    for v in me.vertices:
+        best=None;bw=-1.0
+        for g in v.groups:
+            if g.weight>bw: bw=g.weight; best=g.group
+        domv.append(gnames.get(best,'') if best is not None else '')
+    cnt=0
+    for p in me.polygons:
+        c=p.center
+        gs=[domv[i] for i in p.vertices]
+        if c.z>rings[-1][0].z-0.008 and gs.count('neck')*2>len(gs):
+            p.material_index=slot; cnt+=1
+    print('RECOLOUR faces',cnt)
 print('BUILT')
 bpy.ops.export_scene.gltf(filepath=DST,export_format='GLB')
 print('EXPORTED',DST)
