@@ -207,6 +207,7 @@
    const txt=(c.card&&c.card.cap)||P.cap;
    if(txt){
     const ch2=Math.max(h*.055,capH*0.92);
+    addRect(ctx,{x:rx,y:ry+bh+pad*.5,w:bw,h:ch2});
     ctx.save();ctx.fillStyle="rgba(8,8,10,.88)";
     roundRect(ctx,rx,ry+bh+pad*.5,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
     drawBlock(ctx,txt,rx+pad*.5,ry+bh+pad*.5,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
@@ -245,8 +246,21 @@
   let BD=[-DV[0],-DV[1]];
   const want=Math.max(24,n(d.len,.30)*w*k);
   if(roomFor(BD)<want&&roomFor([-BD[0],-BD[1]])>roomFor(BD))BD=[-BD[0],-BD[1]];
+  /* مستطيل جسم السهم في إحداثيات الكادر — عشان مايدخلش جوه كارت أو كابشن */
+  const bodyRect=(v,len2)=>{
+   const x2=ax+v[0]*len2, y2=ay+v[1]*len2;
+   return {x:Math.min(ax,x2)-th*1.3,y:Math.min(ay,y2)-th*1.3,w:Math.abs(x2-ax)+th*2.6,h:Math.abs(y2-ay)+th*2.6};
+  };
+  const alt=[-BD[0],-BD[1]];
+  const fits=(v,len2)=>roomFor(v)>=len2&&!collides(ctx,bodyRect(v,len2));
+  let len0=Math.min(Math.max(16,roomFor(BD)),Math.max(want,24));
+  if(!fits(BD,len0)&&fits(alt,len0))BD=alt;
+  if(!fits(BD,len0)){
+   /* قصّر لحد ما يخرج من الكارت */
+   for(let q=1;q<=8;q++){const cand=len0*(1-q*0.11);if(cand>16&&fits(BD,cand)){len0=cand;break}}
+  }
   const avail=Math.max(16,roomFor(BD));
-  const len=Math.min(avail,Math.max(want,24));
+  const len=Math.min(avail,Math.max(len0,16));
   const alpha=n(d.op,.82)*(k>=1?1:Math.max(0,k));
   /* جسم السهم نفسه */
   ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(BD[1],BD[0]));
