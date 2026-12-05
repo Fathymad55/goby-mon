@@ -85,6 +85,41 @@
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
      <label class="ds-lab" style="margin:0;flex:1">اتجاه العواميد (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdLampsDir" value="${Math.round(+p.lampsDir||0)}"></label>
     </div>
+    <label class="ds-lab" style="margin-top:10px">الأرض والتلال</label>
+    <div class="ds-seg" id="wdGnd">
+     <button type="button" data-v="grass" class="${(p.ground||"grass")==="grass"?"on":""}">عشب</button>
+     <button type="button" data-v="sand" class="${p.ground==="sand"?"on":""}">رمل</button>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">كثافة العشب<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdGrassD" value="${(+(p.grassDensity==null?1:p.grassDensity)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">عدد طبقات التلال<input class="ds-in" type="number" min="0" max="4" step="1" id="wdHillsN" value="${Math.round(p.hillsN==null?3:p.hillsN)}"></label>
+    </div>
+    <div class="ds-seg" id="wdHillsT" style="margin-top:6px">
+     <button type="button" data-v="rock" class="${(p.hillsType||"rock")==="rock"?"on":""}">صخر جاف</button>
+     <button type="button" data-v="sand" class="${p.hillsType==="sand"?"on":""}">رمل</button>
+     <button type="button" data-v="snow" class="${p.hillsType==="snow"?"on":""}">تلج</button>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">الشارع</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdPeds" ${p.peds?"checked":""}><span>مشاة</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBikes" ${p.bikes?"checked":""}><span>دراجات وموتوسيكلات</span></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد المشاة<input class="ds-in" type="number" min="0" max="40" step="1" id="wdPedsN" value="${Math.round(p.pedsN==null?10:p.pedsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">تباعدهم<input class="ds-in" type="number" min="0.2" max="3" step="0.1" id="wdPedsDens" value="${(+(p.pedsDensity==null?1:p.pedsDensity)).toFixed(1)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">اتجاه المشاة<input class="ds-in" type="number" min="0" max="360" step="5" id="wdPedsDir" value="${Math.round(p.pedsDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">نسبة العابرين<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdPedCross" value="${(+(p.pedCross==null?.35:p.pedCross)).toFixed(2)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد الدراجات<input class="ds-in" type="number" min="0" max="20" step="1" id="wdBikesN" value="${Math.round(p.bikesN==null?4:p.bikesN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">اتجاهها<input class="ds-in" type="number" min="0" max="360" step="5" id="wdBikesDir" value="${Math.round(p.bikesDir||0)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">نسبة الموتوسيكلات<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdBikeMix" value="${(+(p.bikeMix==null?.5:p.bikeMix)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">زحمة الشارع<input class="ds-in" type="number" min="0" max="3" step="0.1" id="wdBusy" value="${(+(p.streetBusy==null?1:p.streetBusy)).toFixed(1)}"></label>
+    </div>
     <label class="ds-lab" style="margin-top:10px">الجنبات</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
@@ -101,7 +136,7 @@
     el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
-   seg("#wdAsp","aspect");seg("#wdQ","quality");
+   seg("#wdAsp","aspect");seg("#wdQ","quality");seg("#wdGnd","ground");seg("#wdHillsT","hillsType");
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
@@ -112,6 +147,9 @@
    bind("#wdTreesDir","treesDir",1);bind("#wdTreesDepth","treesDepth",1);
    bind("#wdLampsN","lampsN",1);bind("#wdLampsSp","lampsSpacing",1);bind("#wdLampsDir","lampsDir",1);
    bind("#wdLamps","lamps");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
+   bind("#wdPeds","peds");bind("#wdBikes","bikes");bind("#wdPedsN","pedsN",1);bind("#wdPedsDens","pedsDensity",1);
+   bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
+   bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);
   }
  };
  try{STC.reg(TOOL)}catch(e){}
