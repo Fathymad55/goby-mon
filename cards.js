@@ -95,6 +95,8 @@
   const lt=Math.max(0,t-c.start);
   /* المقاس بيتحدد من المساحة المتاحة عشان اللوح والتعليق يفضلوا جوه الكادر */
   const S0=Math.min(w,h);
+  const pad=n(d.pad,.042)*S0*1.4;
+  const capGap=pad*.85;
   const topY=n(d.top,.055)*h;
   const capTxt=(c.card&&c.card.cap)||P.cap||"";
   const hangMin=Math.max(h*.05,h*n(d.lenMin,.05));
@@ -106,8 +108,7 @@
   const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1))));
   const bh0=bw*1.28;
   let capH=capTxt?bh0*.13:0;
-  let hangLen=cl(h-topY-bh0-capH-h*.06,hangMin,n(d.len,.42)*h);
-  const pad=n(d.pad,.042)*S0*1.4;
+  let hangLen=cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
   const el0=c.el||(c.media&&c.media.el);
   const hasImg=!!(el0&&(el0.videoWidth||el0.naturalWidth||el0.width));
   const ttl=(c.card&&c.card.title!=null)?c.card.title:(P.title||"");
@@ -126,7 +127,7 @@
    }
   }
   capH=capTxt?bh*.13:0;
-  hangLen=cl(h-topY-bh-capH-h*.06,hangMin,n(d.len,.42)*h);
+  hangLen=cl(h-topY-bh-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
@@ -193,9 +194,18 @@
     ctx.save();roundRect(ctx,rx+pad,ry+pad,iw2,ih2,rad*.55);ctx.clip();
     ctx.fillStyle=gr;ctx.fillRect(rx+pad,ry+pad+ih2-scH,iw2,scH);ctx.restore();
     const tw=iw2-pad*.7, tx3=rx+pad+pad*.35;
-    const subY=ry+pad+ih2-scH*.36, subH=scH*.26;
-    const ttlH=sbb?scH*.46:scH*.62;
-    const ttlY=sbb?(subY-ttlH-scH*.06):(ry+pad+ih2-ttlH-scH*.10);
+    const famM=(window.FONTS&&FONTS[0])||"sans-serif";
+    const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+    const bottomY=ry+pad+ih2-pad*.45;
+    let ttlH=scH*.46, subH=scH*.26, gap2=scH*.06;
+    if(mctx){
+     const b1=fitBlock(mctx,ttl||" ",tw,scH*.52,iw2*.125,famM,800,2);
+     const b2=sbb?fitBlock(mctx,sbb,tw,scH*.26,iw2*.058,famM,500,2):null;
+     ttlH=b1.lines.length*b1.lh*1.06;
+     subH=b2?b2.lines.length*b2.lh*1.06:0;
+     gap2=b2?scH*.05:0;
+    }
+    const subY=bottomY-subH, ttlY=subY-gap2-ttlH;
     level(tx3,ttlY,tw,ttlH,()=>{
      drawBlock(ctx,ttl,tx3,ttlY,tw,ttlH,{fs:iw2*.125,col:"#ffffff",weight:800,maxLines:2})});
     if(sbb)level(tx3,subY,tw,subH,()=>{
@@ -251,10 +261,11 @@
    const txt=(c.card&&c.card.cap)||P.cap;
    if(txt){
     const ch2=Math.max(h*.055,capH*0.92);
-    addRect(ctx,{x:rx,y:ry+bh+pad*.5,w:bw,h:ch2});
+    const cy2=ry+bh+capGap;
+    addRect(ctx,{x:rx,y:cy2,w:bw,h:ch2});
     ctx.save();ctx.fillStyle="rgba(8,8,10,.88)";
-    roundRect(ctx,rx,ry+bh+pad*.5,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
-    drawBlock(ctx,txt,rx+pad*.5,ry+bh+pad*.5,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
+    roundRect(ctx,rx,cy2,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
+    drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
     ctx.restore();
    }
   }

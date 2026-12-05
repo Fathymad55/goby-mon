@@ -20,6 +20,26 @@
   return {start:0,dur:+p.dur||6,el:im,card:card,p:{x:.5,posx:+p.posx||.5,posy:+p.posy||.5}};
  }
 
+ function trayArr(){if(!Array.isArray(S.cardTray))S.cardTray=[];return S.cardTray}
+ function thumbOf(p){
+  try{const sz=TOOL.size(p),k=150/Math.max(1,sz.w);const cv=document.createElement("canvas");
+   cv.width=150;cv.height=Math.max(1,Math.round(sz.h*k));
+   const g=cv.getContext("2d");g.fillStyle="#1b1b22";g.fillRect(0,0,cv.width,cv.height);
+   TOOL.render(cv,p,.9,{dur:+p.dur||6});
+   return cv.toDataURL("image/png")}catch(e){return""}
+ }
+ function trayAdd(p,label){
+  const arr=trayArr();
+  const rec={id:"ct"+Date.now().toString(36),label:(label||p.title||"كارت").slice(0,42),
+   thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
+  arr.unshift(rec);if(arr.length>40)arr.pop();S.dirty=true;return rec;
+ }
+ function trayPlace(rec){
+  if(!window.STCLIP||!STCLIP.addToTimeline)return null;
+  const p=JSON.parse(JSON.stringify(rec.params||{}));
+  return STCLIP.addToTimeline({tool:"card",params:p,dur:Math.max(.5,+p.dur||6)});
+ }
+
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
@@ -97,6 +117,10 @@
      <label class="ds-lab" style="margin:0;flex:1">ورق الكارت<input class="ds-in" type="color" id="cdPan" value="${p.panel||"#f4f1ea"}"></label>
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
+    <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
+    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button></div>
+    <div id="cdTrayList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+    <p class="ds-note">الكارت المحفوظ بيتنسخ على التايم لاين عند المؤشر، وتعديله بعد كده مش بيغيّر النسخ اللي اتحطت.</p>
     <p class="ds-note">الصورة بتتقصّ cover من غير تشويه. النص العربي بيتصغّر ويلفّ جوه مساحته لوحده. الحركة من الوقت مباشرة، فالمعاينة والتصدير نفس الحاجة.</p>`;
 
    const seg=(id,k)=>{const el=host.querySelector(id);if(!el)return;
@@ -115,6 +139,35 @@
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
    bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
+   const list=host.querySelector("#cdTrayList");
+   const paintTray=()=>{
+    if(!list)return;
+    const arr=trayArr();
+    if(!arr.length){list.innerHTML=`<p class="ds-note" style="margin:0">لسه فاضي — ظبط الكارت واضغط «احفظ الكارت في الصينية».</p>`;return}
+    list.innerHTML=arr.map(r=>`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
+      <img src="${r.thumb||""}" style="width:56px;height:auto;border-radius:5px;flex:none" alt="">
+      <div style="flex:1;min-width:0">
+       <div style="font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.label)}</div>
+       <div style="display:flex;gap:4px;margin-top:3px">
+        <button class="ds-btn" data-place="${r.id}" style="padding:2px 6px;font-size:11px">حط على التايم لاين</button>
+        <button class="ds-btn" data-load="${r.id}" style="padding:2px 6px;font-size:11px">تعديل</button>
+        <button class="ds-btn" data-del="${r.id}" style="padding:2px 6px;font-size:11px">×</button>
+       </div>
+      </div></div>`).join("");
+    list.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{
+     const r=trayArr().find(x=>x.id===b.dataset.place);if(!r)return;
+     const c=trayPlace(r);
+     try{toast(c?"اتحط كارت على التايم لاين (نسخة مستقلة)":"التايم لاين مش جاهز")}catch(e){}});
+    list.querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>{
+     const r=trayArr().find(x=>x.id===b.dataset.load);if(!r)return;
+     ctx.set(JSON.parse(JSON.stringify(r.params)),true)});
+    list.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+     S.cardTray=trayArr().filter(x=>x.id!==b.dataset.del);S.dirty=true;paintTray();
+     try{toast("اتشال من الصينية — الصور اللي على التايم لاين زي ما هي")}catch(e){}});
+   };
+   const addBtn=host.querySelector("#cdTrayAdd");
+   if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
+   paintTray();
    bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
   }
  };
