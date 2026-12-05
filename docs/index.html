@@ -17353,16 +17353,16 @@ const EXPRS={
  hurt:{eye:.45,brow:-.9,mouthCurve:-.5,tilt:.5,cheek:-.4,wide:.86,squint:.55,open:.3},
  shy:{eye:.6,brow:.3,mouthCurve:.55,blush:.65,squint:.3,cheek:.4}};
 const LOOKS={
- f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",hairColor:"#241a16",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#5b6684",shirt:"#e7e2d6",pants:"#2b3350",hairStyle:"none"},
- f_hair:{skin:"#f2cdb0",bodyType:"woman",face:"E",hairColor:"#3a2418",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#d9e3ef",pants:"#2b3350"},
- f_abaya:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"shirt",bottom:"abaya",sleeve:.95,hijab:1,hijabColor:"#5b6684",shirt:"#1f2436",pants:"#1f2436",hairStyle:"none"},
- f_dress:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.3,pants:"#7a3f57",shirt:"#8d4a63"},
- f_openabaya:{face:"H",hairColor:"#1d1512",bodyType:"woman",top:"sweater",bottom:"dress",sleeve:.98,flare:1,pants:"#8e2f3e",shirt:"#8e2f3e",hijab:1,hijabColor:"#3d4256",hairStyle:"none",outer:"#12141c",trim:"#b53545"},
- f_lace:{face:"I",hairColor:"#2a1c15",bodyType:"woman",top:"sweater",bottom:"abaya",sleeve:1,flare:.7,pants:"#1f4a3a",shirt:"#1f4a3a",hijab:1,hijabColor:"#5a4f66",hairStyle:"none",lace:1,trim:"#efe6d2"},
- m_bisht:{skin:"#d9a273",bodyType:"man",face:"C",top:"sweater",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",outer:"#241d16",trim:"#c9a24a",beard:1},
+ f_hijab:{skin:"#dcae86",bodyType:"woman",face:"F",hairColor:"#241a16",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.62,hijab:1,hijabColor:"#5b6684",shirt:"#7d93b4",pants:"#2b3350",hairStyle:"none"},
+ f_hair:{skin:"#f2cdb0",bodyType:"woman",face:"E",hairColor:"#3a2418",lip:"#a8595a",top:"shirt",bottom:"trousers",sleeve:.6,hairStyle:"long",shirt:"#b06a76",pants:"#39405a"},
+ f_abaya:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"shirt",bottom:"trousers",sleeve:.85,hijab:1,hijabColor:"#5b6684",shirt:"#6f7f63",pants:"#2a2f3c",hairStyle:"none"},
+ f_dress:{face:"G",hairColor:"#241a16",bodyType:"woman",top:"sweater",bottom:"skirt",sleeve:.55,pants:"#4a3a52",shirt:"#8d4a63"},
+ f_openabaya:{face:"H",hairColor:"#1d1512",bodyType:"woman",top:"sweater",bottom:"trousers",sleeve:.80,pants:"#2a3040",shirt:"#8e3a3a",hijab:1,hijabColor:"#3d4256",hairStyle:"none"},
+ f_lace:{face:"I",hairColor:"#2a1c15",bodyType:"woman",top:"sweater",bottom:"trousers",sleeve:.75,pants:"#1f4a3a",shirt:"#d8c9a8",hijab:1,hijabColor:"#5a4f66",hairStyle:"none"},
+ m_bisht:{skin:"#d9a273",bodyType:"man",face:"C",top:"shirt",bottom:"trousers",sleeve:.6,shirt:"#b8a06e",pants:"#3a3f52",beard:1},
  m_casual:{skin:"#e8b98f",bodyType:"man",face:"A",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7ec4",pants:"#333a4d"},
  m_suit:{skin:"#f0c9a8",bodyType:"man",face:"B",top:"jacket",bottom:"trousers",sleeve:.85,shirt:"#22293d",shirt2:"#f2f4f8",pants:"#22293d"},
- m_galabeya:{skin:"#e3bb98",bodyType:"man",face:"D",brow:"#8d8983",top:"shirt",bottom:"abaya",sleeve:1,shirt:"#eae7dd",pants:"#eae7dd",beard:1}
+ m_galabeya:{skin:"#e3bb98",bodyType:"man",face:"D",brow:"#8d8983",top:"shirt",bottom:"trousers",sleeve:.55,shirt:"#4a7a6a",pants:"#33384a",beard:1}
 };
 const ACTS={bend:"انحناء",fall:"وقوع",idle:"وقوف",walk:"مشي",run:"جري",turn:"لف",talk:"كلام",wave:"تلويح",point:"إشارة",shrug:"استغراب",think:"تفكير",jump:"نط",sit:"قعدة",explain:"شرح بإيدين",drink:"شرب",puff:"شفط",hit:"خبطة"};
 function resolveSeq(p,t){
@@ -17879,7 +17879,7 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  const cov=(botS==="shorts")?.5:((botS==="skirt"||botS==="dress"||botS==="abaya")?0:1);
 
  function leg(hip,knee,ank,toe){
-  push(dep(vlerp(hip,ank,.5))+(cov<=0.02?4:0),()=>{
+  push(dep(vlerp(hip,ank,.5))+(cov<=0.02?10:0),()=>{
    const skinL=alpha(line,.3);
    const calf=vlerp(knee,ank,.34), thg=vlerp(hip,knee,.28);
    limbSil(g,cam,[hip,thg,knee,calf,ank],[rThigh*1.02,rThigh*1.08,rThigh*.84,rShin*.9,rShin*.58],skin,L,skinL,1);
@@ -18021,6 +18021,49 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  }
  if(botS==="skirt"||botS==="dress"||botS==="abaya"){
   const skZ=Math.min(dep(P.hip),dep(vlerp(P.hipL,P.ankL,.45)),dep(vlerp(P.hipR,P.ankR,.45)))+1.0;
+  /* ظهر القماش: نفس المقاطع (خصر/حوض/ركبة/ذيل) بس على النص الخلفي،
+     في الجارمنت تلف حوالين الجسم وتفضل شغالة من أي زاوية */
+  push(skZ+14,()=>{
+   const rw=rightW(P.yaw), fw=P.headF;
+   const isSkirt=botS==="skirt", isAbaya=botS==="abaya";
+   const up=vadd(P.hip,V(0,M.hipH*h*(isSkirt?.16:.34),0));
+   const kn=vlerp(P.knL,P.knR,.5);
+   const hemY=M.ankle*h*(isAbaya?.97:.80);
+   const hemC=isSkirt?vlerp(P.hip,kn,.98):V(P.hip.x,hemY,P.hip.z);
+   const hemR=M.hipHalf*h*(isSkirt?1.86:(isAbaya?1.98:1.80))*bd;
+   const CL=(P.cloth&&P.cloth.hem)?P.cloth.hem:null;
+   const latB=p=>vdot(p,rw);
+   const easeB=rThigh*1.30, hipCB=vlerp(P.hipL,P.hipR,.5);
+   const hipLatB=Math.max(Math.abs(latB(P.hipL)-latB(hipCB)),Math.abs(latB(P.hipR)-latB(hipCB)))+easeB;
+   const kneeLatB=Math.max(Math.abs(latB(P.knL)-latB(kn)),Math.abs(latB(P.knR)-latB(kn)))+rThigh*1.06;
+   const waistLatB=Math.max(M.hipHalf*h*1.02*bd,hipLatB*.66);
+   const NB=9, WB=[],HB=[],KB=[],RB=[];
+   for(let i=0;i<NB;i++){
+    const a=(Math.PI*.5-.21)+(Math.PI+.42)*(i/(NB-1)), wx=Math.sin(a), wz=Math.cos(a);
+    const cl=CL?CL[Math.min(8,NB-1-i)]:{x:0,y:0,z:0};
+    WB.push(vadd(up,vadd(vmul(rw,wx*waistLatB),vmul(fw,wz*M.hipHalf*h*.50*bd))));
+    HB.push(vadd(hipCB,vadd(vmul(rw,wx*hipLatB),vmul(fw,wz*easeB*1.15))));
+    const knSideB=wx>0?P.knR:P.knL;
+    const knBB=vlerp(kn,knSideB,Math.max(0,-wz)*.45);
+    KB.push(vadd(knBB,vadd(vmul(rw,wx*kneeLatB),vmul(fw,wz*(wz<0?Math.max(kneeLatB*.68,Math.max(vdot(P.knL,fw),vdot(P.knR,fw))-vdot(kn,fw)+rThigh*1.15):kneeLatB*.68)))));
+    const offB=vadd(vmul(rw,wx*hemR),vmul(fw,wz*(wz<0?Math.max(hemR*.62,(-Math.min(vdot(P.ankL,fw),vdot(P.ankR,fw))+vdot(hemC,fw))*.85+4):hemR*.62)));
+    RB.push(vadd(vadd(hemC,offB),V(cl.x,cl.y*.85,cl.z)));
+   }
+   const spB=WB.map(q=>cam.proj(q)).concat(HB.map(q=>cam.proj(q))).concat(KB.map(q=>cam.proj(q))).concat(RB.map(q=>cam.proj(q)));
+   if(!spB.every(q=>q.vis))return;
+   const A=i=>spB[i], B2=i=>spB[NB+i], C2=i=>spB[2*NB+i], D2=i=>spB[3*NB+i];
+   const segB=(X,i,Y,j)=>{const a=X(i),b=Y(j);g.quadraticCurveTo((a.x+b.x)/2,(a.y+b.y)/2,b.x,b.y);};
+   g.beginPath();g.moveTo(A(0).x,A(0).y);
+   segB(A,0,B2,0);segB(B2,0,C2,0);segB(C2,0,D2,0);
+   for(let i=1;i<NB;i++)segB(D2,i-1,D2,i);
+   segB(D2,NB-1,C2,NB-1);segB(C2,NB-1,B2,NB-1);segB(B2,NB-1,A,NB-1);
+   g.quadraticCurveTo((A(NB-1).x+A(0).x)/2,(A(NB-1).y+A(0).y)/2-2,A(0).x,A(0).y);
+   g.closePath();
+   const sgB=g.createLinearGradient(A(4).x,A(4).y,D2(4).x,D2(4).y);
+   sgB.addColorStop(0,shadeC(pants,1.02));sgB.addColorStop(.55,shadeC(pants,.93));sgB.addColorStop(1,shadeC(pants,.82));
+   g.fillStyle=sgB;g.fill();
+   if(OUT){g.strokeStyle=alpha(shadeC(pants,.35),.45);g.lineWidth=1.2;g.stroke();}
+  });
   push(skZ,()=>{
    const rw=rightW(P.yaw), fw=P.headF;
    const isSkirt=botS==="skirt", isAbaya=botS==="abaya";
@@ -18037,9 +18080,10 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const spanRef=Math.max(20,(M.thigh+M.shin)*h*.42);
    const dx=P.ankR.z-P.ankL.z;   /* الخطوة في محور التقدم (z) مش الجنب */
    const leadDir=dx>=0?1:-1, la=clamp(Math.abs(dx)/spanRef,0,1);
+   const hemFwdEarly=Math.max(hemR*.62,(Math.max(vdot(P.ankL,fw),vdot(P.ankR,fw))-vdot(hemC,fw))*.85+4);
    for(let i=0;i<9;i++){
-    const a=-Math.PI*.5+Math.PI*(i/8), sx=Math.sin(a), cz=Math.cos(a);
-    const off=vadd(vmul(rw,sx*hemR),vmul(fw,cz*hemR*.30));
+    const a=(-Math.PI*.5-.21)+(Math.PI+.42)*(i/8), sx=Math.sin(a), cz=Math.cos(a);
+    const off=vadd(vmul(rw,sx*hemR),vmul(fw,cz*(cz>0?hemFwdEarly:hemR*.62)));
     const cl=CL?CL[Math.min(8,i)]:{x:0,y:0,z:0};
     const yk=cz>0?.45:1;
     let lift=0, push=0;
@@ -18064,15 +18108,20 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const kneeLat=Math.max(Math.abs(lat(P.knL)-lat(kn)),Math.abs(lat(P.knR)-lat(kn)))+rThigh*1.06;
    const waistLat=Math.max(M.hipHalf*h*1.02*bd,hipLat*.66);
    const kneeR=kneeLat;
+   /* القماش لازم يوسع قدام بقدر الركبة والمشي، وإلا الرجل تخرق القماش من الجنب */
+   const kzF=Math.max(vdot(P.knL,fw),vdot(P.knR,fw))-vdot(kn,fw);
+   const azF=Math.max(vdot(P.ankL,fw),vdot(P.ankR,fw))-vdot(hemC,fw);
+   const kneeFwd=Math.max(kneeLat*.68,kzF+rThigh*1.15);
+   const hemFwd=Math.max(hemR*.62,azF*.85+4);
    const waistRing=[],hipRing=[],kneeRing=[];
    for(let i=0;i<9;i++){
-    const a=-Math.PI*.5+Math.PI*(i/8), wx=Math.sin(a), wz=Math.cos(a);
-    waistRing.push(vadd(up,vadd(vmul(rw,wx*waistLat),vmul(fw,wz*M.hipHalf*h*.32*bd))));
-    hipRing.push(vadd(hipC,vadd(vmul(rw,wx*hipLat),vmul(fw,wz*ease*.98))));
+    const a=(-Math.PI*.5-.21)+(Math.PI+.42)*(i/8), wx=Math.sin(a), wz=Math.cos(a);
+    waistRing.push(vadd(up,vadd(vmul(rw,wx*waistLat),vmul(fw,wz*M.hipHalf*h*.50*bd))));
+    hipRing.push(vadd(hipC,vadd(vmul(rw,wx*hipLat),vmul(fw,wz*ease*1.15))));
     /* القماش بيلف على الركبة اللي في النص: الرجل الأمامية بتدفع القماش لقدام */
     const knSide=wx>0?P.knR:P.knL;
     const knB=vlerp(kn,knSide,clamp(wz,0,1)*.55);
-    kneeRing.push(vadd(knB,vadd(vmul(rw,wx*kneeLat),vmul(fw,wz*Math.max(kneeLat*.42,rThigh*1.04)))));
+    kneeRing.push(vadd(knB,vadd(vmul(rw,wx*kneeLat),vmul(fw,wz*(wz>0?kneeFwd:kneeLat*.68)))));
    }
    const sp=waistRing.map(q=>cam.proj(q)).concat(hipRing.map(q=>cam.proj(q))).concat(kneeRing.map(q=>cam.proj(q))).concat(ring.map(q=>cam.proj(q)));
    const nC=9;
