@@ -1309,7 +1309,7 @@ function drawHijab(g,cam,P,ch,L,under){
  const R=P.headR*c.s, col=ch.hijabColor||"#2f3a52", dark=shadeC(col,.72), lite=shadeC(col,1.16);
  g.save();
  if(!under){
-  /* الطرحة: لفّة حوالين الراس وقصّة تحت الذقن بس — الرقبة ظاهرة لحد الكتف */
+  /* الطرحة: لفّة من بره لحد خط الشعر وخط الفك — الوش كله والذقن ظاهرين */
   g.beginPath();
   g.ellipse(c.x,c.y-R*.04,R*1.18,R*1.24,0,0,TAU);
   g.ellipse(c.x,c.y+R*.06,R*.80,R*.95,0,0,TAU);
@@ -1318,23 +1318,15 @@ function drawHijab(g,cam,P,ch,L,under){
   g.fillStyle=rg;g.fill("evenodd");
   g.strokeStyle=shadeC(col,.55);g.lineWidth=1;
   g.beginPath();g.ellipse(c.x,c.y+R*.06,R*.80,R*.95,0,0,TAU);g.stroke();
-  const chinY=c.y+R*1.02;
+  /* حرف الطرحة على وش الوش: لفّة من بره لحد خط الشعر وخط الفك،
+     من غير قماش يقطع الذقن أو ينزل على الوش */
   g.beginPath();
-  g.moveTo(c.x-R*1.00,c.y+R*.26);
-  g.quadraticCurveTo(c.x-R*.96,c.y+R*.80,c.x-R*.58,chinY);
-  g.quadraticCurveTo(c.x,chinY+R*.14,c.x+R*.58,chinY);
-  g.quadraticCurveTo(c.x+R*.96,c.y+R*.80,c.x+R*1.00,c.y+R*.26);
-  g.closePath();
-  const dg2=g.createLinearGradient(c.x,c.y+R*.2,c.x,chinY);
-  dg2.addColorStop(0,shadeC(col,1.10));dg2.addColorStop(1,dark);
-  g.fillStyle=dg2;g.fill();
-  g.strokeStyle=shadeC(col,.55);g.lineWidth=1;g.stroke();
-  for(let i=-2;i<=2;i++){
-   g.beginPath();
-   g.moveTo(c.x+i*R*.26,c.y+R*.62);
-   g.quadraticCurveTo(c.x+i*R*.40,c.y+R*.86,c.x+i*R*.44,chinY+R*.02);
-   g.strokeStyle=shadeC(col,.68);g.lineWidth=1;g.stroke();
-  }
+  g.ellipse(c.x,c.y+R*.06,R*.80,R*.95,0,0,TAU);
+  g.strokeStyle=alpha(shadeC(col,.6),.85);g.lineWidth=Math.max(1.2,R*.045);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(c.x,c.y+R*.06,R*.80+R*.03,R*.95+R*.03,0,Math.PI*1.06,Math.PI*1.94);
+  g.strokeStyle=alpha(lite,.55);g.lineWidth=Math.max(1,R*.03);g.stroke();
  }
  g.restore();
 }
