@@ -17492,6 +17492,34 @@ function footstepTrack(p){
  return out;
 }
 function soundEvents(p){return footstepTrack(p)}
+function ambientTrack(p){
+ const sc=(p.scene||{}), w=sc.weather||"clear", env=sc.env||"street", time=sc.time||"day";
+ const props=(sc.props||[]).map(x=>x.type);
+ const out=[], add=(kind,gain,why)=>out.push({kind:kind,gain:gain,why:why});
+ if(w==="rain"){add("rain",.50,"weather:rain");add("thunder",.34,"weather:rain")}
+ if(w==="snow")add("wind",.30,"weather:snow");
+ if(w==="wind")add("wind",.42,"weather:wind");
+ if(w==="fog")add("wind",.18,"weather:fog");
+ if(env==="sea"||env==="beach"||env==="ocean")add("sea",.46,"env:"+env);
+ if(env==="forest")add("wind",.24,"env:forest");
+ if(env==="street"||env==="city"||props.includes("car"))add("traffic",time==="night"?.16:.30,"street traffic");
+ if(props.includes("horn"))add("horn",.26,"prop:horn");
+ if(props.includes("crowd")||env==="pitch"||env==="restaurant")add("crowd",.34,"crowd present");
+ if(props.includes("boat"))add("engine",.28,"prop:boat");
+ return out;
+}
+function mixPlan(p){
+ const amb=ambientTrack(p);
+ const speak=[];
+ if(p.say&&p.say.text)speak.push({t:p.say.t0||0,dur:(visemeTrack(p.say.text,p.say.rate||1).dur||2)});
+ const castList=(p.cast&&p.cast.length)?p.cast:(p.dialog?castDef():[]);
+ castList.forEach(c=>{if(c.say&&c.say.text)speak.push({t:c.say.t0||0,dur:(visemeTrack(c.say.text,c.say.rate||1).dur||2)})});
+ return {voiceGain:1,
+  ambient:amb.map(a=>({kind:a.kind,gain:a.gain,duckTo:Math.round(a.gain*.32*1000)/1000,why:a.why})),
+  effects:{gain:.7,duckTo:.22},
+  speech:speak,
+  sounds:footstepTrack(p)};
+}
 function mouthFor(p,t){
  const say=p.say||{};
  const local=t-(say.t0||0);
@@ -17750,7 +17778,7 @@ STC.reg({id:ID,name:"شخصية بعظام (ريج 2D)",cat:"شخصيات",icon:
  defaults:()=>JSON.parse(JSON.stringify(DEF())),
  size:p=>({w:(p&&p.w)||1280,h:(p&&p.h)||720}),
  render:render,ui:ui,destroy(){}});
-try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,footstepTrack:footstepTrack,soundEvents:soundEvents,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
+try{window.RIG2D={render:render,buildPose:buildPose,visemeTrack:visemeTrack,analyzeBuffer:analyzeBuffer,footstepTrack:footstepTrack,soundEvents:soundEvents,ambientTrack:ambientTrack,mixPlan:mixPlan,mouthFor:mouthFor,DEF:DEF,PROPS:PROPS,ENVS:ENVS,ACTS:ACTS,resolveSeq:resolveSeq}}catch(e){}
 })();
 
 </script>
