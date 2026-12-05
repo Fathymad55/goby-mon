@@ -306,6 +306,7 @@ function clipBadges(c){
  if(c.fx&&c.fx.length)add("FX"+c.fx.length,"#fcd34d","سلسلة تأثيرات: "+c.fx.length+" عقدة");
  if(c.g&&Object.keys(c.g).length)add("تلوين","#f9a8d4","تلوين سينمائي");
  if(c.lut)add("LUT","#7dd3fc","جدول ألوان LUT");
+ const _af=c.p&&c.p.fx;if(_af&&(_af.low||_af.mid||_af.high||(_af.comp>0)||(_af.rev>0)))add("EQ","#fda4af","معالجة صوت: EQ / ضغط / صدى");
  if(c.mask||c.maskSrc)add("ماسك","#6ee7b7","ماسك/عزل موضعي");
  const sp=P.speed||1;if(Math.abs(sp-1)>0.01)add("×"+sp,"#fdba74","سرعة "+sp+"×");
  if(c.kf&&Object.keys(c.kf).length)add("◆","#c4b5fd","كي فريمات: "+Object.keys(c.kf).length+" خاصية");
