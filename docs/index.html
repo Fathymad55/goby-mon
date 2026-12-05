@@ -3458,6 +3458,66 @@ window.WBWORDS={"فكرة":"bulb","افكار":"bulb","أفكار":"bulb","اب�
 </script>
 <script>
 /* ==========================================================
+   icons.js — عيلة أيقونات واحدة للمحرر (SVG أصلية، بدون إيموجي)
+   شبكة 24×24، خط 1.8، أطراف مدورة، وبتاخد لون النص الحالي.
+   الاستخدام: IG("film",14) بيرجّع <svg> جاهز وسط أي نص HTML.
+   GL/GC/ICON في app.js لسه مسؤولة عن أيقونات الشريط الملوّنة (مربعات متدرجة).
+   ========================================================== */
+(function(){
+ if(window.IG)return;
+ const P={
+  film:"M4 6h16v12H4zM4 9.5h16M4 14.5h16M8 6v12M16 6v12",
+  sliders:"M4 7h9M17 7h3M4 12h4M12 12h8M4 17h11M19 17h1M13 5v4M8 10v4M15 15v4",
+  drum:"M7 10h10l-1 8H8zM6 7h12M9 10V7M15 10V7M7 10l10 8",
+  palette:"M12 3a9 9 0 0 0 0 18h2a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h3a3 3 0 0 0 0-6 9 9 0 0 0-4-4zM8 8v.01M11 6v.01M6 11v.01",
+  snow:"M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9M12 7l-2-2M12 7l2-2M12 17l-2 2M12 17l2 2",
+  sparkle:"M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z",
+  link:"M10 13a4 4 0 0 0 5.7 0l2.6-2.6a4 4 0 0 0-5.7-5.7L11.5 6M14 11a4 4 0 0 0-5.7 0l-2.6 2.6a4 4 0 0 0 5.7 5.7L12.5 18",
+  chart:"M4 20V4M4 20h16M8 17v-5M12 17V8M16 17v-3M20 17v-8",
+  compass:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z",
+  plane:"M3 13l18-7-6 15-3-6z",
+  car:"M4 15h16v-3l-2-4H6L4 12zM7 15v3M17 15v3M8 12h8",
+  ship:"M4 13l2-4h12l2 4M4 13l8 6 8-6M12 9V4M9 6h6",
+  train:"M6 4h12v11H6zM6 15l-2 4M18 15l2 4M6 8h12M9 19h6",
+  map:"M9 4l6 2 5-2v14l-5 2-6-2-5 2V6zM9 4v14M15 6v14",
+  cube:"M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v9M12 12l8-4.5M12 12l-8-4.5M12 12v9",
+  person:"M12 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5 20c0-3.3 3.1-6 7-6s7 2.7 7 6",
+  mic:"M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 12a6 6 0 0 0 12 0M12 18v3M9 21h6",
+  speaker:"M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12",
+  camera:"M4 8h3l2-3h6l2 3h3v11H4zM12 11a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  scroll:"M5 5h11a3 3 0 0 1 3 3v9a2 2 0 0 0 2 2H8a3 3 0 0 1-3-3zM8 9h8M8 13h8",
+  phone:"M8 3h8v18H8zM11 18h2",
+  scissors:"M7 4l10 12M17 4L7 16M6 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  pin:"M12 3a6 6 0 0 1 6 6c0 5-6 12-6 12S6 14 6 9a6 6 0 0 1 6-6zM12 9v.01",
+  gear:"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M4.2 7.5l2.6 1.5M17.2 15l2.6 1.5M4.2 16.5l2.6-1.5M17.2 9l2.6-1.5",
+  check:"M5 13l4 4L19 7",
+  close:"M6 6l12 12M18 6L6 18",
+  star:"M12 4l2.5 5.5L20 10l-4 4 1 6-5-2.7L7 20l1-6-4-4 5.5-.5z",
+  warn:"M12 4l9 16H3zM12 10v4M12 17v.01",
+  note:"M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z",
+  download:"M12 4v10M8 11l4 4 4-4M5 19h14",
+  refresh:"M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5",
+  plus:"M12 5v14M5 12h14",
+  brush:"M4 20l3-1 9-9-2-2-9 9zM16 4l4 4-2 2-4-4z",
+  pen:"M4 20l1-4 11-11 3 3-11 11zM14 6l3 3",
+  magic:"M5 19l9-9M15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.4 1.4.6-1.4.6-.7 1.4-.7-1.4-1.4-.6 1.4-.6z",
+  wave:"M3 12h2l2-6 3 12 3-9 2 3h6",
+  lock:"M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"
+ };
+ const IG=(n,sz,extra)=>{
+  const d=P[n]||P.plus,s=sz||14;
+  return '<svg class="ig" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"'+(extra?' '+extra:'')+'><path d="'+d+'"/></svg>';
+ };
+ const IGF=(n,sz,extra)=>{
+  const d=P[n]||P.plus,s=sz||14;
+  return '<svg class="ig igf" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true" focusable="false"'+(extra?' '+extra:'')+'><path d="'+d+'"/></svg>';
+ };
+ window.IG=IG; window.IGF=IGF; window.IGP=P;
+})();
+
+</script>
+<script>
+/* ==========================================================
    Goby mon — نظام التصميم الموحّد (Design System) v1
    كل لوحة وكل حقل في التطبيق بياخد ألوانه وحوافه ومسافاته
    وستايل أيقوناته من توكنز مركزية هنا. تغيير أي توكن من لوحة
@@ -3730,7 +3790,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
   const cols=Object.keys(DS_CL).map(k=>`<label class="ds-swatch"><input type="color" data-ck="${k}" value="${this.t[k]}"><span>${DS_CL[k]}</span></label>`).join("");
   const sls=Object.keys(DS_SL).map(k=>{const[a,b,c]=DS_SL[k];return `<label class="ds-lab">${a}<span class="ds-slv" id="v_${k}">${this.t[k]}</span></label><input type="range" data-sk="${k}" min="${b}" max="${c}" step="${k==="icW"?.25:1}" value="${this.t[k]}">`}).join("");
   o.innerHTML=`<div class="ds-card" style="max-width:640px;width:100%;max-height:88vh;overflow:auto">
-   <div class="ds-hd"><span class="ds-ic">🎨</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
+   <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
    <p class="ds-note" style="margin-top:0">أي تغيير هنا بيتحفظ وبيتطبّق على التطبيق كله فورًا: البارات، الأزرار، الحقول، الكروت، الأيقونات، ولوحة السبورة والقرآن.</p>
    <div class="ds-sect">الألوان</div><div class="ds-grid">${cols}</div>
    <div class="ds-sect">الحواف والمسافات والأيقونات</div>${sls}
@@ -7265,7 +7325,7 @@ const _insp1=insp;insp=function(){_insp1();const c=sel();if(!c||c.type!=="text")
  el.insertAdjacentHTML("afterbegin",`<div class="txcard">
   <div class="txhead"><span class="txico">✎</span><b>تعديل النص</b><span class="txbadge">${(c.text||"").length} حرف</span></div>
   <textarea id="txq" rows="2" class="txq" style="font-family:'${P.font||"Cairo"}',sans-serif">${(c.text||"").replace(/</g,"&lt;")}</textarea>
-  <div class="txfrow"><button id="fsel" class="txfs txfbtn" title="اختار خط من كل الخطوط">${P.font||"Cairo"} <b style="opacity:.6">▾</b></button><button id="ffav" class="txfav" title="مفضلة (أقصى 10)">${FAV().includes(P.font||"Cairo")?"★":"☆"}</button></div>
+  <div class="txfrow"><button id="fsel" class="txfs txfbtn" title="اختار خط من كل الخطوط">${P.font||"Cairo"} <b style="opacity:.6">▾</b></button><button id="ffav" class="txfav" title="مفضلة (أقصى 10)">${FAV().includes(P.font||"Cairo")?IGF("star",14):IG("star",14)}</button></div>
   <div class="txprev" id="txprev" style="font-family:'${P.font||"Cairo"}',sans-serif">أبجد هوّز — ${P.font||"Cairo"}</div>
   <div class="txsect">الألوان</div>
   <div class="txcols">
@@ -7304,7 +7364,7 @@ function gPanel(on){document.body.classList.toggle("gp",!!on);if(!on)return;cons
 // ===== project files panel =====
 function pfBuild(){const el=$("#pf");if(!el.classList.contains("on"))return;const used={};S.clips.forEach(c=>{const k=c.type==="media"||c.type==="audio"?(c.mediaName||c.name):null;if(k)used[k]=(used[k]||0)+1});
  const fonts=new Set(S.clips.filter(c=>c.type==="text").map(c=>c.p.font||"Cairo"));
- el.innerHTML=`<h4><span class="sp">ملفات المشروع (${S.media.length})</span><button id="pfPin" title="تثبيت">${localStorage.montage_pin==="1"?"📌":"📍"}</button><button id="pfX" title="إخفاء">✕</button></h4>`;el.classList.toggle("pin",localStorage.montage_pin==="1");$("#pfPin").onclick=()=>{localStorage.montage_pin=localStorage.montage_pin==="1"?"0":"1";pfBuild();toast(localStorage.montage_pin==="1"?"الملفات مثبتة وفاضلة مفتوحة":"اتفك التثبيت")};$("#pfX").onclick=()=>{el.classList.remove("on");localStorage.montage_pin="0"};
+ el.innerHTML=`<h4><span class="sp">ملفات المشروع (${S.media.length})</span><button id="pfPin" title="تثبيت">${localStorage.montage_pin==="1"?IGF("pin",14):IG("pin",14)}</button><button id="pfX" title="إخفاء">✕</button></h4>`;el.classList.toggle("pin",localStorage.montage_pin==="1");$("#pfPin").onclick=()=>{localStorage.montage_pin=localStorage.montage_pin==="1"?"0":"1";pfBuild();toast(localStorage.montage_pin==="1"?"الملفات مثبتة وفاضلة مفتوحة":"اتفك التثبيت")};$("#pfX").onclick=()=>{el.classList.remove("on");localStorage.montage_pin="0"};
  if(!S.media.length)el.insertAdjacentHTML("beforeend",`<p style="color:var(--mu);font-size:11px;line-height:1.6">مفيش ملفات لسه. استورد من تبويب ميديا وهتظهر هنا.</p>`);
  S.media.forEach((m,i)=>{const d=document.createElement("div");d.className="pfi";d.draggable=true;d.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));
   let th;if(m.th instanceof HTMLElement){th=m.th.cloneNode?document.createElement("canvas"):null;th.width=th.height=96;th.getContext("2d").drawImage(m.th,0,0)}
@@ -7477,7 +7537,7 @@ function autoSilence(c,thrDb,minSil){const sp=c.p.speed||1;if(sp!==1)return toas
  snap();let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
  S.clips=S.clips.filter(x=>x!==c).concat(out);S.sel=out[0].id;buildTL();insp();req();toast("اتقص "+keep.length+" مقطع، اتشال "+saved.toFixed(1)+" ثانية صمت")}
 {const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="audio")return;const el=$("#insp");if(el.querySelector("#acut"))return;
- el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>✂ قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>${IG('scissors',14)} قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
  $("#acGo").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value)}}
 
 // ===== font folders manager (read in place, per-folder on/off, separate from bundled) =====
@@ -7887,7 +7947,7 @@ async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast(
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!seen[p]&&(seen[p-1]||seen[p+1]||seen[p-w]||seen[p+w]))d[p*4+3]=150}
  g.putImageData(id,0,0);const im=new Image();im.src=k.toDataURL("image/png");await im.decode();snap();c.el=im;c.p.cut=1;req();toast(`اتشال ${Math.round(cut*100/(w*h))}% من الصورة كخلفية`);return cut/(w*h)}
 {const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||c.kind!=="image")return;const el=$("#insp");if(el.querySelector("#bcB"))return;
- el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>✂ شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>${IG('scissors',14)} شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
  $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}}
 
 // ===== in-editor voice-over via the user's OWN Gemini key (key stays in this browser's localStorage; never in the repo) =====
@@ -7995,7 +8055,7 @@ cv.addEventListener("contextmenu",e=>{if(S.playing)return;const r=cv.getBounding
 {const prev=$("#prev");prev.style.position="relative";prev.style.overflow="hidden";
  let PV={on:false,x:20,y:40,w:260,lock:false};try{PV={...PV,...JSON.parse(localStorage.montage_pv||"{}")}}catch(e){}
  const bar=document.createElement("div");bar.id="pvBar";bar.style.cssText="position:absolute;z-index:7;display:none;height:26px;align-items:center;gap:6px;padding:0 8px;border-radius:10px 10px 0 0;background:linear-gradient(160deg,#4b5cff,#8a4bff);color:#fff;font-size:10px;white-space:nowrap;overflow:hidden;touch-action:none;cursor:grab;user-select:none;direction:rtl";
- bar.innerHTML=`<span style="flex:1;overflow:hidden">⠿ اسحب</span><button id="pvLk" style="padding:0 6px;background:#0004;border-radius:6px">📍</button><button id="pvDk" style="padding:0 6px;background:#0004;border-radius:6px">⤓ تثبيت مكانها</button>`;
+ bar.innerHTML=`<span style="flex:1;overflow:hidden">⠿ اسحب</span><button id="pvLk" style="padding:0 6px;background:#0004;border-radius:6px">${IG('pin',14)}</button><button id="pvDk" style="padding:0 6px;background:#0004;border-radius:6px">⤓ تثبيت مكانها</button>`;
  const hd=document.createElement("div");hd.id="pvH";hd.style.cssText="position:absolute;z-index:7;display:none;width:22px;height:22px;border-radius:6px;background:#ffd166;border:2px solid #fff;touch-action:none;cursor:nwse-resize";
  prev.appendChild(bar);prev.appendChild(hd);
  const save=()=>localStorage.montage_pv=JSON.stringify(PV);
@@ -13496,7 +13556,7 @@ function palApply(p,quiet){
 }
 function palCard(){
  const cur=PALETTES.find(p=>p.id===S.palId);
- return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">🎨</span><b>لوحة الألوان</b><span class="ds-badge">100 لوحة</span></div>
+ return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحة الألوان</b><span class="ds-badge">100 لوحة</span></div>
   <p class="ds-note" style="margin-top:0">${cur?("الحالية: <b>"+cur.name+"</b>"):"اختار لوحة تطبّق على كل النصوص (لون + هالة + حد) والأيقونات مرة واحدة."}</p>
   <div class="ds-acts"><button class="ds-btn pri" id="palOpen">${cur?"تغيير اللوحة":"افتح اللوحات"}</button></div></div>`;
 }
@@ -13506,7 +13566,7 @@ function palOpen(){
  ov.style.cssText="position:fixed;inset:0;z-index:330;background:#000b;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:14px";
  const fams=[["all","الكل"]].concat(PAL_FAMS.map(f=>[f.k,f.n]));
  ov.innerHTML=`<div class="ds-card" style="max-width:760px;width:100%;max-height:90vh;display:flex;flex-direction:column">
-  <div class="ds-hd"><span class="ds-ic">🎨</span><b>لوحات الألوان</b><span class="ds-badge">100 هوية</span></div>
+  <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحات الألوان</b><span class="ds-badge">100 هوية</span></div>
   <div class="ds-row" style="gap:8px;align-items:center"><input class="ds-in" id="palSearch" placeholder="ابحث بالاسم أو العائلة…" style="flex:1"><button class="ds-btn gh" id="palX" style="flex:0 0 auto">إغلاق</button></div>
   <div class="ds-seg" id="palFams" style="margin-top:8px;flex-wrap:wrap"></div>
   <div id="palGrid" style="margin-top:10px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px;padding:2px"></div>
@@ -13647,7 +13707,7 @@ function stCard(t){
  return `<div class="stc" data-id="${t.id}">
   <div class="stc-ic">${t.icon||"◆"}</div>
   <div class="stc-tx"><b>${stEsc(t.name)}</b><span>${stEsc(t.desc||"")}</span></div>
-  <button class="stc-fav${fav?" on":""}" data-fav="${t.id}" title="مفضلة">${fav?"★":"☆"}</button>
+  <button class="stc-fav${fav?" on":""}" data-fav="${t.id}" title="مفضلة">${fav?IGF("star",14):IG("star",14)}</button>
   <button class="stc-go ds-btn pri" data-open="${t.id}">افتح</button>
  </div>`}
 
@@ -13699,7 +13759,7 @@ function stShell(){
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
  `;document.head.appendChild(st);
- el.innerHTML=`<div class="sth"><b>🎬 استوديو الموشن والـ3D</b><span class="sp"></span>
+ el.innerHTML=`<div class="sth"><b>${IG('film',14)} استوديو الموشن والـ3D</b><span class="sp"></span>
    <input id="stSearch" class="ds-in" placeholder="ابحث عن أداة…" style="width:180px;flex:none">
    <button id="stClose" class="ds-btn gh" style="flex:none;min-width:80px">إغلاق</button></div>
   <div class="stb">
@@ -16060,13 +16120,13 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    return `${sel(`data-sf="env" ${sc}`,"البيئة",ENVS,o.env||"street")}${sel(`data-sf="time" ${sc}`,"الوقت",TIMES,o.time||"day")}${sel(`data-sf="weather" ${sc}`,"الطقس",WEATHER,o.weather||"clear")}${sel(`data-sf="light" ${sc}`,"الإضاءة",LIGHTS,o.light||"sun")}${sel(`data-sf="cam" ${sc}`,"كاميرا سريعة",CAMS,o.cam||"static")}
     ${si>=0?`<label class="ds-lab">مدة المشهد (ث)</label>${num(`data-sf="dur" ${sc}`,o.dur,.5,70)}`:""}
     <label class="ds-lab">كابشن (عربي)</label><input class="ds-in" data-sf="caption" ${sc} value="${esc(o.caption)}">
-    <div class="ds-card" style="padding:6px;margin:6px 0;border:1px solid #ffffff22;border-radius:8px"><b>🎤 كلام الشخصية</b>
+    <div class="ds-card" style="padding:6px;margin:6px 0;border:1px solid #ffffff22;border-radius:8px"><b>${IG('mic',14)} كلام الشخصية</b>
      <div class="ds-row"><select class="ds-in" data-sy="fig" ${sc}>${figs.map((f,i)=>`<option value="${i}" ${(say.fig|0)===i?"selected":""}>شخصية ${i+1}</option>`).join("")}</select>${num(`data-sy="t0" ${sc}`,say.t0==null?.3:say.t0,.1,54)}<small>بداية الكلام (ث)</small></div>
      <textarea class="ds-in" rows="2" data-sy="text" ${sc} placeholder="النص اللي بيتقال (بيحرك الفم واليدين والراس)">${esc(say.text)}</textarea>
      <label><input type="checkbox" data-sy="bubble" ${sc} ${say.bubble?"checked":""}>فقاعة كلام</label>
-     <div class="ds-acts"><button class="ds-btn" data-tts="${si}">🔊 ولّد صوت Gemini وزامن الفم</button><button class="ds-btn" data-ttsadd="${si}">➕ ضيف الصوت لمسار الصوت</button></div>
+     <div class="ds-acts"><button class="ds-btn" data-tts="${si}">${IG('speaker',14)} ولّد صوت Gemini وزامن الفم</button><button class="ds-btn" data-ttsadd="${si}">${IG('plus',14)} ضيف الصوت لمسار الصوت</button></div>
      <small>${say.env?"مزامنة من الصوت الحقيقي ("+(say.env.data.length/say.env.rate).toFixed(1)+" ث). ":"من غير صوت: الفم بيتحرك من النص بتوقيت تقديري. "}</small></div>
-    <details><summary>🎥 كاميرا جوه المشهد (كي فريمز)</summary>
+    <details><summary>${IG('camera',14)} كاميرا جوه المشهد (كي فريمز)</summary>
      <div class="ds-row">${sel(`data-cpre="1" ${sc}`,"بريست كاميرا",Object.assign({"":"— اختار —"},CAMP),"")}</div>
      <label class="ds-lab">تتبّع شخصية</label><select class="ds-in" data-sf="camFollow" ${sc}><option value="-1">بدون</option>${figs.map((f,i)=>`<option value="${i}" ${o.camFollow===i?"selected":""}>شخصية ${i+1}</option>`).join("")}</select>
      ${keyRows(o.camKeys,"ck",[["x","x"],["y","y"],["z","زووم",.05],["r","ميل°",1],["sh","اهتزاز"]],sc)}
@@ -16077,7 +16137,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p0[k]}</span></label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p0[k]}">`;
   const hasShots=p0.shots&&p0.shots.length;
   h.innerHTML=`
-   <details ${hasShots?"":"open"}><summary><b>📜 سكريبت حلقة كاملة → مشاهد</b></summary>
+   <details ${hasShots?"":"open"}><summary><b>${IG('scroll',14)} سكريبت حلقة كاملة → مشاهد</b></summary>
     <textarea class="ds-in" id="sScr" rows="6" placeholder="الصق السكريبت هنا. افصل المشاهد بسطر فاضي. للحوار: اسم: كلام. للكلام جوه السرد: «كلام»">${esc(p0.script||"")}</textarea>
     <div class="ds-acts"><button class="ds-btn" id="sSplit">قسّم لمشاهد وابنيها</button><button class="ds-btn" id="sClear">رجوع لمشهد واحد</button></div>
     <small>التقسيم بقواعد (كلمات مفتاحية عربي) مش ذكاء اصطناعي: بيستنتج البيئة والوقت والطقس والحركة والتعبير وعدد الشخصيات والكلام والكاميرا، وكل مشهد بعدها قابل للتعديل. بيئات كتير لسه مش مبنية (بتتحط سادة مع ملاحظة).</small></details>

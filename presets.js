@@ -48,7 +48,7 @@ function palApply(p,quiet){
 }
 function palCard(){
  const cur=PALETTES.find(p=>p.id===S.palId);
- return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">🎨</span><b>لوحة الألوان</b><span class="ds-badge">100 لوحة</span></div>
+ return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحة الألوان</b><span class="ds-badge">100 لوحة</span></div>
   <p class="ds-note" style="margin-top:0">${cur?("الحالية: <b>"+cur.name+"</b>"):"اختار لوحة تطبّق على كل النصوص (لون + هالة + حد) والأيقونات مرة واحدة."}</p>
   <div class="ds-acts"><button class="ds-btn pri" id="palOpen">${cur?"تغيير اللوحة":"افتح اللوحات"}</button></div></div>`;
 }
@@ -58,7 +58,7 @@ function palOpen(){
  ov.style.cssText="position:fixed;inset:0;z-index:330;background:#000b;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:14px";
  const fams=[["all","الكل"]].concat(PAL_FAMS.map(f=>[f.k,f.n]));
  ov.innerHTML=`<div class="ds-card" style="max-width:760px;width:100%;max-height:90vh;display:flex;flex-direction:column">
-  <div class="ds-hd"><span class="ds-ic">🎨</span><b>لوحات الألوان</b><span class="ds-badge">100 هوية</span></div>
+  <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحات الألوان</b><span class="ds-badge">100 هوية</span></div>
   <div class="ds-row" style="gap:8px;align-items:center"><input class="ds-in" id="palSearch" placeholder="ابحث بالاسم أو العائلة…" style="flex:1"><button class="ds-btn gh" id="palX" style="flex:0 0 auto">إغلاق</button></div>
   <div class="ds-seg" id="palFams" style="margin-top:8px;flex-wrap:wrap"></div>
   <div id="palGrid" style="margin-top:10px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px;padding:2px"></div>

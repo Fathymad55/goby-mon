@@ -649,13 +649,13 @@
    return `${sel(`data-sf="env" ${sc}`,"البيئة",ENVS,o.env||"street")}${sel(`data-sf="time" ${sc}`,"الوقت",TIMES,o.time||"day")}${sel(`data-sf="weather" ${sc}`,"الطقس",WEATHER,o.weather||"clear")}${sel(`data-sf="light" ${sc}`,"الإضاءة",LIGHTS,o.light||"sun")}${sel(`data-sf="cam" ${sc}`,"كاميرا سريعة",CAMS,o.cam||"static")}
     ${si>=0?`<label class="ds-lab">مدة المشهد (ث)</label>${num(`data-sf="dur" ${sc}`,o.dur,.5,70)}`:""}
     <label class="ds-lab">كابشن (عربي)</label><input class="ds-in" data-sf="caption" ${sc} value="${esc(o.caption)}">
-    <div class="ds-card" style="padding:6px;margin:6px 0;border:1px solid #ffffff22;border-radius:8px"><b>🎤 كلام الشخصية</b>
+    <div class="ds-card" style="padding:6px;margin:6px 0;border:1px solid #ffffff22;border-radius:8px"><b>${IG('mic',14)} كلام الشخصية</b>
      <div class="ds-row"><select class="ds-in" data-sy="fig" ${sc}>${figs.map((f,i)=>`<option value="${i}" ${(say.fig|0)===i?"selected":""}>شخصية ${i+1}</option>`).join("")}</select>${num(`data-sy="t0" ${sc}`,say.t0==null?.3:say.t0,.1,54)}<small>بداية الكلام (ث)</small></div>
      <textarea class="ds-in" rows="2" data-sy="text" ${sc} placeholder="النص اللي بيتقال (بيحرك الفم واليدين والراس)">${esc(say.text)}</textarea>
      <label><input type="checkbox" data-sy="bubble" ${sc} ${say.bubble?"checked":""}>فقاعة كلام</label>
-     <div class="ds-acts"><button class="ds-btn" data-tts="${si}">🔊 ولّد صوت Gemini وزامن الفم</button><button class="ds-btn" data-ttsadd="${si}">➕ ضيف الصوت لمسار الصوت</button></div>
+     <div class="ds-acts"><button class="ds-btn" data-tts="${si}">${IG('speaker',14)} ولّد صوت Gemini وزامن الفم</button><button class="ds-btn" data-ttsadd="${si}">${IG('plus',14)} ضيف الصوت لمسار الصوت</button></div>
      <small>${say.env?"مزامنة من الصوت الحقيقي ("+(say.env.data.length/say.env.rate).toFixed(1)+" ث). ":"من غير صوت: الفم بيتحرك من النص بتوقيت تقديري. "}</small></div>
-    <details><summary>🎥 كاميرا جوه المشهد (كي فريمز)</summary>
+    <details><summary>${IG('camera',14)} كاميرا جوه المشهد (كي فريمز)</summary>
      <div class="ds-row">${sel(`data-cpre="1" ${sc}`,"بريست كاميرا",Object.assign({"":"— اختار —"},CAMP),"")}</div>
      <label class="ds-lab">تتبّع شخصية</label><select class="ds-in" data-sf="camFollow" ${sc}><option value="-1">بدون</option>${figs.map((f,i)=>`<option value="${i}" ${o.camFollow===i?"selected":""}>شخصية ${i+1}</option>`).join("")}</select>
      ${keyRows(o.camKeys,"ck",[["x","x"],["y","y"],["z","زووم",.05],["r","ميل°",1],["sh","اهتزاز"]],sc)}
@@ -666,7 +666,7 @@
   const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p0[k]}</span></label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p0[k]}">`;
   const hasShots=p0.shots&&p0.shots.length;
   h.innerHTML=`
-   <details ${hasShots?"":"open"}><summary><b>📜 سكريبت حلقة كاملة → مشاهد</b></summary>
+   <details ${hasShots?"":"open"}><summary><b>${IG('scroll',14)} سكريبت حلقة كاملة → مشاهد</b></summary>
     <textarea class="ds-in" id="sScr" rows="6" placeholder="الصق السكريبت هنا. افصل المشاهد بسطر فاضي. للحوار: اسم: كلام. للكلام جوه السرد: «كلام»">${esc(p0.script||"")}</textarea>
     <div class="ds-acts"><button class="ds-btn" id="sSplit">قسّم لمشاهد وابنيها</button><button class="ds-btn" id="sClear">رجوع لمشهد واحد</button></div>
     <small>التقسيم بقواعد (كلمات مفتاحية عربي) مش ذكاء اصطناعي: بيستنتج البيئة والوقت والطقس والحركة والتعبير وعدد الشخصيات والكلام والكاميرا، وكل مشهد بعدها قابل للتعديل. بيئات كتير لسه مش مبنية (بتتحط سادة مع ملاحظة).</small></details>

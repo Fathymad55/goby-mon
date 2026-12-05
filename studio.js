@@ -15,7 +15,7 @@ function stCard(t){
  return `<div class="stc" data-id="${t.id}">
   <div class="stc-ic">${t.icon||"◆"}</div>
   <div class="stc-tx"><b>${stEsc(t.name)}</b><span>${stEsc(t.desc||"")}</span></div>
-  <button class="stc-fav${fav?" on":""}" data-fav="${t.id}" title="مفضلة">${fav?"★":"☆"}</button>
+  <button class="stc-fav${fav?" on":""}" data-fav="${t.id}" title="مفضلة">${fav?IGF("star",14):IG("star",14)}</button>
   <button class="stc-go ds-btn pri" data-open="${t.id}">افتح</button>
  </div>`}
 
@@ -67,7 +67,7 @@ function stShell(){
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
  `;document.head.appendChild(st);
- el.innerHTML=`<div class="sth"><b>🎬 استوديو الموشن والـ3D</b><span class="sp"></span>
+ el.innerHTML=`<div class="sth"><b>${IG('film',14)} استوديو الموشن والـ3D</b><span class="sp"></span>
    <input id="stSearch" class="ds-in" placeholder="ابحث عن أداة…" style="width:180px;flex:none">
    <button id="stClose" class="ds-btn gh" style="flex:none;min-width:80px">إغلاق</button></div>
   <div class="stb">

@@ -271,7 +271,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
   const cols=Object.keys(DS_CL).map(k=>`<label class="ds-swatch"><input type="color" data-ck="${k}" value="${this.t[k]}"><span>${DS_CL[k]}</span></label>`).join("");
   const sls=Object.keys(DS_SL).map(k=>{const[a,b,c]=DS_SL[k];return `<label class="ds-lab">${a}<span class="ds-slv" id="v_${k}">${this.t[k]}</span></label><input type="range" data-sk="${k}" min="${b}" max="${c}" step="${k==="icW"?.25:1}" value="${this.t[k]}">`}).join("");
   o.innerHTML=`<div class="ds-card" style="max-width:640px;width:100%;max-height:88vh;overflow:auto">
-   <div class="ds-hd"><span class="ds-ic">🎨</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
+   <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
    <p class="ds-note" style="margin-top:0">أي تغيير هنا بيتحفظ وبيتطبّق على التطبيق كله فورًا: البارات، الأزرار، الحقول، الكروت، الأيقونات، ولوحة السبورة والقرآن.</p>
    <div class="ds-sect">الألوان</div><div class="ds-grid">${cols}</div>
    <div class="ds-sect">الحواف والمسافات والأيقونات</div>${sls}
