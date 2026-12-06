@@ -196,7 +196,7 @@
    return new THREE.MeshStandardMaterial({map:t,color:0xcac2b2,roughness:.42})})();
   MATS.dark=new THREE.MeshStandardMaterial({color:0x120c08,roughness:1});
   MATS.laundry=[clothMap("#cdc8bb","#b4ae9f",11),clothMap("#6d848c","#5c727a",12),clothMap("#8d6a60","#75544c",13),clothMap("#bdb094","#a4977c",14),clothMap("#d9d6cd","#c1beb3",15),clothMap("#75786f","#5f625a",16)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
-  MATS.cloth=[clothMap("#e8e2d2","#c9bfa8",1),clothMap("#2b6f8f","#1f536b",2),clothMap("#9e4a3a","#7d382c",3),clothMap("#e0b13a","#bd8f20",4),clothMap("#f2f2ee","#d9d9d2",5)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
+  MATS.cloth=[clothMap("#dcd6c6","#c2bba8",1),clothMap("#45606a","#364d56",2),clothMap("#8a5044","#6f3e35",3),clothMap("#b09054","#96793f",4),clothMap("#e2e0d8","#cac8c0",5)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
   return MATS;
  }
  const BX=(w,h,d,m,x,y,z,parent,cast)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast!==false;o.receiveShadow=true;if(parent)parent.add(o);return o};
