@@ -98,14 +98,15 @@
    return reduced;
   };
   let m2=measureLufs(out);
-  if(m2.peakDb>NORM.tp+0.05||m2.lufs<NORM.lufs-0.3){
-   limitPass(out,NORM.tp);
+  const limCeil=NORM.tp-0.4;
+  if(m2.peakDb>limCeil+0.05||m2.lufs<NORM.lufs-0.3){
+   limitPass(out,limCeil);
    m2=measureLufs(out);
    const extra=NORM.lufs-m2.lufs;
    if(extra>0.2){
     const lin2=Math.pow(10,extra/20);
     for(let c=0;c<buf.numberOfChannels;c++){const d=out.getChannelData(c);for(let i=0;i<d.length;i++){const v=d[i]*lin2;d[i]=v>1?1:(v<-1?-1:v)}}
-    limitPass(out,NORM.tp);
+    limitPass(out,limCeil);
     m2=measureLufs(out);
    }
   }
