@@ -10,6 +10,7 @@
   {id:"wa",n:"واتساب",w:720,h:1280,k:"mp4",mul:"75"},
   {id:"draft",n:"مسودة سريعة",w:854,h:480,k:"mp4",mul:"50"},
   {id:"camtasia",n:"مشروع كمتازيا",w:null,h:null,k:"mp4",mul:"100",vc:"avc"},
+  {id:"tsclayers",n:"مشروع كمتازيا بطبقات",w:null,h:null,k:"mp4",mul:"100",vc:"avc"},
   {id:"audio",n:"صوت فقط",w:null,h:null,k:"wav",mul:"100"}
  ];
  let custom=null;
@@ -24,7 +25,7 @@
   try{k.dispatchEvent(new Event("change"))}catch(e){}
   try{localStorage.setItem(PK,JSON.stringify(p))}catch(e){}
   try{buildTL();req()}catch(e){}
-  try{toast("بروفايل: "+p.n+" — "+((p.w&&p.h)?(p.w+"×"+p.h):"من غير تغيير مقاس")+" · "+p.k.toUpperCase()+(p.id==="camtasia"?" · هيطلع zip مشروع كمتازيا":""))}catch(e){}
+  try{toast("بروفايل: "+p.n+" — "+((p.w&&p.h)?(p.w+"×"+p.h):"من غير تغيير مقاس")+" · "+p.k.toUpperCase()+(p.id==="camtasia"?" · هيطلع zip مشروع كمتازيا":(p.id==="tsclayers"?" · هيطلع zip بطبقات: نصوص قابلة للتعديل":""))}catch(e){}
   return true;
  }
  function chips(el){
