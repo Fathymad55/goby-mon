@@ -19022,6 +19022,9 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    let ovs=[],made=[];
    try{ovs=(window.ALPHA&&ALPHA.list)?ALPHA.list(params,dur,size.w,size.h):[]}catch(e){}
    if(ovs.length){
+    /* نقصّ طبقة الحركة عند مدة العنصر — مفيش طبقة تعدّي نهاية المشهد */
+    ovs=ovs.filter(o=>o&&(+o.t0||0)<dur);
+    ovs.forEach(o=>{o.span=Math.max(1/F,Math.min(+o.span||dur,(dur-(+o.t0||0))))});
     for(let i=0;i<ovs.length;i++){
      try{toast("طبقة حركة "+(i+1)+"/"+ovs.length+": "+ovs[i].name+"…")}catch(_){}
      try{made.push(await ALPHA.layer(ovs[i],F))}catch(e){try{toast("طبقة الحركة فشلت: "+ovs[i].name)}catch(_){}}
@@ -19035,7 +19038,8 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    clips.push({track:0,type:"image",file:"bg.png",cv:bg,x:0,y:0,scale:1,opacity:1,start:0,dur:totalDur});
    let tr=1,n=0;
    for(const L of layers){
-    const t0=Math.max(0,L.t0||0), t1=(L.t1==null?dur:Math.min(dur,L.t1));
+    const t0=Math.max(0,Math.min(dur-1/F,L.t0||0)), t1=(L.t1==null?dur:Math.min(dur,L.t1));
+    if(t1<=t0+1e-6)continue;
     const du=Math.max(1/F,t1-t0);
     if(du<1/F)continue;
     if(L.type==="text"){
@@ -19057,7 +19061,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     const M=made[i],nm="alpha_"+String(i+1).padStart(2,"0");
     const bw=Math.max(2,Math.ceil(M.box.w)),bh=Math.max(2,Math.ceil(M.box.h));
     const cx=(M.box.x+M.box.w/2)*sc+left, cy=(M.box.y+M.box.h/2)*sc+top;
-    const durW=Math.max(1/F,M.dur);
+    const durW=Math.max(1/F,Math.min(M.dur,Math.max(0,dur-(M.t0||0))));
     alphaInfo.push({layer:nm,name:M.name,mode:M.mode,start:+(M.t0.toFixed(3)),duration:+durW.toFixed(3),
      speed:M.speed,fps:M.fps,frames:M.frames,size:[M.w,M.h],codec:M.kind,box:[Math.round(M.box.x),Math.round(M.box.y),bw,bh],ms:M.ms});
     if(M.bytes){
