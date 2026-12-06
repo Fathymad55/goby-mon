@@ -146,5 +146,6 @@
   }
   return c.startRendering();
  };
+ SND.exportBuffer=function(dur){return SND.renderOffline(dur||20,48000)};
  window.SND=SND;
 })();

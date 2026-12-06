@@ -46,13 +46,58 @@
   return out;
  }
 
- async function encodeMp4(frameAt,W,H,fps,total,onProg){
+ /* ---------- تطبيع الجهارة لكل الأدوات (EBU R128) ---------- */
+ const NORM={on:true,lufs:-16,tp:-1.5};
+ try{const _n=JSON.parse(localStorage.getItem("se_audio_norm")||"null");if(_n)Object.assign(NORM,_n)}catch(e){}
+ function getNorm(){return Object.assign({},NORM)}
+ function setNorm(o){Object.assign(NORM,o||{});try{localStorage.setItem("se_audio_norm",JSON.stringify(NORM))}catch(e){}return getNorm()}
+ function kWeight(d,sr){
+  const B1=[1.53512485958697,-2.69169618940638,1.19839281085285],A1=[-1.69065929318241,.73248077421585];
+  const B2=[1,-2,1],A2=[-1.99004745483398,.99007225036621];
+  const pass=(x,b,a)=>{const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
+   for(let i=0;i<x.length;i++){const v=b[0]*x[i]+b[1]*x1+b[2]*x2-a[0]*y1-a[1]*y2;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}
+   return y};
+  return pass(pass(Float32Array.from(d),B1,A1),B2,A2);
+ }
+ function measureLufs(buf){
+  const ch=buf.numberOfChannels,sr=buf.sampleRate;let sum=0,peak=0;
+  for(let c=0;c<ch;c++){const d=buf.getChannelData(c);const w=kWeight(d,sr);
+   let ms=0;for(let i=0;i<w.length;i++)ms+=w[i]*w[i];sum+=ms/w.length;
+   for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>peak)peak=a}}
+  return {lufs:+( -0.691+10*Math.log10(sum||1e-12)).toFixed(2),peakDb:+(20*Math.log10(peak||1e-9)).toFixed(2)};
+ }
+ async function normaliseBuf(buf){
+  const m=measureLufs(buf);
+  if(!NORM.on)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false};
+  let g=NORM.lufs-m.lufs;
+  const peakAfter=m.peakDb+g;
+  if(peakAfter>NORM.tp)g-=(peakAfter-NORM.tp);
+  if(!isFinite(g))g=0;
+  const lin=Math.pow(10,g/20);
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const oc=new OAC(buf.numberOfChannels,buf.length,buf.sampleRate);
+  const out=oc.createBuffer(buf.numberOfChannels,buf.length,buf.sampleRate);
+  for(let c=0;c<buf.numberOfChannels;c++){const s=buf.getChannelData(c),d=out.getChannelData(c);
+   for(let i=0;i<s.length;i++){const v=s[i]*lin;d[i]=v>1?1:(v<-1?-1:v)}}
+  const m2=measureLufs(out);
+  return {buf:out,lufs:m2.lufs,peakDb:m2.peakDb,gainDb:+g.toFixed(2),applied:true};
+ }
+
+ async function encodeMp4(frameAt,W,H,fps,total,onProg,audioBuf){
   if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined"))throw new Error("التصدير السريع مش مدعوم في المتصفح ده");
   const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
   const codec=await pickCodecKind("avc",W,H,fps,bitrate);
   if(!codec)throw new Error("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);
-  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"});
-  let err=null;const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+  let audio=null;
+  if(audioBuf){try{const n=await normaliseBuf(audioBuf);audio=n.buf}catch(e){audio=null}}
+  const muxCfg={target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"};
+  if(audio&&window.AudioEncoder)muxCfg.audio={codec:"aac",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate};
+  const muxer=new Mp4Muxer.Muxer(muxCfg);
+  let err=null,ae=null;
+  if(muxCfg.audio){
+   ae=new AudioEncoder({output:(ch,m)=>{try{muxer.addAudioChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+   ae.configure({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000});
+  }const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   for(let i=0;i<total;i++){
    const cv=frameAt(i/fps);
@@ -65,6 +110,19 @@
   if(err){try{ve.close()}catch(e){}throw err}
   try{await ve.flush()}catch(e){try{ve.close()}catch(e2){}throw e}
   try{ve.close()}catch(e){}
+  if(ae&&audio){
+   const chs=audio.numberOfChannels,sr=audio.sampleRate,n=audio.length,data=[];
+   for(let c=0;c<chs;c++)data.push(audio.getChannelData(c));
+   const CH=4800;
+   for(let off=0;off<n;off+=CH){
+    const len=Math.min(CH,n-off),inter=new Float32Array(len*chs);
+    for(let i=0;i<len;i++)for(let c=0;c<chs;c++)inter[i*chs+c]=data[c][off+i];
+    const ad=new AudioData({format:"f32",sampleRate:sr,numberOfFrames:len,numberOfChannels:chs,timestamp:Math.round(off/sr*1e6),data:inter});
+    ae.encode(ad);ad.close();
+   }
+   try{await ae.flush()}catch(e){}
+   try{ae.close()}catch(e){}
+  }
   muxer.finalize();
   return new Blob([muxer.target.buffer],{type:"video/mp4"});
  }
@@ -109,9 +167,10 @@
   const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
   const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
   const q=patched(p,tool,W,H,"full"),cache={};
-  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg);
+  let ab=null;try{if(window.SND&&SND.exportBuffer)ab=await SND.exportBuffer(dur)}catch(e){}
+  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg,ab);
   await deliverBlob(blob,"mp4");
-  return {W,H,bytes:blob.size,frames:total,ext:"mp4"};
+  return {W,H,bytes:blob.size,frames:total,ext:"mp4",audio:!!ab};
  }
 
  async function exportOverlay(tool,p,frame,mode,onProg){
@@ -157,5 +216,5 @@
   return {W,H,ext:"zip",layer:ext,bytes:z.size};
  }
 
- try{window.STEXPORT={FRAMES,LIST,GREEN,OVERLAY,sizeFor,patched,renderFrame,exportVideo,exportOverlay,exportCamtasia,version:1}}catch(e){}
+ try{window.STEXPORT={FRAMES,LIST,GREEN,OVERLAY,sizeFor,patched,renderFrame,exportVideo,exportOverlay,exportCamtasia,getNorm,setNorm,measureLufs,normaliseBuf,version:2}}catch(e){}
 })();
