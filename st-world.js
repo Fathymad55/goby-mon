@@ -134,6 +134,7 @@
      <label class="ds-lab" style="margin:0;flex:1">ميل فوق/تحت<input class="ds-in" type="number" min="-40" max="40" step="1" id="wdCamPitch" value="${Math.round(p.camPitch||0)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">العدسة<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(p.camFov||1)).toFixed(2)}"></label>
     </div>
+    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamPeople" style="flex:1">كاميرا قريبة على الناس</button><button type="button" class="ds-btn" id="wdCamReset" style="flex:1">رجوع للكاميرا العادية</button></div>
     <label class="ds-lab" style="margin-top:4px">مسافة الهدف (نقطة الدوران على الطريق، بالمتر)<input class="ds-in" type="number" min="4" max="60" step="1" id="wdCamOrbit" value="${Math.round(+(p.camOrbit||18))}"></label>
     <label class="ds-lab" style="margin-top:10px">سكة حديد وقطر</label>
     <div class="ds-row" style="gap:6px;align-items:center">
@@ -222,6 +223,9 @@
   bind("#wdDebug","debug",1);
    bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);
    bind("#wdCamYaw","camYaw",1);bind("#wdCamPitch","camPitch",1);bind("#wdCamFov","camFov",1);
+   const camSet=(v)=>{for(const k in v){const id={camZ:"wdCamZ",camFov:"wdCamFov",camY:"wdCamY",camPitch:"wdCamPitch",camYaw:"wdCamYaw",camX:"wdCamX",pedsN:"wdPedsN",pedsDensity:"wdPedsDens"}[k];const el=document.getElementById(id);if(el){el.value=v[k];el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}};
+   const bp=document.getElementById("wdCamPeople");if(bp)bp.onclick=()=>camSet({camZ:-3,camFov:1.6,camY:0,camPitch:0,camYaw:22,camX:2.5,pedsN:30,pedsDensity:3});
+   const br=document.getElementById("wdCamReset");if(br)br.onclick=()=>camSet({camZ:0,camFov:1,camY:0,camPitch:0,camYaw:0,camX:0});
    bind("#wdCamOrbit","camOrbit",1);bind("#wdGrassD","grassDensity",1);bind("#wdHillsN","hillsN",1);
    bind("#wdRail","rail");bind("#wdRailSide","railSide",1);bind("#wdRailDist","railDist",1);
    bind("#wdTrains","trains",1);bind("#wdTrainCars","trainCars",1);bind("#wdTrainSpeed","trainSpeed",1);

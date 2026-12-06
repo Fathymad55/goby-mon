@@ -1039,7 +1039,7 @@ function pedestrian(p,i,t,dirK,dens,far){
 }
 function drawPed(ctx,ped,pr,sky,t,q,proj){
   const U=pr.halfW/4;
-  const k=ped.h;
+  const k=ped.h*1.10;
   const nearA=cl((1.02-pr.q)/0.10,0,1);
   if(nearA<=0.02||U*1.72*k<1.1)return;
   const lat=ped.xf*4, z=ped.z, head=ped.head||0;
@@ -1048,71 +1048,145 @@ function drawPed(ctx,ped,pr,sky,t,q,proj){
   const skin=mix(hexToRgb(ped.skin),hazeCol,haze);
   const shirt=mix(hexToRgb(ped.shirt),hazeCol,haze);
   const pants=mix(hexToRgb(ped.pants),hazeCol,haze);
-  const hair=mix([30,26,22],hazeCol,haze*0.7);
+  const hair=mix([ [30,26,22],[58,40,28],[22,20,20],[84,60,38] ][ped.hairI|0 || (Math.floor(ped.ph*7)%4)],hazeCol,haze*0.7);
+  const shoeC=mix([28,26,26],hazeCol,haze);
   const ch=Math.cos(head), sh=Math.sin(head);
   const P3=(u,y,w)=>{
     const dz=-u*sh+w*ch, dl=u*ch+w*sh;
     const pp=proj(z+dz); const sc=pp.halfW/4;
     return {x:pp.xc+(lat+dl)*sc, y:pp.y-y*sc, s:sc, d:dz};
   };
-  const spd=ped.spd||0, amp=cl(spd/1.3,0,1)*0.58;
+  const spd=ped.spd||0, amp=cl(spd/1.3,0,1)*0.62;
   const ph=ped.ph+t*ped.walks*2.0;
-  const bob=Math.abs(Math.cos(ph))*0.022*cl(spd/1.2,0,1);
+  const bob=Math.abs(Math.cos(ph))*0.024*cl(spd/1.2,0,1);
   const lean=0.05+0.05*cl(spd/1.4,0,1);
+  const lit=(c,a)=>mix(c,[0,0,0],a);
   ctx.save();ctx.globalAlpha=nearA;
   const g0=P3(0,0.01,0);
   ctx.save();ctx.globalAlpha=.22*(0.4+0.6*sky.light);ctx.fillStyle="#000";
-  ctx.beginPath();ctx.ellipse(g0.x,g0.y,Math.max(1,0.30*k*g0.s),Math.max(1,0.055*k*g0.s),0,0,TAU);ctx.fill();ctx.restore();
-  if(pr.q<q.pedSimpleQ){
-   const hip=P3(0,0.90,0), top=P3(0,1.62,0), shd=P3(0,1.42,0), ft=P3(0,0.06,0);
-   ctx.strokeStyle=rgb(pants);ctx.lineWidth=Math.max(1,0.19*k*hip.s);ctx.lineCap="round";
+  ctx.beginPath();ctx.ellipse(g0.x,g0.y,Math.max(1,0.34*k*g0.s),Math.max(1,0.06*k*g0.s),0,0,TAU);ctx.fill();ctx.restore();
+  if(U*1.72*k<Math.max(1,(ctx.canvas&&ctx.canvas.height||1080)/1080)*58){
+   const hip=P3(0,0.90,0), top=P3(0,1.64,0), shd=P3(0,1.42,0), ft=P3(0,0.06,0);
+   ctx.strokeStyle=rgb(pants);ctx.lineWidth=Math.max(1,0.21*k*hip.s);ctx.lineCap="round";
    ctx.beginPath();ctx.moveTo(hip.x,hip.y);ctx.lineTo(ft.x,ft.y);ctx.stroke();
-   ctx.strokeStyle=rgb(shirt);ctx.lineWidth=Math.max(1,0.30*k*shd.s);
+   ctx.strokeStyle=rgb(shirt);ctx.lineWidth=Math.max(1,0.33*k*shd.s);
    ctx.beginPath();ctx.moveTo(shd.x,shd.y);ctx.lineTo(hip.x,hip.y);ctx.stroke();
-   ctx.fillStyle=rgb(skin);ctx.beginPath();ctx.arc(top.x,top.y,Math.max(1,0.11*k*top.s),0,TAU);ctx.fill();
+   ctx.fillStyle=rgb(skin);ctx.beginPath();ctx.arc(top.x,top.y,Math.max(1,0.12*k*top.s),0,TAU);ctx.fill();
    ctx.restore();return;
   }
   const parts=[];
-  const seg=(A,B,wd,col)=>{parts.push({d:(A.d+B.d)/2,f:()=>{
-    ctx.strokeStyle=rgb(col);ctx.lineWidth=Math.max(1,wd*((A.s+B.s)/2));ctx.lineCap="round";
+  const seg=(A,B,wd,col,cap)=>{parts.push({d:(A.d+B.d)/2,f:()=>{
+    ctx.strokeStyle=rgb(col);ctx.lineWidth=Math.max(1,wd*((A.s+B.s)/2));ctx.lineCap=cap||"round";
     ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();}})};
+  const sleeveLong=(ped.ph*13|0)%3!==0;
   for(const sg of [-1,1]){
     const q1=ph+(sg>0?0:Math.PI);
     const a1=amp*Math.sin(q1);
-    const flex=0.10+0.80*Math.max(0,Math.sin(q1+0.95));
-    const HIP=P3(0.088*sg*k,0.90-bob,0);
-    const KN=P3(0.088*sg*k,(0.90-bob)-0.44*Math.cos(a1),0.44*Math.sin(a1));
-    const AN=P3(0.088*sg*k,(0.90-bob)-0.44*Math.cos(a1)-0.42*Math.cos(a1-flex),0.44*Math.sin(a1)+0.42*Math.sin(a1-flex));
-    seg(HIP,KN,0.115*k,pants);seg(KN,AN,0.085*k,pants);
-    parts.push({d:(AN.d+HIP.d)/2,f:()=>{ctx.fillStyle=rgb(mix(pants,[20,18,16],.45));
-      ctx.beginPath();ctx.ellipse(AN.x,AN.y,Math.max(1,0.10*k*AN.s),Math.max(1,0.05*k*AN.s),0,0,TAU);ctx.fill();}});
-    const a2=-0.44*amp*Math.sin(q1);
-    const SHO=P3(0.175*sg*k,1.40-bob,lean*0.5);
-    const EL=P3(0.175*sg*k,1.40-bob-0.29*Math.cos(a2),lean*0.5+0.29*Math.sin(a2));
-    const HD=P3(0.175*sg*k,1.40-bob-0.29*Math.cos(a2)-0.27*Math.cos(a2+0.5),lean*0.5+0.29*Math.sin(a2)+0.27*Math.sin(a2+0.5));
-    seg(SHO,EL,0.085*k,mix(shirt,[0,0,0],0.10));seg(EL,HD,0.070*k,skin);
+    const flex=0.10+0.85*Math.max(0,Math.sin(q1+0.95));
+    const y0=0.90-bob;
+    const HIP=P3(0.092*sg*k,y0,0);
+    const KN=P3(0.092*sg*k,y0-0.44*Math.cos(a1),0.44*Math.sin(a1));
+    const ay=y0-0.44*Math.cos(a1)-0.42*Math.cos(a1-flex), aw=0.44*Math.sin(a1)+0.42*Math.sin(a1-flex);
+    const AN=P3(0.092*sg*k,ay,aw);
+    const TOE=P3(0.092*sg*k,Math.max(0.025,ay-0.06),aw+0.17);
+    seg(HIP,KN,0.128*k,pants);seg(KN,AN,0.098*k,pants);
+    seg(AN,TOE,0.085*k,shoeC);
+    const a2=-0.50*amp*Math.sin(q1);
+    const SHO=P3(0.190*sg*k,1.38-bob,lean*0.5);
+    const EL=P3(0.200*sg*k,1.38-bob-0.29*Math.cos(a2),lean*0.5+0.29*Math.sin(a2));
+    const hw=lean*0.5+0.29*Math.sin(a2)+0.27*Math.sin(a2+0.45+0.3*Math.max(0,-Math.sin(q1)));
+    const HD=P3(0.205*sg*k,1.38-bob-0.29*Math.cos(a2)-0.27*Math.cos(a2+0.45),hw);
+    const sleeve=sleeveLong?lit(shirt,.10):skin;
+    seg(SHO,EL,0.108*k,lit(shirt,.10));seg(EL,HD,0.088*k,sleeve);
+    parts.push({d:HD.d,f:()=>{ctx.fillStyle=rgb(skin);ctx.beginPath();ctx.arc(HD.x,HD.y,Math.max(1,0.052*k*HD.s),0,TAU);ctx.fill();}});
   }
-  const pL=P3(-0.095*k,0.88-bob,0),pR=P3(0.095*k,0.88-bob,0);
-  const sL=P3(-0.175*k,1.40-bob,lean*0.5),sR=P3(0.175*k,1.40-bob,lean*0.5);
-  parts.push({d:(sL.d+sR.d)/2,f:()=>{
-    ctx.fillStyle=rgb(shirt);ctx.beginPath();
-    ctx.moveTo(sL.x,sL.y);ctx.lineTo(sR.x,sR.y);ctx.lineTo(pR.x,pR.y);ctx.lineTo(pL.x,pL.y);
-    ctx.closePath();ctx.fill();
-    ctx.strokeStyle=rgb(mix(shirt,[0,0,0],0.22));ctx.lineWidth=Math.max(1,0.02*k*sL.s);ctx.stroke();}});
-  const NECK=P3(0,1.45-bob,lean*0.5), HC=P3(0,1.575-bob,lean*0.65);
-  seg(NECK,HC,0.075*k,skin);
-  parts.push({d:HC.d,f:()=>{
-    const rr2=Math.max(1,0.105*k*HC.s);
-    ctx.fillStyle=rgb(skin);ctx.beginPath();ctx.arc(HC.x,HC.y,rr2,0,TAU);ctx.fill();
-    if(ch>-0.25){
-      ctx.fillStyle=rgb(hair);ctx.beginPath();ctx.arc(HC.x,HC.y-rr2*0.18,rr2*1.02,Math.PI*1.02,TAU*1.02);ctx.fill();
+  /* الجذع */
+  const tp=[];
+  for(const su of [-1,1])for(const sw2 of [-1,1]){
+   tp.push(P3(su*0.205*k,1.36-bob,lean*0.5+sw2*0.095));
+   tp.push(P3(su*0.115*k,1.46-bob,lean*0.5+sw2*0.085));
+   tp.push(P3(su*0.150*k,0.86-bob,sw2*0.085));
+  }
+  const hull=(pts)=>{pts=pts.slice().sort((p1,p2)=>p1.x-p2.x||p1.y-p2.y);
+   const cr=(o,a2,b2)=>(a2.x-o.x)*(b2.y-o.y)-(a2.y-o.y)*(b2.x-o.x);
+   const lo=[];for(const p1 of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p1)<=0)lo.pop();lo.push(p1)}
+   const up=[];for(let i=pts.length-1;i>=0;i--){const p1=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p1)<=0)up.pop();up.push(p1)}
+   lo.pop();up.pop();return lo.concat(up)};
+  const hl=hull(tp);
+  const tdepth=tp.reduce((m2,p1)=>m2+p1.d,0)/tp.length;
+  const front=-ch, side=sh;          /* front>0: وشه للكاميرا */
+  parts.push({d:tdepth,f:()=>{
+    const gx0=Math.min(...hl.map(p1=>p1.x)),gx1=Math.max(...hl.map(p1=>p1.x));
+    const gy0=Math.min(...hl.map(p1=>p1.y)),gy1=Math.max(...hl.map(p1=>p1.y));
+    const gr=ctx.createLinearGradient(gx0,0,gx1,0);
+    const sd=cl(side,-1,1);
+    gr.addColorStop(0,rgb(lit(shirt,sd>0?.00:.14)));gr.addColorStop(1,rgb(lit(shirt,sd>0?.14:.00)));
+    ctx.fillStyle=gr;ctx.beginPath();
+    hl.forEach((p1,i)=>i?ctx.lineTo(p1.x,p1.y):ctx.moveTo(p1.x,p1.y));
+    ctx.closePath();ctx.lineJoin="round";ctx.fill();
+    ctx.strokeStyle=rgb(lit(shirt,.28));ctx.lineWidth=Math.max(1,0.016*k*tp[0].s);ctx.stroke();
+    /* بنطلون: حزام */
+    const cxm=(gx0+gx1)/2, sc=tp[0].s;
+    if(Math.abs(front)>0.35){
+     ctx.save();ctx.beginPath();hl.forEach((p1,i)=>i?ctx.lineTo(p1.x,p1.y):ctx.moveTo(p1.x,p1.y));ctx.closePath();ctx.clip();
+     if(front>0){ /* قدام: فتحة رقبة وزراير */
+      const nk=P3(0,1.44-bob,lean*0.5-0.08);
+      ctx.fillStyle=rgb(skin);ctx.beginPath();
+      ctx.moveTo(nk.x-0.07*k*sc,gy0);ctx.lineTo(nk.x+0.07*k*sc,gy0);ctx.lineTo(nk.x,gy0+0.17*k*sc);ctx.closePath();ctx.fill();
+      ctx.strokeStyle=rgb(lit(shirt,.30));ctx.lineWidth=Math.max(1,0.014*k*sc);
+      ctx.beginPath();ctx.moveTo(nk.x,gy0+0.17*k*sc);ctx.lineTo(nk.x,gy1);ctx.stroke();
+     }else{ /* ورا: خط ضهر وياقة عالية */
+      ctx.strokeStyle=rgb(lit(shirt,.22));ctx.lineWidth=Math.max(1,0.014*k*sc);
+      ctx.beginPath();ctx.moveTo(cxm,gy0+0.04*k*sc);ctx.lineTo(cxm,gy1);ctx.stroke();
+      ctx.fillStyle=rgba(lit(shirt,.18),0.55);
+      ctx.fillRect(gx0,gy0,gx1-gx0,0.07*k*sc);
+     }
+     ctx.fillStyle=rgb(lit(pants,.2));ctx.fillRect(gx0,gy1-0.05*k*sc,gx1-gx0,0.05*k*sc);
+     ctx.restore();
+    }
+  }});
+  /* الراس */
+  const NECK=P3(0,1.44-bob,lean*0.5), HC=P3(0,1.58-bob,lean*0.65);
+  seg(NECK,HC,0.08*k,lit(skin,.06));
+  parts.push({d:HC.d-0.05,f:()=>{
+    const rr2=Math.max(1,0.108*k*HC.s);
+    const hx=HC.x, hy=HC.y-rr2*0.1;
+    /* الجمجمة بيضاوية */
+    ctx.fillStyle=rgb(skin);ctx.beginPath();ctx.ellipse(hx,hy,rr2*0.92,rr2*1.12,0,0,TAU);ctx.fill();
+    /* ودن */
+    if(Math.abs(side)>0.5){ctx.fillStyle=rgb(lit(skin,.1));ctx.beginPath();ctx.ellipse(hx-side*rr2*0.05,hy+rr2*0.1,rr2*0.16,rr2*0.26,0,0,TAU);ctx.fill()}
+    if(front<-0.15){
+      /* من ورا: شعر مغطي الراس */
+      ctx.fillStyle=rgb(hair);ctx.beginPath();ctx.ellipse(hx,hy-rr2*0.04,rr2*0.97,rr2*1.14,0,0,TAU);ctx.fill();
     }else{
-      ctx.fillStyle=rgb(hair);ctx.beginPath();ctx.arc(HC.x,HC.y-rr2*0.10,rr2*1.02,Math.PI*1.05,TAU*1.02);ctx.fill();
-      ctx.fillStyle="rgba(30,24,20,.85)";
-      const ex=rr2*0.36, ey=HC.y+rr2*0.06;
-      ctx.beginPath();ctx.arc(HC.x-ex,ey,rr2*0.11,0,TAU);ctx.fill();
-      ctx.beginPath();ctx.arc(HC.x+ex,ey,rr2*0.11,0,TAU);ctx.fill();
-    }}});
+      /* شعر فوق الجبهة (بيقل لما يلف) */
+      ctx.fillStyle=rgb(hair);ctx.beginPath();
+      ctx.ellipse(hx-side*rr2*0.10,hy-rr2*0.30,rr2*0.97,rr2*0.86,0,Math.PI*1.0,TAU*1.0);ctx.closePath();ctx.fill();
+      if(Math.abs(side)>0.6){ctx.beginPath();ctx.ellipse(hx-side*rr2*0.42,hy-rr2*0.05,rr2*0.5,rr2*0.9,0,0,TAU);ctx.fill()}
+      /* وش */
+      const fx=hx+side*rr2*0.48;
+      const eo=rr2*0.34*Math.max(0.25,front), ey=hy+rr2*0.02;
+      ctx.fillStyle="#f4efe8";
+      for(const e of [-1,1]){const ex=fx+e*eo;
+        if(Math.abs(side)>0.8&&e===(side>0?-1:1))continue;
+        ctx.beginPath();ctx.ellipse(ex,ey,rr2*0.13,rr2*0.085,0,0,TAU);ctx.fill();}
+      ctx.fillStyle="rgb(26,20,18)";
+      for(const e of [-1,1]){const ex=fx+e*eo+side*rr2*0.04;
+        if(Math.abs(side)>0.8&&e===(side>0?-1:1))continue;
+        ctx.beginPath();ctx.arc(ex,ey,rr2*0.062,0,TAU);ctx.fill();}
+      /* حواجب */
+      ctx.strokeStyle=rgb(lit(hair,0));ctx.lineWidth=Math.max(1,rr2*0.07);ctx.lineCap="round";
+      for(const e of [-1,1]){if(Math.abs(side)>0.8&&e===(side>0?-1:1))continue;const ex=fx+e*eo;
+        ctx.beginPath();ctx.moveTo(ex-rr2*0.14,ey-rr2*0.17);ctx.lineTo(ex+rr2*0.14,ey-rr2*0.20);ctx.stroke();}
+      /* مناخير */
+      ctx.fillStyle=rgb(lit(skin,.16));ctx.beginPath();
+      const nx=fx+side*rr2*0.30, ny=hy+rr2*0.30;
+      ctx.moveTo(nx,ny-rr2*0.28);ctx.lineTo(nx+rr2*(0.11+0.16*Math.abs(side)),ny);ctx.lineTo(nx-rr2*0.11*(1-Math.abs(side)),ny+rr2*0.02);ctx.closePath();ctx.fill();
+      /* بق */
+      ctx.strokeStyle="rgb(120,60,54)";ctx.lineWidth=Math.max(1,rr2*0.06);
+      ctx.beginPath();ctx.moveTo(fx-rr2*0.15*(1-0.6*Math.abs(side)),hy+rr2*0.58);ctx.lineTo(fx+rr2*0.15*(1-0.6*Math.abs(side)),hy+rr2*0.58);ctx.stroke();
+    }
+  }});
   parts.sort((p1,p2)=>p2.d-p1.d);
   for(const pp of parts)pp.f();
   ctx.restore();
