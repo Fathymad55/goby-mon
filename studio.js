@@ -83,8 +83,14 @@ function stShell(){
       <span class="sttime" id="stTime">0.00 / 5.00</span>
       <label class="ds-lab" style="margin:0;flex:none">المدة</label>
       <input id="stDur" class="ds-in" type="number" min="0.5" max="60" step="0.5" value="5" style="width:74px;flex:none">
-      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:96px">تصدير PNG</button>
+      <select id="stFr" class="ds-in" style="width:108px;flex:none" title="مقاس التصدير"></select>
+      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
+      <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
+      <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="تراكب بشفافية حقيقية (ProRes 4444 MOV أو تسلسل PNG)">ألفا</button>
+      <button id="stExC" class="ds-btn" style="flex:none;min-width:70px" title="نفس المحتوى على أخضر موحّد للتركيب بالكروما">كروما</button>
+      <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
       <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
+      <span class="sttime" id="stExSt" style="flex-basis:100%"></span>
     </div>
    </div>
   </div>`;
@@ -97,6 +103,20 @@ function stShell(){
  $("#stPng").onclick=()=>STU.exportPNG();
 
  $("#stAdd").onclick=()=>STU.addToTimeline();
+ if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+  const stt=$("#stExSt");
+  const run=async(fn)=>{const bs=["#stExV","#stExA","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
+   try{const r=await fn(q=>{if(stt)stt.textContent="بيصدّر… "+Math.round(q*100)+"%"});
+    if(stt)stt.textContent=r&&r.W?("تم: "+r.W+"×"+r.H+(r.codec?" ("+r.codec+")":"")):"تم";
+    if(typeof toast==="function")toast("التصدير خلص")}catch(e){if(stt)stt.textContent="فشل: "+String(e&&e.message||e).slice(0,100);
+    if(typeof toast==="function")toast("التصدير فشل: "+String(e&&e.message||e).slice(0,100))}
+   finally{bs.forEach(b=>b&&(b.disabled=false))}};
+  const P=()=>Object.assign({},STU.params,{dur:STU.dur});
+  $("#stExV").onclick=()=>run(q=>STEXPORT.exportVideo(STU.tool,P(),fr.value,q));
+  $("#stExA").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"alpha",q));
+  $("#stExC").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"chroma",q));
+  $("#stExK").onclick=()=>run(q=>STEXPORT.exportCamtasia(STU.tool,P(),fr.value,q));
+ }else{["#stFr","#stExV","#stExA","#stExC","#stExK"].forEach(s=>{const b=$(s);if(b)b.style.display="none"})}
  $("#stSaveP").onclick=()=>STU.saveProject();
  $("#stSearch").oninput=()=>STU.paintGrid();
  el.querySelector("#stCat").onclick=e=>{const b=e.target.closest("button");if(!b)return;STU.cat=b.dataset.c;STU.paintGrid()};

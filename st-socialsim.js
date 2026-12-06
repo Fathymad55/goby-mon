@@ -62,7 +62,7 @@
   const C=PLAT[p.platform]||PLAT.fb,rtl=p.dir!=="ltr";
   if(!opt.nobg){x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H)}
   const a=opt.nobg?1:clamp(t/.55),pop=opt.nobg?1:outB(a);
-  const cw=W-120,cx0=60,pad=36;
+  const cw=opt.cw||(W-120),cx0=opt.cx0!=null?opt.cx0:(opt.cw?Math.round((W-cw)/2):60),pad=36;
   x.direction=rtl?"rtl":"ltr";
   const al=rtl?"right":"left",ax=rtl?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
   // measure
@@ -119,6 +119,94 @@
   x.restore();x.direction="ltr";return total;
  }
 
+ /* ===== مشهد المنشور في إطار عريض: صفحة تصفح حقيقية (شريط فوق + عمود تنقّل + الكارت + ترندات + بوست تالي) ===== */
+ function wideGeo(W,H){
+  const navH=Math.round(H*.078),gap=Math.round(W*.016),sideW=Math.round(W*.2),cardW=Math.round(W*.335);
+  const cardX=Math.round(sideW+gap+((W-sideW-gap*2)-cardW)/2);
+  return {navH,gap,sideW,cardW,cardX,cardY:navH+gap};
+ }
+ function drawChrome(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark;
+  x.save();
+  x.fillStyle=D?"#0f1115":"#ffffff";x.fillRect(0,0,W,G.navH);
+  x.fillStyle=(C.sub||"#888")+"33";x.fillRect(0,G.navH-2,W,2);
+  x.textBaseline="middle";x.direction=rtl?"rtl":"ltr";
+  /* اسم المنصة */
+  x.textAlign=rtl?"right":"left";x.fillStyle=C.acc;x.font="800 "+Math.round(G.navH*.34)+"px "+FONT;
+  const nx=rtl?W-G.gap:G.gap;x.fillText(C.n||"",nx,G.navH/2);
+  /* شريط بحث */
+  const bw=Math.round(W*.26),bh=Math.round(G.navH*.56),bx=rtl?G.gap+Math.round(W*.05):W-G.gap-Math.round(W*.05)-bw,by=(G.navH-bh)/2;
+  x.fillStyle=D?"#1b1e24":"#eff1f4";rr(x,bx,by,bw,bh,bh/2);x.fill();
+  x.strokeStyle=(C.sub||"#888")+"55";x.lineWidth=2;rr(x,bx,by,bw,bh,bh/2);x.stroke();
+  x.fillStyle=C.sub;x.font="500 "+Math.round(bh*.42)+"px "+FONT;x.textAlign=rtl?"right":"left";
+  x.fillText(p.query&&p.kind==="search"?p.query:(rtl?"ابحث…":"Search…"),rtl?bx+bw-bh*.6:bx+bh*.6,by+bh/2);
+  /* أفاتار + قائمة */
+  const ar=Math.round(G.navH*.3),ax=rtl?W-G.gap-bw-Math.round(W*.09):G.gap+bw+Math.round(W*.09);
+  avatar(x,ax,G.navH/2,ar,p,C);
+  for(let i=0;i<3;i++){x.fillStyle=C.sub;x.beginPath();x.arc(rtl?ax-ar-34-i*16:ax+ar+34+i*16,G.navH/2,4,0,7);x.fill()}
+  x.restore();
+ }
+ function drawSidebar(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark,rows=[["الأكثر تداولًا","#فيديو_قصير","12.4 ألف منشور"],["مقترح لك","أدوات مونتاج مجانية","8.1 ألف منشور"],["ترند في مصر","جوبي مون","3.2 ألف منشور"]];
+  const x0=rtl?W-G.sideW-G.gap:G.gap,y0=G.navH+G.gap,rh=Math.round(H*.16);
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="middle";
+  x.fillStyle=D?"#15181e":"#ffffff";rr(x,x0,y0,G.sideW,rh*3+G.gap*2,26);x.fill();
+  rows.forEach((r,i)=>{
+   const ry=y0+i*(rh+G.gap)+Math.round(rh*.22);
+   x.textAlign=rtl?"right":"left";const tx=rtl?x0+G.sideW-28:x0+28;
+   x.fillStyle=C.sub;x.font="600 "+Math.round(H*.019)+"px "+FONT;x.fillText(r[0],tx,ry);
+   x.fillStyle=C.fg;x.font="800 "+Math.round(H*.026)+"px "+FONT;x.fillText(r[1],tx,ry+Math.round(H*.036));
+   x.fillStyle=C.sub;x.font="500 "+Math.round(H*.018)+"px "+FONT;x.fillText(r[2],tx,ry+Math.round(H*.068));
+   if(i<rows.length-1){x.fillStyle=(C.sub||"#888")+"2e";x.fillRect(x0+24,ry+Math.round(H*.086),G.sideW-48,1)}
+  });
+  x.restore();
+ }
+ /* عمود تنقّل شمال الصفحة عشان الفيد العريض يبقى هيئة ديسكتوب كاملة مش كارت في الفراغ */
+ function drawLeftNav(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark,rows=["الرئيسية","الأصدقاء","مقاطع فيديو","مجموعات","سوق"];
+  const x0=rtl?G.gap:W-G.sideW-G.gap,y0=G.navH+G.gap,rh=Math.round(H*.075);
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="middle";
+  x.fillStyle=D?"#15181e":"#ffffff";rr(x,x0,y0,G.sideW,rh*(rows.length+1)+G.gap*2,26);x.fill();
+  const pad=Math.round(G.sideW*.09),r=Math.round(H*.028);
+  const ax=rtl?x0+G.sideW-pad-r:x0+pad+r,ay=y0+pad+r;
+  avatar(x,ax,ay,r,p,C);
+  x.textAlign=rtl?"right":"left";
+  const tx=rtl?ax-r-14:ax+r+14;
+  x.fillStyle=C.fg;x.font="800 "+Math.round(H*.023)+"px "+FONT;x.fillText(p.name||"جوبي مون",tx,ay-Math.round(H*.012));
+  x.fillStyle=C.sub;x.font="500 "+Math.round(H*.017)+"px "+FONT;x.fillText("الحساب الشخصي",tx,ay+Math.round(H*.021));
+  rows.forEach((nm,i)=>{
+   const ry=y0+pad*2+r*2+i*rh+Math.round(rh*.5);
+   if(i===0){x.fillStyle=(C.acc||"#888")+"1f";rr(x,x0+pad*.6,ry-rh*.4,G.sideW-pad*1.2,rh*.8,14);x.fill()}
+   x.textAlign=rtl?"right":"left";
+   x.fillStyle=i===0?C.acc:C.fg;x.font=(i===0?"800 ":"600 ")+Math.round(H*.021)+"px "+FONT;
+   x.fillText(nm,rtl?x0+G.sideW-pad:x0+pad,ry);
+  });
+  x.restore();
+ }
+ function drawTeaser(x,p,t,W,H,C,rtl,y){
+  const G=wideGeo(W,H),D=p.dark,it=(p.feed&&p.feed[1])||{name:"منى سمير",text:"النهارده جربت مونتاج الموبايل وطلع أحلى من المتوقع.",time:"منذ 5 ساعات"};
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="alphabetic";
+  const h=Math.round(H*.30);
+  x.shadowColor="#00000030";x.shadowBlur=30;x.shadowOffsetY=8;rr(x,G.cardX,y,G.cardW,h,30);x.fillStyle=D?"#15181e":C.card;x.fill();x.shadowColor="transparent";
+  const pad=Math.round(G.cardW*.055),r=Math.round(G.cardW*.062),cxA=rtl?G.cardX+G.cardW-pad-r:G.cardX+pad+r,cyA=y+pad+r;
+  avatar(x,cxA,cyA,r,{name:it.name},C);
+  const tx=rtl?cxA-r-18:cxA+r+18;x.textAlign=rtl?"right":"left";
+  x.fillStyle=C.fg;x.font="800 "+Math.round(G.cardW*.055)+"px "+FONT;x.fillText(it.name||"",tx,cyA+2);
+  x.fillStyle=C.sub;x.font="500 "+Math.round(G.cardW*.042)+"px "+FONT;x.fillText(it.time||"منذ 5 ساعات",tx,cyA+Math.round(G.cardW*.062));
+  const lines=wrap(x,it.text||"",G.cardW-pad*2-10);
+  x.fillStyle=C.fg;x.font="600 "+Math.round(G.cardW*.052)+"px "+FONT;
+  lines.slice(0,3).forEach((l,i)=>x.fillText(l,rtl?G.cardX+G.cardW-pad:G.cardX+pad,cyA+r+Math.round(G.cardW*.075)+i*Math.round(G.cardW*.068)));
+  x.restore();
+ }
+ function renderWidePost(x,p,t,W,H){
+  const C=PLAT[p.platform]||PLAT.fb,rtl=p.dir!=="ltr",G=wideGeo(W,H);
+  x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H);
+  drawSidebar(x,p,t,W,H,C,rtl);
+  drawLeftNav(x,p,t,W,H,C,rtl);
+  const h1=renderPost(x,Object.assign({},p),t,W,H,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX});
+  drawTeaser(x,p,t,W,H,C,rtl,G.cardY+h1+G.gap);
+  drawChrome(x,p,t,W,H,C,rtl);
+ }
  function renderSearch(x,p,t,W,H){
   const D=p.dark,bg=D?"#16181d":"#ffffff",fg=D?"#eceff4":"#202124",sub=D?"#9aa0a6":"#5f6368",ln=D?"#3c4043":"#dfe1e5",rtl=p.dir!=="ltr";
   x.fillStyle=bg;x.fillRect(0,0,W,H);x.textBaseline="middle";x.direction=rtl?"rtl":"ltr";
@@ -236,7 +324,7 @@
   const post=(q,opt,toff)=>{
    opt=opt||{};toff=toff||0;
    const C2=PLAT[q.platform]||PLAT.fb,rtl2=q.dir!=="ltr";
-   const cw=W-120,cx0=60,pad=36,al=rtl2?"right":"left",axx=rtl2?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
+   const cw=opt.cw||(W-120),cx0=opt.cx0!=null?opt.cx0:(opt.cw?Math.round((W-cw)/2):60),pad=36,al=rtl2?"right":"left",axx=rtl2?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
    const lines=mwrap(q.text,38,"600",inner);
    const hHead=118,hText=lines.length*56+24;
    const mediaH=Math.round(inner*(q.platform==="ig"?.78:.62));
@@ -377,6 +465,15 @@
     ds.slice(0,2).forEach((l,j)=>TX("desc"+(i+1)+"_"+(j+1),l,ex,yy+86+j*34+25*.36,25,fg,"500",rtlS?"right":"left",0));
     yy+=170;
    });
+  }else if(W/H>=1.4&&p.kind==="post"){
+   const C2=PLAT[p.platform]||PLAT.fb,rtl2=p.dir!=="ltr",G=wideGeo(W,H);
+   P("bg",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H)},0);
+   P("sidebar",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H);drawSidebar(c,p,t,W,H,C2,rtl2)},0);
+   P("leftnav",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H);drawSidebar(c,p,t,W,H,C2,rtl2);drawLeftNav(c,p,t,W,H,C2,rtl2)},0);
+   post(p,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX},0);
+   let meas=Math.round(H*.79);try{const mc=document.createElement("canvas");mc.width=64;mc.height=64;const mh=renderPost(mc.getContext("2d"),Object.assign({},p),t,W,H,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX});if(mh>0)meas=G.cardY+mh+G.gap}catch(e){}
+   P("nextpost",0,0,W,H,c=>drawTeaser(c,p,t,W,H,C2,rtl2,meas),0);
+   P("chrome",0,0,W,H,c=>drawChrome(c,p,t,W,H,C2,rtl2),0);
   }else{
    post(p,{},0);
   }
@@ -391,15 +488,15 @@
   const f=FRAMES[p.frame];
   if(!f)return p.kind==="search"?{w:1280,h:720}:p.kind==="call"?{w:1080,h:1920}:{w:1080,h:1350};
   /* كارت المنشور بيتصمّم كارت (بمقاسه) وبيتوسّط الإطار — صفحات (بحث/فيد/تعليقات/مكالمة) بتتعاد تخطيطها على نفس نسبة الإطار */
-  if(p.kind==="post")return {w:1080,h:1350};
   const ar=f.w/f.h;
+  if(p.kind==="post")return ar>=1.4?{w:1920,h:Math.round(1920/ar)}:{w:1080,h:1350};
   if(ar<1)return p.kind==="search"?{w:1080,h:1350}:{w:1080,h:Math.round(1080/ar)};
   return {w:1920,h:Math.round(1920/ar)};
  }
  function fitOf(p,W,H){const D=designOf(p);const k=Math.min(W/D.w,H/D.h);return {D,k,ox:(W-D.w*k)/2,oy:(H-D.h*k)/2}}
  function sizeOf(p){const f=FRAMES[p.frame];return f?{w:f.w,h:f.h}:designOf(p)}
  function drawScene(x,p,t,W,H){
-  if(p.kind==="search")renderSearch(x,p,t,W,H);else if(p.kind==="feed")renderFeed(x,p,t,W,H);else if(p.kind==="comments")renderComments(x,p,t,W,H);else if(p.kind==="call")renderCall(x,p,t,W,H);else renderPost(x,p,t,W,H);
+  if(p.kind==="search")renderSearch(x,p,t,W,H);else if(p.kind==="feed")renderFeed(x,p,t,W,H);else if(p.kind==="comments")renderComments(x,p,t,W,H);else if(p.kind==="call")renderCall(x,p,t,W,H);else if(W/H>=1.4)renderWidePost(x,p,t,W,H);else renderPost(x,p,t,W,H);
  }
  function render(cv,p,t){
   const T=sizeOf(p);if(cv.width!==T.w||cv.height!==T.h){cv.width=T.w;cv.height=T.h}
@@ -426,10 +523,11 @@
  /* ===== تصدير المشهد من جوه الأداة، بالمقاس المختار، فريم فريم ===== */
  function ssToast(m){try{toast(m)}catch(e){}}
  async function ssExportScene(p,frame,onProg){
-  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
-  const W=T.w-T.w%2,H=T.h-T.h%2,fps=30,dur=Math.max(.5,+p.dur||6);
+  const p2=(frame&&FRAMES[frame])?Object.assign({},p,{frame}):p;
+  const T=sizeOf(p2);
+  const W=T.w-T.w%2,H=T.h-T.h%2,fps=30,dur=Math.min(120,Math.max(.5,+p2.dur||6));
   if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined")){ssToast("التصدير السريع مش مدعوم في المتصفح ده");return null}
-  const bitrate=Math.round(Math.min(60e6,Math.max(4e6,W*H*fps*.12)));
+  const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
   let codec=null;try{codec=await pickCodecKind("avc",W,H,fps,bitrate)}catch(e){}
   if(!codec){ssToast("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);return null}
   const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"});
@@ -437,26 +535,32 @@
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const total=Math.max(1,Math.round(dur*fps));
+  let kfC=null;try{const sel=(S.clips||[]).find(x=>x.id===S.sel);
+   if(sel&&sel.st&&sel.st.tool==="socialsim"&&sel.kf&&sel.kf["st.scroll"]&&sel.kf["st.scroll"].length)kfC=sel;
+   else kfC=(S.clips||[]).find(x=>x.st&&x.st.tool==="socialsim"&&x.kf&&x.kf["st.scroll"]&&x.kf["st.scroll"].length)}catch(e){}
   for(let i=0;i<total;i++){
-   render(cv,p,i/fps);
+   let pp=p2;
+   if(kfC){pp=Object.assign({},p2);try{pp.scroll=kfVal(kfC,"st.scroll",Math.max(0,i/fps-(kfC.start||0)))}catch(e){}}
+   render(cv,pp,i/fps);
    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
    ve.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
    if(onProg)onProg((i+1)/total);
-   if(ve.encodeQueueSize>6)await new Promise(r=>setTimeout(r,0));
+   while(ve.encodeQueueSize>8)await new Promise(r=>setTimeout(r,16));
    if(err)break;
   }
-  try{await ve.flush()}catch(e){err=err||e}
+  if(err){try{ve.close()}catch(e){}ssToast("فشل التشفير: "+String((err&&err.message)||err).slice(0,120));return null}
+  try{await ve.flush()}catch(e){try{ve.close()}catch(e2){}ssToast("فشل التشفير: "+String((e&&e.message)||e).slice(0,120));return null}
   try{ve.close()}catch(e){}
-  if(err){ssToast("فشل التشفير: "+String((err&&err.message)||err).slice(0,120));return null}
   muxer.finalize();
   const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});
   await deliverBlob(blob,"mp4");
   return {W,H,bytes:blob.size,frames:total,codec};
  }
  async function ssExportPng(p,frame){
-  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
+  const p2=(frame&&FRAMES[frame])?Object.assign({},p,{frame}):p;
+  const T=sizeOf(p2);
   const cv=document.createElement("canvas");cv.width=T.w;cv.height=T.h;
-  render(cv,p,Math.min(2.2,+p.dur||6));
+  render(cv,p2,Math.min(2.2,+p2.dur||6));
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
   if(!blob){ssToast("مش قادر أطلع الصورة");return null}
   await deliverBlob(blob,"png");return {W:T.w,H:T.h,bytes:blob.size};

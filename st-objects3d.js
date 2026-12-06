@@ -25,7 +25,7 @@
   }
   R.setSize(p.w,p.h,false);
   if(S)S.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
-  S=new THREE.Scene();S.background=new THREE.Color(p.bg);
+  S=new THREE.Scene();if(p.transparentBg){S.background=null;R.setClearColor(0x000000,0)}else{S.background=new THREE.Color(p.bg)}
   CAM=new THREE.PerspectiveCamera(45,p.w/p.h,.1,400);CAM.position.set(0,0,p.camZ);
   const L=Math.max(.2,p.light);
   S.add(new THREE.AmbientLight(0xffffff,.5*L));
@@ -159,7 +159,7 @@
  function render(cv,p,t){
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
-  const sig=[p.kind,p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h].join("~");
+  const sig=[p.kind,p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h,p.transparentBg].join("~");
   if(sig!==SIG||!S){SIG=sig;build(p)}
   const ang=t*Math.PI*2*(p.speed||0);
   GRP.rotation.y=ang;

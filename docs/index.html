@@ -15447,8 +15447,14 @@ function stShell(){
       <span class="sttime" id="stTime">0.00 / 5.00</span>
       <label class="ds-lab" style="margin:0;flex:none">المدة</label>
       <input id="stDur" class="ds-in" type="number" min="0.5" max="60" step="0.5" value="5" style="width:74px;flex:none">
-      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:96px">تصدير PNG</button>
+      <select id="stFr" class="ds-in" style="width:108px;flex:none" title="مقاس التصدير"></select>
+      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
+      <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
+      <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="تراكب بشفافية حقيقية (ProRes 4444 MOV أو تسلسل PNG)">ألفا</button>
+      <button id="stExC" class="ds-btn" style="flex:none;min-width:70px" title="نفس المحتوى على أخضر موحّد للتركيب بالكروما">كروما</button>
+      <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
       <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
+      <span class="sttime" id="stExSt" style="flex-basis:100%"></span>
     </div>
    </div>
   </div>`;
@@ -15461,6 +15467,20 @@ function stShell(){
  $("#stPng").onclick=()=>STU.exportPNG();
 
  $("#stAdd").onclick=()=>STU.addToTimeline();
+ if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+  const stt=$("#stExSt");
+  const run=async(fn)=>{const bs=["#stExV","#stExA","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
+   try{const r=await fn(q=>{if(stt)stt.textContent="بيصدّر… "+Math.round(q*100)+"%"});
+    if(stt)stt.textContent=r&&r.W?("تم: "+r.W+"×"+r.H+(r.codec?" ("+r.codec+")":"")):"تم";
+    if(typeof toast==="function")toast("التصدير خلص")}catch(e){if(stt)stt.textContent="فشل: "+String(e&&e.message||e).slice(0,100);
+    if(typeof toast==="function")toast("التصدير فشل: "+String(e&&e.message||e).slice(0,100))}
+   finally{bs.forEach(b=>b&&(b.disabled=false))}};
+  const P=()=>Object.assign({},STU.params,{dur:STU.dur});
+  $("#stExV").onclick=()=>run(q=>STEXPORT.exportVideo(STU.tool,P(),fr.value,q));
+  $("#stExA").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"alpha",q));
+  $("#stExC").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"chroma",q));
+  $("#stExK").onclick=()=>run(q=>STEXPORT.exportCamtasia(STU.tool,P(),fr.value,q));
+ }else{["#stFr","#stExV","#stExA","#stExC","#stExK"].forEach(s=>{const b=$(s);if(b)b.style.display="none"})}
  $("#stSaveP").onclick=()=>STU.saveProject();
  $("#stSearch").oninput=()=>STU.paintGrid();
  el.querySelector("#stCat").onclick=e=>{const b=e.target.closest("button");if(!b)return;STU.cat=b.dataset.c;STU.paintGrid()};
@@ -16748,7 +16768,7 @@ STU.addToTimeline=function(){
  function render(cv,p,t,st){
   const x=cv.getContext("2d"),W=cv.width,H=cv.height;
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
-  x.fillStyle=p.bg;x.fillRect(0,0,W,H);
+  if(!p.alphaBg){x.fillStyle=p.bg;x.fillRect(0,0,W,H)}
   const R=rnd(12345+ (p.count||0)*7 + Math.round((p.size||.5)*100));
   const sp=Math.max(.05,p.speed||1), tt=t*sp, K=p.kind;
   const fs=Math.round(Math.min(W,H)*(p.size||.5)*.22);
@@ -16923,9 +16943,9 @@ STU.addToTimeline=function(){
   }
 
   if(K==="lightning"){
-   const amb=x.createLinearGradient(0,0,0,H);
+   if(!p.alphaBg){const amb=x.createLinearGradient(0,0,0,H);
    amb.addColorStop(0,p.c1+"2e");amb.addColorStop(1,p.bg);
-   x.fillStyle=amb;x.fillRect(0,0,W,H);
+   x.fillStyle=amb;x.fillRect(0,0,W,H)}
    const phase=(tt*.55)%1;
    const flash=phase<.08?Math.pow(1-phase/.08,2):0;
    x.fillStyle=p.fg;x.globalAlpha=flash*.85;x.fillRect(0,0,W,H);x.globalAlpha=1;
@@ -17022,12 +17042,14 @@ STU.addToTimeline=function(){
      <div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div>
      <div><label class="ds-lab">لون النص</label><input type="color" data-c="fg" value="${p.fg}"></div>
    </div>
+   <div class="ds-acts"><button class="ds-btn" id="moAB">الخلفية: ${p.alphaBg?"شفافة (تراكب فوق مشهد)":"ملوّنة"}</button></div>
    <p class="ds-note">كل الحركة محسوبة بالكود — مفيش فيديو جاهز ولا حقوق. نفس البذرة بتدي نفس النتيجة في المعاينة والتصدير.</p>`;
   h.querySelectorAll(".ds-seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;
    h.querySelectorAll(".ds-seg button").forEach(x=>x.classList.toggle("on",x===b));ctx.set({kind:b.dataset.v},true)});
   h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;
    const lbl=h.querySelector(`[data-v="${k}"]`);if(lbl)lbl.textContent=r.value;ctx.set({[k]:+r.value})});
   h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
+  const ab=h.querySelector("#moAB");if(ab)ab.onclick=()=>ctx.set({alphaBg:p.alphaBg?0:1},true);
   h.querySelector("#moT").oninput=e=>ctx.set({text:e.target.value});
   h.querySelector("#moS").oninput=e=>ctx.set({sub:e.target.value});
  }
@@ -17070,7 +17092,7 @@ STU.addToTimeline=function(){
   }
   R.setSize(p.w,p.h,false);
   if(S)S.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});
-  S=new THREE.Scene();S.background=new THREE.Color(p.bg);
+  S=new THREE.Scene();if(p.transparentBg){S.background=null;R.setClearColor(0x000000,0)}else{S.background=new THREE.Color(p.bg)}
   CAM=new THREE.PerspectiveCamera(45,p.w/p.h,.1,400);CAM.position.set(0,0,p.camZ);
   const L=Math.max(.2,p.light);
   S.add(new THREE.AmbientLight(0xffffff,.5*L));
@@ -17204,7 +17226,7 @@ STU.addToTimeline=function(){
  function render(cv,p,t){
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
-  const sig=[p.kind,p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h].join("~");
+  const sig=[p.kind,p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h,p.transparentBg].join("~");
   if(sig!==SIG||!S){SIG=sig;build(p)}
   const ang=t*Math.PI*2*(p.speed||0);
   GRP.rotation.y=ang;
@@ -17948,7 +17970,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   const C=PLAT[p.platform]||PLAT.fb,rtl=p.dir!=="ltr";
   if(!opt.nobg){x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H)}
   const a=opt.nobg?1:clamp(t/.55),pop=opt.nobg?1:outB(a);
-  const cw=W-120,cx0=60,pad=36;
+  const cw=opt.cw||(W-120),cx0=opt.cx0!=null?opt.cx0:(opt.cw?Math.round((W-cw)/2):60),pad=36;
   x.direction=rtl?"rtl":"ltr";
   const al=rtl?"right":"left",ax=rtl?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
   // measure
@@ -18005,6 +18027,94 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   x.restore();x.direction="ltr";return total;
  }
 
+ /* ===== مشهد المنشور في إطار عريض: صفحة تصفح حقيقية (شريط فوق + عمود تنقّل + الكارت + ترندات + بوست تالي) ===== */
+ function wideGeo(W,H){
+  const navH=Math.round(H*.078),gap=Math.round(W*.016),sideW=Math.round(W*.2),cardW=Math.round(W*.335);
+  const cardX=Math.round(sideW+gap+((W-sideW-gap*2)-cardW)/2);
+  return {navH,gap,sideW,cardW,cardX,cardY:navH+gap};
+ }
+ function drawChrome(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark;
+  x.save();
+  x.fillStyle=D?"#0f1115":"#ffffff";x.fillRect(0,0,W,G.navH);
+  x.fillStyle=(C.sub||"#888")+"33";x.fillRect(0,G.navH-2,W,2);
+  x.textBaseline="middle";x.direction=rtl?"rtl":"ltr";
+  /* اسم المنصة */
+  x.textAlign=rtl?"right":"left";x.fillStyle=C.acc;x.font="800 "+Math.round(G.navH*.34)+"px "+FONT;
+  const nx=rtl?W-G.gap:G.gap;x.fillText(C.n||"",nx,G.navH/2);
+  /* شريط بحث */
+  const bw=Math.round(W*.26),bh=Math.round(G.navH*.56),bx=rtl?G.gap+Math.round(W*.05):W-G.gap-Math.round(W*.05)-bw,by=(G.navH-bh)/2;
+  x.fillStyle=D?"#1b1e24":"#eff1f4";rr(x,bx,by,bw,bh,bh/2);x.fill();
+  x.strokeStyle=(C.sub||"#888")+"55";x.lineWidth=2;rr(x,bx,by,bw,bh,bh/2);x.stroke();
+  x.fillStyle=C.sub;x.font="500 "+Math.round(bh*.42)+"px "+FONT;x.textAlign=rtl?"right":"left";
+  x.fillText(p.query&&p.kind==="search"?p.query:(rtl?"ابحث…":"Search…"),rtl?bx+bw-bh*.6:bx+bh*.6,by+bh/2);
+  /* أفاتار + قائمة */
+  const ar=Math.round(G.navH*.3),ax=rtl?W-G.gap-bw-Math.round(W*.09):G.gap+bw+Math.round(W*.09);
+  avatar(x,ax,G.navH/2,ar,p,C);
+  for(let i=0;i<3;i++){x.fillStyle=C.sub;x.beginPath();x.arc(rtl?ax-ar-34-i*16:ax+ar+34+i*16,G.navH/2,4,0,7);x.fill()}
+  x.restore();
+ }
+ function drawSidebar(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark,rows=[["الأكثر تداولًا","#فيديو_قصير","12.4 ألف منشور"],["مقترح لك","أدوات مونتاج مجانية","8.1 ألف منشور"],["ترند في مصر","جوبي مون","3.2 ألف منشور"]];
+  const x0=rtl?W-G.sideW-G.gap:G.gap,y0=G.navH+G.gap,rh=Math.round(H*.16);
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="middle";
+  x.fillStyle=D?"#15181e":"#ffffff";rr(x,x0,y0,G.sideW,rh*3+G.gap*2,26);x.fill();
+  rows.forEach((r,i)=>{
+   const ry=y0+i*(rh+G.gap)+Math.round(rh*.22);
+   x.textAlign=rtl?"right":"left";const tx=rtl?x0+G.sideW-28:x0+28;
+   x.fillStyle=C.sub;x.font="600 "+Math.round(H*.019)+"px "+FONT;x.fillText(r[0],tx,ry);
+   x.fillStyle=C.fg;x.font="800 "+Math.round(H*.026)+"px "+FONT;x.fillText(r[1],tx,ry+Math.round(H*.036));
+   x.fillStyle=C.sub;x.font="500 "+Math.round(H*.018)+"px "+FONT;x.fillText(r[2],tx,ry+Math.round(H*.068));
+   if(i<rows.length-1){x.fillStyle=(C.sub||"#888")+"2e";x.fillRect(x0+24,ry+Math.round(H*.086),G.sideW-48,1)}
+  });
+  x.restore();
+ }
+ /* عمود تنقّل شمال الصفحة عشان الفيد العريض يبقى هيئة ديسكتوب كاملة مش كارت في الفراغ */
+ function drawLeftNav(x,p,t,W,H,C,rtl){
+  const G=wideGeo(W,H),D=p.dark,rows=["الرئيسية","الأصدقاء","مقاطع فيديو","مجموعات","سوق"];
+  const x0=rtl?G.gap:W-G.sideW-G.gap,y0=G.navH+G.gap,rh=Math.round(H*.075);
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="middle";
+  x.fillStyle=D?"#15181e":"#ffffff";rr(x,x0,y0,G.sideW,rh*(rows.length+1)+G.gap*2,26);x.fill();
+  const pad=Math.round(G.sideW*.09),r=Math.round(H*.028);
+  const ax=rtl?x0+G.sideW-pad-r:x0+pad+r,ay=y0+pad+r;
+  avatar(x,ax,ay,r,p,C);
+  x.textAlign=rtl?"right":"left";
+  const tx=rtl?ax-r-14:ax+r+14;
+  x.fillStyle=C.fg;x.font="800 "+Math.round(H*.023)+"px "+FONT;x.fillText(p.name||"جوبي مون",tx,ay-Math.round(H*.012));
+  x.fillStyle=C.sub;x.font="500 "+Math.round(H*.017)+"px "+FONT;x.fillText("الحساب الشخصي",tx,ay+Math.round(H*.021));
+  rows.forEach((nm,i)=>{
+   const ry=y0+pad*2+r*2+i*rh+Math.round(rh*.5);
+   if(i===0){x.fillStyle=(C.acc||"#888")+"1f";rr(x,x0+pad*.6,ry-rh*.4,G.sideW-pad*1.2,rh*.8,14);x.fill()}
+   x.textAlign=rtl?"right":"left";
+   x.fillStyle=i===0?C.acc:C.fg;x.font=(i===0?"800 ":"600 ")+Math.round(H*.021)+"px "+FONT;
+   x.fillText(nm,rtl?x0+G.sideW-pad:x0+pad,ry);
+  });
+  x.restore();
+ }
+ function drawTeaser(x,p,t,W,H,C,rtl,y){
+  const G=wideGeo(W,H),D=p.dark,it=(p.feed&&p.feed[1])||{name:"منى سمير",text:"النهارده جربت مونتاج الموبايل وطلع أحلى من المتوقع.",time:"منذ 5 ساعات"};
+  x.save();x.direction=rtl?"rtl":"ltr";x.textBaseline="alphabetic";
+  const h=Math.round(H*.30);
+  x.shadowColor="#00000030";x.shadowBlur=30;x.shadowOffsetY=8;rr(x,G.cardX,y,G.cardW,h,30);x.fillStyle=D?"#15181e":C.card;x.fill();x.shadowColor="transparent";
+  const pad=Math.round(G.cardW*.055),r=Math.round(G.cardW*.062),cxA=rtl?G.cardX+G.cardW-pad-r:G.cardX+pad+r,cyA=y+pad+r;
+  avatar(x,cxA,cyA,r,{name:it.name},C);
+  const tx=rtl?cxA-r-18:cxA+r+18;x.textAlign=rtl?"right":"left";
+  x.fillStyle=C.fg;x.font="800 "+Math.round(G.cardW*.055)+"px "+FONT;x.fillText(it.name||"",tx,cyA+2);
+  x.fillStyle=C.sub;x.font="500 "+Math.round(G.cardW*.042)+"px "+FONT;x.fillText(it.time||"منذ 5 ساعات",tx,cyA+Math.round(G.cardW*.062));
+  const lines=wrap(x,it.text||"",G.cardW-pad*2-10);
+  x.fillStyle=C.fg;x.font="600 "+Math.round(G.cardW*.052)+"px "+FONT;
+  lines.slice(0,3).forEach((l,i)=>x.fillText(l,rtl?G.cardX+G.cardW-pad:G.cardX+pad,cyA+r+Math.round(G.cardW*.075)+i*Math.round(G.cardW*.068)));
+  x.restore();
+ }
+ function renderWidePost(x,p,t,W,H){
+  const C=PLAT[p.platform]||PLAT.fb,rtl=p.dir!=="ltr",G=wideGeo(W,H);
+  x.fillStyle=p.bg||C.bg;x.fillRect(0,0,W,H);
+  drawSidebar(x,p,t,W,H,C,rtl);
+  drawLeftNav(x,p,t,W,H,C,rtl);
+  const h1=renderPost(x,Object.assign({},p),t,W,H,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX});
+  drawTeaser(x,p,t,W,H,C,rtl,G.cardY+h1+G.gap);
+  drawChrome(x,p,t,W,H,C,rtl);
+ }
  function renderSearch(x,p,t,W,H){
   const D=p.dark,bg=D?"#16181d":"#ffffff",fg=D?"#eceff4":"#202124",sub=D?"#9aa0a6":"#5f6368",ln=D?"#3c4043":"#dfe1e5",rtl=p.dir!=="ltr";
   x.fillStyle=bg;x.fillRect(0,0,W,H);x.textBaseline="middle";x.direction=rtl?"rtl":"ltr";
@@ -18122,7 +18232,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   const post=(q,opt,toff)=>{
    opt=opt||{};toff=toff||0;
    const C2=PLAT[q.platform]||PLAT.fb,rtl2=q.dir!=="ltr";
-   const cw=W-120,cx0=60,pad=36,al=rtl2?"right":"left",axx=rtl2?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
+   const cw=opt.cw||(W-120),cx0=opt.cx0!=null?opt.cx0:(opt.cw?Math.round((W-cw)/2):60),pad=36,al=rtl2?"right":"left",axx=rtl2?cx0+cw-pad:cx0+pad,inner=cw-pad*2;
    const lines=mwrap(q.text,38,"600",inner);
    const hHead=118,hText=lines.length*56+24;
    const mediaH=Math.round(inner*(q.platform==="ig"?.78:.62));
@@ -18263,6 +18373,15 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     ds.slice(0,2).forEach((l,j)=>TX("desc"+(i+1)+"_"+(j+1),l,ex,yy+86+j*34+25*.36,25,fg,"500",rtlS?"right":"left",0));
     yy+=170;
    });
+  }else if(W/H>=1.4&&p.kind==="post"){
+   const C2=PLAT[p.platform]||PLAT.fb,rtl2=p.dir!=="ltr",G=wideGeo(W,H);
+   P("bg",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H)},0);
+   P("sidebar",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H);drawSidebar(c,p,t,W,H,C2,rtl2)},0);
+   P("leftnav",0,0,W,H,c=>{c.fillStyle=p.bg||C2.bg;c.fillRect(0,0,W,H);drawSidebar(c,p,t,W,H,C2,rtl2);drawLeftNav(c,p,t,W,H,C2,rtl2)},0);
+   post(p,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX},0);
+   let meas=Math.round(H*.79);try{const mc=document.createElement("canvas");mc.width=64;mc.height=64;const mh=renderPost(mc.getContext("2d"),Object.assign({},p),t,W,H,{nobg:true,y:G.cardY,cw:G.cardW,cx0:G.cardX});if(mh>0)meas=G.cardY+mh+G.gap}catch(e){}
+   P("nextpost",0,0,W,H,c=>drawTeaser(c,p,t,W,H,C2,rtl2,meas),0);
+   P("chrome",0,0,W,H,c=>drawChrome(c,p,t,W,H,C2,rtl2),0);
   }else{
    post(p,{},0);
   }
@@ -18277,15 +18396,15 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   const f=FRAMES[p.frame];
   if(!f)return p.kind==="search"?{w:1280,h:720}:p.kind==="call"?{w:1080,h:1920}:{w:1080,h:1350};
   /* كارت المنشور بيتصمّم كارت (بمقاسه) وبيتوسّط الإطار — صفحات (بحث/فيد/تعليقات/مكالمة) بتتعاد تخطيطها على نفس نسبة الإطار */
-  if(p.kind==="post")return {w:1080,h:1350};
   const ar=f.w/f.h;
+  if(p.kind==="post")return ar>=1.4?{w:1920,h:Math.round(1920/ar)}:{w:1080,h:1350};
   if(ar<1)return p.kind==="search"?{w:1080,h:1350}:{w:1080,h:Math.round(1080/ar)};
   return {w:1920,h:Math.round(1920/ar)};
  }
  function fitOf(p,W,H){const D=designOf(p);const k=Math.min(W/D.w,H/D.h);return {D,k,ox:(W-D.w*k)/2,oy:(H-D.h*k)/2}}
  function sizeOf(p){const f=FRAMES[p.frame];return f?{w:f.w,h:f.h}:designOf(p)}
  function drawScene(x,p,t,W,H){
-  if(p.kind==="search")renderSearch(x,p,t,W,H);else if(p.kind==="feed")renderFeed(x,p,t,W,H);else if(p.kind==="comments")renderComments(x,p,t,W,H);else if(p.kind==="call")renderCall(x,p,t,W,H);else renderPost(x,p,t,W,H);
+  if(p.kind==="search")renderSearch(x,p,t,W,H);else if(p.kind==="feed")renderFeed(x,p,t,W,H);else if(p.kind==="comments")renderComments(x,p,t,W,H);else if(p.kind==="call")renderCall(x,p,t,W,H);else if(W/H>=1.4)renderWidePost(x,p,t,W,H);else renderPost(x,p,t,W,H);
  }
  function render(cv,p,t){
   const T=sizeOf(p);if(cv.width!==T.w||cv.height!==T.h){cv.width=T.w;cv.height=T.h}
@@ -18312,10 +18431,11 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  /* ===== تصدير المشهد من جوه الأداة، بالمقاس المختار، فريم فريم ===== */
  function ssToast(m){try{toast(m)}catch(e){}}
  async function ssExportScene(p,frame,onProg){
-  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
-  const W=T.w-T.w%2,H=T.h-T.h%2,fps=30,dur=Math.max(.5,+p.dur||6);
+  const p2=(frame&&FRAMES[frame])?Object.assign({},p,{frame}):p;
+  const T=sizeOf(p2);
+  const W=T.w-T.w%2,H=T.h-T.h%2,fps=30,dur=Math.min(120,Math.max(.5,+p2.dur||6));
   if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined")){ssToast("التصدير السريع مش مدعوم في المتصفح ده");return null}
-  const bitrate=Math.round(Math.min(60e6,Math.max(4e6,W*H*fps*.12)));
+  const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
   let codec=null;try{codec=await pickCodecKind("avc",W,H,fps,bitrate)}catch(e){}
   if(!codec){ssToast("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);return null}
   const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"});
@@ -18323,26 +18443,32 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   const cv=document.createElement("canvas");cv.width=W;cv.height=H;
   const total=Math.max(1,Math.round(dur*fps));
+  let kfC=null;try{const sel=(S.clips||[]).find(x=>x.id===S.sel);
+   if(sel&&sel.st&&sel.st.tool==="socialsim"&&sel.kf&&sel.kf["st.scroll"]&&sel.kf["st.scroll"].length)kfC=sel;
+   else kfC=(S.clips||[]).find(x=>x.st&&x.st.tool==="socialsim"&&x.kf&&x.kf["st.scroll"]&&x.kf["st.scroll"].length)}catch(e){}
   for(let i=0;i<total;i++){
-   render(cv,p,i/fps);
+   let pp=p2;
+   if(kfC){pp=Object.assign({},p2);try{pp.scroll=kfVal(kfC,"st.scroll",Math.max(0,i/fps-(kfC.start||0)))}catch(e){}}
+   render(cv,pp,i/fps);
    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
    ve.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
    if(onProg)onProg((i+1)/total);
-   if(ve.encodeQueueSize>6)await new Promise(r=>setTimeout(r,0));
+   while(ve.encodeQueueSize>8)await new Promise(r=>setTimeout(r,16));
    if(err)break;
   }
-  try{await ve.flush()}catch(e){err=err||e}
+  if(err){try{ve.close()}catch(e){}ssToast("فشل التشفير: "+String((err&&err.message)||err).slice(0,120));return null}
+  try{await ve.flush()}catch(e){try{ve.close()}catch(e2){}ssToast("فشل التشفير: "+String((e&&e.message)||e).slice(0,120));return null}
   try{ve.close()}catch(e){}
-  if(err){ssToast("فشل التشفير: "+String((err&&err.message)||err).slice(0,120));return null}
   muxer.finalize();
   const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});
   await deliverBlob(blob,"mp4");
   return {W,H,bytes:blob.size,frames:total,codec};
  }
  async function ssExportPng(p,frame){
-  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
+  const p2=(frame&&FRAMES[frame])?Object.assign({},p,{frame}):p;
+  const T=sizeOf(p2);
   const cv=document.createElement("canvas");cv.width=T.w;cv.height=T.h;
-  render(cv,p,Math.min(2.2,+p.dur||6));
+  render(cv,p2,Math.min(2.2,+p2.dur||6));
   const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
   if(!blob){ssToast("مش قادر أطلع الصورة");return null}
   await deliverBlob(blob,"png");return {W:T.w,H:T.h,bytes:blob.size};
@@ -18598,6 +18724,170 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   return layers;
  }
  try{window.ALPHA={list,layer,apply,drawTxt,framesOf,version:1}}catch(e){}
+})();
+
+</script>
+<script>
+/* ==========================================================
+   st-export.js — مسار تصدير مشترك لكل أدوات الاستوديو
+   من داخل أي أداة:
+     1) تصدير مباشر MP4 كامل الإطار بمقاس التصدير نفسه (مفيش رندر صغير يتكبّر)
+     2) تراكب بألفا حقيقية: ProRes 4444 MOV عبر ffmpeg.wasm،
+        وبديل مضمون: تسلسل PNG مضغوط ZIP (lossless)
+     3) نسخة كروما على أخضر موحّد (#00B140) بنفس المقاس
+     4) حزمة كامتازيا (project.tscproj + طبقة المحتوى)
+   أدوات التراكب (بتحترم الشفافية): موشن/طقس، شرائح أرقام، مقارنة رقمين،
+   مجسمات 3D، شخصيات 3D، كارت. باقي الأدوات مشاهد كاملة الإطار.
+   ========================================================== */
+(function(){
+ const FRAMES={auto:null,reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
+ const LIST=[["auto","تلقائي"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
+ const GREEN="#00B140";
+ const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card"]);
+
+ function sizeFor(tool,p,frame){
+  if(frame&&FRAMES[frame])return {w:FRAMES[frame].w,h:FRAMES[frame].h};
+  if(p&&p.frame&&FRAMES[p.frame])return {w:FRAMES[p.frame].w,h:FRAMES[p.frame].h};
+  try{return tool.size?tool.size(p):{w:1080,h:1080}}catch(e){return {w:1080,h:1080}}
+ }
+ /* نسخة من الإعدادات متظبطة على مقاس التصدير ووضع الرسم */
+ function patched(p,tool,W,H,mode){
+  let q;try{q=JSON.parse(JSON.stringify(p||{}))}catch(e){q=Object.assign({},p)}
+  if("w" in q||"h" in q){q.w=W;q.h=H}
+  if("aspect" in q)q.aspect=W>H*1.2?"16:9":H>W*1.2?"9:16":"1:1";
+  if("fmt" in q)q.fmt=H>W*1.2?"story":W>H*1.2?"cover":"post";
+  if(mode==="alpha"||mode==="chroma"){
+   if("bgOn" in q)q.bgOn=0;
+   if(tool.id==="motion")q.alphaBg=1;
+   if(tool.id==="objects3d"||tool.id==="char3d")q.transparentBg=1;
+  }
+  return q;
+ }
+ /* رندر فريم واحد بمقاس التصدير نفسه. mode=chroma بيركب على أخضر موحّد من الرندر الأصلي RGBA */
+ function renderFrame(tool,q,dur,tt,W,H,mode,cache){
+  cache=cache||{};
+  let cv=cache.cv;if(!cv)cv=cache.cv=document.createElement("canvas");
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+  tool.render(cv,q,tt,{dur});
+  if(mode!=="chroma")return cv;
+  let out=cache.out;if(!out)out=cache.out=document.createElement("canvas");
+  if(out.width!==W||out.height!==H){out.width=W;out.height=H}
+  const g=out.getContext("2d");g.clearRect(0,0,W,H);g.fillStyle=GREEN;g.fillRect(0,0,W,H);g.drawImage(cv,0,0);
+  return out;
+ }
+
+ async function encodeMp4(frameAt,W,H,fps,total,onProg){
+  if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined"))throw new Error("التصدير السريع مش مدعوم في المتصفح ده");
+  const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
+  const codec=await pickCodecKind("avc",W,H,fps,bitrate);
+  if(!codec)throw new Error("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"});
+  let err=null;const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+  ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
+  for(let i=0;i<total;i++){
+   const cv=frameAt(i/fps);
+   const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+   ve.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
+   if(onProg)onProg((i+1)/total);
+   while(ve.encodeQueueSize>8)await new Promise(r=>setTimeout(r,16));
+   if(err)break;
+  }
+  if(err){try{ve.close()}catch(e){}throw err}
+  try{await ve.flush()}catch(e){try{ve.close()}catch(e2){}throw e}
+  try{ve.close()}catch(e){}
+  muxer.finalize();
+  return new Blob([muxer.target.buffer],{type:"video/mp4"});
+ }
+
+ /* PNG lossless لكل فريم بمقاس التصدير (الأساس لألفا الحقيقية) */
+ function pngBytes(cv){return new Promise((ok,no)=>cv.toBlob(b=>{if(!b)return no(new Error("toBlob"));const r=new FileReader();
+  r.onload=()=>ok(new Uint8Array(r.result));r.onerror=()=>no(new Error("read"));r.readAsArrayBuffer(b)},"image/png"))}
+
+ async function zipOf(files){
+  if(typeof TSCZ!=="undefined")return TSCZ(files);
+  throw new Error("وحدة الضغط (zip) مش متاحة");
+ }
+
+ /* تراكب ألفا: ProRes 4444 (أو qtrle) عبر ffmpeg.wasm، ولو فشل تسلسل PNG lossless */
+ async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg){
+  const cache={};
+  const framePng=async i=>pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache));
+  try{
+   const F=await FFIMP.load(()=>{});
+   const dir="se"+Math.random().toString(36).slice(2,8),o=dir+".mov";
+   try{await F.createDir(dir)}catch(e){}
+   try{
+    for(let i=0;i<total;i++){await F.writeFile(dir+"/f"+String(i).padStart(4,"0")+".png",await framePng(i));if(onProg)onProg((i+1)/total*.8)}
+    const tryC=async args=>{try{await F.deleteFile(o)}catch(e){}
+     const rc=await F.exec(["-y","-framerate",String(fps),"-i",dir+"/f%04d.png"].concat(args,["-vendor","apl0","-an",o]));
+     if(rc!==0)return null;try{const d=await F.readFile(o);return d&&d.length?d:null}catch(e){return null}};
+    let bytes=await tryC(["-c:v","prores_ks","-profile:v","4444","-pix_fmt","yuva444p10le"]),codec="prores4444";
+    if(!bytes){bytes=await tryC(["-c:v","qtrle","-pix_fmt","argb"]);codec="qtrle"}
+    if(bytes){if(onProg)onProg(1);return {blob:new Blob([bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec}}
+   }finally{
+    try{const L=await F.listDir(dir);for(const e of L)await F.deleteFile(dir+"/"+e.name).catch(()=>{})}catch(e){}
+    try{await F.deleteDir(dir)}catch(e){}try{await F.deleteFile(o)}catch(e){}
+   }
+  }catch(e){}
+  const files=[];
+  for(let i=0;i<total;i++){files.push({name:"f"+String(i).padStart(4,"0")+".png",data:await framePng(i)});if(onProg)onProg((i+1)/total)}
+  files.push({name:"README.txt",data:new TextEncoder().encode("تسلسل PNG بشفافية كاملة (lossless) — "+W+"x"+H+" @ "+fps+"fps")});
+  return {blob:await zipOf(files),ext:"zip",codec:"pngseq"};
+ }
+
+ async function exportVideo(tool,p,frame,onProg){
+  const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
+  const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
+  const q=patched(p,tool,W,H,"full"),cache={};
+  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg);
+  await deliverBlob(blob,"mp4");
+  return {W,H,bytes:blob.size,frames:total,ext:"mp4"};
+ }
+
+ async function exportOverlay(tool,p,frame,mode,onProg){
+  if(!OVERLAY.has(tool.id))throw new Error("الأداة دي مشهد كامل — استخدم تصدير MP4");
+  const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
+  const dur=Math.min(60,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
+  if(mode==="alpha"){
+   const q=patched(p,tool,W,H,"alpha");
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg);
+   await deliverBlob(r.blob,r.ext);
+   return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size};
+  }
+  const q=patched(p,tool,W,H,"chroma"),cache={};
+  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"chroma",cache),W,H,fps,total,onProg);
+  await deliverBlob(blob,"mp4");
+  return {W,H,ext:"mp4",codec:"h264-chroma",bytes:blob.size};
+ }
+
+ async function exportCamtasia(tool,p,frame,onProg){
+  const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
+  const dur=Math.min(60,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
+  const overlay=OVERLAY.has(tool.id);
+  const name=(tool.id||"tool")+"-"+W+"x"+H;
+  let blob,ext;
+  if(overlay){
+   const q=patched(p,tool,W,H,"alpha");
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,q2=>onProg&&onProg(q2*.9));
+   if(r.ext!=="mov")throw new Error("مش قادر أجهّز طبقة MOV بألفا — التصدير كحزمة كامتازيا محتاج ترميز MOV");
+   blob=r.blob;ext="mov";
+  }else{
+   const q=patched(p,tool,W,H,"full"),cache={};
+   blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,q2=>onProg&&onProg(q2*.9));ext="mp4";
+  }
+  if(typeof tscProject!=="function")throw new Error("مولّد مشروع كامتازيا مش متاح");
+  const proj=tscProject({W,H,fps,dur,name,ext,hasAudio:false});
+  const files=[
+   {name:"project.tscproj",data:new TextEncoder().encode(JSON.stringify(proj,null,2))},
+   {name:"media/"+name+"."+ext,data:new Uint8Array(await blob.arrayBuffer())},
+   {name:"README.txt",data:new TextEncoder().encode("Goby mon — حزمة كامتازيا من أداة: "+(tool.name||tool.id)+"\nالمقاس: "+W+"x"+H+" @ "+fps+"fps\nافتح project.tscproj في Camtasia.\n"+(overlay?"الطبقة MOV بألفا حقيقية (ProRes 4444 أو qtrle).\n":""))}
+  ];
+  const z=await zipOf(files);
+  await deliverBlob(z,"zip");
+  return {W,H,ext:"zip",layer:ext,bytes:z.size};
+ }
+
+ try{window.STEXPORT={FRAMES,LIST,GREEN,OVERLAY,sizeFor,patched,renderFrame,exportVideo,exportOverlay,exportCamtasia,version:1}}catch(e){}
 })();
 
 </script>

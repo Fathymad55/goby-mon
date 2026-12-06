@@ -35,7 +35,7 @@
    R.setPixelRatio(1);
   }
   R.setSize(p.w,p.h,false);
-  S=new THREE.Scene();S.background=new THREE.Color(p.bg);
+  S=new THREE.Scene();if(p.transparentBg){S.background=null;R.setClearColor(0x000000,0)}else{S.background=new THREE.Color(p.bg)}
   CAM=new THREE.PerspectiveCamera(32,p.w/p.h,.01,200);
   S.add(new THREE.HemisphereLight(0xffffff,0x4a4a58,1.5));
   const k=new THREE.DirectionalLight(0xfff2e0,1.7);k.position.set(-2,4,3);S.add(k);

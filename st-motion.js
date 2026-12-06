@@ -21,7 +21,7 @@
  function render(cv,p,t,st){
   const x=cv.getContext("2d"),W=cv.width,H=cv.height;
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
-  x.fillStyle=p.bg;x.fillRect(0,0,W,H);
+  if(!p.alphaBg){x.fillStyle=p.bg;x.fillRect(0,0,W,H)}
   const R=rnd(12345+ (p.count||0)*7 + Math.round((p.size||.5)*100));
   const sp=Math.max(.05,p.speed||1), tt=t*sp, K=p.kind;
   const fs=Math.round(Math.min(W,H)*(p.size||.5)*.22);
@@ -196,9 +196,9 @@
   }
 
   if(K==="lightning"){
-   const amb=x.createLinearGradient(0,0,0,H);
+   if(!p.alphaBg){const amb=x.createLinearGradient(0,0,0,H);
    amb.addColorStop(0,p.c1+"2e");amb.addColorStop(1,p.bg);
-   x.fillStyle=amb;x.fillRect(0,0,W,H);
+   x.fillStyle=amb;x.fillRect(0,0,W,H)}
    const phase=(tt*.55)%1;
    const flash=phase<.08?Math.pow(1-phase/.08,2):0;
    x.fillStyle=p.fg;x.globalAlpha=flash*.85;x.fillRect(0,0,W,H);x.globalAlpha=1;
@@ -295,12 +295,14 @@
      <div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div>
      <div><label class="ds-lab">لون النص</label><input type="color" data-c="fg" value="${p.fg}"></div>
    </div>
+   <div class="ds-acts"><button class="ds-btn" id="moAB">الخلفية: ${p.alphaBg?"شفافة (تراكب فوق مشهد)":"ملوّنة"}</button></div>
    <p class="ds-note">كل الحركة محسوبة بالكود — مفيش فيديو جاهز ولا حقوق. نفس البذرة بتدي نفس النتيجة في المعاينة والتصدير.</p>`;
   h.querySelectorAll(".ds-seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;
    h.querySelectorAll(".ds-seg button").forEach(x=>x.classList.toggle("on",x===b));ctx.set({kind:b.dataset.v},true)});
   h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;
    const lbl=h.querySelector(`[data-v="${k}"]`);if(lbl)lbl.textContent=r.value;ctx.set({[k]:+r.value})});
   h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
+  const ab=h.querySelector("#moAB");if(ab)ab.onclick=()=>ctx.set({alphaBg:p.alphaBg?0:1},true);
   h.querySelector("#moT").oninput=e=>ctx.set({text:e.target.value});
   h.querySelector("#moS").oninput=e=>ctx.set({sub:e.target.value});
  }
