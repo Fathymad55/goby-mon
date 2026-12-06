@@ -68,7 +68,7 @@
    /* بقع كبيرة: غامق/فاتح */
    for(let i=0;i<16;i++){const x=hash(i,seed+60)*W,y=hash(i,seed+61)*H,r=60+hash(i,seed+62)*150;
     const gr2=g.createRadialGradient(x,y,2,x,y,r);const dk=hash(i,seed+63)>.45;
-    gr2.addColorStop(0,dk?"rgba(92,84,70,.22)":"rgba(255,250,238,.26)");gr2.addColorStop(1,"rgba(0,0,0,0)");
+    gr2.addColorStop(0,dk?"rgba(92,84,70,.13)":"rgba(255,250,238,.15)");gr2.addColorStop(1,"rgba(0,0,0,0)");
     g.fillStyle=gr2;g.fillRect(x-r,y-r,r*2,r*2)}
    /* ضربات المالج: بيضاوي طويل، مائل، حافته ناعمة */
    for(let i=0;i<34;i++){
@@ -86,13 +86,13 @@
    const tp=g.createLinearGradient(0,0,0,H*.55);tp.addColorStop(0,"rgba(255,251,240,.20)");tp.addColorStop(1,"rgba(255,251,240,0)");
    g.fillStyle=tp;g.fillRect(0,0,W,H);
    /* بقع دهان مقشّر: شكل غير منتظم بلون مختلف وحافة غامقة رقيقة */
-   if(patchy)for(let i=0;i<6;i++){
-    const cx=hash(i,seed+31)*W,cy=hash(i,seed+32)*H,rw=34+hash(i,seed+33)*80,rh=28+hash(i,seed+34)*64;
+   if(patchy)for(let i=0;i<14;i++){
+    const cx=hash(i,seed+31)*W,cy=hash(i,seed+32)*H,rw=16+hash(i,seed+33)*34,rh=13+hash(i,seed+34)*26;
     const pts=[];for(let k=0;k<11;k++){const a=k/11*TAU,rr=.62+hash(i*13+k,seed+35)*.5;pts.push([cx+Math.cos(a)*rw*rr,cy+Math.sin(a)*rh*rr])}
     const tint=hash(i,seed+36);
-    g.fillStyle=tint>.55?"rgba(196,182,158,.50)":(tint>.28?"rgba(150,138,118,.46)":"rgba(120,104,84,.40)");
+    g.fillStyle=tint>.55?"rgba(196,182,158,.20)":(tint>.28?"rgba(150,138,118,.18)":"rgba(120,104,84,.15)");
     g.beginPath();g.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)g.lineTo(pts[k][0],pts[k][1]);g.closePath();g.fill();
-    g.strokeStyle="rgba(56,46,34,.30)";g.lineWidth=1.4;g.stroke();
+    g.strokeStyle="rgba(56,46,34,.14)";g.lineWidth=1.1;g.stroke();
     g.strokeStyle="rgba(255,250,236,.18)";g.lineWidth=.9;g.save();g.translate(0,-1.4);g.stroke();g.restore();
    }
    tooth(g,.085);
@@ -171,7 +171,7 @@
  function mats(){
   if(MATS.brick)return MATS;
   const b=brickMaps();
-  MATS.brick=new THREE.MeshStandardMaterial({map:b.map,bumpMap:b.bump,bumpScale:.22,roughness:.97,metalness:0,color:0xc9c0b8});
+  MATS.brick=new THREE.MeshStandardMaterial({map:b.map,bumpMap:b.bump,bumpScale:.075,roughness:.98,metalness:0,color:0xc6bdb4});
   const p1=plasterMaps("#c9c2b2",3,true);MATS.plasterA=new THREE.MeshStandardMaterial({map:p1.map,bumpMap:p1.bump,bumpScale:.22,roughness:.95,color:0xc2c4c2});
   const p2=plasterMaps("#c3bdaf",5,true);MATS.plasterB=new THREE.MeshStandardMaterial({map:p2.map,bumpMap:p2.bump,bumpScale:.22,roughness:.95,color:0xbdbebc});
   const p3=plasterMaps("#b8b6ac",8,true);MATS.plasterC=new THREE.MeshStandardMaterial({map:p3.map,bumpMap:p3.bump,bumpScale:.22,roughness:.95,color:0xb6b8b6});
@@ -195,7 +195,7 @@
    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
    return new THREE.MeshStandardMaterial({map:t,color:0xcac2b2,roughness:.42})})();
   MATS.dark=new THREE.MeshStandardMaterial({color:0x120c08,roughness:1});
-  MATS.laundry=[clothMap("#d8d2c2","#bcb3a0",11),clothMap("#5f7f8f","#4d6a78",12),clothMap("#8f5a4e","#73483e",13),clothMap("#c2ab72","#a68f5a",14),clothMap("#e2e0d8","#c8c5ba",15),clothMap("#6b6f6a","#565a55",16)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
+  MATS.laundry=[clothMap("#cdc8bb","#b4ae9f",11),clothMap("#6d848c","#5c727a",12),clothMap("#8d6a60","#75544c",13),clothMap("#bdb094","#a4977c",14),clothMap("#d9d6cd","#c1beb3",15),clothMap("#75786f","#5f625a",16)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
   MATS.cloth=[clothMap("#e8e2d2","#c9bfa8",1),clothMap("#2b6f8f","#1f536b",2),clothMap("#9e4a3a","#7d382c",3),clothMap("#e0b13a","#bd8f20",4),clothMap("#f2f2ee","#d9d9d2",5)].map(t=>new THREE.MeshStandardMaterial({map:t,roughness:1,side:THREE.DoubleSide}));
   return MATS;
  }
@@ -272,10 +272,10 @@
   g.userData.items=[];
   for(let i=0;i<n;i++){
    const k=(i+.7)/(n+.4),p=new THREE.Vector3().lerpVectors(a,b,k);p.y-=Math.sin(k*Math.PI)*.35;
-   const cw=.34+hash(i,seed)*.34,ch=.42+hash(i,seed+1)*.5;
+   const big=hash(i,seed+31)>.78;const cw=(big?1.1:.3)+hash(i,seed)*.4,ch=(big?1.0:.4)+hash(i,seed+1)*.62;
    const geo=new THREE.PlaneGeometry(cw,ch,6,8);geo.translate(0,-ch/2,0);
    const m=new THREE.Mesh(geo,M.laundry[(i+seed)%M.laundry.length]);m.position.copy(p);
-   m.position.y-=.05+hash(i,seed+21)*.34;m.rotation.y=(hash(i,seed+22)-.5)*.5;m.rotation.z=(hash(i,seed+23)-.5)*.16;
+   m.position.y-=.05+hash(i,seed+21)*.34;m.rotation.y=(hash(i,seed+22)-.5)*(big?1.15:.42);m.rotation.z=(hash(i,seed+23)-.5)*(big?.5:.15);
    m.castShadow=true;m.receiveShadow=true;
    m.userData={base:geo.attributes.position.array.slice(),ch,ph:hash(i,seed+3)*TAU};g.add(m);g.userData.items.push(m);
    for(const px of[-cw*.35,cw*.35]){const pg=BX(.025,.07,.02,M.woodMid,p.x+px,p.y,p.z,g,false)}
@@ -309,11 +309,17 @@
     const len=3.4+hash(seed,5)*2.6, hgt=8.5+hash(seed,6)*3.2, top=sd.plas[seed%2];
     const zc=z-len/2;seed++;
     const brickH=hash(seed,81)<.22?0:(1.05+hash(seed,82)*.75);
-    const bm=M.brick.clone();bm.map=M.brick.map.clone();bm.map.needsUpdate=true;bm.map.repeat.set(len/1.45,brickH/1.02);bm.bumpMap=M.brick.bumpMap.clone();bm.bumpMap.repeat.copy(bm.map.repeat);bm.bumpMap.needsUpdate=true;bm.map.offset.set(hash(seed,71)*.8,hash(seed,72)*.8);bm.color.setScalar(.84+hash(seed,73)*.26);
+    const bm=M.brick.clone();bm.map=M.brick.map.clone();bm.map.needsUpdate=true;bm.map.repeat.set(len/1.45,brickH/1.02);bm.bumpMap=M.brick.bumpMap.clone();bm.bumpMap.repeat.copy(bm.map.repeat);bm.bumpMap.needsUpdate=true;bm.map.offset.set(hash(seed,71)*.8,hash(seed,72)*.8);bm.color.setScalar(.78+hash(seed,73)*.34);
     const cafeSeg=(sd.dir>0&&zc<-2.2&&zc>-11.2);
     if(!cafeSeg&&brickH>0)BX(.3,brickH,len,[bm,bm,bm,bm,bm,bm],sd.x+sd.dir*.15,brickH/2,zc,S);
     const pm=top.clone();pm.map=top.map.clone();pm.map.repeat.set(len/3,(hgt-brickH)/3);pm.map.needsUpdate=true;if(top.bumpMap){pm.bumpMap=top.bumpMap.clone();pm.bumpMap.repeat.copy(pm.map.repeat);pm.bumpMap.needsUpdate=true}
-    BX(.3,hgt-brickH,len,pm,sd.x+sd.dir*.15,brickH+(hgt-brickH)/2,zc,S);
+    if(cafeSeg){
+     const openTop=2.4;
+     BX(.3,hgt-openTop,len,pm,sd.x+sd.dir*.15,openTop+(hgt-openTop)/2,zc,S);
+     BX(.34,.22,len,M.woodDark,sd.x+sd.dir*.15,openTop+.06,zc,S);
+    } else {
+     BX(.3,hgt-brickH,len,pm,sd.x+sd.dir*.15,brickH+(hgt-brickH)/2,zc,S);
+    }
     if(brickH>0)BX(.5,.14,len+.04,M.stone,sd.x+sd.dir*.02,brickH+.05,zc,S);
     BX(.55,.2,len+.1,M.stone,sd.x+sd.dir*.08,hgt,zc,S);
     /* شبابيك في الأدوار */
@@ -364,14 +370,17 @@
   /* غرفة القهوة من جوه: جدران وسقف وأرضية، مقفولة */
   const room=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.35,7.9),new THREE.MeshStandardMaterial({color:0x1b100a,roughness:.99,side:THREE.BackSide}));
   room.position.set(cx-1.55,1.17,-6.6);room.receiveShadow=true;cafe.add(room);
-  for(let r=0;r<3;r++){BX(.18,.04,6.2,M.woodDark,cx-2.98,1.0+r*.42,-6.6,cafe);
-   for(let k=0;k<20;k++){const gl=glassCup(M,hash(k,r)>.5);gl.position.set(cx-2.92,1.02+r*.42,-3.8-k*.28);gl.scale.setScalar(.9);cafe.add(gl)}}
+  for(let r=0;r<3;r++){BX(.2,.04,5.6,M.woodDark,cx-.62,1.05+r*.44,-6.6,cafe);
+   BX(.05,.02,5.6,M.woodMid,cx-.72,1.05+r*.44,-6.6,cafe,false);
+   for(let k=0;k<18;k++){const gl=glassCup(M,hash(k,r)>.5);gl.position.set(cx-.6,1.07+r*.44,-4.1-k*.3);gl.scale.setScalar(.95);cafe.add(gl)}}
   const sg2=new THREE.Mesh(new THREE.PlaneGeometry(2.2,1.2),new THREE.MeshStandardMaterial({color:0x6a4a2a,roughness:1}));sg2.position.set(cx-3.1,1.9,-8.2);sg2.rotation.y=Math.PI/2;cafe.add(sg2);
   /* جوه: أرضية دافية وضوء وبنك وموقد */
   BX(2.6,.02,7.4,new THREE.MeshStandardMaterial({color:0x3a2c20,roughness:.92}),cx-1.35,.012,-6.6,cafe,false);
   BX(.15,2.3,7.4,new THREE.MeshStandardMaterial({color:0x2b1c12,roughness:.98}),cx-3.1,1.15,-6.6,cafe);
   for(let i=0;i<5;i++){BX(1.2,.05,.3,M.woodMid,cx-2.65+.0,1.2+i*.35,-3.5-i*0.9,cafe).rotation.y=0}
   const bank=BX(2.4,1.05,.7,M.woodDark,cx-.9,.52,-9.4,cafe);BX(2.5,.06,.8,M.marble,cx-.9,1.07,-9.4,cafe);
+  BX(.5,.92,3.2,M.woodDark,cx-.55,.46,-5.6,cafe);
+  BX(.62,.07,3.3,M.marble,cx-.55,.95,-5.6,cafe);
   /* موقد وإبريق */
   const stove=BX(.55,.7,.5,M.metal,cx-1.3,.35,-4.1,cafe);
   const pot=CY(.12,.16,.22,new THREE.MeshStandardMaterial({color:0xb87333,roughness:.35,metalness:.85}),cx-1.3,.81,-4.1,cafe,18);
@@ -419,10 +428,10 @@
   }
   /* نور جوه القهوة: لمبتين بس، غرفة غامقة */
   for(let i=0;i<2;i++){const bz=-4.6-i*3.2;
-   BX(.008,.5,.008,M.dark,cx-1.5,2.08,bz,cafe,false);
-   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshBasicMaterial({color:0xffe6bc}));bulb.position.set(cx-1.5,1.82,bz);cafe.add(bulb);
-   const gl2=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({map:softDot(),color:0xffb45c,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));gl2.position.copy(bulb.position);cafe.add(gl2);
-   const pl=new THREE.PointLight(0xffa244,1.35,3.2,2.1);pl.position.set(cx-1.5,1.78,bz);cafe.add(pl);
+   BX(.008,.5,.008,M.dark,cx-.85,2.12,bz,cafe,false);
+   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),new THREE.MeshBasicMaterial({color:0xffe6bc}));bulb.position.set(cx-.85,1.86,bz);cafe.add(bulb);
+   const gl2=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({map:softDot(),color:0xffb45c,transparent:true,opacity:.6,depthWrite:false,blending:THREE.AdditiveBlending}));gl2.position.copy(bulb.position);gl2.scale.set(1.5,1.5,1.5);cafe.add(gl2);
+   const pl=new THREE.PointLight(0xffa244,1.6,3.6,2.0);pl.position.set(cx-.85,1.82,bz);cafe.add(pl);
   }
   const stoveGlow=new THREE.PointLight(0xff7a20,1.2,1.7,2.2);stoveGlow.position.set(cx-1.3,.86,-4.1);cafe.add(stoveGlow);
   const backTex=(()=>{const c=document.createElement("canvas");c.width=128;c.height=128;const g=c.getContext("2d");
@@ -512,6 +521,36 @@
    BX(.03,.06,.05,mtl(0x6a6458,.6,.4),wx+.235,1.72,-1.24,S,false);
    BX(.03,.03,.03,mtl(0x2a2622,.5,.6),wx+.24,1.72,-1.24,S,false);
    BX(.03,.34,.03,mtl(0x6a6458,.6,.3),wx+.24,1.85,-1.49,S,false);
+   /* فوق ٢.٥م: شباك بقفلقة + مواسير + كابل ملفوف + لمبة حديد */
+   {const wu2=windowUnit(M,{w:.9,h:1.35,frame:M.woodGreen,open:.85,lit:false});
+    wu2.position.set(wx+.02,3.62,2.05);wu2.rotation.y=Math.PI/2;S.add(wu2);
+    BX(.26,.06,1.16,mtl(0x9a9083,.92),wx+.1,4.3,2.05,S);
+    BX(.3,.08,1.24,mtl(0x9d9486,.9),wx+.1,2.9,2.05,S);
+    for(let k=0;k<6;k++)BX(.05,.62,.1,mtl(0x6d5b42,.85),wx+.16,3.62,1.56+k*.19,S);}
+   {const wu3=windowUnit(M,{w:.8,h:1.2,frame:M.woodBlue,open:.35,lit:false});
+    wu3.position.set(wx+.02,3.5,-4.15);wu3.rotation.y=Math.PI/2;S.add(wu3);
+    BX(.3,.09,1.1,mtl(0xa89e90,.9),wx+.1,4.15,-4.15,S);}
+   /* شباك تالت في وسط الكادر + كسرة حجرية + فتحة تهوية */
+   {const wu4=windowUnit(M,{w:.85,h:1.28,frame:M.woodGreen,open:.55,lit:false});
+    wu4.position.set(wx+.02,3.42,.35);wu4.rotation.y=Math.PI/2;S.add(wu4);
+    BX(.22,.06,1.1,mtl(0x9a9083,.92),wx+.08,4.12,.35,S);
+    BX(.2,.05,1.12,mtl(0xa2988a,.92),wx+.07,2.74,.35,S);}
+   BX(.06,.05,ZN-ZF,mtl(0xa2988a,.94),wx+.05,2.58,(ZN+ZF)/2,S,false);
+   {BX(.1,.22,.3,mtl(0x6d675c,.8),wx+.06,2.92,-1.95,S);
+    for(let k=0;k<4;k++)BX(.02,.04,.26,mtl(0x8b857a,.7),wx+.11,2.86+k*.05,-1.95,S,false);}
+   /* ماسورة مية نازلة من السطح لكابل ملتوي */
+   BX(.06,6.4,.06,mtl(0x8d8578,.72,.25),wx+.05,3.6,1.05,S);
+   for(const py of[2.6,4.2,5.4])BX(.1,.05,.14,mtl(0x6a6458,.7,.3),wx+.06,py,1.05,S,false);
+   /* كابل ملفوف معلّق */
+   {const cg=new THREE.Group();cg.position.set(wx+.09,3.05,-.75);
+    for(let k=0;k<4;k++){const t=new THREE.Mesh(new THREE.TorusGeometry(.19+k*.02,.011,6,18),mtl(0x2b2723,.75));t.rotation.set(0,Math.PI/2,.1*k);cg.add(t)}
+    cg.position.y=3.06;S.add(cg);}
+   /* لمبة حديد على كسرة */
+   {BX(.3,.05,.05,mtl(0x3a3630,.6,.5),wx+.15,4.0,-2.9,S);
+    BX(.03,.34,.03,mtl(0x3a3630,.6,.5),wx+.3,3.86,-2.9,S,false);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(.17,.14,12,1,true),new THREE.MeshStandardMaterial({color:0x4a5a4e,roughness:.7,metalness:.3,side:THREE.DoubleSide}));
+    shade.position.set(wx+.3,3.68,-2.9);S.add(shade);
+    const blb=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),new THREE.MeshBasicMaterial({color:0xffe9c4}));blb.position.set(wx+.3,3.63,-2.9);S.add(blb);}
    BX(.03,1.5,.03,mtl(0x3a3630,.7),wx+.03,1.0,-1.35,S,false);
    BX(.03,.12,.03,mtl(0x3a3630,.7),wx+.03,1.72,-1.35,S,false);
    const acz=-2.45,acy=3.62;
@@ -667,8 +706,9 @@
    const wt=CY(.14,.12,.5,wm2,0,.95,0,walker,10);wt.scale.z=.7;
    const wh2=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshStandardMaterial({color:0x6a4a34,roughness:.8}));wh2.position.set(0,1.3,0);walker.add(wh2);
    ANIM.walker=walker;if(!p.noStreet)S.add(walker);
-   const hazeM=new THREE.MeshBasicMaterial({color:0xc9c8c2,transparent:true,opacity:.38,depthWrite:false,fog:false});
-   const haze=new THREE.Mesh(new THREE.PlaneGeometry(14,9),hazeM);haze.position.set(0,4.2,farZ+7.6);
+   const hazeM=new THREE.MeshBasicMaterial({color:0xb9bcb8,transparent:true,opacity:.5,depthWrite:false,fog:false});
+   const haze=new THREE.Mesh(new THREE.PlaneGeometry(15,10),hazeM);haze.position.set(0,4.4,farZ+7.6);
+   const haze2=new THREE.Mesh(new THREE.PlaneGeometry(12,8),new THREE.MeshBasicMaterial({color:0xc4c6c0,transparent:true,opacity:.34,depthWrite:false,fog:false}));haze2.position.set(0,3.6,farZ+12.5);
    if(!p.noStreet)S.add(haze);
   }
   /* بقع ندية غامقة (في الضل) + زبالة صغيرة */
@@ -724,7 +764,7 @@
   /* سقف بعيد: قبة سما وشمس */
   const sk=new THREE.Mesh(new THREE.SphereGeometry(90,16,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
    vertexShader:"varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-   fragmentShader:"varying vec3 v;void main(){float h=clamp(v.y*1.6+.12,0.,1.);vec3 lo=vec3(1.,.74,.42),hi=vec3(.36,.52,.78);vec3 c=mix(lo,hi,pow(h,.7));float s=smoothstep(.985,.998,dot(v,normalize(vec3(-.07,.2,-1.))));c+=s*vec3(1.,.8,.5)*.62;gl_FragColor=vec4(c,1.);}"}));
+   fragmentShader:"varying vec3 v;void main(){float h=clamp(v.y*1.6+.12,0.,1.);vec3 lo=vec3(1.,.74,.42),hi=vec3(.36,.52,.78);vec3 c=mix(lo,hi,pow(h,.7));float s=smoothstep(.985,.998,dot(v,normalize(vec3(-.07,.2,-1.))));c+=s*vec3(1.,.82,.6)*.30;gl_FragColor=vec4(c,1.);}"}));
   S.add(sk);
   /* ===== شخصيات: الواد (من ورا) والتوك توك ===== */
   ANIM.boy=boy(M);S.add(ANIM.boy);
