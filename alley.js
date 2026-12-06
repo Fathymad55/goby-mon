@@ -735,7 +735,7 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   const g=new THREE.Group();
   const skin=new THREE.MeshStandardMaterial({color:0xa06c46,roughness:.72});
   const shirtTex=(()=>{const c=document.createElement("canvas");c.width=96;c.height=96;const gg=c.getContext("2d");
-   gg.fillStyle="#75838a";gg.fillRect(0,0,96,96);
+   gg.fillStyle="#5f6f78";gg.fillRect(0,0,96,96);
    for(let i=0;i<22;i++){const x=hash(i,3)*96;gg.strokeStyle="rgba(40,46,50,"+(.10+.16*hash(i,4)).toFixed(2)+")";gg.lineWidth=1+hash(i,5)*2.2;
     gg.beginPath();gg.moveTo(x,0);gg.quadraticCurveTo(x+7*hash(i,6)-3.5,48,x+5*hash(i,7)-2.5,96);gg.stroke()}
    const gr=gg.createLinearGradient(0,0,0,96);gr.addColorStop(0,"rgba(255,255,255,.20)");gr.addColorStop(.62,"rgba(0,0,0,0)");gr.addColorStop(1,"rgba(20,16,10,.30)");
@@ -769,12 +769,12 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   /* دراعات: كم قصير + ساعد مكشوف + إيد */
   const armL=new THREE.Group(),armR=new THREE.Group();armL.position.set(-.145,.36,0);armR.position.set(.145,.36,0);
   for(const a of[armL,armR]){
-   const up=CY(.042,.036,.15,shirt,0,-.07,.02,a,10);up.rotation.x=-.75;
-   const fo=CY(.03,.026,.17,skin,0,-.19,.12,a,10);fo.rotation.x=-.75;
-   const hd=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),skin);hd.position.set(0,-.26,.2);a.add(hd);
+   const up=CY(.042,.036,.15,shirt,0,-.07,.03,a,10);up.rotation.x=-1.15;
+   const fo=CY(.03,.026,.17,skin,0,-.17,.19,a,10);fo.rotation.x=-1.25;
+   const hd=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),skin);hd.position.set(0,-.22,.3);a.add(hd);
    a.rotation.x=0;torso.add(a)}
   /* صينية */
-  const tray=new THREE.Group();tray.position.set(0,.44,.3);torso.add(tray);
+  const tray=new THREE.Group();tray.position.set(0,.27,.33);torso.add(tray);
   CY(.2,.2,.014,M.tin,0,0,0,tray,28);
   for(let i=0;i<5;i++){const c=glassCup(M,true);c.position.set(Math.cos(i*1.26)*.1,.008,Math.sin(i*1.26)*.1);tray.add(c)}
   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
