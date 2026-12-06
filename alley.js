@@ -308,13 +308,13 @@
    while(z>ZF){
     const len=3.4+hash(seed,5)*2.6, hgt=8.5+hash(seed,6)*3.2, top=sd.plas[seed%2];
     const zc=z-len/2;seed++;
-    const brickH=1.35;
+    const brickH=hash(seed,81)<.22?0:(1.05+hash(seed,82)*.75);
     const bm=M.brick.clone();bm.map=M.brick.map.clone();bm.map.needsUpdate=true;bm.map.repeat.set(len/1.45,brickH/1.02);bm.bumpMap=M.brick.bumpMap.clone();bm.bumpMap.repeat.copy(bm.map.repeat);bm.bumpMap.needsUpdate=true;bm.map.offset.set(hash(seed,71)*.8,hash(seed,72)*.8);bm.color.setScalar(.84+hash(seed,73)*.26);
     const cafeSeg=(sd.dir>0&&zc<-2.2&&zc>-11.2);
-    if(!cafeSeg)BX(.3,brickH,len,[bm,bm,bm,bm,bm,bm],sd.x+sd.dir*.15,brickH/2,zc,S);
+    if(!cafeSeg&&brickH>0)BX(.3,brickH,len,[bm,bm,bm,bm,bm,bm],sd.x+sd.dir*.15,brickH/2,zc,S);
     const pm=top.clone();pm.map=top.map.clone();pm.map.repeat.set(len/3,(hgt-brickH)/3);pm.map.needsUpdate=true;if(top.bumpMap){pm.bumpMap=top.bumpMap.clone();pm.bumpMap.repeat.copy(pm.map.repeat);pm.bumpMap.needsUpdate=true}
     BX(.3,hgt-brickH,len,pm,sd.x+sd.dir*.15,brickH+(hgt-brickH)/2,zc,S);
-    BX(.5,.14,len+.04,M.stone,sd.x+sd.dir*.02,brickH+.05,zc,S);
+    if(brickH>0)BX(.5,.14,len+.04,M.stone,sd.x+sd.dir*.02,brickH+.05,zc,S);
     BX(.55,.2,len+.1,M.stone,sd.x+sd.dir*.08,hgt,zc,S);
     /* شبابيك في الأدوار */
     const nW=Math.max(1,Math.round(len/1.9));
@@ -389,20 +389,31 @@
   });
   /* طاولة نرد */
   const bg=BX(.55,.04,.38,M.woodDark,-.8,.74,-6.4,cafe);bg.visible=false;
-  /* زبون قاعد جوه القهوة في الضل: صورة ظل بشوية ضوء دافي على الكتف */
+  /* زبون قاعد على الترابيزة في الضل */
   {
-   const man=new THREE.Group();man.position.set(-1.62,.024,-5.45);man.rotation.y=-.5;
-   const cloth2=new THREE.MeshStandardMaterial({color:0x2a2622,roughness:.95});
-   const skin2=new THREE.MeshStandardMaterial({color:0x6a4a34,roughness:.8});
+   const man=new THREE.Group();man.position.set(-1.9,.024,-5.2);man.rotation.y=Math.PI/2;
+   const shirt3=new THREE.MeshStandardMaterial({color:0x3a3a30,roughness:.95});
+   const pant3=new THREE.MeshStandardMaterial({color:0x26262c,roughness:.95});
+   const skin3=new THREE.MeshStandardMaterial({color:0x8a6042,roughness:.75});
    const seatY=.46;
-   const hips=BX(.34,.18,.26,cloth2,0,seatY+.09,0,man);
-   const torso=CY(.16,.19,.52,cloth2,0,seatY+.44,0,man,12);torso.scale.z=.72;
-   const head2=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),skin2);head2.position.set(0,seatY+.82,0);head2.castShadow=true;man.add(head2);
-   const cap2=new THREE.Mesh(new THREE.SphereGeometry(.115,16,12,0,TAU,0,Math.PI*.5),new THREE.MeshStandardMaterial({color:0x3a3630,roughness:1}));cap2.position.set(0,seatY+.84,0);man.add(cap2);
-   for(const sx of[-1,1]){const arm=CY(.05,.045,.42,cloth2,sx*.19,seatY+.42,.02,man,10);arm.rotation.x=-.5;arm.rotation.z=sx*.16;
-    const hand2=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),skin2);hand2.position.set(sx*.19,seatY+.2,.2);man.add(hand2)}
-   for(const sx of[-1,1]){const th=CY(.075,.07,.42,new THREE.MeshStandardMaterial({color:0x3a3a42,roughness:.95}),sx*.09,seatY-.05,.14,man,10);th.rotation.x=-1.35;
-    const sh2=CY(.06,.055,.42,new THREE.MeshStandardMaterial({color:0x3a3a42,roughness:.95}),sx*.09,.14,.42,man,10);sh2.rotation.x=.1}
+   BX(.34,.16,.28,pant3,0,seatY+.08,0,man);
+   const back3=BX(.36,.42,.1,shirt3,0,seatY+.34,-.12,man);back3.rotation.x=-.12;
+   BX(.42,.14,.24,shirt3,0,seatY+.52,.02,man);
+   BX(.3,.34,.2,shirt3,0,seatY+.34,.04,man);
+   CY(.045,.05,.1,skin3,0,seatY+.63,.03,man,10);
+   const head3=new THREE.Mesh(new THREE.SphereGeometry(.1,18,14),skin3);head3.position.set(0,seatY+.73,.04);head3.scale.set(.95,1.05,.95);man.add(head3);
+   const cap3=new THREE.Mesh(new THREE.SphereGeometry(.104,16,12,0,TAU,0,Math.PI*.45),new THREE.MeshStandardMaterial({color:0x4a4238,roughness:1}));cap3.position.set(0,seatY+.755,.04);man.add(cap3);
+   BX(.2,.015,.09,new THREE.MeshStandardMaterial({color:0x4a4238,roughness:1}),0,seatY+.735,.14,man,false);
+   for(const sx of[-1,1]){
+    const up=CY(.048,.045,.3,shirt3,sx*.2,seatY+.44,.05,man,10);up.rotation.x=-.55;up.rotation.z=sx*.12;
+    const fo=CY(.042,.038,.3,skin3,sx*.2,seatY+.3,.24,man,10);fo.rotation.x=-1.15;
+    const hand3=new THREE.Mesh(new THREE.SphereGeometry(.042,10,8),skin3);hand3.position.set(sx*.2,seatY+.22,.37);man.add(hand3);
+   }
+   for(const sx of[-1,1]){
+    const th3=CY(.075,.068,.42,pant3,sx*.1,seatY-.02,.14,man,10);th3.rotation.x=-1.4;
+    const sh3=CY(.06,.055,.44,pant3,sx*.1,.13,.4,man,10);sh3.rotation.x=.08;
+    BX(.09,.05,.19,new THREE.MeshStandardMaterial({color:0x2a1e16,roughness:.9}),sx*.1,.06,.62,man);
+   }
    man.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
    cafe.add(man);
   }
@@ -622,13 +633,13 @@
   const xg=new THREE.Mesh(new THREE.PlaneGeometry(26,10),M.ground);xg.rotation.x=-Math.PI/2;xg.position.set(0,.001,-44);if(!p.noStreet)S.add(xg);
   ANIM.street=[];for(let i=0;i<5;i++){const mm=new THREE.Mesh(new THREE.BoxGeometry(i%2?1.1:.45,i%2?.75:1.25,.1),new THREE.MeshBasicMaterial({color:[0x3a322a,0x42322a,0x4a4234,0x2e2a26,0x3a4238][i],fog:true}));mm.position.set(0,.42,-47.9);S.add(mm);ANIM.street.push(mm)}
   /* بقع ندية غامقة (في الضل) + زبالة صغيرة */
-  const dampMat=new THREE.MeshStandardMaterial({color:0x1e1a16,roughness:.18,metalness:.25,transparent:true,opacity:.85});
-  [[-1.1,-3.4,.9,.5],[-1.4,-9.8,.7,.42],[-.9,-16.5,1.0,.55],[-1.3,-1.2,.55,.34]].forEach(q=>{
+  const dampMat=new THREE.MeshStandardMaterial({color:0x12100d,roughness:.55,metalness:0,transparent:true,opacity:.45});
+  [[-1.35,-4.2,.55,.3],[-1.5,-10.4,.5,.28],[-1.15,-16.5,.6,.32],[-1.45,-1.6,.4,.24]].forEach(q=>{
    const m=new THREE.Mesh(new THREE.CircleGeometry(1,20),dampMat);m.rotation.x=-Math.PI/2;m.scale.set(q[2],q[3],1);
    m.position.set(q[0],.032,q[1]);S.add(m)});
-  const paperMat=new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.95,side:THREE.DoubleSide});
-  for(let i=0;i<7;i++){const lx=-1.5+hash(i,301)*2.6,lz=1.2-hash(i,302)*14;
-   const pc=new THREE.Mesh(new THREE.PlaneGeometry(.11+hash(i,303)*.09,.14+hash(i,304)*.1),paperMat);
+  const paperMat=new THREE.MeshStandardMaterial({color:0x9a917c,roughness:.98,side:THREE.DoubleSide});
+  for(let i=0;i<5;i++){const lx=-1.55+hash(i,301)*2.4,lz=1.0-hash(i,302)*13;
+   const pc=new THREE.Mesh(new THREE.PlaneGeometry(.07+hash(i,303)*.06,.09+hash(i,304)*.06),paperMat);
    pc.rotation.x=-Math.PI/2;pc.rotation.z=hash(i,305)*TAU;pc.position.set(lx,.035,lz);pc.castShadow=true;S.add(pc)}
   const buttMat=new THREE.MeshStandardMaterial({color:0xbfae90,roughness:1});
   for(let i=0;i<9;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(.008,.008,.035,6),buttMat);
