@@ -967,6 +967,38 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   tk.position.y=Math.sin(t*30)*.004;
  }
 
+ /* ---------- الصوت: جدول مبني على نفس أرقام الحركة ---------- */
+ const WALK=[{t0:6.6,t1:12.6,z0:1.2,z1:-7.8},{t0:15.2,t1:18.3,z0:-4.3,z1:-8.9}];
+ const STEP=0.5;                       /* خطوتين في الثانية = الكليب ١.٠ث */
+ function soundSchedule(){
+  const ev=[],lp=[];
+  /* أرضية الشارع والكشك والغسيل: loops مستمرة طول المشهد */
+  lp.push({id:"street_bed",gain:.5,from:0,to:20.5});
+  lp.push({id:"kiosk_radio",gain:.28,from:2,to:20.5});
+  lp.push({id:"awning_cloth",gain:.22,from:1.5,to:20.5});
+  /* خطوات على البلدورة، كل ٠.٥ث في نوافذ المشي، بتغيير خفيف في المستوى */
+  let k=0;
+  for(const w of WALK){
+   for(let t=w.t0;t<=w.t1+1e-6;t+=STEP){
+    const u=(t-w.t0)/(w.t1-w.t0);
+    ev.push({t:+t.toFixed(3),id:"footstep_setts",gain:+(.55+.18*hash(k,7)).toFixed(3),rate:+(.97+.07*hash(k,11)).toFixed(3)});
+    if(k%2===0)ev.push({t:+t.toFixed(3),id:"tray_rattle",gain:+(.30+.14*hash(k,13)).toFixed(3),rate:+(.98+.05*hash(k,17)).toFixed(3)});
+    k++;
+   }
+  }
+  /* باب القهوة عند الخروج */
+  ev.push({t:15.18,id:"door_metal",gain:.42});
+  /* عربيات بعيدة تعبر */
+  ev.push({t:4.2,id:"traffic_pass",gain:.34,rate:.95});
+  ev.push({t:13.8,id:"traffic_pass",gain:.26,rate:1.05});
+  /* التوك توك: موتور loop مع عبور */
+  lp.push({id:"tuktuk_engine",gain:.5,from:17.9,to:20.4});
+  ev.push({t:19.2,id:"tuktuk_pass",gain:.6});
+  /* كبايات على الترابيزة وقت اللقطة القريبة */
+  ev.push({t:11.6,id:"cafe_clink",gain:.3});
+  return {events:ev.sort((a,b)=>a.t-b.t),loops:lp};
+ }
+
  function render(ctx,p,t,w,h){
   if(!window.THREE)return false;
   if(!R){CV=document.createElement("canvas");R=new THREE.WebGLRenderer({antialias:true,canvas:CV,preserveDrawingBuffer:true,alpha:false});R.setPixelRatio(1);
@@ -980,9 +1012,10 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   CAM.aspect=w/h;CAM.fov=(w<h)?c.f*1.28:c.f;CAM.updateProjectionMatrix();
   CAM.position.set(c.p[0],c.p[1],c.p[2]);CAM.lookAt(c.l[0],c.l[1],c.l[2]);
   animate(tt,p);
+  if(window.SND&&SND.tick)SND.tick(tt);
   R.render(S,CAM);
   ctx.drawImage(CV,0,0,w,h);
   return true;
  }
- window.ALLEY={render,camAt,build:()=>{SIG=""}};
+ window.ALLEY={render,camAt,sound:soundSchedule,build:()=>{SIG=""}};
 })();

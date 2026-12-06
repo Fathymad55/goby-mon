@@ -1,0 +1,94 @@
+{
+  "name": "goby-mon scene sound",
+  "base": "sound/",
+  "mix": 1.0,
+  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed.",
+  "events": {
+    "street_bed": {
+      "kind": "loop",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.5,
+      "trigger": "continuous under the whole scene"
+    },
+    "kiosk_radio": {
+      "kind": "loop",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.28,
+      "trigger": "continuous from t=2, level follows camera distance to the kiosk"
+    },
+    "awning_cloth": {
+      "kind": "loop",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.22,
+      "trigger": "continuous, gusts keyed to the laundry swing"
+    },
+    "footstep_setts": {
+      "kind": "one-shot",
+      "src": "footstep_setts.mp3",
+      "licence": "CC0 1.0 (public domain dedication)",
+      "source": "https://freesound.org/s/813622/ — 'footsteps on stone', licence page states Creative Commons 0",
+      "gain": 0.6,
+      "trigger": "one per step, 0.5 s apart during a walk window, level and rate vary per step",
+      "quality": "preview encode (mp3, low bitrate), NOT the release file",
+      "ship": false,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original"
+    },
+    "tray_rattle": {
+      "kind": "one-shot",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.3,
+      "trigger": "on every other footfall, while the tray is carried"
+    },
+    "door_metal": {
+      "kind": "one-shot",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.42,
+      "trigger": "t=15.18, the cafe door as the walker comes out"
+    },
+    "traffic_pass": {
+      "kind": "one-shot",
+      "src": "traffic_pass.mp3",
+      "licence": "CC0 1.0 (public domain dedication)",
+      "source": "https://freesound.org/s/462862/ — 'Passing Car wet road', licence page states Creative Commons 0",
+      "gain": 0.3,
+      "trigger": "distant car crossing the far end at t=4.2 and t=13.8",
+      "quality": "preview encode (mp3, low bitrate), NOT the release file",
+      "ship": false,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original"
+    },
+    "tuktuk_engine": {
+      "kind": "loop",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.5,
+      "trigger": "t=17.9 to 20.4, level and rate follow the tuk-tuk's distance"
+    },
+    "tuktuk_pass": {
+      "kind": "one-shot",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.6,
+      "trigger": "t=19.2, the tuk-tuk passing the camera"
+    },
+    "cafe_clink": {
+      "kind": "one-shot",
+      "src": null,
+      "licence": null,
+      "source": null,
+      "gain": 0.3,
+      "trigger": "t=11.6, glasses on the marble in the glass close-up"
+    }
+  }
+}
