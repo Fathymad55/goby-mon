@@ -11878,7 +11878,8 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(typeof expDialog!=="function"||expDialog.__p8)return;
   const _e=expDialog; const w=function(){
    const r=_e.apply(this,arguments);
-   try{const el=document.getElementById("expDlg"); if(el&&!el.classList.contains("hide"))chips(el)}catch(e){}
+   const put=()=>{try{const el=document.getElementById("expDlg"); if(el&&!el.classList.contains("hide"))chips(el)}catch(e){}};
+   put();setTimeout(put,120);setTimeout(put,450);
    return r;
   }; w.__p8=1; expDialog=w; window.expDialog=w;
  }
@@ -18494,7 +18495,34 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   }catch(e){toast("مشروع كمتازيا بطبقات فشل: "+((e&&e.message)||e))}
  }
 
- try{window.TSCLAY={build,on,layersOfClip:()=>{const c=socialClip();return c?SOCIALSIM.layers(JSON.parse(JSON.stringify(c.st.params)),c.dur,c.st.w,c.st.h):[]}}}catch(e){}
+ try{window.TSCLAY={build,on,ensureProfRow,layersOfClip:()=>{const c=socialClip();return c?SOCIALSIM.layers(JSON.parse(JSON.stringify(c.st.params)),c.dur,c.st.w,c.st.h):[]}}}catch(e){}
+
+
+ /* صف البروفايلات في نافذة التصدير — بنضمن إنه يظهر (بيدخل جوه الكارت فوق) */
+ function ensureProfRow(){
+  try{
+   const el=document.getElementById("expDlg");
+   if(!el||el.classList.contains("hide")||el.querySelector("#exProf"))return;
+   const list=(window.EXPROF&&window.EXPROF.list)||[{id:"camtasia",n:"مشروع كمتازيا"},{id:LAYER_ID,n:"مشروع كمتازيا بطبقات"}];
+   let last=null;try{last=JSON.parse(localStorage.getItem("goby.exprof")||"null")}catch(e){}
+   const box=document.createElement("div");box.id="exProf";box.style.cssText="margin:2px 0 10px";
+   const lab=document.createElement("label");lab.className="ds-lab";lab.textContent="بروفايل تصدير جاهز";box.appendChild(lab);
+   const row=document.createElement("div");row.style.cssText="display:flex;gap:6px;flex-wrap:wrap";box.appendChild(row);
+   list.forEach(p=>{
+    const b=document.createElement("button");b.type="button";b.textContent=p.n;b.dataset.p=p.id;
+    const on=last&&last.id===p.id;
+    b.style.cssText="padding:5px 9px;border-radius:9px;border:1px solid "+(on?"#6c8cff":"#ffffff26")+";background:"+(on?"#1b2a55":"#0e1424")+";color:#dbe3ff;font:700 11px Cairo,system-ui;cursor:pointer";
+    if(p.id==="camtasia"||p.id===LAYER_ID)b.style.boxShadow="0 0 0 1px #a06cff88";
+    b.onclick=()=>{try{(window.EXPROF&&window.EXPROF.apply)?EXPROF.apply(p):localStorage.setItem("goby.exprof",JSON.stringify(p))}catch(e){}
+     row.querySelectorAll("button").forEach(x=>{const k=x===b;x.style.borderColor=k?"#6c8cff":"#ffffff26";x.style.background=k?"#1b2a55":"#0e1424"})};
+    row.appendChild(b);
+   });
+   const head=el.querySelector(".ds-card");const first=head?head.querySelector(".ds-lab"):null;
+   if(first&&first.parentNode===head)head.insertBefore(box,first);else el.appendChild(box);
+  }catch(e){}
+ }
+ setInterval(ensureProfRow,500);
+ document.addEventListener("click",()=>{setTimeout(ensureProfRow,60);setTimeout(ensureProfRow,300)},true);
 
  /* الاختيار: بروفايل «مشروع كمتازيا بطبقات» في نافذة التصدير بيحوّل زرار التصدير للطبقات */
  document.addEventListener("click",e=>{

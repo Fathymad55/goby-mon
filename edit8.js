@@ -59,7 +59,8 @@
   if(typeof expDialog!=="function"||expDialog.__p8)return;
   const _e=expDialog; const w=function(){
    const r=_e.apply(this,arguments);
-   try{const el=document.getElementById("expDlg"); if(el&&!el.classList.contains("hide"))chips(el)}catch(e){}
+   const put=()=>{try{const el=document.getElementById("expDlg"); if(el&&!el.classList.contains("hide"))chips(el)}catch(e){}};
+   put();setTimeout(put,120);setTimeout(put,450);
    return r;
   }; w.__p8=1; expDialog=w; window.expDialog=w;
  }
