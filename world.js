@@ -1978,6 +1978,7 @@ function trainSet(p,i){
   ctx.restore();
  }
  function render(ctx,p,t,w,h){
+  if(p&&p.scene==="alley"&&window.ALLEY){try{if(ALLEY.render(ctx,p,t,w,h))return}catch(e){try{console.error("alley",e)}catch(_){}}}
   const P=Object.assign({},DEF,p||{});
   const q=Q(P.quality);
   const hour=cl(n(P.hour,17.4),0,24);
