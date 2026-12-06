@@ -88,15 +88,25 @@
   const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
   const codec=await pickCodecKind("avc",W,H,fps,bitrate);
   if(!codec)throw new Error("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);
-  let audio=null;
+  let audio=null,SND_AUDIO_STATE=null;
   if(audioBuf){try{const n=await normaliseBuf(audioBuf);audio=n.buf}catch(e){audio=null}}
   const muxCfg={target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"};
   if(audio&&window.AudioEncoder)muxCfg.audio={codec:"aac",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate};
   const muxer=new Mp4Muxer.Muxer(muxCfg);
   let err=null,ae=null;
   if(muxCfg.audio){
-   ae=new AudioEncoder({output:(ch,m)=>{try{muxer.addAudioChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
-   ae.configure({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000});
+   /* لو المتصفح مش بيدعم ترميز AAC نسيب الفيديو من غير صوت ونقولها للمستخدم، مش نرمي */
+   let aacOk=false;
+   try{if(window.AudioEncoder&&AudioEncoder.isConfigSupported){
+    const sup=await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000});
+    aacOk=!!(sup&&sup.supported);
+   }else aacOk=!!window.AudioEncoder}catch(e){aacOk=false}
+   if(!aacOk){delete muxCfg.audio;audio=null;SND_AUDIO_STATE="unsupported"}
+   else{
+    ae=new AudioEncoder({output:(ch,m)=>{try{muxer.addAudioChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+    try{ae.configure({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000})}
+    catch(e){ae=null;audio=null;SND_AUDIO_STATE="unsupported"}
+   }
   }const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   for(let i=0;i<total;i++){
@@ -124,7 +134,9 @@
    try{ae.close()}catch(e){}
   }
   muxer.finalize();
-  return new Blob([muxer.target.buffer],{type:"video/mp4"});
+  const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});
+  try{blob.__audio=SND_AUDIO_STATE||(audio?"aac":null)}catch(e){}
+  return blob;
  }
 
  /* PNG lossless لكل فريم بمقاس التصدير (الأساس لألفا الحقيقية) */
@@ -170,7 +182,7 @@
   let ab=null;try{if(window.SND&&SND.exportBuffer)ab=await SND.exportBuffer(dur)}catch(e){}
   const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg,ab);
   await deliverBlob(blob,"mp4");
-  return {W,H,bytes:blob.size,frames:total,ext:"mp4",audio:!!ab};
+  return {W,H,bytes:blob.size,frames:total,ext:"mp4",audio:!!ab,audioState:blob.__audio||null};
  }
 
  async function exportOverlay(tool,p,frame,mode,onProg){
@@ -216,5 +228,5 @@
   return {W,H,ext:"zip",layer:ext,bytes:z.size};
  }
 
- try{window.STEXPORT={FRAMES,LIST,GREEN,OVERLAY,sizeFor,patched,renderFrame,exportVideo,exportOverlay,exportCamtasia,getNorm,setNorm,measureLufs,normaliseBuf,version:2}}catch(e){}
+ try{window.STEXPORT={FRAMES,LIST,GREEN,OVERLAY,sizeFor,patched,renderFrame,exportVideo,exportOverlay,exportCamtasia,getNorm,setNorm,measureLufs,normaliseBuf,encodeMp4,version:2}}catch(e){}
 })();
