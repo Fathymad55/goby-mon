@@ -59,12 +59,25 @@
  /* التصدير: نظبط فريم كل فيديو كارت قبل رسم الفريم. لو الـ seek ما ردّش في ٤ ثواني بنفشّل الفريم بدل ما نصدّر فريم غلط. */
  function primeAll(t){
   const seen=new Set(),jobs=[];
-  const clips=(window.S||{}).clips||[];
+  const clips=(typeof S!=="undefined"&&S&&S.clips)||(window.S&&window.S.clips)||[];
   for(const c of clips){
    const pp=c.params||c.p||null;if(!pp||!pp.img)continue;
    const m=mediaByName(pp.img);if(!m||m.kind!=="video"||!m.el||seen.has(m))continue;
    seen.add(m);
-   const v=m.el;if(!isFinite(v.duration))continue;
+   const v=m.el;
+   if(!isFinite(v.duration)){
+    /* مفيش metadata: بنستنى شوية، وبعدها بنفشل بصوت عالي بدل ما نتخطى بهدوء */
+    jobs.push(new Promise((res,rej)=>{
+     let done=false;
+     const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("loadedmetadata",on)}catch(e){}clearTimeout(tm);
+      ok?res():rej(new Error("فيديو الكارت «"+m.name+"» محمّلش الـmetadata — الفريم مش هيتصدّر صح"))};
+     const on=()=>fin(isFinite(v.duration));
+     try{v.addEventListener("loadedmetadata",on)}catch(e){return fin(false)}
+     const tm=setTimeout(()=>fin(isFinite(v.duration)),4000);
+     try{if(v.preload!=="auto")v.preload="auto";if(v.networkState===0)v.load()}catch(e){}
+    }));
+    continue;
+   }
    const local=Math.max(0,t-(+c.start||0));
    const want=Math.max(0,Math.min(v.duration-0.001,local*(+pp.speed||1)+(+pp.in||0)));
    jobs.push(new Promise((res,rej)=>{
