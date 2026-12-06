@@ -14,7 +14,7 @@
  function rnd(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return (s%100000)/100000}}
 
  const DEF={
-  accident:0,accAt:3,accZ:12,accWait:1.5,
+  chaos:0,accident:0,accAt:3,accZ:12,accWait:1.5,
   aspect:"9:16", quality:"light", geo:"road", buildings:7,
   hour:17.4, sunAz:200, sunSize:1,
   curve:.18, road:1,
@@ -1048,7 +1048,7 @@ function pedestrian(p,i,t,dirK,dens,far){
   const away=(i%3===0)?true:((i%3===2)?false:(Math.cos(dirK)>=0));
   const sp=1.05+r()*0.55;
   const lane=1.10+r()*0.45;
-  const cross=i===900||(r()<cl(n(p.pedCross,.35),0,1)&&!+p.accident);
+  const cross=i===900||(r()<cl(n(p.pedCross,.35)+n(p.chaos,0)*0.4,0,1)&&!+p.accident);
   const skin=["#c98f63","#8d5a3a","#e0b48c","#a9714c"][i%4];
   const shirt=["#e8e4dc","#4a6a8a","#8a5a4a","#2f3a44","#6a7a4a","#b06a5a"][i%6];
   const pants=["#2f3a48","#4a3a30","#5a6270","#22262c"][i%4];
@@ -1241,7 +1241,7 @@ function accInfo(P,q){
 function simKey(P,q){
   return [P.cars,P.carsDir,P.bikesN,P.bikesDir,P.bikeMix,P.speed,P.streetBusy,P.rail,
     P.trains,P.trainDir,P.trainSpeed,P.trainCars,P.trainLen,
-    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.accident,P.accAt,P.accZ,P.accWait,P.quality,q.far].join("|");
+    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.chaos,P.accident,P.accAt,P.accZ,P.accWait,P.quality,q.far].join("|");
 }
 function idmAcc(v,v0,s,dv){
   const A=1.9,B=2.4,T=1.15,s0=2.3;
@@ -1316,6 +1316,7 @@ function simStep(P,q,tTarget){
   window.__SIM=SIM;return SIM;
 }
 function simAdvance(P,q,dt){
+  const CH=cl(n(P.chaos,0),0,1);
   const vs=simDesc(P,q);
   for(const v of vs){
     let s=SIM.veh.get(v.k);
@@ -1366,7 +1367,9 @@ function simAdvance(P,q,dt){
       if(g>0&&g<Math.max(32,st.v*3.8)&&g/Math.max(st.v,1)<3.8){blocked=true;break}
     }
     const atKerb=(s.u<=0.02||s.u>=0.98);
-    const vv=(atKerb&&blocked)?0:s.cruise;
+    let cr=s.cruise;
+    if(CH>0){const q1=i*2.17;cr*=cl(1+CH*0.5*Math.sin(SIM.t*0.9+q1)-CH*0.9*Math.max(0,Math.sin(SIM.t*0.31+q1*1.9)-0.5)*2,0.05,1.7)}
+    const vv=(atKerb&&blocked)?0:cr;
     s.u+=vv*dt*s.dirn/9.2;
     if(s.u>=1){s.u=1;s.dirn=-1}
     if(s.u<=0){s.u=0;s.dirn=1}
@@ -1401,6 +1404,10 @@ function simAdvance(P,q,dt){
       if(g>0){const gg=g-v.len/2;if(gg<gap){gap=gg;lv=0}}
     }
     let v0=v.v0;
+    if(CH>0&&!accOn(P)&&!v.acc&&!(v.o&&v.o.kind==="train")&&Math.abs(v.lat)<9){const ph=(v.k.length*7.31+(v.k.charCodeAt(v.k.length-1)||0)*1.7+(v.k.charCodeAt(1)||0)*0.93);
+      const w=Math.sin(SIM.t*(0.31+0.07*(ph%3))+ph)*0.6+Math.sin(SIM.t*0.83+ph*2.1)*0.4;
+      const dz=Math.max(0,Math.sin(SIM.t*0.37+ph*3.3)-0.55)*2.2;
+      v0*=cl(1+CH*0.5*w-CH*0.8*dz,0.12,1.6)}
     if(v.acc===900&&(SIM.acc||SIM.t>=AI.at-0.45))v0=SIM.acc?0:6.5;
     if(v.o&&v.o.kind==="tuktuk")v0*=cl(1-0.42*Math.cos(SIM.t*0.95+v.o.ph),0.18,1.4);
     const a=gap<1e8?idmAcc(s.v,v0,gap,s.v-lv):1.9*(1-Math.pow(s.v/Math.max(v0,0.4),4));
