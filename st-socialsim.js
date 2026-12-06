@@ -27,7 +27,7 @@
   eye:"M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"
  };
  const P2={};const path=k=>P2[k]||(P2[k]=new Path2D(ICON[k]));
- const DEF={kind:"post",platform:"fb",dir:"rtl",dur:6,
+ const DEF={kind:"post",platform:"fb",dir:"rtl",dur:6,frame:"auto",
   name:"جوبي مون",handle:"@goby.mon",time:"منذ ساعتين",verified:1,
   text:"أول فيديو اتعمل بالكامل في جوبي مون! اتفرجوا للآخر وقولولي رأيكم",
   media:"",mediaTone:0,likes:12840,comments:967,shares:412,reactT0:.9,reactDur:1.6,reactAnim:1,bg:"",
@@ -224,7 +224,7 @@
  const mtw=(str,size,weight)=>{MCTX.font=(weight||"600")+" "+size+"px "+FONT;return MCTX.measureText(String(str==null?"":str)).width};
  const mwrap=(str,size,weight,maxW)=>{MCTX.font=(weight||"600")+" "+size+"px "+FONT;return wrap(MCTX,str,maxW)};
 
- function layersOf(p,t,W,H){
+ function layersRaw(p,t,W,H){
   const out=[];
   const P=(name,x,y,w,h,fn,t0,t1)=>out.push({type:"paint",name,x,y,w,h,paint:fn,t0:t0||0,t1:t1==null?null:t1});
   const TX=(name,str,ax_,base,size,color,weight,align,t0,t1)=>{
@@ -383,11 +383,83 @@
   return out;
  }
 
- function sizeOf(p){return p.kind==="search"?{w:1280,h:720}:p.kind==="call"?{w:1080,h:1920}:{w:1080,h:1350}}
+ /* ===== مقاسات التصدير: المشهد بيتصمّم بمقاسه الطبيعي، وبيتركّب جوه مقاس التصدير
+    بتحويل مقياس (تكبير متجهات مش تكبير صورة) — من غير قص ومن غير تمديد ===== */
+ const FRAMES={auto:null,reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
+ const FRAME_LIST=[["auto","تلقائي"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
+ function designOf(p){
+  const f=FRAMES[p.frame];
+  if(!f)return p.kind==="search"?{w:1280,h:720}:p.kind==="call"?{w:1080,h:1920}:{w:1080,h:1350};
+  /* كارت المنشور بيتصمّم كارت (بمقاسه) وبيتوسّط الإطار — صفحات (بحث/فيد/تعليقات/مكالمة) بتتعاد تخطيطها على نفس نسبة الإطار */
+  if(p.kind==="post")return {w:1080,h:1350};
+  const ar=f.w/f.h;
+  if(ar<1)return p.kind==="search"?{w:1080,h:1350}:{w:1080,h:Math.round(1080/ar)};
+  return {w:1920,h:Math.round(1920/ar)};
+ }
+ function fitOf(p,W,H){const D=designOf(p);const k=Math.min(W/D.w,H/D.h);return {D,k,ox:(W-D.w*k)/2,oy:(H-D.h*k)/2}}
+ function sizeOf(p){const f=FRAMES[p.frame];return f?{w:f.w,h:f.h}:designOf(p)}
+ function drawScene(x,p,t,W,H){
+  if(p.kind==="search")renderSearch(x,p,t,W,H);else if(p.kind==="feed")renderFeed(x,p,t,W,H);else if(p.kind==="comments")renderComments(x,p,t,W,H);else if(p.kind==="call")renderCall(x,p,t,W,H);else renderPost(x,p,t,W,H);
+ }
  function render(cv,p,t){
-  const S=sizeOf(p);if(cv.width!==S.w||cv.height!==S.h){cv.width=S.w;cv.height=S.h}
-  const x=cv.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,S.w,S.h);x.globalAlpha=1;x.shadowColor="transparent";
-  if(p.kind==="search")renderSearch(x,p,t,S.w,S.h);else if(p.kind==="feed")renderFeed(x,p,t,S.w,S.h);else if(p.kind==="comments")renderComments(x,p,t,S.w,S.h);else if(p.kind==="call")renderCall(x,p,t,S.w,S.h);else renderPost(x,p,t,S.w,S.h);
+  const T=sizeOf(p);if(cv.width!==T.w||cv.height!==T.h){cv.width=T.w;cv.height=T.h}
+  const x=cv.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,T.w,T.h);x.globalAlpha=1;x.shadowColor="transparent";
+  const F=fitOf(p,T.w,T.h),scaled=(F.k!==1||F.ox!==0||F.oy!==0);
+  if(scaled){const C=PLAT[p.platform]||PLAT.fb;x.fillStyle=(p.kind==="search"?(p.dark?"#16181d":"#ffffff"):(p.bg||C.bg));x.fillRect(0,0,T.w,T.h);x.save();x.translate(F.ox,F.oy);x.scale(F.k,F.k)}
+  drawScene(x,p,t,F.D.w,F.D.h);
+  if(scaled)x.restore();
+ }
+ /* نفس التحويل على طبقات مشروع كمتازيا، عشان التصدير بطبقات يطابق المعاينة */
+ function layersOf(p,t,W,H){
+  const T=sizeOf(p);W=W||T.w;H=H||T.h;
+  const F=fitOf(p,W,H),base=layersRaw(p,t,F.D.w,F.D.h);
+  if(F.k===1&&F.ox===0&&F.oy===0)return base;
+  const C=PLAT[p.platform]||PLAT.fb,bg=(p.kind==="search"?(p.dark?"#16181d":"#ffffff"):(p.bg||C.bg));
+  const out=[{type:"paint",name:"ssbg",x:0,y:0,w:W,h:H,t0:0,t1:null,paint:c=>{c.fillStyle=bg;c.fillRect(0,0,W,H)}}];
+  for(const L of base){
+   if(L.type==="text"){out.push(Object.assign({},L,{cx:L.cx*F.k+F.ox,cy:L.cy*F.k+F.oy,ax:(L.ax==null?L.cx:L.ax)*F.k+F.ox,base:(L.base==null?L.cy:L.base)*F.k+F.oy,w:L.w*F.k,h:L.h*F.k,size:L.size*F.k}));continue}
+   out.push(Object.assign({},L,{x:L.x*F.k+F.ox,y:L.y*F.k+F.oy,w:L.w*F.k,h:L.h*F.k,
+    paint:c=>{c.save();c.translate(F.ox,F.oy);c.scale(F.k,F.k);try{L.paint(c)}finally{c.restore()}}}));
+  }
+  return out;
+ }
+ /* ===== تصدير المشهد من جوه الأداة، بالمقاس المختار، فريم فريم ===== */
+ function ssToast(m){try{toast(m)}catch(e){}}
+ async function ssExportScene(p,frame,onProg){
+  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
+  const W=T.w-T.w%2,H=T.h-T.h%2,fps=30,dur=Math.max(.5,+p.dur||6);
+  if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined")){ssToast("التصدير السريع مش مدعوم في المتصفح ده");return null}
+  const bitrate=Math.round(Math.min(60e6,Math.max(4e6,W*H*fps*.12)));
+  let codec=null;try{codec=await pickCodecKind("avc",W,H,fps,bitrate)}catch(e){}
+  if(!codec){ssToast("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);return null}
+  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"});
+  let err=null;const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+  ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
+  const cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  const total=Math.max(1,Math.round(dur*fps));
+  for(let i=0;i<total;i++){
+   render(cv,p,i/fps);
+   const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
+   ve.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
+   if(onProg)onProg((i+1)/total);
+   if(ve.encodeQueueSize>6)await new Promise(r=>setTimeout(r,0));
+   if(err)break;
+  }
+  try{await ve.flush()}catch(e){err=err||e}
+  try{ve.close()}catch(e){}
+  if(err){ssToast("فشل التشفير: "+String((err&&err.message)||err).slice(0,120));return null}
+  muxer.finalize();
+  const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});
+  await deliverBlob(blob,"mp4");
+  return {W,H,bytes:blob.size,frames:total,codec};
+ }
+ async function ssExportPng(p,frame){
+  const T=(frame&&FRAMES[frame])?{w:FRAMES[frame].w,h:FRAMES[frame].h}:sizeOf(p);
+  const cv=document.createElement("canvas");cv.width=T.w;cv.height=T.h;
+  render(cv,p,Math.min(2.2,+p.dur||6));
+  const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
+  if(!blob){ssToast("مش قادر أطلع الصورة");return null}
+  await deliverBlob(blob,"png");return {W:T.w,H:T.h,bytes:blob.size};
  }
  const esc=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
  function ui(h,ctx){
@@ -429,13 +501,28 @@
    <div class="ds-row">${num("acceptAt","وقت الرد بالثواني (0 = بيفضل يرن)",0,60,.1)}</div>`;
   h.innerHTML=`<label class="ds-lab">النوع</label>${seg("ssK",[["post","كارت منشور"],["feed","فيد سكرول"],["comments","تعليقات"],["call","مكالمة واردة"],["search","بحث بيتكتب"]],p.kind)}
    <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" id="ssDir">الاتجاه: ${p.dir==="ltr"?"يسار لليمين":"يمين لليسار"}</button></div>
+   <label class="ds-lab">مقاس التصدير (المشهد بيتصمّم للمقاس ده، مش قص ولا تمديد)</label>${seg("ssFr",FRAME_LIST,p.frame||"auto")}
+   <div class="ds-acts"><button class="ds-btn pri" id="ssEx">تصدير المشهد MP4</button><button class="ds-btn" id="ssPng">صورة PNG</button></div>
+   <div class="ds-note" id="ssExSt">مقاس المشهد الحالي: ${sizeOf(p).w}×${sizeOf(p).h}</div>
    ${p.kind==="search"?search:p.kind==="feed"?feedUi:p.kind==="comments"?comUi:p.kind==="call"?callUi:post}
    <p class="ds-note">الرسم بالكود بالكامل، من غير شعارات المنصات. العدّاد والكتابة بيتحكموا بالوقت فالمعاينة والتصدير متطابقين.</p>`;
   const sg=(id,key)=>{const s=h.querySelector(id);if(s)s.onclick=e=>{const b=e.target.closest("button");if(!b)return;ctx.set({[key]:b.dataset.v},true)}};
-  sg("#ssK","kind");sg("#ssP","platform");
+  sg("#ssK","kind");sg("#ssP","platform");sg("#ssFr","frame");
   h.querySelector("#ssDir").onclick=()=>ctx.set({dir:p.dir==="ltr"?"rtl":"ltr"},true);
   h.querySelectorAll("[data-t]").forEach(i=>i.oninput=()=>ctx.set({[i.dataset.t]:i.value}));
   h.querySelectorAll("[data-n]").forEach(i=>i.oninput=()=>{const k=i.dataset.n,v=+i.value;const c=(S.clips||[]).find(x=>x.id===S.sel);if(k==="scroll"&&c&&c.st&&c.st.tool==="socialsim"&&c.kf&&c.kf["st.scroll"]&&c.kf["st.scroll"].length){try{kfSet(c,"st.scroll",v);req()}catch(e){}}else ctx.set({[k]:v})});
+  const stE=h.querySelector("#ssExSt"),exE=h.querySelector("#ssEx"),pgE=h.querySelector("#ssPng");
+  const busy=(on,txt)=>{if(stE)stE.textContent=txt;if(exE)exE.disabled=!!on;if(pgE)pgE.disabled=!!on};
+  if(exE)exE.onclick=async()=>{
+   const fr=p.frame||"auto",T=sizeOf(p);
+   busy(true,"بيصدّر "+T.w+"×"+T.h+"… 0%");
+   try{const r=await ssExportScene(p,fr,(q)=>{if(stE)stE.textContent="بيصدّر "+T.w+"×"+T.h+"… "+Math.round(q*100)+"%"});
+    busy(false,r?("تم التصدير "+r.W+"×"+r.H+" — "+Math.round(r.bytes/1048576*10)/10+" ميجا، "+r.frames+" فريم"):"التصدير ماكملش — شوف الرسالة فوق");
+   }catch(e){busy(false,"فشل التصدير: "+String(e&&e.message||e).slice(0,120))}};
+  if(pgE)pgE.onclick=async()=>{
+   const fr=p.frame||"auto",T=sizeOf(p);
+   busy(true,"بيطلع صورة "+T.w+"×"+T.h+"…");
+   try{const r=await ssExportPng(p,fr);busy(false,r?("تمت الصورة "+r.W+"×"+r.H):"الصورة ماطلعتش")}catch(e){busy(false,"فشل: "+String(e&&e.message||e).slice(0,120))}};
   const f=(id,fn)=>{const e=h.querySelector(id);if(e)e.onclick=fn};
   f("#ssA",()=>ctx.set({reactAnim:p.reactAnim?0:1},true));f("#ssV",()=>ctx.set({verified:p.verified?0:1},true));f("#ssD",()=>ctx.set({dark:p.dark?0:1},true));
   f("#ssMx",()=>ctx.set({media:""},true));
@@ -455,5 +542,5 @@
   size:p=>sizeOf(p),
   render,ui,destroy(){}
  });
- try{window.SOCIALSIM={render,DEF,PLAT,layers:layersOf,fmt,FONT,sm,sizeOf}}catch(e){}
+ try{window.SOCIALSIM={render,DEF,PLAT,layers:layersOf,fmt,FONT,sm,sizeOf,frames:FRAMES,designOf,exportScene:ssExportScene,exportPng:ssExportPng}}catch(e){}
 })();
