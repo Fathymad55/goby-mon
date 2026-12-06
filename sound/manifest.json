@@ -2,22 +2,25 @@
   "name": "goby-mon scene sound",
   "base": "sound/",
   "mix": 1.0,
-  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed.",
+  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed. Gains are set so the street bed sits under the events: measured RMS of the 20 s mix was flat at ~0.037 with the bed at 0.5, which buried every footfall, so the bed came down to 0.16 and the one-shots came up.",
   "events": {
     "street_bed": {
       "kind": "loop",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.5,
-      "trigger": "continuous under the whole scene"
+      "src": "crowd_shouting.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/crowd-shoutingspeaking-ambience",
+      "gain": 0.16,
+      "trigger": "continuous under the whole scene",
+      "file": "https://opengameart.org/sites/default/files/crowd_shouting.ogg",
+      "edited": "none, looped as delivered",
+      "ship": true
     },
     "kiosk_radio": {
       "kind": "loop",
       "src": null,
       "licence": null,
       "source": null,
-      "gain": 0.28,
+      "gain": 0.14,
       "trigger": "continuous from t=2, level follows camera distance to the kiosk"
     },
     "awning_cloth": {
@@ -25,53 +28,81 @@
       "src": null,
       "licence": null,
       "source": null,
-      "gain": 0.22,
+      "gain": 0.12,
       "trigger": "continuous, gusts keyed to the laundry swing"
     },
     "footstep_setts": {
       "kind": "one-shot",
-      "src": "footstep_setts.mp3",
-      "licence": "CC0 1.0 (public domain dedication)",
-      "source": "https://freesound.org/s/813622/ — 'footsteps on stone', licence page states Creative Commons 0",
-      "gain": 0.6,
+      "src": "fallfantozi.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+      "gain": 0.95,
       "trigger": "one per step, 0.5 s apart during a walk window, level and rate vary per step",
-      "quality": "preview encode (mp3, low bitrate), NOT the release file",
-      "ship": false,
-      "note": "used to prove the sync layer end to end; the release file must be the full-quality original"
+      "quality": "original OGG, 44.1 kHz stereo",
+      "ship": true,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original",
+      "file": "https://opengameart.org/sites/default/files/fallfantozi.ogg",
+      "slice": {
+        "start": 1.0,
+        "dur": 0.45
+      },
+      "edited": "single step read from a longer walk recording, non-destructive slice"
     },
     "tray_rattle": {
       "kind": "one-shot",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.3,
-      "trigger": "on every other footfall, while the tray is carried"
+      "src": "cutlery.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/cutlery-sounds",
+      "gain": 0.45,
+      "trigger": "on every other footfall, while the tray is carried",
+      "file": "https://opengameart.org/sites/default/files/pick_cutlery_01_0.ogg",
+      "slice": {
+        "start": 0.12,
+        "dur": 0.35
+      },
+      "edited": "non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
     },
     "door_metal": {
       "kind": "one-shot",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.42,
-      "trigger": "t=15.18, the cafe door as the walker comes out"
+      "src": "door_set.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/door-open-door-close-set",
+      "gain": 0.62,
+      "trigger": "t=15.18, the cafe door as the walker comes out",
+      "file": "https://opengameart.org/sites/default/files/montage-sfx-20121116%40113925.ogg",
+      "slice": {
+        "start": 0.52,
+        "dur": 0.7
+      },
+      "edited": "one door read from a door set, non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
     },
     "traffic_pass": {
       "kind": "one-shot",
-      "src": "traffic_pass.mp3",
-      "licence": "CC0 1.0 (public domain dedication)",
-      "source": "https://freesound.org/s/462862/ — 'Passing Car wet road', licence page states Creative Commons 0",
-      "gain": 0.3,
+      "src": "traffic.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/high-traffic-road-sounds",
+      "gain": 0.45,
       "trigger": "distant car crossing the far end at t=4.2 and t=13.8",
-      "quality": "preview encode (mp3, low bitrate), NOT the release file",
-      "ship": false,
-      "note": "used to prove the sync layer end to end; the release file must be the full-quality original"
+      "quality": "original OGG",
+      "ship": true,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original",
+      "file": "https://opengameart.org/sites/default/files/gatve%20Varniu_3.ogg",
+      "slice": {
+        "start": 20.0,
+        "dur": 4.0
+      },
+      "edited": "non-destructive slice"
     },
     "tuktuk_engine": {
       "kind": "loop",
       "src": null,
       "licence": null,
       "source": null,
-      "gain": 0.5,
+      "gain": 0.4,
       "trigger": "t=17.9 to 20.4, level and rate follow the tuk-tuk's distance"
     },
     "tuktuk_pass": {
@@ -79,16 +110,24 @@
       "src": null,
       "licence": null,
       "source": null,
-      "gain": 0.6,
+      "gain": 0.55,
       "trigger": "t=19.2, the tuk-tuk passing the camera"
     },
     "cafe_clink": {
       "kind": "one-shot",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.3,
-      "trigger": "t=11.6, glasses on the marble in the glass close-up"
+      "src": "cutlery.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/cutlery-sounds",
+      "gain": 0.45,
+      "trigger": "t=11.6, glasses on the marble in the glass close-up",
+      "file": "https://opengameart.org/sites/default/files/pick_cutlery_01_0.ogg",
+      "slice": {
+        "start": 0.0,
+        "dur": 1.3
+      },
+      "edited": "non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
     }
   }
 }

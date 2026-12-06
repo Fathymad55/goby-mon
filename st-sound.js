@@ -61,7 +61,9 @@
   g.gain.value=(o.gain!=null?o.gain:1)*level(id)*SND.mix;
   s.connect(g); g.connect(c.destination);
   const at=(o.when!=null?o.when:c.currentTime)+(SND.off/1000);
-  s.start(Math.max(at,c.currentTime));
+  const sl=o.slice||def(id).slice;
+  if(sl)s.start(Math.max(at,c.currentTime),sl.start||0,sl.dur||undefined);
+  else s.start(Math.max(at,c.currentTime));
   SND.log.push({id:Array.isArray(id)?id[0]:id,t:+(at).toFixed(3),g:+g.gain.value.toFixed(3)});
   if(SND.log.length>500)SND.log.shift();
   return {src:s,gain:g};
@@ -138,7 +140,9 @@
    const s=c.createBufferSource(); s.buffer=b; s.playbackRate.value=e.rate||1;
    const g=c.createGain(); g.gain.value=(e.gain!=null?e.gain:1)*level(e.id)*SND.mix;
    s.connect(g); g.connect(c.destination);
-   s.start(Math.max(0,e.t+(SND.off/1000)));
+   const sl=e.slice||def(e.id).slice;
+   const at=Math.max(0,e.t+(SND.off/1000));
+   if(sl)s.start(at,sl.start||0,sl.dur||undefined); else s.start(at);
   }
   return c.startRendering();
  };
