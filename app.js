@@ -1487,7 +1487,12 @@ const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
  hevc:["hvc1.1.6.L123.B0","hvc1.1.6.L120.B0","hvc1.1.6.L93.B0","hev1.1.6.L93.B0"],
  av1:["av01.0.09M.08","av01.0.08M.08","av01.0.05M.08","av01.0.04M.08"]};
 const VC_NAMES={avc:"H.264",hevc:"H.265/HEVC",av1:"AV1"};
-async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_CODECS.avc;for(const c of L){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps});if(s.supported)return c}catch(e){}}return null}
+let VCHW=false,VCHWN="";
+async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_CODECS.avc;
+ for(const hw of ["prefer-hardware","no-preference"])for(const c of L){try{
+  const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
+  if(s.supported){VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";return c}}catch(e){}}
+ VCHW=false;VCHWN="مشفّر برمجي";return null}
 async function pickCodec(w,h,fps){return pickCodecKind("avc",w,h,fps)}
 async function ensureClipAudio(){const pend=S.clips.filter(c=>c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src));
  for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();c.abuf=await ac().decodeAudioData(buf)}catch(e){c.noAud=true}}
@@ -1545,7 +1550,7 @@ async function expStart(norm){
  const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,audioFallback,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
- X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
+ X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
  try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc})}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  return X;
@@ -1592,12 +1597,13 @@ async function expRun(X){
  }
  await deliverBlob(blob,X.isW?"webm":"mp4");S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
- window.__lastExport={secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
+ window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
   let sc=(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
+  try{sc+=" • الترميز: "+(VCHWN||"—")}catch(_){}
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
  X.done=true;EXPSESS=null;EXPPAUSED=null;try{await EXPS.clear()}catch(e){};return true;
@@ -1614,7 +1620,7 @@ async function expResume(){
  const X={norm:{mul:st.mul,container:isW?"webm":"mp4",vc:st.vc||"avc",t0,t1},mul:st.mul,fps,W,H,t0,t1,ED:t1-t0,total,SR,isW,codec,acodec,muxer,i:rec.i,TD:0,err:null,t00:performance.now(),paused:false,done:false,resumed:true,bitrate:st.bitrate,mv:st.mv,ma:st.ma,forceKey:true};
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
- X.ve.configure({codec,width:W,height:H,bitrate:st.bitrate||6e6,framerate:fps});
+ X.ve.configure({codec,width:W,height:H,bitrate:st.bitrate||6e6,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
  let replayed=0;
  for(const c of rec.chunks){try{const ch=new EncodedVideoChunk({type:c.t,timestamp:c.ts,duration:c.d,data:c.data});muxer.addVideoChunk(ch,c.first?{decoderConfig:c.first}:undefined);replayed++}catch(e){}}
  try{await EXPS.rebegin(rec.i)}catch(e){}
