@@ -4,7 +4,7 @@ def rd(p): return open(p,encoding="utf-8").read()
 def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
 # رفع رقم النسخة عند النشر: python3 build.py --bump
 import sys as _sys,json as _json
-if "--bump" in _sys.argv:
+if "--bump" in _sys.argv or "--deploy" in _sys.argv:
     _vp=d+"/version.json";_v=_json.loads(rd(_vp))
     _n=str(_v.get("version","0.0.0")).split(".")
     while len(_n)<3:_n.append("0")
@@ -52,3 +52,13 @@ for _d in ("three3","models"):
 for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 if os.path.exists(d+"/rig3d-human.html"): shutil.copyfile(d+"/rig3d-human.html",o+"/rig3d-human.html")
 print(os.listdir(o))
+
+# النشر: bump + بناء + نسخ على docs (Pages بيخدم من docs/ مش من الجذر)
+if "--deploy" in _sys.argv:
+    import shutil as _sh
+    _dd=d+"/docs";os.makedirs(_dd,exist_ok=True)
+    for _f in sorted(os.listdir(o)):
+        _sp=os.path.join(o,_f);_dp=os.path.join(_dd,_f)
+        if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
+        else: _sh.copyfile(_sp,_dp)
+    print("docs synced from dist — ready to push")
