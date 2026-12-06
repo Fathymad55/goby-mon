@@ -1173,13 +1173,14 @@ function simDesc(P,q){
 }
 function simStep(P,q,tTarget){
   const key=simKey(P,q);
-  if(SIM.key!==key||tTarget<SIM.t-1e-6){SIM.key=key;SIM.t=0;SIM.veh.clear();SIM.ped.clear()}
+  if(SIM.key!==key||Math.floor(tTarget*30+1e-6)<Math.round(SIM.t*30)){SIM.key=key;SIM.t=0;SIM.veh.clear();SIM.ped.clear()}
   if(!SIM.veh.size)simAdvance(P,q,0);
+  /* خطوات ثابتة ١/٣٠ ثانية: النتيجة تتحدد من الوقت بس، فالمعاينة والتصدير بيطلعوا نفس الحركة */
+  const steps=Math.floor(tTarget*30+1e-6);
   let guard=0;
-  while(SIM.t<tTarget-1e-6&&guard++<1200){
-    const dt=Math.min(1/30,tTarget-SIM.t);
-    simAdvance(P,q,dt);
-    SIM.t+=dt;
+  while(Math.round(SIM.t*30)<steps&&guard++<40000){
+    simAdvance(P,q,1/30);
+    SIM.t=(Math.round(SIM.t*30)+1)/30;
   }
   window.__SIM=SIM;return SIM;
 }
