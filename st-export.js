@@ -79,8 +79,37 @@
   const out=oc.createBuffer(buf.numberOfChannels,buf.length,buf.sampleRate);
   for(let c=0;c<buf.numberOfChannels;c++){const s=buf.getChannelData(c),d=out.getChannelData(c);
    for(let i=0;i<s.length;i++){const v=s[i]*lin;d[i]=v>1?1:(v<-1?-1:v)}}
-  const m2=measureLufs(out);
-  return {buf:out,lufs:m2.lufs,peakDb:m2.peakDb,gainDb:+g.toFixed(2),applied:true};
+  /* ليميتر نظر للأمام: بيسمح للجهارة الكلية توصل الهدف وpeak يفضل تحت السقف */
+  const limitPass=(b2,ceilDb)=>{
+   const ceil=Math.pow(10,ceilDb/20),ch2=b2.numberOfChannels,n2=b2.length,sr2=b2.sampleRate;
+   const env=new Float32Array(n2);
+   const rel=Math.exp(-1/(0.10*sr2));
+   let gg=1;
+   for(let i=0;i<n2;i++){
+    let pk=0;for(let c=0;c<ch2;c++){const v=Math.abs(b2.getChannelData(c)[i]);if(v>pk)pk=v}
+    const need=pk>ceil?ceil/pk:1;
+    gg=need<gg?need:gg*rel+(1-rel);
+    env[i]=gg;
+   }
+   const L=Math.max(1,Math.round(0.006*sr2));
+   for(let i=0;i<n2;i++){let mn=1;const e=Math.min(n2,i+L);for(let k=i;k<e;k++)if(env[k]<mn)mn=env[k];env[i]=mn}
+   let reduced=0;
+   for(let c=0;c<ch2;c++){const d=b2.getChannelData(c);for(let i=0;i<n2;i++){if(env[i]<1)reduced=1;d[i]*=env[i]}}
+   return reduced;
+  };
+  let m2=measureLufs(out);
+  if(m2.peakDb>NORM.tp+0.05||m2.lufs<NORM.lufs-0.3){
+   limitPass(out,NORM.tp);
+   m2=measureLufs(out);
+   const extra=NORM.lufs-m2.lufs;
+   if(extra>0.2){
+    const lin2=Math.pow(10,extra/20);
+    for(let c=0;c<buf.numberOfChannels;c++){const d=out.getChannelData(c);for(let i=0;i<d.length;i++){const v=d[i]*lin2;d[i]=v>1?1:(v<-1?-1:v)}}
+    limitPass(out,NORM.tp);
+    m2=measureLufs(out);
+   }
+  }
+  return {buf:out,lufs:m2.lufs,peakDb:m2.peakDb,gainDb:+g.toFixed(2),applied:true,limited:true};
  }
 
  async function encodeMp4(frameAt,W,H,fps,total,onProg,audioBuf){
