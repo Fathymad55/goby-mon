@@ -25,7 +25,7 @@
   try{k.dispatchEvent(new Event("change"))}catch(e){}
   try{localStorage.setItem(PK,JSON.stringify(p))}catch(e){}
   try{buildTL();req()}catch(e){}
-  try{toast("بروفايل: "+p.n+" — "+((p.w&&p.h)?(p.w+"×"+p.h):"من غير تغيير مقاس")+" · "+p.k.toUpperCase()+(p.id==="camtasia"?" · هيطلع zip مشروع كمتازيا":(p.id==="tsclayers"?" · هيطلع zip بطبقات: نصوص قابلة للتعديل":""))}catch(e){}
+  try{const extra=(p.id==="camtasia")?" · هيطلع zip مشروع كمتازيا":((p.id==="tsclayers")?" · هيطلع zip بطبقات: نصوص قابلة للتعديل":"");toast("بروفايل: "+p.n+" — "+((p.w&&p.h)?(p.w+"×"+p.h):"من غير تغيير مقاس")+" · "+p.k.toUpperCase()+extra)}catch(e){}
   return true;
  }
  function chips(el){
