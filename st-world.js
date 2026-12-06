@@ -187,6 +187,8 @@
     <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdDebug" ${p.debug?"checked":""}><span>ديبج الأجسام (بيوري أجسام الكيانات وعدّ التراكبات)</span></label>
     <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdAccident" ${p.accident?"checked":""}><span>حادثة: عربية تخبط مشاة، وبعدها إسعاف وشرطة (المرور العادي في حارة واحدة، ومفيش عبور تاني)</span></label>
     <label class="ds-f" style="margin-top:6px"><span>ثانية الحادثة</span><input type="number" id="wdAccAt" min="1.5" max="9" step="0.5" value="${p.accAt==null?3:p.accAt}"></label>
+    <label class="ds-f" style="margin-top:6px"><span>سكون قبل الإسعاف (ثانية)</span><input type="number" id="wdAccWait" min="0" max="6" step="0.5" value="${p.accWait==null?1.5:p.accWait}"></label>
+    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamAcc" style="flex:1">كاميرا الحادثة</button></div>
     <label class="ds-lab" style="margin-top:10px">الجنبات</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
@@ -222,11 +224,14 @@
    bind("#wdPeds","peds");bind("#wdBikes","bikes");bind("#wdPedsN","pedsN",1);bind("#wdPedsDens","pedsDensity",1);
    bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
    bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);
-  bind("#wdDebug","debug",1);bind("#wdAccident","accident",1);bind("#wdAccAt","accAt",1);
+  bind("#wdDebug","debug",1);bind("#wdAccident","accident",1);bind("#wdAccAt","accAt",1);bind("#wdAccWait","accWait",1);
    bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);
    bind("#wdCamYaw","camYaw",1);bind("#wdCamPitch","camPitch",1);bind("#wdCamFov","camFov",1);
    const camSet=(v)=>{for(const k in v){const id={camZ:"wdCamZ",camFov:"wdCamFov",camY:"wdCamY",camPitch:"wdCamPitch",camYaw:"wdCamYaw",camX:"wdCamX",pedsN:"wdPedsN",pedsDensity:"wdPedsDens"}[k];const el=document.getElementById(id);if(el){el.value=v[k];el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}};
    const bp=document.getElementById("wdCamPeople");if(bp)bp.onclick=()=>camSet({camZ:-3,camFov:1.6,camY:0,camPitch:0,camYaw:22,camX:2.5,pedsN:30,pedsDensity:3});
+   const ACCCAM={camZ:0,camFov:1.9,camY:0,camPitch:-12,camYaw:0,camX:0};
+   const ba=document.getElementById("wdCamAcc");if(ba)ba.onclick=()=>camSet(ACCCAM);
+   const ac=document.getElementById("wdAccident");if(ac)ac.addEventListener("change",()=>{if(ac.checked)camSet(ACCCAM)});
    const br=document.getElementById("wdCamReset");if(br)br.onclick=()=>camSet({camZ:0,camFov:1,camY:0,camPitch:0,camYaw:0,camX:0});
    bind("#wdCamOrbit","camOrbit",1);bind("#wdGrassD","grassDensity",1);bind("#wdHillsN","hillsN",1);
    bind("#wdRail","rail");bind("#wdRailSide","railSide",1);bind("#wdRailDist","railDist",1);

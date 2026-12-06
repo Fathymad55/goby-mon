@@ -14,7 +14,7 @@
  function rnd(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return (s%100000)/100000}}
 
  const DEF={
-  accident:0,accAt:3,
+  accident:0,accAt:3,accZ:12,accWait:1.5,
   aspect:"9:16", quality:"light", geo:"road", buildings:7,
   hour:17.4, sunAz:200, sunSize:1,
   curve:.18, road:1,
@@ -1235,13 +1235,13 @@ const SIM={key:"",t:0,veh:new Map(),ped:new Map(),acc:null};
 function accOn(P){return n(P.accident,0)>0.5}
 function accInfo(P,q){
   const at=cl(n(P.accAt,3),1.5,9);
-  const cz=26;
-  return {at,cz,carZ0:cz+2.46+9*at,spawnA:at+1.5,spawnP:at+3.0,emZ0:Math.min(q.far-6,cz+75)};
+  const cz=cl(n(P.accZ,12),6,40),wt=cl(n(P.accWait,1.5),0,6);
+  return {at,cz,carZ0:cz+2.46+9*at,spawnA:at+wt,spawnP:at+wt+1.5,emZ0:Math.min(q.far-6,cz+75)};
 }
 function simKey(P,q){
   return [P.cars,P.carsDir,P.bikesN,P.bikesDir,P.bikeMix,P.speed,P.streetBusy,P.rail,
     P.trains,P.trainDir,P.trainSpeed,P.trainCars,P.trainLen,
-    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.accident,P.accAt,P.quality,q.far].join("|");
+    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.accident,P.accAt,P.accZ,P.accWait,P.quality,q.far].join("|");
 }
 function idmAcc(v,v0,s,dv){
   const A=1.9,B=2.4,T=1.15,s0=2.3;
