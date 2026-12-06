@@ -30,6 +30,7 @@
   bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1,
   scene:"road",
   /* سكة حديد وقطر */
+  debug:0,
   rail:0, railSide:0, railDist:12, trains:1, trainCars:4, trainSpeed:1, trainDir:0, trainLen:18,
   /* كوبري فوق الطريق */
   bridge:0, bridgeN:1, bridgeAt:70, bridgeGap:80, bridgeH:5.5, bridgeSpan:26
@@ -1386,6 +1387,70 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
  ctx.restore();
 }
 
+
+/* ---------------- فيزياء الكيانات: جسم لكل عنصر ---------------- */
+ function bodyOf(P,it){
+  if(it.type==="car"){const c=it.car;
+   const len=c.kind==="bus"?10.5:(c.kind==="tuktuk"?2.6:4.3);
+   return {ref:it,z:it.z,len,wid:1.9,lat:c.lane*4,dir:c.dir,grp:"c"+c.i}}
+  if(it.type==="bike"){const b=it.b;
+   return {ref:it,z:it.z,len:b.moto?1.9:1.8,wid:0.8,lat:b.lane*4,dir:b.dir,grp:"b"+b.i}}
+  if(it.type==="ped"){const d=it.pd;
+   return {ref:it,z:it.z,len:0.62,wid:0.62,lat:d.xf*4,dir:d.cross?0:(d.away?1:-1),grp:"p"+(d.id==null?0:d.id)}}
+  if(it.type==="train"){const tc=it.tc;const side=(+P.railSide||0)===1?-1:1;
+   return {ref:it,z:it.z,len:tc.carLen,wid:2.9,lat:side*cl(n(P.railDist,12),8,40),dir:tc.dir,grp:"t"+tc.i}}
+  return null;
+ }
+ function resolveBodies(list){
+  const GAP=1.1;
+  const order=list.slice().sort((a,b)=>(b.z*b.dir)-(a.z*a.dir));
+  for(let pass=0;pass<60;pass++){
+   let moved=false;
+   for(const a of order){
+    for(const b of list){
+     if(b===a)continue;
+     if(a.grp&&b.grp&&a.grp===b.grp)continue;
+     if(Math.abs(a.lat-b.lat)>=(a.wid+b.wid)/2+0.30)continue;
+     if(a.dir){
+      let dz=(b.z-a.z)*a.dir;
+      if(Math.abs(dz)<1e-6&&b.dir&&a.grp<b.grp)dz=1e-6;
+      const need=(a.len+b.len)/2+GAP;
+      if(dz>0&&dz<need-1e-6){a.z=b.z-a.dir*need;moved=true}
+      else if(dz<=0&&!b.dir&&-dz<(a.len+b.len)/2+0.05){a.z=b.z-a.dir*need;moved=true}
+     }else if(!b.dir&&a.grp<b.grp){
+      const need=(a.len+b.len)/2+0.3;
+      if(Math.abs(a.z-b.z)<need-1e-6){a.z=b.z+need;moved=true}
+     }
+    }
+   }
+   if(!moved)break;
+  }
+ }
+ function countOverlaps(list){
+  let k=0;
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+   const a=list[i],b=list[j];
+   if(a.grp&&b.grp&&a.grp===b.grp)continue;
+   if(Math.abs(a.lat-b.lat)>=(a.wid+b.wid)/2)continue;
+   if(Math.abs(a.z-b.z)<(a.len+b.len)/2){k++}
+  }
+  return k;
+ }
+ function drawBodies(ctx,P,list,w,h,proj){
+  ctx.save();
+  for(const b of list){
+   const a=proj(b.z-b.len/2), c=proj(b.z+b.len/2);
+   if(a.q<0.008||c.q<0.008)continue;
+   const pma=a.halfW/4, pmc=c.halfW/4;
+   const ax0=a.xc+(b.lat-b.wid/2)*pma, ax1=a.xc+(b.lat+b.wid/2)*pma;
+   const cx0=c.xc+(b.lat-b.wid/2)*pmc, cx1=c.xc+(b.lat+b.wid/2)*pmc;
+   ctx.beginPath();ctx.moveTo(ax0,a.y);ctx.lineTo(ax1,a.y);ctx.lineTo(cx1,c.y);ctx.lineTo(cx0,c.y);ctx.closePath();
+   ctx.fillStyle=b.dir?"rgba(70,220,150,.18)":"rgba(90,170,255,.20)";ctx.fill();
+   ctx.strokeStyle=b.dir?"rgba(130,255,190,.85)":"rgba(150,200,255,.9)";
+   ctx.lineWidth=Math.max(1,w*0.0016);ctx.stroke();
+  }
+  ctx.restore();
+ }
 /* ---------------- الرسم الكامل ---------------- */
  /* ---------------- سكة حديد وقطر ---------------- */
  function railSign(p){return (+p.railSide||0)===1?-1:1}
@@ -1689,21 +1754,15 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
   for(let i=0;i<carsN;i++){
    const car=vehicle(P,i);
    car.z0=6+car.slot*(q.far*0.40)+(car.away?0:q.far*0.13);
-   const z=wrapZ(carZ(car,t),q.far);
-   const pr=proj(z);
-   if(pr.q<0.012||pr.q>1.02)continue;
    car.variant=i%3;
-   actors.push({type:"car",car,pr,z});
+   actors.push({type:"car",car,z:wrapZ(carZ(car,t),q.far)});
   }
   if(n(P.rail,0)>0.5){
    const tN=Math.max(0,Math.round(n(P.trains,1)));
    for(let i=0;i<tN;i++){
     const tc=trainSet(P,i);
     for(let c2=0;c2<tc.cars;c2++){
-     const zc=wrapZ(tc.z0+tc.dir*tc.v0*t-c2*tc.carLen*tc.dir,q.far);
-     const pr=proj(zc);
-     if(pr.q<0.012||pr.q>1.02)continue;
-     actors.push({type:"train",tc,ci:c2,pr,z:zc});
+     actors.push({type:"train",tc,ci:c2,z:wrapZ(tc.z0+tc.dir*tc.v0*t-c2*tc.carLen*tc.dir,q.far)});
     }
    }
   }
@@ -1712,9 +1771,7 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
    for(let i=0;i<bN;i++){
     const zb=bridgeZ(P,i);
     if(zb>q.far*0.96)continue;
-    const pr=proj(zb);
-    if(pr.q<0.012||pr.q>1.02)continue;
-    actors.push({type:"bridge",pr,z:zb});
+    actors.push({type:"bridge",z:zb});
    }
   }
   if(n(P.bikes,1)>0.5){
@@ -1723,10 +1780,7 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
    const mixK=cl(n(P.bikeMix,.5),0,1);
    for(let i=0;i<bN;i++){
     const b=bike(P,i,bDir,mixK);
-    const z=wrapZ(b.z0-b.dir*b.v0*t,q.far);
-    const pr=proj(z);
-    if(pr.q<0.02||pr.q>1.02)continue;
-    actors.push({type:"bike",b,pr,z});
+    actors.push({type:"bike",b,z:wrapZ(b.z0-b.dir*b.v0*t,q.far)});
    }
   }
   if(n(P.peds,1)>0.5){
@@ -1736,16 +1790,37 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
    const near=[];
    for(let i=0;i<want*3&&near.length<want;i++){
     const pd=pedestrian(P,i,t,pDir,dens,q.far);
-    const pr=proj(pd.z);
-    if(pr.q<0.02||pr.q>1.02)continue;
-    near.push({type:"ped",pd,pr,z:pd.z});
+    pd.id=i;
+    near.push({type:"ped",pd,z:pd.z});
    }
    near.sort((a,b)=>a.z-b.z);
    for(const it of near.slice(0,Math.min(want,q.pedMax)))actors.push(it);
   }
-  actors.sort((a,b)=>b.z-a.z);
-  window.__dbg={carsN,act:actors.length,far:q.far,pedMax:q.pedMax,busy};
+  /* جسم لكل كيان، وبعدين منع التراكب، وبعد كده الإسقاط */
+  const bodies=[];
+  for(const it of actors){const bd=bodyOf(P,it);if(bd){it.bd=bd;bodies.push(bd)}}
+  resolveBodies(bodies);
+  /* باقي نادر بعد الحل: ماشي واقع فوق كيان تاني بيتشال من الكادر ده بدل ما يتراكب */
+  for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+   const a=bodies[i],b=bodies[j];
+   if(a.hide||b.hide)continue;
+   if(a.grp&&b.grp&&a.grp===b.grp)continue;
+   if(Math.abs(a.lat-b.lat)>=(a.wid+b.wid)/2)continue;
+   if(Math.abs(a.z-b.z)<(a.len+b.len)/2){const pk=(a.ref.type==="ped")?a:((b.ref.type==="ped")?b:b);pk.hide=true}
+  }
+  for(let i=bodies.length-1;i>=0;i--)if(bodies[i].hide){bodies[i].ref.skip=true;bodies.splice(i,1)}
+  const live=[];
   for(const it of actors){
+   if(it.skip)continue;
+   if(it.bd)it.z=it.bd.z;
+   const pr=proj(it.z);
+   if(pr.q<0.012||pr.q>1.02)continue;
+   it.pr=pr;live.push(it);
+  }
+  live.sort((a,b)=>b.z-a.z);
+  const overlaps=countOverlaps(bodies);
+  window.__dbg={carsN,act:live.length,bodies:bodies.length,overlaps,far:q.far,pedMax:q.pedMax,busy};
+  for(const it of live){
    if(it.type==="car"){
     /* الجاية: دخانها أبعد فبيترسم قبلها. البعيدة: دخانها أقرب فبيترسم بعدها */
     if(!it.car.away)drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
@@ -1760,6 +1835,19 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
    }else{
     drawPed(ctx,it.pd,it.pr,sky,t,q);
    }
+  }
+
+  /* زرار الديبج: أجسام الكيانات + عدّ التراكبات */
+  if(n(P.debug,0)>0.5){
+   drawBodies(ctx,P,bodies,w,h,proj);
+   const ok=overlaps===0;
+   ctx.save();
+   ctx.fillStyle="rgba(8,12,16,.74)";ctx.fillRect(w*0.02,h*0.028,w*0.34,h*0.072);
+   ctx.fillStyle=ok?"#7dffb0":"#ff8f8f";
+   ctx.font="600 "+Math.round(h*0.026)+"px system-ui,sans-serif";
+   ctx.textAlign="left";ctx.textBaseline="middle";
+   ctx.fillText("bodies "+bodies.length+"   overlaps "+overlaps,w*0.033,h*0.064);
+   ctx.restore();
   }
 
   /* مطر */
