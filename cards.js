@@ -209,8 +209,10 @@
    return th;
   };
   const el=c.el||(c.media&&c.media.el);
-  const lay=d.lay||"auto";
+  const lay0=d.lay||"auto";
   const hasText=!!(ttl||sbb);
+  /* "auto" مع صورة/فيديو ونص: النص يترسم فوق الميديا (كان بيضيع) */
+  const lay=(lay0==="auto"&&hasText)?"over":lay0;
   if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(lay==="over"&&hasText){
     /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
