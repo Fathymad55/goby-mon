@@ -2,14 +2,14 @@
   "name": "goby-mon scene sound",
   "base": "sound/",
   "mix": 1.0,
-  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed. Gains are set so the street bed sits under the events: measured RMS of the 20 s mix was flat at ~0.037 with the bed at 0.5, which buried every footfall, so the bed came down to 0.16 and the one-shots came up. Rebalanced by ear and by measurement: the bed was 9 dB under the footsteps, so the bed came up to read as a street and the step one-shots came down 4 dB. Sync untouched.",
+  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed. Gains are set so the street bed sits under the events: measured RMS of the 20 s mix was flat at ~0.037 with the bed at 0.5, which buried every footfall, so the bed came down to 0.16 and the one-shots came up. Rebalanced by ear and by measurement: the bed was 9 dB under the footsteps, so the bed came up to read as a street and the step one-shots came down 4 dB. Sync untouched. Four slots filled: CC0 fabric rustle and radio-noise loops, CC BY 4.0 Tomos two-stroke engine (loop + edited pass). Licence line and source recorded per file; no Pixabay or share-alike material in the repo. With the radio and cloth loops live, the bed came down 1.1 dB (0.42 -> 0.37) so the measured step-to-bed gap stays where it was set.",
   "events": {
     "street_bed": {
       "kind": "loop",
       "src": "crowd_shouting.ogg",
       "licence": "CC0 1.0",
       "source": "https://opengameart.org/content/crowd-shoutingspeaking-ambience",
-      "gain": 0.42,
+      "gain": 0.37,
       "trigger": "continuous under the whole scene",
       "file": "https://opengameart.org/sites/default/files/crowd_shouting.ogg",
       "edited": "none, looped as delivered",
@@ -17,19 +17,28 @@
     },
     "kiosk_radio": {
       "kind": "loop",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.14,
-      "trigger": "continuous from t=2, level follows camera distance to the kiosk"
+      "src": "radio_kiosk.wav",
+      "licence": "CC0 1.0 (public domain)",
+      "source": "https://opengameart.org/content/radio-noise-1",
+      "gain": 0.44,
+      "trigger": "continuous from t=2, level follows camera distance to the kiosk",
+      "file": "https://opengameart.org/sites/default/files/radio_noise_loop.wav",
+      "edited": "none, used as the delivered loop (55.2 s, 8 kHz mono, lo-fi as recorded)",
+      "quality": "original WAV, 8 kHz mono",
+      "ship": true,
+      "note": "a real radio noise loop, not music: reads as a radio between stations at this level. Two CC-BY 3.0 oriental loops are on hand if a playing radio is wanted instead."
     },
     "awning_cloth": {
       "kind": "loop",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.12,
-      "trigger": "continuous, gusts keyed to the laundry swing"
+      "src": "cloth_awning.ogg",
+      "licence": "CC0 1.0 (public domain)",
+      "source": "https://opengameart.org/content/fabric-rustling",
+      "gain": 0.27,
+      "trigger": "continuous, gusts keyed to the laundry swing",
+      "file": "https://opengameart.org/sites/default/files/rustling.ogg",
+      "edited": "26.9 s recording trimmed to 26.4 s with a 0.45 s equal-power crossfade at the loop seam; no other processing",
+      "quality": "Vorbis q6 from the original OGG, 44.1 kHz stereo",
+      "ship": true
     },
     "footstep_setts": {
       "kind": "one-shot",
@@ -99,19 +108,31 @@
     },
     "tuktuk_engine": {
       "kind": "loop",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.4,
-      "trigger": "t=17.9 to 20.4, level and rate follow the tuk-tuk's distance"
+      "src": "tuktuk_engine.ogg",
+      "licence": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg",
+      "gain": 0.49,
+      "trigger": "continuous from t=17.9 to 20.4 as the tuk-tuk crosses",
+      "file": "https://upload.wikimedia.org/wikipedia/commons/e/eb/WWS_MotorcycleTOMOSD-9.ogg",
+      "attribution": "Work With Sounds / Technical Museum of Slovenia",
+      "edited": "4.0 s of steady idle (30.0-34.5 s of the original) with a 0.5 s equal-power crossfade loop; level matched, nothing else",
+      "quality": "Vorbis q6 from the original OGG, 48 kHz stereo",
+      "ship": true,
+      "note": "a small two-stroke moped engine (Tomos) standing in for the three-wheeler; the closest CC BY recording of that engine class found. Not a real tuk-tuk."
     },
     "tuktuk_pass": {
       "kind": "one-shot",
-      "src": null,
-      "licence": null,
-      "source": null,
-      "gain": 0.55,
-      "trigger": "t=19.2, the tuk-tuk passing the camera"
+      "src": "tuktuk_pass.ogg",
+      "licence": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg",
+      "gain": 0.4,
+      "trigger": "one-shot at t=19.2 as the tuk-tuk passes the camera",
+      "file": "https://upload.wikimedia.org/wikipedia/commons/e/eb/WWS_MotorcycleTOMOSD-9.ogg",
+      "attribution": "Work With Sounds / Technical Museum of Slovenia",
+      "edited": "4.0 s window from 34.0 s of the same recording, 900 Hz low-pass for distance, and an approach/leave gain envelope applied in ffmpeg (0.5 s rise, 1.1 s hold, 2.4 s fall, +8 dB). No pitch shift, no synthesis.",
+      "quality": "Vorbis q6, 48 kHz stereo",
+      "ship": true,
+      "note": "the vehicle motion is an edit of a real engine recording, not a recorded pass-by."
     },
     "cafe_clink": {
       "kind": "one-shot",

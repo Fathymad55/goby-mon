@@ -128,6 +128,7 @@
     const ab=await r.arrayBuffer(); const b=await c.decodeAudioData(ab); cache[id]=b; return b }
    catch(err){ cache[id]=null; return null } };
   for(const l of SND.lp){
+   if(SND.mute[l.id])continue;                       /* كتم الـloop لازم يسري على التصدير كمان */
    const b=await get(l.id); if(!b)continue;
    const s=c.createBufferSource(); s.buffer=b; s.loop=true;
    const g=c.createGain(); g.gain.value=(l.gain!=null?l.gain:1)*level(l.id)*SND.mix;
