@@ -7,11 +7,80 @@
  const HANGS=[["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
 
- function imgByName(nm){
-  try{const m=(S.media||[]).find(x=>x.kind==="image"&&x.name===nm);return m&&m.el||null}catch(e){return null}
+ /* عنصر الميديا بالاسم: صورة أو فيديو. الفيديو عنصر <video> والرسم بـ drawImage بيشتغل عليه. */
+ function mediaByName(nm){
+  try{return (S.media||[]).find(x=>(x.kind==="image"||x.kind==="video")&&x.name===nm)||null}catch(e){return null}
+ }
+ /* صورة متحركة مفكوكة (GIF/WebP): بنرسم الفريم اللي عند الوقت t على كانفس صغير وبنسلّمه للكارت. */
+ function frameAt(m,t){
+  const F=m.frames;if(!F||!F.length)return null;
+  const ms=Math.max(0,t*1000);let acc=0;
+  for(let i=0;i<F.length;i++){acc+=F[i].dur||100;if(ms<acc)return F[i]}
+  return F[F.length-1];
+ }
+ function imgByName(nm,t){
+  const m=mediaByName(nm);if(!m)return null;
+  if(m.frames&&m.frames.length){
+   const f=frameAt(m,t)||m.frames[0];
+   const w=f.image.width||1,h=f.image.height||1;
+   if(!m._cv)m._cv=document.createElement("canvas");
+   if(m._cv.width!==w||m._cv.height!==h){m._cv.width=w;m._cv.height=h}
+   const g=m._cv.getContext("2d");g.clearRect(0,0,w,h);g.drawImage(f.image,0,0);
+   return m._cv;
+  }
+  return m.el||null;
+ }
+ /* سواقة وقت الفيديو في المعاينة. في التصدير primeAll بتظبطه بالظبط فالفرق بيبقى صفر. */
+ function driveVideo(p,t){
+  const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return;
+  const v=m.el;if(!isFinite(v.duration))return;
+  const want=Math.max(0,Math.min(v.duration-0.001,t*(+p.speed||1)));
+  if(Math.abs(v.currentTime-want)>0.06&&!v.seeking)try{v.currentTime=want}catch(e){}
+ }
+ /* فكّ الصورة المتحركة (GIF/WebP) بفريماتها. لو ImageDecoder مش موجود بنرجع null وبنقولها في البانل. */
+ async function decodeAnimated(file){
+  if(!window.ImageDecoder)return null;
+  const ty=file.type||"";if(!/gif|webp|apng/i.test(ty))return null;
+  try{
+   const dec=new ImageDecoder({data:await file.arrayBuffer(),type:ty});
+   await dec.completed;
+   const tr=dec.tracks.selectedTrack,n=Math.min(400,(tr&&tr.frameCount)||0),frames=[];
+   for(let i=0;i<n;i++){
+    const r=await dec.decode({frameIndex:i}),im=r.image;
+    const c=document.createElement("canvas");c.width=im.displayWidth;c.height=im.displayHeight;
+    c.getContext("2d").drawImage(im,0,0);
+    frames.push({image:c,dur:Math.max(20,(im.duration||100000)/1000)});
+    if(im.close)im.close();
+   }
+   if(dec.close)dec.close();
+   return frames.length?frames:null;
+  }catch(e){return null}
+ }
+ /* التصدير: نظبط فريم كل فيديو كارت قبل رسم الفريم. لو الـ seek ما ردّش في ٤ ثواني بنفشّل الفريم بدل ما نصدّر فريم غلط. */
+ function primeAll(t){
+  const seen=new Set(),jobs=[];
+  const clips=(window.S||{}).clips||[];
+  for(const c of clips){
+   const pp=c.params||c.p||null;if(!pp||!pp.img)continue;
+   const m=mediaByName(pp.img);if(!m||m.kind!=="video"||!m.el||seen.has(m))continue;
+   seen.add(m);
+   const v=m.el;if(!isFinite(v.duration))continue;
+   const local=Math.max(0,t-(+c.start||0));
+   const want=Math.max(0,Math.min(v.duration-0.001,local*(+pp.speed||1)+(+pp.in||0)));
+   jobs.push(new Promise((res,rej)=>{
+    if(Math.abs(v.currentTime-want)<0.002)return res();
+    let done=false;
+    const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("seeked",on)}catch(e){}clearTimeout(tm);
+     ok?res():rej(new Error("فيديو الكارت ما ردّش على الـ seek عند "+want.toFixed(3)+" ث — الفريم مش هيتصدّر غلط"))};
+    const on=()=>fin(true);
+    try{v.addEventListener("seeked",on);v.currentTime=want}catch(e){return fin(false)}
+    const tm=setTimeout(()=>fin(false),4000);
+   }));
+  }
+  return Promise.all(jobs);
  }
  function clipFromParams(p,t){
-  const im=imgByName(p.img);
+  const im=imgByName(p.img,t);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
@@ -62,13 +131,14 @@
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
    const w=cv.width,h=cv.height;
    if(!window.CARDS)return;
+   driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
    try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
   },
   ui(host,ctx){
    const p=ctx.get();
-   const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image")}catch(e){return []}})();
+   const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image"||m.kind==="video")}catch(e){return []}})();
    host.innerHTML=`
     <label class="ds-lab">الشكل</label>
     <div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
@@ -81,11 +151,12 @@
     <div class="ds-row" style="gap:6px;align-items:center">
      <select class="ds-in" id="cdImg" style="flex:1;min-width:0">
       <option value="">بدون صورة (خانة فاضية)</option>
-      ${imgs.map(m=>`<option value="${esc(m.name)}" ${p.img===m.name?"selected":""}>${esc(m.name)}</option>`).join("")}
+      ${imgs.map(m=>`<option value="${esc(m.name)}" ${p.img===m.name?"selected":""}>${esc(m.name)}${m.kind==="video"?" · فيديو":""}</option>`).join("")}
      </select>
      <button class="ds-btn" id="cdUp" style="flex:none">ارفع صورة</button>
     </div>
-    <input type="file" id="cdFile" accept="image/*" style="display:none">
+    <input type="file" id="cdFile" accept="image/*,video/*" style="display:none">
+    <p class="ds-note" style="margin:4px 0 0">${window.ImageDecoder?"":"المتصفح ده مفيهوش ImageDecoder، فالصور المتحركة (GIF/WebP) هتطلع بأول فريم في التصدير. الفيديو مش متأثر."}</p>
     <label class="ds-lab" style="margin-top:8px">النص</label>
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
     <input class="ds-in" id="cdS" placeholder="سطر تحت" value="${esc(p.sub)}" style="margin-top:6px">
@@ -175,9 +246,22 @@
    const up=host.querySelector("#cdUp"),file=host.querySelector("#cdFile");
    if(up&&file){up.onclick=()=>file.click();
     file.onchange=async()=>{const f=file.files&&file.files[0];if(!f)return;
-     try{const u=URL.createObjectURL(f);const im=new Image();im.src=u;await im.decode();
-      S.media.push({name:f.name,kind:"image",el:im});ctx.set({img:f.name},true);
-      try{toast("اتضافت الصورة: "+f.name)}catch(e){}}catch(e){try{toast("مش قادر أقرا الصورة")}catch(_){}}}};
+     try{
+      const u=URL.createObjectURL(f);
+      if(/^video\//i.test(f.type||"")){
+       const v=document.createElement("video");v.src=u;v.muted=true;v.playsInline=true;v.preload="auto";
+       await new Promise(res=>{v.onloadeddata=()=>res();v.onerror=()=>res();setTimeout(res,4000)});
+       S.media.push({name:f.name,kind:"video",el:v,dur:isFinite(v.duration)?v.duration:5});
+       ctx.set({img:f.name},true);try{toast("اتضاف الفيديو: "+f.name)}catch(e){}
+       return;
+      }
+      const im=new Image();im.src=u;await im.decode();
+      const rec={name:f.name,kind:"image",el:im};
+      const frames=await decodeAnimated(f);
+      if(frames)rec.frames=frames;
+      S.media.push(rec);ctx.set({img:f.name},true);
+      try{toast(frames?("صورة متحركة: "+frames.length+" فريم"):("اتضافت الصورة: "+f.name))}catch(e){}
+     }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
@@ -242,5 +326,6 @@
   }
  };
  try{STC.reg(TOOL)}catch(e){}
+ try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll}catch(e){}
  window.CARDTOOL=TOOL;
 })();

@@ -1574,6 +1574,7 @@ async function expRun(X){
   let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
+  if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
   const td0=performance.now();draw(X.ex,t,W,H,1,{});X.TD+=performance.now()-td0;
   const fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
   X.ve.encode(fr,{keyFrame:kf});fr.close();
