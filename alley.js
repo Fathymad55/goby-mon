@@ -284,6 +284,18 @@
  }
 
  /* ---------- بناء المشهد ---------- */
+ let GLBCACHE={};
+ function glbLoad(url,cb){
+  if(window.__glbLoading){window.__glbQueue=window.__glbQueue||[];window.__glbQueue.push([url,cb]);return}
+  const go=()=>{if(!(window.THREE&&THREE.GLTFLoader)){cb(null);return}
+   if(GLBCACHE[url]){cb(GLBCACHE[url]);return}
+   new THREE.GLTFLoader().load(url,g=>{GLBCACHE[url]=g;cb(g)},undefined,()=>cb(null))};
+  if(window.THREE&&THREE.GLTFLoader)return go();
+  window.__glbLoading=1;
+  const s=document.createElement("script");s.src="vendor/three/GLTFLoader.js";
+  s.onload=()=>{window.__glbLoading=0;go();(window.__glbQueue||[]).forEach(q=>glbLoad(q[0],q[1]));window.__glbQueue=[]};
+  s.onerror=()=>{window.__glbLoading=0;cb(null)};document.head.appendChild(s);
+ }
  function build(p){
   const M=mats();
   if(p.flatWall){[M.plasterA,M.plasterB,M.plasterC].forEach(mm=>{mm.map=null;mm.bumpMap=null;mm.needsUpdate=true})}
@@ -768,6 +780,28 @@
   S.add(sk);
   /* ===== شخصيات: الواد (من ورا) والتوك توك ===== */
   ANIM.boy=boy(M);S.add(ANIM.boy);
+  /* ===== المشّاء الحقيقي: adult_cast.glb. السكيل جوه الأرماتشر ٠.٠١، فمفيش سكيل على الجروب ===== */
+  ANIM.glb={obj:null,mixer:null,ready:false,hipY:null,minY:null,maxY:null,clip:""};
+  window.__alleyGlb=ANIM.glb;
+  glbLoad("vendor/models/adult_cast.glb",(g)=>{
+   if(!g||!g.scene)return;
+   const o=g.scene;o.scale.set(1,1,1);
+   o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
+    const ms=Array.isArray(n.material)?n.material:[n.material];
+    ms.forEach(m=>{const nm=String(m.name||"").toLowerCase();
+     if(nm==="shirt")m.color.setHex(0x8a7f6b);
+     else if(nm==="trousers")m.color.setHex(0x3b4650);
+     else if(nm==="shoes")m.color.setHex(0x2a2018);
+    })}});
+   o.updateWorldMatrix(true,true);
+   const v=new THREE.Vector3();let mn=1e9,mx=-1e9,hip=null;
+   o.traverse(n=>{if(n.isBone){n.getWorldPosition(v);mn=Math.min(mn,v.y);mx=Math.max(mx,v.y);
+    if(!hip&&/hips/i.test(n.name)){hip=v.y}}});
+   ANIM.glb.hipY=hip;ANIM.glb.minY=mn;ANIM.glb.maxY=mx;
+   const clip=(g.animations||[]).find(c=>/walk/i.test(c.name))||(g.animations||[])[0];
+   if(clip){const mx2=new THREE.AnimationMixer(o);mx2.clipAction(clip).play();ANIM.glb.mixer=mx2;ANIM.glb.clip=clip.name}
+   S.add(o);ANIM.glb.obj=o;ANIM.glb.ready=true;
+  });
   const bBlob=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),new THREE.MeshBasicMaterial({map:softDot(),color:0x000000,transparent:true,opacity:.5,depthWrite:false}));
   bBlob.rotation.x=-Math.PI/2;bBlob.position.y=.03;S.add(bBlob);ANIM.boyBlob=bBlob;
   ANIM.tuk=tuktuk(M);S.add(ANIM.tuk);
@@ -904,7 +938,11 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   P.torso.rotation.z=moving?Math.sin(ph)*.03:0;
   P.tray.rotation.z=moving?Math.sin(ph*2)*.03:0;
   P.armL.rotation.x=moving?-Math.sin(ph)*.34:0;P.armR.rotation.x=moving?Math.sin(ph)*.34:0;
-  b.visible=(t>=7.3&&t<11.5)||(t>=14.6);
+  if(ANIM.glb&&ANIM.glb.ready){
+   const G=ANIM.glb;G.obj.position.set(bp.x,.024,bp.z);G.obj.rotation.y=bp.face;
+   if(G.mixer)G.mixer.setTime(t);
+  }
+  b.visible=((t>=7.3&&t<11.5)||(t>=14.6))&&!(ANIM.glb&&ANIM.glb.ready);
   if(ANIM.boyBlob){ANIM.boyBlob.visible=b.visible;ANIM.boyBlob.position.set(bp.x,.03,bp.z)}
   /* التوك توك: يقطع الكادر ١٨-٢٠ */
   const tk=ANIM.tuk;const tu=cl((t-17.7)/(2.6),0,1);
