@@ -14,6 +14,7 @@
  function rnd(seed){let s=(seed>>>0)||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return (s%100000)/100000}}
 
  const DEF={
+  accident:0,accAt:3,
   aspect:"9:16", quality:"light", geo:"road", buildings:7,
   hour:17.4, sunAz:200, sunSize:1,
   curve:.18, road:1,
@@ -422,20 +423,22 @@
  const KINDS=["car","taxi","tuktuk","bus","car2"];
  function vehicle(p,i){
   const r=rnd(1337+i*977);
-  const kind=i===0?"tuktuk":KINDS[i%KINDS.length];
+  const accM=n(p.accident,0)>0.5;
+  const kind=i===901?"ambulance":(i===902?"police":(i>=900?"car":(i===0?"tuktuk":KINDS[i%KINDS.length])));
   const dirK=cl(n(p.carsDir,0),0,360)*Math.PI/180;
   const awayShare=0.5+0.5*Math.cos(dirK);        /* 0° كلهم رايحين، 180° كلهم جايين */
-  const away=(i%2===0)?(awayShare>=0.5):(awayShare>0.5?false:true);
+  const away0=(i%2===0)?(awayShare>=0.5):(awayShare>0.5?false:true);
+  const away=(accM||i>=900)?false:away0;
   const dir=away?1:-1;
-  const lane=away?0.50:-0.50;                   /* بيسوق يمين: اللي بعيد يمين الشاشة */
+  const lane=(i>=901)?0.50:(away?0.50:-0.50);
   const slot=Math.floor(i/2);
   return {i,kind,dir,lane,away,slot,
-   v0:(kind==="tuktuk"?7.5:(kind==="bus"?13:16))*(0.85+r()*0.35)*n(p.speed,1),
+   v0:i>=901?15:(i===900?9:(kind==="tuktuk"?7.5:(kind==="bus"?13:16))*(0.85+r()*0.35)*n(p.speed,1)),
    turning:r()<0.35,
    route:kind==="bus"?["الجيزة - الهرم","فيصل - الجيزة","الهرم - المنيب"][i%3]:"",
    z0:5+slot*17+r()*4,
    w:0.5+r()*0.7, ph:r()*TAU,
-   col:kind==="car2"?"#c9524f":(kind==="bus"?"#3f7f6a":"#3f78c9")};
+   col:kind==="ambulance"?"#f0f0ec":(kind==="police"?"#22406e":(kind==="car2"?"#c9524f":(kind==="bus"?"#3f7f6a":"#3f78c9")))};
  }
  function carZ(car,t){
   const v=car.v0*(1+0.16*Math.sin(car.w*t+car.ph)+0.05*Math.sin(2.3*car.w*t));
@@ -547,6 +550,38 @@ function drawWheel(ctx,cx,cyBot,tyreW,dia,spin,dk,rimCol,steer,side,clipY){
 function arch(ctx,cx,cy,rx,ry,a){
   ctx.save();ctx.globalAlpha=a==null?0.55:a;ctx.fillStyle="#101114";
   ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,Math.PI,TAU);ctx.fill();ctx.restore();
+}
+function drawEmergency(ctx,car,pr,sky,t){
+  const dim=carDims(car,pr),W=dim.W,H=dim.H;
+  const x=pr.xc+car.lane*pr.halfW,y=pr.y;
+  const amb=car.kind==="ambulance";
+  ctx.save();ctx.translate(x,y);
+  ctx.fillStyle=amb?"#d23a34":"#f2f2ee";
+  rr(ctx,-W*0.47,-H*0.50,W*0.94,H*0.075,W*0.01);ctx.fill();
+  if(amb){
+   ctx.fillStyle="#f6f6f2";rr(ctx,-W*0.09,-H*0.70,W*0.18,H*0.15,W*0.01);ctx.fill();
+   ctx.fillStyle="#d23a34";
+   ctx.fillRect(-W*0.012,-H*0.68,W*0.024,H*0.11);ctx.fillRect(-W*0.05,-H*0.635,W*0.10,H*0.024);
+  }
+  ctx.fillStyle=amb?"#d23a34":"#1b2a44";
+  ctx.font="700 "+Math.max(6,Math.round(H*0.075))+"px system-ui,sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(amb?"إسعاف":"شرطة",0,-H*0.46);
+  const ph=Math.floor(t*5)%2;
+  const bw=W*0.46,bh=H*0.085,by=-H*1.13;
+  for(const k of [0,1]){
+   const on=(ph===k);
+   const col=k===0?[235,40,40]:[50,100,245];
+   const cx=(k===0?-1:1)*bw*0.25;
+   if(on){
+    const g=ctx.createRadialGradient(cx,by+bh*0.5,0,cx,by+bh*0.5,W*0.55);
+    g.addColorStop(0,"rgba("+col.join(",")+",.55)");g.addColorStop(1,"rgba("+col.join(",")+",0)");
+    ctx.fillStyle=g;ctx.fillRect(cx-W*0.6,by-W*0.5,W*1.2,W*1.1);
+   }
+   ctx.fillStyle=on?"rgb("+col.join(",")+")":"rgb("+col.map(c=>c*0.35|0).join(",")+")";
+   rr(ctx,cx-bw*0.25,by,bw*0.5,bh,bh*0.3);ctx.fill();
+  }
+  ctx.restore();
 }
 function drawCar(ctx,car,pr,sky,t,w,sunK){
   const dim=carDims(car,pr), W=dim.W, H=dim.H;
@@ -1013,20 +1048,21 @@ function pedestrian(p,i,t,dirK,dens,far){
   const away=(i%3===0)?true:((i%3===2)?false:(Math.cos(dirK)>=0));
   const sp=1.05+r()*0.55;
   const lane=1.10+r()*0.45;
-  const cross=r()<cl(n(p.pedCross,.35),0,1);
+  const cross=i===900||(r()<cl(n(p.pedCross,.35),0,1)&&!+p.accident);
   const skin=["#c98f63","#8d5a3a","#e0b48c","#a9714c"][i%4];
   const shirt=["#e8e4dc","#4a6a8a","#8a5a4a","#2f3a44","#6a7a4a","#b06a5a"][i%6];
   const pants=["#2f3a48","#4a3a30","#5a6270","#22262c"][i%4];
   const h=0.92+r()*0.20, ph=r()*TAU, walks=sp*(0.85+r()*0.4);
-  const cz=CROSS_Z[i%CROSS_Z.length]+(((i/CROSS_Z.length)|0)%5-2)*1.15;
+  const cz=i===900?26:(CROSS_Z[i%CROSS_Z.length]+(((i/CROSS_Z.length)|0)%5-2)*1.15);
   const r0=r();
-  let z,xf,tri=0,dirn=1;
+  let z,xf,tri=0,dirn=1,fallK=0;
   if(cross){
    z=cz;
    const sim=SIM.ped.get(i);
-   if(sim){tri=sim.u;dirn=sim.dirn}
+   if(sim){tri=sim.u;dirn=sim.dirn;fallK=sim.fall||0}
    else{const u=((t*0.10*(0.8+r0*0.5)+r0)%1);tri=u<0.5?u*2:(1-u)*2;dirn=(tri<0.5)?1:-1}
    xf=(side>0?1.15:-1.15)*(1-2*tri);
+   if(i===900&&sim){z=sim.z;if(sim.latOv!=null)xf=sim.latOv/4}
   }else{
    const span=Math.max(6,far-8);
    const spacing=5.2/dens;
@@ -1035,7 +1071,7 @@ function pedestrian(p,i,t,dirK,dens,far){
    z=6+u;
    xf=side*lane;
   }
-  return {z,xf,away,walks,ph,h,skin,shirt,pants,cross,side,cz,sp,tri,dirn};
+  return {z,xf,away,walks,ph,h,skin,shirt,pants,cross,side,cz,sp,tri,dirn,fall:fallK};
 }
 function drawPed(ctx,ped,pr,sky,t,q,proj){
   const U=pr.halfW/4;
@@ -1052,6 +1088,7 @@ function drawPed(ctx,ped,pr,sky,t,q,proj){
   const shoeC=mix([28,26,26],hazeCol,haze);
   const ch=Math.cos(head), sh=Math.sin(head);
   const P3=(u,y,w)=>{
+    if(th){const w2=w*Math.cos(th)+y*Math.sin(th),y2=Math.max(0.03,y*Math.cos(th)-w*Math.sin(th));w=w2;y=y2}
     const dz=-u*sh+w*ch, dl=u*ch+w*sh;
     const pp=proj(z+dz); const sc=pp.halfW/4;
     return {x:pp.xc+(lat+dl)*sc, y:pp.y-y*sc, s:sc, d:dz};
@@ -1060,6 +1097,7 @@ function drawPed(ctx,ped,pr,sky,t,q,proj){
   const ph=ped.ph+t*ped.walks*2.0;
   const bob=Math.abs(Math.cos(ph))*0.024*cl(spd/1.2,0,1);
   const lean=0.05+0.05*cl(spd/1.4,0,1);
+  const th=(ped.fall||0)*Math.PI/2*0.97;
   const lit=(c,a)=>mix(c,[0,0,0],a);
   ctx.save();ctx.globalAlpha=nearA;
   const g0=P3(0,0.01,0);
@@ -1193,11 +1231,17 @@ function drawPed(ctx,ped,pr,sky,t,q,proj){
 }
 
 /* ---------------- محاكاة الحركة: فرملة وتباعد ومشي حقيقي ---------------- */
-const SIM={key:"",t:0,veh:new Map(),ped:new Map()};
+const SIM={key:"",t:0,veh:new Map(),ped:new Map(),acc:null};
+function accOn(P){return n(P.accident,0)>0.5}
+function accInfo(P,q){
+  const at=cl(n(P.accAt,3),1.5,9);
+  const cz=26;
+  return {at,cz,carZ0:cz+2.46+9*at,spawnA:at+1.5,spawnP:at+3.0,emZ0:Math.min(q.far-6,cz+75)};
+}
 function simKey(P,q){
   return [P.cars,P.carsDir,P.bikesN,P.bikesDir,P.bikeMix,P.speed,P.streetBusy,P.rail,
     P.trains,P.trainDir,P.trainSpeed,P.trainCars,P.trainLen,
-    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.quality,q.far].join("|");
+    P.pedsN,P.pedsDir,P.pedCross,P.pedDensity,P.accident,P.accAt,P.quality,q.far].join("|");
 }
 function idmAcc(v,v0,s,dv){
   const A=1.9,B=2.4,T=1.15,s0=2.3;
@@ -1232,7 +1276,7 @@ function simDesc(P,q){
     });
   }
   const lanes={};
-  for(const v of out){if(v.k[0]==="t")continue;const kk=v.lat.toFixed(2)+"|"+v.dir;if(!lanes[kk])lanes[kk]=[];lanes[kk].push(v)}
+  for(const v of out){if(v.k[0]==="t"||v.acc)continue;const kk=v.lat.toFixed(2)+"|"+v.dir;if(!lanes[kk])lanes[kk]=[];lanes[kk].push(v)}
   const span=q.far-3;
   for(const kk in lanes){
     const arr=lanes[kk];arr.sort((a,b)=>a.k<b.k?-1:1);
@@ -1242,12 +1286,25 @@ function simDesc(P,q){
       v.z0=3+((i2+0.15+0.5*((i2*37)%11)/11)*span/Math.max(1,n));
     }
   }
+  if(accOn(P)){
+    const A=accInfo(P,q);let ci=0;
+    for(const v of out){
+      if(v.acc||v.k[0]!=="c")continue;
+      v.z0=A.carZ0+14+ci*17;ci++;
+      if(v.z0>q.far-4)v.spawnT=1e9;
+    }
+    for(const idx of [900,901,902]){
+      const car=vehicle(P,idx);
+      out.push({k:"c"+idx,o:car,lat:car.lane*4,dir:-1,len:idx===901?5.2:4.3,wid:1.9,v0:car.v0,
+        z0:idx===900?A.carZ0:A.emZ0,spawnT:idx===900?0:(idx===901?A.spawnA:A.spawnP),acc:idx});
+    }
+  }
   window.__z0=out.map(v=>[v.k,+v.lat.toFixed(2),v.dir,+v.z0.toFixed(1),v.len]);
   return out;
 }
 function simStep(P,q,tTarget){
   const key=simKey(P,q);
-  if(SIM.key!==key||Math.floor(tTarget*30+1e-6)<Math.round(SIM.t*30)){SIM.key=key;SIM.t=0;SIM.veh.clear();SIM.ped.clear()}
+  if(SIM.key!==key||Math.floor(tTarget*30+1e-6)<Math.round(SIM.t*30)){SIM.key=key;SIM.t=0;SIM.veh.clear();SIM.ped.clear();SIM.acc=null}
   if(!SIM.veh.size)simAdvance(P,q,0);
   /* خطوات ثابتة ١/٣٠ ثانية: النتيجة تتحدد من الوقت بس، فالمعاينة والتصدير بيطلعوا نفس الحركة */
   const steps=Math.floor(tTarget*30+1e-6);
@@ -1263,15 +1320,39 @@ function simAdvance(P,q,dt){
   for(const v of vs){
     let s=SIM.veh.get(v.k);
     if(!s){s={z:v.z0,v:v.v0,brake:false,gap:1e9};SIM.veh.set(v.k,s)}
-    s.meta=v;
+    s.meta=v;s.hid=(v.spawnT!=null&&SIM.t<v.spawnT);
   }
   const want=Math.max(0,Math.round(n(P.pedsN,10)*cl(n(P.streetBusy,1),0,3)));
   const pDir=cl(n(P.pedsDir,0),0,360)*Math.PI/180;
   const dens=Math.max(0.15,cl(n(P.pedsDensity,1),0,3));
   const obs=[];
-  for(let i=0;i<want*3;i++){
+  const ids=[];for(let i=0;i<want*3;i++)ids.push(i);
+  const AI=accOn(P)?accInfo(P,q):null;
+  if(AI)ids.push(900);
+  for(const i of ids){
     const pd=pedestrian(P,i,0,pDir,dens,q.far);
     if(!pd.cross)continue;
+    if(i===900){
+      let s9=SIM.ped.get(900);
+      if(!s9){s9={u:Math.max(0,0.717-1.4*(AI.at+0.1)/9.2),dirn:1,cruise:1.4,z:AI.cz,side:1,cross:true,fall:0,latOv:null,hit:false,v:0};SIM.ped.set(900,s9)}
+      const tStart=AI.at+0.1-0.717*9.2/1.4;
+      const car9=SIM.veh.get("c900");
+      if(!s9.hit){
+        if(SIM.t>=tStart-1e-9){s9.u=Math.min(1,s9.u+1.4*dt/9.2);s9.v=1.4}else s9.v=0;
+        const lat9=1.15*(1-2*s9.u)*4;
+        if(car9&&Math.abs(car9.z-s9.z)<(4.3+0.62)/2&&Math.abs(lat9-(-2))<1.26){
+          s9.hit=true;s9.tHit=SIM.t;s9.zHit=s9.z;s9.latHit=lat9;s9.v=0;
+          SIM.acc={t:SIM.t,zHit:s9.z};
+        }
+        obs.push({z:s9.z,lat:lat9,len:0.62,wid:0.62,v:0,id:900});
+      }else{
+        const f=cl((SIM.t-s9.tHit)/0.7,0,1),e=1-(1-f)*(1-f);
+        s9.z=s9.zHit-3.4*e;s9.latOv=s9.latHit+0.6*e;
+        s9.fall=cl((SIM.t-s9.tHit)/0.9,0,1);s9.v=0;
+        obs.push({z:s9.z-0.8,lat:s9.latOv,len:1.7,wid:0.62,v:0,id:900});
+      }
+      continue;
+    }
     let s=SIM.ped.get(i);
     if(!s){s={u:0,dirn:1,cruise:pd.sp*0.92,z:pd.cz,side:pd.side,cross:true,lat0v:(pd.side>0?1.15:-1.15)*4};SIM.ped.set(i,s)}
     let blocked=false;
@@ -1282,7 +1363,7 @@ function simAdvance(P,q,dt){
       if(Math.abs(v.lat)>4.2)continue;
       const g=(s.z-st.z)*v.dir;
       if(g>-6&&g<0){blocked=true;break}
-      if(g>0&&g<32&&g/Math.max(st.v,1)<3.6){blocked=true;break}
+      if(g>0&&g<Math.max(32,st.v*3.8)&&g/Math.max(st.v,1)<3.8){blocked=true;break}
     }
     const atKerb=(s.u<=0.02||s.u>=0.98);
     const vv=(atKerb&&blocked)?0:s.cruise;
@@ -1295,28 +1376,35 @@ function simAdvance(P,q,dt){
   }
   for(const v of vs){
     const s=SIM.veh.get(v.k);
+    if(s.hid)continue;
     let gap=1e9,lv=0,lz=null,lhalf=0;
     for(const w of vs){
       if(w===v||w.dir!==v.dir)continue;
       if(Math.abs(w.lat-v.lat)>=(w.wid+v.wid)/2+0.15)continue;
-      const sw=SIM.veh.get(w.k);if(!sw)continue;
+      const sw=SIM.veh.get(w.k);if(!sw||sw.hid)continue;
       const g=(sw.z-s.z)*v.dir;
       if(g<=0||g>55)continue;
       const gg=g-(w.len+v.len)/2;
       if(gg<gap){gap=gg;lv=sw.v;lz=sw.z;lhalf=(w.len+v.len)/2}
     }
     for(const o of obs){
+      if(o.id===900&&v.acc===900&&!SIM.acc)continue;
       if(Math.abs(o.lat)>3.75)continue;
       if(Math.abs(o.lat-v.lat)>=v.wid/2+0.5)continue;
       const g=(o.z-s.z)*v.dir;
-      if(g<=0||g>36)continue;
+      if(g<=0||g>Math.max(36,s.v*3.4))continue;
       const gg=g-(o.len+v.len)/2;
       if(gg<gap){gap=gg;lv=0;lz=o.z;lhalf=(o.len+v.len)/2}
     }
+    if((v.acc===901||v.acc===902)&&SIM.acc){
+      const stopZ=SIM.acc.zHit-3.4,g=(stopZ-s.z)*v.dir;
+      if(g>0){const gg=g-v.len/2;if(gg<gap){gap=gg;lv=0}}
+    }
     let v0=v.v0;
+    if(v.acc===900&&(SIM.acc||SIM.t>=AI.at-0.45))v0=SIM.acc?0:6.5;
     if(v.o&&v.o.kind==="tuktuk")v0*=cl(1-0.42*Math.cos(SIM.t*0.95+v.o.ph),0.18,1.4);
     const a=gap<1e8?idmAcc(s.v,v0,gap,s.v-lv):1.9*(1-Math.pow(s.v/Math.max(v0,0.4),4));
-    s.v=cl(s.v+a*dt,0,v0*1.12);
+    s.v=cl(s.v+a*dt,0,Math.max(v0*1.12,s.v));
     s.z+=v.dir*s.v*dt;
     const span=q.far-3;
     if(s.z>q.far)s.z-=span; else if(s.z<3)s.z+=span;
@@ -1328,10 +1416,12 @@ function simAdvance(P,q,dt){
     let moved=false;
     for(const v of vs){
       const s=SIM.veh.get(v.k);
+      if(s.hid)continue;
       for(const w of vs){
         if(w===v||w.dir!==v.dir)continue;
         if(Math.abs(w.lat-v.lat)>=(w.wid+v.wid)/2+0.12)continue;
         const sw=SIM.veh.get(w.k);
+        if(sw.hid)continue;
         const g=(sw.z-s.z)*v.dir;
         if(g<=0||g>60)continue;
         const need=(w.len+v.len)/2+0.08;
@@ -1646,12 +1736,12 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
 /* ---------------- فيزياء الكيانات: جسم لكل عنصر ---------------- */
  function bodyOf(P,it){
   if(it.type==="car"){const c=it.car;
-   const len=c.kind==="bus"?10.5:(c.kind==="tuktuk"?2.6:4.3);
-   return {ref:it,z:it.z,len,wid:1.9,lat:c.lane*4,dir:c.dir,spd:c.v0,grp:"c"+c.i}}
+   const len=c.kind==="bus"?10.5:(c.kind==="ambulance"?5.2:(c.kind==="tuktuk"?2.6:4.3));
+   return {ref:it,z:it.z,len,wid:1.9,lat:c.lane*4,dir:c.dir,spd:c.v0,grp:"c"+c.i,acc:c.i===900}}
   if(it.type==="bike"){const b=it.b;
    return {ref:it,z:it.z,len:b.moto?1.9:1.8,wid:0.8,lat:b.lane*4,dir:b.dir,spd:b.v0,grp:"b"+b.i}}
   if(it.type==="ped"){const d=it.pd;
-   return {ref:it,z:it.z,len:0.62,wid:0.62,lat:d.xf*4,dir:d.cross?0:(d.away?1:-1),grp:"p"+(d.id==null?0:d.id)}}
+   return {ref:it,z:it.z,len:(d.fall>0.5?1.7:0.62),wid:0.62,acc:d.id===900,lat:d.xf*4,dir:d.cross?0:(d.away?1:-1),grp:"p"+(d.id==null?0:d.id)}}
   if(it.type==="train"){const tc=it.tc;const side=(+P.railSide||0)===1?-1:1;
    return {ref:it,z:it.z,len:tc.carLen,wid:2.9,lat:side*cl(n(P.railDist,12),8,40),dir:tc.dir,grp:"t"+tc.i}}
   return null;
@@ -1682,6 +1772,7 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
   for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
    const a=list[i],b=list[j];
    if(a.grp&&b.grp&&a.grp===b.grp)continue;
+   if(a.acc&&b.acc)continue;
    if(Math.abs(a.lat-b.lat)>=(a.wid+b.wid)/2)continue;
    if(Math.abs(a.z-b.z)<(a.len+b.len)/2){k++;(window.__pairs=window.__pairs||[]).push(a.grp[0]+b.grp[0]+(a.dir?'m':'s')+(b.dir?'m':'s')+' '+a.dir+b.dir+' lat'+a.lat.toFixed(2)+'/'+b.lat.toFixed(2)+' z'+a.z.toFixed(1)+'/'+b.z.toFixed(1))}
   }
@@ -2023,6 +2114,7 @@ function trainSet(p,i){
    car.variant=i%3;
    actors.push({type:"car",car,z:wrapZ(carZ(car,t),q.far)});
   }
+  if(accOn(P))for(const idx of [900,901,902]){const car=vehicle(P,idx);car.variant=0;actors.push({type:"car",car,z:0})}
   {
    const plan=trainPlan(P,q);
    for(const pl of plan){
@@ -2060,7 +2152,9 @@ function trainSet(p,i){
     near.push({type:"ped",pd,z:pd.z});
    }
    near.sort((a,b)=>a.z-b.z);
-   for(const it of near.slice(0,Math.min(want,q.pedMax))){
+   const selNear=near.slice(0,Math.min(want,q.pedMax));
+  if(accOn(P)){const pd9=pedestrian(P,900,t,pDir,dens,q.far);pd9.id=900;selNear.push({type:"ped",pd:pd9,z:pd9.z})}
+  for(const it of selNear){
    const pd=it.pd;
    if(pd.cross){
     const s2=SIM.ped.get(pd.id);
@@ -2070,6 +2164,7 @@ function trainSet(p,i){
     const kk=cl((0.10-Math.min(pd.tri,1-pd.tri))/0.10,0,1);
     pd.head=base+kk*Math.PI*(base>0?1:-1);
    }else{pd.spd=pd.sp;pd.head=pd.away?0:Math.PI}
+   if(pd.id===900&&pd.fall>0){pd.head=Math.PI;pd.spd=0}
    actors.push(it);
   }
   }
@@ -2077,14 +2172,14 @@ function trainSet(p,i){
   for(const it of actors){
    if(it.type==="car"||it.type==="bike"){
     const s2=SIM.veh.get(it.type==="car"?"c"+it.car.i:"b"+it.b.i);
-    if(s2){it.z=s2.z;it.brake=s2.brake;it.vv=s2.v}
+    if(s2){it.z=s2.z;it.brake=s2.brake;it.vv=s2.v;if(s2.hid)it.skip=true}
    }else if(it.type==="train"){
     const s2=SIM.veh.get("t"+it.tc.i);
     if(s2)it.z=wrapZ(s2.z-it.ci*it.tc.carLen*it.tc.dir,q.far);
    }
   }
   const bodies=[];
-  for(const it of actors){const bd=bodyOf(P,it);if(bd){if(it.brake)bd.brake=true;it.bd=bd;bodies.push(bd)}}
+  for(const it of actors){if(it.skip)continue;const bd=bodyOf(P,it);if(bd){if(it.brake)bd.brake=true;it.bd=bd;bodies.push(bd)}}
   resolveBodies(bodies);
   for(const it of actors){if(it.bd&&it.type==="ped")it.pd.xf=it.bd.lat/4}
   const live=[];
@@ -2103,6 +2198,7 @@ function trainSet(p,i){
     /* الجاية: دخانها أبعد فبيترسم قبلها. البعيدة: دخانها أقرب فبيترسم بعدها */
     if(!it.car.away)drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
     drawCar(ctx,it.car,it.pr,sky,t,w,sun.isDay?(sun.dayK):sun.moonX);
+    if(it.car.kind==="ambulance"||it.car.kind==="police")drawEmergency(ctx,it.car,it.pr,sky,t);
     if(it.car.away)drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
    }else if(it.type==="train"){
     drawTrainCar(ctx,it.tc,it.ci,it.pr,sky,t,w,P,q,it.z,proj);
