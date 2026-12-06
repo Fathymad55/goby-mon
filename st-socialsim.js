@@ -230,7 +230,7 @@
   const TX=(name,str,ax_,base,size,color,weight,align,t0,t1)=>{
    const w=Math.ceil(mtw(str,size,weight))+8,h=Math.ceil(size*1.42);
    const cx=align==="center"?ax_:(align==="right"?ax_-w/2:ax_+w/2);
-   out.push({type:"text",name,text:String(str==null?"":str),cx,cy:base-size*.36,w,h,size,color,weight:weight||"600",align:align||"left",t0:t0||0,t1:t1==null?null:t1});
+   out.push({type:"text",name,text:String(str==null?"":str),cx,cy:base-size*.36,ax:ax_,base:base,w,h,size,color,weight:weight||"600",align:align||"left",t0:t0||0,t1:t1==null?null:t1});
   };
 
   const post=(q,opt,toff)=>{
@@ -455,5 +455,5 @@
   size:p=>sizeOf(p),
   render,ui,destroy(){}
  });
- try{window.SOCIALSIM={render,DEF,PLAT,layers:layersOf}}catch(e){}
+ try{window.SOCIALSIM={render,DEF,PLAT,layers:layersOf,fmt,FONT,sm,sizeOf}}catch(e){}
 })();

@@ -41,6 +41,11 @@
    bin.push({id,src:"media/"+name,rect:[0,0,cv.width,cv.height],lastMod:"20260101T000000",
     sourceTracks:[{range:[0,1],type:1,editRate:10000000,trackRect:[0,0,cv.width,cv.height],sampleRate:0,bitDepth:8,numChannels:0,integratedLUFS:100.0,peakLevel:-1.0,metaData:""}]});
    files.push({name:"media/"+name,cv});return id};
+  const addVid=(name,w,h)=>{if(names.has(name))return names.get(name);
+   const id=bin.length+1;names.set(name,id);
+   bin.push({id,src:"media/"+name,rect:[0,0,Math.max(2,Math.round(w)),Math.max(2,Math.round(h))],lastMod:"20260101T000000",
+    sourceTracks:[{range:[0,1],type:1,editRate:10000000,trackRect:[0,0,Math.max(2,Math.round(w)),Math.max(2,Math.round(h))],sampleRate:0,bitDepth:8,numChannels:0,integratedLUFS:100.0,peakLevel:-1.0,metaData:""}]});
+   return id};
   const nt=clips.reduce((m,c)=>Math.max(m,c.track+1),0);
   const T=[];for(let i=0;i<nt;i++)T.push([]);
   const end=Math.max.apply(null,clips.map(c=>c.start+c.dur));
@@ -58,6 +63,12 @@
       font:{"color-blue":col.b,"color-green":col.g,"color-red":col.r,size:Math.max(6,Math.round(c.size*10)/10),tracking:0.0,name:"Arial",weight:"Regular"}},
      attributes:{autoRotateText:true},parameters:par,...com()};
     m.mediaStart=0;
+   }else if(c.type==="video"){
+    const sid=addVid(c.file,c.pxw,c.pxh);
+    m={id:nxt(),_type:"IMFile",src:sid,trackNumber:0,trimStartSum:0,
+     attributes:{ident:String(c.file).replace(/\.(mov|zip|mp4)$/i,"")},parameters:par,...com()};
+    m.mediaStart=0;m.mediaDuration=Math.max(1,Math.round(c.mediaFrames||d));
+    m.scalar=c.speed==null?1:c.speed;
    }else{
     const sid=addImg(c.file,c.cv);
     m={id:nxt(),_type:"IMFile",src:sid,trackNumber:0,trimStartSum:0,
@@ -79,11 +90,11 @@
    files};
  }
 
- function check(proj,files){
+ function check(proj,files,medias){
   const errs=[];
   const bin=proj.sourceBin||[];
   const bids=new Set();bin.forEach(b=>{if(bids.has(b.id))errs.push("id مصدر مكرر: "+b.id);bids.add(b.id)});
-  const have=new Set(files.map(f=>f.name));
+  const have=new Set(files.map(f=>f.name));if(medias)medias.forEach(n=>have.add(n));
   bin.forEach(b=>{if(!have.has(b.src))errs.push("ملف ناقص: "+b.src)});
   const tracks=proj.timeline.sceneTrack.scenes[0].csml.tracks;
   if(!tracks.length)errs.push("مفيش تراكات");
@@ -113,6 +124,16 @@
    const params=JSON.parse(JSON.stringify(clip.st.params||{}));
    const layers=SOCIALSIM.layers(params,dur,size.w,size.h);
    if(!layers.length){toast("مفيش عناصر أتصدّرها");return}
+   // ===== طبقات شفافة للحركات البرمجية (MOV بألفا) =====
+   let ovs=[],made=[];
+   try{ovs=(window.ALPHA&&ALPHA.list)?ALPHA.list(params,dur,size.w,size.h):[]}catch(e){}
+   if(ovs.length){
+    for(let i=0;i<ovs.length;i++){
+     try{toast("طبقة حركة "+(i+1)+"/"+ovs.length+": "+ovs[i].name+"…")}catch(_){}
+     try{made.push(await ALPHA.layer(ovs[i],F))}catch(e){try{toast("طبقة الحركة فشلت: "+ovs[i].name)}catch(_){}}
+    }
+    if(window.ALPHA&&ALPHA.apply)ALPHA.apply(layers,made,ovs);
+   }
    const PS=Math.min(2.5,Math.max(1,sc));
    const clips=[];
    const totalDur=Math.max(S.dur||0,clip.start+dur);
@@ -136,27 +157,57 @@
       scale:(L.w*sc)/cv.width,start:clip.start+t0,dur:du,opacity:1});
     }
    }
+   // ===== كليبات طبقات الحركة فوق عناصرها =====
+   const alphaFiles=[],medias=[],alphaInfo=[];
+   for(let i=0;i<made.length;i++){
+    const M=made[i],nm="alpha_"+String(i+1).padStart(2,"0");
+    const bw=Math.max(2,Math.ceil(M.box.w)),bh=Math.max(2,Math.ceil(M.box.h));
+    const cx=(M.box.x+M.box.w/2)*sc+left, cy=(M.box.y+M.box.h/2)*sc+top;
+    const durW=Math.max(1/F,M.dur);
+    alphaInfo.push({layer:nm,name:M.name,mode:M.mode,start:+(M.t0.toFixed(3)),duration:+durW.toFixed(3),
+     speed:M.speed,fps:M.fps,frames:M.frames,size:[M.w,M.h],codec:M.kind,box:[Math.round(M.box.x),Math.round(M.box.y),bw,bh],ms:M.ms});
+    if(M.bytes){
+     alphaFiles.push({name:"media/"+nm+".mov",data:M.bytes});medias.push("media/"+nm+".mov");
+     clips.push({track:tr++,type:"video",file:nm+".mov",pxw:M.w,pxh:M.h,mediaFrames:M.frames,
+      x:cx-W/2,y:cy-H/2,scale:(bw*sc)/M.w,start:clip.start+M.t0,dur:durW,speed:M.speed,opacity:1});
+    }else if(M.seq&&M.seq.length){
+     for(let j=0;j<M.seq.length;j++)alphaFiles.push({name:"media/"+nm+"/f"+String(j+1).padStart(4,"0")+".png",data:M.seq[j]});
+     try{
+      const bm=await createImageBitmap(new Blob([M.seq[0]],{type:"image/png"}));
+      const cv=document.createElement("canvas");cv.width=bm.width;cv.height=bm.height;cv.getContext("2d").drawImage(bm,0,0);
+      clips.push({track:tr++,type:"image",file:nm+".png",cv,x:cx-W/2,y:cy-H/2,scale:(bw*sc)/cv.width,start:clip.start+M.t0,dur:durW,opacity:1});
+     }catch(e){}
+    }
+   }
    const {proj,files}=project({W,H,F,clips});
-   const errs=check(proj,files);
+   const errs=check(proj,files,medias);
    if(errs.length)throw new Error(errs.slice(0,3).join(" · "));
    const zipFiles=[];
    for(const f of files){
     const blob=await new Promise(r=>f.cv.toBlob(r,"image/png"));
     zipFiles.push({name:f.name,data:new Uint8Array(await blob.arrayBuffer())});
    }
+   for(const af of alphaFiles)zipFiles.push(af);
+   if(alphaInfo.length)zipFiles.push({name:"alpha_timings.json",data:new TextEncoder().encode(JSON.stringify({fps:F,layers:alphaInfo},null,2))});
+   const codecs=[...new Set(alphaInfo.map(a=>a.codec))].join("+")||"";
+   const codecName=codecs.indexOf("prores")>=0&&codecs.indexOf("qtrle")<0?"ProRes 4444 بألفا":"QuickTime Animation بألفا";
    const readme="مشروع كمتازيا بطبقات — محاكي سوشيال (Goby mon)\n\n"+
     "1) افتح project.tscproj في Camtasia. لو ظهرت الميديا offline استعمل Relink ووجّه لمجلد media.\n"+
     "2) كل عنصر باين في اللقطة على تراك لوحده: الخلفية تحت، وبعدها الكارت/البابلز/الأفاتارات كصور، والنصوص كليبات نص حقيقية.\n"+
     "3) النصوص قابلة للتعديل: دوس على كليب النص وغيّر الكلام أو الخط أو المقاس من لوحة الخصائص. الأسماء والأرقام والوقت والتوقيتات كلها نصوص حقيقية، مش صورة.\n"+
     "4) التوقيت محفوظ: بداية ونهاية كل عنصر زي التايم لاين بالظبط. في التعليقات كل تعليق بيبدأ في وقته، وفي المكالمة الرد بيحصل في وقته.\n"+
-    "5) الحركة البرمجية (عدّاد الإعجابات، نبض الرنين، السكرول بمفاتيح، كتابة البحث، دخول الكارت) واصلة كنهاية اللقطة: الأرقام بتبان بقيمتها الأخيرة والشكل بيبان في حالته المستقرة. لو عايز الحركة زي المعاينة بالظبط، سيبها كفيديو (بروفايل «مشروع كمتازيا» العادي).\n";
+    "5) الحركة البرمجية: اللي في البند 6 متخبزة كطبقة حركة شفافة. اللي لسه مش متخبز (سكرول الفيديو بالمفاتيح، دخول الكارت، نبض أيقونة الإعجاب) واصل بحالته النهائية زي الأول. لو عايز الحركة زي المعاينة بالظبط من غير طبقات، سيبها كفيديو (بروفايل «مشروع كمتازيا» العادي).\n"+
+    (alphaInfo.length?("\n6) طبقات الحركة الشفافة: "+alphaInfo.length+" ملف MOV بألفا ("+codecName+") فوق كل عنصر متحرك، فوقيه بالظبط في مكانه، بنفس البداية والمدة والسرعة.\n"+
+      "   - العدّاد بيعدّ من صفر للرقم النهائي جوه كمتازيا، ولما يخلص الطبقة بتبقى شفافة تمامًا فيبان كليب النص القابل للتعديل اللي تحتها.\n"+
+      "   - كل طبقة ليها بدايتها ومدةها وسرعتها لوحدها، ومكتوبين في alpha_timings.json جوه الـzip.\n"+
+      "   - لو الألفا مش باينة عندك (خلفية سودا): قولّي وأنا أطلّعها PNG sequence بدل MOV.\n"):"");
    zipFiles.push({name:"README.txt",data:new TextEncoder().encode(readme)});
    zipFiles.unshift({name:"project.tscproj",data:new TextEncoder().encode(JSON.stringify(proj,null,2))});
    if(window.__layDebug)try{window.__layDebugPkg={proj:JSON.parse(JSON.stringify(proj)),files:zipFiles.map(f=>({name:f.name,b64:f.data&&f.data.length?"":"",url:""}))}}catch(_){}
    if(window.__layDebug)try{window.__layDebugPkg={proj:JSON.parse(JSON.stringify(proj)),files:files.map(f=>({name:f.name,url:f.cv.toDataURL("image/png")}))}}catch(_){}
    const z=await TSCZ(zipFiles);
    const txt=clips.filter(c=>c.type==="text").length,img=clips.filter(c=>c.type==="image").length;
-   toast("مشروع كمتازيا بطبقات: "+txt+" كليب نص + "+img+" صورة على "+tr+" تراك");
+   toast("مشروع كمتازيا بطبقات: "+txt+" كليب نص + "+img+" صورة + "+alphaInfo.length+" طبقة حركة على "+tr+" تراك"+(codecs?" ("+codecs+")":""));
    await deliverBlob(z,"zip");
   }catch(e){toast("مشروع كمتازيا بطبقات فشل: "+((e&&e.message)||e))}
  }
