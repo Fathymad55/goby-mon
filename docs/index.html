@@ -7864,6 +7864,7 @@ async function expRun(X){
   let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
+  if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
   const td0=performance.now();draw(X.ex,t,W,H,1,{});X.TD+=performance.now()-td0;
   const fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
   X.ve.encode(fr,{keyFrame:kf});fr.close();
@@ -10636,8 +10637,10 @@ window.CAM3=CAM3;
    return th;
   };
   const el=c.el||(c.media&&c.media.el);
-  const lay=d.lay||"auto";
+  const lay0=d.lay||"auto";
   const hasText=!!(ttl||sbb);
+  /* "auto" مع صورة/فيديو ونص: النص يترسم فوق الميديا (كان بيضيع) */
+  const lay=(lay0==="auto"&&hasText)?"over":lay0;
   if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(lay==="over"&&hasText){
     /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
@@ -20414,11 +20417,93 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
  const HANGS=[["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
 
- function imgByName(nm){
-  try{const m=(S.media||[]).find(x=>x.kind==="image"&&x.name===nm);return m&&m.el||null}catch(e){return null}
+ /* عنصر الميديا بالاسم: صورة أو فيديو. الفيديو عنصر <video> والرسم بـ drawImage بيشتغل عليه. */
+ function mediaByName(nm){
+  try{return (S.media||[]).find(x=>(x.kind==="image"||x.kind==="video")&&x.name===nm)||null}catch(e){return null}
+ }
+ /* صورة متحركة مفكوكة (GIF/WebP): بنرسم الفريم اللي عند الوقت t على كانفس صغير وبنسلّمه للكارت. */
+ function frameAt(m,t){
+  const F=m.frames;if(!F||!F.length)return null;
+  const ms=Math.max(0,t*1000);let acc=0;
+  for(let i=0;i<F.length;i++){acc+=F[i].dur||100;if(ms<acc)return F[i]}
+  return F[F.length-1];
+ }
+ function imgByName(nm,t){
+  const m=mediaByName(nm);if(!m)return null;
+  if(m.frames&&m.frames.length){
+   const f=frameAt(m,t)||m.frames[0];
+   const w=f.image.width||1,h=f.image.height||1;
+   if(!m._cv)m._cv=document.createElement("canvas");
+   if(m._cv.width!==w||m._cv.height!==h){m._cv.width=w;m._cv.height=h}
+   const g=m._cv.getContext("2d");g.clearRect(0,0,w,h);g.drawImage(f.image,0,0);
+   return m._cv;
+  }
+  return m.el||null;
+ }
+ /* سواقة وقت الفيديو في المعاينة. في التصدير primeAll بتظبطه بالظبط فالفرق بيبقى صفر. */
+ function driveVideo(p,t){
+  const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return;
+  const v=m.el;if(!isFinite(v.duration))return;
+  const want=Math.max(0,Math.min(v.duration-0.001,t*(+p.speed||1)));
+  if(Math.abs(v.currentTime-want)>0.06&&!v.seeking)try{v.currentTime=want}catch(e){}
+ }
+ /* فكّ الصورة المتحركة (GIF/WebP) بفريماتها. لو ImageDecoder مش موجود بنرجع null وبنقولها في البانل. */
+ async function decodeAnimated(file){
+  if(!window.ImageDecoder)return null;
+  const ty=file.type||"";if(!/gif|webp|apng/i.test(ty))return null;
+  try{
+   const dec=new ImageDecoder({data:await file.arrayBuffer(),type:ty});
+   await dec.completed;
+   const tr=dec.tracks.selectedTrack,n=Math.min(400,(tr&&tr.frameCount)||0),frames=[];
+   for(let i=0;i<n;i++){
+    const r=await dec.decode({frameIndex:i}),im=r.image;
+    const c=document.createElement("canvas");c.width=im.displayWidth;c.height=im.displayHeight;
+    c.getContext("2d").drawImage(im,0,0);
+    frames.push({image:c,dur:Math.max(20,(im.duration||100000)/1000)});
+    if(im.close)im.close();
+   }
+   if(dec.close)dec.close();
+   return frames.length?frames:null;
+  }catch(e){return null}
+ }
+ /* التصدير: نظبط فريم كل فيديو كارت قبل رسم الفريم. لو الـ seek ما ردّش في ٤ ثواني بنفشّل الفريم بدل ما نصدّر فريم غلط. */
+ function primeAll(t){
+  const seen=new Set(),jobs=[];
+  const clips=(typeof S!=="undefined"&&S&&S.clips)||(window.S&&window.S.clips)||[];
+  for(const c of clips){
+   const pp=c.params||c.p||null;if(!pp||!pp.img)continue;
+   const m=mediaByName(pp.img);if(!m||m.kind!=="video"||!m.el||seen.has(m))continue;
+   seen.add(m);
+   const v=m.el;
+   if(!isFinite(v.duration)){
+    /* مفيش metadata: بنستنى شوية، وبعدها بنفشل بصوت عالي بدل ما نتخطى بهدوء */
+    jobs.push(new Promise((res,rej)=>{
+     let done=false;
+     const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("loadedmetadata",on)}catch(e){}clearTimeout(tm);
+      ok?res():rej(new Error("فيديو الكارت «"+m.name+"» محمّلش الـmetadata — الفريم مش هيتصدّر صح"))};
+     const on=()=>fin(isFinite(v.duration));
+     try{v.addEventListener("loadedmetadata",on)}catch(e){return fin(false)}
+     const tm=setTimeout(()=>fin(isFinite(v.duration)),4000);
+     try{if(v.preload!=="auto")v.preload="auto";if(v.networkState===0)v.load()}catch(e){}
+    }));
+    continue;
+   }
+   const local=Math.max(0,t-(+c.start||0));
+   const want=Math.max(0,Math.min(v.duration-0.001,local*(+pp.speed||1)+(+pp.in||0)));
+   jobs.push(new Promise((res,rej)=>{
+    if(Math.abs(v.currentTime-want)<0.002)return res();
+    let done=false;
+    const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("seeked",on)}catch(e){}clearTimeout(tm);
+     ok?res():rej(new Error("فيديو الكارت ما ردّش على الـ seek عند "+want.toFixed(3)+" ث — الفريم مش هيتصدّر غلط"))};
+    const on=()=>fin(true);
+    try{v.addEventListener("seeked",on);v.currentTime=want}catch(e){return fin(false)}
+    const tm=setTimeout(()=>fin(false),4000);
+   }));
+  }
+  return Promise.all(jobs);
  }
  function clipFromParams(p,t){
-  const im=imgByName(p.img);
+  const im=imgByName(p.img,t);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
@@ -20469,13 +20554,14 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
    const w=cv.width,h=cv.height;
    if(!window.CARDS)return;
+   driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
    try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
   },
   ui(host,ctx){
    const p=ctx.get();
-   const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image")}catch(e){return []}})();
+   const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image"||m.kind==="video")}catch(e){return []}})();
    host.innerHTML=`
     <label class="ds-lab">الشكل</label>
     <div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
@@ -20488,11 +20574,12 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
     <div class="ds-row" style="gap:6px;align-items:center">
      <select class="ds-in" id="cdImg" style="flex:1;min-width:0">
       <option value="">بدون صورة (خانة فاضية)</option>
-      ${imgs.map(m=>`<option value="${esc(m.name)}" ${p.img===m.name?"selected":""}>${esc(m.name)}</option>`).join("")}
+      ${imgs.map(m=>`<option value="${esc(m.name)}" ${p.img===m.name?"selected":""}>${esc(m.name)}${m.kind==="video"?" · فيديو":""}</option>`).join("")}
      </select>
      <button class="ds-btn" id="cdUp" style="flex:none">ارفع صورة</button>
     </div>
-    <input type="file" id="cdFile" accept="image/*" style="display:none">
+    <input type="file" id="cdFile" accept="image/*,video/*" style="display:none">
+    <p class="ds-note" style="margin:4px 0 0">${window.ImageDecoder?"":"المتصفح ده مفيهوش ImageDecoder، فالصور المتحركة (GIF/WebP) هتطلع بأول فريم في التصدير. الفيديو مش متأثر."}</p>
     <label class="ds-lab" style="margin-top:8px">النص</label>
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
     <input class="ds-in" id="cdS" placeholder="سطر تحت" value="${esc(p.sub)}" style="margin-top:6px">
@@ -20582,9 +20669,22 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
    const up=host.querySelector("#cdUp"),file=host.querySelector("#cdFile");
    if(up&&file){up.onclick=()=>file.click();
     file.onchange=async()=>{const f=file.files&&file.files[0];if(!f)return;
-     try{const u=URL.createObjectURL(f);const im=new Image();im.src=u;await im.decode();
-      S.media.push({name:f.name,kind:"image",el:im});ctx.set({img:f.name},true);
-      try{toast("اتضافت الصورة: "+f.name)}catch(e){}}catch(e){try{toast("مش قادر أقرا الصورة")}catch(_){}}}};
+     try{
+      const u=URL.createObjectURL(f);
+      if(/^video\//i.test(f.type||"")){
+       const v=document.createElement("video");v.src=u;v.muted=true;v.playsInline=true;v.preload="auto";
+       await new Promise(res=>{v.onloadeddata=()=>res();v.onerror=()=>res();setTimeout(res,4000)});
+       S.media.push({name:f.name,kind:"video",el:v,dur:isFinite(v.duration)?v.duration:5});
+       ctx.set({img:f.name},true);try{toast("اتضاف الفيديو: "+f.name)}catch(e){}
+       return;
+      }
+      const im=new Image();im.src=u;await im.decode();
+      const rec={name:f.name,kind:"image",el:im};
+      const frames=await decodeAnimated(f);
+      if(frames)rec.frames=frames;
+      S.media.push(rec);ctx.set({img:f.name},true);
+      try{toast(frames?("صورة متحركة: "+frames.length+" فريم"):("اتضافت الصورة: "+f.name))}catch(e){}
+     }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
@@ -20649,6 +20749,7 @@ window.GEO_NE=[{"n":"Yemen","r":[[[53.09,16.65],[52.58,16.47],[52.33,16.29],[52.
   }
  };
  try{STC.reg(TOOL)}catch(e){}
+ try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll}catch(e){}
  window.CARDTOOL=TOOL;
 })();
 
@@ -31303,7 +31404,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
 (function(){
  if(window.VOICE)return;
  const SK="goby.voice.settings";
- const DEF={source:"gemini",voice:"",style:"اقرأ بالعامية المصرية بنبرة وثائقية واضحة",duck:true,duckLevel:0.3};
+ const DEF={voice:"",style:"اقرأ بالعامية المصرية بنبرة وثائقية واضحة",duck:true,duckLevel:0.3};
  const load=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(SK)||"{}"))}catch(e){return Object.assign({},DEF)}};
  const save=s=>{try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}};
  const KEYK="montage_gk";
@@ -31346,61 +31447,18 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  }
 
  /* ---------- الواجهة ---------- */
- let vsTimer=null;
- const VSNOTE=`<div style="padding:8px;border:1px solid #3a3a3a;border-radius:6px;line-height:1.8">
- <b>VoiceStudio مش متاح هنا</b><br>VoiceStudio بيشتغل من نسخة الويندوز بس، لأن الطلب لازم يخرج من برنامج المحرر مش من صفحة المتصفح. النسخة اللي في المتصفح مابتوصلوش خالص، عشان كده مفيش زرار بيفشل.</div>`;
- const VSUI=`<b>الصوت</b><input id="ttV" list="vvVoices" autocomplete="off" placeholder="اسم الصوت (من قائمة VoiceStudio)" style="width:100%"><datalist id="vvVoices"></datalist>
- <b>النص</b><textarea id="ttT" rows="6" style="width:100%" placeholder="اكتب أو الصق النص"></textarea>
- <button id="ttG" style="width:100%">ولّد وحط على التايم لاين</button>
- <div id="vvSt" style="color:var(--mu);font-size:11px;min-height:18px;margin-top:6px"></div>
- <p style="color:var(--mu);font-size:11px;margin-top:6px">بيولّد على جهازك عن طريق VoiceStudio المحلي (بورت 3900). مفيش حاجة بتطلع للسحابة. على جهاز ضعيف ممكن ياخد وقت، والبانل بيقول الحالة بدل ما يعلّق.</p>`;
- function vsWhy(r){
-  if(!r)return "مفيش رد من المحرر.";
-  if(r.state==="not-installed")return "VoiceStudio مش متسطب على الجهاز.";
-  if(r.state==="starting")return "VoiceStudio لسه بيبدأ — جرب بعد شوية.";
-  return r.detail||"فشل التوليد.";
- }
- function wireVS(el,st,vs){
-  const row=el("vvVsSt"),b=el("ttG");
-  const show=t=>{if(row)row.textContent=t};
-  let tries=0;
-  const poll=async()=>{
-   if(!document.body.contains(row))return;
-   show("بيفحص VoiceStudio…");
-   let r=null;try{r=await vs.status()}catch(e){}
-   const s2=r&&r.status;
-   if(s2&&s2.state==="ready"){
-    show("جاهز"+(s2.version?" — إصدار "+s2.version:"")+(s2.engine?"، محرك "+s2.engine:"")+" (بورت "+s2.port+")");
-    try{const v=await vs.voices(),dl=el("vvVoices");
-     if(dl&&v&&v.ok&&v.voices&&v.voices.length)dl.innerHTML=v.voices.map(x=>`<option value="${String(x).replace(/"/g,"&quot;")}">`).join("")}catch(e){}
-    return;
-   }
-   show(s2&&s2.state==="starting"?"بيبدأ… (ممكن ياخد شوية على جهاز ضعيف)":"مش شغال دلوقتي — لو VoiceStudio متسطب، افتحه مرة أو سيب المحرر يحاول تاني.");
-   if(++tries<8)vsTimer=setTimeout(poll,8000);
-  };
-  poll();
-  b.onclick=async()=>{
-   const txt=(el("ttT").value||"").trim();
-   if(!txt)return st("اكتب النص الأول في خانة النص.");
-   const voice=(el("ttV").value||"").trim();
-   const old=b.textContent;b.disabled=true;
-   try{
-    st("بيولّد على VoiceStudio…");
-    const r=await vs.speak({input:txt,voice:voice||undefined});
-    if(!r||!r.ok)throw new Error(vsWhy(r));
-    const u8=(r.wav&&r.wav.data)?new Uint8Array(r.wav.data):new Uint8Array(r.wav);
-    const buf=await ac().decodeAudioData(u8.buffer.slice(u8.byteOffset,u8.byteOffset+u8.byteLength));
-    const clip=addClip({type:"audio",track:"audio",buf,name:"تعليق "+(voice||"VoiceStudio"),dur:buf.duration,p:{vol:1}});
-    st("تم ✓ "+(clip.dur||buf.duration).toFixed(1)+" ث على التايم لاين");
-    toast("اتضاف على مسار الصوت ("+buf.duration.toFixed(1)+" ث)");
-   }catch(e){st("فشل: "+String(e&&e.message||e))}
-   b.disabled=false;b.textContent=old;
-  };
- }
  function ui(){
   if(typeof buildGrid!=="function"||buildGrid.__voice)return;
   const _bg=buildGrid;
-  const GEM=`<b>1) مفتاحك (Gemini API key)</b>
+  buildGrid=function(){
+   _bg();
+   if(tab!=="tts")return;
+   const g=document.querySelector("#grid");if(!g)return;
+   const s=load(),hasKey=!!localStorage.getItem(KEYK);
+   g.innerHTML="";
+   const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";
+   d.innerHTML=`<div style="padding:10px;line-height:1.8;font-size:12px;cursor:default">
+ <b>1) مفتاحك (Gemini API key)</b>
  <div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: <span id="vvKeySt">${hasKey?"محفوظ ✓":"مش محفوظ"}</span></div>
  <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%">
  <div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">اطلب مفتاح مجاني (حسابك)</a></div>
@@ -31412,38 +31470,18 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  <div id="vvSt" style="color:var(--mu);font-size:11px;min-height:18px;margin-top:6px"></div>
  <p style="color:var(--mu);font-size:11px;margin-top:6px">بيولّد بصوت جوجل على السحابة — مفيش أي موديل على جهازك، وبيشتغل على أي جهاز ضعيف. الطبقة المجانية: الحصة اليومية محدودة، وجودل مسموح لها تستخدم نصك وصوتك لتحسين منتجاتها في الطبقة دي. مفيش استنساخ صوت في المسار ده.</p>
  </div>`;
-  buildGrid=function(){
-   _bg();
-   if(tab!=="tts")return;
-   const g=document.querySelector("#grid");if(!g)return;
-   if(vsTimer){clearTimeout(vsTimer);vsTimer=null}
-   const s=load(),hasKey=!!localStorage.getItem(KEYK);
-   const vs=(window.montageNative&&window.montageNative.voiceStudio)||null;
-   const src=s.source==="voicestudio"?"voicestudio":"gemini";
-   g.innerHTML="";
-   const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";
-   const on="background:#2b4a8f;color:#fff";
-   const srcRow=`<b>مصدر الصوت</b>
- <div class="row"><button id="vvSrcG" style="${src==="gemini"?on:""}">Gemini (سحابة)</button><button id="vvSrcV" style="${src==="voicestudio"?on:""}">VoiceStudio (جهازك)</button></div>
- <div id="vvVsSt" style="color:var(--mu);font-size:11px;min-height:16px"></div>`;
-   const body=src==="gemini"?GEM:(vs?VSUI:VSNOTE);
-   d.innerHTML=`<div style="padding:10px;line-height:1.8;font-size:12px;cursor:default">${srcRow}${body}</div>`;
    g.appendChild(d);
    const el=id=>d.querySelector("#"+id);
-   const st=t=>{const x=el("vvSt");if(x)x.textContent=t||""};
-   el("vvSrcG").onclick=()=>{const c=load();c.source="gemini";save(c);buildGrid()};
-   el("vvSrcV").onclick=()=>{const c=load();c.source="voicestudio";save(c);buildGrid()};
-   if(src==="gemini"){
-    const persist=()=>{const cur=load();cur.voice=el("ttV").value;cur.style=el("ttS").value;cur.duck=el("vvDuck").checked;cur.duckLevel=+el("vvLvl").value;save(cur);return cur};
-    el("ttV").onchange=persist;el("ttS").onchange=persist;el("vvDuck").onchange=persist;
-    el("vvLvl").oninput=()=>{el("vvLvlV").textContent=Math.round(+el("vvLvl").value*100)+"%";persist()};
-    el("ttKs").onclick=()=>{const k=el("ttK").value.trim();
-     if(!k)return st("الصق المفتاح الأول في الخانة فوق.");
-     localStorage.setItem(KEYK,k);el("ttK").value="";el("vvKeySt").textContent="محفوظ ✓";
-     st("اتحفظ المفتاح على جهازك بس.");toast("اتحفظ المفتاح على جهازك")};
-    el("ttKd").onclick=()=>{localStorage.removeItem(KEYK);el("vvKeySt").textContent="مش متحفظ";st("اتمسح المفتاح من جهازك.");toast("اتمسح المفتاح")};
-    el("ttG").onclick=()=>generate(el,st);
-   }else if(vs){wireVS(el,st,vs)}
+   const st=t=>{el("vvSt").textContent=t||""};
+   const persist=()=>{const cur=load();cur.voice=el("ttV").value;cur.style=el("ttS").value;cur.duck=el("vvDuck").checked;cur.duckLevel=+el("vvLvl").value;save(cur);return cur};
+   el("ttV").onchange=persist;el("ttS").onchange=persist;el("vvDuck").onchange=persist;
+   el("vvLvl").oninput=()=>{el("vvLvlV").textContent=Math.round(+el("vvLvl").value*100)+"%";persist()};
+   el("ttKs").onclick=()=>{const k=el("ttK").value.trim();
+    if(!k)return st("الصق المفتاح الأول في الخانة فوق.");
+    localStorage.setItem(KEYK,k);el("ttK").value="";el("vvKeySt").textContent="محفوظ ✓";
+    st("اتحفظ المفتاح على جهازك بس.");toast("اتحفظ المفتاح على جهازك")};
+   el("ttKd").onclick=()=>{localStorage.removeItem(KEYK);el("vvKeySt").textContent="مش محفوظ";st("اتمسح المفتاح من جهازك.");toast("اتمسح المفتاح")};
+   el("ttG").onclick=()=>generate(el,st);
   };
   buildGrid.__voice=1;window.buildGrid=buildGrid;
  }
@@ -31477,7 +31515,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  }
 
  try{ui()}catch(e){console.error("voice ui",e)}
- window.VOICE={load,save,toWav,duckUnder,generate,DEF,vsWhy};
+ window.VOICE={load,save,toWav,duckUnder,generate,DEF};
  try{addEventListener("load",()=>{try{MODS.register("voice",{label:"تعليق صوتي"})}catch(e){}})}catch(e){}
 })();
 
