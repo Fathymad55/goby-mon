@@ -7328,7 +7328,8 @@ ffRestore();
 const AK="montage-autosave";
 const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,mediaName:c.name})),cardTray:S.cardTray||[]});
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
-function autosave(){if(!S.dirty||!S.clips.length)return;try{const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}catch(e){}}
+function forceAutosave(){try{if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
+function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
 setInterval(autosave,30000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
 function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createElement("div");d.style.cssText="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9500;background:#1b1d23;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;max-width:92vw;direction:rtl;font-size:13px";
  const t=document.createElement("span");t.textContent=msg;const a=document.createElement("button"),b=document.createElement("button");a.textContent=yes||"استرجاع";b.textContent=no||"تجاهل";a.className=b.className="ds-btn";
@@ -8691,7 +8692,14 @@ async function tscExport(){
 }
 function loadStickDemo(){
  try{snap()}catch(_){}
- if(S.clips.length&&!confirm("ده هيستبدل المشروع الحالي بمشروع ستيك مان التجريبي (تقدر تتراجع بـ Ctrl+Z). كمّل؟"))return;
+ if(S.clips.length){
+  const n=S.clips.length,saved=forceAutosave();
+  const msg="هيتم استبدال المشروع الحالي ("+n+" عنصر) بمشروع ستيك مان التجريبي.\n\n"+
+   (saved?"✔ المشروع الحالي اتحفظ تلقائيًا دلوقتي، وهيتسألك عن استرجاعه أول ما تفتح التطبيق تاني.\n"
+          :"⚠ ماقدرتش أحفظ المشروع الحالي (مساحة التخزين؟) — خد نسخة قبل ما تكمّل.\n")+
+   "وكمان تقدر ترجع بـ Ctrl+Z بعد الاستبدال.\n\nكمّل؟";
+  if(!confirm(msg))return;
+ }
  S.clips=[];S.t=0;S.sel=null;S.w=1920;S.h=1080;try{chromeSet("bAspect","16:9","16:9");sizeCanvas()}catch(_){}
  const fig=(act,expr)=>[{act,expr:expr||"happy",size:1.8,color:"#222222",hat:0,glasses:0,tie:0,dress:0}];
  const shots=[{env:"plain",time:"day",weather:"clear",light:"none",cam:"static",figs:fig("stand","neutral"),caption:"وقفة عادية (Idle)",dur:3},
