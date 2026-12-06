@@ -101,7 +101,9 @@
    return reduced;
   };
   let m2=measureLufs(out);
-  const limCeil=NORM.tp-0.4;
+  /* ٠.٨ تحت السقف: الترميز النهائي (AAC/MP3) بيطلع فوق الـwav بحوالي ٠.٦ dB
+     لما المادة فيها موسيقى، فالسقف بيتظبط عشان الملف المسلَّم يفضل تحت الهدف */
+  const limCeil=NORM.tp-0.8;
   if(m2.peakDb>limCeil+0.05||m2.lufs<NORM.lufs-0.3){
    limitPass(out,limCeil);
    m2=measureLufs(out);
