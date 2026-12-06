@@ -789,9 +789,9 @@
    o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
     const ms=Array.isArray(n.material)?n.material:[n.material];
     ms.forEach(m=>{const nm=String(m.name||"").toLowerCase();
-     if(nm==="shirt")m.color.setHex(0x8a7f6b);
-     else if(nm==="trousers")m.color.setHex(0x3b4650);
-     else if(nm==="shoes")m.color.setHex(0x2a2018);
+     if(nm==="shirt")m.color.setHex(0x6c6250);
+     else if(nm==="trousers")m.color.setHex(0x262d34);
+     else if(nm==="shoes")m.color.setHex(0x171210);
     })}});
    o.updateWorldMatrix(true,true);
    const v=new THREE.Vector3();let mn=1e9,mx=-1e9,hip=null;
@@ -926,9 +926,10 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
   const walk=(t0,t1,z0,z1,x0,x1,face)=>{
    const u=cl((t-t0)/(t1-t0),0,1);return {z:z0+(z1-z0)*u,x:x0+(x1-x0)*u,u,face}};
   let bp;
-  if(t<11.4)bp=walk(7.4,10.6,-1,-12.5,.9,.9,Math.PI);
-  else if(t<15)bp={z:-4.3,x:-1.9,u:0,face:0,idle:1};
-  else bp=walk(15,18,-4.3,-9.5,-1.6,.0,Math.PI);
+  /* المشّاء ماشي بـ ١.٥ م/ث = سرعة الكليب الأرضية (خطوة ٠.٩٦م × خطوتين في الثانية) */
+  if(t<12.8)bp=walk(6.6,12.6,1.2,-7.8,.9,.9,Math.PI);
+  else if(t<15.2)bp={z:-4.3,x:-1.9,u:0,face:0,idle:1};
+  else bp=walk(15.2,18.3,-4.3,-8.9,-1.6,.0,Math.PI);
   b.position.set(bp.x,.024,bp.z);b.rotation.y=bp.face;
   const moving=!bp.idle&&bp.u>0&&bp.u<1;
   const ph=t*7.2;
