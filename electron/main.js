@@ -59,3 +59,9 @@ ipcMain.handle("pick-font-folder",async()=>{
 });
 ipcMain.handle("open-external",async(e,u)=>{try{const url=String(u||"");if(!/^https?:\/\//i.test(url))return {ok:false};await shell.openExternal(url);return {ok:true}}catch(err){return {ok:false,err:String(err)}}});
 ipcMain.handle("read-file",async(e,p)=>{try{return fs.readFileSync(p)}catch(err){return null}});
+
+/* ===== VoiceStudio: الطلبات بتخرج من هنا مش من الصفحة (سيرفرهم بيعمل CORS-block للمتصفح) ===== */
+const vs=require("./voicestudio");
+ipcMain.handle("vs-status",async()=>{try{return {ok:true,status:await vs.probe(false)}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
+ipcMain.handle("vs-voices",async()=>{try{return await vs.voices()}catch(e){return {ok:false,voices:[],detail:String(e&&e.message||e)}}});
+ipcMain.handle("vs-speak",async(e,o)=>{try{return await vs.speak(o||{})}catch(e){return {ok:false,detail:String(e&&e.message||e)}}});

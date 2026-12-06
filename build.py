@@ -2,6 +2,16 @@ import os
 d=os.path.dirname(os.path.abspath(__file__));o=os.path.join(d,"dist");os.makedirs(o,exist_ok=True)
 def rd(p): return open(p,encoding="utf-8").read()
 def wr(p,s): open(p,"w",encoding="utf-8",newline="").write(s)
+# رفع رقم النسخة عند النشر: python3 build.py --bump
+import sys as _sys,json as _json
+if "--bump" in _sys.argv:
+    _vp=d+"/version.json";_v=_json.loads(rd(_vp))
+    _n=str(_v.get("version","0.0.0")).split(".")
+    while len(_n)<3:_n.append("0")
+    _n[-1]=str(int(_n[-1])+1)
+    _v["version"]=".".join(_n)
+    wr(_vp,_json.dumps(_v,ensure_ascii=False,indent=2))
+    print("version ->",_v["version"])
 h=rd(d+"/index.html")
 for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","icons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","gltrans.js","mp4muxer.js","expsess.js","app.js","mods.js","a12.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","studio.js","st-carousel3d.js","st-charts.js","st-datanews.js","st-datacmp.js","st-datachips.js","st-motion.js","st-objects3d.js","st-map.js","geo-ne.js","st-geo.js","st-social.js","st-socialsim.js","st-alpha.js","st-sound.js","st-export.js","st-tsc.js","uxclose.js","st-stickman.js","st-card.js","cardpresets.js","world.js","alley.js","st-world.js","st-rig2d.js","st-templates.js","render-queue.js","chime.js","keyhelp.js","lumakey.js","ckey.js","efx.js","marq.js","hdrc.js","split.js","tlbars.js","drag.js","fxmenu.js","nav.js","trans2.js","trans3.js","trans4.js","sect.js","fxall.js","lib.js","qmode.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js","amask.js","ffimp.js","proxy.js","pvzoom.js","pstore.js","vmask.js","cam3d.js","cam3presets.js","worklog.js","depthstack.js","expguard.js","expres.js","physx.js","cards.js","card3d.js","settings.js","edit2.js","edit3.js","edit4.js","edit5.js","edit6.js","edit7.js","edit8.js","draw.js","edit9.js","viz.js","edit10.js","kfx.js","matte.js","mpath.js","kcurve.js","assx.js","sizeest.js","lutx.js","scenedet.js","autocut.js","beats.js","noise.js","remux.js","freeze.js","groups.js","safeareas.js","nested.js","parent.js","volband.js","afxcopy.js","speedpanel.js","fxpick.js","hslsec.js","tonemap.js","codeanim.js","voice.js"):
     js=rd(f"{d}/{f}").replace("</script>","<\\/script>")

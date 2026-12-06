@@ -410,33 +410,25 @@
   });
   /* طاولة نرد */
   const bg=BX(.55,.04,.38,M.woodDark,-.8,.74,-6.4,cafe);bg.visible=false;
-  /* زبون قاعد على الترابيزة في الضل */
+  /* زبون قاعد على الترابيزة: cafe_man.glb بكليب sit (البديل الصناديق اتشال) */
+  ANIM.cafeMan={obj:null,mixer:null,ready:false,clip:"",seat:null};
+  window.__cafeMan=ANIM.cafeMan;
   {
-   const man=new THREE.Group();man.position.set(-1.9,.024,-5.2);man.rotation.y=Math.PI/2;
-   const shirt3=new THREE.MeshStandardMaterial({color:0x3a3a30,roughness:.95});
-   const pant3=new THREE.MeshStandardMaterial({color:0x26262c,roughness:.95});
-   const skin3=new THREE.MeshStandardMaterial({color:0x8a6042,roughness:.75});
-   const seatY=.46;
-   BX(.34,.16,.28,pant3,0,seatY+.08,0,man);
-   const back3=BX(.36,.42,.1,shirt3,0,seatY+.34,-.12,man);back3.rotation.x=-.12;
-   BX(.42,.14,.24,shirt3,0,seatY+.52,.02,man);
-   BX(.3,.34,.2,shirt3,0,seatY+.34,.04,man);
-   CY(.045,.05,.1,skin3,0,seatY+.63,.03,man,10);
-   const head3=new THREE.Mesh(new THREE.SphereGeometry(.1,18,14),skin3);head3.position.set(0,seatY+.73,.04);head3.scale.set(.95,1.05,.95);man.add(head3);
-   const cap3=new THREE.Mesh(new THREE.SphereGeometry(.104,16,12,0,TAU,0,Math.PI*.45),new THREE.MeshStandardMaterial({color:0x4a4238,roughness:1}));cap3.position.set(0,seatY+.755,.04);man.add(cap3);
-   BX(.2,.015,.09,new THREE.MeshStandardMaterial({color:0x4a4238,roughness:1}),0,seatY+.735,.14,man,false);
-   for(const sx of[-1,1]){
-    const up=CY(.048,.045,.3,shirt3,sx*.2,seatY+.44,.05,man,10);up.rotation.x=-.55;up.rotation.z=sx*.12;
-    const fo=CY(.042,.038,.3,skin3,sx*.2,seatY+.3,.24,man,10);fo.rotation.x=-1.15;
-    const hand3=new THREE.Mesh(new THREE.SphereGeometry(.042,10,8),skin3);hand3.position.set(sx*.2,seatY+.22,.37);man.add(hand3);
-   }
-   for(const sx of[-1,1]){
-    const th3=CY(.075,.068,.42,pant3,sx*.1,seatY-.02,.14,man,10);th3.rotation.x=-1.4;
-    const sh3=CY(.06,.055,.44,pant3,sx*.1,.13,.4,man,10);sh3.rotation.x=.08;
-    BX(.09,.05,.19,new THREE.MeshStandardMaterial({color:0x2a1e16,roughness:.9}),sx*.1,.06,.62,man);
-   }
-   man.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
-   cafe.add(man);
+   const seatG=new THREE.Group();seatG.position.set(-1.9,0.000,-5.2);seatG.rotation.y=Math.PI/2;
+   cafe.add(seatG);ANIM.cafeMan.seat=seatG;
+   glbLoad("vendor/models/cafe_man.glb",g=>{
+    if(!g||!g.scene)return;
+    const o=g.scene;
+    /* مفيش سكيل ولا normalisation على الجروب: الأرقام جوّه الملف */
+    o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;n.frustumCulled=false}});
+    o.updateWorldMatrix(true,true);
+    const clips=g.animations||[];
+    const clip=clips.find(c=>/sit/i.test(c.name))||clips[0];
+    if(clip){const mx=new THREE.AnimationMixer(o),ac=mx.clipAction(clip);
+     ac.loop=THREE.LoopOnce;ac.clampWhenFinished=true;ac.play();mx.setTime(Math.min(4.9,clip.duration||4.9));
+     ANIM.cafeMan.mixer=mx;ANIM.cafeMan.clip=clip.name;ANIM.cafeMan.dur=clip.duration}
+    seatG.add(o);ANIM.cafeMan.obj=o;ANIM.cafeMan.ready=true;
+   });
   }
   /* نور جوه القهوة: لمبتين بس، غرفة غامقة */
   for(let i=0;i<2;i++){const bz=-4.6-i*3.2;
@@ -916,6 +908,7 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
 
  /* ---------- الحركة كدالة في الوقت ---------- */
  function animate(t,p){
+  if(ANIM.cafeMan&&ANIM.cafeMan.mixer)ANIM.cafeMan.mixer.setTime(Math.min(4.9,ANIM.cafeMan.dur||4.9));
   const sway=(x,z,ph)=>Math.sin(t*1.3+x*2.1+ph)*.5+Math.sin(t*2.7+z*3.3+ph*1.7)*.25;
   for(const m of ANIM.laundry){
    const pos=m.geometry.attributes.position,b=m.userData.base;
