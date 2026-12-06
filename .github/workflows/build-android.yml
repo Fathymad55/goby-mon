@@ -1,0 +1,49 @@
+name: build-android
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check signing key
+        id: key
+        env:
+          KS_B64: ${{ secrets.GOBY_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::GOBY_KEYSTORE_B64 secret is not set, so no signed APK can be built."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build APK
+        if: steps.key.outputs.ready == 'true'
+        env:
+          GOBY_KS: ${{ github.workspace }}/signing/goby-mon.jks
+          GOBY_KS_PASS: ${{ secrets.GOBY_KEYSTORE_PASS }}
+          KS_B64: ${{ secrets.GOBY_KEYSTORE_B64 }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/signing"
+          printf '%s' "$KS_B64" | base64 -d > "$GOBY_KS"
+          python build.py
+          bash android/build_apk.sh
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ready == 'true'
+        with:
+          name: goby-mon-apk
+          path: android/build/Goby-mon.apk
+          retention-days: 30
+      - name: Publish release asset (tags only)
+        if: steps.key.outputs.ready == 'true' && startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/build/Goby-mon.apk

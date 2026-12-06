@@ -4,3 +4,7 @@ electron/release/
 dist/
 __pycache__/
 *.log
+android/assets/
+android/build/
+android/*.jks
+android/*.apk
