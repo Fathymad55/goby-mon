@@ -69,7 +69,10 @@
  async function normaliseBuf(buf){
   const m=measureLufs(buf);
   if(!NORM.on)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false};
+  /* ميكس فاضي أو شبه فاضي: مفيش حاجة تتظبط، وممنوع نرفع أرضية ضوضاء بـ+100 dB */
+  if(!isFinite(m.lufs)||m.lufs<-60)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false};
   let g=NORM.lufs-m.lufs;
+  if(g>24)g=24;
   const peakAfter=m.peakDb+g;
   if(peakAfter>NORM.tp)g-=(peakAfter-NORM.tp);
   if(!isFinite(g))g=0;

@@ -17,16 +17,17 @@
     },
     "kiosk_radio": {
       "kind": "loop",
-      "src": "radio_kiosk.wav",
-      "licence": "CC0 1.0 (public domain)",
-      "source": "https://opengameart.org/content/radio-noise-1",
-      "gain": 0.44,
+      "src": "radio_kiosk.ogg",
+      "licence": "CC BY 3.0",
+      "source": "https://opengameart.org/content/arabesque",
+      "gain": 0.3,
       "trigger": "continuous from t=2, level follows camera distance to the kiosk",
-      "file": "https://opengameart.org/sites/default/files/radio_noise_loop.wav",
-      "edited": "none, used as the delivered loop (55.2 s, 8 kHz mono, lo-fi as recorded)",
-      "quality": "original WAV, 8 kHz mono",
+      "file": "https://opengameart.org/sites/default/files/Arabesque.mp3",
+      "edited": "first 20.0 s of the original, high-pass 140 Hz and low-pass 2.8 kHz so it reads as a small kiosk speaker; level set to sit about 11 dB under the street bed",
+      "quality": "Vorbis q5 from the original MP3, 44.1 kHz stereo",
       "ship": true,
-      "note": "a real radio noise loop, not music: reads as a radio between stations at this level. Two CC-BY 3.0 oriental loops are on hand if a playing radio is wanted instead."
+      "note": "a real oriental instrumental playing from the kiosk, filtered like a small radio. Chosen over Mirage because its level is steady (0.5 s RMS spread 3.0 dB against Mirage's 8.8 dB), so it stays under the bed instead of pumping in and out of it.",
+      "attribution": "Arabesque by Alexandr Zhelanov (OpenGameArt), CC BY 3.0"
     },
     "awning_cloth": {
       "kind": "loop",
