@@ -47,3 +47,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: android/build/Goby-mon.apk
+      - name: Publish APK metadata to Pages (tags only)
+        if: steps.key.outputs.ready == 'true' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if git diff --quiet -- docs/android.json; then echo "android.json unchanged"; exit 0; fi
+          git config user.name "goby-ci"
+          git config user.email "ci@localhost"
+          git add docs/android.json
+          git commit -m "android: apk metadata for ${GITHUB_REF_NAME}"
+          git push origin HEAD:main
