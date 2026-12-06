@@ -17,7 +17,7 @@
 
  const TOOL={
   id:"world",name:"المشهد",cat:"مشاهد",icon:"◭",
-  desc:"طريق بعربيات وشمس وقمر وسحاب ومطر — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
+  desc:"طريق بعربيات وشمس وقمر وسحاب ومطر، وسكة حديد بقطر وكباري — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
   help:"المشهد بيترسم بالكود خطوة بخطوة: الطريق بمنظور حقيقي، والعربيات بتسارع وتهدية ناعمة من غير تصادم، والشمس أو القمر هو مصدر الضوء والظل، والسحاب كتل ناعمة مع ضباب بكثافة واتجاه، والمطر خطوط بشدة وزاوية ريح. كل الحركة دالة في الوقت مباشرة، فالمعاينة والتصدير بيطلعوا نفس الصورة بالظبط. إعداد الجودة «خفيف» بيقلل عدد الجزيئات بس، من غير ما يغيّر الشكل.",
   defaults(){
    const d=window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8};
@@ -135,6 +135,33 @@
      <label class="ds-lab" style="margin:0;flex:1">العدسة<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(p.camFov||1)).toFixed(2)}"></label>
     </div>
     <label class="ds-lab" style="margin-top:4px">مسافة الهدف (نقطة الدوران على الطريق، بالمتر)<input class="ds-in" type="number" min="4" max="60" step="1" id="wdCamOrbit" value="${Math.round(+(p.camOrbit||18))}"></label>
+    <label class="ds-lab" style="margin-top:10px">سكة حديد وقطر</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdRail" ${p.rail?"checked":""}><span>سكة حديد</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBridge" ${p.bridge?"checked":""}><span>كوبري فوق الطريق</span></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">ناحية السكة (0 يمين / 1 شمال)<input class="ds-in" type="number" min="0" max="1" step="1" id="wdRailSide" value="${Math.round(+p.railSide||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">بعدها عن الطريق (متر)<input class="ds-in" type="number" min="8" max="40" step="1" id="wdRailDist" value="${Math.round(p.railDist==null?12:p.railDist)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد القطرات<input class="ds-in" type="number" min="0" max="3" step="1" id="wdTrains" value="${Math.round(p.trains==null?1:p.trains)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">عربات في القطر<input class="ds-in" type="number" min="1" max="8" step="1" id="wdTrainCars" value="${Math.round(p.trainCars==null?4:p.trainCars)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">سرعة القطر<input class="ds-in" type="number" min="0.2" max="3" step="0.05" id="wdTrainSpeed" value="${(+(p.trainSpeed==null?1:p.trainSpeed)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">اتجاهه (0 رايح / 180 جاي)<input class="ds-in" type="number" min="0" max="180" step="180" id="wdTrainDir" value="${Math.round(+p.trainDir||0)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:4px">طول العربة (متر)<input class="ds-in" type="number" min="8" max="30" step="1" id="wdTrainLen" value="${Math.round(p.trainLen==null?18:p.trainLen)}"></label>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد الكباري<input class="ds-in" type="number" min="1" max="3" step="1" id="wdBridgeN" value="${Math.round(p.bridgeN==null?1:p.bridgeN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">أول كوبري عند (متر)<input class="ds-in" type="number" min="10" max="200" step="5" id="wdBridgeAt" value="${Math.round(p.bridgeAt==null?70:p.bridgeAt)}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم (متر)<input class="ds-in" type="number" min="20" max="200" step="5" id="wdBridgeGap" value="${Math.round(p.bridgeGap==null?80:p.bridgeGap)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">ارتفاع الكوبري (متر)<input class="ds-in" type="number" min="3.5" max="12" step="0.5" id="wdBridgeH" value="${(+(p.bridgeH==null?5.5:p.bridgeH)).toFixed(1)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:4px">عرض الكوبري (متر)<input class="ds-in" type="number" min="14" max="60" step="1" id="wdBridgeSpan" value="${Math.round(p.bridgeSpan==null?26:p.bridgeSpan)}"></label>
     <label class="ds-lab" style="margin-top:10px">الشارع</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdPeds" ${p.peds?"checked":""}><span>مشاة</span></label>
@@ -194,6 +221,11 @@
    bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);
    bind("#wdCamYaw","camYaw",1);bind("#wdCamPitch","camPitch",1);bind("#wdCamFov","camFov",1);
    bind("#wdCamOrbit","camOrbit",1);bind("#wdGrassD","grassDensity",1);bind("#wdHillsN","hillsN",1);
+   bind("#wdRail","rail");bind("#wdRailSide","railSide",1);bind("#wdRailDist","railDist",1);
+   bind("#wdTrains","trains",1);bind("#wdTrainCars","trainCars",1);bind("#wdTrainSpeed","trainSpeed",1);
+   bind("#wdTrainDir","trainDir",1);bind("#wdTrainLen","trainLen",1);
+   bind("#wdBridge","bridge");bind("#wdBridgeN","bridgeN",1);bind("#wdBridgeAt","bridgeAt",1);
+   bind("#wdBridgeGap","bridgeGap",1);bind("#wdBridgeH","bridgeH",1);bind("#wdBridgeSpan","bridgeSpan",1);
   },
   init(p){try{camGestures(p)}catch(e){}},
   destroy(){try{const c=window.STU&&STU.cv;if(c){c.__wg=0;c.style.cursor=""}}catch(e){}}

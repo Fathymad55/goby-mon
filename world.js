@@ -28,7 +28,11 @@
   lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0,
   peds:1, pedsN:10, pedsDensity:1, pedsDir:0, pedCross:.35,
   bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1,
-  scene:"road"
+  scene:"road",
+  /* سكة حديد وقطر */
+  rail:0, railSide:0, railDist:12, trains:1, trainCars:4, trainSpeed:1, trainDir:0, trainLen:18,
+  /* كوبري فوق الطريق */
+  bridge:0, bridgeN:1, bridgeAt:70, bridgeGap:80, bridgeH:5.5, bridgeSpan:26
  };
  function Q(q){
   if(q==="high")return {drops:340,puffs:11,smokePerCar:18,stars:130,far:230,blades:520,pedMax:26,pedSimpleQ:.16};
@@ -1383,6 +1387,169 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
 }
 
 /* ---------------- الرسم الكامل ---------------- */
+ /* ---------------- سكة حديد وقطر ---------------- */
+ function railSign(p){return (+p.railSide||0)===1?-1:1}
+ function drawRailTrack(ctx,p,t,w,h,sky,proj,q){
+  const side=railSign(p), dist=cl(n(p.railDist,12),8,40), gauge=1.5;
+  const N=34, zs=[];
+  for(let i=0;i<N;i++)zs.push(3+Math.pow(i/(N-1),1.55)*(q.far*0.9));
+  const px=(z,m)=>{const pz=proj(z),pm=pz.halfW/4;return {x:pz.xc+(side*dist+m)*pm,y:pz.y,pm,q:pz.q}};
+  const haze=z=>cl((1-proj(z).q)*1.15,0,1)*0.6;
+  ctx.save();
+  /* الردمية */
+  ctx.beginPath();
+  for(let i=0;i<N;i++){const a=px(zs[i],-gauge*1.35);i?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y)}
+  for(let i=N-1;i>=0;i--){const a=px(zs[i],gauge*1.35);ctx.lineTo(a.x,a.y)}
+  ctx.closePath();
+  const hz=proj(1e6).y, gg=ctx.createLinearGradient(0,hz,0,h);
+  gg.addColorStop(0,rgba(mix([128,120,108],sky.bot,.62),1));
+  gg.addColorStop(1,rgba([100,92,82],1));
+  ctx.fillStyle=gg;ctx.fill();
+  /* العوارض */
+  for(let i=0;i<N-1;i++){
+   const z0=zs[i], z1=zs[i]+(zs[i+1]-zs[i])*0.45;
+   const a=px(z0,-gauge*1.1), b=px(z1,-gauge*1.1), c=px(z1,gauge*1.1), d=px(z0,gauge*1.1);
+   if(Math.abs(c.x-a.x)<1.5)continue;
+   ctx.fillStyle=rgba(mix(mix([92,78,64],sky.bot,haze(z0)*0.8),[0,0,0],0.10),0.95);
+   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fill();
+  }
+  /* القضيبين */
+  for(const m of [-gauge/2,gauge/2]){
+   ctx.beginPath();
+   for(let i=0;i<N;i++){const a=px(zs[i],m-0.075);i?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y)}
+   for(let i=N-1;i>=0;i--){const a=px(zs[i],m+0.075);ctx.lineTo(a.x,a.y)}
+   ctx.closePath();
+   ctx.fillStyle=rgba(mix([184,188,196],sky.bot,haze(6)*0.85),0.95);
+   ctx.fill();
+  }
+  ctx.restore();
+ }
+ function trainSet(p,i){
+  const r=rnd(9173+i*577);
+  const dirK=cl(n(p.trainDir,0),0,360)*Math.PI/180;
+  const away=Math.cos(dirK)>=0;
+  return {i,away,dir:away?1:-1,
+   v0:(13+r()*7)*n(p.trainSpeed,1),
+   cars:Math.max(1,Math.round(n(p.trainCars,4))),
+   carLen:cl(n(p.trainLen,18),8,30),
+   z0:18+i*Math.max(60,220)+r()*24,
+   col:["#2c5f93","#8c2f34","#2b6f5a"][i%3],
+   stripe:["#e8e4d8","#f0d9a8","#dfe8dc"][i%3]};
+ }
+ function drawTrainCar(ctx,tc,ci,pr,sky,t,w,p,q,z,proj){
+  const side=railSign(p), dist=cl(n(p.railDist,12),8,40);
+  const Wm=2.9, Hm=3.45, Lm=tc.carLen;
+  const nearA=cl((1.02-pr.q)/0.14,0,1);
+  if(nearA<=0.02)return;
+  const fog=cl((1-pr.q)*1.15,0,1)*0.5, hazeCol=mix(sky.bot,[240,244,250],.6);
+  const tint=c=>mix(c,hazeCol,fog);
+  const body=tint(hexToRgb(tc.col)), stripe=tint(hexToRgb(tc.stripe));
+  const px=(zz,m)=>{const pz=proj(zz),pm=pz.halfW/4;return {x:pz.xc+m*pm,y:pz.y,pm}};
+  const offVis=side*(dist-Wm/2), offFar=side*(dist+Wm/2);
+  const nA=px(z,offVis), fA=px(z+Lm,offVis);
+  const nT={x:nA.x,y:nA.y-Hm*nA.pm}, fT={x:fA.x,y:fA.y-Hm*fA.pm};
+  const XY=u=>lerp(nA.x,fA.x,u), GY=u=>lerp(nA.y,fA.y,u), TY=u=>lerp(nT.y,fT.y,u);
+  const vy=(u,fr)=>lerp(GY(u),TY(u),fr);
+  const quad=(u0,u1,f0,f1,fill)=>{
+   ctx.beginPath();ctx.moveTo(XY(u0),vy(u0,f0));ctx.lineTo(XY(u1),vy(u1,f0));
+   ctx.lineTo(XY(u1),vy(u1,f1));ctx.lineTo(XY(u0),vy(u0,f1));ctx.closePath();
+   ctx.fillStyle=fill;ctx.fill();
+  };
+  ctx.save();
+  ctx.globalAlpha=nearA;
+  /* ظل على الأرض */
+  const gx=px(z+Lm*0.5,offVis);
+  ctx.save();ctx.globalAlpha=nearA*0.17*(0.35+0.65*sky.light);ctx.fillStyle="#000";
+  ctx.beginPath();ctx.ellipse((nA.x+fA.x)/2,(nA.y+fA.y)/2,Math.max(2,Math.abs(fA.x-nA.x)*0.42+Wm*nA.pm*0.30),Math.max(1.2,Math.abs(fA.y-nA.y)*0.22+0.22*nA.pm),0,0,TAU);ctx.fill();ctx.restore();
+  /* جنب العربية */
+  ctx.beginPath();ctx.moveTo(nA.x,nA.y);ctx.lineTo(fA.x,fA.y);ctx.lineTo(fT.x,fT.y);ctx.lineTo(nT.x,nT.y);ctx.closePath();
+  ctx.fillStyle=rgb(body);ctx.fill();
+  /* شريط اللون تحت الشبابيك */
+  quad(0,1,0.36,0.44,rgb(stripe));
+  /* قاعدة غامقة */
+  quad(0,1,0,0.16,rgb(mix(body,[0,0,0],0.42)));
+  /* سقف مضيء */
+  quad(0,1,0.94,1,rgb(mix(body,[255,255,255],0.22)));
+  /* الشبابيك */
+  const nWin=Math.max(4,Math.round(Lm/2.6));
+  for(let k=0;k<nWin;k++){
+   const u0=(k+0.16)/nWin, u1=(k+0.84)/nWin;
+   const lit=sky.light<0.55?((k+ci)%3!==0):false;
+   quad(u0,u1,0.50,0.84,lit?"rgba(255,226,160,.92)":"rgba(30,40,54,.86)");
+   if(pr.q>0.10)quad(u0,u1,0.80,0.84,"rgba(255,255,255,.16)");
+  }
+  /* الوش القريب */
+  const e0=px(z,offVis), e1=px(z,offFar);
+  const ex0=Math.min(e0.x,e1.x), ew=Math.abs(e1.x-e0.x), eb=e0.y, et=eb-Hm*e0.pm;
+  if(ew>2){
+   rr(ctx,ex0,et,ew,Math.max(2,eb-et),Math.max(1,ew*0.09));ctx.fillStyle=rgb(body);ctx.fill();
+   ctx.fillStyle="rgba(22,30,42,.86)";ctx.fillRect(ex0+ew*0.10,et+(eb-et)*0.10,ew*0.80,(eb-et)*0.24);
+   ctx.fillStyle=rgba(stripe,0.85);ctx.fillRect(ex0+ew*0.06,et+(eb-et)*0.40,ew*0.88,Math.max(1,(eb-et)*0.05));
+   const lampY=eb-(eb-et)*0.16, lw=Math.max(1,ew*0.14), lh=Math.max(1,(eb-et)*0.07);
+   const lampCol=tc.away?"#ff5a4a":"#fff3c8";
+   ctx.fillStyle=lampCol;ctx.fillRect(ex0+ew*0.12,lampY,lw,lh);ctx.fillRect(ex0+ew*0.74,lampY,lw,lh);
+   if(!tc.away&&sky.light<0.7){ctx.save();ctx.globalAlpha=nearA*0.35;ctx.fillStyle="#fff3c8";
+    ctx.beginPath();ctx.moveTo(ex0+ew*0.12,lampY);ctx.lineTo(ex0+ew*0.12+lw,lampY);
+    ctx.lineTo(ex0+ew*0.12+lw*4,eb+lh*3);ctx.lineTo(ex0+ew*0.12-lw*2,eb+lh*3);ctx.closePath();ctx.fill();ctx.restore()}
+  }
+  /* حزام الشاسيه تحت العربية */
+  ctx.fillStyle="rgba(18,20,24,.34)";
+  ctx.fillRect(Math.min(nA.x,fA.x),Math.min(nA.y,fA.y)-Math.max(1,0.12*nA.pm),Math.abs(fA.x-nA.x),Math.max(1,0.12*nA.pm));
+  ctx.restore();
+ }
+ /* ---------------- كوبري فوق الطريق ---------------- */
+ function bridgeZ(p,i){return n(p.bridgeAt,70)+i*Math.max(20,n(p.bridgeGap,80))}
+ function drawBridge(ctx,p,pr,sky,w,q){
+  const ppm=pr.halfW/4;
+  if(ppm<1)return;
+  const clr=cl(n(p.bridgeH,5.5),3.5,12), spanM=cl(n(p.bridgeSpan,26),14,60);
+  const deckY=pr.y-clr*ppm, th=Math.max(2,1.1*ppm);
+  const x0=pr.xc-spanM/2*ppm, x1=pr.xc+spanM/2*ppm;
+  if(x1-x0<10)return;
+  const nearA=cl((1.02-pr.q)/0.14,0,1);
+  if(nearA<=0.02)return;
+  const fog=cl((1-pr.q)*1.15,0,1)*0.5, hazeCol=mix(sky.bot,[240,244,250],.6);
+  const con=mix(hexToRgb("#b8b3a8"),hazeCol,fog);
+  const conD=mix(con,[0,0,0],0.30), conL=mix(con,[255,255,255],0.26);
+  ctx.save();ctx.globalAlpha=nearA;
+  /* ظل الكوبري على الطريق */
+  ctx.save();ctx.globalAlpha=nearA*0.26*(0.30+0.70*sky.light);ctx.fillStyle="#000";
+  ctx.beginPath();ctx.ellipse(pr.xc,pr.y,(x1-x0)*0.42,Math.max(2,ppm*0.55),0,0,TAU);ctx.fill();ctx.restore();
+  /* أعمدة */
+  const pierW=Math.max(2,2.0*ppm), ph=pr.y-deckY;
+  for(const s of [-1,1]){
+   const pxx=pr.xc+s*(spanM*0.40)*ppm;
+   ctx.fillStyle=rgb(conD);ctx.fillRect(pxx-pierW/2,deckY,pierW,ph);
+   ctx.fillStyle=rgb(con);ctx.fillRect(pxx-pierW/2,deckY,pierW*0.60,ph);
+   ctx.fillStyle=rgb(conL);ctx.fillRect(pxx-pierW/2,deckY,Math.max(1,pierW*0.16),ph);
+   /* تاج تحت البلاطة */
+   ctx.fillStyle=rgb(mix(con,[0,0,0],0.16));
+   ctx.fillRect(pxx-pierW*0.86,deckY-Math.max(1,th*0.06),pierW*1.72,Math.max(1,th*0.40));
+   /* قاعدة */
+   const bh2=Math.max(1.5,0.30*ppm);
+   ctx.fillStyle=rgb(mix(conD,[0,0,0],0.08));ctx.fillRect(pxx-pierW*0.95,pr.y-bh2,pierW*1.9,bh2);
+  }
+  /* سدّة الطرفين */
+  const abutW=Math.max(2,1.2*ppm);
+  for(const ax of [x0,x1-abutW]){
+   ctx.fillStyle=rgb(mix(conD,[0,0,0],0.10));ctx.fillRect(ax,deckY,abutW,ph);
+   ctx.fillStyle=rgb(con);ctx.fillRect(ax,deckY,abutW*0.45,ph);
+  }
+  /* البلاطة */
+  ctx.fillStyle=rgb(conD);ctx.fillRect(x0,deckY,x1-x0,th);
+  ctx.fillStyle=rgb(con);ctx.fillRect(x0,deckY-th*0.30,x1-x0,th*0.62);
+  ctx.fillStyle=rgb(conL);ctx.fillRect(x0,deckY-th*0.30,x1-x0,Math.max(1,th*0.14));
+  /* درابزين */
+  const railTop=Math.max(2,0.95*ppm), rl=Math.max(1,0.10*ppm);
+  ctx.fillStyle=rgb(mix(con,[56,62,70],0.55));
+  ctx.fillRect(x0,deckY-th*0.30-railTop,x1-x0,rl);
+  const posts=Math.max(4,Math.round((x1-x0)/Math.max(7,1.7*ppm)));
+  for(let i=0;i<=posts;i++){
+   const pxx=lerp(x0,x1,i/posts);
+   ctx.fillRect(pxx,deckY-th*0.30-railTop,Math.max(1,rl),railTop);
+  }
+  ctx.restore();
+ }
  function render(ctx,p,t,w,h){
   const P=Object.assign({},DEF,p||{});
   const q=Q(P.quality);
@@ -1513,6 +1680,7 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
   /* أرض + طريق + جنبات */
   drawGround(ctx,P,t,w,h,sky,proj,q);
   drawGeo(ctx,P,t,w,h,sky,proj,q);
+  if(n(P.rail,0)>0.5)drawRailTrack(ctx,P,t,w,h,sky,proj,q);
 
   /* شارع حي: عربيات ودراجات ومشاة في قائمة واحدة من الأبعد للأقرب */
   const busy=cl(n(P.streetBusy,1),0,3);
@@ -1526,6 +1694,28 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
    if(pr.q<0.012||pr.q>1.02)continue;
    car.variant=i%3;
    actors.push({type:"car",car,pr,z});
+  }
+  if(n(P.rail,0)>0.5){
+   const tN=Math.max(0,Math.round(n(P.trains,1)));
+   for(let i=0;i<tN;i++){
+    const tc=trainSet(P,i);
+    for(let c2=0;c2<tc.cars;c2++){
+     const zc=wrapZ(tc.z0+tc.dir*tc.v0*t-c2*tc.carLen*tc.dir,q.far);
+     const pr=proj(zc);
+     if(pr.q<0.012||pr.q>1.02)continue;
+     actors.push({type:"train",tc,ci:c2,pr,z:zc});
+    }
+   }
+  }
+  if(n(P.bridge,0)>0.5){
+   const bN=Math.max(1,Math.round(n(P.bridgeN,1)));
+   for(let i=0;i<bN;i++){
+    const zb=bridgeZ(P,i);
+    if(zb>q.far*0.96)continue;
+    const pr=proj(zb);
+    if(pr.q<0.012||pr.q>1.02)continue;
+    actors.push({type:"bridge",pr,z:zb});
+   }
   }
   if(n(P.bikes,1)>0.5){
    const bN=Math.max(0,Math.round(n(P.bikesN,4)*busy));
@@ -1561,6 +1751,10 @@ function drawGeo(ctx,p,t,w,h,sky,proj,q){
     if(!it.car.away)drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
     drawCar(ctx,it.car,it.pr,sky,t,w,sun.isDay?(sun.dayK):sun.moonX);
     if(it.car.away)drawSmoke(ctx,P,t,it.car,it.pr,q,sky);
+   }else if(it.type==="train"){
+    drawTrainCar(ctx,it.tc,it.ci,it.pr,sky,t,w,P,q,it.z,proj);
+   }else if(it.type==="bridge"){
+    drawBridge(ctx,P,it.pr,sky,w,q);
    }else if(it.type==="bike"){
     drawBike(ctx,it.b,it.pr,sky,t,w);
    }else{
