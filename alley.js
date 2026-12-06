@@ -776,23 +776,19 @@
   /* سقف بعيد: قبة سما وشمس */
   const sk=new THREE.Mesh(new THREE.SphereGeometry(90,16,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
    vertexShader:"varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-   fragmentShader:"varying vec3 v;void main(){float h=clamp(v.y*1.6+.12,0.,1.);vec3 lo=vec3(1.,.74,.42),hi=vec3(.36,.52,.78);vec3 c=mix(lo,hi,pow(h,.7));float s=smoothstep(.985,.998,dot(v,normalize(vec3(-.07,.2,-1.))));c+=s*vec3(1.,.82,.6)*.30;gl_FragColor=vec4(c,1.);}"}));
+   fragmentShader:"varying vec3 v;void main(){float h=clamp(v.y*1.6+.12,0.,1.);vec3 lo=vec3(1.,.74,.42),hi=vec3(.36,.52,.78);vec3 c=mix(lo,hi,pow(h,.7));c=mix(vec3(.70,.66,.60),c,clamp(v.y*5.,0.,1.));float s=smoothstep(.985,.998,dot(v,normalize(vec3(-.07,.2,-1.))));c+=s*vec3(1.,.82,.6)*.30;gl_FragColor=vec4(c,1.);}"}));
   S.add(sk);
   /* ===== شخصيات: الواد (من ورا) والتوك توك ===== */
   ANIM.boy=boy(M);S.add(ANIM.boy);
   /* ===== المشّاء الحقيقي: adult_cast.glb. السكيل جوه الأرماتشر ٠.٠١، فمفيش سكيل على الجروب ===== */
   ANIM.glb={obj:null,mixer:null,ready:false,hipY:null,minY:null,maxY:null,clip:""};
   window.__alleyGlb=ANIM.glb;
-  glbLoad("vendor/models/adult_cast.glb",(g)=>{
+  const WALKER_URL="";/* فاضي لحد ما الملف المعاد بناؤه يوصل */
+  const wireWalker=(g)=>{
    if(!g||!g.scene)return;
    const o=g.scene;o.scale.set(1,1,1);
-   o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true;
-    const ms=Array.isArray(n.material)?n.material:[n.material];
-    ms.forEach(m=>{const nm=String(m.name||"").toLowerCase();
-     if(nm==="shirt")m.color.setHex(0x6c6250);
-     else if(nm==="trousers")m.color.setHex(0x262d34);
-     else if(nm==="shoes")m.color.setHex(0x171210);
-    })}});
+   /* الألوان جوّه الملف. مفيش أي override هنا. */
+   o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});
    o.updateWorldMatrix(true,true);
    const v=new THREE.Vector3();let mn=1e9,mx=-1e9,hip=null;
    o.traverse(n=>{if(n.isBone){n.getWorldPosition(v);mn=Math.min(mn,v.y);mx=Math.max(mx,v.y);
@@ -801,7 +797,8 @@
    const clip=(g.animations||[]).find(c=>/walk/i.test(c.name))||(g.animations||[])[0];
    if(clip){const mx2=new THREE.AnimationMixer(o);mx2.clipAction(clip).play();ANIM.glb.mixer=mx2;ANIM.glb.clip=clip.name}
    S.add(o);ANIM.glb.obj=o;ANIM.glb.ready=true;
-  });
+  };
+  if(WALKER_URL)glbLoad(WALKER_URL,wireWalker);
   const bBlob=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),new THREE.MeshBasicMaterial({map:softDot(),color:0x000000,transparent:true,opacity:.5,depthWrite:false}));
   bBlob.rotation.x=-Math.PI/2;bBlob.position.y=.03;S.add(bBlob);ANIM.boyBlob=bBlob;
   ANIM.tuk=tuktuk(M);S.add(ANIM.tuk);
@@ -885,17 +882,35 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
 
  /* ---------- كاميرا: لقطات ---------- */
  const SHOTS=[ /* t0,t1, from{pos,look,fov}, to{...} */
-  {t0:2,t1:7,from:{p:[1.6,17,12],l:[0,3.5,-8],f:46},to:{p:[.4,1.7,9],l:[-.2,1.5,-10],f:48}},
-  {t0:7,t1:11,from:{p:[.5,1.5,3.5],l:[-1.6,1.1,-7],f:50},to:{p:[.5,1.5,-3.5],l:[-1.7,1.15,-9],f:50}},
-  {t0:11,t1:15,from:{p:[-.5,1.25,-3.6],l:[-1.3,.92,-4.1],f:34},to:{p:[-.7,1.15,-3.8],l:[-1.3,.88,-4.1],f:30}},
-  {t0:15,t1:18,from:{p:[-1,1.35,-6.4],l:[-1.9,1.0,-9],f:48},to:{p:[-1,1.35,-6.6],l:[-1.9,1.0,-9],f:48}},
-  {t0:18,t1:20,from:{p:[.2,.28,-6],l:[0,.2,-9],f:62},to:{p:[.2,.26,-6.3],l:[0,.2,-9],f:62}}
+  /* ١ كرين */
+  {t0:2,t1:7,ease:"inOut",from:{p:[1.0,6.8,6.2],l:[-.35,1.75,-9.0],f:47},to:{p:[.35,1.72,3.6],l:[-.3,1.4,-9.5],f:48}},
+  /* ٢ دفع */
+  {t0:7,t1:11,ease:"out",from:{p:[.5,1.5,3.5],l:[-1.6,1.1,-7],f:50},to:{p:[.35,1.42,-3.2],l:[-1.7,1.12,-9],f:49}},
+  /* ٣ كلوز أب الزجاج */
+  {t0:11,t1:15,ease:"drift",from:{p:[-1.30,1.52,-4.55],l:[-2.80,1.42,-6.30],f:38},to:{p:[-1.62,1.44,-5.15],l:[-2.86,1.38,-6.55],f:33}},
+  /* ٤ من ورا المشّاء */
+  {t0:15,t1:18,ease:"gentle",from:{p:[-1,1.35,-6.4],l:[-1.75,1.02,-8.9],f:48},to:{p:[-.72,1.28,-7.35],l:[-1.55,.98,-9.4],f:46}},
+  /* ٥ واطي عند الرجلين */
+  {t0:18,t1:20,ease:"out",from:{p:[.55,.30,-3.9],l:[-.15,.22,-8.4],f:60},to:{p:[.45,.25,-4.7],l:[-.25,.18,-9.2],f:58}}
  ];
+ /* منحنيات حركة الكاميرا: مفيش خط مستقيم في أي لقطة */
+ const EASE={
+  inOut:u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2,
+  out:u=>1-Math.pow(1-u,3),
+  in:u=>u*u*u,
+  gentle:u=>u*u*(3-2*u),
+  drift:u=>.5-.5*Math.cos(Math.PI*u)
+ };
  function camAt(t){
-  let s=SHOTS[0];for(const k of SHOTS){if(t>=k.t0)s=k}
-  const u=sm((t-s.t0)/(s.t1-s.t0));
-  const L=(a,b)=>a+(b-a)*u;
-  const P=s.from.p.map((v,i)=>L(v,s.to.p[i])),Lk=s.from.l.map((v,i)=>L(v,s.to.l[i]));
+  let i=0;for(let k=0;k<SHOTS.length;k++){if(t>=SHOTS[k].t0)i=k}
+  const s=SHOTS[i],d=Math.max(.0001,s.t1-s.t0);
+  const e=(EASE[s.ease]||EASE.inOut)(cl((t-s.t0)/d,0,1));
+  const L=(a,b)=>a+(b-a)*e;
+  const P=s.from.p.map((v,k)=>L(v,s.to.p[k])),Lk=s.from.l.map((v,k)=>L(v,s.to.l[k]));
+  const sw=(f,a,ph)=>Math.sin(t*f+ph)*a;
+  P[0]+=sw(.63,.006,0)+sw(1.71,.0022,1.3);
+  P[1]+=sw(.51,.005,2.1)+sw(1.33,.0018,.7);
+  Lk[0]+=sw(.43,.010,1.1);Lk[1]+=sw(.37,.008,2.6);
   return {p:P,l:Lk,f:L(s.from.f,s.to.f)};
  }
 
@@ -943,11 +958,11 @@ function shaftTex(){if(shaftTex.t)return shaftTex.t;const c=document.createEleme
    const G=ANIM.glb;G.obj.position.set(bp.x,.024,bp.z);G.obj.rotation.y=bp.face;
    if(G.mixer)G.mixer.setTime(t);
   }
-  b.visible=((t>=7.3&&t<11.5)||(t>=14.6))&&!(ANIM.glb&&ANIM.glb.ready);
+  b.visible=false;
   if(ANIM.boyBlob){ANIM.boyBlob.visible=b.visible;ANIM.boyBlob.position.set(bp.x,.03,bp.z)}
   /* التوك توك: يقطع الكادر ١٨-٢٠ */
-  const tk=ANIM.tuk;const tu=cl((t-17.7)/(2.6),0,1);
-  tk.position.set(-.9+tu*0,.024,-2.5-tu*13);tk.rotation.y=Math.PI;tk.visible=t>=17.5;
+  const tk=ANIM.tuk;const tu=cl((t-17.9)/(2.5),0,1);
+  tk.position.set(1.15,.024,-9.0-tu*13);tk.rotation.y=Math.PI;tk.visible=t>=17.7;
   for(const w of tk.userData.wheels)w.rotation.x=-tu*40;
   tk.position.y=Math.sin(t*30)*.004;
  }
