@@ -727,16 +727,17 @@ function headPath(g,cam,P,sc){
  return {x:p.x,y:p.y,R:R};
 }
 function torsoMap(cam,P,ch){
- const hc=cam.proj(P.headC); if(!hc.vis)return null;
- const k=(2*P.headR*hc.s*(ch.headScale||1.14))/437, cx=515.5, cy=218.5;
- return p=>[hc.x+(p[0]-cx)*k, hc.y+(p[1]-cy)*k];
+ const hc=cam.proj(P.headC), cc=cam.proj(P.chest); if(!hc.vis||!cc.vis)return null;
+ const k=(2*P.headR*hc.s*(ch.headScale||1.14))/437, cx=515.5;
+ // خط الكتف في الرسمة (٤٩٦) بيتثبت على نقطة الصدر في الهيكل
+ return p=>[cc.x+(p[0]-cx)*k, cc.y+(p[1]-496)*k];
 }
 function drawTorsoV5(g,cam,P,ch){
  const B=window.BODY2; if(!B||!B.torso)return;
  const map=torsoMap(cam,P,ch); if(!map)return;
  const ink=ch.flat?"#141414":"#241a12";
  const shirt=ch.shirt||"#748cb2";
- const polys=[B.torso].concat(B.sleeveL?[B.sleeveL]:[]).concat(B.sleeveR?[B.sleeveR]:[]);
+ const polys=[B.torso];
  for(const pl of polys){
   g.beginPath();
   for(let i=0;i<pl.length;i++){const q=map(pl[i]); if(i)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
@@ -1588,7 +1589,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   });
  }
 
- push(dep(P.chest)-3,()=>{
+ push(dep(P.chest)+0.5,()=>{
   if(ch.head2d&&window.BODY2)drawTorsoV5(g,cam,P,ch);
  });
  push(dep(P.headC)-2,()=>{
