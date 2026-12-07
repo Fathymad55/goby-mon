@@ -111,9 +111,46 @@ const CAM3=(()=>{
  function kfAdd(){const cur=at(S.t),ks=KS(),i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);const o={t:+(S.t||0).toFixed(3),v:Object.assign({},cur),e:ease};if(i>=0)ks[i]=o;else ks.push(o);ks.sort((a,c)=>a.t-c.t);req();paint();toast("كيفريم كاميرا 3D عند "+S.t.toFixed(2)+" ث")}
  function kfDel(){const ks=KS();let bi=-1,bd=9;ks.forEach((a,i)=>{const d=Math.abs(a.t-S.t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>.35)return toast("مفيش كيفريم 3D قريب من المؤشر");ks.splice(bi,1);req();paint()}
  function orbit360(){const b=st();b.on=true;const base=at(S.t);S.camK3=[{t:0,v:Object.assign({},base,{az:0}),e:"lin"},{t:+(S.dur).toFixed(3),v:Object.assign({},base,{az:360}),e:"lin"}];req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية في آخر المشروع")}
+
+ /* ---- توحيد مكان الإعدادات: أي لوحة بتقعد في نفس مكان لوحة الخصائص وبنفس شكلها ---- */
+ function dockPanel(el){
+  if(!el)return;
+  const ins=document.getElementById("insp");
+  let r=null;
+  if(ins){const st=getComputedStyle(ins);if(st.display!=="none"&&ins.offsetParent!==null)r=ins.getBoundingClientRect()}
+  const mob=window.innerWidth<=820;
+  const bar=document.querySelector("#tlbar")||document.querySelector(".tlbar");
+  let bh=0;try{bh=(bar&&bar.getBoundingClientRect().height)||0}catch(e){}
+  el.style.position="fixed";
+  el.style.direction="rtl";
+  el.style.display="flex";el.style.flexDirection="column";
+  el.style.boxSizing="border-box";
+  el.style.overflow="auto";el.style.webkitOverflowScrolling="touch";
+  el.style.background="var(--p1,#141a2b)";
+  el.style.border="1px solid var(--ln,#ffffff22)";
+  el.style.borderRadius=mob?"14px 14px 0 0":"12px";
+  el.style.padding="8px";
+  el.style.boxShadow="0 12px 26px #000a";
+  el.style.zIndex="86";
+  if(r){
+   el.style.left=Math.round(r.left)+"px";el.style.top=Math.round(r.top)+"px";
+   el.style.right="auto";el.style.bottom="auto";
+   el.style.width=Math.round(r.width)+"px";el.style.height=Math.round(r.height)+"px";
+   el.style.maxHeight="none";
+  }else{
+   el.style.left="12px";el.style.right="12px";el.style.width="auto";
+   el.style.bottom="0px";
+   el.style.top="auto";
+   el.style.height="auto";
+   el.style.maxHeight=Math.round(window.innerHeight*0.45)+"px";
+   el.style.borderRadius="0";
+  }
+ }
+ try{window.DOCK=dockPanel}catch(e){}
+
  // ---- واجهة ----
  let P=null,mouse=false;
- function paint(){if(!P)return;const b=st(),cm=at(S.t),ks=KS();
+ function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
   const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%">`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:6px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
@@ -133,7 +170,9 @@ const CAM3=(()=>{
  function mount(){if(document.getElementById("cam3P"))return;
   P=document.createElement("div");P.id="cam3P";P.style.cssText="position:fixed;left:228px;bottom:56px;z-index:40;width:250px;max-height:72vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";document.body.appendChild(P);
   const b=document.createElement("button");b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="position:fixed;left:58px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer";
-  b.onclick=()=>{P.style.display=P.style.display==="none"?"":"none";paint()};document.body.appendChild(b);
+  b.onclick=()=>{const open=P.style.display==="none";
+   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none";dockPanel(P)}
+   else{P.style.display="none"}paint()};document.body.appendChild(b);
   const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
   b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
   b3.onclick=()=>start3D();document.body.appendChild(b3);
@@ -143,12 +182,11 @@ const CAM3=(()=>{
   if(!document.getElementById("cam3MobCss")){
    const stl=document.createElement("style");stl.id="cam3MobCss";
    stl.textContent=`@media (max-width:820px){
-     #cam3P,#cam3pP{left:6px!important;right:6px!important;width:auto!important;bottom:6px!important;
-       max-height:56vh!important;z-index:90!important;padding:10px!important;-webkit-overflow-scrolling:touch}
+     #cam3P,#cam3pP{padding:10px!important;-webkit-overflow-scrolling:touch}
      #cam3P input[type=range],#cam3pP input[type=range]{height:26px}
      #cam3pP .ds-btn{font-size:12px!important;padding:8px 4px!important;min-height:34px}
      #cam3P .ds-btn{min-height:36px}
-     #cam3Hdr{position:sticky;top:-10px;background:inherit;z-index:2}
+     #cam3Hdr,#cpHdr{position:sticky;top:-10px;z-index:2}
    }`;
    document.head.appendChild(stl);
   }
@@ -213,7 +251,7 @@ const CAM3=(()=>{
   try{ if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof insp==="function")insp() }catch(e){}
   try{ S.cam3=Object.assign(def(),{on:true,az:-18,el:8,d:5.2}); S.camK3=[]; S.t=0 }catch(e){try{console.error("start3D cam",e)}catch(_){}}
-  try{ if(P)P.style.display="" }catch(e){}
+  try{ if(P){P.style.display="";dockPanel(P)} }catch(e){}
   try{ if(typeof req==="function")req(); if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof toast==="function")toast("مشروع 3D: اسحب في المعاينة تلف بالكاميرا · Shift+سحب تحرّك · العجلة تقرّب") }catch(e){}
   return true;

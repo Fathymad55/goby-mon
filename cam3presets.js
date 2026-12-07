@@ -372,7 +372,7 @@
  /* ====== واجهة البريسيتس ====== */
  let Pn=null;
  function paint(){
-  if(!Pn)return;const sc=scene(),sg=suggest();
+  if(!Pn)return;try{if(window.DOCK)DOCK(Pn)}catch(e){}const sc=scene(),sg=suggest();
   const row=(k,lab,min,max,step,val,suf)=>'<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:6px"><span>'+lab+'</span><b id="cp_'+k+'v" style="direction:ltr">'+val+suf+'</b></label><input type="range" data-cp="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'" style="width:100%">';
   let fams="";
   FAM.forEach(f=>{const items=LIST.filter(p=>p.fam===f.id);if(!items.length)return;
@@ -417,7 +417,7 @@
   document.body.appendChild(Pn);
   const b=document.createElement("button");b.id="bCam3P";b.textContent="بريسيتس";b.title="بريسيتس حركة الكاميرا 3D";
   b.style.cssText="position:fixed;left:110px;bottom:12px;z-index:43;height:34px;padding:0 10px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer;font-size:12px";
-  b.onclick=()=>{const c3=document.getElementById("cam3P");if(c3)c3.style.display="none";Pn.style.display=Pn.style.display==="none"?"":"none";paint()};
+  b.onclick=()=>{const c3=document.getElementById("cam3P");if(c3)c3.style.display="none";const open=Pn.style.display==="none";Pn.style.display=open?"flex":"none";if(open&&window.DOCK)DOCK(Pn);paint()};
   document.body.appendChild(b);
  }
  setTimeout(mount,800);setTimeout(wrapCam3,1200);setInterval(wrapCam3,4000);
