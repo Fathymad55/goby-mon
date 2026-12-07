@@ -285,60 +285,8 @@
   const g=c.getContext("2d");g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation="source-over";g.filter="none";g.clearRect(0,0,W,H);
   return c;
  }
- function fxApplyLayer(g,f,src,W,H,t,free){
-  const k=f.type||f.kind||"none";
-  const A=f.op==null?1:f.op;
-  g.globalAlpha=A;
-  g.globalCompositeOperation=f.blend||"source-over";
-  const col=f.col||f.c1||"#6c8cff";
-  if(k==="none"){g.drawImage(src,0,0);return}
-  if(k==="glow"||k==="neon"){
-   const b=Math.min(W,H)*(f.amount||.04);
-   g.shadowColor=col;g.shadowBlur=b*2;g.shadowOffsetX=0;g.shadowOffsetY=0;
-   g.drawImage(src,0,0);g.drawImage(src,0,0);
-   g.shadowBlur=0;g.drawImage(src,0,0);return;
-  }
-  if(k==="blur"){try{g.filter="blur("+Math.round(Math.min(W,H)*(f.amount||.012))+"px)"}catch(e){}g.drawImage(src,0,0);g.filter="none";return}
-  if(k==="mask"){
-   g.drawImage(src,0,0);
-   g.globalCompositeOperation="destination-in";
-   g.beginPath();g.arc(W/2,H/2,Math.min(W,H)*(f.amount||.45),0,Math.PI*2);g.fillStyle="#fff";g.fill();
-   g.globalCompositeOperation="source-over";return;
-  }
-  if(k==="fade"){
-   g.drawImage(src,0,0);
-   g.globalCompositeOperation="destination-in";
-   const lg=g.createLinearGradient(0,H,0,0);
-   lg.addColorStop(0,"#fff");lg.addColorStop(1,"rgba(255,255,255,"+(1-Math.min(1,f.amount==null?.6:f.amount))+")");
-   g.fillStyle=lg;g.fillRect(0,0,W,H);
-   g.globalCompositeOperation="source-over";return;
-  }
-  if(k==="fog"||k==="smoke"||k==="rain"||k==="snow"||k==="particles"||k==="stars"){
-   if(free){g.globalCompositeOperation="source-over"}
-   else{g.drawImage(src,0,0);g.globalCompositeOperation="source-atop"}
-   const R=rnd(7777+Math.round((f.amount||.5)*100));
-   const n=Math.round(60+(f.amount||.5)*160);
-   for(let i=0;i<n;i++){
-    const px=R()*W,py=((R()*H)+t*((k==="rain"||k==="snow")?H*.35:H*.05))%H;
-    const r=Math.max(1,Math.min(W,H)*(k==="rain"?.0025:(.004+R()*.01)));
-    g.fillStyle=col;g.globalAlpha=A*(.25+R()*.5);
-    g.beginPath();g.arc(px,py,r,0,Math.PI*2);g.fill();
-   }
-   g.globalAlpha=1;g.globalCompositeOperation="source-over";return;
-  }
-  if(k==="cinelight"||k==="sunrays"){
-   if(free){g.globalCompositeOperation="source-over"}
-   else{g.drawImage(src,0,0);g.globalCompositeOperation="source-atop"}
-   const ang=(f.angle||-.35)+Math.sin(t*.8)*.18;
-   g.save();g.translate(W/2,H/2);g.rotate(ang);
-   const w=Math.max(W,H)*1.6;
-   const lg=g.createLinearGradient(-w/2,0,w/2,0);
-   lg.addColorStop(0,"#00000000");lg.addColorStop(.5,col);lg.addColorStop(1,"#00000000");
-   g.fillStyle=lg;g.fillRect(-w/2,-H,w,H*2);g.restore();
-   g.globalAlpha=1;g.globalCompositeOperation="source-over";return;
-  }
-  g.drawImage(src,0,0);
- }
+ /* كل تطبيق المؤثرات بيمر على المكتبة المشتركة (st-fxlib.js) — نسخة واحدة في المشروع كله */
+ function fxApplyLayer(g,f,src,W,H,t,free){if(window.STFX)return STFX.apply(g,f,src,W,H,t,free)}
  function drawItemFx(x,it,W,H,t,defer){
   const all=it.fx||[];
   const under=all.filter(f=>f.layer==="under");
@@ -426,9 +374,7 @@
   try{itemDraw(cv.getContext("2d"),p,t,cv.width,cv.height)}catch(e){}
  }
 
- const FXLIST=[["none","بدون"],["glow","توهج"],["neon","نيون"],["mask","قناع دائري"],["blur","بلور"],["fade","تلاشي"],
-  ["fog","ضباب"],["smoke","دخان"],["rain","مطر"],["snow","ثلج"],["particles","جسيمات"],["stars","نجوم"],
-  ["cinelight","إضاءة سينمائية"],["sunrays","أشعة شمس"],["lightning","برق"],["waves","موجات"],["flicker","وميض"],["streaks","خطوط ضوئية"]];
+ const FXLIST=(window.STFX?STFX.LIST:[["none","بدون"],["glow","توهج"],["fog","ضباب"],["fade","تلاشي"]]);
 
  /* ---- مقابض اللمس على المعاينة: سحب/تكبير/تدوير للعنصر المحدد ---- */
  function overlay(pv,cv,ctx){

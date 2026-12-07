@@ -118,8 +118,36 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
  if(c3.length){const ok=CAM3.render(ctx,c3,t,w,h);if(!ok)for(const c of c3)drawClipMB(ctx,c,t,w,h)}
- for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
+ for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;
+  if(c.kind==="libfx"&&window.STFX){libFx(ctx,c,t);continue}
+  const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
+
+/* كليب مؤثر من المكتبة المشتركة: بياخد الصورة اللي اترسمت لحد دلوقتي ويطبق عليها
+   مؤثرات الكليب بالترتيب (نفس مسار أداة الموشن بالظبط). */
+function libFx(ctx,c,t){
+ try{
+  const fx=(c.p&&c.p.fx)||[];if(!fx.length)return;
+  const cv=ctx.canvas,W=cv.width,H=cv.height;if(!W||!H)return;
+  let src=document.createElement("canvas");src.width=W;src.height=H;
+  const g0=src.getContext("2d");g0.setTransform(1,0,0,1,0,0);g0.drawImage(cv,0,0);
+  for(const f of fx){
+   const d=document.createElement("canvas");d.width=W;d.height=H;
+   const dg=d.getContext("2d");
+   try{STFX.apply(dg,STFX.norm(f),src,W,H,t||0,f&&f.layer==="under")}catch(e){continue}
+   src=d;
+  }
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+  ctx.clearRect(0,0,W,H);ctx.drawImage(src,0,0);ctx.restore();
+ }catch(e){}
+}
+try{window.addLibFxClip=function(fx,start,dur,track){
+ const vt=(S.tracks||[]).find(x=>x.k!=="audio")||(S.tracks||[])[0];if(!vt)return null;
+ const c={id:(typeof uid==="function"?uid():"fx"+Math.random().toString(36).slice(2,8)),type:"fx",kind:"libfx",
+  track:track||vt.id,start:start==null?0:+start,dur:dur==null?+S.dur||6:+dur,p:{fx:fx||[{type:"fog",op:.6}]}};
+ S.clips.push(c);try{buildTL()}catch(e){}try{req()}catch(e){}return c};
+}catch(e){}
+
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,rects:null,circ:null};
  const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.rects)o.rects=r.rects;if(r.circ!==undefined)o.circ=r.circ};
  if(c.p&&c.p.a12&&window.A12){const r=A12.eval(c.p.a12,lt);merge({tx:r.tx*w,ty:r.ty*h,sx:r.sx,sy:r.sy,s:r.s,rot:r.rot,a:r.a})}
@@ -756,9 +784,26 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
 // ================= LIBRARY =================
 const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
-function buildTabs(){const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
- $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"on":""}">${l}</button>`).join("")+`<div style="width:100%;color:var(--mu);font-size:11px">المكتبة: ${n} عنصر جاهز، كلها مولدة بالكود بدون حقوق نشر</div>`;
- $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{const same=tab===b.dataset.t&&document.body.classList.contains("gp");tab=b.dataset.t;buildTabs();buildGrid();gPanel(!same)})}
+/* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
+const TGROUPS=[["مونتاج",["media","bg","trans"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","fx","flags","icons"]],["صوت",["sfx"]],["أدوات",["mg","quran","wb"]]];
+let tOpen=null;
+function buildTabs(){
+ const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
+ if(!tOpen){for(const [g,ks] of TGROUPS)if(ks.includes(tab)){tOpen=g;break}if(!tOpen)tOpen="مونتاج"}
+ const lbl={};TABS.forEach(([k,l])=>lbl[k]=l);
+ let h="";
+ for(const [g,ks] of TGROUPS){
+  const on=g===tOpen;
+  h+=`<button class="tgrp${on?" on":""}" data-g="${g}">${g}</button>`;
+  h+=`<div class="tgb"${on?"":' style="display:none"'}>`+ks.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${lbl[k]||k}</button>`).join("")+
+     (g==="أدوات"?`<button class="tstudio" id="tStudio">استوديو الأدوات</button>`:"")+`</div>`;
+ }
+ h+=`<div style="width:100%;color:var(--mu);font-size:11px;padding:4px 2px">${n} عنصر جاهز</div>`;
+ $("#tabs").innerHTML=h;
+ $("#tabs").querySelectorAll(".tgrp").forEach(b=>b.onclick=()=>{tOpen=tOpen===b.dataset.g?null:b.dataset.g;buildTabs()});
+ $("#tabs").querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{const same=tab===b.dataset.t&&document.body.classList.contains("gp");tab=b.dataset.t;buildTabs();buildGrid();gPanel(!same)});
+ const st=$("#tStudio");if(st)st.onclick=()=>{try{STU.open()}catch(e){}};
+}
 const BGcount=()=>Object.keys(BG).length*PAL.length;
 const TXT=[];{const styles=[["عنوان كبير",{size:120,col:"#fff"}],["عنوان بوب",{size:110,anim:"pop",col:"#fff",stroke:"#000"}],["نيون",{size:100,col:"#fff",glow:"#6c8cff",anim:"blurIn"}],["كبسولة",{size:70,col:"#fff",pill:"#6c8cffcc",anim:"fadeUp"}],["كتابة",{size:70,anim:"type"}],["سفلي",{size:56,col:"#fff",pill:"#000a",anim:"slideR",y:.85}]];
  const cols=["#ffffff","#ffd166","#ff7ab6","#7dd3fc","#86efac"];styles.forEach(s=>cols.forEach(c=>TXT.push([s[0],{...s[1],col:s[1].pill||s[1].glow?s[1].col:c,glow:s[1].glow&&(c==="#ffffff"?s[1].glow:c)}])))}
@@ -805,6 +850,20 @@ function fxHub(add,g){
   add(TRANS[k].n,TRANS[k].gl!==undefined?"◆":thumb((x,sz)=>{x.fillStyle="#181a26";x.fillRect(0,0,sz,sz);x.save();let o={};try{o=TRANS[k].f(.5,sz,sz,1)||{}}catch(e){}x.globalAlpha=o.a??1;x.translate(o.tx||0,o.ty||0);const gq=x.createLinearGradient(0,0,sz,sz);gq.addColorStop(0,"#ff7ab6");gq.addColorStop(1,"#7dd3fc");x.fillStyle=gq;x.fillRect(sz*.12,sz*.2,sz*.76,sz*.6);x.restore()}),()=>{const c=need();if(!c)return;snap();c.trIn=k;insp();req();toast("دخول: "+TRANS[k].n+" (الخروج من اللوحة)")})}
  fxGroup(g,"مؤثرات طبقات (Overlays)",Object.keys(OVER).length+" مؤثر");
  for(const k in OVER)for(let i=0;i<(k==="shake"?1:3);i++)add(OVER[k][0]+(i?" "+(i+1):""),thumb((x,sz)=>{const gr=x.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,"#3a4fc9");gr.addColorStop(1,"#c43a73");x.fillStyle=gr;x.fillRect(0,0,sz,sz);x.fillStyle="#ffffffaa";x.beginPath();x.arc(sz*.35,sz*.55,18,0,7);x.fill();x.fillRect(sz*.5,sz*.4,34,34);try{OVER[k][1](x,sz,sz,1.3,PAL[i%PAL.length],.5)}catch(e){}x.globalCompositeOperation="source-over";x.globalAlpha=1}),()=>addClip({type:"fx",track:"fx",kind:k,pal:i,dur:k==="flash"?.4:Math.max(S.defDur||5,S.dur-S.t),p:{amt:1+i}}));
+ if(window.STFX&&window.addLibFxClip){
+  const libs=STFX.LIST.filter(([k])=>k!=="none");
+  fxGroup(g,"مكتبة المؤثرات المشتركة (كليب مؤثر على التايم لاين)",libs.length+" نوع");
+  for(const [k,n] of libs)add(n,thumb((x,sz)=>{
+    const gr=x.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,"#22305a");gr.addColorStop(1,"#5b2b52");x.fillStyle=gr;x.fillRect(0,0,sz,sz);
+    x.fillStyle="#ffffffcc";x.beginPath();x.arc(sz*.5,sz*.5,sz*.22,0,7);x.fill();
+    try{const tmp=document.createElement("canvas");tmp.width=sz;tmp.height=sz;const tg=tmp.getContext("2d");tg.drawImage(x.canvas,0,0,sz,sz,0,0,sz,sz);
+      const out=document.createElement("canvas");out.width=sz;out.height=sz;const og=out.getContext("2d");
+      STFX.apply(og,STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{})),tmp,sz,sz,1,false);
+      x.clearRect(0,0,sz,sz);x.drawImage(out,0,0)}catch(e){}
+  }),()=>{const fx=[STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{}))];
+    const c=addLibFxClip(fx,S.t,Math.max(1,(S.dur||6)-S.t));
+    try{toast(c?"مؤثر «"+n+"» اتضاف على التايم لاين":"مفيش مسار متاح")}catch(e){}})
+ }
  const note=document.createElement("div");note.style.cssText="grid-column:1/-1;margin:10px 2px;padding:8px 10px;border-radius:10px;background:#ffffff0d;color:var(--mu);font-size:11px;line-height:1.7";
  note.textContent="الأقنعة (Masks) لسه مش موجودة — جاية في ستيدج جاي. المتاح حاليًا: قص الإطار وكرومات كي من لوحة العنصر.";
  g.appendChild(note)}
@@ -1055,7 +1114,7 @@ let _ic=0;function ICON(n,sz=22){const g=GL[n]||GL.plus,c=GC[n]||["#a5b4fc","#4f
 const IM={bFl:"full",mvTog:"media",bFloat:"full",bPF:"media",bFonts:"text",bCred:"q",bExp2:"exp",bUndo:"undo",bRedo:"redo",bAspect:"aspect",bQ:"mushaf",bInsp:"props",bExp:"exp",bStart:"first",bBack:"slow",bFwd:"fast",bLoop:"loop",bFull:"full",bAddV:"vid",bAddA:"aud",bTL:"split",bTR:"split",bRip:"rip",bSplit:"split",bDup:"dup",bDel:"del",bSnapT:"mag",bZo:"minus",bZi:"plus",bFit:"fit",bKeys:"keys"};
 function decorate(){for(const id in IM){const b=document.getElementById(id);if(b&&!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(IM[id],id==="bExp"?20:22));b.classList.add("ib")}}
  const p=$("#play");if(p&&!p.dataset.d){p.dataset.d=1;p.innerHTML=ICON("play",30);p.classList.remove("pri")}
- document.querySelectorAll("#tabs button").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",(window.IG?IG:ICON)(({bg:"palette",text:"scroll",shape:"cube",trans:"link",filt:"snow",fx:"sparkle",sfx:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"})[b.dataset.t]||"plus",18));b.classList.add("ib")}});
+ document.querySelectorAll("#tabs button:not(.tgrp)").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",(window.IG?IG:ICON)(({bg:"palette",text:"scroll",shape:"cube",trans:"link",filt:"snow",fx:"sparkle",sfx:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"})[b.dataset.t]||"plus",18));b.classList.add("ib")}});
  document.querySelectorAll("#names div").forEach((d,i)=>{if(!d.querySelector(".ic")){const k=S.tracks[i]?.k;d.insertAdjacentHTML("afterbegin",ICON(({media:"vid",audio:"aud",text:"text",shape:"shape",bg:"bg",fx:"fx"})[k],16))}})}
 const _bt=buildTabs,_bl=buildTL;buildTabs=function(){_bt();decorate()};buildTL=function(){_bl();decorate()};
 const _play=play,_pause=pause;play=function(){_play();$("#play").innerHTML=ICON("pause",30)};pause=function(){_pause();$("#play").innerHTML=ICON("play",30)};
