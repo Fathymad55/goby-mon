@@ -118,8 +118,36 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
  if(c3.length){const ok=CAM3.render(ctx,c3,t,w,h);if(!ok)for(const c of c3)drawClipMB(ctx,c,t,w,h)}
- for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
+ for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;
+  if(c.kind==="libfx"&&window.STFX){libFx(ctx,c,t);continue}
+  const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
 }
+
+/* كليب مؤثر من المكتبة المشتركة: بياخد الصورة اللي اترسمت لحد دلوقتي ويطبق عليها
+   مؤثرات الكليب بالترتيب (نفس مسار أداة الموشن بالظبط). */
+function libFx(ctx,c,t){
+ try{
+  const fx=(c.p&&c.p.fx)||[];if(!fx.length)return;
+  const cv=ctx.canvas,W=cv.width,H=cv.height;if(!W||!H)return;
+  let src=document.createElement("canvas");src.width=W;src.height=H;
+  const g0=src.getContext("2d");g0.setTransform(1,0,0,1,0,0);g0.drawImage(cv,0,0);
+  for(const f of fx){
+   const d=document.createElement("canvas");d.width=W;d.height=H;
+   const dg=d.getContext("2d");
+   try{STFX.apply(dg,STFX.norm(f),src,W,H,t||0,f&&f.layer==="under")}catch(e){continue}
+   src=d;
+  }
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+  ctx.clearRect(0,0,W,H);ctx.drawImage(src,0,0);ctx.restore();
+ }catch(e){}
+}
+try{window.addLibFxClip=function(fx,start,dur,track){
+ const vt=(S.tracks||[]).find(x=>x.k!=="audio")||(S.tracks||[])[0];if(!vt)return null;
+ const c={id:(typeof uid==="function"?uid():"fx"+Math.random().toString(36).slice(2,8)),type:"fx",kind:"libfx",
+  track:track||vt.id,start:start==null?0:+start,dur:dur==null?+S.dur||6:+dur,p:{fx:fx||[{type:"fog",op:.6}]}};
+ S.clips.push(c);try{buildTL()}catch(e){}try{req()}catch(e){}return c};
+}catch(e){}
+
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,rects:null,circ:null};
  const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.rects)o.rects=r.rects;if(r.circ!==undefined)o.circ=r.circ};
  if(c.p&&c.p.a12&&window.A12){const r=A12.eval(c.p.a12,lt);merge({tx:r.tx*w,ty:r.ty*h,sx:r.sx,sy:r.sy,s:r.s,rot:r.rot,a:r.a})}
