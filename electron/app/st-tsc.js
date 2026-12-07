@@ -242,7 +242,7 @@
    if(first&&first.parentNode===head)head.insertBefore(box,first);else el.appendChild(box);
   }catch(e){}
  }
- setInterval(ensureProfRow,500);
+ setInterval(()=>{if(document.hidden)return;const v=document.querySelector("#exWrap,#exPanel,#exportPanel");if(v&&!v.offsetParent)return;ensureProfRow()},2000);
  document.addEventListener("click",()=>{setTimeout(ensureProfRow,60);setTimeout(ensureProfRow,300)},true);
 
  /* الاختيار: بروفايل «مشروع كمتازيا بطبقات» في نافذة التصدير بيحوّل زرار التصدير للطبقات */

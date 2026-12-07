@@ -354,6 +354,7 @@
   };CAM3.__cpWrap=1;
   /* الحقن المستمر: أي إعادة رسم للوحة أثناء التشغيل بتمسح الشيب، فبنرجعه كل ٣٠٠ مللي */
   setInterval(()=>{
+   if(document.hidden)return;
    try{
     const panel=document.getElementById("cam3P");if(!panel||panel.style.display==="none")return;
     panel.querySelectorAll("[data-c3]").forEach(inp=>{
@@ -366,7 +367,7 @@
      }));
     });
    }catch(e){}
-  },300);
+  },700);
  }
 
  /* ====== واجهة البريسيتس ====== */
