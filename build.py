@@ -13,7 +13,7 @@ if "--bump" in _sys.argv or "--deploy" in _sys.argv:
     wr(_vp,_json.dumps(_v,ensure_ascii=False,indent=2))
     print("version ->",_v["version"])
 h=rd(d+"/index.html")
-for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","icons.js","ds.js","wb.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","scenebuild.js","gltrans.js","mp4muxer.js","expsess.js","app.js","mods.js","a12.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","animimg.js","toolmedia.js","studio.js","tlgest.js","st-carousel3d.js","st-charts.js","st-datanews.js","st-datacmp.js","st-datachips.js","st-motion.js","st-objects3d.js","st-map.js","geo-ne.js","st-geo.js","st-social.js","st-socialsim.js","st-alpha.js","st-sound.js","st-export.js","st-tsc.js","uxclose.js","st-stickman.js","st-card.js","cardpresets.js","world.js","alley.js","st-world.js","st-rig2d.js","st-templates.js","render-queue.js","chime.js","keyhelp.js","lumakey.js","ckey.js","efx.js","marq.js","hdrc.js","split.js","tlbars.js","drag.js","fxmenu.js","nav.js","trans2.js","trans3.js","trans4.js","sect.js","fxall.js","lib.js","qmode.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js","amask.js","ffimp.js","proxy.js","pvzoom.js","pstore.js","vmask.js","cam3d.js","cam3presets.js","worklog.js","depthstack.js","expguard.js","expres.js","physx.js","cards.js","card3d.js","settings.js","edit2.js","edit3.js","edit4.js","edit5.js","edit6.js","edit7.js","edit8.js","draw.js","edit9.js","viz.js","edit10.js","kfx.js","matte.js","mpath.js","kcurve.js","assx.js","sizeest.js","lutx.js","scenedet.js","autocut.js","beats.js","noise.js","remux.js","freeze.js","groups.js","safeareas.js","nested.js","parent.js","volband.js","afxcopy.js","speedpanel.js","fxpick.js","hslsec.js","tonemap.js","codeanim.js","voice.js"):
+for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","icons.js","ds.js","wb.js","vendor/opentype.min.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","sbdesign.js","sbprefabs.js","sbscenes.js","sbfig3d.js","scenebuild.js","gltrans.js","mp4muxer.js","expsess.js","app.js","mods.js","a12.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","animimg.js","toolmedia.js","studio.js","tlgest.js","st-carousel3d.js","st-charts.js","st-datanews.js","st-datacmp.js","st-datachips.js","st-motion.js","st-objects3d.js","st-map.js","geo-ne.js","st-geo.js","st-social.js","st-socialsim.js","st-alpha.js","st-sound.js","st-export.js","st-tsc.js","uxclose.js","st-stickman.js","st-card.js","cardpresets.js","world.js","alley.js","st-world.js","st-rig2d.js","st-templates.js","render-queue.js","chime.js","keyhelp.js","lumakey.js","ckey.js","efx.js","marq.js","hdrc.js","split.js","tlbars.js","drag.js","fxmenu.js","nav.js","trans2.js","trans3.js","trans4.js","sect.js","fxall.js","lib.js","qmode.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js","amask.js","ffimp.js","proxy.js","pvzoom.js","pstore.js","vmask.js","cam3d.js","cam3presets.js","worklog.js","depthstack.js","expguard.js","expres.js","physx.js","cards.js","card3d.js","settings.js","edit2.js","edit3.js","edit4.js","edit5.js","edit6.js","edit7.js","edit8.js","draw.js","edit9.js","viz.js","edit10.js","kfx.js","matte.js","mpath.js","kcurve.js","assx.js","sizeest.js","lutx.js","scenedet.js","autocut.js","beats.js","noise.js","remux.js","freeze.js","groups.js","safeareas.js","nested.js","parent.js","volband.js","afxcopy.js","speedpanel.js","fxpick.js","hslsec.js","tonemap.js","codeanim.js","voice.js"):
     js=rd(f"{d}/{f}").replace("</script>","<\\/script>")
     h=h.replace(f'<script src="{f}"></script>',"<script>\n"+js+"\n</script>")
 wr(o+"/index.html",h)
@@ -35,6 +35,18 @@ for _f in os.listdir(d+"/vendor/ffmpeg"):
 for _f in os.listdir(d+"/vendor/ffmpeg/core"): shutil.copyfile(d+"/vendor/ffmpeg/core/"+_f,o+"/vendor/ffmpeg/core/"+_f)
 for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
     shutil.copyfile(_g,o+"/"+os.path.basename(_g))
+os.makedirs(o+"/assets/icons",exist_ok=True)
+for _sub in ("icons","tex512","packs","tex"):
+    _sd=d+"/assets/"+_sub
+    if os.path.isdir(_sd):
+        for _root,_dirs,_fs in os.walk(_sd):
+            _rel=os.path.relpath(_root,_sd);_dst=os.path.join(o,"assets",_sub) if _rel=="." else os.path.join(o,"assets",_sub,_rel)
+            os.makedirs(_dst,exist_ok=True)
+            for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
+os.makedirs(o+"/assets/fonts",exist_ok=True)
+if os.path.isdir(d+"/assets/fonts"):
+    for _f in os.listdir(d+"/assets/fonts"): shutil.copyfile(d+"/assets/fonts/"+_f,o+"/assets/fonts/"+_f)
+if os.path.exists(d+"/assets/CREDITS-assets.md"): shutil.copyfile(d+"/assets/CREDITS-assets.md",o+"/assets/CREDITS-assets.md")
 os.makedirs(o+"/sound",exist_ok=True)
 if os.path.isdir(d+"/sound"):
     for _root,_dirs,_fs in os.walk(d+"/sound"):

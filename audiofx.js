@@ -1,108 +1,176 @@
 /* ==========================================================
-   audiofx.js — أدوات صوت (Web Audio API) للمقاطع الصوتية
-   EQ ثلاثي + Compressor + Reverb. المعالجة بتتم offline مرة واحدة
-   على بافر الكليب، والنتيجة بتُستخدم في المعاينة وفي التصدير مع بعض.
+   audiofx.js — ٢٠ معالج صوت (Web Audio API + DSP على العينات)
+   كل المعالجة بتتحسب offline مرة واحدة على بافر الكليب، والنتيجة
+   واحدة في المعاينة وفي التصدير (نفس البافر).
+   المعالجات: EQ ثلاثي، High-pass، Low-pass، Gate، Compressor،
+   Limiter، De-esser، Normalize، Reverb، Echo، Drive، Width،
+   Mono، DC block، Fade in، Fade out، Trim silence، Gain.
    ========================================================== */
-function fxHas(fx){return !!(fx&&(fx.low||fx.mid||fx.high||fx.comp>0||fx.rev>0))}
+const FXKEYS=["low","mid","high","hp","lp","gate","comp","lim","deess","norm","rev","echo","drive","width","mono","dc","fin","fout","trim","gain"];
+const FXDEF={low:0,mid:0,high:0,hp:0,lp:0,gate:0,comp:0,lim:0,deess:0,norm:0,rev:0,echo:0,drive:0,width:1,mono:0,dc:0,fin:0,fout:0,trim:0,gain:0};
+function fxNorm(fx){const o={};for(const k of FXKEYS)o[k]=fx&&fx[k]!==undefined?fx[k]:FXDEF[k];return o}
+function fxHas(fx){
+ if(!fx)return false;
+ const d=fxNorm(fx);
+ return FXKEYS.some(k=>k==="width"?Math.abs(d.width-1)>1e-3:!!d[k]);
+}
+function fxCount(fx){const d=fxNorm(fx);return FXKEYS.filter(k=>k==="width"?Math.abs(d.width-1)>1e-3:!!d[k]).length}
 function fxImpulse(oc,sec){const len=Math.max(1,Math.floor(oc.sampleRate*sec)),b=oc.createBuffer(2,len,oc.sampleRate);
  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,2.6)}}return b}
+function fxCurve(k){const n=1024,c=new Float32Array(n),d=1+k*24;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=Math.tanh(x*d)/Math.tanh(d)}return c}
+
+/* ---- ١) السلسلة العقدية: الفلاتر والضغط والتأخير ---- */
 function fxRender(buf,fx){
  return new Promise((res,rej)=>{try{
+  const d=fxNorm(fx);
   const oc=new OfflineAudioContext(buf.numberOfChannels||2,buf.length,buf.sampleRate);
   const src=oc.createBufferSource();src.buffer=buf;
   let node=src;
-  if(fx.low||fx.mid||fx.high){
-   const lo=oc.createBiquadFilter();lo.type="lowshelf";lo.frequency.value=200;lo.gain.value=fx.low||0;
-   const mid=oc.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=1;mid.gain.value=fx.mid||0;
-   const hi=oc.createBiquadFilter();hi.type="highshelf";hi.frequency.value=4500;hi.gain.value=fx.high||0;
-   node.connect(lo);lo.connect(mid);mid.connect(hi);node=hi;
+  const put=(n)=>{node.connect(n);node=n;return n};
+  if(d.gain){const g=oc.createGain();g.gain.value=Math.pow(10,d.gain/20);put(g)}
+  if(d.hp>0){const f=oc.createBiquadFilter();f.type="highpass";f.frequency.value=Math.max(20,d.hp);f.Q.value=.7;put(f)}
+  if(d.low||d.mid||d.high){
+   const lo=oc.createBiquadFilter();lo.type="lowshelf";lo.frequency.value=200;lo.gain.value=d.low||0;put(lo);
+   const mid=oc.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=1;mid.gain.value=d.mid||0;put(mid);
+   const hi=oc.createBiquadFilter();hi.type="highshelf";hi.frequency.value=4500;hi.gain.value=d.high||0;put(hi);
   }
-  if(fx.comp>0){
-   const cp=oc.createDynamicsCompressor();
-   cp.threshold.value=-10-fx.comp*30;cp.ratio.value=1+fx.comp*11;cp.knee.value=12;cp.attack.value=.006;cp.release.value=.2;
-   node.connect(cp);node=cp;
-  }
-  if(fx.rev>0){
-   const w=Math.min(1,fx.rev);
+  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(400,Math.min(20000,d.lp));f.Q.value=.7;put(f)}
+  if(d.deess>0){const f=oc.createBiquadFilter();f.type="highshelf";f.frequency.value=6200;f.gain.value=-d.deess*14;put(f)}
+  if(d.drive>0){const ws=oc.createWaveShaper();ws.curve=fxCurve(d.drive);ws.oversample="2x";put(ws)}
+  if(d.comp>0){const cp=oc.createDynamicsCompressor();
+   cp.threshold.value=-10-d.comp*30;cp.ratio.value=1+d.comp*11;cp.knee.value=12;cp.attack.value=.006;cp.release.value=.2;put(cp)}
+  if(d.lim>0){const lm=oc.createDynamicsCompressor();
+   lm.threshold.value=-3;lm.ratio.value=20;lm.knee.value=0;lm.attack.value=.002;lm.release.value=.12;put(lm)}
+  if(d.echo>0){const dry=oc.createGain();dry.gain.value=1;node.connect(dry);
+   const dl=oc.createDelay(2);dl.delayTime.value=.22;
+   const fb=oc.createGain();fb.gain.value=.18+d.echo*.5;
+   const wet=oc.createGain();wet.gain.value=d.echo*.55;
+   node.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);
+   const mix=oc.createGain();dry.connect(mix);wet.connect(mix);node=mix}
+  if(d.rev>0){const w=Math.min(1,d.rev);
    const dry=oc.createGain();dry.gain.value=1-w*.5;
    const wet=oc.createGain();wet.gain.value=w*.6;
-   node.connect(dry);dry.connect(oc.destination);
-   const pre=oc.createDelay(1);pre.delayTime.value=0.03;
-   const d1=oc.createDelay(1);d1.delayTime.value=0.11;
-   const d2=oc.createDelay(1);d2.delayTime.value=0.19;
-   const fb=oc.createGain();fb.gain.value=0.42+w*0.25;
+   const pre=oc.createDelay(1);pre.delayTime.value=.03;
+   const d1=oc.createDelay(1);d1.delayTime.value=.11;
+   const d2=oc.createDelay(1);d2.delayTime.value=.19;
+   const fb=oc.createGain();fb.gain.value=.42+w*.25;
    const lp=oc.createBiquadFilter();lp.type="lowpass";lp.frequency.value=3200;
+   node.connect(dry);dry.connect(oc.destination);
    node.connect(pre);pre.connect(d1);d1.connect(d2);d2.connect(lp);lp.connect(fb);fb.connect(d1);
    lp.connect(wet);wet.connect(oc.destination);
   }else{node.connect(oc.destination)}
   src.start(0);
-  oc.startRendering().then(res).catch(rej);
+  oc.startRendering().then(b=>{try{res(fxDsp(b,fxNorm(fx)))}catch(e){res(b)}}).catch(rej);
  }catch(e){rej(e)}});
 }
+
+/* ---- ٢) معالجة على العينات: Gate، Normalize، Width، Mono، DC، Fades، Trim ---- */
+function fxDsp(b,fx){
+ const ch=b.numberOfChannels,n=b.length;
+ const data=[];for(let c=0;c<ch;c++)data.push(b.getChannelData(c));
+ // DC block (high-pass 20Hz على العينات)
+ if(fx.dc){for(let c=0;c<ch;c++){const d=data[c];let px=0,py=0;const R=.995;
+  for(let i=0;i<n;i++){const x=d[i];const y=x-px+R*py;px=x;py=y;d[i]=y}}}
+ // Gate
+ if(fx.gate>0){const th=Math.pow(10,-(70-fx.gate*60)/20);
+  for(let c=0;c<ch;c++){const d=data[c];let env=0;const atk=Math.exp(-1/(b.sampleRate*.002)),rel=Math.exp(-1/(b.sampleRate*.08));
+   for(let i=0;i<n;i++){const a=Math.abs(d[i]);env=a>env?atk*env+(1-atk)*a:rel*env+(1-rel)*a;const g=env<th?0:1;d[i]*=g}}}
+ // Normalize (peak إلى -1 dBFS)
+ if(fx.norm){let pk=0;for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>pk)pk=a}}
+  if(pk>1e-6){const g=.891/pk;for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<n;i++)d[i]*=g}}}
+ // Mono
+ if(fx.mono&&ch>1){const d0=data[0],d1=data[1];for(let i=0;i<n;i++){const m=(d0[i]+d1[i])*.5;d0[i]=m;d1[i]=m}
+  for(let c=2;c<ch;c++){const d=data[c],s=data[0];for(let i=0;i<n;i++)d[i]=s[i]}}
+ // Stereo width (mid/side)
+ if(ch>1&&Math.abs(fx.width-1)>1e-3){const w=Math.max(0,Math.min(2,fx.width));
+  const L=data[0],R=data[1];
+  for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,s=(L[i]-R[i])*.5*w;L[i]=m+s;R[i]=m-s}}
+ // Fades
+ if(fx.fin>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fin));
+  for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[i]*=i/k}}
+ if(fx.fout>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fout));
+  for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[n-1-i]*=i/k}}
+ // Trim silence (سيب 40ms حواف)
+ let out=b;
+ if(fx.trim){
+  const thr=Math.pow(10,-45/20);let a=0,z=n-1;
+  const test=i=>{for(let c=0;c<ch;c++)if(Math.abs(data[c][i])>thr)return true;return false};
+  while(a<n&&!test(a))a++;while(z>a&&!test(z))z--;
+  if(z>a){const pad=Math.floor(b.sampleRate*.04);a=Math.max(0,a-pad);z=Math.min(n-1,z+pad);
+   const len=z-a+1;const nb=new AudioBuffer({numberOfChannels:ch,length:len,sampleRate:b.sampleRate});
+   for(let c=0;c<ch;c++)nb.getChannelData(c).set(data[c].subarray(a,z+1));
+   out=nb}
+ }
+ return out;
+}
+
 async function fxApply(c,quiet){
  if(!c)return null;const buf=c.type==="audio"?bufferOf(c):c.abuf;
  if(!buf)return null;
  if(!fxHas(c.p.fx)){delete c._fxbuf;c._fxkey=null;req();return null}
- const key=JSON.stringify(c.p.fx);
+ const key=JSON.stringify(fxNorm(c.p.fx));
  if(c._fxkey===key&&c._fxbuf)return c._fxbuf;
  try{
   const out=await fxRender(buf,c.p.fx);
-  c._fxbuf=out;c._fxkey=key;req();
-  if(!quiet)toast("اتطبق الصوت");
+  c._fxbuf=out;c._fxkey=key;
+  if(c.type!=="audio")c.abuf=out;
+  req();
+  if(!quiet)toast("اتطبّق "+fxCount(c.p.fx)+" معالج");
   return out;
  }catch(e){if(!quiet)toast("فشلت معالجة الصوت: "+e.message);return null}
 }
 // المعاينة والتصدير يستخدموا نفس البافر المعالج
 const _bufferOf0=bufferOf;
-bufferOf=function(c){if(c&&c._fxbuf&&c._fxkey===JSON.stringify(c.p&&c.p.fx))return c._fxbuf;return _bufferOf0(c)};
-// التصدير: كليب الفيديو كمان بياخد البافر المعالج لو موجود
-if(typeof renderAudioOffline==="function"){
+bufferOf=function(c){if(c&&c._fxbuf&&c._fxkey===JSON.stringify(fxNorm(c.p&&c.p.fx)))return c._fxbuf;return _bufferOf0(c)};
+if(window.renderAudioOffline){
  const _rao=renderAudioOffline;
  renderAudioOffline=async function(dur,sr,off){
   for(const c of S.clips){if(c.p&&c.p.fx&&fxHas(c.p.fx)&&!c._fxbuf){try{await fxApply(c,true)}catch(e){}}}
   return _rao.apply(this,arguments);
  };
 }
-// ---- لوحة الصوت في خصائص العنصر ----
+
+/* ---- ٣) لوحة الصوت: ٢٠ معالج في مجموعات ---- */
+const FXUI=[
+ ["تسوية",[["gain","مكسب",-24,12,1,"db"],["norm","تطبيع الذروة",0,1,.05,"pct"],["lim","ليمتر",0,1,1,"pct"]]],
+ ["فلاتر",[["hp","قطع المنخفض (Hz)",0,400,10,"hz"],["low","EQ منخفض",-12,12,1,"db"],["mid","EQ متوسط",-12,12,1,"db"],["high","EQ عالي",-12,12,1,"db"],["lp","قطع العالي (Hz)",0,20000,100,"hz"]]],
+ ["ديناميك",[["gate","بوابة ضجيج",0,1,.05,"pct"],["comp","ضغط",0,1,.05,"pct"],["deess","إزالة صفير",0,1,.05,"pct"]]],
+ ["مكان",[["rev","صدى",0,1,.05,"pct"],["echo","إيكو",0,1,.05,"pct"],["width","اتساع ستيريو",0,2,.05,"x"],["mono","مونو",0,1,1,"pct"]]],
+ ["نهاية",[["fin","تلاشي داخلي (ث)",0,3,.1,"sec"],["fout","تلاشي خارجي (ث)",0,3,.1,"sec"],["trim","قص الصمت",0,1,1,"pct"],["dc","إزالة DC",0,1,1,"pct"],["drive","تشبّع",0,1,.05,"pct"]]]
+];
+const FXFMT=(k,v,u)=>u==="db"?v+" dB":u==="hz"?(v>0?v+" Hz":"مقفول"):u==="sec"?v.toFixed(1)+" ث":u==="x"?v.toFixed(2)+"×":Math.round(v*100)+"%";
 function fxCard(c){
- const fx=c.p.fx||{};const g=(k,d)=>fx[k]!==undefined?fx[k]:d;
- return DS.card({ic:IG("sliders",14),title:"أدوات الصوت",badge:"EQ · Comp · Reverb",
-  sub:"المعالجة بتتحسب مرة واحدة على الكليب وبتتطبق في المعاينة والتصدير.",
-  body:`<label class="ds-lab">EQ — ترددات منخفضة <span class="ds-slv" id="fxLv">${g("low",0)} dB</span></label>
-   <input type="range" id="fxLow" min="-12" max="12" step="1" value="${g("low",0)}">
-   <label class="ds-lab">EQ — متوسط <span class="ds-slv" id="fxMv">${g("mid",0)} dB</span></label>
-   <input type="range" id="fxMid" min="-12" max="12" step="1" value="${g("mid",0)}">
-   <label class="ds-lab">EQ — عالي <span class="ds-slv" id="fxHv">${g("high",0)} dB</span></label>
-   <input type="range" id="fxHigh" min="-12" max="12" step="1" value="${g("high",0)}">
-   <label class="ds-lab">ضغط (Compressor) <span class="ds-slv" id="fxCv">${Math.round(g("comp",0)*100)}%</span></label>
-   <input type="range" id="fxComp" min="0" max="1" step="0.05" value="${g("comp",0)}">
-   <label class="ds-lab">صدى (Reverb) <span class="ds-slv" id="fxRv">${Math.round(g("rev",0)*100)}%</span></label>
-   <input type="range" id="fxRev" min="0" max="1" step="0.05" value="${g("rev",0)}">
-   <div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button></div>
-   <p class="ds-note" id="fxMsg">${fxHas(fx)?"فيه معالجة متطبقة على الكليب ده":"مفيش معالجة"}</p>`});
+ const fx=fxNorm(c.p.fx);
+ const rows=FXUI.map(([g,items])=>`<div class="ds-grp"><b>${g}</b>${items.map(([k,lab,mi,ma,st,u])=>
+  `<label class="ds-lab">${lab} <span class="ds-slv" id="fxv_${k}">${FXFMT(k,fx[k],u)}</span></label>
+   <input type="range" id="fx_${k}" data-k="${k}" data-u="${u}" min="${mi}" max="${ma}" step="${st}" value="${fx[k]}">`).join("")}</div>`).join("");
+ return DS.card({ic:IG("sliders",14),title:"أدوات الصوت — ٢٠ معالج",badge:fxHas(fx)?(fxCount(fx)+" شغّال"):"مفيش",
+  sub:"المعالجة بتتحسب مرة واحدة على الكليب وبتتطبق في المعاينة والتصدير بنفس البافر.",
+  body:rows+`<div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button></div>
+   <p class="ds-note" id="fxMsg">${fxHas(fx)?fxCount(fx)+" معالج متطبّق على الكليب ده":"مفيش معالجة"}</p>`});
 }
 const _inspA=insp;
 insp=function(){
  _inspA();
  const c=sel();if(!c||(c.type!=="audio"&&!(c.type==="media"&&c.abuf)))return;
- const el=document.getElementById("insp");if(!el||document.getElementById("fxLow"))return;
+ const el=document.getElementById("insp");if(!el||document.getElementById("fx_gain"))return;
  const wrap=document.createElement("div");wrap.innerHTML=fxCard(c);el.prepend(wrap.firstChild);
  const box=el.querySelector(".ds-card");
- c.p.fx=c.p.fx||{low:0,mid:0,high:0,comp:0,rev:0};
- const set=(k,v,lab,unit)=>{c.p.fx[k]=v;const e=el.querySelector(lab);if(e)e.textContent=unit==="db"?v+" dB":Math.round(v*100)+"%"};
- el.querySelector("#fxLow").oninput=e=>set("low",+e.target.value,"#fxLv","db");
- el.querySelector("#fxMid").oninput=e=>set("mid",+e.target.value,"#fxMv","db");
- el.querySelector("#fxHigh").oninput=e=>set("high",+e.target.value,"#fxHv","db");
- el.querySelector("#fxComp").oninput=e=>set("comp",+e.target.value,"#fxCv");
- el.querySelector("#fxRev").oninput=e=>set("rev",+e.target.value,"#fxRv");
+ c.p.fx=fxNorm(c.p.fx);
+ el.querySelectorAll(".ds-card input[type=range]").forEach(inp=>{
+  inp.oninput=e=>{const k=e.target.dataset.k,u=e.target.dataset.u,v=+e.target.value;
+   c.p.fx[k]=v;const lab=el.querySelector("#fxv_"+k);if(lab)lab.textContent=FXFMT(k,v,u);
+   delete c._fxbuf;c._fxkey=null;};
+ });
  el.querySelector("#fxGo").onclick=async()=>{
   const m=el.querySelector("#fxMsg");m.textContent="بحسب…";
   try{MODS.wake("tone")}catch(e){}
-  const r=await fxApply(c);m.textContent=r?"متطبقة على المعاينة والتصدير":"مفيش معالجة محددة";
+  const r=await fxApply(c);m.textContent=r?(fxCount(c.p.fx)+" معالج متطبّق على المعاينة والتصدير"):"مفيش معالجة محددة";
+  insp();req();
  };
- el.querySelector("#fxClr").onclick=()=>{c.p.fx={low:0,mid:0,high:0,comp:0,rev:0};delete c._fxbuf;c._fxkey=null;insp();req()};
+ el.querySelector("#fxClr").onclick=()=>{c.p.fx=Object.assign({},FXDEF);delete c._fxbuf;c._fxkey=null;insp();req()};
 };
-// موديول في المجدول
 if(window.MODS&&MODS.register){
  MODS.register("audiofx",{label:"أدوات الصوت",wake:()=>{},sleep:()=>{try{if(window.actx&&actx.state==="running")actx.suspend()}catch(e){}}});
 }
+window.FXKEYS=FXKEYS;window.FXDEF=FXDEF;window.fxNorm=fxNorm;window.fxCount=fxCount;
