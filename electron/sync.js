@@ -1,6 +1,9 @@
 const fs=require("fs"),path=require("path");
 const src=path.join(__dirname,"..","dist"),dst=path.join(__dirname,"app");
 if(!fs.existsSync(src)){console.log("no ../dist - using existing app/ folder");process.exit(0)}
+/* بينسخ dist كله: السكربتات والأصول زي assets/char مع بعض.
+   قبل كده كان بينسخ index.html وsw.js وصور الأيقونات وvendor بس،
+   فباكدج ويندوز كان بيطلع من غير سكربتات التطبيق ومن غير الأصول. */
 fs.rmSync(dst,{recursive:true,force:true});fs.mkdirSync(dst,{recursive:true});
 let n=0;
 function copyTree(from,to){
@@ -13,12 +16,5 @@ function copyTree(from,to){
     fs.copyFileSync(from,to);n++;
   }
 }
-const keep=new Set(["index.html","sw.js","version.json","manifest.json","_headers","icon-192.png","icon-512.png"]);
-for(const f of fs.readdirSync(src)){
-  if(!keep.has(f))continue;
-  const s=path.join(src,f);if(!fs.statSync(s).isFile())continue;
-  fs.copyFileSync(s,path.join(dst,f));n++;
-}
-const sub=path.join(src,"vendor");
-if(fs.existsSync(sub))copyTree(sub,path.join(dst,"vendor"));
+copyTree(src,dst);
 console.log("copied",n,"files to electron/app");
