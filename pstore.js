@@ -150,7 +150,7 @@
   panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
   <p class="ds-note" style="margin:4px 0">كل المشاريع محفوظة على الجهاز ده بس (من غير حساب ولا سيرفر).${est}</p>
   <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
-  <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button></div>
+  <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button><button class="ds-btn pri" id="psNew3D">مشروع 3D</button></div>
   ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
   <div class="ds-acts"><button class="ds-btn" id="psExp">تصدير المشروع كملف</button><button class="ds-btn" id="psImp">استيراد ملف مشروع</button><input type="file" id="psImpF" accept=".gobymon" style="display:none"></div>
   <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
@@ -162,6 +162,7 @@
   q("#psSave").onclick=act(async()=>{await save(nm());toast("اتحفظ «"+cur.name+"» بالميديا")});
   q("#psSaveAs").onclick=act(async()=>{await saveAs(nm());toast("اتحفظ باسم «"+cur.name+"»")});
   q("#psNew").onclick=act(async()=>{await newProject()});
+ const n3=q("#psNew3D");if(n3)n3.onclick=act(async()=>{await newProject();setTimeout(()=>{try{window.start3DProject&&window.start3DProject()}catch(e){}},250)});
   q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");const r=await save(n);const b=await exportRec(r);dl(b,n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon");toast("اتصدّر "+(b.size/1048576).toFixed(1)+" MB")});
   q("#psImp").onclick=()=>q("#psImpF").click();
   q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"» (اتضاف للمشاريع، افتحه من القائمة)")});

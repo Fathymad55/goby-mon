@@ -133,6 +133,9 @@ const CAM3=(()=>{
   P=document.createElement("div");P.id="cam3P";P.style.cssText="position:fixed;left:228px;bottom:56px;z-index:40;width:250px;max-height:72vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";document.body.appendChild(P);
   const b=document.createElement("button");b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="position:fixed;left:58px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer";
   b.onclick=()=>{P.style.display=P.style.display==="none"?"":"none";paint()};document.body.appendChild(b);
+  const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
+  b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
+  b3.onclick=()=>start3D();document.body.appendChild(b3);
   setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement))paint()},500);
   cv.addEventListener("pointerdown",e=>{if(!mouse||!on())return;e.stopImmediatePropagation();e.preventDefault();
    const sx=e.clientX,sy=e.clientY,c0=at(S.t),r=cv.getBoundingClientRect(),pan=e.shiftKey||e.button===2;
@@ -151,6 +154,28 @@ const CAM3=(()=>{
  try{inspHook()}catch(e){console.error("cam3d insp",e)}
  addEventListener("load",()=>{try{MODS.register("cam3d",{label:"كاميرا 3D"})}catch(e){}});
  setTimeout(mount,600);
+ /* ===== مشروع 3D بضغطة: خلفية + عنصر على مستوى 3D + كاميرا شغالة + اللوحة مفتوحة ===== */
+ function start3D(){
+  const nid=()=>"c"+Math.random().toString(36).slice(2,9);
+  try{
+   const dur=Math.max(6,+S.dur||6);
+   const vt=S.tracks.find(t=>t.k!=="audio")||S.tracks[0];
+   const tid=vt&&vt.id;
+   if(!S.clips.some(c=>c.type==="bg"))S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"bg",track:tid,start:0,dur:dur,p:{col:"#0b1020",col2:"#1a2440",grad:1}});
+   S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"text",track:tid,start:0,dur:dur,
+    p:{txt:"نص 3D",size:170,col:"#ffffff",x:.5,y:.5,d3:true,z3:-150}});
+  }catch(e){try{console.error("start3D clips",e)}catch(_){}}
+  try{ if(typeof buildTL==="function")buildTL() }catch(e){}
+  try{ if(typeof req==="function")req() }catch(e){}
+  try{ if(typeof paint==="function")paint() }catch(e){}
+  try{ if(typeof insp==="function")insp() }catch(e){}
+  try{ S.cam3=Object.assign(def(),{on:true,az:-18,el:8,d:5.2}); S.camK3=[]; S.t=0 }catch(e){try{console.error("start3D cam",e)}catch(_){}}
+  try{ if(P)P.style.display="" }catch(e){}
+  try{ if(typeof req==="function")req(); if(typeof paint==="function")paint() }catch(e){}
+  try{ if(typeof toast==="function")toast("مشروع 3D: اسحب في المعاينة تلف بالكاميرا · Shift+سحب تحرّك · العجلة تقرّب") }catch(e){}
+  return true;
+ }
+ window.start3DProject=start3D;
  return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse}
 })();
 window.CAM3=CAM3;
