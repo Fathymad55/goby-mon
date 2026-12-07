@@ -40,7 +40,12 @@
 
 
  function roundRect(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
- function imgOf(d){let e=IMC.get(d);if(!e){e={im:new Image(),ok:false};e.im.onload=()=>{e.ok=true;if(window.req)try{req()}catch(_){}};e.im.src=d;IMC.set(d,e)}return e.ok?e.im:null}
+ function imgOf(d){if(!d)return null;
+ if(window.ANIMIMG&&!ANIMIMG.has(d))ANIMIMG.fromURL(d,d).then(()=>{if(window.req)try{req()}catch(_){}});
+ let e=IMC.get(d);if(!e){e={im:new Image(),ok:false};e.im.onload=()=>{e.ok=true;if(window.req)try{req()}catch(_){}};e.im.src=d;IMC.set(d,e)}return e.ok?e.im:null}
+function imgAt(d,t){if(!d)return null;
+ if(window.ANIMIMG){const cv=ANIMIMG.pick(d,t);if(cv)return cv}
+ return imgOf(d)}
  function textTile(p){const key=p.text+"|"+p.c1+"|"+p.c2;let c=TXC.get(key);if(c)return c;
   c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,p.c1);g.addColorStop(1,p.c2);
   x.fillStyle=g;x.fillRect(0,0,256,256);x.fillStyle="#fff";x.font="bold 40px Cairo,Tajawal,sans-serif";x.textAlign="center";x.textBaseline="middle";x.direction="rtl";
@@ -49,10 +54,10 @@
  function slotSrc(p,i,t){
   const S0=p.slots||[];
   if(S0.length){const s=S0[i%S0.length];
-   if(s.k==="i"){const im=imgOf(s.d);if(im)return im}
+   if(s.k==="i"){const im=imgAt(s.d,t);if(im)return im}
    else if(s.k==="v"){const v=VF[s.id];if(v&&v.frames.length){const n=v.frames.length,k=Math.floor(((t*(v.fps||12))%n+n)%n);return v.frames[Math.min(n-1,k)]}}
    return textTile(p)}
-  if(p.img){const im=imgOf(p.img);if(im)return im}
+  if(p.img){const im=imgAt(p.img,t);if(im)return im}
   return textTile(p)}
  function drawCover(x,src,sz,r){const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return;
   const s=Math.max(sz/w,sz/h);x.save();roundRect(x,-sz/2,-sz/2,sz,sz,r*sz);x.clip();x.drawImage(src,-w*s/2,-h*s/2,w*s,h*s);x.restore()}
@@ -153,7 +158,13 @@
   h.querySelector("#cMed").onchange=async e=>{const files=[...e.target.files];e.target.value="";let a=(ctx.get().slots||[]).slice(),bad=0;
    for(const f of files){try{
      if(f.type.startsWith("video/")||/\.(mp4|webm|mov|m4v)$/i.test(f.name)){msg("بجهّز الفيديو "+f.name+" …");const r=await extract(f,(k,n)=>msg("فيديو "+f.name+": "+k+"/"+n));const id="v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);VF[id]={name:f.name,...r};a.push({k:"v",id,name:f.name})}
-     else if(f.type.startsWith("image/")){a.push({k:"i",d:await shrink(f)})}else bad++}catch(err){bad++;msg(err.message)}}
+     else if(f.type.startsWith("image/")){
+      if(/gif|webp|apng/i.test(f.type||"")&&window.ANIMIMG){
+       const du=await new Promise(ok=>{const rr=new FileReader();rr.onload=()=>ok(rr.result);rr.readAsDataURL(f)});
+       const an=await ANIMIMG.fromFile(f,du);
+       if(an){a.push({k:"i",d:du,anim:1});continue}
+      }
+      a.push({k:"i",d:await shrink(f)})}else bad++}catch(err){bad++;msg(err.message)}}
    ctx.set({slots:a});drawSlots();msg("اتضاف "+(files.length-bad)+" ملف"+(bad?" ، وفشل "+bad:"")+". العناصر بتاخد الوسائط بالترتيب وبتتكرر.")};
  }
 

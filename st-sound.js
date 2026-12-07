@@ -30,15 +30,16 @@
  };
  function ctx(){ if(!SND.ctx)SND.ctx=new (AC())(); return SND.ctx }
  function def(id){ return ((SND.man&&SND.man.events)||{})[id]||{} }
- async function bufFor(id){
-  if(SND.buf[id])return SND.buf[id];
-  const e=def(id); if(!e.src)return null;
+ async function bufFor(id,src){
+  const key=id+"|"+(src||"");
+  if(SND.buf[key])return SND.buf[key];
+  const e=def(id); const s0=src||e.src; if(!s0)return null;
   const c=ctx();
-  const res=await fetch(((SND.man&&SND.man.base)||"")+e.src,{cache:"force-cache"});
+  const res=await fetch(((SND.man&&SND.man.base)||"")+s0,{cache:"force-cache"});
   if(!res.ok)return null;
   const ab=await res.arrayBuffer();
   const b=await c.decodeAudioData(ab);
-  SND.buf[id]=b; return b;
+  SND.buf[key]=b; return b;
  }
  SND.preload=async function(ids){
   for(const id of (ids||Object.keys((SND.man&&SND.man.events)||{}))){
@@ -53,7 +54,7 @@
  SND.fire=async function(id,o){
   o=o||{};
   if(SND.mute[id])return null;
-  const b=await bufFor(id); if(!b)return null;
+  const b=await bufFor(id,o.src); if(!b)return null;
   const c=ctx();
   const s=c.createBufferSource(); s.buffer=b;
   s.playbackRate.value=o.rate||1;
@@ -92,7 +93,7 @@
  SND.swap=function(id,src){ if(!SND.man)SND.man={events:{}}; SND.man.events[id]=SND.man.events[id]||{}; SND.man.events[id].src=src; delete SND.buf[id]; return src };
  SND.preview=function(id){ return SND.fire(id,{gain:1}) };
  SND.status=function(){ const e=(SND.man&&SND.man.events)||{}; const out=[];
-  for(const k in e)out.push({id:k,src:e[k].src||null,licence:e[k].licence||null,loaded:!!SND.buf[k],gain:level(k),muted:!!SND.mute[k]});
+  for(const k in e)out.push({id:k,src:e[k].src||null,licence:e[k].licence||null,loaded:Object.keys(SND.buf).some(x=>x===k||x.indexOf(k+"|")===0),gain:level(k),muted:!!SND.mute[k]});
   return {mix:SND.mix,offset:SND.off,events:out,fired:SND.log.length} };
 
  /* ---------- جدول المشهد والتزامن ---------- */
@@ -106,7 +107,7 @@
  SND.tick=function(t){
   if(!SND.ev.length)return 0;
   if(SND.lastT==null){SND.lastT=t;return 0}
-  if(t<SND.lastT-1e-6){SND.lastT=t;return 0}          /* رجوع بالزمن = إعادة تشغيل، مش ضربات */
+  if(t<SND.lastT-1e-6){SND.lastT=-1e-6}               /* رجوع بالزمن = إعادة تشغيل: بنعدّي على أول الأحداث */
   let n=0;
   const now=(SND.ctx?SND.ctx.currentTime:0);
   for(const e of SND.ev){
@@ -122,14 +123,14 @@
  SND.renderOffline=async function(dur,sr){
   const c=new OfflineAudioContext(2,Math.ceil((dur||20)*(sr||48000)),sr||48000);
   const cache={};
-  const get=async(id)=>{ if(cache[id]!==undefined)return cache[id];
-   const e=def(id); if(!e.src){cache[id]=null;return null}
-   try{ const r=await fetch(((SND.man&&SND.man.base)||"")+e.src,{cache:"force-cache"});
-    const ab=await r.arrayBuffer(); const b=await c.decodeAudioData(ab); cache[id]=b; return b }
-   catch(err){ cache[id]=null; return null } };
+  const get=async(id,src)=>{ const key=id+"|"+(src||""); if(cache[key]!==undefined)return cache[key];
+   const e=def(id); const s0=src||e.src; if(!s0){cache[key]=null;return null}
+   try{ const r=await fetch(((SND.man&&SND.man.base)||"")+s0,{cache:"force-cache"});
+    const ab=await r.arrayBuffer(); const b=await c.decodeAudioData(ab); cache[key]=b; return b }
+   catch(err){ cache[key]=null; return null } };
   for(const l of SND.lp){
    if(SND.mute[l.id])continue;                       /* كتم الـloop لازم يسري على التصدير كمان */
-   const b=await get(l.id); if(!b)continue;
+   const b=await get(l.id,l.src); if(!b)continue;
    const s=c.createBufferSource(); s.buffer=b; s.loop=true;
    const g=c.createGain(); g.gain.value=(l.gain!=null?l.gain:1)*level(l.id)*SND.mix;
    s.connect(g); g.connect(c.destination);
@@ -137,7 +138,7 @@
   }
   for(const e of SND.ev){
    if(SND.mute[e.id])continue;
-   const b=await get(e.id); if(!b)continue;
+   const b=await get(e.id,e.src); if(!b)continue;
    const s=c.createBufferSource(); s.buffer=b; s.playbackRate.value=e.rate||1;
    const g=c.createGain(); g.gain.value=(e.gain!=null?e.gain:1)*level(e.id)*SND.mix;
    s.connect(g); g.connect(c.destination);

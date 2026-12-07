@@ -20,6 +20,15 @@
  }
  function imgByName(nm,t){
   const m=mediaByName(nm);if(!m)return null;
+  if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src&&!m._animTried){
+   /* صورة متحركة وصلت من مشروع قديم أو من مكان تاني: بنفكها هنا مرة واحدة */
+   m._animTried=1;
+   ANIMIMG.fromURL(m.el.src,m.el.src).then(()=>{try{req&&req()}catch(e){}});
+  }
+  if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src){
+   const cv=ANIMIMG.pick(m.el.src,t);
+   if(cv)return cv;
+  }
   if(m.frames&&m.frames.length){
    const f=frameAt(m,t)||m.frames[0];
    const w=f.image.width||1,h=f.image.height||1;
@@ -39,22 +48,10 @@
  }
  /* فكّ الصورة المتحركة (GIF/WebP) بفريماتها. لو ImageDecoder مش موجود بنرجع null وبنقولها في البانل. */
  async function decodeAnimated(file){
-  if(!window.ImageDecoder)return null;
-  const ty=file.type||"";if(!/gif|webp|apng/i.test(ty))return null;
-  try{
-   const dec=new ImageDecoder({data:await file.arrayBuffer(),type:ty});
-   await dec.completed;
-   const tr=dec.tracks.selectedTrack,n=Math.min(400,(tr&&tr.frameCount)||0),frames=[];
-   for(let i=0;i<n;i++){
-    const r=await dec.decode({frameIndex:i}),im=r.image;
-    const c=document.createElement("canvas");c.width=im.displayWidth;c.height=im.displayHeight;
-    c.getContext("2d").drawImage(im,0,0);
-    frames.push({image:c,dur:Math.max(20,(im.duration||100000)/1000)});
-    if(im.close)im.close();
-   }
-   if(dec.close)dec.close();
-   return frames.length?frames:null;
-  }catch(e){return null}
+  if(!window.ANIMIMG)return null;
+  const r=await ANIMIMG.fromFile(file);
+  if(!r)return null;
+  return r.frames.map(f=>({image:f.cv,dur:f.dur}));
  }
  /* التصدير: نظبط فريم كل فيديو كارت قبل رسم الفريم. لو الـ seek ما ردّش في ٤ ثواني بنفشّل الفريم بدل ما نصدّر فريم غلط. */
  function primeAll(t){
@@ -148,6 +145,37 @@
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
    try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+  },
+  /* أصوات الكارت: بتتحسب من نفس فيزياء الحركة اللي cards.js بيرسم بيها،
+     فالضربة بتقع على الحركة نفسها مش على ساعة الحيط. */
+  sounds(p,dur){
+   const ev=[],anc={};
+   if(!p||p.lock)return {events:ev,anchors:anc};
+   dur=Math.max(.5,+dur||+p.dur||6);
+   const g=9.81;
+   const len=Math.max(.06,+p.len||.42);
+   const L=len*1.7;                                   /* نفس طول البندول اللي cards.js بيحسبه */
+   const w0=Math.sqrt(g/L);
+   const z=Math.max(0,+p.damp||.11);
+   const wd=w0*Math.sqrt(Math.max(0,1-z*z))||w0;
+   const A=Math.abs(+p.angle0||0);
+   ev.push({t:.02,id:"chain_drop",gain:1});            /* لحظة الفك: رنة الجنزير */
+   anc.release=.02;
+   if(A>=4){                                          /* الصرير عند أقصى تأرجح، بيخف مع التخميد */
+    for(let k=0;k<4;k++){
+     const t=(Math.PI/2+k*Math.PI)/wd;
+     if(t>dur-.12)break;
+     const amp=A*Math.exp(-z*w0*t);
+     if(amp<2.5)break;
+     ev.push({t:+t.toFixed(3),id:k%2?"swing_creak_b":"swing_creak_a",gain:+Math.min(1,amp/Math.max(6,A)*1.2).toFixed(2)});
+    }
+   }
+   if(p.m3d&&+p.rotSpd>.05)ev.push({t:.06,id:"spin_whoosh",gain:+Math.min(1,.35+ +p.rotSpd*.3).toFixed(2)});
+   anc.swing1=+(Math.PI/2/wd).toFixed(3);
+   anc.swing2=+(3*Math.PI/2/wd).toFixed(3);
+   anc.spin=.06;
+   ev.sort((a,b)=>a.t-b.t);
+   return {events:ev,anchors:anc};
   },
   ui(host,ctx){
    const p=ctx.get();
@@ -265,7 +293,9 @@
        const v=document.createElement("video");v.src=u;v.muted=true;v.playsInline=true;v.preload="auto";
        await new Promise(res=>{v.onloadeddata=()=>res();v.onerror=()=>res();setTimeout(res,4000)});
        S.media.push({name:f.name,kind:"video",el:v,dur:isFinite(v.duration)?v.duration:5});
-       ctx.set({img:f.name},true);try{toast("اتضاف الفيديو: "+f.name)}catch(e){}
+       ctx.set({img:f.name},true);
+       if(sel){const o=document.createElement("option");o.value=f.name;o.textContent=f.name+" · فيديو";sel.appendChild(o);sel.value=f.name}
+       try{toast("اتضاف الفيديو: "+f.name)}catch(e){}
        return;
       }
       const im=new Image();im.src=u;await im.decode();
@@ -273,6 +303,7 @@
       const frames=await decodeAnimated(f);
       if(frames)rec.frames=frames;
       S.media.push(rec);ctx.set({img:f.name},true);
+      if(sel){const o=document.createElement("option");o.value=f.name;o.textContent=f.name+(frames?" · متحركة":"");sel.appendChild(o);sel.value=f.name}
       try{toast(frames?("صورة متحركة: "+frames.length+" فريم"):("اتضافت الصورة: "+f.name))}catch(e){}
      }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;

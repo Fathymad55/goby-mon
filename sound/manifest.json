@@ -150,6 +150,63 @@
       "edited": "non-destructive slice",
       "ship": true,
       "quality": "original OGG"
+    },
+    "chain_drop": {
+      "kind": "one-shot",
+      "label": "رنة جنزير",
+      "src": "foley/chain_rattle_keys_06.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.85,
+      "trigger": "card tool: the moment the card is released at t=0",
+      "quality": "original OGG 48 kHz stereo, 0.64 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "swing_creak_a": {
+      "kind": "one-shot",
+      "label": "صرير التأرجح",
+      "src": "foley/swing_creak_01.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.8,
+      "trigger": "card tool: each swing extreme (quarter period of the same pendulum)",
+      "quality": "original OGG 48 kHz stereo, 0.48 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "swing_creak_b": {
+      "kind": "one-shot",
+      "label": "صرير التأرجح (قصير)",
+      "src": "foley/swing_creak_02.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.75,
+      "trigger": "card tool: alternating swing extremes, quieter as the swing decays",
+      "quality": "original OGG 48 kHz stereo, 0.39 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "spin_whoosh": {
+      "kind": "one-shot",
+      "label": "هوا اللفة",
+      "src": "foley/spin_whoosh_air.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/air-woosh-move",
+      "file": "https://opengameart.org/sites/default/files/air_move.wav",
+      "author": "Almitory",
+      "gain": 0.7,
+      "trigger": "card tool: a 3D card with rotation speed above zero",
+      "quality": "Vorbis q5 from the original 44.1 kHz mono WAV, 1.40 s",
+      "edited": "converted to Ogg Vorbis q5, no other processing",
+      "ship": true
     }
-  }
+  },
+  "note_tools": "Tool sounds: real CC0 recordings, fired from each tool's own motion timeline. Fired in the studio preview and mixed into the exported file's audio track by the same schedule (SND.schedule / SND.tick / SND.exportBuffer). Per-tool on/off and level live in the studio, stored per tool id."
 }

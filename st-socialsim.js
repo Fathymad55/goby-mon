@@ -43,7 +43,13 @@
  const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
  const outB=t=>{t=clamp(t,0,1);const c1=1.7,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)};
  const IMGS=new Map();
- function img(src){if(!src)return null;let e=IMGS.get(src);if(!e){const im=new Image();e={im,ok:false};im.onload=()=>{e.ok=true;try{window.req&&window.req()}catch(_){}};im.src=src;IMGS.set(src,e)}return e.ok?e.im:null}
+ function img(src){if(!src)return null;
+ if(window.ANIMIMG&&!ANIMIMG.has(src))ANIMIMG.fromURL(src,src).then(()=>{try{window.req&&window.req()}catch(_){}});
+ let e=IMGS.get(src);if(!e){const im=new Image();e={im,ok:false};im.onload=()=>{e.ok=true;try{window.req&&window.req()}catch(_){}};im.src=src;IMGS.set(src,e)}return e.ok?e.im:null}
+/* صورة المنشور عند الوقت t: فريم الصورة المتحركة لو متحركة، وإلا الصورة نفسها */
+function imgAt(src,t){if(!src)return null;
+ if(window.ANIMIMG){const cv=ANIMIMG.pick(src,t);if(cv)return cv}
+ return img(src)}
  function rr(x,a,b,w,h,r){r=Math.max(0,Math.min(r,Math.min(w,h)/2));x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
  function ic(x,k,cx,cy,s,col,fill){const p=path(k);x.save();x.translate(cx-s/2,cy-s/2);x.scale(s/24,s/24);x.lineJoin="round";
   if(fill){x.fillStyle=col;x.fill(p)}else{x.strokeStyle=col;x.lineWidth=2;x.stroke(p)}x.restore()}
@@ -93,7 +99,7 @@
    }else if(part==="media"){
     if(opt.noMedia){continue}
     const mx=cx0+pad,my=y+4;x.save();rr(x,mx,my,inner,mediaH,p.platform==="ig"?0:22);x.clip();
-    const im=img(p.media);
+    const im=imgAt(p.media,t);
     if(im){const s=Math.max(inner/im.width,mediaH/im.height),dw=im.width*s,dh=im.height*s;x.drawImage(im,mx+(inner-dw)/2,my+(mediaH-dh)/2,dw,dh)}
     else placeholder(x,mx,my,inner,mediaH,p.mediaTone|0);
     x.restore();
@@ -882,7 +888,13 @@
   const cmE=h.querySelector("#ssCm");if(cmE)cmE.oninput=()=>ctx.set({comments_list:cmE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,reply:a[3]==="1",time:a[4]||"الآن"}))});
   const ks=h.querySelector("#ssKs");if(ks)ks.onclick=()=>{const c=(S.clips||[]).find(x=>x.id===S.sel);if(!c||!c.st||c.st.tool!=="socialsim"){try{toast("اختار العنصر على التايم لاين الأول")}catch(e){}return}try{kfToggle(c,"st.scroll")}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
   const mf=h.querySelector("#ssM");if(mf)mf.onchange=()=>{const fl=mf.files&&mf.files[0];if(!fl)return;const fr=new FileReader();
-   fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+   fr.onload=()=>{const im=new Image();im.onload=async()=>{
+    /* صورة متحركة: بنسيب الملف زي ما هو عشان فريماته تتفك، مش بنحوّله JPEG ثابت */
+    if(/gif|webp|apng/i.test(fl.type||"")&&window.ANIMIMG){
+     const an=await ANIMIMG.fromFile(fl,fr.result);
+     if(an){ctx.set({media:fr.result},true);return}
+    }
+    const s=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
     c.getContext("2d").drawImage(im,0,0,c.width,c.height);ctx.set({media:c.toDataURL("image/jpeg",.85)},true)};im.src=fr.result};fr.readAsDataURL(fl)};
  }
  STC.reg({id:ID,name:"محاكي سوشيال",cat:"سوشيال",icon:IG("phone",16),

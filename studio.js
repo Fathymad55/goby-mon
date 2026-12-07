@@ -113,7 +113,7 @@ function stShell(){
  $("#stClose").onclick=()=>STU.close();
  $("#stBack").onclick=()=>STU.back();
  $("#stPlay").onclick=()=>STU.toggle();
- $("#stSeek").oninput=e=>{STU.t=+e.target.value/1000*(STU.dur||5);STU.paint()};
+ $("#stSeek").oninput=e=>{STU.t=+e.target.value/1000*(STU.dur||5);try{if(STU.tool&&STU.tool.sounds)STU.sndSync()}catch(_){}STU.paint()};
  $("#stDur").onchange=e=>{STU.dur=Math.max(.5,Math.min(60,+e.target.value||5));STU.saveDraft();STU.paint()};
  $("#stPng").onclick=()=>STU.exportPNG();
  const tgPv=$("#stTgPv"),tgEx=$("#stTgEx");
@@ -128,8 +128,10 @@ function stShell(){
  if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
   const stt=$("#stExSt");
   const run=async(fn)=>{const bs=["#stExV","#stExA","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
+   try{if(STU.tool&&STU.tool.sounds){await STU.sndLoad();STU.sndSync()}}catch(e){}
    try{const r=await fn(q=>{if(stt)stt.textContent="بيصدّر… "+Math.round(q*100)+"%"});
-    if(stt)stt.textContent=r&&r.W?("تم: "+r.W+"×"+r.H+(r.codec?" ("+r.codec+")":"")):"تم";
+    if(stt){const au=r&&r.W?((r.audioState==="aac"||r.audioState==="pcm")?" + صوت":(r.audio?" (الصوت اتصدّر لوحده — المتصفح مش بيشفّر AAC)":" من غير صوت")):"";
+     stt.textContent=r&&r.W?("تم: "+r.W+"×"+r.H+(r.codec?" ("+r.codec+")":"")+au):"تم"}
     if(typeof toast==="function")toast("التصدير خلص")}catch(e){if(stt)stt.textContent="فشل: "+String(e&&e.message||e).slice(0,100);
     if(typeof toast==="function")toast("التصدير فشل: "+String(e&&e.message||e).slice(0,100))}
    finally{bs.forEach(b=>b&&(b.disabled=false))}};
@@ -195,12 +197,177 @@ STU.openTool=function(id){
  const host=panel.querySelector("#stCtl");
  const ctx={set:(patch,rebuild)=>{Object.assign(this.params,patch||{});
    if(rebuild&&this.tool&&this.tool.rebuild)try{this.tool.rebuild(this.params)}catch(e){}
+   if(this.tool&&this.tool.sounds)try{this.sndSync();this.sndPaint&&this.sndPaint()}catch(e){}
    this.saveDraft();this.paint()},
   get:()=>this.params,rerender:()=>this.paint()};
  if(t.ui)try{t.ui(host,ctx)}catch(e){host.innerHTML=`<p class="ds-note">خطأ في بناء الإعدادات: ${stEsc(e.message)}</p>`}
+ if(t.sounds){
+  const cfg=STU.sndCfg(t.id);
+  const sc=document.createElement("div");
+  sc.className="ds-card";sc.style.margin="10px 0 0";
+  sc.innerHTML=`<div class="ds-hd"><span class="ds-ic">♪</span><b>صوت الأداة</b></div>
+   <label class="ds-chk" style="margin-top:0"><input type="checkbox" id="stSndOn" ${cfg.on?"checked":""}><span>الصوت شغّال في المعاينة والتصدير</span></label>
+   <label class="ds-lab" style="margin-top:6px">المستوى الكلي <input class="ds-in" type="range" id="stSndG" min="0" max="1.5" step="0.05" value="${cfg.gain}"></label>
+   <div id="stSndRows" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+   <div class="ds-row" style="gap:6px;align-items:center;margin-top:8px">
+    <select class="ds-in" id="stSndPick" style="flex:1;min-width:0"></select>
+    <button class="ds-btn" id="stSndAdd" style="flex:none">أضف تأثير</button>
+   </div>
+   <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" id="stSndTry" style="flex:1">جرّب الأصوات</button></div>
+   <p class="ds-note" id="stSndList" style="margin-bottom:0">بحمّل الأصوات…</p>`;
+  panel.appendChild(sc);
+  const rowsEl=sc.querySelector("#stSndRows"),pickEl=sc.querySelector("#stSndPick"),
+        onEl=sc.querySelector("#stSndOn"),gEl=sc.querySelector("#stSndG"),
+        tryB=sc.querySelector("#stSndTry"),lst=sc.querySelector("#stSndList");
+  const man=()=>(window.SND&&SND.man&&SND.man.events)||{};
+  const lab=id=>{const d=man()[id]||{};return d.label||id};
+  const lib=()=>Object.keys(man()).filter(k=>{const d=man()[k];return d&&d.src&&d.kind!=="loop"})
+   .sort((a,b)=>{const fa=/^foley\//.test(man()[a].src)?0:1,fb=/^foley\//.test(man()[b].src)?0:1;return fa-fb});
+  const fillPick=()=>{if(!pickEl)return;
+   const cur=pickEl.value;
+   pickEl.innerHTML=lib().map(k=>`<option value="${k}">${stEsc(lab(k))}</option>`).join("");
+   if(cur&&lib().indexOf(cur)>=0)pickEl.value=cur};
+  const ANCN={release:"لحظة الفك",swing1:"أول تأرجح",swing2:"تاني تأرجح",spin:"بداية اللفة"};
+  const rowHtml=(k,name,o,isX,atT)=>{
+   const d=man()[k]||{};
+   const cur=o.src||"";
+   const opts=`<option value="">الأصلي (${stEsc(d.label||"")})</option>`+
+     lib().filter(x=>x!==k).map(x=>`<option value="${man()[x].src}" ${cur===man()[x].src?"selected":""}>${stEsc(lab(x))}</option>`).join("");
+   const anc=o.anchor||"release";
+   const ancSel=isX?`<label class="ds-lab" style="margin-top:4px">وقت التركيب
+     <select class="ds-in" data-anchor>${Object.keys(ANCN).map(a=>`<option value="${a}" ${anc===a?"selected":""}>${ANCN[a]}</option>`).join("")}</select></label>`:"";
+   return `<details data-k="${k}" style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px 8px">
+    <summary style="cursor:pointer;font-size:12px;font-weight:700;display:flex;gap:6px;align-items:center">
+     <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${stEsc(name)}</span>
+     ${atT!=null?'<span style="opacity:.55;font-size:11px;font-variant-numeric:tabular-nums">@'+atT.toFixed(2)+'ث</span>':""}
+     ${isX?'<span style="opacity:.6;font-size:11px">مضاف</span>':""}
+     <span style="opacity:.5;font-size:11px">▾</span>
+    </summary>
+    <label class="ds-chk" style="margin-top:6px"><input type="checkbox" data-on ${o.on===0?"":"checked"}><span>شغّال</span></label>
+    <label class="ds-lab" style="margin-top:4px">المستوى <input class="ds-in" type="range" data-gain min="0" max="1.5" step="0.05" value="${o.gain==null?1:o.gain}"></label>
+    <label class="ds-lab" style="margin-top:4px">الصوت <select class="ds-in" data-src>${opts}</select></label>
+    ${ancSel}
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
+     <label class="ds-lab" style="margin:0;flex:1">إزاحة (ms)<input class="ds-in" type="number" step="20" data-off value="${o.off||0}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">تكرار<input class="ds-in" type="number" min="1" max="8" step="1" data-rep value="${o.rep||1}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">كل (ث)<input class="ds-in" type="number" min="0.05" step="0.05" data-gap value="${o.gap||0.35}"></label>
+    </div>
+    ${isX?'<div class="ds-acts" style="margin-top:6px"><button class="ds-btn" data-del="'+k.slice(2)+'" style="flex:1">شيل التأثير</button></div>':""}
+   </details>`;
+  };
+  STU.sndRows=()=>{
+   if(!rowsEl)return;
+   let r=null;try{r=t.sounds(STU.params,STU.dur)}catch(e){r=null}
+   const base=((r&&r.events)||[]),seen={},rows=[];
+   const anc=(r&&r.anchors)||{};
+   for(const e of base){
+    if(seen[e.id])continue;seen[e.id]=1;
+    const o=(cfg.ev&&cfg.ev[e.id])||{};
+    rows.push(rowHtml(e.id,lab(e.id),o,false,(e.t||0)+(+o.off||0)/1000));
+   }
+   for(const x of (cfg.extra||[]))rows.push(rowHtml("x:"+x.id,lab(x.id)+" · "+(ANCN[x.anchor]||"لحظة الفك"),x,true,anc[x.anchor]));
+   rowsEl.innerHTML=rows.join("")||`<p class="ds-note" style="margin:0">مفيش صوت في الإعدادات دي.</p>`;
+  };
+  STU.sndList=()=>{
+   if(!lst)return;
+   if(!window.SND||!SND.man){lst.textContent="ملف الأصوات لسه ما وصلش";return}
+   const ev=STU.sndEvents(STU.params,STU.dur);
+   if(!ev.length){lst.textContent=cfg.on?"مفيش صوت في الإعدادات دي (كارت ثابت مثلًا)":"الصوت مقفول — التصدير هيطلع من غير صوت";return}
+   lst.textContent=ev.length+" ضربة: "+ev.map(e=>lab(e.id)+" @"+e.t.toFixed(2)+"ث").join(" · ");
+  };
+  STU.sndPaint=()=>{STU.sndRows();STU.sndList();fillPick()};
+  rowsEl.oninput=rowsEl.onchange=e=>{
+   const row=e.target.closest("[data-k]");if(!row)return;
+   const k=row.dataset.k,isX=k.indexOf("x:")===0;
+   const box=isX?(cfg.extra||[]).find(x=>x.id===k.slice(2)):(cfg.ev[k]=cfg.ev[k]||{});
+   if(!box)return;
+   const tg=e.target;
+   if(tg.hasAttribute("data-on"))box.on=tg.checked?1:0;
+   else if(tg.hasAttribute("data-gain"))box.gain=+tg.value;
+   else if(tg.hasAttribute("data-src"))box.src=tg.value||null;
+   else if(tg.hasAttribute("data-off"))box.off=+tg.value||0;
+   else if(tg.hasAttribute("data-rep"))box.rep=Math.max(1,Math.min(8,Math.round(+tg.value||1)));
+   else if(tg.hasAttribute("data-gap"))box.gap=Math.max(.05,+tg.value||.35);
+   else if(tg.hasAttribute("data-anchor"))box.anchor=tg.value;
+   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList();
+  };
+  rowsEl.onclick=e=>{
+   const d=e.target.closest("[data-del]");if(!d)return;
+   cfg.extra=(cfg.extra||[]).filter(x=>x.id!==d.dataset.del);
+   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndPaint();
+  };
+  onEl.onchange=()=>{cfg.on=onEl.checked?1:0;STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList()};
+  gEl.oninput=()=>{cfg.gain=+gEl.value||0;STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList()};
+  sc.querySelector("#stSndAdd").onclick=()=>{
+   const k=pickEl&&pickEl.value;if(!k||!man()[k])return;
+   const id="e"+Date.now().toString(36);
+   const anc=/whoosh|air|wind/i.test(k)?"spin":(/creak|squeak/i.test(k)?"swing1":"release");
+   cfg.extra=(cfg.extra||[]).concat([{id,src:man()[k].src,anchor:anc,on:1,gain:1,off:0,rep:1,gap:.35}]);
+   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndPaint();
+  };
+  tryB.onclick=async()=>{
+   if(!window.SND)return;
+   if(SND.ctx&&SND.ctx.state==="suspended")try{await SND.ctx.resume()}catch(e){}
+   const ev=STU.sndEvents(STU.params,STU.dur);
+   if(!ev.length){STU.sndList();return}
+   const now=SND.ctx?SND.ctx.currentTime:0;
+   for(const e of ev)SND.fire(e.id,{src:e.src,gain:e.gain,when:now+Math.max(0,e.t)});
+  };
+  STU.sndLoad().then(()=>{
+   try{const ids=STU.sndEvents(STU.params,STU.dur).map(e=>e.id);SND.preload([...new Set(ids)])}catch(e){}
+   STU.sndSync();STU.sndPaint();
+  });
+ }
  this.t=0;this.paint();
  if(t.init)try{t.init(this.params)}catch(e){}
  this.play();
+};
+
+/* ---------- صوت الأدوات: نفس الجدول بيغذّي المعاينة والتصدير ---------- */
+STU.sndCfg=function(id){
+ let c=null;try{c=JSON.parse(localStorage.getItem("goby.snd."+id)||"null")}catch(e){c=null}
+ if(!c||typeof c!=="object")c={on:1,gain:.8};
+ if(c.on==null)c.on=1;if(c.gain==null)c.gain=.8;
+ if(!c.ev||typeof c.ev!=="object")c.ev={};
+ if(!Array.isArray(c.extra))c.extra=[];
+ return c;
+};
+STU.sndSave=function(id,c){try{localStorage.setItem("goby.snd."+id,JSON.stringify(c))}catch(e){}};
+STU.sndLoad=function(){
+ if(!window.SND)return Promise.resolve(false);
+ if(STU.sndReady)return STU.sndReady;
+ STU.sndReady=SND.load("sound/manifest.json").then(m=>true).catch(e=>{STU.sndReady=null;return false});
+ return STU.sndReady;
+};
+STU.sndEvents=function(p,dur){
+ const t=this.tool;if(!t||!t.sounds||!window.SND)return [];
+ const c=this.sndCfg(t.id);if(!c.on)return [];
+ let r=null;try{r=t.sounds(p||this.params,dur||this.dur)}catch(e){r=null}
+ const base=(r&&r.events)||[],anc=(r&&r.anchors)||{},out=[];
+ const add=(id,src,t0,mult,o)=>{
+  const rep=Math.max(1,Math.min(8,Math.round(+o.rep||1))),gap=Math.max(.05,+o.gap||.35),sh=(+o.off||0)/1000;
+  const g=+((mult*(o.gain==null?1:+o.gain)*c.gain)).toFixed(3);
+  for(let k=0;k<rep;k++)out.push({t:Math.max(0,+(t0+k*gap+sh).toFixed(3)),id,src:src||undefined,gain:g});
+ };
+ for(const e of base){
+  const o=(c.ev&&c.ev[e.id])||{};
+  if(o.on===0)continue;
+  add(e.id,o.src,e.t,(e.gain==null?1:e.gain),o);
+ }
+ for(const x of (c.extra||[])){
+  if(x.on===0)continue;
+  const t0=anc[x.anchor];
+  if(t0==null)continue;
+  add(x.id,x.src,t0,1,x);
+ }
+ out.sort((a,b)=>a.t-b.t);
+ return out;
+};
+STU.sndSync=function(){
+ if(!window.SND)return 0;
+ const ev=this.sndEvents(this.params,this.dur);
+ SND.schedule(ev,[]);
+ return ev.length;
 };
 
 STU.paint=function(){
@@ -210,14 +377,18 @@ STU.paint=function(){
  const tm=this.el.querySelector("#stTime");if(tm)tm.textContent=this.t.toFixed(2)+" / "+(this.dur||0).toFixed(2);
  const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
 };
-STU.play=function(){this.stop();this.playing=true;this.el.querySelector("#stPlay").textContent="⏸ إيقاف";
+STU.play=function(){this.stop();this.playing=true;
+ if(window.SND&&SND.tick&&this.tool&&this.tool.sounds){try{this.sndSync();SND.tick(this.t)}catch(e){}}
+ this.el.querySelector("#stPlay").textContent="⏸ إيقاف";
  const t0=performance.now()-this.t*1000;let last=-1e9;
  const step=ts=>{if(!this.playing)return;this.raf=requestAnimationFrame(step);
   const now=ts||performance.now();
   // المعاينة مخفية أو الاستوديو مقفول: الوقت بيمشي لكن مفيش رسم
   if(this.el&&(this.el.classList.contains("pvoff")||!this.el.classList.contains("on")))return;
   if(now-last<32)return;last=now;
-  this.t=((now-t0)/1000)%(this.dur||5);this.paint()};
+  this.t=((now-t0)/1000)%(this.dur||5);
+  if(window.SND&&SND.tick)try{SND.tick(this.t)}catch(e){}
+  this.paint()};
  this.raf=requestAnimationFrame(step)};
 STU.stop=function(){this.playing=false;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;
  if(this.el){const b=this.el.querySelector("#stPlay");if(b)b.textContent="▶ تشغيل"}};

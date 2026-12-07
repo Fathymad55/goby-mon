@@ -60,15 +60,20 @@
   return pass(pass(Float32Array.from(d),B1,A1),B2,A2);
  }
  function measureLufs(buf){
-  const ch=buf.numberOfChannels,sr=buf.sampleRate;let sum=0,peak=0;
+  const ch=buf.numberOfChannels,sr=buf.sampleRate;let sum=0,peak=0,act=0,tot=0;
   for(let c=0;c<ch;c++){const d=buf.getChannelData(c);const w=kWeight(d,sr);
    let ms=0;for(let i=0;i<w.length;i++)ms+=w[i]*w[i];sum+=ms/w.length;
-   for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>peak)peak=a}}
-  return {lufs:+( -0.691+10*Math.log10(sum||1e-12)).toFixed(2),peakDb:+(20*Math.log10(peak||1e-9)).toFixed(2)};
+   for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>peak)peak=a;if(a>0.003)act++}
+   tot+=d.length}
+  return {lufs:+( -0.691+10*Math.log10(sum||1e-12)).toFixed(2),peakDb:+(20*Math.log10(peak||1e-9)).toFixed(2),
+   active:+(act/Math.max(1,tot)).toFixed(3)};
  }
  async function normaliseBuf(buf){
   const m=measureLufs(buf);
   if(!NORM.on)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false};
+  /* مادة متقطعة (ضربات صوت بين سكوت): التطبيع بيحسب الجهارة على طول الملف، فبيرفع الضربات
+     لحد +24 dB. بنسيبها على الميكس اللي الأداة ظبطته. */
+  if(m.active<0.2)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false,reason:"sparse"};
   /* ميكس فاضي أو شبه فاضي: مفيش حاجة تتظبط، وممنوع نرفع أرضية ضوضاء بـ+100 dB */
   if(!isFinite(m.lufs)||m.lufs<-60)return {buf,lufs:m.lufs,peakDb:m.peakDb,gainDb:0,applied:false};
   let g=NORM.lufs-m.lufs;
@@ -118,6 +123,26 @@
   return {buf:out,lufs:m2.lufs,peakDb:m2.peakDb,gainDb:+g.toFixed(2),applied:true,limited:true};
  }
 
+ /* MP4 فيديو + WAV → MP4 بصوت AAC. للبلايدرات اللي مفيهاش AudioEncoder. */
+ async function muxAudio(blob,audioBuf){
+  const F=await FFIMP.load(()=>{});
+  const dir="mx"+Math.random().toString(36).slice(2,8),vi=dir+"/v.mp4",ai=dir+"/a.wav",o=dir+"/out.mp4";
+  try{await F.createDir(dir)}catch(e){}
+  try{
+   await F.writeFile(vi,new Uint8Array(await blob.arrayBuffer()));
+   await F.writeFile(ai,wavFromBuffer(audioBuf));
+   const rc=await F.exec(["-y","-i",vi,"-i",ai,"-c:v","copy","-c:a","aac","-b:a","128k","-movflags","+faststart",o]);
+   if(rc!==0)throw new Error("ffmpeg mux rc "+rc);
+   const d=await F.readFile(o);
+   if(!d||!d.length)throw new Error("mux empty");
+   const b=new Blob([d.buffer],{type:"video/mp4"});
+   try{b.__audio="aac"}catch(e){}
+   return b;
+  }finally{
+   for(const p of [vi,ai,o]){try{await F.deleteFile(p)}catch(e){}}
+   try{await F.deleteDir(dir)}catch(e){}
+  }
+ }
  async function encodeMp4(frameAt,W,H,fps,total,onProg,audioBuf){
   if(!(window.VideoEncoder&&window.VideoFrame&&typeof Mp4Muxer!=="undefined"))throw new Error("التصدير السريع مش مدعوم في المتصفح ده");
   const bitrate=Math.round(Math.min(80e6,Math.max(6e6,W*H*fps*.18)));
@@ -125,23 +150,26 @@
   if(!codec)throw new Error("المتصفح مش قادر يشفّر H.264 بمقاس "+W+"×"+H);
   let audio=null,SND_AUDIO_STATE=null;
   if(audioBuf){try{const n=await normaliseBuf(audioBuf);audio=n.buf}catch(e){audio=null}}
+  /* هل المتصفح بيقدر يشفّر AAC؟ لو لأ، منعلنش تراك صوت فاضي خالص، وبنسلّم البافر
+     للـffmpeg يركّبه (نفس محرك ffmpeg.wasm المستخدم في الألفا). */
+  let aacOk=false;
+  if(audio&&window.AudioEncoder){
+   try{
+    if(AudioEncoder.isConfigSupported){
+     const sup=await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000});
+     aacOk=!!(sup&&sup.supported);
+    }else aacOk=true;
+   }catch(e){aacOk=false}
+  }
+  if(audio&&!aacOk)SND_AUDIO_STATE="needsMux";
   const muxCfg={target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:"avc",width:W,height:H,frameRate:fps},fastStart:"in-memory"};
-  if(audio&&window.AudioEncoder)muxCfg.audio={codec:"aac",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate};
+  if(aacOk&&audio)muxCfg.audio={codec:"aac",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate};
   const muxer=new Mp4Muxer.Muxer(muxCfg);
   let err=null,ae=null;
   if(muxCfg.audio){
-   /* لو المتصفح مش بيدعم ترميز AAC نسيب الفيديو من غير صوت ونقولها للمستخدم، مش نرمي */
-   let aacOk=false;
-   try{if(window.AudioEncoder&&AudioEncoder.isConfigSupported){
-    const sup=await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000});
-    aacOk=!!(sup&&sup.supported);
-   }else aacOk=!!window.AudioEncoder}catch(e){aacOk=false}
-   if(!aacOk){delete muxCfg.audio;audio=null;SND_AUDIO_STATE="unsupported"}
-   else{
-    ae=new AudioEncoder({output:(ch,m)=>{try{muxer.addAudioChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
-    try{ae.configure({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000})}
-    catch(e){ae=null;audio=null;SND_AUDIO_STATE="unsupported"}
-   }
+   ae=new AudioEncoder({output:(ch,m)=>{try{muxer.addAudioChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
+   try{ae.configure({codec:"mp4a.40.2",numberOfChannels:audio.numberOfChannels,sampleRate:audio.sampleRate,bitrate:128000})}
+   catch(e){ae=null;audio=null;SND_AUDIO_STATE="unsupported"}
   }const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   for(let i=0;i<total;i++){
@@ -171,6 +199,7 @@
   muxer.finalize();
   const blob=new Blob([muxer.target.buffer],{type:"video/mp4"});
   try{blob.__audio=SND_AUDIO_STATE||(audio?"aac":null)}catch(e){}
+  if(audio&&SND_AUDIO_STATE==="needsMux")try{blob.__audioBuf=audio}catch(e){}
   return blob;
  }
 
@@ -183,8 +212,21 @@
   throw new Error("وحدة الضغط (zip) مش متاحة");
  }
 
+ /* AudioBuffer → WAV 16-bit، عشان ffmpeg.wasm يقدر يحط الصوت في MOV الألفا */
+ function wavFromBuffer(buf){
+  const ch=buf.numberOfChannels,sr=buf.sampleRate,n=buf.length;
+  const bytes=new Uint8Array(44+n*ch*2),dv=new DataView(bytes.buffer);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)bytes[o+i]=s.charCodeAt(i)};
+  w(0,"RIFF");dv.setUint32(4,36+n*ch*2,true);w(8,"WAVE");w(12,"fmt ");dv.setUint32(16,16,true);
+  dv.setUint16(20,1,true);dv.setUint16(22,ch,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*ch*2,true);
+  dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);w(36,"data");dv.setUint32(40,n*ch*2,true);
+  const data=[];for(let c=0;c<ch;c++)data.push(buf.getChannelData(c));
+  let o=44;
+  for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const v=Math.max(-1,Math.min(1,data[c][i]));dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2}
+  return bytes;
+ }
  /* تراكب ألفا: ProRes 4444 (أو qtrle) عبر ffmpeg.wasm، ولو فشل تسلسل PNG lossless */
- async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg){
+ async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf){
   const cache={};
   const framePng=async i=>pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache));
   try{
@@ -193,12 +235,17 @@
    try{await F.createDir(dir)}catch(e){}
    try{
     for(let i=0;i<total;i++){await F.writeFile(dir+"/f"+String(i).padStart(4,"0")+".png",await framePng(i));if(onProg)onProg((i+1)/total*.8)}
+    let haveAudio=false;
+    if(audioBuf){try{await F.writeFile(dir+"/a.wav",wavFromBuffer(audioBuf));haveAudio=true}catch(e){haveAudio=false}}
     const tryC=async args=>{try{await F.deleteFile(o)}catch(e){}
-     const rc=await F.exec(["-y","-framerate",String(fps),"-i",dir+"/f%04d.png"].concat(args,["-vendor","apl0","-an",o]));
+     const ins=["-y","-framerate",String(fps),"-i",dir+"/f%04d.png"];
+     if(haveAudio)ins.push("-i",dir+"/a.wav");
+     const tail=haveAudio?["-c:a","pcm_s16le","-vendor","apl0",o]:["-vendor","apl0","-an",o];
+     const rc=await F.exec(ins.concat(args,tail));
      if(rc!==0)return null;try{const d=await F.readFile(o);return d&&d.length?d:null}catch(e){return null}};
     let bytes=await tryC(["-c:v","prores_ks","-profile:v","4444","-pix_fmt","yuva444p10le"]),codec="prores4444";
     if(!bytes){bytes=await tryC(["-c:v","qtrle","-pix_fmt","argb"]);codec="qtrle"}
-    if(bytes){if(onProg)onProg(1);return {blob:new Blob([bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec}}
+    if(bytes){if(onProg)onProg(1);return {blob:new Blob([bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec,audio:haveAudio}}
    }finally{
     try{const L=await F.listDir(dir);for(const e of L)await F.deleteFile(dir+"/"+e.name).catch(()=>{})}catch(e){}
     try{await F.deleteDir(dir)}catch(e){}try{await F.deleteFile(o)}catch(e){}
@@ -214,8 +261,9 @@
   const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
   const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
   const q=patched(p,tool,W,H,"full"),cache={};
-  let ab=null;try{if(window.SND&&SND.exportBuffer)ab=await SND.exportBuffer(dur)}catch(e){}
-  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg,ab);
+  let ab=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)ab=await SND.exportBuffer(dur)}catch(e){}
+  let blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg,ab);
+  if(blob.__audio==="needsMux"){try{blob=await muxAudio(blob,blob.__audioBuf)}catch(e){try{blob.__audio="muxfail"}catch(_){}}}
   await deliverBlob(blob,"mp4");
   return {W,H,bytes:blob.size,frames:total,ext:"mp4",audio:!!ab,audioState:blob.__audio||null};
  }
@@ -226,14 +274,17 @@
   const dur=Math.min(60,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
   if(mode==="alpha"){
    const q=patched(p,tool,W,H,"alpha");
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg);
+   let abA=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abA=await SND.exportBuffer(dur)}catch(e){}
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA);
    await deliverBlob(r.blob,r.ext);
-   return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size};
+   return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size,audio:!!r.audio,audioState:r.audio?"pcm":null};
   }
   const q=patched(p,tool,W,H,"chroma"),cache={};
-  const blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"chroma",cache),W,H,fps,total,onProg);
+  let abC=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abC=await SND.exportBuffer(dur)}catch(e){}
+  let blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"chroma",cache),W,H,fps,total,onProg,abC);
+  if(blob.__audio==="needsMux"){try{blob=await muxAudio(blob,blob.__audioBuf)}catch(e){try{blob.__audio="muxfail"}catch(_){}}}
   await deliverBlob(blob,"mp4");
-  return {W,H,ext:"mp4",codec:"h264-chroma",bytes:blob.size};
+  return {W,H,ext:"mp4",codec:"h264-chroma",bytes:blob.size,audio:!!abC,audioState:blob.__audio||null};
  }
 
  async function exportCamtasia(tool,p,frame,onProg){
