@@ -173,7 +173,7 @@
   }const ve=new VideoEncoder({output:(ch,m)=>{try{muxer.addVideoChunk(ch,m)}catch(e){err=err||e}},error:e=>{err=err||e}});
   ve.configure({codec,width:W,height:H,bitrate,framerate:fps});
   for(let i=0;i<total;i++){
-   const cv=frameAt(i/fps);
+   const cv=await frameAt(i/fps);
    const vf=new VideoFrame(cv,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
    ve.encode(vf,{keyFrame:i%(fps*2)===0});vf.close();
    if(onProg)onProg((i+1)/total);
@@ -262,7 +262,8 @@
   const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
   const q=patched(p,tool,W,H,"full"),cache={};
   let ab=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)ab=await SND.exportBuffer(dur)}catch(e){}
-  let blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,onProg,ab);
+  const frameFull=async tt=>{if(tool.primeOne)try{await tool.primeOne(q,tt)}catch(e){}return renderFrame(tool,q,dur,tt,W,H,"full",cache)};
+  let blob=await encodeMp4(frameFull,W,H,fps,total,onProg,ab);
   if(blob.__audio==="needsMux"){try{blob=await muxAudio(blob,blob.__audioBuf)}catch(e){try{blob.__audio="muxfail"}catch(_){}}}
   await deliverBlob(blob,"mp4");
   return {W,H,bytes:blob.size,frames:total,ext:"mp4",audio:!!ab,audioState:blob.__audio||null};
@@ -281,7 +282,8 @@
   }
   const q=patched(p,tool,W,H,"chroma"),cache={};
   let abC=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abC=await SND.exportBuffer(dur)}catch(e){}
-  let blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"chroma",cache),W,H,fps,total,onProg,abC);
+  const frameCh=async tt=>{if(tool.primeOne)try{await tool.primeOne(q,tt)}catch(e){}return renderFrame(tool,q,dur,tt,W,H,"chroma",cache)};
+  let blob=await encodeMp4(frameCh,W,H,fps,total,onProg,abC);
   if(blob.__audio==="needsMux"){try{blob=await muxAudio(blob,blob.__audioBuf)}catch(e){try{blob.__audio="muxfail"}catch(_){}}}
   await deliverBlob(blob,"mp4");
   return {W,H,ext:"mp4",codec:"h264-chroma",bytes:blob.size,audio:!!abC,audioState:blob.__audio||null};

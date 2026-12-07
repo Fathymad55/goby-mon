@@ -52,14 +52,16 @@
    return out;
   }catch(e){busy.delete(k);return null}
  }
- function at(r,t){
+ function at(r,t,loop){
   if(!r||!r.frames||!r.frames.length)return null;
   const tot=r.total||1;
-  let ms=(((+t||0)*1000)%tot+tot)%tot;
+  let ms=(+t||0)*1000;
+  if(loop===false)ms=Math.max(0,Math.min(ms,tot-1));
+  else ms=((ms%tot)+tot)%tot;
   for(const f of r.frames){if(ms<f.dur)return f.cv;ms-=f.dur}
   return r.frames[r.frames.length-1].cv;
  }
  /* الفريم عند الوقت t لمفتاح مخزّن (أو null لو مش صورة متحركة معروفة) */
- function pick(key,t){const r=C.get(key);return r?at(r,t):null}
+ function pick(key,t,loop){const r=C.get(key);return r?at(r,t,loop):null}
  window.ANIMIMG={fromFile,fromURL,at,pick,has:k=>C.has(k),get:k=>C.get(k),count:()=>C.size,decode};
 })();

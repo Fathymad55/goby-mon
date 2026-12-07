@@ -12,25 +12,42 @@
   try{return (S.media||[]).find(x=>(x.kind==="image"||x.kind==="video")&&x.name===nm)||null}catch(e){return null}
  }
  /* صورة متحركة مفكوكة (GIF/WebP): بنرسم الفريم اللي عند الوقت t على كانفس صغير وبنسلّمه للكارت. */
- function frameAt(m,t){
+ /* وقت الوسائط جوه المدة: يلف لآخر المدة (أو لعدد لفات محدد) وبعدها يقف على آخر فريم،
+    عشان صورة متحركة قصيرة أو مقطع قصير ما يجمّدش بعد أول مرة. */
+ function mediaT(p,t,dur){
+  const loop=(p&&p.mLoop)!=0, rep=Math.max(0,+((p&&p.mRep)||0));
+  const x=Math.max(0,t)*(+(p&&p.speed)||1);
+  if(!loop||!(dur>0))return Math.max(0,Math.min(x,(dur||1e9)-0.001));
+  if(rep>0){const max=dur*rep;return x>=max?dur-0.001:x%dur}
+  return x%dur;
+ }
+ function frameAt(m,t,loop,rep){
   const F=m.frames;if(!F||!F.length)return null;
-  const ms=Math.max(0,t*1000);let acc=0;
+  const total=F.reduce((a,f)=>a+(f.dur||100),0)||1;
+  let ms=Math.max(0,t*1000);
+  if(loop!==false){
+   const r=Math.max(0,+rep||0);
+   if(r>0){const max=total*r;ms=ms>=max?max-1:ms%total}
+   else ms=ms%total;
+  } else ms=Math.min(ms,total-1);
+  let acc=0;
   for(let i=0;i<F.length;i++){acc+=F[i].dur||100;if(ms<acc)return F[i]}
   return F[F.length-1];
  }
- function imgByName(nm,t){
+ function imgByName(nm,t,p){
   const m=mediaByName(nm);if(!m)return null;
+  const loop=!(p&&p.mLoop==0), rep=+(p&&p.mRep||0);
   if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src&&!m._animTried){
    /* صورة متحركة وصلت من مشروع قديم أو من مكان تاني: بنفكها هنا مرة واحدة */
    m._animTried=1;
    ANIMIMG.fromURL(m.el.src,m.el.src).then(()=>{try{req&&req()}catch(e){}});
   }
   if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src){
-   const cv=ANIMIMG.pick(m.el.src,t);
+   const cv=ANIMIMG.pick(m.el.src,t,loop);
    if(cv)return cv;
   }
   if(m.frames&&m.frames.length){
-   const f=frameAt(m,t)||m.frames[0];
+   const f=frameAt(m,t,loop,rep)||m.frames[0];
    const w=f.image.width||1,h=f.image.height||1;
    if(!m._cv)m._cv=document.createElement("canvas");
    if(m._cv.width!==w||m._cv.height!==h){m._cv.width=w;m._cv.height=h}
@@ -43,8 +60,20 @@
  function driveVideo(p,t){
   const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return;
   const v=m.el;if(!isFinite(v.duration))return;
-  const want=Math.max(0,Math.min(v.duration-0.001,t*(+p.speed||1)));
+  const want=mediaT(p,Math.max(0,t),v.duration);
   if(Math.abs(v.currentTime-want)>0.06&&!v.seeking)try{v.currentTime=want}catch(e){}
+ }
+ /* التصدير من الاستوديو: بنوقف فيديو الكارت على الوقت المطلوب ونستنى الـseek قبل الرسم */
+ function primeOne(p,t){
+  const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return Promise.resolve();
+  const v=m.el;if(!isFinite(v.duration)||!v.duration)return Promise.resolve();
+  const want=mediaT(p,Math.max(0,t),v.duration);
+  if(Math.abs(v.currentTime-want)<0.002)return Promise.resolve();
+  return new Promise(res=>{let done=false;
+   const fin=()=>{if(done)return;done=true;try{v.removeEventListener("seeked",fin)}catch(e){}clearTimeout(tm);res()};
+   try{v.addEventListener("seeked",fin);v.currentTime=want}catch(e){return fin()}
+   const tm=setTimeout(fin,2000);
+  });
  }
  /* فكّ الصورة المتحركة (GIF/WebP) بفريماتها. لو ImageDecoder مش موجود بنرجع null وبنقولها في البانل. */
  async function decodeAnimated(file){
@@ -76,7 +105,7 @@
     continue;
    }
    const local=Math.max(0,t-(+c.start||0));
-   const want=Math.max(0,Math.min(v.duration-0.001,local*(+pp.speed||1)+(+pp.in||0)));
+   const want=Math.max(0,Math.min(v.duration-0.001,mediaT(pp,local,v.duration)+(+pp.in||0)));
    jobs.push(new Promise((res,rej)=>{
     if(Math.abs(v.currentTime-want)<0.002)return res();
     let done=false;
@@ -90,7 +119,7 @@
   return Promise.all(jobs);
  }
  function clipFromParams(p,t){
-  const im=imgByName(p.img,t);
+  const im=imgByName(p.img,t,p);
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
@@ -129,7 +158,7 @@
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="9:16")return {w:720,h:1280};
@@ -197,6 +226,14 @@
      <button class="ds-btn" id="cdUp" style="flex:none">ارفع صورة</button>
     </div>
     <input type="file" id="cdFile" accept="image/*,video/*" style="display:none">
+    <label class="ds-lab" style="margin-top:8px">تكرار الوسائط (صورة متحركة أو فيديو)</label>
+    <div class="ds-seg" id="cdLoop">
+     <button type="button" data-v="1" class="${p.mLoop!=0?"on":""}">يلف على طول المدة</button>
+     <button type="button" data-v="0" class="${p.mLoop==0?"on":""}">مرة واحدة بس</button>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">عدد اللفات (0 = على قد المدة)<input class="ds-in" type="number" min="0" max="20" step="1" id="cdRep" value="${+p.mRep||0}"></label>
+    </div>
     <p class="ds-note" style="margin:4px 0 0">${window.ImageDecoder?"":"المتصفح ده مفيهوش ImageDecoder، فالصور المتحركة (GIF/WebP) هتطلع بأول فريم في التصدير. الفيديو مش متأثر."}</p>
     <label class="ds-lab" style="margin-top:8px">النص</label>
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
@@ -308,6 +345,11 @@
      }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
+   const lseg=host.querySelector("#cdLoop");
+   if(lseg)lseg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    lseg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    ctx.set({mLoop:+b.dataset.v},true)};
+   bind("#cdRep","mRep",1);
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
    bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
    const list=host.querySelector("#cdTrayList");
@@ -370,6 +412,6 @@
   }
  };
  try{STC.reg(TOOL)}catch(e){}
- try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll}catch(e){}
+ try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll;TOOL.primeOne=primeOne}catch(e){}
  window.CARDTOOL=TOOL;
 })();
