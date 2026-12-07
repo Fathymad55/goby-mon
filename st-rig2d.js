@@ -44,8 +44,21 @@ const FACES={
  G:{skullW:1.06,jawW:0.89,jawL:0.85,chinW:0.80,soft:1,eyeGap:1.08,eyeSize:1.12,browW:0.50,browLen:0.82,noseW:0.86,mouthW:1.02,eyeShape:1,age:0},
  H:{skullW:0.96,jawW:0.99,jawL:1.01,chinW:0.95,soft:.4,eyeGap:0.96,eyeSize:0.92,browW:0.88,browLen:1.04,noseW:1.12,mouthW:0.92,eyeShape:2,age:0},
  I:{skullW:1.00,jawW:0.93,jawL:1.05,chinW:0.87,soft:1,eyeGap:1.02,eyeSize:1.00,browW:0.60,browLen:0.92,noseW:0.95,mouthW:1.05,eyeShape:1,age:1}};
-const M={hipH:112,spine:32,chest:30,neck:13.4,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
+const BASE_M={hipH:112,spine:32,chest:30,neck:13.4,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
  hipHalf:9.45,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
+/* نسب الشخصية = باراميتر. heads = طول الشخصية بالرؤوس (7.16 = الوضع الحالي، 3.15 = رسمة v5).
+   كل المقاسات الخطية بتتدرّج من قيمة واحدة، والراس بتفضل زي ما هي فالنتيجة كارتون بأرجل أقصر. */
+const HEADS_DEF=7.16, HEAD_REL=["eyeX","eyeY"];
+function rigM(ch){
+ const heads=(ch&&ch.heads)?+ch.heads:HEADS_DEF;
+ const nonHead=BASE_M.hipH+BASE_M.spine+BASE_M.chest+BASE_M.neck;
+ const s=(BASE_M.headR*2*(heads-1))/nonHead;
+ const out={};
+ for(const k in BASE_M) out[k]=(HEAD_REL.indexOf(k)>=0||k==="headR")?BASE_M[k]:BASE_M[k]*s;
+ out.heads=heads; out.headScale=s;
+ return out;
+}
+let M=rigM({});
 
 function capPath(g,a,b,ra,rb){
  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
@@ -270,6 +283,7 @@ function gaitFoot(ph,S,lift){
 }
 
 function buildPose(p,t){
+ M=rigM(p&&p.char);
  if(p.char&&p.char.look&&LOOKS[p.char.look])p=Object.assign({},p,{char:Object.assign({},p.char,LOOKS[p.char.look])});
  const S=resolveSeq(p,t);
  const S2=resolveSeq(p,Math.max(0,t-.085)), S3=resolveSeq(p,Math.max(0,t-.17));
@@ -571,12 +585,15 @@ function makeCam(p,W,H,t,P){
  const cpitch=((kf&&kf.pitch!=null?kf.pitch:(c.pitch||7)))*RAD;
  const dist=((kf&&kf.dist!=null)?kf.dist:(c.dist||520));
  let tx=(kf&&kf.tx!=null)?kf.tx:(c.tx||0), tz=(kf&&kf.tz!=null)?kf.tz:(c.tz||0), ty=(kf&&kf.ty!=null)?kf.ty:(c.ty||78);
+ // الكاميرا بتتقاس على طول الشخصية الفعلي فالقالب بيشيلها كاملة على أي نسب
+ const chUnits=M.hipH+M.spine+M.chest+M.neck+2*M.headR, hScale=chUnits/217.8;
+ const distFit=dist*hScale; ty=ty*hScale;
  if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=P.hipH*.9}
  const target=V(tx,ty,tz);
  const fov=clamp((c.fov||42)*RAD,.25,1.4);
  const focal=Math.min(W,H*1.15)/(2*Math.tan(fov/2));
  const dir=V(Math.sin(cyaw)*Math.cos(cpitch),Math.sin(cpitch),Math.cos(cyaw)*Math.cos(cpitch));
- const pos=vadd(target,vmul(dir,dist));
+ const pos=vadd(target,vmul(dir,distFit));
  const fwd=vmul(dir,-1);
  const right=vnorm(vcross(V(0,1,0),dir));
  const up=vnorm(vcross(dir,right));
@@ -771,6 +788,7 @@ function headShape(g,cam,P,fill,L){
 
 /* ---------- رسم الشخصية ---------- */
 function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
+ M=rigM(ch);
  if(ch.look&&LOOKS[ch.look])ch=Object.assign({},ch,LOOKS[ch.look]);
  P.face=FACES[ch.face||'A']||FACES.A;
  const BT=P.BT||{};
