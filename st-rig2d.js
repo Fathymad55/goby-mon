@@ -284,6 +284,14 @@ function gaitFoot(ph,S,lift){
 
 function buildPose(p,t){
  M=rigM(p&&p.char);
+ const chU=M.hipH+M.spine+M.chest+M.neck+2*M.headR, hS=chU/217.8;
+ // ارتفاع القعدة من الكرسي اللي في المشهد، ومقاسه بيتدرّج مع طول الشخصية
+ if(p&&p.char&&p.scene&&p.scene.props){
+  const SEAT={chair:48,sofa:44,bench:46};
+  let best=null;
+  for(const q of p.scene.props){ if(SEAT[q.type]!=null){best=q;break} }
+  if(best)p.char.seatY=SEAT[best.type]*(best.s||1)*hS;
+ }
  if(p.char&&p.char.look&&LOOKS[p.char.look])p=Object.assign({},p,{char:Object.assign({},p.char,LOOKS[p.char.look])});
  const S=resolveSeq(p,t);
  const S2=resolveSeq(p,Math.max(0,t-.085)), S3=resolveSeq(p,Math.max(0,t-.17));
@@ -2760,7 +2768,8 @@ function render(cv,p,t,opts){
  const ENVSTREET=(env==="street"||env==="park");
  const props=(p.scene.props||[]).filter(pr=>ENVSTREET||["streetlamp","bench","sign","tree","car"].indexOf(pr.type)<0||pr.always);
  const chD=cam.proj(P.hip).z;
- const plist=props.map(pr=>{const st=propState(pr,t);return {pr:pr,st:st,d:cam.proj(V(st.x,0,st.z)).z}}).sort((a,b)=>b.d-a.d);
+ const pScale=(M.hipH+M.spine+M.chest+M.neck+2*M.headR)/217.8;
+ const plist=props.map(pr=>{const st=propState(pr,t); st.s=(st.s||1)*pScale;return {pr:pr,st:st,d:cam.proj(V(st.x,0,st.z)).z}}).sort((a,b)=>b.d-a.d);
  const drawProp=o=>{
   const fn=PROPS[o.pr.type]; if(!fn)return;
   shadow(g,cam,V(o.st.x,0,o.st.z),40*(o.st.s||1),.22*(T.inten||1)+.05);
