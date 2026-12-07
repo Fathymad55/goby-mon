@@ -566,12 +566,15 @@ window.SBLIB=(()=>{
     }
     return f;
    };
-   const textOnQuad=(txt,X,Z0,Z1,Y0,Y1,bw,bh,fontPx,col)=>{
+   /* النص على حيطة مايلة: اتجاه القراءة على الحيطة بيتقدّم ناحية الشمال على الشاشة،
+     فأول النص هو الكورنر اللي على أقصى اليمين، والقاعدة بتتقدّم منه للشمال ولفوق لتحت.
+     لو بدأنا من الكورنر الشمال بقت الحروف مقلوبة (دي كانت بتطلع مايلة بالمقلوب). */
+  const textOnQuad=(txt,X,Z0,Z1,Y0,Y1,bw,bh,fontPx,col)=>{
     const a=P(X,Y1,Z0),b=P(X,Y1,Z1),d=P(X,Y0,Z1),e=P(X,Y0,Z0);
-    const left=a.x<b.x?a:b, right=a.x<b.x?b:a;
-    const bl=left===a?e:d;
+    const start=a.x>=b.x?a:b, end=a.x>=b.x?b:a;
+    const base=start===a?e:d;
     c.save();
-    c.transform((right.x-left.x)/bw,(right.y-left.y)/bw,(bl.x-left.x)/bh,(bl.y-left.y)/bh,left.x,left.y);
+    c.transform((end.x-start.x)/bw,(end.y-start.y)/bw,(base.x-start.x)/bh,(base.y-start.y)/bh,start.x,start.y);
     c.fillStyle=col;c.textAlign="center";c.textBaseline="alphabetic";
     const fs=fitFont(txt,bw*.86,fontPx);
     c.font="700 "+fs+"px CairoSB, Tajawal, sans-serif";
@@ -834,6 +837,65 @@ window.SBLIB=(()=>{
   x.strokeStyle="#d8d2c0";x.lineWidth=Math.max(2,s*.03);x.beginPath();x.arc(cx+w2*.52,cy-h2*.55,w2*.22,-1.1,1.1);x.stroke();
   x.fillStyle="#6a4a2a";x.beginPath();x.ellipse(cx,cy-h2,w2*.46,w2*.12,0,0,TAU);x.fill();
   x.fillStyle="rgba(255,255,255,.35)";x.fillRect(cx-w2*.28,cy-h2*.86,w2*.12,h2*.5)});
+
+ /* ---------- طقم قهوة بلدي: كل عنصر مقاسه الحقيقي نسبةً لعرضه ----------
+    عرابيز وكراسي القهاوي نسبة الارتفاع للعرض فيها معروفة، فالعنصر بيتحط بمقياسه
+    الحقيقي من الإسقاط: s = عرضه بالمتر × f/Z. */
+ def("cafe_table","ترابيزة قهوة",(x,cx,cy,s)=>{
+  const h=s*1.05,top=s*.98,th=Math.max(3,s*.055),lw=Math.max(2,s*.055);
+  x.fillStyle="#5a3f28";
+  x.fillRect(cx-top*.42,cy-h,lw,h);x.fillRect(cx+top*.42-lw,cy-h,lw,h);
+  x.fillRect(cx-top*.40,cy-h*.44,top*.80,Math.max(2,s*.035));
+  rr(x,cx-top/2,cy-h,top,th,Math.max(2,s*.02),"#8a6a44");
+  x.fillStyle="rgba(255,255,255,.08)";x.fillRect(cx-top*.46,cy-h,top*.92,Math.max(1,th*.3))});
+
+ def("cafe_chair","كرسي قهوة",(x,cx,cy,s)=>{
+  const h=s*2.05,sw=s*.9,lw=Math.max(2,s*.09);
+  x.fillStyle="#5a3f28";
+  x.fillRect(cx-sw*.44,cy-h*.48,lw,h*.48);x.fillRect(cx+sw*.44-lw,cy-h*.48,lw,h*.48);
+  x.fillRect(cx-sw*.40,cy-h,lw,h*.52);x.fillRect(cx+sw*.40-lw,cy-h,lw,h*.52);
+  x.fillStyle="#6a4a2a";x.fillRect(cx-sw*.46,cy-h*.48,sw*.92,Math.max(2,s*.08));
+  x.fillStyle="#c9a96a";x.fillRect(cx-sw*.42,cy-h*.53,sw*.84,Math.max(2,s*.1));
+  x.fillStyle="#6a4a2a";
+  x.fillRect(cx-sw*.44,cy-h,sw*.88,Math.max(2,s*.1));
+  x.fillRect(cx-sw*.44,cy-h*.82,sw*.88,Math.max(2,s*.08));
+  x.fillRect(cx-sw*.44,cy-h*.64,sw*.88,Math.max(2,s*.08))});
+
+ def("cafe_awning","مظلة قهوة",(x,cx,cy,s)=>{
+  const w=s,h=s*.34,y=cy-h,n=8;
+  x.fillStyle="#4a4a52";x.fillRect(cx-w*.46,cy-h,s*.04,h);x.fillRect(cx+w*.42,cy-h,s*.04,h);
+  for(let i=0;i<n;i++){x.fillStyle=i%2?"#c4553f":"#f0e6d2";
+   x.beginPath();x.moveTo(cx-w/2+i*w/n,y);x.lineTo(cx-w/2+(i+1)*w/n,y);
+   x.lineTo(cx-w/2+(i+1)*w/n,y+h*.62);x.lineTo(cx-w/2+i*w/n,y+h*.62);x.closePath();x.fill()}
+  for(let i=0;i<n*2;i++){x.fillStyle=i%2?"#c4553f":"#f0e6d2";
+   x.beginPath();x.arc(cx-w/2+i*w/(n*2)+w/(n*4),y+h*.62,w/(n*4),0,Math.PI);x.fill()}});
+
+ def("lantern","فانوس",(x,cx,cy,s)=>{
+  const h=s*1.6,top=cy-h;
+  x.strokeStyle="#2a2a30";x.lineWidth=Math.max(1,s*.04);x.beginPath();x.moveTo(cx,top-s*.55);x.lineTo(cx,top);x.stroke();
+  const g=x.createRadialGradient(cx,cy-h*.45,1,cx,cy-h*.45,s*1.7);
+  g.addColorStop(0,"rgba(255,190,90,.5)");g.addColorStop(1,"rgba(255,190,90,0)");
+  x.fillStyle=g;x.beginPath();x.arc(cx,cy-h*.45,s*1.7,0,TAU);x.fill();
+  x.fillStyle="#c8a45a";x.beginPath();x.moveTo(cx-s*.28,top+s*.12);x.lineTo(cx+s*.28,top+s*.12);x.lineTo(cx+s*.2,top);x.lineTo(cx-s*.2,top);x.closePath();x.fill();
+  rr(x,cx-s*.26,top+s*.12,s*.52,h*.52,Math.max(2,s*.05),"#e8c46a");
+  rr(x,cx-s*.17,top+s*.22,s*.34,h*.34,3,"#ffe9a8");
+  x.fillStyle="#c8a45a";x.beginPath();x.moveTo(cx-s*.3,top+h*.64);x.lineTo(cx+s*.3,top+h*.64);x.lineTo(cx+s*.18,top+h*.8);x.lineTo(cx-s*.18,top+h*.8);x.closePath();x.fill()});
+
+ def("teapot","براد شاي",(x,cx,cy,s)=>{
+  const h=s*.95;
+  rr(x,cx-s*.3,cy-h*.72,s*.6,h*.6,Math.max(2,s*.08),"#b9c2c8");
+  x.fillStyle="#9aa4ac";x.fillRect(cx-s*.34,cy-h*.74,s*.68,Math.max(2,s*.1));
+  x.strokeStyle="#9aa4ac";x.lineWidth=Math.max(2,s*.07);
+  x.beginPath();x.moveTo(cx+s*.28,cy-h*.6);x.quadraticCurveTo(cx+s*.5,cy-h*.5,cx+s*.3,cy-h*.3);x.stroke();
+  x.beginPath();x.moveTo(cx-s*.3,cy-h*.55);x.lineTo(cx-s*.48,cy-h*.72);x.stroke();
+  x.fillStyle="#3a2a20";x.beginPath();x.arc(cx,cy-h*.78,s*.06,0,TAU);x.fill()});
+
+ def("radio","راديو",(x,cx,cy,s)=>{
+  const h=s*.7;rr(x,cx-s*.5,cy-h,s,h,Math.max(2,s*.06),"#6a4a2a");
+  x.fillStyle="#c9b48a";x.fillRect(cx-s*.42,cy-h*.92,s*.36,h*.6);
+  for(let i=0;i<4;i++){x.fillStyle="#3a2a20";x.fillRect(cx-s*.4,cy-h*.88+i*h*.15,s*.32,Math.max(1,h*.04))}
+  x.fillStyle="#2a2018";x.beginPath();x.arc(cx+s*.26,cy-h*.62,s*.1,0,TAU);x.fill();
+  x.fillStyle="#e8c46a";x.beginPath();x.arc(cx+s*.26,cy-h*.62,s*.04,0,TAU);x.fill()});
 
  def("sofa","كنبة",(x,cx,cy,s)=>{rr(x,cx-s*.45,cy-s*.3,s*.9,s*.2,6,"#7a5a52");rr(x,cx-s*.45,cy-s*.5,s*.9,s*.16,6,"#8a6a62");
   R(x,cx-s*.4,cy-s*.3,s*.06,s*.12,"#5a3f3a");R(x,cx+s*.4,cy-s*.3,s*.06,s*.12,"#5a3f3a")});
