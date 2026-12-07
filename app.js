@@ -833,6 +833,20 @@ function fxHub(add,g){
   add(TRANS[k].n,TRANS[k].gl!==undefined?"◆":thumb((x,sz)=>{x.fillStyle="#181a26";x.fillRect(0,0,sz,sz);x.save();let o={};try{o=TRANS[k].f(.5,sz,sz,1)||{}}catch(e){}x.globalAlpha=o.a??1;x.translate(o.tx||0,o.ty||0);const gq=x.createLinearGradient(0,0,sz,sz);gq.addColorStop(0,"#ff7ab6");gq.addColorStop(1,"#7dd3fc");x.fillStyle=gq;x.fillRect(sz*.12,sz*.2,sz*.76,sz*.6);x.restore()}),()=>{const c=need();if(!c)return;snap();c.trIn=k;insp();req();toast("دخول: "+TRANS[k].n+" (الخروج من اللوحة)")})}
  fxGroup(g,"مؤثرات طبقات (Overlays)",Object.keys(OVER).length+" مؤثر");
  for(const k in OVER)for(let i=0;i<(k==="shake"?1:3);i++)add(OVER[k][0]+(i?" "+(i+1):""),thumb((x,sz)=>{const gr=x.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,"#3a4fc9");gr.addColorStop(1,"#c43a73");x.fillStyle=gr;x.fillRect(0,0,sz,sz);x.fillStyle="#ffffffaa";x.beginPath();x.arc(sz*.35,sz*.55,18,0,7);x.fill();x.fillRect(sz*.5,sz*.4,34,34);try{OVER[k][1](x,sz,sz,1.3,PAL[i%PAL.length],.5)}catch(e){}x.globalCompositeOperation="source-over";x.globalAlpha=1}),()=>addClip({type:"fx",track:"fx",kind:k,pal:i,dur:k==="flash"?.4:Math.max(S.defDur||5,S.dur-S.t),p:{amt:1+i}}));
+ if(window.STFX&&window.addLibFxClip){
+  const libs=STFX.LIST.filter(([k])=>k!=="none");
+  fxGroup(g,"مكتبة المؤثرات المشتركة (كليب مؤثر على التايم لاين)",libs.length+" نوع");
+  for(const [k,n] of libs)add(n,thumb((x,sz)=>{
+    const gr=x.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,"#22305a");gr.addColorStop(1,"#5b2b52");x.fillStyle=gr;x.fillRect(0,0,sz,sz);
+    x.fillStyle="#ffffffcc";x.beginPath();x.arc(sz*.5,sz*.5,sz*.22,0,7);x.fill();
+    try{const tmp=document.createElement("canvas");tmp.width=sz;tmp.height=sz;const tg=tmp.getContext("2d");tg.drawImage(x.canvas,0,0,sz,sz,0,0,sz,sz);
+      const out=document.createElement("canvas");out.width=sz;out.height=sz;const og=out.getContext("2d");
+      STFX.apply(og,STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{})),tmp,sz,sz,1,false);
+      x.clearRect(0,0,sz,sz);x.drawImage(out,0,0)}catch(e){}
+  }),()=>{const fx=[STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{}))];
+    const c=addLibFxClip(fx,S.t,Math.max(1,(S.dur||6)-S.t));
+    try{toast(c?"مؤثر «"+n+"» اتضاف على التايم لاين":"مفيش مسار متاح")}catch(e){}})
+ }
  const note=document.createElement("div");note.style.cssText="grid-column:1/-1;margin:10px 2px;padding:8px 10px;border-radius:10px;background:#ffffff0d;color:var(--mu);font-size:11px;line-height:1.7";
  note.textContent="الأقنعة (Masks) لسه مش موجودة — جاية في ستيدج جاي. المتاح حاليًا: قص الإطار وكرومات كي من لوحة العنصر.";
  g.appendChild(note)}
