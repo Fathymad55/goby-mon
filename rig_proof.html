@@ -14,7 +14,8 @@ const cv=document.getElementById('c');
 cv.width=parseInt(Q.get('w')||'1280'); cv.height=parseInt(Q.get('h')||'720');
 const sex=Q.get('sex')||'m';
 const P=RIG2D.DEF();
-P.char.height=1.65; P.dialog=0; P.cast=[]; if(Q.get('heads'))P.char.heads=parseFloat(Q.get('heads')); if(Q.get('flat')!=='0'){P.char.flat=1;P.char.head2d=1;P.char.skin='#f2efe8';P.char.hair='#322218';P.char.shirt='#748cb2';P.char.pants='#3a3f4a';P.char.shoes='#2b2b2b';}
+P.char.height=1.65; P.dialog=0; P.cast=[]; if(Q.get('heads'))P.char.heads=parseFloat(Q.get('heads')); if(Q.get('follow')==='1'){P.cam=P.cam||{};P.cam.follow=true;}
+ if(Q.get('flat')!=='0'){P.char.flat=1;P.char.head2d=1;P.char.skin='#f2efe8';P.char.hair='#322218';P.char.shirt='#748cb2';P.char.pants='#3a3f4a';P.char.shoes='#2b2b2b';}
 P.seq=[
  {t:0,dur:1.0,act:"idle",x0:-40,x1:-40,yaw0:0,yaw1:0},
  {t:1.0,dur:2.4,act:"walk",x0:-300,x1:-40,yaw0:90,yaw1:90},
