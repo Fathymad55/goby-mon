@@ -71,6 +71,7 @@ function cap(g,a,b,ra,rb,fill,light,stroke,lw){
  if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1.2;g.stroke()}
 }
 
+let FLATV=0;
 function limbSil(g,cam,pts,rads,fill,L,stroke,lw,flat){
  const P=pts.map((p,i)=>{const q=cam.proj(p);return {x:q.x,y:q.y,r:Math.max(.8,rads[i]*q.s),vis:q.vis}});
  for(const q of P)if(!q.vis)return;
@@ -103,11 +104,14 @@ function limbSil(g,cam,pts,rads,fill,L,stroke,lw,flat){
  g.closePath();
  if(stroke==="__path")return;
  const mid=Math.floor(n/2), rr=Math.max(2,P[mid].r), lx=(L&&L.x)||-.7, ly=(L&&L.y)||-.7;
- const gr=g.createLinearGradient(P[mid].x+lx*rr,P[mid].y+ly*rr,P[mid].x-lx*rr*1.15,P[mid].y-ly*rr*1.15);
- if(flat){gr.addColorStop(0,shadeC(fill,1.06));gr.addColorStop(.5,fill);gr.addColorStop(1,shadeC(fill,.88))}
- else{gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62))}
- g.fillStyle=gr;g.fill();
- if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||1;g.stroke()}
+ if(FLATV){ g.fillStyle=fill; g.fill(); }
+ else{
+  const gr=g.createLinearGradient(P[mid].x+lx*rr,P[mid].y+ly*rr,P[mid].x-lx*rr*1.15,P[mid].y-ly*rr*1.15);
+  if(flat){gr.addColorStop(0,shadeC(fill,1.06));gr.addColorStop(.5,fill);gr.addColorStop(1,shadeC(fill,.88))}
+  else{gr.addColorStop(0,shadeC(fill,1.2));gr.addColorStop(.48,fill);gr.addColorStop(1,shadeC(fill,.62))}
+  g.fillStyle=gr;g.fill();
+ }
+ if(stroke){g.strokeStyle=stroke;g.lineWidth=(lw||1)*(FLATV?1.9:1);g.stroke()}
 }
 
 function ik2(root,target,a,b,pole){
@@ -722,9 +726,10 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
  P.face=FACES[ch.face||'A']||FACES.A;
  const BT=P.BT||{};
  const F=P.headF;
+ FLATV=ch.flat?1:0;
  const h=P.h,bd=P.bd, skin=ch.skin||"#e8b98f", shirt=ch.shirt||"#3f6fd8", pants=ch.pants||"#2a2f45",
   shoes=ch.shoes||"#1a1a22", hairC=ch.hair||"#241a17", line=shadeC(skin,.35);
- const OUT=ch.outline===0?null:alpha(shadeC(shirt,.25),.55);
+ const OUT=ch.outline===0?null:(ch.flat?alpha("#141414",.88):alpha(shadeC(shirt,.25),.55));
  const items=[];
  const push=(z,fn)=>items.push({z:z,f:fn});
  const dep=pt=>{const q=cam.proj(pt);return q.vis?q.z:0};
@@ -1438,7 +1443,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   push(dep(vlerp(sh,ha,.5))-2.2,()=>{
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
-   const armR=[rUp*.98,rUp*.88,rUp*.72];
+   const armR=[rUp*1.42,rUp*.92,rUp*.72];   // wider deltoid so the sleeve merges into the torso
    limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
    const gripAmt=(ch.hold&&ch.hold.type&&((ch.hold.hand||"R")===side))?1:clamp(ch.grip==null?.34:ch.grip,0,1);
    drawHand(ha,hd,side,gripAmt,armR[2]*1.18,skin,sl);
@@ -2548,7 +2553,7 @@ function DEF(){
  const t0=5.4, dur=Math.round((t0+vt.dur+1.3)*10)/10;
  return {
   w:1280,h:720,dur:dur,
-  char:{skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
+  char:{flat:0,skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
    eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
    top:"sweater",bottom:"trousers",hat:"none",face:"auto",bodyType:"man"},
   dir:{auto:1,yaw:0},
