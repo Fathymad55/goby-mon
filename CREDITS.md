@@ -21,3 +21,18 @@ CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 The CC BY entries keep their author credit here and in `sound/manifest.json`. Share-alike material is deliberately absent: it would reach the whole project.
+
+## Tool sounds (sound/foley/)
+
+Sourced and in the repo, **not wired yet**: no studio tool fires these as of 0.99.87. They are here for the card tool's drop / swing / spin events.
+
+| File | Used for | Licence | Source | Author |
+|---|---|---|---|---|
+| chain_rattle_keys_05.ogg | card drop, chain rattle (0.57 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| chain_rattle_keys_06.ogg | card drop, longer rattle (0.64 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| swing_creak_01.ogg | swing creak (0.48 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| swing_creak_02.ogg | swing creak, shorter (0.39 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| spin_whoosh_air.ogg | spin whoosh (1.40 s, from air_move.wav) | CC0 1.0 | https://opengameart.org/content/air-woosh-move | Almitory |
+| chain_heavy_winch.ogg | heavier chain alternative (1.81 s, from "winch - Marker #2.wav") | CC0 1.0 | https://opengameart.org/content/chain-winch-sounds | bart |
+
+CC0 1.0 needs no attribution; the credit is kept anyway. The key and creak files are the pack's own Ogg files unchanged; the whoosh and the winch were converted to Ogg Vorbis (q5) from the original WAVs.
