@@ -172,6 +172,13 @@
   $("#mlFile").onclick=()=>{const f=$("#file");if(f)f.click()};
   $("#mlDir").onclick=()=>{const d=$("#dir");if(d)d.click()};
   let sig="";
+  const io=("IntersectionObserver" in window)?new IntersectionObserver(es=>{es.forEach(en=>{if(!en.isIntersecting)return;const el=en.target;io.unobserve(el);
+    const mm=(window.S&&S.media)||[];const it=mm[+el.dataset.i];
+    if(!it){el.textContent="";return}
+    if(!(it.th&&it.th.tagName==="CANVAS")){el.textContent=it.kind==="audio"?"\u266a":"\u25b6";return}
+    const c=document.createElement("canvas");c.width=c.height=96;const g2=c.getContext("2d");
+    try{g2.drawImage(it.th,0,0,96,96)}catch(e){g2.fillStyle="#1b1e24";g2.fillRect(0,0,96,96)}
+    if(el.parentNode)el.parentNode.replaceChild(c,el);})},{root:null,rootMargin:"140px",threshold:0}):null;
   const paint=()=>{
    const media=(window.S&&S.media)||[];
    const ns=media.map(m=>m.name).join("|");
@@ -189,10 +196,15 @@
     else{el=document.createElement("div");el.className="ml-ph";el.textContent=m.kind==="audio"?"♪":"▶"}
     d.appendChild(el);const sp=document.createElement("span");sp.textContent=m.name;d.appendChild(sp);
     g.appendChild(d);
+    if(io)io.observe(el);
    });
    if(!media.length){const e=document.createElement("div");e.style.cssText="grid-column:1/-1;font-size:10.5px;line-height:1.6;color:#6f747d;padding:10px 4px";e.textContent="لسه فاضية — استورد صور أو صوت أو فيديو.";g.appendChild(e)}
   };
-  paint();setInterval(paint,1000);
+  paint();
+  const kick=()=>setTimeout(paint,350);
+  document.addEventListener("change",e=>{const t=e.target;if(t&&(t.id==="file"||t.id==="dir"))kick()},true);
+  ["drop","dragover"].forEach(ev=>document.addEventListener(ev,()=>kick(),true));
+  const l2=$("#lib");if(l2)new MutationObserver(()=>{if(l2.classList.contains("open"))paint()}).observe(l2,{attributes:true,attributeFilter:["class"]});
  }
 
  /* ---------- ٨) رؤوس التراكات على الشمال زي Resolve ---------- */
@@ -215,13 +227,21 @@
    "#mobbar .mbsp{flex:1}"+
    "#mobMenu{position:fixed;top:44px;left:6px;right:6px;z-index:89;display:none;flex-direction:column;gap:5px;padding:8px;background:#17181b;border:1px solid #6c8cff;border-radius:10px;max-height:68vh;overflow:auto;box-shadow:0 14px 40px #000c}"+
    "#mobMenu.open{display:flex}#mobMenu>*{width:100%!important;min-width:0!important;justify-content:flex-start!important;text-align:right}"+
-   "body.mobtop #top{display:none!important}body.mobtop #app{padding-top:42px!important}";
+   "body.mobtop #top{display:none!important}body.mobtop #app{padding-top:42px!important}"+
+   "#mobveil{position:fixed;inset:0;background:#000a;z-index:38;display:none}#mobveil.on{display:block}"+
+   "@media (max-width:820px){"+
+   "#lib{overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;width:min(85vw,320px)!important}"+
+   "#lib #tabs .tgrp{min-height:38px!important;padding:5px 6px!important;font-size:12px!important}"+
+   "#lib #tabs .tgb{gap:3px!important;padding:2px 0 4px!important}#lib #tabs .tgb button{min-height:38px!important;font-size:12px!important}"+
+   "body.mobtop #grid{position:fixed!important;left:0!important;right:auto!important;top:44px!important;bottom:0!important;width:min(85vw,320px)!important;max-height:none!important;border-radius:0 12px 12px 0!important;z-index:46!important;padding:8px!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}"+
+   "body.mobtop.gp #tabs{display:none!important}"+
+   "#grid .mobback{grid-column:1/-1;position:sticky;top:0;height:36px;border-radius:9px;background:#24262c;color:#e8eaf0;border:1px solid #3a3e46;font-size:13px;font-weight:800;z-index:3}";
   document.head.appendChild(st);
   document.body.classList.add("mobtop");
   const bar=document.createElement("div");bar.id="mobbar";
   const mb=document.createElement("button");mb.id="mobMenuBtn";mb.textContent="\u2630";mb.title="كل الأدوات";
   const lb=document.createElement("button");lb.textContent="\u0627\u0644\u0645\u0643\u062a\u0628\u0629";
-  lb.onclick=()=>{const l=$("#lib"),n=$("#insp");if(!l)return;const on=l.classList.toggle("open");if(on&&n)n.classList.remove("open")};
+  lb.onclick=()=>{const l=$("#lib"),n=$("#insp");if(!l)return;const on=l.classList.toggle("open");if(on&&n)n.classList.remove("open");if(on){try{if(window.gPanel&&document.body.classList.contains("gp"))gPanel(false)}catch(_){}}};
   const ib=document.createElement("button");ib.textContent="\u062e\u0635\u0627\u0626\u0635";
   ib.onclick=()=>{const n=$("#insp"),l=$("#lib");if(!n)return;const on=n.classList.toggle("open");if(on&&l)l.classList.remove("open")};
   const sp=document.createElement("span");sp.className="mbsp";
@@ -234,6 +254,22 @@
    c.style.cssText="position:absolute;top:2px;left:4px;z-index:9;width:22px;height:22px;line-height:18px;text-align:center;border-radius:6px;background:#24262c;color:#e8eaf0;border:1px solid #3a3e46;font-size:15px";
    c.onclick=e=>{e.stopPropagation();el.classList.remove("open")};
    el.style.position="fixed";el.insertBefore(c,el.firstChild)});
+  const veil=document.createElement("div");veil.id="mobveil";document.body.appendChild(veil);
+  const closeAll=()=>{["#lib","#insp"].forEach(q=>{const el=$(q);if(el)el.classList.remove("open")});veil.classList.remove("on")};
+  veil.onclick=closeAll;
+  const syncVeil=()=>{const o=($("#lib")&&$("#lib").classList.contains("open"))||($("#insp")&&$("#insp").classList.contains("open"));veil.classList.toggle("on",!!o)};
+  [["#lib",-1],["#insp",1]].forEach(([sel,dir])=>{const el=$(sel);if(!el)return;
+   new MutationObserver(syncVeil).observe(el,{attributes:true,attributeFilter:["class"]});
+   if(el.dataset.sw)return;el.dataset.sw="1";let x0=0,y0=0;
+   el.addEventListener("touchstart",e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});
+   el.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(!t)return;const dx=t.clientX-x0,dy=t.clientY-y0;
+    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4&&dx*dir>0)closeAll()},{passive:true})});
+  const gb=$("#grid");
+  const backBtn=()=>{if(!gb||gb.querySelector(".mobback"))return;const bb=document.createElement("button");bb.className="mobback";bb.textContent="\u2039 \u0627\u0644\u0623\u0642\u0633\u0627\u0645";
+   bb.onclick=e=>{e.stopPropagation();const on=document.querySelector("#tabs button[data-t].on");if(on)on.click();else try{if(window.gPanel)gPanel(false)}catch(_){}};
+   gb.insertBefore(bb,gb.firstChild)};
+  backBtn();
+  if(gb)new MutationObserver(()=>backBtn()).observe(gb,{childList:true});
   document.addEventListener("click",e=>{if(!menu.contains(e.target)&&e.target!==mb)menu.classList.remove("open")});
   fillMenu();
   function fillMenu(){
@@ -245,6 +281,22 @@
    if(p&&n&&n.value)p.textContent=n.value;
   }
  }
+ function floatFix(){
+  const b=$("#bNew3D");if(!b||b.dataset.fx)return;b.dataset.fx="1";
+  const off=()=>{try{return localStorage.getItem("goby_bNew3D_off")==="1"}catch(e){return false}};
+  const apply=()=>{b.style.display=off()?"none":"";const rb=$("#bNew3DOn");if(rb)rb.style.display=off()?"":"none"};
+  const cs=getComputedStyle(b);if(cs.position==="static")b.style.position="relative";
+  const x=document.createElement("span");x.textContent="\u00d7";x.title="\u0642\u0641\u0644 \u0627\u0644\u0632\u0631\u0627\u0631";
+  x.style.cssText="position:absolute;top:-7px;left:-7px;width:17px;height:17px;line-height:15px;text-align:center;border-radius:50%;background:#2a2d34;color:#e8eaf0;border:1px solid #4a4f58;font-size:12px;z-index:6;cursor:pointer";
+  x.onclick=e=>{e.stopPropagation();e.preventDefault();try{localStorage.setItem("goby_bNew3D_off","1")}catch(_){}apply()};
+  b.appendChild(x);
+  const pb=$("#projbar");
+  if(pb&&!$("#bNew3DOn")){const rb=document.createElement("button");rb.id="bNew3DOn";rb.textContent="\u0645\u0634\u0631\u0648\u0639 3D";rb.title="\u0625\u0638\u0647\u0627\u0631 \u0632\u0631\u0627\u0631 \u0645\u0634\u0631\u0648\u0639 3D \u0645\u0646 \u062c\u062f\u064a\u062f";
+   rb.style.cssText="height:24px;font-size:11px;padding:0 8px;border-radius:7px;display:none";
+   rb.onclick=()=>{try{localStorage.removeItem("goby_bNew3D_off")}catch(_){}apply()};
+   pb.appendChild(rb)}
+  apply();
+ }
  function boot(){
   try{splitter()}catch(e){}
   try{zoomTL()}catch(e){}
@@ -255,6 +307,7 @@
   try{mediaLib()}catch(e){}
   try{trackLeft()}catch(e){}
   try{mobileTop()}catch(e){}
+  try{floatFix()}catch(e){}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
  setTimeout(boot,1200);
