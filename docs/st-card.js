@@ -1,0 +1,414 @@
+/* Goby mon — أداة الكروت: لوح معلّق وسهم ليبل.
+   المحرك في cards.js + physx.js. هنا الواجهة بس: نفس دالة الرسم في المعاينة والتصدير. */
+(function(){
+ if(window.STC&&STC.get&&STC.get("card"))return;
+ const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"]];
+ const HANGS=[["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
+ const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
+
+ /* عنصر الميديا بالاسم: صورة أو فيديو. الفيديو عنصر <video> والرسم بـ drawImage بيشتغل عليه. */
+ function mediaByName(nm){
+  try{return (S.media||[]).find(x=>(x.kind==="image"||x.kind==="video")&&x.name===nm)||null}catch(e){return null}
+ }
+ /* صورة متحركة مفكوكة (GIF/WebP): بنرسم الفريم اللي عند الوقت t على كانفس صغير وبنسلّمه للكارت. */
+ /* وقت الوسائط جوه المدة: يلف لآخر المدة (أو لعدد لفات محدد) وبعدها يقف على آخر فريم،
+    عشان صورة متحركة قصيرة أو مقطع قصير ما يجمّدش بعد أول مرة. */
+ function mediaT(p,t,dur){
+  const loop=(p&&p.mLoop)!=0, rep=Math.max(0,+((p&&p.mRep)||0));
+  const x=Math.max(0,t)*(+(p&&p.speed)||1);
+  if(!loop||!(dur>0))return Math.max(0,Math.min(x,(dur||1e9)-0.001));
+  if(rep>0){const max=dur*rep;return x>=max?dur-0.001:x%dur}
+  return x%dur;
+ }
+ function frameAt(m,t,loop,rep){
+  const F=m.frames;if(!F||!F.length)return null;
+  const total=F.reduce((a,f)=>a+(f.dur||100),0)||1;
+  let ms=Math.max(0,t*1000);
+  if(loop!==false){
+   const r=Math.max(0,+rep||0);
+   if(r>0){const max=total*r;ms=ms>=max?max-1:ms%total}
+   else ms=ms%total;
+  } else ms=Math.min(ms,total-1);
+  let acc=0;
+  for(let i=0;i<F.length;i++){acc+=F[i].dur||100;if(ms<acc)return F[i]}
+  return F[F.length-1];
+ }
+ function imgByName(nm,t,p){
+  const m=mediaByName(nm);if(!m)return null;
+  const loop=!(p&&p.mLoop==0), rep=+(p&&p.mRep||0);
+  if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src&&!m._animTried){
+   /* صورة متحركة وصلت من مشروع قديم أو من مكان تاني: بنفكها هنا مرة واحدة */
+   m._animTried=1;
+   ANIMIMG.fromURL(m.el.src,m.el.src).then(()=>{try{req&&req()}catch(e){}});
+  }
+  if((!m.frames||!m.frames.length)&&window.ANIMIMG&&m.el&&m.el.src){
+   const cv=ANIMIMG.pick(m.el.src,t,loop);
+   if(cv)return cv;
+  }
+  if(m.frames&&m.frames.length){
+   const f=frameAt(m,t,loop,rep)||m.frames[0];
+   const w=f.image.width||1,h=f.image.height||1;
+   if(!m._cv)m._cv=document.createElement("canvas");
+   if(m._cv.width!==w||m._cv.height!==h){m._cv.width=w;m._cv.height=h}
+   const g=m._cv.getContext("2d");g.clearRect(0,0,w,h);g.drawImage(f.image,0,0);
+   return m._cv;
+  }
+  return m.el||null;
+ }
+ /* سواقة وقت الفيديو في المعاينة. في التصدير primeAll بتظبطه بالظبط فالفرق بيبقى صفر. */
+ function driveVideo(p,t){
+  const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return;
+  const v=m.el;if(!isFinite(v.duration))return;
+  const want=mediaT(p,Math.max(0,t),v.duration);
+  if(Math.abs(v.currentTime-want)>0.06&&!v.seeking)try{v.currentTime=want}catch(e){}
+ }
+ /* التصدير من الاستوديو: بنوقف فيديو الكارت على الوقت المطلوب ونستنى الـseek قبل الرسم */
+ function primeOne(p,t){
+  const m=mediaByName(p&&p.img);if(!m||m.kind!=="video"||!m.el)return Promise.resolve();
+  const v=m.el;if(!isFinite(v.duration)||!v.duration)return Promise.resolve();
+  const want=mediaT(p,Math.max(0,t),v.duration);
+  if(Math.abs(v.currentTime-want)<0.002)return Promise.resolve();
+  return new Promise(res=>{let done=false;
+   const fin=()=>{if(done)return;done=true;try{v.removeEventListener("seeked",fin)}catch(e){}clearTimeout(tm);res()};
+   try{v.addEventListener("seeked",fin);v.currentTime=want}catch(e){return fin()}
+   const tm=setTimeout(fin,2000);
+  });
+ }
+ /* فكّ الصورة المتحركة (GIF/WebP) بفريماتها. لو ImageDecoder مش موجود بنرجع null وبنقولها في البانل. */
+ async function decodeAnimated(file){
+  if(!window.ANIMIMG)return null;
+  const r=await ANIMIMG.fromFile(file);
+  if(!r)return null;
+  return r.frames.map(f=>({image:f.cv,dur:f.dur}));
+ }
+ /* التصدير: نظبط فريم كل فيديو كارت قبل رسم الفريم. لو الـ seek ما ردّش في ٤ ثواني بنفشّل الفريم بدل ما نصدّر فريم غلط. */
+ function primeAll(t){
+  const seen=new Set(),jobs=[];
+  const clips=(typeof S!=="undefined"&&S&&S.clips)||(window.S&&window.S.clips)||[];
+  for(const c of clips){
+   const pp=c.params||c.p||null;if(!pp||!pp.img)continue;
+   const m=mediaByName(pp.img);if(!m||m.kind!=="video"||!m.el||seen.has(m))continue;
+   seen.add(m);
+   const v=m.el;
+   if(!isFinite(v.duration)){
+    /* مفيش metadata: بنستنى شوية، وبعدها بنفشل بصوت عالي بدل ما نتخطى بهدوء */
+    jobs.push(new Promise((res,rej)=>{
+     let done=false;
+     const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("loadedmetadata",on)}catch(e){}clearTimeout(tm);
+      ok?res():rej(new Error("فيديو الكارت «"+m.name+"» محمّلش الـmetadata — الفريم مش هيتصدّر صح"))};
+     const on=()=>fin(isFinite(v.duration));
+     try{v.addEventListener("loadedmetadata",on)}catch(e){return fin(false)}
+     const tm=setTimeout(()=>fin(isFinite(v.duration)),4000);
+     try{if(v.preload!=="auto")v.preload="auto";if(v.networkState===0)v.load()}catch(e){}
+    }));
+    continue;
+   }
+   const local=Math.max(0,t-(+c.start||0));
+   const want=Math.max(0,Math.min(v.duration-0.001,mediaT(pp,local,v.duration)+(+pp.in||0)));
+   jobs.push(new Promise((res,rej)=>{
+    if(Math.abs(v.currentTime-want)<0.002)return res();
+    let done=false;
+    const fin=ok=>{if(done)return;done=true;try{v.removeEventListener("seeked",on)}catch(e){}clearTimeout(tm);
+     ok?res():rej(new Error("فيديو الكارت ما ردّش على الـ seek عند "+want.toFixed(3)+" ث — الفريم مش هيتصدّر غلط"))};
+    const on=()=>fin(true);
+    try{v.addEventListener("seeked",on);v.currentTime=want}catch(e){return fin(false)}
+    const tm=setTimeout(()=>fin(false),4000);
+   }));
+  }
+  return Promise.all(jobs);
+ }
+ function clipFromParams(p,t){
+  const im=imgByName(p.img,t,p);
+  const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
+   lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
+   scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
+   hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
+   idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
+   panel:p.panel||"#f4f1ea",ink:p.ink||"#151515",
+   m3d:p.m3d?1:0,rotY:+p.rotY||0,rotSpd:+p.rotSpd||0.6,rotDir:(+p.rotDir<0?-1:1),yaw0:+p.yaw0||0,
+   tiltX:+p.tiltX||0,rollK:p.rollK==null?1:+p.rollK,swAmp:+p.swAmp||1,swSpd:+p.swSpd||1,
+   swDamp:p.swDamp==null?.5:+p.swDamp,chainFlex:p.chainFlex==null?.6:+p.chainFlex};
+  return {start:0,dur:+p.dur||6,el:im,card:card,p:{x:.5,posx:+p.posx||.5,posy:+p.posy||.5}};
+ }
+
+ function trayArr(){if(!Array.isArray(S.cardTray))S.cardTray=[];return S.cardTray}
+ function thumbOf(p){
+  try{const sz=TOOL.size(p),k=150/Math.max(1,sz.w);const cv=document.createElement("canvas");
+   cv.width=150;cv.height=Math.max(1,Math.round(sz.h*k));
+   const g=cv.getContext("2d");g.fillStyle="#1b1b22";g.fillRect(0,0,cv.width,cv.height);
+   TOOL.render(cv,p,.9,{dur:+p.dur||6});
+   return cv.toDataURL("image/png")}catch(e){return""}
+ }
+ function trayAdd(p,label,group){
+  const arr=trayArr();
+  const rec={id:"ct"+Date.now().toString(36),label:(label||p.title||"كارت").slice(0,42),
+   group:group||"",thumb:thumbOf(p),tpl:p.tpl||"board",params:JSON.parse(JSON.stringify(p))};
+  arr.unshift(rec);if(arr.length>160)arr.pop();S.dirty=true;return rec;
+ }
+ function trayPlace(rec){
+  if(!window.STCLIP||!STCLIP.addToTimeline)return null;
+  const p=JSON.parse(JSON.stringify(rec.params||{}));
+  return STCLIP.addToTimeline({tool:"card",params:p,dur:Math.max(.5,+p.dur||6)});
+ }
+
+ const TOOL={
+  id:"card",name:"كارت",cat:"كروت",icon:"▣",
+  desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
+  help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+   hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0}},
+  size(p){
+   const a=(p&&p.aspect)||"16:9";
+   if(a==="9:16")return {w:720,h:1280};
+   if(a==="1:1")return {w:900,h:900};
+   return {w:1280,h:720};
+  },
+  render(cv,p,t,o){
+   const g=cv.getContext("2d");
+   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
+   const w=cv.width,h=cv.height;
+   if(!window.CARDS)return;
+   driveVideo(p,Math.max(0,t||0));
+   const c=clipFromParams(p,t);
+   c.dur=(o&&o.dur)||p.dur||6;
+   try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+  },
+  /* أصوات الكارت: بتتحسب من نفس فيزياء الحركة اللي cards.js بيرسم بيها،
+     فالضربة بتقع على الحركة نفسها مش على ساعة الحيط. */
+  sounds(p,dur){
+   const ev=[],anc={};
+   if(!p||p.lock)return {events:ev,anchors:anc};
+   dur=Math.max(.5,+dur||+p.dur||6);
+   const g=9.81;
+   const len=Math.max(.06,+p.len||.42);
+   const L=len*1.7;                                   /* نفس طول البندول اللي cards.js بيحسبه */
+   const w0=Math.sqrt(g/L);
+   const z=Math.max(0,+p.damp||.11);
+   const wd=w0*Math.sqrt(Math.max(0,1-z*z))||w0;
+   const A=Math.abs(+p.angle0||0);
+   ev.push({t:.02,id:"chain_drop",gain:1});            /* لحظة الفك: رنة الجنزير */
+   anc.release=.02;
+   if(A>=4){                                          /* الصرير عند أقصى تأرجح، بيخف مع التخميد */
+    for(let k=0;k<4;k++){
+     const t=(Math.PI/2+k*Math.PI)/wd;
+     if(t>dur-.12)break;
+     const amp=A*Math.exp(-z*w0*t);
+     if(amp<2.5)break;
+     ev.push({t:+t.toFixed(3),id:k%2?"swing_creak_b":"swing_creak_a",gain:+Math.min(1,amp/Math.max(6,A)*1.2).toFixed(2)});
+    }
+   }
+   if(p.m3d&&+p.rotSpd>.05)ev.push({t:.06,id:"spin_whoosh",gain:+Math.min(1,.35+ +p.rotSpd*.3).toFixed(2)});
+   anc.swing1=+(Math.PI/2/wd).toFixed(3);
+   anc.swing2=+(3*Math.PI/2/wd).toFixed(3);
+   anc.spin=.06;
+   ev.sort((a,b)=>a.t-b.t);
+   return {events:ev,anchors:anc};
+  },
+  ui(host,ctx){
+   const p=ctx.get();
+   const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image"||m.kind==="video")}catch(e){return []}})();
+   host.innerHTML=`
+    <label class="ds-lab">الشكل</label>
+    <div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">نوع الكارت</label>
+    <div class="ds-seg" id="cdTpl">
+     <button type="button" data-v="board" class="${(p.tpl||"board")==="board"?"on":""}">لوح معلّق</button>
+     <button type="button" data-v="arrow" class="${p.tpl==="arrow"?"on":""}">سهم ليبل</button>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">الصورة</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <select class="ds-in" id="cdImg" style="flex:1;min-width:0">
+      <option value="">بدون صورة (خانة فاضية)</option>
+      ${imgs.map(m=>`<option value="${esc(m.name)}" ${p.img===m.name?"selected":""}>${esc(m.name)}${m.kind==="video"?" · فيديو":""}</option>`).join("")}
+     </select>
+     <button class="ds-btn" id="cdUp" style="flex:none">ارفع صورة</button>
+    </div>
+    <input type="file" id="cdFile" accept="image/*,video/*" style="display:none">
+    <p class="ds-note" style="margin:4px 0 0">${window.ImageDecoder?"":"المتصفح ده مفيهوش ImageDecoder، فالصور المتحركة (GIF/WebP) هتطلع بأول فريم في التصدير. الفيديو مش متأثر."}</p>
+    <label class="ds-lab" style="margin-top:8px">النص</label>
+    <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
+    <input class="ds-in" id="cdS" placeholder="سطر تحت" value="${esc(p.sub)}" style="margin-top:6px">
+    <input class="ds-in" id="cdC" placeholder="كابشن تحت الكارت" value="${esc(p.cap)}" style="margin-top:6px">
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">شريحة تصنيف (عاجل/تحذير)<input class="ds-in" id="cdTag" placeholder="مثال: عاجل" value="${esc(p.tag)}"></label>
+     <label class="ds-lab" style="margin:0;flex:none">لونها<input class="ds-in" type="color" id="cdTagCol" value="${p.tagCol||"#c62828"}"></label>
+    </div>
+    <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
+    <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
+    <div class="ds-seg" id="cdAl">${ALIGNS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.align||"top")===v?"on":""}">${l}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">شكل الكارت (صورة + نص)</label>
+    <div class="ds-seg" id="cdLay">
+     <button type="button" data-v="auto" class="${(p.lay||"auto")==="auto"?"on":""}">تلقائي</button>
+     <button type="button" data-v="over" class="${p.lay==="over"?"on":""}">عنوان فوق الصورة</button>
+     <button type="button" data-v="under" class="${p.lay==="under"?"on":""}">صورة فوق وعنوان تحتها</button>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">حجم الكارت في الكادر<input class="ds-in" type="number" min="0.3" max="1.6" step="0.05" id="cdScale" value="${(+p.scale||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">نسبة الصورة<input class="ds-in" type="number" min="0.42" max="0.78" step="0.02" id="cdSplit" value="${(+p.split||.62).toFixed(2)}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">الكارت 2D ولا 3D</label>
+    <div class="ds-seg" id="cd3d">
+     <button type="button" data-v="0" class="${p.m3d?"":"on"}">مسطّح 2D</button>
+     <button type="button" data-v="1" class="${p.m3d?"on":""}">مجسّم 3D (النص على السطح)</button>
+    </div>
+    <div id="cd3dBox" style="display:${p.m3d?"block":"none"};margin-top:6px">
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <label class="ds-lab" style="margin:0;flex:1">زاوية اللف (درجة)<input class="ds-in" type="number" min="0" max="80" step="1" id="cdRotY" value="${Math.round(+p.rotY||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">سرعة اللف<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdRotSpd" value="${(+p.rotSpd||.6).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">اتجاه اللف<input class="ds-in" type="number" min="-1" max="1" step="2" id="cdRotDir" value="${(+p.rotDir<0?-1:1)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">زاوية ثابتة<input class="ds-in" type="number" min="-80" max="80" step="1" id="cdYaw0" value="${Math.round(+p.yaw0||0)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">ميل رأسي (درجة)<input class="ds-in" type="number" min="-70" max="70" step="1" id="cdTiltX" value="${Math.round(+p.tiltX||0)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">مقدار الترجمح<input class="ds-in" type="number" min="0" max="3" step="0.05" id="cdSwAmp" value="${(+p.swAmp||1).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">سرعة الترجمح<input class="ds-in" type="number" min="0" max="4" step="0.05" id="cdSwSpd" value="${(+p.swSpd||1).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">التخميد<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdSwDamp" value="${(+(p.swDamp==null?.5:p.swDamp)).toFixed(2)}"></label>
+     </div>
+     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+      <label class="ds-lab" style="margin:0;flex:1">تفاعل السلسلة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdChainF" value="${(+(p.chainFlex==null?.6:p.chainFlex)).toFixed(2)}"></label>
+      <label class="ds-lab" style="margin:0;flex:1">دوران مع الترجمح<input class="ds-in" type="number" min="0" max="2" step="0.05" id="cdRollK" value="${(+(p.rollK==null?1:p.rollK)).toFixed(2)}"></label>
+     </div>
+     <label class="ds-lab" style="margin-top:8px">مفاتيح الحركة (حط المؤشر في الوقت اللي عايزه على التايم لاين)</label>
+     <div class="ds-row" style="gap:6px;align-items:center">
+      <button class="ds-btn" id="cdKf_rotY" style="flex:1;padding:3px 4px;font-size:11px">◆ لف</button>
+      <button class="ds-btn" id="cdKf_swAmp" style="flex:1;padding:3px 4px;font-size:11px">◆ ترجمح</button>
+      <button class="ds-btn" id="cdKf_chainFlex" style="flex:1;padding:3px 4px;font-size:11px">◆ سلسلة</button>
+     </div>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">الحركة</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <select class="ds-in" id="cdHang" style="flex:1;min-width:0">${HANGS.map(([v,l])=>`<option value="${v}" ${(p.hang||"chain")===v?"selected":""}>${l}</option>`).join("")}</select>
+     <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" id="cdLock" ${p.lock?"checked":""}><span>ثابت</span></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">طول التعليق<input class="ds-in" type="number" min="0.05" max="0.9" step="0.02" id="cdLen" value="${(+p.len||.42).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">زاوية البداية<input class="ds-in" type="number" min="-80" max="80" step="1" id="cdAng" value="${+p.angle0||0}"></label>
+    </div>
+    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
+     <label class="ds-lab" style="margin:0;flex:1">التخميد<input class="ds-in" type="number" min="0.02" max="1" step="0.01" id="cdDamp" value="${(+p.damp||.11).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">تمايل هادي<input class="ds-in" type="number" min="0" max="1" step="0.05" id="cdIdle" value="${(+p.idle||0).toFixed(2)}"></label>
+    </div>
+    <label class="ds-chk" style="margin-top:6px"><input type="checkbox" id="cdSh" ${p.shadow?"checked":""}><span>ظل تحت الكارت</span></label>
+    <label class="ds-lab" style="margin-top:8px">ألوان</label>
+    <div class="ds-row" style="gap:6px;align-items:center">
+     <label class="ds-lab" style="margin:0;flex:1">ورق الكارت<input class="ds-in" type="color" id="cdPan" value="${p.panel||"#f4f1ea"}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
+    </div>
+    <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
+    <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
+     <button class="ds-btn" id="cdTrayFill" style="flex:none">املا بالقوالب</button></div>
+    <div id="cdTrayList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
+    <p class="ds-note">الكارت المحفوظ بيتنسخ على التايم لاين عند المؤشر، وتعديله بعد كده مش بيغيّر النسخ اللي اتحطت.</p>
+    <p class="ds-note">الصورة بتتقصّ cover من غير تشويه. النص العربي بيتصغّر ويلفّ جوه مساحته لوحده. الحركة من الوقت مباشرة، فالمعاينة والتصدير نفس الحاجة.</p>`;
+
+   const seg=(id,k)=>{const el=host.querySelector(id);if(!el)return;
+    el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+     el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+     ctx.set({[k]:b.dataset.v},true)}};
+   seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
+   const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
+   /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
+   if(window.TMEDIA&&window.__TMUI!==0)try{
+    const pv=document.querySelector("#stPv canvas");
+    const mEl=()=>{const m=mediaByName(ctx.get().img);return (m&&(m.el||(m.frames&&m.frames[0]&&m.frames[0].image)))||null};
+    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
+    if(window.__TMUI_WIRE!==0)TMEDIA.wire(document.querySelector("#stPv")||pv,ctx,{input:"#cdFile",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box},
+     sync:()=>{const c=host.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
+   }catch(e){}
+
+
+   const up=host.querySelector("#cdUp"),file=host.querySelector("#cdFile");
+   if(up&&file){up.onclick=()=>file.click();
+    file.onchange=async()=>{const f=file.files&&file.files[0];if(!f)return;
+     try{
+      const u=URL.createObjectURL(f);
+      if(/^video\//i.test(f.type||"")){
+       const v=document.createElement("video");v.src=u;v.muted=true;v.playsInline=true;v.preload="auto";
+       await new Promise(res=>{v.onloadeddata=()=>res();v.onerror=()=>res();setTimeout(res,4000)});
+       S.media.push({name:f.name,kind:"video",el:v,dur:isFinite(v.duration)?v.duration:5});
+       ctx.set({img:f.name},true);
+       if(sel){const o=document.createElement("option");o.value=f.name;o.textContent=f.name+" · فيديو";sel.appendChild(o);sel.value=f.name}
+       try{toast("اتضاف الفيديو: "+f.name)}catch(e){}
+       return;
+      }
+      const im=new Image();im.src=u;await im.decode();
+      const rec={name:f.name,kind:"image",el:im};
+      const frames=await decodeAnimated(f);
+      if(frames)rec.frames=frames;
+      S.media.push(rec);ctx.set({img:f.name},true);
+      if(sel){const o=document.createElement("option");o.value=f.name;o.textContent=f.name+(frames?" · متحركة":"");sel.appendChild(o);sel.value=f.name}
+      try{toast(frames?("صورة متحركة: "+frames.length+" فريم"):("اتضافت الصورة: "+f.name))}catch(e){}
+     }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
+   const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
+    el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
+   bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
+   bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
+   const list=host.querySelector("#cdTrayList");
+   const paintTray=()=>{
+    if(!list)return;
+    const arr=trayArr();
+    if(!arr.length){list.innerHTML=`<p class="ds-note" style="margin:0">لسه فاضي — ظبط الكارت واضغط «احفظ الكارت في الصينية».</p>`;return}
+    let lastG=null;
+    list.innerHTML=arr.map(r=>{
+     const head=(r.group&&r.group!==lastG)?`<div style="font-size:11px;font-weight:700;opacity:.75;margin:6px 0 2px">${esc(r.group)}</div>`:"";
+     lastG=r.group||lastG;
+     return head+`<div style="display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.04);border-radius:8px;padding:4px">
+      <img src="${r.thumb||""}" style="width:56px;height:auto;border-radius:5px;flex:none" alt="">
+      <div style="flex:1;min-width:0">
+       <div style="font-size:11px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.label)}</div>
+       <div style="display:flex;gap:4px;margin-top:3px">
+        <button class="ds-btn" data-place="${r.id}" style="padding:2px 6px;font-size:11px">حط على التايم لاين</button>
+        <button class="ds-btn" data-load="${r.id}" style="padding:2px 6px;font-size:11px">تعديل</button>
+        <button class="ds-btn" data-del="${r.id}" style="padding:2px 6px;font-size:11px">×</button>
+       </div>
+      </div></div>`}).join("");
+    list.querySelectorAll("[data-place]").forEach(b=>b.onclick=()=>{
+     const r=trayArr().find(x=>x.id===b.dataset.place);if(!r)return;
+     const c=trayPlace(r);
+     try{toast(c?"اتحط كارت على التايم لاين (نسخة مستقلة)":"التايم لاين مش جاهز")}catch(e){}});
+    list.querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>{
+     const r=trayArr().find(x=>x.id===b.dataset.load);if(!r)return;
+     ctx.set(JSON.parse(JSON.stringify(r.params)),true)});
+    list.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+     S.cardTray=trayArr().filter(x=>x.id!==b.dataset.del);S.dirty=true;paintTray();
+     try{toast("اتشال من الصينية — الصور اللي على التايم لاين زي ما هي")}catch(e){}});
+   };
+   const fillBtn=host.querySelector("#cdTrayFill");
+   if(fillBtn)fillBtn.onclick=()=>{
+    if(!window.CARDPRESETS){try{toast("مكتبة القوالب لسه بتحمّل")}catch(e){}return}
+    const arr=trayArr();let n=0;
+    CARDPRESETS.groups.forEach(g=>g.items.forEach(it=>{
+     const id="cp:"+g.id+":"+it.label;
+     if(arr.some(x=>x.id===id))return;
+     const rec=trayAdd(it.params,it.label,g.name);rec.id=id;n++;
+    }));
+    S.dirty=true;paintTray();
+    try{toast(n?("اتضاف "+n+" قالب للصينية"):"القوالب كلها موجودة في الصينية")}catch(e){}};
+   const addBtn=host.querySelector("#cdTrayAdd");
+   if(addBtn)addBtn.onclick=()=>{const r=trayAdd(ctx.get());paintTray();try{toast("اتحفظ في الصينية: "+r.label)}catch(e){}};
+   paintTray();
+   const seg3=host.querySelector("#cd3d");
+   if(seg3)seg3.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+    seg3.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const on=b.dataset.v==="1";ctx.set({m3d:on?1:0},true);
+    const box=host.querySelector("#cd3dBox");if(box)box.style.display=on?"block":"none"};
+   bind("#cdRotY","rotY",1);bind("#cdRotSpd","rotSpd",1);bind("#cdRotDir","rotDir",1);bind("#cdYaw0","yaw0",1);
+   bind("#cdTiltX","tiltX",1);bind("#cdSwAmp","swAmp",1);bind("#cdSwSpd","swSpd",1);bind("#cdSwDamp","swDamp",1);
+   bind("#cdChainF","chainFlex",1);bind("#cdRollK","rollK",1);
+   const kfBtn=k=>{const c=(S.clips||[]).find(x=>x.id===S.sel);
+    if(!c||!c.st||c.st.tool!=="card"){try{toast("اختار الكارت على التايم لاين الأول")}catch(e){}return}
+    try{if(typeof kfToggle==="function")kfToggle(c,"st."+k)}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
+   ["rotY","swAmp","chainFlex"].forEach(k=>{const b=host.querySelector("#cdKf_"+k);if(b)b.onclick=()=>kfBtn(k)});
+   bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
+  }
+ };
+ try{STC.reg(TOOL)}catch(e){}
+ try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll;TOOL.primeOne=primeOne}catch(e){}
+ window.CARDTOOL=TOOL;
+})();

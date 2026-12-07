@@ -193,6 +193,20 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 #zwin .zw i.l{left:0;border-radius:5px 0 0 5px}#zwin .zw i.r{right:0;border-radius:0 5px 5px 0}
 #names div .rz{position:absolute;left:0;right:0;bottom:0;height:5px;cursor:ns-resize;background:transparent;z-index:7}
 #names div .rz:hover{background:#6c8cff99}
+
+@media(max-width:820px){
+ #app{grid-template-rows:42px 30vh minmax(0,1fr)}
+ #lib #tabs{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;gap:4px;padding:4px 2px}
+ #lib #tabs button{width:100%;min-width:0;max-width:100%;padding:5px 1px;font-size:9px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:2px;overflow:hidden;white-space:nowrap}
+ #lib #tabs button svg{flex:0 0 auto}
+ #top{overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;padding-left:6px;padding-right:6px}
+ #top button{flex:0 0 auto;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #top .pri{max-width:none}
+ .clip{overflow:hidden}
+ .clip *{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ #tlbar{max-height:none}
+}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style>
@@ -368,4 +382,24 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <script src="tonemap.js"></script>
 <script src="codeanim.js"></script>
 <script src="voice.js"></script>
+
+<script>
+function _mobFix(){
+ const mob=innerWidth<=820;
+ ["bCam","bCam3P","bCam3","b3D","bCamP"].forEach(id=>{
+  const b=document.getElementById(id);if(!b)return;
+  const bar=document.getElementById("tlbar");if(!bar)return;
+  if(mob){
+   if(!b._ph){b._ph=document.createElement("span");b.parentElement&&b.parentElement.insertBefore(b._ph,b)}
+   if(b.parentElement!==bar)bar.appendChild(b);
+   b.style.position="static";b.style.left="";b.style.right="";b.style.bottom="";b.style.top="";b.style.width="auto";b.style.height="";b.style.padding="3px 8px";b.style.fontSize="12px";b.style.zIndex="";
+  }else if(b._ph&&b._ph.parentElement){
+   b._ph.parentElement.insertBefore(b,b._ph);b._ph.remove();b._ph=null;
+   b.style.position="fixed";b.style.left="8px";b.style.bottom="12px";
+  }
+ });
+}
+addEventListener("resize",()=>{clearTimeout(window._mfT);window._mfT=setTimeout(_mobFix,150)});
+addEventListener("load",_mobFix);setTimeout(_mobFix,600);setTimeout(_mobFix,2000);setTimeout(_mobFix,4000);
+</script>
 </body></html>

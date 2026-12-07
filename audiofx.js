@@ -15,6 +15,16 @@ function fxHas(fx){
  return FXKEYS.some(k=>k==="width"?Math.abs(d.width-1)>1e-3:!!d[k]);
 }
 function fxCount(fx){const d=fxNorm(fx);return FXKEYS.filter(k=>k==="width"?Math.abs(d.width-1)>1e-3:!!d[k]).length}
+let _afxW=null,_afxSeq=0;const _afxPend=new Map();
+function afxWorker(){
+ if(_afxW)return _afxW;
+ try{
+  _afxW=new Worker("afxworker.js");
+  _afxW.onmessage=e=>{const p=_afxPend.get(e.data.id);if(p){_afxPend.delete(e.data.id);p(e.data)}};
+  _afxW.onerror=()=>{_afxW=null};
+ }catch(e){_afxW=null}
+ return _afxW;
+}
 function fxImpulse(oc,sec){const len=Math.max(1,Math.floor(oc.sampleRate*sec)),b=oc.createBuffer(2,len,oc.sampleRate);
  for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++){const t=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-t,2.6)}}return b}
 function fxCurve(k){const n=1024,c=new Float32Array(n),d=1+k*24;for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=Math.tanh(x*d)/Math.tanh(d)}return c}
@@ -60,7 +70,28 @@ function fxRender(buf,fx){
    lp.connect(wet);wet.connect(oc.destination);
   }else{node.connect(oc.destination)}
   src.start(0);
-  oc.startRendering().then(b=>{try{res(fxDsp(b,fxNorm(fx)))}catch(e){res(b)}}).catch(rej);
+  oc.startRendering().then(async b=>{
+   try{
+    const f=fxNorm(fx);
+    const needSample=(f.dc||f.gate||f.norm||f.mono||Math.abs(f.width-1)>1e-3||f.fin||f.fout||f.trim);
+    if(!needSample){res(b);return}
+    const w=afxWorker();
+    if(!w){res(fxDsp(b,f));return}
+    /* معالجة العينات في worker: الـmain thread بيفضل مستجيب */
+    const chans=[];for(let c=0;c<b.numberOfChannels;c++)chans.push(b.getChannelData(c).slice().buffer);
+    const r=await new Promise((ok,no)=>{
+     const id=++_afxSeq;_afxPend.set(id,ok);
+     setTimeout(()=>{if(_afxPend.has(id)){_afxPend.delete(id);no(new Error("worker timeout"))}},4000);
+     w.postMessage({id,chans,len:b.length,sr:b.sampleRate,fx:f},chans);
+    });
+    const out=new AudioBuffer({numberOfChannels:b.numberOfChannels,length:r.len,sampleRate:b.sampleRate});
+    for(let c=0;c<b.numberOfChannels;c++){
+     const src=new Float32Array(r.chans[c]);
+     out.getChannelData(c).set(src.subarray(r.off,r.off+r.len));
+    }
+    res(out);
+   }catch(e){try{res(fxDsp(b,fxNorm(fx)))}catch(_e){res(b)}}
+  }).catch(rej);
  }catch(e){rej(e)}});
 }
 

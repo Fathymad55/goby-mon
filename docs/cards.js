@@ -1,0 +1,465 @@
+/* Goby mon — مكتبة الكروت: تعريف بيانات + رندرر واحد
+   كل كارت = تعريف (CARDS.defs) + نفس دالة الرسم. المحتوى (نص/صورة) منفصل عن الديكور،
+   والديكور بيتشال من غير ما يبوّظ المحتوى. الحركة كلها من PHYS (دالة نقية في الوقت). */
+(function(){
+ if(window.CARDS)return;
+ const TAU=Math.PI*2;
+ const RTLRE=/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+ const isRTL=s=>RTLRE.test(String(s||""));
+ const n=(v,d)=>{v=+v;return isFinite(v)?v:d};
+ const cl=(v,a,b)=>v<a?a:(v>b?b:v);
+
+ /* ---------- ملاءمة النص العربي تلقائيًا: تصغير ثم لف ---------- */
+ function wrap(ctx,text,maxW){
+  const words=String(text||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean);
+  const lines=[];let cur="";
+  for(const w of words){
+   const tryS=cur?cur+" "+w:w;
+   if(ctx.measureText(tryS).width<=maxW||!cur)cur=tryS;
+   else{lines.push(cur);cur=w}
+  }
+  if(cur)lines.push(cur);
+  return lines;
+ }
+ /* بيرجّع {lines,fs,lh} بحيث الكتلة تدخل في maxW×maxH */
+ function fitBlock(ctx,text,maxW,maxH,baseFs,family,weight,maxLines){
+  let fs=baseFs,lh=fs*1.32,lines=wrap(ctx,text,maxW);
+  for(let k=0;k<40;k++){
+   ctx.font=(weight||700)+" "+fs+"px "+family;
+   lines=wrap(ctx,text,maxW);
+   lh=fs*1.32;
+   const fits=lines.length*lh<=maxH&&lines.length<=(maxLines||4)&&lines.every(l=>ctx.measureText(l).width<=maxW+0.5);
+   if(fits||fs<=baseFs*0.34)break;
+   fs*=0.93;
+  }
+  ctx.font=(weight||700)+" "+fs+"px "+family;
+  return {lines,fs,lh};
+ }
+ function drawBlock(ctx,text,x,y,maxW,maxH,opt){
+  opt=opt||{};
+  const rtl=isRTL(text);
+  const fam=opt.family||(window.FONTS&&FONTS[0])||"sans-serif";
+  const base=opt.fs||maxH*0.42;
+  const b=fitBlock(ctx,text,maxW,maxH,base,fam,opt.weight||700,opt.maxLines||3);
+  ctx.save();ctx.direction=rtl?"rtl":"ltr";ctx.textAlign=opt.align||(rtl?"right":"left");ctx.textBaseline="middle";
+  ctx.fillStyle=opt.col||"#fff";
+  if(opt.glow){ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=b.fs*0.35}
+  const total=b.lines.length*b.lh;
+  const ax=opt.align==="center"?x+maxW/2:(rtl?x+maxW:x);
+  let cy=y+(maxH-total)/2+b.lh/2;
+  for(const L of b.lines){ctx.fillText(L,ax,cy);cy+=b.lh}
+  ctx.restore();
+  return b;
+ }
+ function roundRect(ctx,x,y,w,h,r){
+  r=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);
+  else{ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+ }
+ /* صورة بملاءمة cover من غير تشويه + موضع يدوي */
+ function drawCover(ctx,el,x,y,w,h,posx,posy,rad,p){
+  if(window.TMEDIA&&p){const r=TMEDIA.draw(ctx,el,x,y,w,h,p,rad);return !!r}
+  const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;
+  if(!iw||!ih)return false;
+  const k=Math.max(w/iw,h/ih);
+  const sw=w/k,sh=h/k;
+  const sx=cl((iw-sw)*(posx==null?.5:posx),0,iw-sw),sy=cl((ih-sh)*(posy==null?.5:posy),0,ih-sh);
+  ctx.save();roundRect(ctx,x,y,w,h,rad||0);ctx.clip();
+  try{ctx.drawImage(el,sx,sy,sw,sh,x,y,w,h)}catch(e){ctx.restore();return false}
+  ctx.restore();return true;
+ }
+
+ /* سجل مستطيلات مشترك للفريم الواحد: الكروت والكابشن والأسهم مايتصادموش */
+ function occ(ctx){const now=(typeof performance!=="undefined"?performance.now():Date.now());
+  const o=ctx.__cardOcc;if(!o||now-o.ts>150){ctx.__cardOcc={ts:now,rects:[]};return ctx.__cardOcc}return o}
+ function addRect(ctx,r){try{occ(ctx).rects.push(r)}catch(e){}}
+ function collides(ctx,r){try{return occ(ctx).rects.some(q=>!(r.x+r.w<=q.x||q.x+q.w<=r.x||r.y+r.h<=q.y||q.y+q.h<=r.y))}catch(e){return false}}
+
+ /* ---------- التعريفات ---------- */
+ const DEFS={
+  board:{
+   name:"لوح معلّق",cat:"board",
+   fields:[["title","العنوان","نص"],["sub","سطر تحت","نص"]],
+   def:{hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,idleHz:.3,lock:0,shadow:1,
+        bw:null,pad:.045,rad:.028,panel:"#f4f1ea",ink:"#151515",cap:1}
+  },
+  arrow:{
+   name:"سهم ليبل",cat:"arrow",
+   fields:[["text","نص السهم","نص"]],
+   def:{dir:"left",len:.30,th:.013,tip:2.4,col:"#141414",op:.82,ink:"#ffffff",fs:.030,off:.014,delay:0,follow:0,rad:.012,margin:.05}
+  }
+ };
+ /* ---------- رسم اللوح المعلّق ---------- */
+ function drawBoard(ctx,c,t,w,h){
+  const FACE=(typeof window!=="undefined")&&window.__CARDFACE;
+  const P=c.p||{},d=Object.assign({},DEFS.board.def,c.card||{},P.card||{});
+  const lt=Math.max(0,t-c.start);
+  /* المقاس بيتحدد من المساحة المتاحة عشان اللوح والتعليق يفضلوا جوه الكادر */
+  const S0=Math.min(w,h);
+  const pad=n(d.pad,.042)*S0*1.4;
+  const capGap=pad*.85;
+  const topY=n(d.top,.055)*h;
+  const capTxt=(c.card&&c.card.cap)||P.cap||"";
+  const hangMin=Math.max(h*.05,h*n(d.lenMin,.05));
+  /* مقاس الكارت من الضلع الأقصر مش من العرض: تغيير الشكل مايصغّرش الكارت */
+  const tall=h>w*1.2;
+  const bwBase=(d.bw==null||!isFinite(+d.bw)||+d.bw<=0)?(tall?.78:.62):+d.bw;
+  const bwT=bwBase*S0*Math.max(.3,Math.min(2,n(d.scale,1)));
+  const room=h-topY-hangMin-h*.06;
+  /* الميل بياكل مساحة رأسية: بنحجزها من الأول عشان الكابشن مايخرجش بره الكادر */
+  const tiltK=Math.sin(Math.min(70,Math.abs(n(d.angle0,0)))*Math.PI/180)*.5;
+  const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1)+tiltK)));
+  const bh0=bw*1.28;
+  let capH=capTxt?bh0*.13:0;
+  let hangLen=cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
+  const el0=c.el||(c.media&&c.media.el);
+  const hasImg=!!(el0&&(el0.videoWidth||el0.naturalWidth||el0.width));
+  const ttl=(c.card&&c.card.title!=null)?c.card.title:(P.title||"");
+  const sbb=(c.card&&c.card.sub!=null)?c.card.sub:(P.sub||"");
+  let bh=bw*1.28;
+  /* لو مفيش صورة: اللوح بيتقلّص على قد النص (أو يفضل مقاسه لو النص طويل) */
+  if(!hasImg&&(ttl||sbb)&&d.fit!==0){
+   const iw0=bw-pad*2;
+   const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   if(mctx){
+    const fam0=(window.FONTS&&FONTS[0])||"sans-serif";
+    const b1=fitBlock(mctx,ttl||" ",iw0,iw0*.9,iw0*.15,fam0,800,3);
+    const b2=sbb?fitBlock(mctx,sbb,iw0,iw0*.6,iw0*.075,fam0,500,3):null;
+    const need=pad*2+b1.lines.length*b1.lh+(b2?pad*.6+b2.lines.length*b2.lh:0)+pad*.8;
+    bh=cl(need,bw*.42,bw*1.28);
+   }
+  }
+  capH=capTxt?bh*.13:0;
+  hangLen=cl(h-topY-bh-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
+  const px=n(P.x,.5)*w;
+  const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
+    damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
+  const ang=FACE?0:((d.lock?0:ph.angle)*Math.PI/180);
+  const ax=px, ay=topY;                                  /* نقطة التعليق */
+  const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
+  ctx.save();
+  if(d.shadow&&!FACE){
+   ctx.save();ctx.globalAlpha=.34*d.shadow;ctx.filter="blur("+Math.max(2,w*.012)+"px)";ctx.fillStyle="#000";
+   ctx.beginPath();ctx.ellipse(cx+Math.sin(ang)*bh*.3,cy+bh*1.02,bw*.42,bh*.055,0,0,TAU);ctx.fill();ctx.restore();
+  }
+  /* التعليق */
+  const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;   /* نهاية التعليق = حد اللوح العلوي، فاللوح كله تحت المشبك */
+  if(FACE){
+   /* الكابشن جزء من سطح الكارت: بنضمه لمساحة الوش عشان يتلف مع الكارت */
+   const capTxt0=(c.card&&c.card.cap)||P.cap||"";
+   FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad};
+  }
+  ctx.save();ctx.strokeStyle=d.hang==="string"?"#d8cfbb":"#a9a9a9";ctx.fillStyle=ctx.strokeStyle;
+  if(!FACE){
+  if(d.hang==="chain"||d.hang==="chain2"){
+   const cols=d.hang==="chain2"?[-bw*.3,bw*.3]:[0];
+   for(const off of cols){
+    const ex=cx+off*Math.cos(ang), ey=ry+off*Math.sin(ang);
+    const dxs=ex-ax, dys=ey-ay, L2=Math.hypot(dxs,dys)||1;
+    const ux=dxs/L2, uy=dys/L2;
+    const lw=Math.max(5,Math.min(w,h)*.0165);       /* عرض الحلقة */
+    const lh=lw*1.9, step=lh*.74;
+    const cnt=Math.max(1,Math.round(L2/step));
+    for(let i=0;i<cnt;i++){
+     const px2=ax+ux*(i+.5)*(L2/cnt), py2=ay+uy*(i+.5)*(L2/cnt);
+     ctx.save();ctx.translate(px2,py2);ctx.rotate(Math.atan2(uy,ux)+(i%2?Math.PI/2:0));
+     ctx.lineWidth=Math.max(1,w*.0026);ctx.strokeStyle="#b9b9b9";
+     ctx.beginPath();ctx.ellipse(0,0,lh*.42,lw*.42,0,0,TAU);ctx.stroke();
+     ctx.restore();
+    }
+   }
+  }else if(d.hang==="clip"){
+   ctx.lineWidth=Math.max(1,w*.0035);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(cx,ry);ctx.stroke();
+   ctx.save();ctx.fillStyle="#c2c2c2";roundRect(ctx,cx-w*.018,ry-w*.008,w*.036,w*.046,w*.007);ctx.fill();ctx.restore();
+  }else if(d.hang==="tape"){
+   ctx.save();ctx.translate(cx,ry);ctx.rotate(ang);ctx.globalAlpha=.88;ctx.fillStyle="#e8dfc6";
+   roundRect(ctx,-w*.085,-h*.014,w*.17,h*.028,w*.006);ctx.fill();ctx.restore();
+  }else if(d.hang==="nail"){
+   ctx.lineWidth=Math.max(1,w*.0035);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(cx,ry);ctx.stroke();
+   ctx.beginPath();ctx.arc(ax,ay,Math.max(2,w*.007),0,TAU);ctx.fill();
+  }else{
+   ctx.lineWidth=Math.max(1,w*.003);ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(cx,ry);ctx.stroke();
+  }
+  ctx.restore();}
+  /* اللوح */
+  if(!FACE)addRect(ctx,{x:rx,y:ry,w:bw,h:bh+(capH?capH+pad*.5:0)});
+  ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);ctx.translate(-ax,-ay);
+  ctx.save();
+  if(!FACE){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006}
+  ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
+  const iw2=bw-pad*2, ih2=bh-pad*2;
+  /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
+  const level=(x,y,w2,h2,fn)=>{ctx.save();const mx=x+w2/2,my=y+h2/2;
+   ctx.translate(mx,my);ctx.rotate(-ang);ctx.translate(-mx,-my);try{fn()}finally{ctx.restore()}};
+  /* شريحة تصنيف (عاجل/تحذير/تصحيح) — بتترسم أفقية زي النص */
+  const drawTag=(x,y)=>{
+   const txt=String(d.tag||"").trim();if(!txt)return 0;
+   const fam=(window.FONTS&&FONTS[0])||"sans-serif";
+   const fs2=Math.max(10,Math.min(bw*.075,bw*.062));
+   const mctx2=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   let tw=bw*.3;
+   if(mctx2){mctx2.font="800 "+fs2+"px "+fam;tw=mctx2.measureText(txt).width+fs2*1.1}
+   const th=fs2*1.75;
+   level(x,y,tw,th,()=>{
+    ctx.save();ctx.fillStyle=d.tagCol||"#c62828";
+    roundRect(ctx,x,y,tw,th,th*.34);ctx.fill();
+    ctx.fillStyle="#fff";ctx.direction="rtl";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="800 "+fs2+"px "+fam;ctx.fillText(txt,x+tw/2,y+th/2+fs2*.04);ctx.restore();
+   });
+   return th;
+  };
+  const el=c.el||(c.media&&c.media.el);
+  const lay0=d.lay||"auto";
+  const hasText=!!(ttl||sbb);
+  /* "auto" مع صورة/فيديو ونص: النص يترسم فوق الميديا (كان بيضيع) */
+  const lay=(lay0==="auto"&&hasText)?"over":lay0;
+  if(el&&(el.videoWidth||el.naturalWidth||el.width)){
+   if(lay==="over"&&hasText){
+    /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55,P);
+    drawTag(rx+pad,ry+pad);
+    const scH=ih2*Math.max(.22,Math.min(.7,n(d.scrim,.5)));
+    const gr=ctx.createLinearGradient(0,ry+pad+ih2-scH,0,ry+pad+ih2);
+    gr.addColorStop(0,"rgba(0,0,0,0)");gr.addColorStop(.55,"rgba(0,0,0,.55)");gr.addColorStop(1,"rgba(0,0,0,.86)");
+    ctx.save();roundRect(ctx,rx+pad,ry+pad,iw2,ih2,rad*.55);ctx.clip();
+    ctx.fillStyle=gr;ctx.fillRect(rx+pad,ry+pad+ih2-scH,iw2,scH);ctx.restore();
+    const tw=iw2-pad*.7, tx3=rx+pad+pad*.35;
+    const famM=(window.FONTS&&FONTS[0])||"sans-serif";
+    const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+    const bottomY=ry+pad+ih2-pad*.45;
+    let ttlH=scH*.46, subH=scH*.26, gap2=scH*.06;
+    if(mctx){
+     const b1=fitBlock(mctx,ttl||" ",tw,scH*.52,iw2*.125,famM,800,2);
+     const b2=sbb?fitBlock(mctx,sbb,tw,scH*.26,iw2*.058,famM,500,2):null;
+     ttlH=b1.lines.length*b1.lh*1.06;
+     subH=b2?b2.lines.length*b2.lh*1.06:0;
+     gap2=b2?scH*.05:0;
+    }
+    const subY=bottomY-subH, ttlY=subY-gap2-ttlH;
+    level(tx3,ttlY,tw,ttlH,()=>{
+     drawBlock(ctx,ttl,tx3,ttlY,tw,ttlH,{fs:iw2*.125,col:"#ffffff",weight:800,maxLines:2})});
+    if(sbb)level(tx3,subY,tw,subH,()=>{
+     drawBlock(ctx,sbb,tx3,subY,tw,subH,{fs:iw2*.058,col:"rgba(255,255,255,.94)",weight:500,maxLines:2})});
+   }else if(lay==="under"&&hasText){
+    /* صورة فوق والنص تحتها جوه نفس الورقة */
+    const split=Math.max(.42,Math.min(.78,n(d.split,.62)));
+    const ih3=ih2*split;
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad*.55,P);
+    drawTag(rx+pad,ry+pad);
+    const ty0=ry+pad+ih3+pad*.45, room2=Math.max(pad*2,bh-(pad*2+ih3+pad*.45));
+    level(rx+pad,ty0,iw2,sbb?room2*.62:room2,()=>{
+     drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:d.big?iw2*.34:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2})});
+    if(sbb)level(rx+pad,ty0+room2*.62,iw2,room2*.34,()=>{
+     drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:d.big?iw2*.07:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
+   }else{
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55,P);
+   }
+  }else if(!hasText){
+   /* مفيش صورة ومفيش نص: خانة صورة مقصودة، مش لوح فاضي */
+   ctx.save();
+   ctx.fillStyle="rgba(0,0,0,.045)";roundRect(ctx,rx+pad,ry+pad,iw2,ih2,rad*.5);ctx.fill();
+   ctx.strokeStyle="rgba(0,0,0,.28)";ctx.lineWidth=Math.max(1.2,w*.0028);
+   ctx.setLineDash([Math.max(4,w*.012),Math.max(3,w*.008)]);
+   roundRect(ctx,rx+pad+w*.012,ry+pad+w*.012,iw2-w*.024,ih2-w*.024,rad*.5);ctx.stroke();ctx.setLineDash([]);
+   const gx=rx+bw/2, gy=ry+bh/2-ih2*.05, gs=Math.min(iw2,ih2)*.16;
+   ctx.fillStyle="rgba(0,0,0,.32)";
+   roundRect(ctx,gx-gs,gy-gs*.72,gs*2,gs*1.44,gs*.18);ctx.fill();
+   ctx.fillStyle=d.panel||"#f4f1ea";
+   ctx.beginPath();ctx.arc(gx-gs*.34,gy-gs*.18,gs*.17,0,TAU);ctx.fill();
+   ctx.beginPath();ctx.moveTo(gx-gs*.8,gy+gs*.6);ctx.lineTo(gx-gs*.1,gy-gs*.06);ctx.lineTo(gx+gs*.8,gy+gs*.62);ctx.closePath();ctx.fill();
+   ctx.fillStyle="rgba(0,0,0,.42)";ctx.direction="rtl";ctx.textAlign="center";ctx.textBaseline="middle";
+   const fam0=(window.FONTS&&FONTS[0])||"sans-serif";
+   let lbl="خانة صورة — اختار صورة من اللوحة",lf=Math.max(9,iw2*.062);
+   ctx.font="600 "+lf+"px "+fam0;
+   let g2=0;
+   while(ctx.measureText(lbl).width>iw2*.88&&lf>8&&g2++<40){lf*=0.94;ctx.font="600 "+lf+"px "+fam0}
+   if(ctx.measureText(lbl).width>iw2*.88)lbl="خانة صورة";
+   ctx.fillText(lbl,gx,gy+gs*1.3);
+   ctx.restore();
+  }else{
+   ctx.save();ctx.fillStyle=d.ink||"#151515";
+   const title=ttl,sub=sbb;
+   const chipH=d.tag?drawTag(rx+pad,ry+pad)+pad*.35:0;
+   const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH);
+   const th2=sub?innerH*.56:innerH*.8;
+   const al=d.align||"top";
+   const offY=al==="center"?innerH*.24:(al==="bottom"?innerH*.44:0);
+   level(rx+pad,innerY+offY,iw2,th2,()=>{
+    drawBlock(ctx,title,rx+pad,innerY+offY,iw2,th2,{fs:d.big?iw2*.40:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3})});
+   if(sub){level(rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,()=>{ctx.globalAlpha=.72;
+    drawBlock(ctx,sub,rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,{fs:d.big?iw2*.075:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})})}
+   ctx.restore();
+  }
+  if(d.cap){
+   const txt=(c.card&&c.card.cap)||P.cap;
+   if(txt&&FACE){
+    /* في مود 3D الكابشن مطبوع على سطح الكارت نفسه، مقصوص على حدوده */
+    const ch2=Math.max(h*.055,capH*0.92);
+    const cy2=ry+bh-ch2;
+    ctx.save();
+    ctx.beginPath();roundRect(ctx,rx,ry,bw,bh,rad);ctx.clip();
+    ctx.fillStyle="rgba(8,8,10,.94)";
+    ctx.fillRect(rx,cy2,bw,ch2+rad);
+    drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
+    ctx.restore();
+   }else if(txt){
+    const ch2=Math.max(h*.055,capH*0.92);
+    const cy2=ry+bh+capGap;
+    addRect(ctx,{x:rx,y:cy2,w:bw,h:ch2});
+    ctx.save();ctx.fillStyle=FACE?"rgba(8,8,10,1)":"rgba(8,8,10,.88)";
+    roundRect(ctx,rx,cy2,bw,ch2,Math.min(rad*1.4,ch2*.28));ctx.fill();
+    drawBlock(ctx,txt,rx+pad*.5,cy2,bw-pad,ch2,{fs:ch2*.46,col:"#fff",weight:600,maxLines:1,align:"center"});
+    ctx.restore();
+   }
+  }
+  ctx.restore();ctx.restore();
+ }
+ /* ---------- رسم سهم ليبل ---------- */
+ function drawArrow(ctx,c,t,w,h){
+  const P=c.p||{},d=Object.assign({},DEFS.arrow.def,c.card||{},P.card||{});
+  const lt=Math.max(0,t-c.start);
+  let k=1;
+  const delay=n(d.delay,0);
+  if(window.PHYS&&lt<delay+2.5){
+   const sp=PHYS.spring({from:0,to:1,stiffness:180,damping:17},Math.max(0,lt-delay));
+   k=cl(sp.value,0,1.2);
+  }
+  const text=(c.card&&c.card.text)||P.text||"";
+  const dir=d.dir||"left";
+  const mS=Math.min(w,h);
+  const off=n(d.off,.014)*mS;
+  const margin=n(d.margin,.05);
+  const th=Math.max(2,n(d.th,.013)*mS);          /* سُمك السهم — رفيع، هو مش الموضوع */
+  const tip=th*n(d.tip,2.4);
+  const fsBase=Math.max(9,n(d.fs,.030)*mS);
+  const fam=(window.FONTS&&FONTS[0])||"sans-serif";
+  const DV={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]}[dir]||[-1,0];
+  const ax=cl(n(P.ax,P.x!=null?P.x:.5)*w,margin*w,w-margin*w);
+  const ay=cl(n(P.ay,P.y!=null?P.y:.5)*h,margin*h,h-margin*h);
+  const roomFor=(v)=>{
+   const rx=v[0]<0?(ax-margin*w):(v[0]>0?(w-margin*w-ax):Infinity);
+   const ry=v[1]<0?(ay-margin*h):(v[1]>0?(h-margin*h-ay):Infinity);
+   return Math.max(0,Math.min(rx,ry)-off);
+  };
+  let BD=[-DV[0],-DV[1]];
+  const want=Math.max(24,n(d.len,.30)*w*k);
+  if(roomFor(BD)<want&&roomFor([-BD[0],-BD[1]])>roomFor(BD))BD=[-BD[0],-BD[1]];
+  /* مستطيل جسم السهم في إحداثيات الكادر — عشان مايدخلش جوه كارت أو كابشن */
+  const bodyRect=(v,len2)=>{
+   const x2=ax+v[0]*len2, y2=ay+v[1]*len2;
+   return {x:Math.min(ax,x2)-th*1.3,y:Math.min(ay,y2)-th*1.3,w:Math.abs(x2-ax)+th*2.6,h:Math.abs(y2-ay)+th*2.6};
+  };
+  const alt=[-BD[0],-BD[1]];
+  const fits=(v,len2)=>roomFor(v)>=len2&&!collides(ctx,bodyRect(v,len2));
+  let len0=Math.min(Math.max(16,roomFor(BD)),Math.max(want,24));
+  if(!fits(BD,len0)&&fits(alt,len0))BD=alt;
+  if(!fits(BD,len0)){
+   /* قصّر لحد ما يخرج من الكارت */
+   for(let q=1;q<=8;q++){const cand=len0*(1-q*0.11);if(cand>16&&fits(BD,cand)){len0=cand;break}}
+  }
+  const avail=Math.max(16,roomFor(BD));
+  const len=Math.min(avail,Math.max(len0,16));
+  const alpha=n(d.op,.82)*(k>=1?1:Math.max(0,k));
+  /* جسم السهم نفسه */
+  ctx.save();ctx.translate(ax,ay);ctx.rotate(Math.atan2(BD[1],BD[0]));
+  ctx.globalAlpha=alpha;ctx.fillStyle=d.col||"#141414";
+  const L=off+len;
+  ctx.beginPath();
+  ctx.moveTo(off,0);
+  ctx.lineTo(off+tip,-th*1.15);
+  ctx.lineTo(off+tip,-th*.34);
+  ctx.lineTo(L,-th*.34);
+  ctx.lineTo(L,th*.34);
+  ctx.lineTo(off+tip,th*.34);
+  ctx.lineTo(off+tip,th*1.15);
+  ctx.closePath();ctx.fill();
+  ctx.restore();
+  if(!text)return;
+  /* النص أفقي دايمًا — العربي مايتقريش بالعرض */
+  const mid=[ax+BD[0]*L/2,ay+BD[1]*L/2];
+  const N=[-BD[1],BD[0]];
+  const maxW=Math.min(w*.46,Math.max(w*.26,L*.95));
+  ctx.save();let fs=fsBase;ctx.font="700 "+fs+"px "+fam;
+  let g=0;
+  while(fs>8&&wrap(ctx,text,maxW).length>2&&g++<40){fs*=0.94;ctx.font="700 "+fs+"px "+fam}
+  const lines=wrap(ctx,text,maxW),lh=fs*1.26,bh2=lines.length*lh;
+  let bwid=8;for(const l2 of lines)bwid=Math.max(bwid,ctx.measureText(l2).width);
+  ctx.restore();
+  const padL=fs*.55;
+  const place=(sgn,extra)=>{
+   const dist=th*1.5+extra+bh2/2;
+   let x=mid[0]+N[0]*sgn*dist-bwid/2-padL, y=mid[1]+N[1]*sgn*dist-bh2/2-fs*.2;
+   x=cl(x,margin*w,w-margin*w-(bwid+padL*2));
+   y=cl(y,margin*h,h-margin*h-bh2);
+   return {x,y,w:bwid+padL*2,h:bh2+fs*.4};
+  };
+  let box=null;
+  for(const sgn of [1,-1]){
+   for(const extra of [0,bh2*.85,bh2*1.8]){
+    const cand=place(sgn,extra);
+    if(!collides(ctx,cand)){box=cand;break}
+   }
+   if(box)break;
+  }
+  if(!box)box=place(1,0);
+  addRect(ctx,box);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,alpha+.2);
+  if(d.pill!==0){
+   ctx.fillStyle="rgba(8,8,10,"+n(d.pillOp,.55)+")";
+   roundRect(ctx,box.x,box.y,box.w,box.h,Math.min(box.h*.34,fs*.5));ctx.fill();
+  }
+  const rtl=isRTL(text);
+  ctx.direction=rtl?"rtl":"ltr";ctx.textAlign=rtl?"right":"left";ctx.textBaseline="top";
+  ctx.font="700 "+fs+"px "+fam;ctx.fillStyle=d.ink||"#fff";
+  let ty=box.y+(box.h-bh2)/2;
+  const tx2=rtl?box.x+box.w-padL:box.x+padL;
+  for(const l2 of lines){ctx.fillText(l2,tx2,ty);ty+=lh}
+  ctx.restore();
+ }
+ /* ---------- نقطة الدخول من drawClip ---------- */
+ function draw(ctx,c,t,w,h,px,py){
+  if((c.card&&c.card.m3d)||c.m3d){if(window.CARD3D){try{CARD3D.draw(ctx,c,t,w,h);return}catch(e){try{console.error("card3d",e)}catch(_){}}}}
+  const kind=(c.card&&c.card.tpl)||c.tpl||"board";
+  if(kind==="arrow")drawArrow(ctx,c,t,w,h);
+  else drawBoard(ctx,c,t,w,h);
+ }
+ /* ---------- رسم وش الكارت لوحده (للنسخة الـ3D) ---------- */
+ function face(c,t,w,h){
+  const cv=document.createElement("canvas");cv.width=Math.max(2,Math.round(w));cv.height=Math.max(2,Math.round(h));
+  const g=cv.getContext("2d");
+  const hold={rect:null};window.__CARDFACE=hold;
+  try{drawBoard(g,c,t,cv.width,cv.height)}catch(e){try{console.error("face",e)}catch(_){}}
+  finally{window.__CARDFACE=null}
+  return {cv:cv,rect:hold.rect};
+ }
+ /* ---------- معاينة داخل اللوح (نفس دالة الرسم) ---------- */
+ function preview(cv,c,t){
+  const ctx=cv.getContext("2d");
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);
+  const w=cv.width,h=cv.height;const sc=1;
+  draw(ctx,c,t||0,w,h,w*.5,h*.5);
+ }
+ /* ورقة الجاليري: كل الكروت مرسومة في شبكة */
+ function sheet(kind,opt){
+  opt=opt||{};
+  const cw=opt.cw||540, ch=opt.ch||960;
+  const cols=opt.cols||2;
+  const items=opt.items||[];
+  const rows=Math.ceil(items.length/cols);
+  const cv=document.createElement("canvas");
+  cv.width=cols*cw+ (cols+1)*10; cv.height=rows*ch+(rows+1)*10;
+  const g=cv.getContext("2d");g.fillStyle="#141018";g.fillRect(0,0,cv.width,cv.height);
+  items.forEach((it,i)=>{
+   const x=10+(i%cols)*(cw+10), y=10+Math.floor(i/cols)*(ch+10);
+   const cc=document.createElement("canvas");cc.width=cw;cc.height=ch;
+   const cx2=cc.getContext("2d");
+   cx2.fillStyle=it.bg||"#2a2436";cx2.fillRect(0,0,cw,ch);
+   draw(cx2,it.clip,it.t==null?.9:it.t,cw,ch,cw*.5,ch*.5);
+   g.drawImage(cc,x,y);
+  });
+  return cv;
+ }
+ window.CARDS={face:face,defs:DEFS,draw,preview,sheet,fitBlock,drawBlock,drawCover};
+})();

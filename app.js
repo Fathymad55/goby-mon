@@ -143,8 +143,26 @@ function drawClip(ctx,c,t,w,h,dt){
  const crx=Math.cos((P.rx||0)*Math.PI/180),cry=Math.cos((P.ry||0)*Math.PI/180);
  ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(P.sw||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(P.sh||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
  if(c.type==="media"&&window.__cropEdit!==c.id&&(P.kx0||P.ky0||P.kx1<1||P.ky1<1)){const x0=(P.kx0||0)*w,y0=(P.ky0||0)*h;ctx.beginPath();ctx.rect(x0,y0,(P.kx1??1)*w-x0,(P.ky1??1)*h-y0);ctx.clip()}
- if(c.type==="bg"){BG[c.kind][1](ctx,w,h,t-c.start+(P.off||0),PAL[c.pal||0])}
- else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
+ if(c.type==="bg"){
+  /* كاش لكل كليب في المساحة المحلية، والنسخ جوّه نفس تحويل الكليب —
+     فالشكل مطابق للمسار العادي في كل الحالات (انتقال/دوران/زوم). */
+  const _bt=t-c.start+(P.off||0);
+  if(!window.__noBgCache){
+   const bw=Math.max(2,Math.round(w)),bh=Math.max(2,Math.round(h));
+   const _bk=c.kind+"|"+(c.pal||0)+"|"+bw+"x"+bh+"|"+Math.floor(_bt*2);
+   if(!c._bgc){c._bgc=document.createElement("canvas");c._bgk="";c._bgc2=c._bgc.getContext("2d")}
+   const bc=c._bgc,b2=c._bgc2;
+   if(c._bgk!==_bk){
+    if(bc.width!==bw||bc.height!==bh){bc.width=bw;bc.height=bh}
+    b2.setTransform(1,0,0,1,0,0);b2.clearRect(0,0,bw,bh);
+    BG[c.kind][1](b2,bw,bh,_bt,PAL[c.pal||0]);
+    c._bgk=_bk;
+   }
+   ctx.drawImage(bc,0,0,w,h);
+  }else{
+   BG[c.kind][1](ctx,w,h,_bt,PAL[c.pal||0]);
+  }
+ } else if(c.type==="shape"){const bob=P.float?Math.sin(t*2)*h*.01:0;drawShape(ctx,c.kind,px,py+bob,(P.w||.3)*w,(P.h||.3)*w,P.col||COLS[0],P.soft!==false)}
  else if(c.type==="code"){try{if(window.DRAW)DRAW.render(ctx,c,lt,w,h,P)}catch(e){}}
  else if(c.type==="text")drawText(ctx,c,lt,w,h,px,py);
  else if(c.type==="studio"&&window.STCLIP)STCLIP.draw(ctx,c,t,w,h,px,py);
@@ -239,7 +257,28 @@ function drawText(ctx,c,lt,w,h,px,py){
 let raf=0,need=false,t0=0,tStart=0,actx,adest,srcs=[],fpsN=0,fpsT=performance.now();
 function req(){if(need)return;need=true;requestAnimationFrame(()=>{need=false;renderNow()})}
 function sizeCanvas(){cv.width=Math.round(S.w*S.q);cv.height=Math.round(S.h*S.q);cv.style.aspectRatio=S.w+"/"+S.h}
-function renderNow(){draw(cx,S.t,S.w,S.h,S.q);if(!S.playing&&(window.__pvHover||window.__pvDrag))selBox();$("#tc").textContent=fmt(S.t)+" / "+fmt(S.dur);movePH()}
+let _rSig="",_tcT=0,_lo=null,_loC=null;
+function renderNow(){
+ /* مفيش إعادة رسم لو مفيش تغيير فعلي */
+ const _sc=sel();
+ const sig=S.t.toFixed(3)+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0);
+ if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
+ _rSig=sig;
+ if(S.playing){
+  /* أثناء التشغيل: رسم على دقة أقل ورفعه للشاشة — الشكل نفسه، شغل أقل */
+  const q=Math.max(.25,S.q*.55),wq=Math.max(2,Math.round(S.w*q)),hq=Math.max(2,Math.round(S.h*q));
+  if(!_lo){_lo=document.createElement("canvas");_loC=_lo.getContext("2d")}
+  if(_lo.width!==wq||_lo.height!==hq){_lo.width=wq;_lo.height=hq}
+  draw(_loC,S.t,S.w,S.h,q);
+  cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=true;
+  cx.drawImage(_lo,0,0,cv.width,cv.height);
+ }else{
+  draw(cx,S.t,S.w,S.h,S.q);
+  if(window.__pvHover||window.__pvDrag)selBox();
+ }
+ const _n=performance.now();
+ if(_n-_tcT>90){_tcT=_n;$("#tc").textContent=fmt(S.t)+" / "+fmt(S.dur);movePH()}
+}
 function fmt(t){const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,"0")+":"+s.toFixed(2).padStart(5,"0")}
 function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}if(actx.state==="suspended")actx.resume();return actx}
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
@@ -528,7 +567,13 @@ $("#bInsp").onclick=()=>{const el=$("#insp");if(!el)return;
  toast(L.length>1?("خصائص "+L.length+" عنصر محدد"):("خصائص: "+(label?label(c):"العنصر")+" — البداية "+c.start.toFixed(2)+"ث · المدة "+c.dur.toFixed(2)+"ث"))};
 // ================= INSPECTOR =================
 function opt(obj,cur,fn){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===cur?"selected":""}>${fn?fn(v):v}</option>`).join("")}
-function insp(){const el=$("#insp"),c=sel();
+let _inspQ=false,_inspPend=false;
+function insp(){
+ if(_inspQ){_inspPend=true;return}
+ _inspQ=true;
+ requestAnimationFrame(()=>{_inspQ=false;try{_inspBuild()}catch(e){}if(_inspPend){_inspPend=false;insp()}});
+}
+function _inspBuild(){const el=$("#insp"),c=sel();
  if((S.msel||[]).length>1){const L=mselList();const types=[...new Set(L.map(x=>label(x).slice(0,14)))].slice(0,3).join(" · ");
   el.innerHTML=`<h3>${L.length} عناصر محددة</h3><div style="color:var(--mu);font-size:11px;margin-bottom:6px">${types}</div><label>المدة لكل واحد (ثانية)</label><input type="number" id="mdur" step=".1" min=".1" value="${L[0].dur.toFixed(1)}"><label>إزاحة البداية (+/- ثانية للكل)</label><input type="number" id="moff" step=".1" value="0"><div class="row" style="margin-top:8px"><button id="mcopy" style="padding:6px">نسخ الخصائص</button><button id="mpaste" style="padding:6px" ${S.prop?"":"disabled"}>لصق الخصائص</button></div><button id="mall" style="width:100%;margin-top:6px;padding:6px" ${S.prop?"":"disabled"}>تطبيق الخصائص على كل العناصر</button><p style="color:var(--mu);line-height:1.7;font-size:12px">Ctrl+كليك أو Shift+كليك يضيف/يشيل عنصر من التحديد. الخصائص = الحجم + الموضع + المدة. كليك يمين على أي عنصر في التحديد يفتح كل الأوامر.</p>`;
   $("#mdur").onchange=e=>{const v=Math.max(.1,+e.target.value);snap();L.forEach(k=>k.dur=v);fitDur(L);buildTL();insp();req()};
