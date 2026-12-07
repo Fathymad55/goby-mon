@@ -60,10 +60,20 @@ function stShell(){
  #studio .ds-seg{flex-wrap:wrap}
  #studio .ds-seg button{flex:1 1 28%;min-width:62px}
  #studio.hidedash .stcat,#studio.hidedash .stgrid{display:none}
+ #studio .stexp{display:contents}
+ #studio .sttg{display:none;flex:none}
+ #studio.pvoff .stpv{display:none}
+ #studio.exoff .stexp{display:none}
  @media (max-width:820px){
-  #studio .sedb{flex-direction:column;padding:8px;gap:8px}
-  #studio .stpanel{flex:1 1 auto;max-width:none;width:100%}
-  #studio .stpv{flex:0 0 auto;max-height:42vh}
+  #studio .sedh{flex-wrap:wrap}
+  #studio .sedb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;flex-direction:column;padding:8px;gap:8px}
+  #studio .stpanel{flex:none;max-width:none;width:100%;overflow:visible;padding-bottom:4px}
+  #studio .stpv{flex:none;max-height:none}
+  #studio .stpv canvas{max-height:38vh}
+  #studio .sttg{display:inline-flex}
+  #studio .stexp{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
+  #studio .stbar{background:#0b0f1cf2;backdrop-filter:blur(8px)}
+  #studio .stbar .ds-btn{min-width:0}
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
  `;document.head.appendChild(st);
@@ -75,7 +85,7 @@ function stShell(){
    <div class="stgrid" id="stGrid"></div>
    <div class="sed" id="stEd">
     <div class="sedh"><button id="stBack" class="ds-btn gh" style="flex:none;min-width:86px">رجوع</button><b id="stName" style="font-size:13.5px"></b><span class="sp" style="flex:1"></span>
-      <button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">حفظ المشروع</button></div>
+      <button id="stTgPv" class="ds-btn gh sttg" style="flex:none;min-width:92px">طي المعاينة</button><button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">حفظ المشروع</button></div>
     <div class="sedb"><div class="stpv" id="stPv"></div><div class="stpanel" id="stPanel"></div></div>
     <div class="stbar">
       <button id="stPlay" class="ds-btn" style="flex:none;min-width:78px">▶ تشغيل</button>
@@ -83,6 +93,8 @@ function stShell(){
       <span class="sttime" id="stTime">0.00 / 5.00</span>
       <label class="ds-lab" style="margin:0;flex:none">المدة</label>
       <input id="stDur" class="ds-in" type="number" min="0.5" max="60" step="0.5" value="5" style="width:74px;flex:none">
+      <button id="stTgEx" class="ds-btn gh sttg" style="flex:none;min-width:96px" title="طي أو فتح جزء التصدير">طي التصدير</button>
+      <span class="stexp" id="stExp">
       <select id="stFr" class="ds-in" style="width:108px;flex:none" title="مقاس التصدير"></select>
       <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
       <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
@@ -90,6 +102,7 @@ function stShell(){
       <button id="stExC" class="ds-btn" style="flex:none;min-width:70px" title="نفس المحتوى على أخضر موحّد للتركيب بالكروما">كروما</button>
       <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
       <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
+      </span>
       <span class="sttime" id="stExSt" style="flex-basis:100%"></span>
     </div>
    </div>
@@ -101,6 +114,9 @@ function stShell(){
  $("#stSeek").oninput=e=>{STU.t=+e.target.value/1000*(STU.dur||5);STU.paint()};
  $("#stDur").onchange=e=>{STU.dur=Math.max(.5,Math.min(60,+e.target.value||5));STU.saveDraft();STU.paint()};
  $("#stPng").onclick=()=>STU.exportPNG();
+ const tgPv=$("#stTgPv"),tgEx=$("#stTgEx");
+ if(tgPv)tgPv.onclick=()=>{const off=el.classList.toggle("pvoff");tgPv.textContent=off?"إظهار المعاينة":"طي المعاينة"};
+ if(tgEx)tgEx.onclick=()=>{const off=el.classList.toggle("exoff");tgEx.textContent=off?"فتح التصدير":"طي التصدير"};
 
  $("#stAdd").onclick=()=>STU.addToTimeline();
  if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
