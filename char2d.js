@@ -6,7 +6,7 @@ window.CHAR2D=(()=>{
  const META_URL="assets/char/char_meta.json";
  /* نفس قيم char_meta.json مكتوبة هنا كأصل ثابت: الصور بتتحمّل من ملفات محلية،
     ولو قراءة الـJSON اتمنعت (file:// في ويندوز أو WebView) الشغّال بيكمل بالقياسات دي. */
- const DEFAULTS={fps:30,canvas:[512,1024],anchorX:256,anchorY:950,characterHeightPx:800,characterHeightMeters:1.65,
+ const DEFAULTS={fps:30,canvas:[512,1024],anchorX:256,anchorY:953,characterHeightPx:803,characterHeightMeters:1.65,
   sequences:{idle:{dir:"idle/",prefix:"char_",start:1,count:120,loop:true},talk:{dir:"talk/",prefix:"char_",start:1,count:145,loop:true}}};
  const S={meta:JSON.parse(JSON.stringify(DEFAULTS)),seqs:{},ready:false,err:null};
  for(const k in S.meta.sequences)S.seqs[k]={meta:S.meta.sequences[k],frames:[],loaded:false};

@@ -1,38 +1,46 @@
 {
-  "asset": "char_idle_talk_v1",
-  "fps": 30,
-  "canvas": [
-    512,
-    1024
-  ],
-  "background": "transparent (RGBA PNG, straight alpha)",
-  "anchorX": 256,
-  "anchorY": 950,
-  "anchorNote": "midpoint between the two soles; the exact pixel row/column the feet touch",
-  "characterHeightPx": 800,
-  "characterHeightMeters": 1.65,
-  "pxPerMeter": 484.85,
-  "characterHeightNote": "head top (y=150) to sole (y=950); 1.65 m is a stated assumption, change it here and pxPerMeter follows",
-  "sequences": {
-    "idle": {
-      "dir": "idle/",
-      "prefix": "char_",
-      "start": 1,
-      "count": 120,
-      "seconds": 4.0,
-      "loop": true,
-      "description": "standing idle: breath, weight shift, head drift, two blinks"
-    },
-    "talk": {
-      "dir": "talk/",
-      "prefix": "char_",
-      "start": 1,
-      "count": 145,
-      "seconds": 4.833,
-      "loop": true,
-      "description": "same rig + mouth driven by a real speech amplitude envelope (30 samples/s), brow lift, head nod, one hand (screen right) raised and gesturing"
-    }
+ "asset": "char_idle_talk_v3",
+ "fps": 30,
+ "canvas": [
+  512,
+  1024
+ ],
+ "background": "transparent (RGBA PNG, straight alpha)",
+ "anchorX": 256,
+ "anchorY": 953,
+ "anchorNote": "x=256 is the midpoint between the two soles; y=953 is the lowest opaque pixel row of the soles, identical in every frame of both loops (the feet never leave the ground)",
+ "characterHeightPx": 803,
+ "characterHeightMeters": 1.65,
+ "pxPerMeter": 486.67,
+ "characterHeightNote": "visible ink from the top of the hair (y=150) to the sole row (y=953) = 803 px. The drawn outline path is 800 px; the extra 3 px is the 3.4 px ink stroke straddling it. 1.65 m is a stated assumption: change it here and pxPerMeter follows.",
+ "sequences": {
+  "idle": {
+   "dir": "idle/",
+   "prefix": "char_",
+   "start": 1,
+   "count": 120,
+   "seconds": 4.0,
+   "loop": true,
+   "description": "standing idle: breath, weight shift, head drift, two blinks"
   },
-  "audioReference": "talk envelope comes from speech-20261207-074206.wav (4.84 s, Cairo Arabic male voice); envelope values are baked in, no runtime audio needed",
-  "runtime": "no network, no CDN, no external fonts or images; PNG only"
+  "talk": {
+   "dir": "talk/",
+   "prefix": "char_",
+   "start": 1,
+   "count": 145,
+   "seconds": 4.833,
+   "loop": true,
+   "description": "same rig + mouth driven by a real speech amplitude envelope (30 samples/s), brow lift, head nod, one hand (screen right) raised and gesturing"
+  }
+ },
+ "audioReference": "talk envelope comes from speech-20261207-074206.wav (4.84 s, Cairo Arabic male voice); envelope values are baked in, no runtime audio needed",
+ "runtime": "no network, no CDN, no external fonts or images; PNG only",
+ "notes": [
+  "v3 body: the sleeve merges into the torso with no seam, palm visible below the cuff with 5 fingers, curved A-line skirt with fold and hem lines, knee line, shoe sole line",
+  "mouth: 4 closed shapes (closed/half/open/round) at depth 0/16/34/50, driven by RMS of the supplied wav; every frame comes from the same base drawing, motion is transform-only",
+  "feet are pinned: the idle breathing moves the pelvis and up, the soles stay on one pixel row",
+  "idle 120f @30fps = 4.00s seamless loop; talk 145f @30fps = 4.83s matching the 4.84s wav",
+  "1080x1920 preview variant rendered separately (charh=1400, ax=540, ay=1700); the PNG sequence in this zip is 512x1024"
+ ],
+ "generated": "2026-12-07"
 }
