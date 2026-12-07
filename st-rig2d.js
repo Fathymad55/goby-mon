@@ -2567,8 +2567,8 @@ function DEF(){
    {type:"car",x:1200,z:-980,yaw:-90,s:1,color:"#c0392b",keys:[
     {t:0,x:1400,z:-980,yaw:-90},{t:6.0,x:200,z:-980,yaw:-90},{t:9.0,x:-500,z:-1040,yaw:-74},{t:15,x:-1400,z:-1180,yaw:-58}]}
   ]},
-  cam:{yaw:18,pitch:9,dist:430,fov:42,follow:0,tx:-40,tz:-40,ty:110,keys:[
-   {t:0,yaw:24,pitch:8,dist:470},{t:4.8,yaw:-12,pitch:7,dist:420},{t:9,yaw:36,pitch:6,dist:450},{t:13.5,yaw:12,pitch:9,dist:430}]},
+  cam:{yaw:18,pitch:9,dist:800,fov:42,follow:0,tx:-40,tz:-40,ty:95,keys:[
+   {t:0,yaw:24,pitch:8,dist:840},{t:4.8,yaw:-12,pitch:7,dist:790},{t:9,yaw:36,pitch:6,dist:820},{t:13.5,yaw:12,pitch:9,dist:800}]},
   light:{azimuth:142,elevation:40,inten:1},
   phys:.7,mouth:1,dialog:1
  };

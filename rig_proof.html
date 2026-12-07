@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#20242c;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>window.__err="";window.addEventListener("error",function(e){window.__err+=(e.message||"")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")+" | ";});</script>
+<script>window.STC={reg:function(){}};</script>
+<script src="st-rig2d.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);
+const cv=document.getElementById('c');
+cv.width=parseInt(Q.get('w')||'1280'); cv.height=parseInt(Q.get('h')||'720');
+const sex=Q.get('sex')||'m';
+const P=RIG2D.DEF();
+P.char.height=1.65; P.dialog=0; P.cast=[];
+P.seq=[
+ {t:0,dur:1.0,act:"idle",x0:-40,x1:-40,yaw0:0,yaw1:0},
+ {t:1.0,dur:2.4,act:"walk",x0:-300,x1:-40,yaw0:90,yaw1:90},
+ {t:3.4,dur:0.9,act:"turn",x0:-40,x1:-40,yaw0:90,yaw1:0},
+ {t:4.3,dur:1.4,act:"wave",x0:-40,x1:-40,yaw0:0,yaw1:0},
+ {t:5.7,dur:1.0,act:"walk",x0:-40,x1:120,yaw0:0,yaw1:0},
+ {t:6.7,dur:2.6,act:"sit",x0:120,x1:120,yaw0:0,yaw1:0}
+];
+P.say={text:"أنا واقف هنا في الحارة والقهوة البلدي",t0:4.3,rate:1,bubble:0};
+P.scene.props=[{type:"chair",x:120,z:-40,yaw:0,s:1},{type:"streetlamp",x:240,z:-170,yaw:0,s:1}];
+
+window.__render=function(t){ RIG2D.render(cv,P,t); };
+window.__info=function(){ return {err:window.__err,w:cv.width,h:cv.height,has:(typeof RIG2D)}; };
+window.__ok=1;
+</script>
+</body></html>
