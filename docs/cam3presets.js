@@ -377,8 +377,8 @@
   let fams="";
   FAM.forEach(f=>{const items=LIST.filter(p=>p.fam===f.id);if(!items.length)return;
    fams+='<div style="font-size:10px;color:#8b9bb8;margin-top:7px;font-weight:700">'+f.n+' <span style="opacity:.6">('+items.length+')</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:3px">'+
-    items.map(p=>'<button class="ds-btn" data-pr="'+p.id+'" title="'+p.hint+'" style="font-size:10px;padding:4px 2px">'+p.n+'</button>').join("")+'</div>'});
-  Pn.innerHTML='<div style="display:flex;align-items:center;gap:6px"><b style="font-size:12px;color:#fff">بريسيتس الكاميرا</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">'+LIST.length+' بريسيت · '+sc.n+' طبقة</span></div>'+
+    items.map(p=>'<button class="ds-btn" data-pr="'+p.id+'" title="'+p.hint+'" style="font-size:12px;padding:8px 4px;min-height:34px;line-height:1.2">'+p.n+'</button>').join("")+'</div>'});
+  Pn.innerHTML='<div id="cpHdr" style="display:flex;align-items:center;gap:6px;position:sticky;top:-8px;background:#1a2035;padding:2px 0;z-index:2"><b style="font-size:13px;color:#fff">بريسيتس الكاميرا</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">'+LIST.length+' بريسيت · '+sc.n+' طبقة</span><button class="ds-btn" id="cpX" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>'+
    '<div style="font-size:10px;color:#8b9bb8;margin-top:3px">عمق المشهد: '+Math.round(sc.minZ)+' → '+Math.round(sc.maxZ)+'</div>'+
    row("dur","المدة (ث، 0 = طول المشروع)",0,20,.5,P.dur,"")+
    row("dist","المسافة ×",.4,2.5,.05,P.dist,"×")+
@@ -403,6 +403,7 @@
   }
   Pn.querySelectorAll("[data-cp]").forEach(i=>{i.oninput=()=>{P[i.dataset.cp]=+i.value;const v=Pn.querySelector("#cp_"+i.dataset.cp+"v");if(v)v.textContent=(+i.value)+(i.dataset.cp==="dist"?"×":i.dataset.cp==="angle"?"°":"");paintChips()}});
   paintChips();
+  const cpX=Pn.querySelector("#cpX");if(cpX)cpX.onclick=()=>{Pn.style.display="none"};
   const es=Pn.querySelector("#cpEase");if(es)es.onchange=e=>{P.ease=e.target.value};
   Pn.querySelectorAll("[data-pr]").forEach(b=>b.onclick=()=>apply(b.dataset.pr));
   Pn.querySelectorAll("[data-sg]").forEach(b=>b.onclick=()=>{const x=suggest()[+b.dataset.sg];if(x&&x.id)apply(x.id);else if(x)toast(x.why)});

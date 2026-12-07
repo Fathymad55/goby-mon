@@ -98,7 +98,9 @@ function stShell(){
   #studio .stbar{background:#0b0f1cf2;backdrop-filter:blur(8px)}
   #studio .stbar .ds-btn{min-width:0}
   #studio .stpvw.flt{max-width:calc(100vw - 12px)}
-  #studio .stpanel{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+  #studio .stpanel{padding-bottom:calc(var(--stbarh,180px) + 16px + env(safe-area-inset-bottom))}
+  #studio .sedb{padding-bottom:calc(var(--stbarh,180px) + 8px)}
+  #studio .stbar{position:sticky;bottom:0;z-index:6}
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
  `;document.head.appendChild(st);
@@ -186,7 +188,15 @@ STU.paintGrid=function(){
   (list.length?list.map(t=>stCard(t)).join(""):`<p class="ds-note" style="grid-column:1/-1">مفيش أداة بالاسم ده.</p>`);
 };
 
-STU.open=function(){stShell();this.paintGrid();this.el.classList.add("on");this.el.classList.remove("hidedash");this.el.querySelector("#stEd").classList.remove("on");this.open_=true};
+function stFixBar(){
+ try{
+  const b=STU.el&&STU.el.querySelector(".stbar");if(!b)return;
+  const h=Math.round(b.getBoundingClientRect().height);
+  if(h>0)STU.el.style.setProperty("--stbarh",h+"px");
+ }catch(e){}
+}
+addEventListener("resize",()=>{clearTimeout(window._stbT);window._stbT=setTimeout(stFixBar,120)});
+STU.open=function(){stShell();this.paintGrid();this.el.classList.add("on");this.el.classList.remove("hidedash");this.el.querySelector("#stEd").classList.remove("on");this.open_=true;stFixBar();setTimeout(stFixBar,60)};
 STU.close=function(){this.stop();if(!this.el)return;this.el.classList.remove("on");this.open_=false;if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}};
 STU.back=function(){this.stop();if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}
  this.tool=null;this.el.querySelector("#stEd").classList.remove("on");this.el.classList.remove("hidedash");this.paintGrid()};
@@ -208,7 +218,7 @@ STU.openTool=function(id){
    if(P.fmt&&"fmt" in P){P.fmt=pw>ph*1.2?"cover":ph>pw*1.2?"story":"post"}}}catch(e){}}
  this.dur=d.dur||(this.params.dur||5);
  const el=this.el;
- el.querySelector("#stEd").classList.add("on");el.classList.add("hidedash");
+ el.querySelector("#stEd").classList.add("on");el.classList.add("hidedash");stFixBar();setTimeout(stFixBar,80);
  el.querySelector("#stName").textContent=t.name;
  el.querySelector("#stDur").value=this.dur;
  const pv=el.querySelector("#stPv");
@@ -224,6 +234,7 @@ STU.openTool=function(id){
    if(this.tool&&this.tool.sounds)try{this.sndSync();this.sndPaint&&this.sndPaint()}catch(e){}
    this.saveDraft();this.paint()},
   get:()=>this.params,rerender:()=>this.paint()};
+ if(t.overlay)try{t.overlay(pv,cv,ctx)}catch(e){}
  if(t.ui)try{t.ui(host,ctx)}catch(e){host.innerHTML=`<p class="ds-note">خطأ في بناء الإعدادات: ${stEsc(e.message)}</p>`}
  if(t.sounds){
   const cfg=STU.sndCfg(t.id);

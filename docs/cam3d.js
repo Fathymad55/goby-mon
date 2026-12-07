@@ -115,7 +115,7 @@ const CAM3=(()=>{
  let P=null,mouse=false;
  function paint(){if(!P)return;const b=st(),cm=at(S.t),ks=KS();
   const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%">`;
-  P.innerHTML=`<div style="display:flex;align-items:center;gap:6px"><b style="font-size:12px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span></div>
+  P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:6px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
   ${Object.keys(PR).map(row).join("")}
@@ -123,6 +123,7 @@ const CAM3=(()=>{
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3d" style="flex:1">حذف كيفريم</button><button class="ds-btn" id="c3c" style="flex:1">مسح الكل</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
   const q=s=>P.querySelector(s);
+  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
   P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(i.dataset.c3==="d"?2:0)}});
@@ -137,11 +138,53 @@ const CAM3=(()=>{
   b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
   b3.onclick=()=>start3D();document.body.appendChild(b3);
   setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement))paint()},500);
-  cv.addEventListener("pointerdown",e=>{if(!mouse||!on())return;e.stopImmediatePropagation();e.preventDefault();
-   const sx=e.clientX,sy=e.clientY,c0=at(S.t),r=cv.getBoundingClientRect(),pan=e.shiftKey||e.button===2;
-   const mv=ev=>{const dx=ev.clientX-sx,dy=ev.clientY-sy;if(pan){const k=S.h/r.height*c0.d;setVal("tx",c0.tx-dx*k);setVal("ty",c0.ty+dy*k)}else{setVal("az",c0.az-dx*.4);setVal("el",c0.el+dy*.4)}};
-   const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);paint()};addEventListener("pointermove",mv);addEventListener("pointerup",up)},true);
-  cv.addEventListener("wheel",e=>{if(!mouse||!on())return;e.preventDefault();const c0=at(S.t);setVal("d",c0.d*(e.deltaY>0?1.08:.925));paint()},{passive:false,capture:true})}
+  /* ---- تحكم كاميرا باللمس: سحب = مدار، إصبعين = زوم، سحب بثلاثة؟ لأ: التحريك من المسارات ---- */
+ try{
+  if(!document.getElementById("cam3MobCss")){
+   const stl=document.createElement("style");stl.id="cam3MobCss";
+   stl.textContent=`@media (max-width:820px){
+     #cam3P,#cam3pP{left:6px!important;right:6px!important;width:auto!important;bottom:6px!important;
+       max-height:56vh!important;z-index:90!important;padding:10px!important;-webkit-overflow-scrolling:touch}
+     #cam3P input[type=range],#cam3pP input[type=range]{height:26px}
+     #cam3pP .ds-btn{font-size:12px!important;padding:8px 4px!important;min-height:34px}
+     #cam3P .ds-btn{min-height:36px}
+     #cam3Hdr{position:sticky;top:-10px;background:inherit;z-index:2}
+   }`;
+   document.head.appendChild(stl);
+  }
+ }catch(e){}
+ {const pts=new Map();
+  const cam=()=>at(S.t);
+  const dragTo=(k,delta)=>{setVal(k,delta)};
+  cv.addEventListener("pointerdown",e=>{
+   if(!on())return;
+   if(e.pointerType==="mouse"&&!mouse)return;
+   e.stopImmediatePropagation();e.preventDefault();
+   try{cv.setPointerCapture(e.pointerId)}catch(_){}
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size===1){const c0=cam();cv.__c0={az:c0.az,el:c0.el,tx:c0.tx,ty:c0.ty,d:c0.d,x:e.clientX,y:e.clientY}}
+   else if(pts.size===2){const a=[...pts.values()];cv.__pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),d0:cam().d}}
+  },true);
+  cv.addEventListener("pointermove",e=>{
+   if(!pts.has(e.pointerId))return;
+   e.stopImmediatePropagation();e.preventDefault();
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size>=2&&cv.__pinch){
+    const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    setVal("d",Math.max(.2,Math.min(5,cv.__pinch.d0*(cv.__pinch.d/Math.max(1,d)))));
+    return;
+   }
+   const c0=cv.__c0;if(!c0)return;
+   const r=cv.getBoundingClientRect();
+   const dx=e.clientX-c0.x,dy=e.clientY-c0.y;
+   if(e.shiftKey||e.button===2){const k=S.h/r.height*c0.d;setVal("tx",c0.tx-dx*k);setVal("ty",c0.ty+dy*k)}
+   else{setVal("az",c0.az-dx*.4);setVal("el",c0.el+dy*.4)}
+  },true);
+  const endP=e=>{pts.delete(e.pointerId);if(pts.size<2)cv.__pinch=null;if(!pts.size){cv.__c0=null;paint()}};
+  cv.addEventListener("pointerup",endP,true);
+  cv.addEventListener("pointercancel",endP,true);
+ }
+ cv.addEventListener("wheel",e=>{if(!mouse||!on())return;e.preventDefault();const c0=at(S.t);setVal("d",c0.d*(e.deltaY>0?1.08:.925));paint()},{passive:false,capture:true})}
  // ---- كارت 3D في خصائص الطبقة ----
  function inspHook(){if(typeof insp!=="function"||insp.__c3)return;const _i=insp;
   insp=function(){_i();const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
