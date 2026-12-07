@@ -37,7 +37,11 @@ for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
     shutil.copyfile(_g,o+"/"+os.path.basename(_g))
 os.makedirs(o+"/sound",exist_ok=True)
 if os.path.isdir(d+"/sound"):
-    for _sf in os.listdir(d+"/sound"): shutil.copyfile(d+"/sound/"+_sf,o+"/sound/"+_sf)
+    for _root,_dirs,_fs in os.walk(d+"/sound"):
+        _rel=os.path.relpath(_root,d+"/sound")
+        _dst=o+"/sound" if _rel=="." else os.path.join(o,"sound",_rel)
+        os.makedirs(_dst,exist_ok=True)
+        for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
 os.makedirs(o+"/vendor/three",exist_ok=True)
 for _f in os.listdir(d+"/vendor/three"):
     shutil.copyfile(d+"/vendor/three/"+_f,o+"/vendor/three/"+_f)
