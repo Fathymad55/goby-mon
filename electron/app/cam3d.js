@@ -1,0 +1,262 @@
+/* cam3d.js — كاميرا 3D حقيقية: مدار 360° حوالين نقطة، ميل، دوران (roll)، dolly، مجال رؤية (FOV)، وانتقال النقطة المستهدفة.
+   الطبقات اللي عليها "3D" بتتحط على مستوى بعمق z وبتتسقط بمنظور حقيقي على WebGL مع اختبار عمق (depth test)،
+   فالكاميرا تقدر تلف حواليها وترجع. الطبقات العادية (من غير 3D) والكاميرا 2D القديمة شغالين زي ما هم.
+   كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
+const CAM3=(()=>{
+ const R=Math.PI/180;
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
+ const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
+ const st=()=>S.cam3||(S.cam3=def());
+ const KS=()=>S.camK3||(S.camK3=[]);
+ let ease="ease";
+ const EZ=k=>((typeof EASE!=="undefined"&&EASE[k])||[0,u=>u])[1];
+ function at(t){const b=st(),k=KS();const o={};for(const p in PR)o[p]=b[p];if(!k.length)return o;
+  const s=k.slice().sort((a,c)=>a.t-c.t);
+  if(t<=s[0].t)return Object.assign(o,s[0].v);const L=s[s.length-1];if(t>=L.t)return Object.assign(o,L.v);
+  for(let i=0;i<s.length-1;i++){const a=s[i],c=s[i+1];if(t>=a.t&&t<=c.t){const u=EZ(a.e)((t-a.t)/Math.max(1e-6,c.t-a.t));for(const p in PR)o[p]=a.v[p]+(c.v[p]-a.v[p])*u;return o}}
+  return Object.assign(o,L.v)}
+ const on=()=>!!(S.cam3&&S.cam3.on);
+ // ---- رياضيات ----
+ const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
+ const nrm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l]};
+ const crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ function viewProj(cm,w,h){const d0=(h/2)/Math.tan(cm.fov*R/2),D=d0*cm.d,el=Math.max(-89,Math.min(89,cm.el))*R,az=cm.az*R;
+  const T=[cm.tx,cm.ty,cm.tz],E=[T[0]+D*Math.sin(az)*Math.cos(el),T[1]+D*Math.sin(el),T[2]+D*Math.cos(az)*Math.cos(el)];
+  const f=nrm([T[0]-E[0],T[1]-E[1],T[2]-E[2]]);let r=nrm(crs(f,[0,1,0]));let u=crs(r,f);
+  const cr=Math.cos(cm.roll*R),sr=Math.sin(cm.roll*R);const r2=[r[0]*cr+u[0]*sr,r[1]*cr+u[1]*sr,r[2]*cr+u[2]*sr],u2=[-r[0]*sr+u[0]*cr,-r[1]*sr+u[1]*cr,-r[2]*sr+u[2]*cr];
+  const V=new Float32Array([r2[0],u2[0],-f[0],0, r2[1],u2[1],-f[1],0, r2[2],u2[2],-f[2],0, -(r2[0]*E[0]+r2[1]*E[1]+r2[2]*E[2]),-(u2[0]*E[0]+u2[1]*E[1]+u2[2]*E[2]),(f[0]*E[0]+f[1]*E[1]+f[2]*E[2]),1]);
+  const n=d0*.04,fa=d0*40,t=1/Math.tan(cm.fov*R/2),a=w/h;
+  const P=new Float32Array([t/a,0,0,0, 0,t,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0]);
+  return{VP:mul(P,V),V,E}}
+ function model(w,h,z,rx,ry){const cx=Math.cos(rx*R),sx=Math.sin(rx*R),cy=Math.cos(ry*R),sy=Math.sin(ry*R);
+  // M = T(z) * Ry * Rx * S(w,h)
+  const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1],Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
+  const Sc=[w,0,0,0, 0,h,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,z,1];
+  return mul(new Float32Array(Tm),mul(new Float32Array(Ry),mul(new Float32Array(Rx),new Float32Array(Sc))))}
+ // ---- WebGL ----
+ let G=null,tried=false;
+ function init(){if(G||tried)return G;tried=true;
+  try{const c=document.createElement("canvas"),gl=c.getContext("webgl",{premultipliedAlpha:true,alpha:true,antialias:true,preserveDrawingBuffer:false});if(!gl)return null;
+   const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+   const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,"attribute vec2 p;uniform mat4 m;varying vec2 uv;void main(){uv=vec2(p.x+.5,.5-p.y);gl_Position=m*vec4(p,0.,1.);}"));
+   gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 uv;uniform sampler2D t;uniform float a;void main(){vec4 c=texture2D(t,uv)*a;if(c.a<.003)discard;gl_FragColor=c;}"));
+   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error("link");
+   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);
+   G={c,gl,p,b,m:gl.getUniformLocation(p,"m"),a:gl.getUniformLocation(p,"a"),tex:[],lay:[],loc:gl.getAttribLocation(p,"p")}}catch(e){console.error("cam3d gl",e);G=null}
+  return G}
+ const frag=(c,t)=>c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p;
+ function strip(c){const k=c.kf?Object.assign({},c.kf):null;if(k){delete k.rx;delete k.ry;delete k.z3}const p=Object.assign({},c.p,{rx:0,ry:0});return Object.assign({},c,{p,kf:k&&Object.keys(k).length?k:null})}
+ // بترسم فريم 3D واحد على كانفس WebGL وبترجّع الكانفس (أو null لو WebGL مش متاح)
+ let MBA=null;
+ function drawGL(ctx,list,t,w,h){const g=init();if(!g)return null;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
+  if(g.c.width!==cw||g.c.height!==ch){g.c.width=cw;g.c.height=ch}
+  const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
+  /* عمق الميدان (اختياري): الطبقات البعيدة عن مستوى التركيز بتتبلور، والقريبة منه بتفضل حادة.
+     لما القوة = 0 مفيش أي فلتر خالص، فالسلوك القديم ما بيتغيرش ولا بيتحسب أي حاجة زيادة. */
+  const dof=Math.max(0,Math.min(1,+cm.dof||0)),fz=+cm.dofF||0;
+  /* عدسة: البُعد البؤري الأطول والفتحة الأوسع = عمق ميدان أقل وبلور أقوى (اتجاه فيزيائي صحيح).
+     التأثير هنا على عمق الميدان بس؛ الكادر نفسه بيتحكم فيه مجال الرؤية fov. */
+  const lensK=Math.max(.2,Math.min(4,(+cm.focal||35)/50)), apK=Math.max(.25,Math.min(4,4/Math.max(1,+cm.fnum||4)));
+  /* إسقاط كاميرا (اختياري): الطبقة اللي على عمق بتتكبر بمقدار قسمة المنظور بالظبط،
+     فمقاسها على الشاشة بيفضل زي ما هو وهي على عمقها. ده اللي بيخلي تفكيك الصورة
+     لطبقات عمق يبان عمق حقيقي بدل ما يبان كل عنصر صغر/كبر لوحده. */
+  const proj=(+cm.proj||0)>=.5;
+  const scrW=M=>{const a=mul(vp.VP,M);
+   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+   const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
+  const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
+   let M=model(w,h,z,P.rx||0,P.ry||0);
+   if(proj&&Math.abs(z)>1){const r0=scrW(model(w,h,0,P.rx||0,P.ry||0)),r1=scrW(M);
+    if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k,h*k,z,P.rx||0,P.ry||0)}}
+   const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
+  gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(g.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
+  items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
+   const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
+   if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
+   /* سرعة كل طبقة لوحدها (اختياري): انزلاق بسرعة بكسل/ثانية لكل طبقة، فكل عمق
+      يتحرك بمعدله هو جنب حركة الكاميرا. صفر = مفيش أي تغيير في الرسم. */
+   const sp=+((it.c.p&&it.c.p.dspd)||0),spy=+((it.c.p&&it.c.p.dspdy)||0);
+   try{if(sp||spy){const dt=t-(it.c.start||0);x.save();x.translate(sp*dt,spy*dt);drawClipMB(x,strip(it.c),t,w,h);x.restore()}
+   else drawClipMB(x,strip(it.c),t,w,h)}catch(e){console.error("cam3d layer",e)}
+   if(dof>0)x.filter="none";
+   let tx=g.tex[i];if(!tx){tx=g.tex[i]=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,tx);
+   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,lc);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.uniformMatrix4fv(g.m,false,mul(vp.VP,it.M));gl.uniform1f(g.a,it.op);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
+  return g.c}
+ /* موشن بلور كاميرا (اختياري): بيتحسب من سرعة الكاميرا نفسها على مدى الغالق،
+    فالكاميرا الثابتة = مفيش بلور خالص مهما كانت القوة. بنجمع ٦ فريمات فرعية على
+    كانفس تراكم ونعرضهم مرة واحدة. لما القوة = 0 بنرسم فريم واحد زي الأول بالظبط
+    (نفس المسار القديم، مفيش أي حساب ولا حمل إضافي). */
+ function render(ctx,list,t,w,h){
+  const mb=Math.max(0,Math.min(1,+at(t).mblur||0));
+  const cw=ctx.canvas.width,ch=ctx.canvas.height;
+  if(mb<=0){const c=drawGL(ctx,list,t,w,h);if(!c)return false;
+   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0,cw,ch);ctx.restore();return true}
+  const N=4,shut=mb*.09;
+  if(!MBA||MBA.width!==cw||MBA.height!==ch){MBA=document.createElement("canvas");MBA.width=cw;MBA.height=ch}
+  /* الجمع بـ lighter مش source-over: كل فريم فرعي بيضيف ألفا 1/N فالنتيجة ألفا 1 بالظبط
+     ومتوسط حقيقي للفريمات. لو جمعنا بـ source-over الطبقات بتبقى شفافة جزئيًا (غلط). */
+  const ax=MBA.getContext("2d");ax.setTransform(1,0,0,1,0,0);ax.globalCompositeOperation="source-over";ax.clearRect(0,0,cw,ch);
+  ax.globalCompositeOperation="lighter";ax.globalAlpha=1/N;
+  for(let k=0;k<N;k++){const c=drawGL(ctx,list,t+((k/(N-1))-.5)*shut,w,h);if(!c)return false;ax.drawImage(c,0,0,cw,ch)}
+  ax.globalAlpha=1;ax.globalCompositeOperation="source-over";
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(MBA,0,0,cw,ch);ctx.restore();return true}
+ // ---- تحكم ----
+ function setVal(k,v){const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
+  if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;req()}
+ function kfAdd(){const cur=at(S.t),ks=KS(),i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);const o={t:+(S.t||0).toFixed(3),v:Object.assign({},cur),e:ease};if(i>=0)ks[i]=o;else ks.push(o);ks.sort((a,c)=>a.t-c.t);req();paint();toast("كيفريم كاميرا 3D عند "+S.t.toFixed(2)+" ث")}
+ function kfDel(){const ks=KS();let bi=-1,bd=9;ks.forEach((a,i)=>{const d=Math.abs(a.t-S.t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>.35)return toast("مفيش كيفريم 3D قريب من المؤشر");ks.splice(bi,1);req();paint()}
+ function orbit360(){const b=st();b.on=true;const base=at(S.t);S.camK3=[{t:0,v:Object.assign({},base,{az:0}),e:"lin"},{t:+(S.dur).toFixed(3),v:Object.assign({},base,{az:360}),e:"lin"}];req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية في آخر المشروع")}
+
+ /* ---- توحيد مكان الإعدادات: أي لوحة بتقعد في نفس مكان لوحة الخصائص وبنفس شكلها ---- */
+ function dockPanel(el){
+  if(!el)return;
+  const ins=document.getElementById("insp");
+  let r=null;
+  if(ins){const st=getComputedStyle(ins);if(st.display!=="none"&&ins.offsetParent!==null)r=ins.getBoundingClientRect()}
+  const mob=window.innerWidth<=820;
+  const bar=document.querySelector("#tlbar")||document.querySelector(".tlbar");
+  let bh=0;try{bh=(bar&&bar.getBoundingClientRect().height)||0}catch(e){}
+  el.style.position="fixed";
+  el.style.direction="rtl";
+  el.style.display="flex";el.style.flexDirection="column";
+  el.style.boxSizing="border-box";
+  el.style.overflow="auto";el.style.webkitOverflowScrolling="touch";
+  el.style.background="var(--p1,#141a2b)";
+  el.style.border="1px solid var(--ln,#ffffff22)";
+  el.style.borderRadius=mob?"14px 14px 0 0":"12px";
+  el.style.padding="8px";
+  el.style.boxShadow="0 12px 26px #000a";
+  el.style.zIndex="86";
+  if(r){
+   el.style.left=Math.round(r.left)+"px";el.style.top=Math.round(r.top)+"px";
+   el.style.right="auto";el.style.bottom="auto";
+   el.style.width=Math.round(r.width)+"px";el.style.height=Math.round(r.height)+"px";
+   el.style.maxHeight="none";
+  }else{
+   el.style.left="12px";el.style.right="12px";el.style.width="auto";
+   el.style.bottom="0px";
+   el.style.top="auto";
+   el.style.height="auto";
+   el.style.maxHeight=Math.round(window.innerHeight*0.45)+"px";
+   el.style.borderRadius="0";
+  }
+ }
+ try{window.DOCK=dockPanel}catch(e){}
+
+ // ---- واجهة ----
+ let P=null,mouse=false;
+ function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
+  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%">`;
+  P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
+  <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:6px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
+  <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
+  ${Object.keys(PR).map(row).join("")}
+  <div style="display:flex;gap:6px;margin-top:8px"><select id="c3e" class="ds-in" style="flex:1">${Object.keys(EASE).map(k=>`<option value="${k}" ${k===ease?"selected":""}>${EASE[k][0]}</option>`).join("")}</select><button class="ds-btn" id="c3k">+ كيفريم</button></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3d" style="flex:1">حذف كيفريم</button><button class="ds-btn" id="c3c" style="flex:1">مسح الكل</button></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
+  const q=s=>P.querySelector(s);
+  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
+  q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;req()};
+  q("#c3ms").onchange=e=>{mouse=e.target.checked};
+  P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(i.dataset.c3==="d"?2:0)}});
+  q("#c3e").onchange=e=>{ease=e.target.value};q("#c3k").onclick=kfAdd;q("#c3d").onclick=kfDel;
+  q("#c3c").onclick=()=>{S.camK3=[];req();paint()};q("#c3o").onclick=orbit360;
+  q("#c3r").onclick=()=>{S.cam3=Object.assign(def(),{on:b.on});S.camK3=[];req();paint()}}
+ function mount(){if(document.getElementById("cam3P"))return;
+  P=document.createElement("div");P.id="cam3P";P.style.cssText="position:fixed;left:228px;bottom:56px;z-index:40;width:250px;max-height:72vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";document.body.appendChild(P);
+  const b=document.createElement("button");b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="position:fixed;left:58px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer";
+  b.onclick=()=>{const open=P.style.display==="none";
+   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none";dockPanel(P)}
+   else{P.style.display="none"}paint()};document.body.appendChild(b);
+  const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
+  b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
+  b3.onclick=()=>start3D();document.body.appendChild(b3);
+  setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement))paint()},500);
+  /* ---- تحكم كاميرا باللمس: سحب = مدار، إصبعين = زوم، سحب بثلاثة؟ لأ: التحريك من المسارات ---- */
+ try{
+  if(!document.getElementById("cam3MobCss")){
+   const stl=document.createElement("style");stl.id="cam3MobCss";
+   stl.textContent=`@media (max-width:820px){
+     #cam3P,#cam3pP{padding:10px!important;-webkit-overflow-scrolling:touch}
+     #cam3P input[type=range],#cam3pP input[type=range]{height:26px}
+     #cam3pP .ds-btn{font-size:12px!important;padding:8px 4px!important;min-height:34px}
+     #cam3P .ds-btn{min-height:36px}
+     #cam3Hdr,#cpHdr{position:sticky;top:-10px;z-index:2}
+   }`;
+   document.head.appendChild(stl);
+  }
+ }catch(e){}
+ {const pts=new Map();
+  const cam=()=>at(S.t);
+  const dragTo=(k,delta)=>{setVal(k,delta)};
+  cv.addEventListener("pointerdown",e=>{
+   if(!on())return;
+   if(e.pointerType==="mouse"&&!mouse)return;
+   e.stopImmediatePropagation();e.preventDefault();
+   try{cv.setPointerCapture(e.pointerId)}catch(_){}
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size===1){const c0=cam();cv.__c0={az:c0.az,el:c0.el,tx:c0.tx,ty:c0.ty,d:c0.d,x:e.clientX,y:e.clientY}}
+   else if(pts.size===2){const a=[...pts.values()];cv.__pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),d0:cam().d}}
+  },true);
+  cv.addEventListener("pointermove",e=>{
+   if(!pts.has(e.pointerId))return;
+   e.stopImmediatePropagation();e.preventDefault();
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size>=2&&cv.__pinch){
+    const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    setVal("d",Math.max(.2,Math.min(5,cv.__pinch.d0*(cv.__pinch.d/Math.max(1,d)))));
+    return;
+   }
+   const c0=cv.__c0;if(!c0)return;
+   const r=cv.getBoundingClientRect();
+   const dx=e.clientX-c0.x,dy=e.clientY-c0.y;
+   if(e.shiftKey||e.button===2){const k=S.h/r.height*c0.d;setVal("tx",c0.tx-dx*k);setVal("ty",c0.ty+dy*k)}
+   else{setVal("az",c0.az-dx*.4);setVal("el",c0.el+dy*.4)}
+  },true);
+  const endP=e=>{pts.delete(e.pointerId);if(pts.size<2)cv.__pinch=null;if(!pts.size){cv.__c0=null;paint()}};
+  cv.addEventListener("pointerup",endP,true);
+  cv.addEventListener("pointercancel",endP,true);
+ }
+ cv.addEventListener("wheel",e=>{if(!mouse||!on())return;e.preventDefault();const c0=at(S.t);setVal("d",c0.d*(e.deltaY>0?1.08:.925));paint()},{passive:false,capture:true})}
+ // ---- كارت 3D في خصائص الطبقة ----
+ function inspHook(){if(typeof insp!=="function"||insp.__c3)return;const _i=insp;
+  insp=function(){_i();const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
+   const body=`<label class="ds-lab"><input type="checkbox" id="c3L" ${c.p.d3?"checked":""}> طبقة 3D (بتتحط على مستوى بعمق Z وبتتأثر بالكاميرا 3D)</label>`+
+    (c.p.d3?`<p class="ds-note">العمق (Z) والميل X/Y عليهم كي فريم من كارت الكي فريم. تفعيل الكاميرا 3D من زر 3D أسفل الشمال. لو الكاميرا 3D مقفولة الطبقة بتتعرض عادي.</p>`:"");
+   el.insertAdjacentHTML("beforeend",DS.card({title:"3D",body}));
+   $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()}};
+  insp.__c3=1;window.insp=insp}
+ try{if(typeof KFP!=="undefined"&&!KFP.z3)KFP.z3=["عمق Z (3D)",-2000,2000,1,0]}catch(e){}
+ try{inspHook()}catch(e){console.error("cam3d insp",e)}
+ addEventListener("load",()=>{try{MODS.register("cam3d",{label:"كاميرا 3D"})}catch(e){}});
+ setTimeout(mount,600);
+ /* ===== مشروع 3D بضغطة: خلفية + عنصر على مستوى 3D + كاميرا شغالة + اللوحة مفتوحة ===== */
+ function start3D(){
+  const nid=()=>"c"+Math.random().toString(36).slice(2,9);
+  try{
+   const dur=Math.max(6,+S.dur||6);
+   const vt=S.tracks.find(t=>t.k!=="audio")||S.tracks[0];
+   const tid=vt&&vt.id;
+   if(!S.clips.some(c=>c.type==="bg"))S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"bg",track:tid,start:0,dur:dur,p:{col:"#0b1020",col2:"#1a2440",grad:1}});
+   S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"text",track:tid,start:0,dur:dur,
+    p:{txt:"نص 3D",size:170,col:"#ffffff",x:.5,y:.5,d3:true,z3:-150}});
+  }catch(e){try{console.error("start3D clips",e)}catch(_){}}
+  try{ if(typeof buildTL==="function")buildTL() }catch(e){}
+  try{ if(typeof req==="function")req() }catch(e){}
+  try{ if(typeof paint==="function")paint() }catch(e){}
+  try{ if(typeof insp==="function")insp() }catch(e){}
+  try{ S.cam3=Object.assign(def(),{on:true,az:-18,el:8,d:5.2}); S.camK3=[]; S.t=0 }catch(e){try{console.error("start3D cam",e)}catch(_){}}
+  try{ if(P){P.style.display="";dockPanel(P)} }catch(e){}
+  try{ if(typeof req==="function")req(); if(typeof paint==="function")paint() }catch(e){}
+  try{ if(typeof toast==="function")toast("مشروع 3D: اسحب في المعاينة تلف بالكاميرا · Shift+سحب تحرّك · العجلة تقرّب") }catch(e){}
+  return true;
+ }
+ window.start3DProject=start3D;
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse}
+})();
+window.CAM3=CAM3;

@@ -1,0 +1,55 @@
+/* ================= SCENE CAMERA (stage 1) ================= */
+const CAM=(()=>{
+ const K=()=>S.camK||(S.camK=[]);
+ const cur=()=>S.cam||(S.cam={x:S.w/2,y:S.h/2,z:1,rot:0});
+ const ease=u=>u*u*(3-2*u);
+ function at(t){
+  const k=K();if(!k.length)return null;
+  const s=k.slice().sort((a,b)=>a.t-b.t);
+  if(t<=s[0].t)return Object.assign({},s[0]);
+  const L=s[s.length-1];if(t>=L.t)return Object.assign({},L);
+  for(let i=0;i<s.length-1;i++){const a=s[i],b=s[i+1];
+   if(t>=a.t&&t<=b.t){const u=ease((t-a.t)/((b.t-a.t)||1));return{t,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,rot:a.rot+(b.rot-a.rot)*u}}}
+  return Object.assign({},L);
+ }
+ function kfAdd(){const c=cur();K().push({t:+(S.t||0).toFixed(3),x:c.x,y:c.y,z:c.z,rot:c.rot});K().sort((a,b)=>a.t-b.t);toast("كيفريم كاميرا عند "+S.t.toFixed(2)+" ث");ui()}
+ function kfDel(){const k=K();let bi=-1,bd=9;for(let i=0;i<k.length;i++){const d=Math.abs(k[i].t-S.t);if(d<bd){bd=d;bi=i}}if(bi<0||bd>.35)return toast("مفيش كيفريم قريب من المؤشر");k.splice(bi,1);ui();toast("اتشال الكيفريم")}
+ function reset(){S.camK=[];S.cam={x:S.w/2,y:S.h/2,z:1,rot:0};ui();req();toast("الكاميرا اتظبطت")}
+ let mode=false;
+ function setMode(v){mode=v;ui();toast(v?"وضع الكاميرا: اسحب = تحريك، عجلة = زوم":"وضع التحرير العادي")}
+ function ui(){const p=document.getElementById("camP");if(!p)return;const c=cur();
+  p.innerHTML='<div style="display:flex;align-items:center;gap:6px"><b style="font-size:12px;color:#fff">الكاميرا</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">'+K().length+' كيفريم</span></div>'+
+   '<div style="display:flex;gap:6px;margin-top:6px"><button id="cmMode" style="flex:1;padding:6px;border-radius:9px;border:1px solid '+(mode?"#4ade80":"#ffffff22")+';background:'+(mode?"#0b2a1c":"#0f1420")+';color:#dbe4f7;font-size:11px;cursor:pointer">'+(mode?"وضع الكاميرا: شغّال":"وضع الكاميرا")+'</button>'+
+   '<button id="cmKf" style="flex:1;padding:6px;border-radius:9px;border:1px solid #38bdf8;background:#07222e;color:#bfe9ff;font-size:11px;cursor:pointer">+ كيفريم</button></div>'+
+   '<div style="display:flex;gap:6px;margin-top:6px"><button id="cmDel" style="flex:1;padding:5px;border-radius:9px;border:1px solid #ffffff22;background:#0f1420;color:#cbd6ea;font-size:11px;cursor:pointer">حذف كيفريم</button><button id="cmRst" style="flex:1;padding:5px;border-radius:9px;border:1px solid #ffffff22;background:#0f1420;color:#cbd6ea;font-size:11px;cursor:pointer">إعادة ضبط</button></div>'+
+   '<div style="font-size:10px;color:#8b9bb8;margin-top:5px;direction:ltr">x '+Math.round(c.x)+' · y '+Math.round(c.y)+' · zoom '+c.z.toFixed(2)+'× · rot '+Math.round(c.rot*180/Math.PI)+'°</div>';
+  const g=id=>document.getElementById(id);
+  if(g("cmMode"))g("cmMode").onclick=()=>setMode(!mode);
+  if(g("cmKf"))g("cmKf").onclick=kfAdd;
+  if(g("cmDel"))g("cmDel").onclick=kfDel;
+  if(g("cmRst"))g("cmRst").onclick=reset;
+ }
+ function mount(){if(document.getElementById("camP"))return;const p=document.createElement("div");p.id="camP";
+  p.style.cssText="position:fixed;left:8px;bottom:56px;z-index:40;width:212px;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl";
+  document.body.appendChild(p);
+  const b=document.createElement("button");b.id="bCam";b.textContent="CAM";b.title="الكاميرا";b.style.cssText="position:fixed;left:8px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:linear-gradient(160deg,#3a4170,#232850);color:#fff;font-size:11px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px #000a";
+  b.onclick=()=>{p.style.display=p.style.display==="none"?"":"none";ui()};document.body.appendChild(b);
+  p.style.display="none";ui();
+  // camera interaction on the preview canvas
+  cv.addEventListener("pointerdown",e=>{
+   if(!mode)return;
+   e.stopImmediatePropagation();e.preventDefault();
+   const r=cv.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,c=cur(),x0=c.x,y0=c.y;
+   const mv=ev=>{const k=(S.w/r.width)/c.z;c.x=x0-(ev.clientX-sx)*k;c.y=y0-(ev.clientY-sy)*k;req();ui()};
+   const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};
+   addEventListener("pointermove",mv);addEventListener("pointerup",up);
+  },true);
+  cv.addEventListener("wheel",e=>{
+   if(!mode)return;e.preventDefault();
+   const c=cur();c.z=Math.max(.2,Math.min(8,c.z*(e.deltaY>0?.92:1.08)));req();ui();
+  },{passive:false,capture:true});
+ }
+ return {at,cur,kfAdd,kfDel,reset,setMode,ui,mount,isMode:()=>mode};
+})();
+window.CAM=CAM;
+setTimeout(()=>CAM.mount(),500);

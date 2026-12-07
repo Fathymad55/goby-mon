@@ -1,0 +1,38 @@
+{
+  "asset": "char_idle_talk_v1",
+  "fps": 30,
+  "canvas": [
+    512,
+    1024
+  ],
+  "background": "transparent (RGBA PNG, straight alpha)",
+  "anchorX": 256,
+  "anchorY": 950,
+  "anchorNote": "midpoint between the two soles; the exact pixel row/column the feet touch",
+  "characterHeightPx": 800,
+  "characterHeightMeters": 1.65,
+  "pxPerMeter": 484.85,
+  "characterHeightNote": "head top (y=150) to sole (y=950); 1.65 m is a stated assumption, change it here and pxPerMeter follows",
+  "sequences": {
+    "idle": {
+      "dir": "idle/",
+      "prefix": "char_",
+      "start": 1,
+      "count": 120,
+      "seconds": 4.0,
+      "loop": true,
+      "description": "standing idle: breath, weight shift, head drift, two blinks"
+    },
+    "talk": {
+      "dir": "talk/",
+      "prefix": "char_",
+      "start": 1,
+      "count": 145,
+      "seconds": 4.833,
+      "loop": true,
+      "description": "same rig + mouth driven by a real speech amplitude envelope (30 samples/s), brow lift, head nod, one hand (screen right) raised and gesturing"
+    }
+  },
+  "audioReference": "talk envelope comes from speech-20261207-074206.wav (4.84 s, Cairo Arabic male voice); envelope values are baked in, no runtime audio needed",
+  "runtime": "no network, no CDN, no external fonts or images; PNG only"
+}

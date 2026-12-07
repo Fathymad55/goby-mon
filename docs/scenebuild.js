@@ -228,6 +228,9 @@ const SB=(()=>{
    for(const pr of props()){const c=document.createElement("button");c.textContent="+ "+pr.name;
     c.style.cssText="padding:5px 9px;border-radius:999px;border:1px solid #ffffff22;background:#101a2c;color:#bcd;font-size:11px;cursor:pointer";
     c.onclick=()=>addProp(pr.id);pb.appendChild(c)}
+   if(window.CHAR2D){const c=document.createElement("button");c.textContent="+ شخصية 2D (صور شفافة)";
+    c.style.cssText="padding:5px 9px;border-radius:999px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-size:11px;cursor:pointer";
+    c.onclick=()=>addChar2D();pb.appendChild(c)}
   }
  }
  function open(){ui();P.style.display="block";setTimeout(()=>P.querySelector("#sbTxt").focus(),50)}
@@ -243,6 +246,17 @@ const SB=(()=>{
   try{buildTL();req();toast("اتضافت شخصية")}catch(e){}
   return c;
  }
+ /* شخصية 2D من حزمة الأصول: الطول بيتحسب من meta، والقدمين على خط الأرض */
+ async function addChar2D(seq){
+  if(!window.CHAR2D)return null;
+  try{await CHAR2D.init()}catch(e){}
+  const meta=CHAR2D.meta&&CHAR2D.meta();
+  const c=addClip({type:"code",gen:"char2d",name:"شخصية 2D",track:"v2",start:S.t||0,dur:Math.max(2,(S.defDur||5)),
+   p:{x:.5,y:.88,h:.28,seq:seq||"idle",fps:(meta&&meta.fps)||30,sc:1,op:1}},true);
+  try{CHAR2D.preload(seq||"idle")}catch(e){}
+  try{buildTL();req();toast(meta?"اتضافت شخصية 2D":"حزمة الشخصية مش موجودة — هتتحمّل لما تتوفر")}catch(e){}
+  return c;
+ }
  async function run(text,forceId,opts){
   ui();const r=await build(text,forceId,opts);if(!r)return toast&&toast("مقدرتش أبني المشهد");
   const bits=["<b>فهمت:</b> "+r.name+" — "+(r.matched?"من كلامك":"مفيش كلمة عرفتها، دي أقرب بداية")];
@@ -252,6 +266,6 @@ const SB=(()=>{
   P.querySelector("#sbSay").innerHTML=bits.join("<br>")+"<br><span style='color:#8fa0bd;font-size:11px'>مدة "+r.dur+" ث · دوس على أي مشهد تحت تبدّله</span>";
   toast&&toast("اتبنى مشهد: "+r.name);
  }
- return {parse,build,scenes,props,open,ui,addProp,addFigure,LEX,PROPLX,FIGLX,last:()=>lastInfo};
+ return {parse,build,scenes,props,open,ui,addProp,addFigure,addChar2D,LEX,PROPLX,FIGLX,last:()=>lastInfo};
 })();
 window.SB=SB;
