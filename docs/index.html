@@ -15436,7 +15436,9 @@ function stShell(){
   #studio .sedb{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;flex-direction:column;padding:8px;gap:8px}
   #studio .stpanel{flex:none;max-width:none;width:100%;overflow:visible;padding-bottom:4px}
   #studio .stpv{flex:none;max-height:none}
-  #studio .stpv canvas{max-height:38vh}
+  #studio .stpv canvas{max-height:52vh}
+  #studio .sth{backdrop-filter:none;-webkit-backdrop-filter:none;background:#0b0f1c}
+  #studio .stbar{backdrop-filter:none;-webkit-backdrop-filter:none}
   #studio .sttg{display:inline-flex}
   #studio .stexp{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
   #studio .stbar{background:#0b0f1cf2;backdrop-filter:blur(8px)}
@@ -15482,8 +15484,12 @@ function stShell(){
  $("#stDur").onchange=e=>{STU.dur=Math.max(.5,Math.min(60,+e.target.value||5));STU.saveDraft();STU.paint()};
  $("#stPng").onclick=()=>STU.exportPNG();
  const tgPv=$("#stTgPv"),tgEx=$("#stTgEx");
- if(tgPv)tgPv.onclick=()=>{const off=el.classList.toggle("pvoff");tgPv.textContent=off?"إظهار المعاينة":"طي المعاينة"};
- if(tgEx)tgEx.onclick=()=>{const off=el.classList.toggle("exoff");tgEx.textContent=off?"فتح التصدير":"طي التصدير"};
+ const stGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+ const stSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+ if(tgPv)tgPv.onclick=()=>{const off=el.classList.toggle("pvoff");tgPv.textContent=off?"إظهار المعاينة":"طي المعاينة";stSet("goby.stPv",off?"0":"1")};
+ const setEx=off=>{el.classList.toggle("exoff",off);if(tgEx)tgEx.textContent=off?"فتح التصدير":"طي التصدير";stSet("goby.stEx",off?"0":"1")};
+ if(tgEx){tgEx.onclick=()=>setEx(!el.classList.contains("exoff"));
+  if(window.innerWidth<=820&&stGet("goby.stEx")!=="1")setEx(true);}
 
  $("#stAdd").onclick=()=>STU.addToTimeline();
  if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
@@ -15572,8 +15578,13 @@ STU.paint=function(){
  const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
 };
 STU.play=function(){this.stop();this.playing=true;this.el.querySelector("#stPlay").textContent="⏸ إيقاف";
- const t0=performance.now()-this.t*1000;
- const step=()=>{if(!this.playing)return;this.t=((performance.now()-t0)/1000)%(this.dur||5);this.paint();this.raf=requestAnimationFrame(step)};
+ const t0=performance.now()-this.t*1000;let last=-1e9;
+ const step=ts=>{if(!this.playing)return;this.raf=requestAnimationFrame(step);
+  const now=ts||performance.now();
+  // المعاينة مخفية أو الاستوديو مقفول: الوقت بيمشي لكن مفيش رسم
+  if(this.el&&(this.el.classList.contains("pvoff")||!this.el.classList.contains("on")))return;
+  if(now-last<32)return;last=now;
+  this.t=((now-t0)/1000)%(this.dur||5);this.paint()};
  this.raf=requestAnimationFrame(step)};
 STU.stop=function(){this.playing=false;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;
  if(this.el){const b=this.el.querySelector("#stPlay");if(b)b.textContent="▶ تشغيل"}};
