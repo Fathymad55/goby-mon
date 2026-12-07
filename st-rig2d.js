@@ -701,6 +701,55 @@ function headPath(g,cam,P,sc){
  g.closePath();
  return {x:p.x,y:p.y,R:R};
 }
+function torsoMap(cam,P,ch){
+ const hc=cam.proj(P.headC); if(!hc.vis)return null;
+ const k=(2*P.headR*hc.s*(ch.headScale||1.14))/437, cx=515.5, cy=218.5;
+ return p=>[hc.x+(p[0]-cx)*k, hc.y+(p[1]-cy)*k];
+}
+function drawTorsoV5(g,cam,P,ch){
+ const B=window.BODY2; if(!B||!B.torso)return;
+ const map=torsoMap(cam,P,ch); if(!map)return;
+ const ink=ch.flat?"#141414":"#241a12";
+ const shirt=ch.shirt||"#748cb2";
+ const polys=[B.torso].concat(B.sleeveL?[B.sleeveL]:[]).concat(B.sleeveR?[B.sleeveR]:[]);
+ for(const pl of polys){
+  g.beginPath();
+  for(let i=0;i<pl.length;i++){const q=map(pl[i]); if(i)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
+  g.closePath();
+  g.fillStyle=shirt;g.fill('evenodd');
+  g.strokeStyle=ink;g.lineWidth=2.2;g.lineJoin="round";g.stroke();
+ }
+}
+function drawHeadV5(g,cam,P,ch,L){
+ const HD=window.HEAD; if(!HD||!HD.white)return;
+ const hc=cam.proj(P.headC); if(!hc.vis)return;
+ const k=(2*P.headR*hc.s*(ch.headScale||1.14))/437, cx=515.5, cy=218.5;
+ const map=p=>[hc.x+(p[0]-cx)*k, hc.y+(p[1]-cy)*k];
+ const ink=ch.flat?"#141414":"#241a12";
+ const paint=(polys,fill,lwm,doFill)=>{
+  if(!polys)return;
+  for(const pl of polys){
+   g.beginPath();
+   for(let i=0;i<pl.length;i++){const q=map(pl[i]); if(i)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
+   g.closePath();
+   if(doFill!==false){g.fillStyle=fill||ink;g.fill('evenodd');}
+   g.strokeStyle=ink;g.lineWidth=Math.max(1,k*lwm);g.lineJoin="round";g.stroke();
+  }
+ };
+ paint(HD.white,ch.skin||"#f2efe8",3.4);
+ paint(HD.hair,ch.hair||"#322218",3.4);
+ paint(HD.tie,ch.tieColor||"#848565",2.2);
+ const FILLI={6:1,7:1};
+ if(HD.ink)for(let i=0;i<HD.ink.length;i++){
+  if(i>=11)continue;   // ponytail slivers, not part of the face
+  const pl=HD.ink[i];
+  g.beginPath();
+  for(let j=0;j<pl.length;j++){const q=map(pl[j]); if(j)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
+  g.closePath();
+  if(FILLI[i]){g.fillStyle=ink;g.fill();}
+  g.strokeStyle=ink;g.lineWidth=Math.max(1,k*(i===9?2.0:2.6));g.lineJoin="round";g.lineCap="round";g.stroke();
+ }
+}
 function headShape(g,cam,P,fill,L){
  if(!headPath(g,cam,P,1))return;
  const p=cam.proj(P.headC);
@@ -1513,7 +1562,11 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
   });
  }
 
+ push(dep(P.chest)-3,()=>{
+  if(ch.head2d&&window.BODY2)drawTorsoV5(g,cam,P,ch);
+ });
  push(dep(P.headC)-2,()=>{
+  if(ch.head2d&&window.HEAD){ drawHeadV5(g,cam,P,ch,L); return; }
   headShape(g,cam,P,skin,L);
   if((ch.hairStyle||"short")!=="none"&&!ch.hijab)drawHair(g,cam,P,ch,L);
   drawHat(g,cam,P,ch,L);

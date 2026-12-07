@@ -5,6 +5,8 @@
 <canvas id="c" width="1280" height="720"></canvas>
 <script>window.__err="";window.addEventListener("error",function(e){window.__err+=(e.message||"")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")+" | ";});</script>
 <script>window.STC={reg:function(){}};</script>
+<script src="trace/head.js"></script>
+<script src="trace/body2.js"></script>
 <script src="st-rig2d.js"></script>
 <script>
 const Q=new URLSearchParams(location.search);
@@ -12,7 +14,7 @@ const cv=document.getElementById('c');
 cv.width=parseInt(Q.get('w')||'1280'); cv.height=parseInt(Q.get('h')||'720');
 const sex=Q.get('sex')||'m';
 const P=RIG2D.DEF();
-P.char.height=1.65; P.dialog=0; P.cast=[]; if(Q.get('flat')!=='0'){P.char.flat=1;P.char.skin='#f2efe8';P.char.hair='#322218';P.char.shirt='#748cb2';P.char.pants='#3a3f4a';P.char.shoes='#2b2b2b';}
+P.char.height=1.65; P.dialog=0; P.cast=[]; if(Q.get('flat')!=='0'){P.char.flat=1;P.char.head2d=1;P.char.skin='#f2efe8';P.char.hair='#322218';P.char.shirt='#748cb2';P.char.pants='#3a3f4a';P.char.shoes='#2b2b2b';}
 P.seq=[
  {t:0,dur:1.0,act:"idle",x0:-40,x1:-40,yaw0:0,yaw1:0},
  {t:1.0,dur:2.4,act:"walk",x0:-300,x1:-40,yaw0:90,yaw1:90},
@@ -25,7 +27,7 @@ P.say={text:"أنا واقف هنا في الحارة والقهوة البلد�
 P.scene.props=[{type:"chair",x:120,z:-40,yaw:0,s:1},{type:"streetlamp",x:240,z:-170,yaw:0,s:1}];
 
 window.__render=function(t){ RIG2D.render(cv,P,t); };
-window.__info=function(){ return {err:window.__err,w:cv.width,h:cv.height,has:(typeof RIG2D)}; };
+window.__info=function(){ return {err:window.__err,head:(typeof window.HEAD),body2:(typeof window.BODY2),torso:(window.BODY2&&window.BODY2.torso?window.BODY2.torso.length:0)}; };
 window.__ok=1;
 </script>
 </body></html>
