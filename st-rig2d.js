@@ -596,7 +596,7 @@ function makeCam(p,W,H,t,P){
  // الكاميرا بتتقاس على طول الشخصية الفعلي فالقالب بيشيلها كاملة على أي نسب
  const chUnits=M.hipH+M.spine+M.chest+M.neck+2*M.headR, hScale=chUnits/217.8;
  const distFit=dist*hScale; ty=ty*hScale;
- if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=P.hipH*.9}
+ if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=chUnits*.46}
  const target=V(tx,ty,tz);
  const fov=clamp((c.fov||42)*RAD,.25,1.4);
  const focal=Math.min(W,H*1.15)/(2*Math.tan(fov/2));
