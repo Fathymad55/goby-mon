@@ -61,7 +61,8 @@ ipcMain.handle("open-external",async(e,u)=>{try{const url=String(u||"");if(!/^ht
 ipcMain.handle("read-file",async(e,p)=>{try{return fs.readFileSync(p)}catch(err){return null}});
 
 /* ===== VoiceStudio: الطلبات بتخرج من هنا مش من الصفحة (سيرفرهم بيعمل CORS-block للمتصفح) ===== */
-const vs=require("./voicestudio");
-ipcMain.handle("vs-status",async()=>{try{return {ok:true,status:await vs.probe(false)}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
-ipcMain.handle("vs-voices",async()=>{try{return await vs.voices()}catch(e){return {ok:false,voices:[],detail:String(e&&e.message||e)}}});
-ipcMain.handle("vs-speak",async(e,o)=>{try{return await vs.speak(o||{})}catch(e){return {ok:false,detail:String(e&&e.message||e)}}});
+let vs=null;try{vs=require("./voicestudio")}catch(e){try{console.error("voicestudio: module missing ->",String(e&&e.message||e))}catch(_){}}
+const VS_MISSING={ok:false,err:"voicestudio module missing"};
+ipcMain.handle("vs-status",async()=>{if(!vs)return Object.assign({status:null},VS_MISSING);try{return {ok:true,status:await vs.probe(false)}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
+ipcMain.handle("vs-voices",async()=>{if(!vs)return Object.assign({voices:[]},VS_MISSING);try{return await vs.voices()}catch(e){return {ok:false,voices:[],detail:String(e&&e.message||e)}}});
+ipcMain.handle("vs-speak",async(e,o)=>{if(!vs)return Object.assign({},VS_MISSING);try{return await vs.speak(o||{})}catch(e){return {ok:false,detail:String(e&&e.message||e)}}});

@@ -1,7 +1,7 @@
 {
   "name": "goby-mon",
   "productName": "Goby mon",
-  "version": "0.99.109",
+  "version": "0.99.110",
   "description": "Goby mon - محرر فيديو عربي بالكامل (أوفلاين)",
   "main": "main.js",
   "author": "Fathy Ahmed",
@@ -27,6 +27,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "voicestudio.js",
       "app/**/*",
       "!app/__*.html",
       "!app/__*.js"
