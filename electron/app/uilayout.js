@@ -1,0 +1,256 @@
+/* uilayout.js — تخطيط المحرر: فاصل سحب بين المعاينة والتايم لاين، تكبير التايم لاين باللمس والعجلة،
+   مدخلات المشروع في مكان ثابت، سحب ملفات من الجهاز على التطبيق، وألواح المكتبة/الانسبكتور على الموبايل.
+   مش بيلغي أي حاجة موجودة: بيضيف فوقها. */
+(function(){
+ "use strict";
+ if(window.UIL)return;window.UIL=1;
+ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const LS={get(k,d){try{const v=localStorage[k];return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage[k]=JSON.stringify(v)}catch(e){}}};
+ const isPhone=()=>window.matchMedia("(max-width:820px)").matches;
+
+ /* ---------- ١) فاصل السحب بين المعاينة والتايم لاين ---------- */
+ function splitter(){
+  const tl=$("#tl");if(!tl||$("#tlsplit"))return;
+  const st=document.createElement("style");
+  st.textContent="#app{grid-template-rows:44px 1fr var(--tlh,310px)!important}"+
+   "#tlsplit{position:fixed;left:0;right:0;height:16px;z-index:27;cursor:row-resize;touch-action:none;background:transparent}"+
+   "#tlsplit:after{content:'';position:absolute;left:50%;top:6px;width:46px;height:4px;margin-left:-23px;border-radius:3px;background:#ffffff26}"+
+   "#tlsplit:hover:after,#tlsplit.drag:after{background:var(--ac,#6c8cff)}";
+  document.head.appendChild(st);
+  const app=$("#app");
+  const h=document.createElement("div");h.id="tlsplit";h.title="اسحب لتوزيع المساحة بين المعاينة والتايم لاين";
+  document.body.appendChild(h);
+  const setH=v=>{const max=Math.max(160,innerHeight-200);const hh=clamp(Math.round(v),120,max);app.style.setProperty("--tlh",hh+"px");LS.set("goby.tlh",hh);place()};
+  const place=()=>{const r=tl.getBoundingClientRect();h.style.top=Math.max(0,r.top-8)+"px";h.style.width=innerWidth+"px"};
+  setH(LS.get("goby.tlh",310));
+  let drag=false,y0=0,h0=0;
+  const down=e=>{drag=true;h.classList.add("drag");y0=e.clientY;h0=tl.getBoundingClientRect().height;try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()};
+  const move=e=>{if(!drag)return;setH(h0-(e.clientY-y0));e.preventDefault()};
+  const up=e=>{if(!drag)return;drag=false;h.classList.remove("drag");try{h.releasePointerCapture(e.pointerId)}catch(_){}};
+  h.addEventListener("pointerdown",down);
+  h.addEventListener("pointermove",move);
+  h.addEventListener("pointerup",up);
+  h.addEventListener("pointercancel",up);
+  h.addEventListener("dblclick",()=>setH(310));
+  addEventListener("resize",place);addEventListener("scroll",place,true);
+  setInterval(place,1500);
+  window.UIL_SETTL=setH;
+ }
+
+ /* ---------- ٢) تكبير التايم لاين: عجلة + إصبعين ---------- */
+ function zoomTL(){
+  const sc=$("#scroll"),zi=$("#zoom");if(!sc)return;
+  const apply=z=>{if(!zi)return;zi.value=clamp(z,1,300);zi.dispatchEvent(new Event("input"))};
+  sc.addEventListener("wheel",e=>{
+   if(e.ctrlKey)return;                       // التطبيق بيعالج ctrl+wheel بنفسه
+   if(!e.shiftKey)return;                      // العجلة العادية بتسكرول زي ما هي
+   e.preventDefault();apply((+zi.value||80)*(e.deltaY<0?1.12:.89));
+  },{passive:false});
+  const pts=new Map();let d0=0,z0=0;
+  sc.addEventListener("pointerdown",e=>{
+   if(e.pointerType==="mouse")return;
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size===2){const a=[...pts.values()];d0=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;z0=+zi.value||80}
+  });
+  sc.addEventListener("pointermove",e=>{
+   if(!pts.has(e.pointerId))return;
+   pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+   if(pts.size===2&&d0>0){const a=[...pts.values()];const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;apply(z0*(d/d0));e.preventDefault()}
+  },{passive:false});
+  const end=e=>{pts.delete(e.pointerId);if(pts.size<2)d0=0};
+  sc.addEventListener("pointerup",end);sc.addEventListener("pointercancel",end);
+ }
+
+ /* ---------- ٣) مدخلات المشروع ---------- */
+ function projectBar(){
+  const top=$("#top");if(!top||$("#projbar"))return;
+  const bar=document.createElement("div");bar.id="projbar";
+  bar.innerHTML='<input id="pjName" placeholder="اسم المشروع" title="اسم المشروع (بيتسمّى بيه ملف التصدير)">'+
+   '<input id="pjW" type="number" min="16" max="4096" step="2" title="العرض">×'+
+   '<input id="pjH" type="number" min="16" max="4096" step="2" title="الارتفاع">'+
+   '<select id="pjFps" title="معدل الفريمات"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select>'+
+   '<input id="pjDur" type="number" min="1" max="3600" step="1" title="مدة المشروع بالثواني"><span class="pj-u">ث</span>';
+  top.insertBefore(bar,top.firstChild);
+  const st=document.createElement("style");
+  st.textContent="#projbar{display:flex;align-items:center;gap:4px;margin-inline-end:8px}"+
+   "#projbar input,#projbar select{height:26px;font-size:12px;padding:0 6px;border-radius:6px;border:1px solid var(--ln,#2a2b30);background:#17181b;color:var(--tx,#e8eaee)}"+
+   "#pjName{width:130px}#pjW,#pjH{width:58px}#pjDur{width:56px}.pj-u{font-size:11px;color:var(--mu,#8b8f98)}"+
+   "@media (max-width:820px){#projbar{gap:3px;margin:0}#pjName{width:74px;font-size:11px}#pjW,#pjH{width:44px;font-size:11px}#pjDur{width:40px;font-size:11px}#pjFps{font-size:11px}.pj-u{display:none}}";
+  document.head.appendChild(st);
+  const name=$("#pjName"),w=$("#pjW"),h=$("#pjH"),fps=$("#pjFps"),dur=$("#pjDur");
+  const sync=()=>{try{
+   name.value=(S&&S.name)||"";w.value=(S&&S.w)||1080;h.value=(S&&S.h)||1920;
+   fps.value=String((typeof FPS==="function"?FPS():30));
+   dur.value=Math.round((S&&S.dur)||20);
+  }catch(e){}};
+  sync();
+  name.onchange=()=>{try{S.name=name.value}catch(e){}};
+  const size=()=>{try{
+   const W=clamp(+w.value||1080,16,4096),H=clamp(+h.value||1920,16,4096);
+   S.w=W;S.h=H;if(window.buildTL)buildTL();if(window.req)req();
+  }catch(e){}};
+  w.onchange=size;h.onchange=size;
+  fps.onchange=()=>{try{localStorage.montage_fps=+fps.value;if(window.buildTL)buildTL();if(window.req)req()}catch(e){}};
+  dur.onchange=()=>{try{S.dur=clamp(+dur.value||20,1,3600);if(window.buildTL)buildTL();if(window.req)req()}catch(e){}};
+  setInterval(sync,3000);
+ }
+
+ /* ---------- ٤) سحب ملفات من الجهاز على التطبيق كله ---------- */
+ function dropAnywhere(){
+  const hasFiles=e=>{const dt=e.dataTransfer;if(!dt)return false;try{return [...(dt.types||[])].indexOf("Files")>=0}catch(_){return false}};
+  addEventListener("dragover",e=>{if(hasFiles(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}}},true);
+  addEventListener("drop",e=>{
+   if(!hasFiles(e))return;
+   if(e.target.closest&&e.target.closest("#lanes"))return;   // التايم لاين بيعالج اللي عليه بنفسه
+   e.preventDefault();e.stopPropagation();
+   const fs=[...(e.dataTransfer.files||[])];
+   if(fs.length&&typeof importFiles==="function")importFiles(fs);
+  },true);
+ }
+
+ /* ---------- ٥) ألواح الموبايل: المكتبة والانسبكتور ---------- */
+ function mobilePanels(){
+  const top=$("#top");if(!top)return;
+  const st=document.createElement("style");
+  st.textContent="@media (max-width:820px){"+
+   "#lib.mob{position:fixed!important;inset:44px auto 0 0!important;width:min(78vw,300px)!important;z-index:40!important;transform:translateX(-105%);transition:transform .18s ease;background:var(--p1,#17181b)!important;border-inline-end:1px solid var(--ac,#6c8cff)!important}"+
+   "#lib.mob.open{transform:none!important;box-shadow:14px 0 40px #000b!important}"+
+   "#insp.mob{position:fixed!important;inset:44px 0 0 auto!important;width:min(82vw,320px)!important;max-height:none!important;transform:translateX(105%);transition:transform .18s ease;z-index:40!important}"+
+   "#insp.mob.open{transform:none!important}"+
+   "#top{overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none;gap:4px!important}"+"#tlbar{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}"+
+   "#top::-webkit-scrollbar{display:none}"+
+   "#mobLib,#mobInsp{display:inline-flex!important;flex:0 0 auto!important;white-space:nowrap!important;position:sticky!important;left:0!important;z-index:6!important;align-items:center!important;justify-content:center!important;height:26px!important;padding:0 10px!important;border-radius:7px!important;background:var(--ac,#6c8cff)!important;color:#12121a!important;font-weight:800!important;font-size:12px!important}"+
+   "}";
+  document.head.appendChild(st);
+  const mk=(id,txt,fn)=>{const b=document.createElement("button");b.id=id;b.textContent=txt;b.style.cssText="display:none;height:26px;padding:0 8px;font-size:12px;border-radius:6px";b.onclick=fn;const top2=document.querySelector("#top");if(top2)top2.insertBefore(b,top2.firstChild);else document.body.appendChild(b);return b};
+  const lib=$("#lib"),insp=$("#insp");
+  if(lib)lib.classList.add("mob");
+  if(insp)insp.classList.add("mob");
+  mk("mobLib","المكتبة",()=>{if(!lib)return;const on=lib.classList.toggle("open");if(on&&insp)insp.classList.remove("open")});
+  mk("mobInsp","خصائص",()=>{if(!insp)return;const on=insp.classList.toggle("open");if(on&&lib)lib.classList.remove("open")});
+ }
+
+
+ /* ---------- ٦) ترتيب الأعمدة: المكتبة على الشمال، المعاينة في النص، الانسبكتور على اليمين ----------
+    الصفحة RTL فعمود ١ بيطلع على اليمين؛ بنخلي الشبكة LTR ونرجّع RTL للمحتوى جواها. */
+ function columns(){
+  const app=$("#app");if(!app||$("#uicols"))return;
+  const st=document.createElement("style");st.id="uicols";
+  st.textContent="#app{direction:ltr!important;grid-template-columns:210px minmax(0,1fr) 250px!important}"+
+   "#app>*{direction:rtl}"+
+   "#lib{width:auto!important;min-width:0!important}"+
+   "@media (max-width:820px){#app{grid-template-columns:minmax(0,1fr) 104px!important}}";
+  document.head.appendChild(st);
+ }
+
+
+ /* ---------- ٧) لوحة مكتبة الوسائط الثابتة على الشمال ---------- */
+ function mediaLib(){
+  const lib=$("#lib");if(!lib||$("#medialib"))return;
+  const box=document.createElement("div");box.id="medialib";
+  box.innerHTML='<div class="ml-hd"><b>مكتبة الوسائط</b><i id="mlN">0</i></div>'+
+   '<div class="ml-btns"><button id="mlFile">+ ملفات</button><button id="mlDir">+ فولدر</button></div>'+
+   '<div class="ml-grid" id="mlGrid"></div>'+
+   '<div class="ml-tip">اسحب أي عنصر على التايم لاين، أو دوس مرتين لإضافته</div>';
+  lib.insertBefore(box,lib.firstChild);
+  const st=document.createElement("style");
+  st.textContent="#medialib{display:flex;flex-direction:column;min-height:104px;max-height:44%;border-bottom:1px solid var(--ln,#2a2b30);padding:4px 5px 2px}"+
+   "#medialib .ml-hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--mu,#8b8f98);padding:0 2px 3px}"+
+   "#medialib .ml-hd b{color:var(--tx,#e8eaee);font-size:11.5px}"+
+   "#medialib .ml-btns{display:flex;gap:4px;margin-bottom:4px}"+
+   "#medialib .ml-btns button{flex:1;height:24px;font-size:11px;border-radius:6px}"+
+   "#medialib .ml-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;overflow:auto;min-height:0;align-content:start}"+
+   "#medialib .ml-it{display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid var(--ln,#2a2b30);border-radius:7px;background:#101216;cursor:grab;overflow:hidden}"+
+   "#medialib .ml-it:hover{border-color:var(--ac,#6c8cff)}"+
+   "#medialib .ml-it canvas,#medialib .ml-ph{width:100%;aspect-ratio:1;border-radius:5px;background:#1b1e24;object-fit:cover}"+
+   "#medialib .ml-ph{display:flex;align-items:center;justify-content:center;font-size:18px;color:#8b8f98}"+
+   "#medialib .ml-it span{font-size:9.5px;line-height:1.15;color:#c9ced8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+   "#medialib .ml-tip{font-size:9px;color:#6f747d;padding:2px 2px 0}"+
+   "@media (max-width:820px){#medialib{min-height:112px;max-height:38%}#medialib .ml-grid{grid-template-columns:repeat(3,1fr)}}";
+  document.head.appendChild(st);
+  $("#mlFile").onclick=()=>{const f=$("#file");if(f)f.click()};
+  $("#mlDir").onclick=()=>{const d=$("#dir");if(d)d.click()};
+  let sig="";
+  const paint=()=>{
+   const media=(window.S&&S.media)||[];
+   const ns=media.map(m=>m.name).join("|");
+   $("#mlN").textContent=String(media.length);
+   if(ns===sig)return;sig=ns;
+   const g=$("#mlGrid");g.innerHTML="";
+   media.forEach((m,i)=>{
+    const d=document.createElement("div");d.className="ml-it";d.draggable=true;d.title=m.name;
+    d.ondragstart=e=>{try{e.dataTransfer.setData("text/plain",String(i));e.dataTransfer.effectAllowed="copy"}catch(_){}};
+    d.ondblclick=()=>{try{useMedia(m)}catch(e){}};
+    d.onclick=()=>{try{binPreview(m)}catch(e){}};
+    let el;
+    if(m.th&&m.th.tagName==="CANVAS"){const c=document.createElement("canvas");c.width=c.height=96;const g2=c.getContext("2d");
+     try{g2.drawImage(m.th,0,0,96,96)}catch(e){g2.fillStyle="#1b1e24";g2.fillRect(0,0,96,96)}el=c}
+    else{el=document.createElement("div");el.className="ml-ph";el.textContent=m.kind==="audio"?"♪":"▶"}
+    d.appendChild(el);const sp=document.createElement("span");sp.textContent=m.name;d.appendChild(sp);
+    g.appendChild(d);
+   });
+   if(!media.length){const e=document.createElement("div");e.style.cssText="grid-column:1/-1;font-size:10.5px;color:#6f747d;padding:6px 2px";e.textContent="لسه فاضية — استورد صور أو صوت أو فيديو.";g.appendChild(e)}
+  };
+  paint();setInterval(paint,1000);
+ }
+
+ /* ---------- ٨) رؤوس التراكات على الشمال زي Resolve ---------- */
+ function trackLeft(){
+  const w=$("#tlwrap");if(!w||$("#uicolfix"))return;
+  const st=document.createElement("style");st.id="uicolfix";
+  st.textContent="#tlwrap{direction:ltr!important}#tlwrap>*{direction:rtl}#names{border-inline-end:1px solid var(--ln,#2a2b30)!important;border-inline-start:0!important}";
+  document.head.appendChild(st);
+ }
+
+
+ /* ---------- ٩) شريط علوي مخصص للموبايل: زرار قائمة + قائمة منسدلة ---------- */
+ function mobileTop(){
+  if(!isPhone())return;
+  if($("#mobbar")){fillMenu();return;}
+  const st=document.createElement("style");
+  st.textContent="#mobbar{position:fixed;top:0;left:0;right:0;height:42px;z-index:90;display:flex;align-items:center;gap:6px;padding:0 6px;background:#101114;border-bottom:1px solid #2a2d34}"+
+   "#mobbar button{height:28px;min-width:28px;padding:0 9px;font-size:13px;display:inline-flex;align-items:center;justify-content:center;background:#1d1f24;color:#e8eaf0;border:1px solid #34383f;border-radius:8px}"+
+   "#mobbar #mobMenuBtn{font-size:16px;width:32px}"+
+   "#mobbar .mbsp{flex:1}"+
+   "#mobMenu{position:fixed;top:44px;left:6px;right:6px;z-index:89;display:none;flex-direction:column;gap:5px;padding:8px;background:#17181b;border:1px solid #6c8cff;border-radius:10px;max-height:68vh;overflow:auto;box-shadow:0 14px 40px #000c}"+
+   "#mobMenu.open{display:flex}#mobMenu>*{width:100%!important;min-width:0!important;justify-content:flex-start!important;text-align:right}"+
+   "body.mobtop #top{display:none!important}body.mobtop #app{padding-top:42px!important}";
+  document.head.appendChild(st);
+  document.body.classList.add("mobtop");
+  const bar=document.createElement("div");bar.id="mobbar";
+  const mb=document.createElement("button");mb.id="mobMenuBtn";mb.textContent="\u2630";mb.title="كل الأدوات";
+  const lb=document.createElement("button");lb.textContent="\u0627\u0644\u0645\u0643\u062a\u0628\u0629";
+  lb.onclick=()=>{const l=$("#lib"),n=$("#insp");if(!l)return;const on=l.classList.toggle("open");if(on&&n)n.classList.remove("open")};
+  const ib=document.createElement("button");ib.textContent="\u062e\u0635\u0627\u0626\u0635";
+  ib.onclick=()=>{const n=$("#insp"),l=$("#lib");if(!n)return;const on=n.classList.toggle("open");if(on&&l)l.classList.remove("open")};
+  const sp=document.createElement("span");sp.className="mbsp";
+  const pn=document.createElement("span");pn.id="mobProj";pn.style.cssText="font-size:11px;opacity:.75;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw";
+  bar.append(mb,lb,ib,sp,pn);document.body.appendChild(bar);
+  const menu=document.createElement("div");menu.id="mobMenu";document.body.appendChild(menu);
+  mb.onclick=e=>{e.stopPropagation();menu.classList.toggle("open")};
+  document.addEventListener("click",e=>{if(!menu.contains(e.target)&&e.target!==mb)menu.classList.remove("open")});
+  fillMenu();
+  function fillMenu(){
+   const top=$("#top");if(!top)return;
+   const keep=new Set(["mobLib","mobInsp","mobMenuBtn","projbar"]);
+   [...top.children].forEach(el=>{if(keep.has(el.id))return;
+    if(el.tagName==="BUTTON"||el.tagName==="SELECT"||el.tagName==="INPUT"||el.classList.contains("tbgrp"))menu.appendChild(el)});
+   const n=top.querySelector("input,select");const p=$("#mobProj");
+   if(p&&n&&n.value)p.textContent=n.value;
+  }
+ }
+ function boot(){
+  try{splitter()}catch(e){}
+  try{zoomTL()}catch(e){}
+  try{projectBar()}catch(e){}
+  try{dropAnywhere()}catch(e){}
+  try{mobilePanels()}catch(e){}
+  try{columns()}catch(e){}
+  try{mediaLib()}catch(e){}
+  try{trackLeft()}catch(e){}
+  try{mobileTop()}catch(e){}
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+ setTimeout(boot,1200);
+})();
