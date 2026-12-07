@@ -746,6 +746,20 @@ function drawTorsoV5(g,cam,P,ch){
   g.strokeStyle=ink;g.lineWidth=2.2;g.lineJoin="round";g.stroke();
  }
 }
+function drawSleevesV5(g,cam,P,ch){
+ // كمّ على عظمة العضد: من الكتف للمرفق، عريض عند الكتف وبيضيق عند الكوع
+ const ink=ch.flat?"#141414":"#241a12", shirt=ch.shirt||"#748cb2";
+ for(const sd of [-1,1]){
+  const sh=sd<0?P.shL:P.shR, el=sd<0?P.elL:P.elR;
+  const a=cam.proj(sh), b=cam.proj(el); if(!a.vis||!b.vis)continue;
+  const wA=P.headR*0.60*a.s, wB=P.headR*0.50*b.s;
+  const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L;
+  g.beginPath();
+  g.moveTo(a.x+nx*wA,a.y+ny*wA); g.lineTo(b.x+nx*wB,b.y+ny*wB);
+  g.lineTo(b.x-nx*wB,b.y-ny*wB); g.lineTo(a.x-nx*wA,a.y-ny*wA); g.closePath();
+  g.fillStyle=shirt; g.fill(); g.strokeStyle=ink; g.lineWidth=2.2; g.lineJoin="round"; g.stroke();
+ }
+}
 function drawHeadV5(g,cam,P,ch,L){
  const HD=window.HEAD; if(!HD||!HD.white)return;
  const hc=cam.proj(P.headC); if(!hc.vis)return;
@@ -1590,7 +1604,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
  }
 
  push(dep(P.chest)+0.5,()=>{
-  if(ch.head2d&&window.BODY2)drawTorsoV5(g,cam,P,ch);
+  if(ch.head2d&&window.BODY2){drawTorsoV5(g,cam,P,ch);drawSleevesV5(g,cam,P,ch);}
  });
  push(dep(P.headC)-2,()=>{
   if(ch.head2d&&window.HEAD){ drawHeadV5(g,cam,P,ch,L); return; }
