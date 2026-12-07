@@ -7,7 +7,14 @@ const STC={
  key:"goby.studio.v1", tools:{}, order:[],
  reg(def){this.tools[def.id]=def;this.order.push(def.id);return def},
  get(id){return this.tools[id]||null},
- list(){return this.order.map(id=>this.tools[id])},
+ manifest(){return (window.TOOLMAN||[])},
+ list(){
+  const out=[],seen=new Set();
+  for(const e of this.manifest()){const t=this.tools[e.id];
+   out.push(t||{id:e.id,name:e.name,cat:e.cat||"أدوات",desc:"",icon:"◆",stub:1,file:e.file});seen.add(e.id)}
+  for(const id of this.order){const t=this.tools[id];if(t&&!seen.has(id))out.push(t)}
+  return out.filter(Boolean)},
+ drop(id){try{delete this.tools[id]}catch(e){}this.order=this.order.filter(x=>x!==id)},
  read(k,d){try{const v=JSON.parse(localStorage.getItem(this.key+"."+k)||"null");return v==null?d:v}catch(e){return d}},
  write(k,v){try{localStorage.setItem(this.key+"."+k,JSON.stringify(v))}catch(e){}},
  favs(){return this.read("fav",[])},
@@ -30,7 +37,8 @@ const STC={
 const STCLIP={
  cache:new Map(),dbg:{calls:0,off:0,renders:0,err:[]},
  off(c){
-  const tool=STC.get(c.st&&c.st.tool);if(!tool)return null;
+  const tool=STC.get(c.st&&c.st.tool);
+  if(!tool||tool.stub){this.need(c.st&&c.st.tool);return null}
   let size={w:1080,h:1080};try{size=tool.size?tool.size(c.st.params):size}catch(e){}
   const key=c.id+"|"+size.w+"x"+size.h;
   let e=this.cache.get(key);
@@ -59,6 +67,11 @@ const STCLIP={
   }catch(e){this.dbg.err.push(String(e&&e.message||e));if(!o.entry.ok)return}
   const dw=(c.p&&c.p.w?c.p.w:.6)*w, dh=dw*o.size.h/o.size.w;
   ctx.drawImage(o.cv,px-dw/2,py-dh/2,dw,dh);
+ },
+ need(id){
+  if(!id)return;this._need=this._need||{};
+  if(this._need[id])return;this._need[id]=1;
+  if(window.STU&&STU.loadTool)STU.loadTool(id).then(ok=>{this._need[id]=0;if(ok){try{req()}catch(e){}}});
  },
  free(id){for(const k of [...this.cache.keys()])if(k.startsWith(id+"|"))this.cache.delete(k)},
  addToTimeline(proj){

@@ -198,7 +198,10 @@ function stFixBar(){
 addEventListener("resize",()=>{clearTimeout(window._stbT);window._stbT=setTimeout(stFixBar,120)});
 STU.open=function(){stShell();this.paintGrid();this.el.classList.add("on");this.el.classList.remove("hidedash");this.el.querySelector("#stEd").classList.remove("on");this.open_=true;stFixBar();setTimeout(stFixBar,60)};
 STU.close=function(){this.stop();if(!this.el)return;this.el.classList.remove("on");this.open_=false;if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}};
-STU.back=function(){this.stop();if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}
+STU.back=function(){this.stop();
+ const _id=this.tool&&this.tool.id;
+ if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}
+ if(_id){try{STCLIP.free(_id)}catch(e){} try{STC.drop(_id)}catch(e){}}
  this.tool=null;this.el.querySelector("#stEd").classList.remove("on");this.el.classList.remove("hidedash");this.paintGrid()};
 
 STU.ensureLib=function(t){
@@ -207,7 +210,27 @@ STU.ensureLib=function(t){
  return new Promise(res=>{const s=document.createElement("script");s.src=t.libSrc;
   s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s)});
 };
+STU.loadTool=function(id){
+ const e=(window.TOOLMAN||[]).find(x=>x.id===id);
+ if(!e)return Promise.resolve(false);
+ STU._load=STU._load||{};
+ if(STU._load[id])return STU._load[id];
+ STU._load[id]=new Promise(res=>{
+  const sc=document.createElement("script");sc.src=e.file;sc.async=true;
+  sc.onload=()=>res(!!STC.get(id));
+  sc.onerror=()=>res(false);
+  document.head.appendChild(sc);
+ });
+ return STU._load[id];
+};
 STU.openTool=function(id){
+ const t0=STC.get(id);
+ if(!t0||t0.stub){
+  if(typeof toast==="function")toast("بحمّل الأداة…");
+  STU.loadTool(id).then(ok=>{if(STU._load)STU._load[id]=null;
+   if(ok)STU.openTool(id);else if(typeof toast==="function")toast("مش قادر أحمّل الأداة")});
+  return;
+ }
  const t=STC.get(id);if(!t)return;
  if(t.lib&&!window[t.lib]){STU.ensureLib(t).then(()=>{STU.openTool(id)});if(typeof toast==="function")toast("بحمّل مكتبة "+t.lib+"…");return}
  this.tool=t;STC.pushRecent(id);
