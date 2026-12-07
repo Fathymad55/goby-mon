@@ -52,7 +52,9 @@ window.CHAR2D=(()=>{
      الاتنين بيتحسبوا من إسقاط المشهد عند التركيب، فالشخصية بتقف على الأرض بمقياسها. */
  function draw(x,w,h,t,P){
   P=P||{};const meta=S.meta;if(!meta)return;
-  const im=frame(P.seq,t,P.fps);if(!im)return;
+  /* الفم بيتحرك بس لو فيه صوت بيرعاه: talk محتاج speaking:true صريح، وإلا idle (فم مقفول) */
+  const wantTalk=(P.seq==="talk"&&P.speaking===true&&S.seqs.talk&&S.seqs.talk.frames.length);
+  const im=frame(wantTalk?"talk":"idle",t,P.fps);if(!im)return;
   const H=Math.max(2,(P.h!=null?P.h:0.24)*h);
   const sc=H/(meta.characterHeightPx||800);
   const dw=((meta.canvas&&meta.canvas[0])||512)*sc, dh=((meta.canvas&&meta.canvas[1])||1024)*sc;

@@ -261,11 +261,15 @@ window.AVATAR2D=(()=>{
   }
   for(let i=0;i<raw.length;i++){
    const r=raw[i];const amp=peak>1e-5?Math.min(1,r.rms/peak):0;
-   const open=Math.pow(amp,0.75);
+   /* بوابة سكوت: تحت العتبة الفم مقفول تمامًا */
+   const floor=Math.max(0.020,peak*0.06);
+   const open=(r.rms<floor)?0:Math.min(1,Math.pow((r.rms-floor)/Math.max(1e-6,peak-floor),0.8));
    /* zcr عالي = أصوات أمامية (i/e) فم مش مدوّر، منخفض = (u/o) مدوّر */
    const zn=Math.min(1,r.zcr/0.22);
    const round=Math.max(0,Math.min(1,(0.55-zn)*2.2))*(open>0.08?1:0);
-   out.push({open:open,round:round});
+   const prev=out.length?out[out.length-1].open:0;
+   const so=open>prev?open:prev*0.55+open*0.45;
+   out.push({open:+so.toFixed(3),round:round});
   }
   return out;
  }
