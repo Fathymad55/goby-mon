@@ -297,6 +297,54 @@
    pb.appendChild(rb)}
   apply();
  }
+
+ /* ---------- ١٠) خفّة: عُقد أقل + جودة معاينة على الموبايل ---------- */
+ function slimNames(){
+  document.querySelectorAll("#names .lrow").forEach(r=>{
+   r.querySelectorAll("button").forEach(b=>{
+    const sv=b.querySelector("svg");if(!sv)return;
+    const t=((b.title||"")+" "+(b.getAttribute("aria-label")||"")).trim();
+    let g="\u2022";
+    if(/قفل|lock/i.test(t))g="\u{1F512}";else if(/كتم|mute/i.test(t))g="M";else if(/solo|عزل|منفرد/i.test(t))g="S";
+    else if(/عين|عرض|إخفاء|اخفاء|hide|eye/i.test(t))g="\u25C9";else if(/لون|color/i.test(t))g="\u25CF";
+    sv.remove();if(!b.textContent.trim())b.textContent=g;b.classList.add("txtic");
+    b.style.fontSize="11px";b.style.lineHeight="1";
+   });
+   r.querySelectorAll("svg").forEach(sv=>{const p2=sv.parentNode;sv.remove();
+    if(p2&&p2.classList&&p2.classList.contains("lmore")&&!p2.textContent.trim()){p2.textContent="\u22ef";p2.style.fontSize="13px"}});
+  });
+ }
+ function slim(){
+  if(!isPhone())return;
+  try{slimNames()}catch(e){}
+  ["buildTL","buildTabs","buildGrid","insp"].forEach(fn=>{
+   if(typeof window[fn]!=="function"||window[fn].__slim)return;
+   const o=window[fn];const w2=function(){const r=o.apply(this,arguments);try{slimNames()}catch(e){}return r};w2.__slim=1;window[fn]=w2;
+  });
+  const g=$("#grid");
+  if(g&&typeof buildGrid==="function"&&!g.dataset.lz){
+   g.dataset.lz="1";g.innerHTML="";
+   new MutationObserver(()=>{if(!document.body.classList.contains("gp"))return;
+    if(g.dataset.lz==="1"){g.dataset.lz="0";try{buildGrid()}catch(e){}}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  }
+ }
+ function pq(){
+  if(!isPhone())return;
+  const menu=$("#mobMenu");if(!menu)return;
+  const has=$("#pqSel");
+  if(has){const v=has.value||"0.35";try{S.q=+v;sizeCanvas();req()}catch(e){}return}
+  const box=document.createElement("div");box.id="pqBox";box.style.cssText="display:flex;gap:6px;align-items:center;padding:2px 4px";
+  const lab=document.createElement("span");lab.textContent="\u062c\u0648\u062f\u0629 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629";lab.style.cssText="font-size:11px;opacity:.8;white-space:nowrap";
+  const sel=document.createElement("select");sel.id="pqSel";sel.style.cssText="flex:1;height:28px;font-size:12px;border-radius:8px";
+  [["0.35","\u0645\u0646\u062e\u0641\u0636\u0629"],["0.5","\u0645\u062a\u0648\u0633\u0637\u0629"],["0.75","\u0639\u0627\u0644\u064a\u0629"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)});
+  let cur="0.35";try{cur=localStorage.getItem("goby_pq")||"0.35"}catch(e){}
+  sel.value=cur;
+  const apply=v=>{try{localStorage.setItem("goby_pq",v)}catch(e){}try{S.q=+v;sizeCanvas();req()}catch(e){}};
+  sel.onchange=()=>apply(sel.value);
+  box.append(lab,sel);menu.appendChild(box);
+  apply(cur);
+ }
+
  function boot(){
   try{splitter()}catch(e){}
   try{zoomTL()}catch(e){}
@@ -308,6 +356,9 @@
   try{trackLeft()}catch(e){}
   try{mobileTop()}catch(e){}
   try{floatFix()}catch(e){}
+  try{slim()}catch(e){}
+  try{pq()}catch(e){}
+  [1200,2600,4000,6000].forEach(ms=>setTimeout(()=>{try{pq()}catch(e){}},ms));
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
  setTimeout(boot,1200);
