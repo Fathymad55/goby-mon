@@ -59,7 +59,8 @@ function imgAt(d,t){if(!d)return null;
    return textTile(p)}
   if(p.img){const im=imgAt(p.img,t);if(im)return im}
   return textTile(p)}
- function drawCover(x,src,sz,r){const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return;
+ function drawCover(x,src,sz,r,p){if(window.TMEDIA&&p)return !!TMEDIA.draw(x,src,-sz/2,-sz/2,sz,sz,p,r*sz);
+  const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return;
   const s=Math.max(sz/w,sz/h);x.save();roundRect(x,-sz/2,-sz/2,sz,sz,r*sz);x.clip();x.drawImage(src,-w*s/2,-h*s/2,w*s,h*s);x.restore()}
  function angleAt(p,t){
   if(p.paused)return (p.angle0||0)*Math.PI/180;
@@ -87,7 +88,7 @@ function imgAt(d,t){if(!d)return null;
   for(const it of items){const src=slotSrc(p,it.i,t);x.save();x.translate(it.sx,it.sy);
    const shade=Math.max(.45,Math.min(1,.7+it.z/((p.radius||1)*6)));x.globalAlpha=1;
    x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=it.sz*.12;
-   drawCover(x,src,it.sz,p.round==null?.09:p.round);x.shadowBlur=0;
+   drawCover(x,src,it.sz,p.round==null?.09:p.round,p);x.shadowBlur=0;
    if(shade<1){x.globalAlpha=(1-shade)*.55/Math.max(.6,lit);x.fillStyle="#000";roundRect(x,-it.sz/2,-it.sz/2,it.sz,it.sz,(p.round==null?.09:p.round)*it.sz);x.fill()}
    x.restore()}
  }
@@ -146,6 +147,14 @@ function imgAt(d,t){if(!d)return null;
   h.querySelectorAll("input[type=color]").forEach(c=>{c.oninput=()=>ctx.set({[c.dataset.c]:c.value})});
   h.querySelector("#cText").oninput=e=>ctx.set({text:e.target.value});
   h.querySelector("#cPause").onchange=e=>ctx.set({paused:e.target.checked?1:0});
+  if(window.TMEDIA&&window.__TMUI!==0)try{
+   const mEl=()=>{const sl=ctx.get().slots||[];if(!sl.length)return null;const s0=sl[0];return s0.k==="i"?imgAt(s0.d,STU.t):null};
+   TMEDIA.ui(h,ctx,{title:"صور وفيديوهات العناصر",media:mEl});
+   const cv=document.querySelector("#stPv canvas");
+   TMEDIA.wire(document.querySelector("#stPv"),ctx,{input:"#cMed",media:mEl,
+    box:()=>{const c=document.querySelector("#stPv canvas");return c&&TMEDIA.last?{x:0,y:0,w:c.width,h:c.height}:null},
+    sync:()=>{const c=h.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
+  }catch(e){}
   const drawSlots=()=>{const box=h.querySelector("#cSl"),sl=ctx.get().slots||[];h.querySelector("#cSN").textContent=sl.length;box.innerHTML="";
    sl.forEach((s,i)=>{const d=document.createElement("div");d.style.cssText="position:relative;width:54px;height:54px;border-radius:8px;overflow:hidden;background:#222;border:1px solid #ffffff22";
     if(s.k==="i"){const im=document.createElement("img");im.src=s.d;im.style.cssText="width:100%;height:100%;object-fit:cover";d.appendChild(im)}

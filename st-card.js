@@ -226,14 +226,6 @@
      <button class="ds-btn" id="cdUp" style="flex:none">ارفع صورة</button>
     </div>
     <input type="file" id="cdFile" accept="image/*,video/*" style="display:none">
-    <label class="ds-lab" style="margin-top:8px">تكرار الوسائط (صورة متحركة أو فيديو)</label>
-    <div class="ds-seg" id="cdLoop">
-     <button type="button" data-v="1" class="${p.mLoop!=0?"on":""}">يلف على طول المدة</button>
-     <button type="button" data-v="0" class="${p.mLoop==0?"on":""}">مرة واحدة بس</button>
-    </div>
-    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد اللفات (0 = على قد المدة)<input class="ds-in" type="number" min="0" max="20" step="1" id="cdRep" value="${+p.mRep||0}"></label>
-    </div>
     <p class="ds-note" style="margin:4px 0 0">${window.ImageDecoder?"":"المتصفح ده مفيهوش ImageDecoder، فالصور المتحركة (GIF/WebP) هتطلع بأول فريم في التصدير. الفيديو مش متأثر."}</p>
     <label class="ds-lab" style="margin-top:8px">النص</label>
     <input class="ds-in" id="cdT" placeholder="العنوان" value="${esc(p.title)}">
@@ -321,6 +313,16 @@
      ctx.set({[k]:b.dataset.v},true)}};
    seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
+   /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
+   if(window.TMEDIA&&window.__TMUI!==0)try{
+    const pv=document.querySelector("#stPv canvas");
+    const mEl=()=>{const m=mediaByName(ctx.get().img);return (m&&(m.el||(m.frames&&m.frames[0]&&m.frames[0].image)))||null};
+    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
+    if(window.__TMUI_WIRE!==0)TMEDIA.wire(document.querySelector("#stPv")||pv,ctx,{input:"#cdFile",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box},
+     sync:()=>{const c=host.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
+   }catch(e){}
+
+
    const up=host.querySelector("#cdUp"),file=host.querySelector("#cdFile");
    if(up&&file){up.onclick=()=>file.click();
     file.onchange=async()=>{const f=file.files&&file.files[0];if(!f)return;
@@ -345,11 +347,6 @@
      }catch(e){try{toast("مش قادر أقرا الملف ده")}catch(_){}}}};
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
-   const lseg=host.querySelector("#cdLoop");
-   if(lseg)lseg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-    lseg.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
-    ctx.set({mLoop:+b.dataset.v},true)};
-   bind("#cdRep","mRep",1);
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
    bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
    const list=host.querySelector("#cdTrayList");

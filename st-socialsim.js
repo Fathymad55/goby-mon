@@ -100,7 +100,10 @@ function imgAt(src,t){if(!src)return null;
     if(opt.noMedia){continue}
     const mx=cx0+pad,my=y+4;x.save();rr(x,mx,my,inner,mediaH,p.platform==="ig"?0:22);x.clip();
     const im=imgAt(p.media,t);
-    if(im){const s=Math.max(inner/im.width,mediaH/im.height),dw=im.width*s,dh=im.height*s;x.drawImage(im,mx+(inner-dw)/2,my+(mediaH-dh)/2,dw,dh)}
+    if(im){
+     if(window.TMEDIA){if(!TMEDIA.draw(x,im,mx,my,inner,mediaH,p))placeholder(x,mx,my,inner,mediaH,p.mediaTone|0)}
+     else{const s=Math.max(inner/im.width,mediaH/im.height),dw=im.width*s,dh=im.height*s;x.drawImage(im,mx+(inner-dw)/2,my+(mediaH-dh)/2,dw,dh)}
+    }
     else placeholder(x,mx,my,inner,mediaH,p.mediaTone|0);
     x.restore();
    }else if(part==="stats"){
@@ -887,6 +890,13 @@ function imgAt(src,t){if(!src)return null;
   const fdE=h.querySelector("#ssFd");if(fdE)fdE.oninput=()=>ctx.set({feed:fdE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,comments:+a[3]||0,shares:+a[4]||0}))});
   const cmE=h.querySelector("#ssCm");if(cmE)cmE.oninput=()=>ctx.set({comments_list:cmE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,reply:a[3]==="1",time:a[4]||"الآن"}))});
   const ks=h.querySelector("#ssKs");if(ks)ks.onclick=()=>{const c=(S.clips||[]).find(x=>x.id===S.sel);if(!c||!c.st||c.st.tool!=="socialsim"){try{toast("اختار العنصر على التايم لاين الأول")}catch(e){}return}try{kfToggle(c,"st.scroll")}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
+  if(window.TMEDIA&&window.__TMUI!==0)try{
+   const mEl=()=>{const m=ctx.get().media;return m?(imgAt(m,STU.t)||img(m)):null};
+   TMEDIA.ui(h,ctx,{title:"صورة المنشور",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
+   TMEDIA.wire(document.querySelector("#stPv"),ctx,{input:"#ssM",media:mEl,
+    box:()=>{const b=TMEDIA.last;return b&&b.box},
+    sync:()=>{const c=h.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
+  }catch(e){}
   const mf=h.querySelector("#ssM");if(mf)mf.onchange=()=>{const fl=mf.files&&mf.files[0];if(!fl)return;const fr=new FileReader();
    fr.onload=()=>{const im=new Image();im.onload=async()=>{
     /* صورة متحركة: بنسيب الملف زي ما هو عشان فريماته تتفك، مش بنحوّله JPEG ثابت */

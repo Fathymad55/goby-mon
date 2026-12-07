@@ -325,8 +325,10 @@ function clipBadges(c){
  if(!b.length)return "";
  return `<div class="bdgs">${b.slice(0,4).join("")}${b.length>4?`<i class="bdg2" style="background:#9fb0c8">+${b.length-4}</i>`:""}</div>`;
 }
+function fitZoomTL(){const w=Math.max(160,(sc.clientWidth||360)-2);return clamp(w/Math.max(.5,+S.dur||5),1,300)}
 function buildTL(){
- const W=Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
+ if(S.fitTL!==false){S.zoom=fitZoomTL();const zi=document.getElementById("zoom");if(zi)zi.value=S.zoom}
+ const W=S.fitTL!==false?Math.max(160,sc.clientWidth):Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
  const K2L={media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"};
  const TLC={media:"#ffb04a",audio:"#b184ff",text:"#ff6fa5",shape:"#3fd9b4",fx:"#8d96c0",bg:"#5b7bff",seq:"#67e8f9"};
  const num={};
@@ -494,8 +496,8 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
-$("#zoom").oninput=e=>{const c=S.t;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
-sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),20,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
+$("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
+sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
  const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
  if(lk.length){L=L.filter(c=>!lk.includes(c));toast(lk.length+(lk.length===1?" عنصر في طبقة مقفولة — افتح القفل الأول":" عناصر في طبقات مقفولة — افتح القفل الأول"))}
@@ -511,8 +513,8 @@ function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
-$("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.zoom=clamp(z,20,300);$("#zoom").value=S.zoom;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
-$("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>setZ((sc.clientWidth-30)/(S.dur+1));
+$("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.fitTL=false;S.zoom=clamp(z,1,300);$("#zoom").value=S.zoom;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
+$("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>{S.fitTL=true;buildTL();sc.scrollLeft=0;const zi=$("#zoom");if(zi)zi.value=S.zoom};
 $("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
 $("#bKeys").onclick=()=>alert("اختصارات:\nمسافة = تشغيل/إيقاف\nS = قص عند المؤشر\nQ = قص قبل المؤشر\nW = قص بعد المؤشر\nR = حذف وسد الفراغ\nDelete = حذف\n← → = إطار بإطار (Shift = ثانية)\n+ / - = تكبير/تصغير التايم لاين\nCtrl+Z = تراجع\nCtrl+عجلة الماوس = تكبير");
 $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
@@ -962,11 +964,11 @@ function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.s
  if(["text","shape","media","bg"].includes(c.type))it.push(["fx","إضافة مؤثر بصري",()=>fxMenu(x,y,c)]);
  it.push(["del","حذف",delSel]);it.push(["rip","حذف وسد الفراغ",ripple]);
  cm.innerHTML="";it.forEach(([ic,l,f])=>{const b=document.createElement("button");b.innerHTML=ICON(ic,24)+"<span>"+l+"</span>";b.onclick=()=>{hideCM();f()};cm.appendChild(b)});
- cm.style.display="flex";cm.style.left=Math.min(x,innerWidth-210)+"px";cm.style.top=Math.min(y,innerHeight-cm.offsetHeight-8)+"px"}
+ cm.style.display="flex";cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8))+"px"}
 function fitDur(L){const end=Math.max(...L.map(k=>k.start+k.dur));if(isFinite(end)&&end>S.dur-1)S.dur=Math.ceil(end+1)}
 function durMenu(x,y,L){const cur=(L[0]&&L[0].dur)||S.defDur||5;
  cm.innerHTML=`<div style="padding:10px;width:220px;color:#fff">مدة ${L.length>1?L.length+" عناصر":"العنصر"} (ثانية)<input type="number" id="dv" min=".1" step=".1" value="${cur.toFixed(1)}" style="width:100%;margin:6px 0"><div style="display:flex;gap:4px;flex-wrap:wrap">${[1,2,3,5,8,10].map(v=>`<button data-v="${v}" style="flex:1;padding:4px 0">${v}s</button>`).join("")}</div><button id="dok" style="width:100%;margin-top:8px;padding:6px">تطبيق</button><label style="display:block;margin-top:8px;font-size:11px;color:#bbb"><input type="checkbox" id="ddef" style="width:auto"> خليها الافتراضية للعناصر الجديدة</label></div>`;
- cm.style.display="block";cm.style.left=Math.min(x,innerWidth-250)+"px";cm.style.top=Math.min(y,innerHeight-220)+"px";
+ cm.style.display="block";cm.style.left=Math.max(6,Math.min(x,innerWidth-250))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8,innerHeight-220))+"px";
  cm.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{$("#dv").value=b.dataset.v});
  $("#dok").onclick=()=>{const v=Math.max(.1,+$("#dv").value||cur);if($("#ddef").checked){S.defDur=v}snap();L.forEach(k=>k.dur=v);fitDur(L);buildTL();insp();req();hideCM();toast("المدة "+v+" ثانية"+(L.length>1?" لكل "+L.length+" عناصر":""))}}
 function copyProps(){const c=sel();if(!c)return;const P=c.p||{};S.prop={size:{sc:P.sc??1,size:P.size??null,w:P.w??null,h:P.h??null},pos:{x:P.x??.5,y:P.y??.5},dur:c.dur,from:label(c)};
@@ -2216,8 +2218,8 @@ function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
   try{w.setPointerCapture(e.pointerId)}catch(_e){}
   const mv=ev=>{moved=true;const dt=(ev.clientX-x0)/r.width*total;
    if(mode==="m"){sc.scrollLeft=Math.max(0,(a0+dt)*S.zoom)}
-   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.zoom=clamp(vw/(b0-na),20,300);sc.scrollLeft=na*S.zoom;buildTL()}
-   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.zoom=clamp(vw/(nb-a0),20,300);sc.scrollLeft=a0*S.zoom;buildTL()}
+   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.fitTL=false;S.zoom=clamp(vw/(b0-na),1,300);sc.scrollLeft=na*S.zoom;buildTL()}
+   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.fitTL=false;S.zoom=clamp(vw/(nb-a0),1,300);sc.scrollLeft=a0*S.zoom;buildTL()}
    const zi=$("#zoom");if(zi)zi.value=S.zoom;zwinRender()};
   const up=()=>{w.removeEventListener("pointermove",mv);w.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}

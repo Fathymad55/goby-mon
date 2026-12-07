@@ -259,7 +259,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
  #mvTog{display:flex!important;z-index:60!important;right:8px!important;left:auto!important;bottom:8px!important;background:linear-gradient(135deg,#ffd166,#ff7ab6)!important;color:#1a1020!important;font-size:13px!important;position:fixed!important;padding:9px 16px!important;border-radius:20px!important;border:0!important;font-weight:800!important;box-shadow:0 6px 18px #000a!important}
  #top{overflow-x:auto!important;gap:6px}
  #top .ib span{display:none}
- #tlbar{max-height:64px;overflow-x:auto}
+ #tlbar{max-height:min(52vh,240px);overflow:auto}
 }
 
 `},

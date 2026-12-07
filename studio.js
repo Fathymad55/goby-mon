@@ -62,6 +62,27 @@ function stShell(){
  #studio.hidedash .stcat,#studio.hidedash .stgrid{display:none}
  #studio .stexp{display:contents}
  #studio .sttg{display:none;flex:none}
+ /* ===== معاينة عائمة: سحب حر، تصغير/تكبير، تثبيت، إغلاق ===== */
+ #studio .stpvw{flex:1;min-width:0;display:flex;min-height:0}
+ #studio .stpvw .flthd{display:none}
+ #studio .stpvw.flt{position:fixed;z-index:390;display:flex;flex-direction:column;min-width:140px;min-height:90px;
+   border:1px solid var(--ac);border-radius:12px;background:#0b1020;box-shadow:0 18px 50px #000d;overflow:hidden;
+   transition:left .16s ease,top .16s ease,width .16s ease,height .16s ease}
+ #studio .stpvw.flt .flthd{display:flex;align-items:center;gap:4px;padding:3px 5px;flex:none;
+   background:linear-gradient(#182034,#111726);border-bottom:1px solid var(--ln);cursor:grab;touch-action:none;
+   font-size:11px;color:#cfd6e6;user-select:none;-webkit-user-select:none}
+ #studio .stpvw.flt.drag .flthd{cursor:grabbing}
+ #studio .stpvw.flt .flthd b{font-size:11px;font-weight:700;letter-spacing:.2px}
+ #studio .stpvw.flt .fltbtn{flex:none;width:24px;height:21px;padding:0;border-radius:6px;border:1px solid var(--ln);
+   background:#0a0f1c;color:#cfd6e6;font-size:12px;line-height:1;cursor:pointer}
+ #studio .stpvw.flt .fltbtn.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#0b0d16;border-color:transparent}
+ #studio .stpvw.flt .stpv{flex:1;min-height:0;border:0;border-radius:0;background:repeating-conic-gradient(#1a1f30 0% 25%,#141926 0% 50%) 50%/18px}
+ #studio .stpvw.flt .stpv canvas{max-width:100%;max-height:100%;box-shadow:none}
+ #studio .stpvw.flt .fltrz{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;
+   background:linear-gradient(135deg,transparent 46%,#54607d 47%,#54607d 55%,transparent 56%)}
+ /* ===== ولا لوحة إعدادات تتقطع: حجم على قد المحتوى والشاشة، وسكرول جوّاها لو زادت ===== */
+ #studio .stb{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ #studio .stpanel{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
  #studio.pvoff .stpv{display:none}
  #studio.exoff .stexp{display:none}
  @media (max-width:820px){
@@ -76,6 +97,8 @@ function stShell(){
   #studio .stexp{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%}
   #studio .stbar{background:#0b0f1cf2;backdrop-filter:blur(8px)}
   #studio .stbar .ds-btn{min-width:0}
+  #studio .stpvw.flt{max-width:calc(100vw - 12px)}
+  #studio .stpanel{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
  `;document.head.appendChild(st);
@@ -87,7 +110,7 @@ function stShell(){
    <div class="stgrid" id="stGrid"></div>
    <div class="sed" id="stEd">
     <div class="sedh"><button id="stBack" class="ds-btn gh" style="flex:none;min-width:86px">رجوع</button><b id="stName" style="font-size:13.5px"></b><span class="sp" style="flex:1"></span>
-      <button id="stTgPv" class="ds-btn gh sttg" style="flex:none;min-width:92px">طي المعاينة</button><button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">حفظ المشروع</button></div>
+      <button id="stFloat" class="ds-btn gh sttg" style="flex:none;min-width:104px" title="معاينة عائمة: تسحبها في أي مكان، تصغّرها، تثبتها، أو تقفلها">معاينة عائمة</button><button id="stTgPv" class="ds-btn gh sttg" style="flex:none;min-width:92px">طي المعاينة</button><button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">حفظ المشروع</button></div>
     <div class="sedb"><div class="stpv" id="stPv"></div><div class="stpanel" id="stPanel"></div></div>
     <div class="stbar">
       <button id="stPlay" class="ds-btn" style="flex:none;min-width:78px">▶ تشغيل</button>
@@ -120,6 +143,7 @@ function stShell(){
  const stGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
  const stSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
  if(tgPv)tgPv.onclick=()=>{const off=el.classList.toggle("pvoff");tgPv.textContent=off?"إظهار المعاينة":"طي المعاينة";stSet("goby.stPv",off?"0":"1")};
+
  const setEx=off=>{el.classList.toggle("exoff",off);if(tgEx)tgEx.textContent=off?"فتح التصدير":"طي التصدير";stSet("goby.stEx",off?"0":"1")};
  if(tgEx){tgEx.onclick=()=>setEx(!el.classList.contains("exoff"));
   if(window.innerWidth<=820&&stGet("goby.stEx")!=="1")setEx(true);}

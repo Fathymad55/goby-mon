@@ -58,7 +58,8 @@
   else{ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
  }
  /* صورة بملاءمة cover من غير تشويه + موضع يدوي */
- function drawCover(ctx,el,x,y,w,h,posx,posy,rad){
+ function drawCover(ctx,el,x,y,w,h,posx,posy,rad,p){
+  if(window.TMEDIA&&p){const r=TMEDIA.draw(ctx,el,x,y,w,h,p,rad);return !!r}
   const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;
   if(!iw||!ih)return false;
   const k=Math.max(w/iw,h/ih);
@@ -216,7 +217,7 @@
   if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(lay==="over"&&hasText){
     /* صورة تملأ اللوح والعنوان فوقها على تدرّج غامق */
-    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55,P);
     drawTag(rx+pad,ry+pad);
     const scH=ih2*Math.max(.22,Math.min(.7,n(d.scrim,.5)));
     const gr=ctx.createLinearGradient(0,ry+pad+ih2-scH,0,ry+pad+ih2);
@@ -244,7 +245,7 @@
     /* صورة فوق والنص تحتها جوه نفس الورقة */
     const split=Math.max(.42,Math.min(.78,n(d.split,.62)));
     const ih3=ih2*split;
-    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad*.55);
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad*.55,P);
     drawTag(rx+pad,ry+pad);
     const ty0=ry+pad+ih3+pad*.45, room2=Math.max(pad*2,bh-(pad*2+ih3+pad*.45));
     level(rx+pad,ty0,iw2,sbb?room2*.62:room2,()=>{
@@ -252,7 +253,7 @@
     if(sbb)level(rx+pad,ty0+room2*.62,iw2,room2*.34,()=>{
      drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:d.big?iw2*.07:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
    }else{
-    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55);
+    drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55,P);
    }
   }else if(!hasText){
    /* مفيش صورة ومفيش نص: خانة صورة مقصودة، مش لوح فاضي */

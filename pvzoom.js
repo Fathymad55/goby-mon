@@ -21,6 +21,15 @@
  let pan=null;
  prev.addEventListener("pointerdown",e=>{if(e.target.closest("#pvzBar"))return;if(e.button===1||e.altKey||e.shiftKey){e.preventDefault();e.stopPropagation();pan={x:e.clientX,y:e.clientY,px:Z.px,py:Z.py};try{prev.setPointerCapture(e.pointerId)}catch(_){}}},true);
  prev.addEventListener("pointermove",e=>{if(!pan)return;Z.px=pan.px+e.clientX-pan.x;Z.py=pan.py+e.clientY-pan.y;apply()});
+ /* إصبع واحد = تحريك المعاينة زي الماوس بالظبط */
+ let tp=null;
+ prev.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;if(e.target.closest("#pvzBar"))return;
+  if(tp===null){tp={x:e.clientX,y:e.clientY,px:Z.px,py:Z.py,moved:0};try{prev.setPointerCapture(e.pointerId)}catch(_){}}},{passive:true});
+ prev.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"||!tp)return;
+  const dx=e.clientX-tp.x,dy=e.clientY-tp.y;tp.moved+=Math.abs(dx)+Math.abs(dy);
+  if(tp.moved>4){Z.px=tp.px+dx;Z.py=tp.py+dy;apply();e.preventDefault()}},{passive:false});
+ const tpend=e=>{if(e.pointerType!=="mouse")tp=null};
+ prev.addEventListener("pointerup",tpend);prev.addEventListener("pointercancel",tpend);
  const end=()=>{pan=null};prev.addEventListener("pointerup",end);prev.addEventListener("pointercancel",end);
  prev.addEventListener("auxclick",e=>{if(e.button===1)e.preventDefault()});
  // قرص بإصبعين

@@ -34,14 +34,18 @@ input,select{background:var(--p2);border:1px solid var(--ln);border-radius:6px;p
 #insp .row{display:flex;gap:6px} #insp .row>*{flex:1}
 #insp.flashp{animation:inspFlash .8s ease}@keyframes inspFlash{0%{box-shadow:inset 0 0 0 3px #6c8cff}100%{box-shadow:none}}
 #tl{grid-area:tl;background:var(--p1);border-top:1px solid var(--ln);display:flex;flex-direction:column;min-height:0;direction:ltr}
-#tlbar button{padding:3px 8px;font-size:12px}#tlbar{display:flex;flex-wrap:wrap;overflow:hidden;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--ln)}
+#tlbar button{padding:3px 8px;font-size:12px}#tlbar{display:flex;flex-wrap:wrap;overflow:auto;gap:6px;align-items:center;padding:4px 8px;border-bottom:1px solid var(--ln)}
+/* مفيش لوحة تتقطع: حجم على قد الشاشة وسكرول جوّاها */
+#cm,#grid,#pf,#insp,#audMix{max-height:calc(100dvh - 16px);max-width:calc(100vw - 12px);box-sizing:border-box}
+#cm{overflow-y:auto}
 #tlbar input[type=range]{width:140px}
 #tlwrap{flex:1;display:flex;min-height:0}
 #names{width:206px;flex:none;background:var(--p1);border-right:1px solid var(--ln);padding-top:26px}
 #names div{height:36px;position:relative;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mu);border-bottom:1px solid #2a2e44}
 #scroll{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y}
 #inner{position:relative}
-#ruler{height:26px;position:sticky;top:0;z-index:5;background:var(--p2);border-bottom:1px solid var(--ln);cursor:col-resize;touch-action:none}
+#ruler{height:26px;position:sticky;top:0;z-index:5;background:var(--p2);border-bottom:1px solid var(--ln);cursor:col-resize;touch-action:none;overflow:hidden}
+#scroll{touch-action:pan-y}
 .tick{position:absolute;top:12px;height:14px;border-left:1px solid var(--mu);font-size:10px;color:var(--mu);padding-left:3px;pointer-events:none}
 .tick.m{top:18px;height:8px;border-color:#555a78}
 .lane{height:36px;border-bottom:1px solid #262a40;position:relative;background:repeating-linear-gradient(90deg,#ffffff06 0 1px,transparent 1px 60px),linear-gradient(#1c2033,#181b2b)}
@@ -211,7 +215,7 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
  <div id="insp"></div>
  <div id="tl">
   <div id="zwin"></div>
-  <div id="tlbar"><button id="bAddV">+ مسار فيديو</button><button id="bAddA">+ مسار صوت</button><button id="bSplit">قص</button><button id="bTL" title="Q">قص قبل المؤشر</button><button id="bTR" title="W">قص بعد المؤشر</button><button id="bRip" title="R">حذف + سد الفراغ</button><button id="bDup">نسخ</button><button id="bDel">حذف</button><span style="flex:1"></span><button id="bSnapT">مغناطيس: نعم</button><button id="bZo">−</button><button id="bZi">+</button><button id="bFit">ملء</button><button id="bKeys"></button><input type="range" id="zoom" min="20" max="300" value="80"><span id="cnt" style="color:var(--mu)"></span></div>
+  <div id="tlbar"><button id="bAddV">+ مسار فيديو</button><button id="bAddA">+ مسار صوت</button><button id="bSplit">قص</button><button id="bTL" title="Q">قص قبل المؤشر</button><button id="bTR" title="W">قص بعد المؤشر</button><button id="bRip" title="R">حذف + سد الفراغ</button><button id="bDup">نسخ</button><button id="bDel">حذف</button><span style="flex:1"></span><button id="bSnapT">مغناطيس: نعم</button><button id="bZo">−</button><button id="bZi">+</button><button id="bFit">ملء</button><button id="bKeys"></button><input type="range" id="zoom" min="1" max="300" value="80"><span id="cnt" style="color:var(--mu)"></span></div>
   <div id="tlwrap"><div id="names"></div><div id="scroll"><div id="inner"><div id="ruler"></div><div id="lanes"></div><div id="ph"></div></div></div></div>
  </div>
 </div>
@@ -245,6 +249,7 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <script src="ffimp.js"></script>
 <script src="proxy.js"></script>
 <script src="pvzoom.js"></script>
+<script src="tlgest.js"></script>
 <script src="pstore.js"></script>
 <script src="vmask.js"></script>
 <script src="cam3d.js"></script>
@@ -293,6 +298,7 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <script src="presets.js"></script>
 <script src="st-core.js"></script>
 <script src="animimg.js"></script>
+<script src="toolmedia.js"></script>
 <script src="studio.js"></script>
 <script src="st-carousel3d.js"></script>
 <script src="st-charts.js"></script>
