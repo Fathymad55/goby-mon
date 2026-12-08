@@ -147,6 +147,7 @@
   }
   window.ASSTBRIDGE = {
     cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
+    keyValue: function () { return ls(K_KEY) || ''; },
     save: save, state: function () { return Object.assign({}, st); }, snapshot: snapshot,
     capture: capture, validateStrict: validateStrict, apply: apply, _onCommand: onCommand, url: RELAY
   };

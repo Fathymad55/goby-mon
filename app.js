@@ -807,13 +807,14 @@ function buildTabs(){
   const on=g===tOpen;
   h+=`<button class="tgrp${on?" on":""}" data-g="${g}">${g}</button>`;
   h+=`<div class="tgb"${on?"":' style="display:none"'}>`+ks.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${lbl[k]||k}</button>`).join("")+
-     (g==="أدوات"?`<button class="tstudio" id="tStudio">استوديو الأدوات</button>`:"")+`</div>`;
+     (g==="أدوات"?`<button class="tstudio" id="tStudio">استوديو الأدوات</button><button class="tstudio" id="auditBtn">تدقيق</button>`:"")+`</div>`;
  }
  h+=`<div style="width:100%;color:var(--mu);font-size:11px;padding:4px 2px">${n} عنصر جاهز</div>`;
  $("#tabs").innerHTML=h;
  $("#tabs").querySelectorAll(".tgrp").forEach(b=>b.onclick=()=>{tOpen=tOpen===b.dataset.g?null:b.dataset.g;buildTabs()});
  $("#tabs").querySelectorAll("button[data-t]").forEach(b=>b.onclick=()=>{const same=tab===b.dataset.t&&document.body.classList.contains("gp");tab=b.dataset.t;buildTabs();buildGrid();gPanel(!same)});
  const st=$("#tStudio");if(st)st.onclick=()=>{try{STU.open()}catch(e){}};
+ const ab=$("#auditBtn");if(ab)ab.onclick=()=>{try{AUDIT.panel()}catch(e){}};
 }
 const BGcount=()=>Object.keys(BG).length*PAL.length;
 const TXT=[];{const styles=[["عنوان كبير",{size:120,col:"#fff"}],["عنوان بوب",{size:110,anim:"pop",col:"#fff",stroke:"#000"}],["نيون",{size:100,col:"#fff",glow:"#6c8cff",anim:"blurIn"}],["كبسولة",{size:70,col:"#fff",pill:"#6c8cffcc",anim:"fadeUp"}],["كتابة",{size:70,anim:"type"}],["سفلي",{size:56,col:"#fff",pill:"#000a",anim:"slideR",y:.85}]];

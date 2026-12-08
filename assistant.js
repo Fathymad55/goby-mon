@@ -378,10 +378,16 @@
     el.querySelector('#asstGo').addEventListener('click', function () { submit(inp.value); inp.value = ''; });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { submit(inp.value); inp.value = ''; } });
     inp.addEventListener('focus', function () { el.classList.add('open'); setTimeout(fitTimeline, 0); });
-    inp.addEventListener('blur', function () { setTimeout(function () { if (!el.querySelector('.aconf')) { el.classList.remove('open'); fitTimeline(); } }, 120); });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (!el.querySelector('.aconf') && !el.querySelector('.acfg.on')) { el.classList.remove('open'); fitTimeline(); } }, 180); });
     el.querySelector('.ahd').addEventListener('dblclick', function () { el.classList.toggle('open'); });
     var cfg = el.querySelector('#asstCfg');
-    el.querySelector('#asstGear').addEventListener('click', function () { cfg.classList.toggle('on'); });
+    el.querySelector('#asstGear').addEventListener('click', function () {
+      var open = !el.querySelector('.acfg.on');
+      el.querySelectorAll('.acfg').forEach(function (c) { c.classList.toggle('on', open); });
+      el.classList.add('open');
+      if (open) { var rk0 = el.querySelector('#asstRelayKey'); if (rk0 && window.ASSTBRIDGE && ASSTBRIDGE.keyValue) rk0.value = ASSTBRIDGE.keyValue(); }
+      setTimeout(fitTimeline, 0);
+    });
     var kn = el.querySelector('#asstKeyNote');
     function noteKey() { kn.textContent = getKey() ? pick('فيه مفتاح محفوظ على الجهاز', 'A key is saved on this machine') : pick('مفيش مفتاح — الأوامر المحلية بس', 'No key - local commands only'); }
     noteKey();
@@ -404,7 +410,7 @@
         el.querySelector('#asstRelaySave').addEventListener('click', function () {
           var v = rk.value.trim();
           if (!v) return say(pick('اكتب المفتاح الأول', 'Enter the key first'), 'warn');
-          ASSTBRIDGE.save({ key: v }); rk.value = ''; paintRelay();
+          ASSTBRIDGE.save({ key: v }); rk.value = v; paintRelay();
           say(pick('اتحفظ مفتاح الجسر على جهازك — مش هيتبعت في أي لوج', 'Bridge key saved on this machine'), 'ok');
         });
         el.querySelector('#asstRelayOn').addEventListener('click', function () {
