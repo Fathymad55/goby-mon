@@ -44,7 +44,7 @@ const FACES={
  G:{skullW:1.06,jawW:0.89,jawL:0.85,chinW:0.80,soft:1,eyeGap:1.08,eyeSize:1.12,browW:0.50,browLen:0.82,noseW:0.86,mouthW:1.02,eyeShape:1,age:0},
  H:{skullW:0.96,jawW:0.99,jawL:1.01,chinW:0.95,soft:.4,eyeGap:0.96,eyeSize:0.92,browW:0.88,browLen:1.04,noseW:1.12,mouthW:0.92,eyeShape:2,age:0},
  I:{skullW:1.00,jawW:0.93,jawL:1.05,chinW:0.87,soft:1,eyeGap:1.02,eyeSize:1.00,browW:0.60,browLen:0.92,noseW:0.95,mouthW:1.05,eyeShape:1,age:1}};
-const BASE_M={hipH:112,spine:32,chest:30,neck:13.4,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
+const BASE_M={hipH:112,spine:32,chest:30,neck:8.6,headR:15.2,shoulder:22.6,upper:42,fore:38,hand:10.5,
  hipHalf:9.45,thigh:54,shin:50,ankle:9,footLen:31,eyeX:18,eyeY:-1};
 /* نسب الشخصية = باراميتر. heads = طول الشخصية بالرؤوس (7.16 = الوضع الحالي، 3.15 = رسمة v5).
    كل المقاسات الخطية بتتدرّج من قيمة واحدة، والراس بتفضل زي ما هي فالنتيجة كارتون بأرجل أقصر. */
