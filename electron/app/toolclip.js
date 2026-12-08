@@ -55,6 +55,33 @@
     return c;
   }
 
+  /* a tool renders through its own runtime files (cards.js, physx.js ...), which the
+     shell does not load; without them the tool's render() returns silently and the
+     preview stays empty. */
+  var DEPS = {
+    card: ['physx.js', 'cards.js', 'cardpresets.js', 'card3d.js', 'animimg.js', 'toolmedia.js'],
+    charts: ['toolmedia.js'],
+    stickman: ['physx.js'],
+    templates: ['physx.js', 'cards.js', 'cardpresets.js']
+  };
+  var depDone = {};
+  function loadOne(f) {
+    return new Promise(function (res) {
+      var s = document.createElement('script');
+      s.src = new URL(f, location.href).href;
+      s.onload = function () { res(true); };
+      s.onerror = function () { res(false); };
+      document.head.appendChild(s);
+    });
+  }
+  function ensureDeps(id) {
+    if (depDone[id] || !DEPS[id]) return Promise.resolve(true);
+    depDone[id] = 1;
+    return DEPS[id].reduce(function (p, f) {
+      return p.then(function () { return loadOne(f); });
+    }, Promise.resolve()).then(function () { return true; });
+  }
+
   /* ---------- live preview of the selected tool clip ---------- */
   var gl = null, g2 = null;
   function paint() {
@@ -74,6 +101,10 @@
         paint._retry = 1;
         STU.loadTool(c.st.tool).then(function () { paint._retry = 0; setTimeout(paint, 120); });
       }
+      return;
+    }
+    if (!depDone[c.st.tool] && DEPS[c.st.tool]) {
+      ensureDeps(c.st.tool).then(function () { setTimeout(paint, 60); });
       return;
     }
     var rect = cv.getBoundingClientRect();
