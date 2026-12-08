@@ -37,15 +37,27 @@
     var stage = document.getElementById('stage');
     var el = document.getElementById('studio');
     if (!stage || !el) return null;
-    if (!el.classList.contains('inshell')) {
-      el.classList.add('inshell');
+    /* fixed to the stage's rect: the studio never takes part in the shell's grid,
+       so the shell layout cannot move and the tool fills the preview area */
+    /* keep the shell's arrangement exactly as designed while a tool is open */
+    var app = document.getElementById('app');
+    if (app) app.style.gridTemplateColumns = '96px 252px minmax(0,1fr) 286px';
+    var r = stage.getBoundingClientRect();
+    el.style.position = 'fixed';
+    el.style.inset = 'auto';
+    el.style.left = r.left + 'px';
+    el.style.top = r.top + 'px';
+    el.style.width = r.width + 'px';
+    el.style.height = r.height + 'px';
+    el.style.zIndex = '6';
+    el.style.borderRadius = '10px';
+    el.style.overflow = 'hidden';
+    el.classList.add('inshell');
+    if (!document.getElementById('shstudio-css')) {
       var st = document.createElement('style');
-      st.textContent = '#stage{position:relative}' +
-        '#studio.inshell{position:absolute!important;inset:0!important;z-index:6;display:flex!important;' +
-        'background:var(--bg,#0c1020);border-radius:10px;overflow:hidden}' +
-        '#studio.inshell .sth{display:none!important}';
+      st.id = 'shstudio-css';
+      st.textContent = '#studio.inshell .sth{display:none!important}';
       document.head.appendChild(st);
-      stage.appendChild(el);
     }
     return el;
   }
