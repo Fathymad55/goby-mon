@@ -596,7 +596,7 @@ function makeCam(p,W,H,t,P){
  // الكاميرا بتتقاس على طول الشخصية الفعلي فالقالب بيشيلها كاملة على أي نسب
  const chUnits=M.hipH+M.spine+M.chest+M.neck+2*M.headR, hScale=chUnits/217.8;
  const distFit=dist*hScale; ty=ty*hScale;
- if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=chUnits*.46}
+ if(c.follow&&P){tx=P.root.x*.75+tx;tz=P.root.z*.75+tz;ty=chUnits*.54}
  const target=V(tx,ty,tz);
  const fov=clamp((c.fov||42)*RAD,.25,1.4);
  const focal=Math.min(W,H*1.15)/(2*Math.tan(fov/2));
@@ -746,13 +746,27 @@ function drawTorsoV5(g,cam,P,ch){
   g.strokeStyle=ink;g.lineWidth=2.2;g.lineJoin="round";g.stroke();
  }
 }
+function drawNeckV5(g,cam,P,ch){
+ // رقبة مشدودة بين الياقة والقك، عشان متبانش صندوق أبيض تحت الراس
+ const ink=ch.flat?"#141414":"#241a12", skin=ch.skin||"#f2efe8";
+ const up=P.headUp||V(0,1,0), R=P.headR;
+ const top=vadd(P.headC,vmul(up,-R*0.74)), bot=vadd(P.neck||P.chest,V(0,0,0));
+ const wT=R*0.34, wB=R*0.44;
+ const rr=vmul(P.headRight||V(1,0,0),1);
+ const a=cam.proj(vadd(top,vmul(rr,-wT))), b=cam.proj(vadd(top,vmul(rr,wT)));
+ const c=cam.proj(vadd(bot,vmul(rr,wB))), d=cam.proj(vadd(bot,vmul(rr,-wB)));
+ if(!(a.vis&&b.vis&&c.vis&&d.vis))return;
+ g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.lineTo(c.x,c.y); g.lineTo(d.x,d.y); g.closePath();
+ g.fillStyle=skin; g.fill();
+ g.strokeStyle=ink; g.lineWidth=2.0; g.lineJoin="round"; g.stroke();
+}
 function drawSleevesV5(g,cam,P,ch){
  // كمّ على عظمة العضد: من الكتف للمرفق، عريض عند الكتف وبيضيق عند الكوع
  const ink=ch.flat?"#141414":"#241a12", shirt=ch.shirt||"#748cb2";
  for(const sd of [-1,1]){
   const sh=sd<0?P.shL:P.shR, el=sd<0?P.elL:P.elR;
   const a=cam.proj(sh), b=cam.proj(el); if(!a.vis||!b.vis)continue;
-  const wA=P.headR*0.60*a.s, wB=P.headR*0.50*b.s;
+  const rUp=M.upper*(P.h||1)*0.105, wA=rUp*1.32*a.s, wB=rUp*1.16*b.s;
   const dx=b.x-a.x, dy=b.y-a.y, L=Math.hypot(dx,dy)||1, nx=-dy/L, ny=dx/L;
   g.beginPath();
   g.moveTo(a.x+nx*wA,a.y+ny*wA); g.lineTo(b.x+nx*wB,b.y+ny*wB);
@@ -782,12 +796,22 @@ function drawHeadV5(g,cam,P,ch,L){
  const FILLI={6:1,7:1};
  if(HD.ink)for(let i=0;i<HD.ink.length;i++){
   if(i>=11)continue;   // ponytail slivers, not part of the face
+  if(i===10)continue;  // الفم بيتحرك مع الصوت، مش جزء من الرسم الثابت
   const pl=HD.ink[i];
   g.beginPath();
   for(let j=0;j<pl.length;j++){const q=map(pl[j]); if(j)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
   g.closePath();
   if(FILLI[i]){g.fillStyle=ink;g.fill();}
   g.strokeStyle=ink;g.lineWidth=Math.max(1,k*(i===9?2.0:2.6));g.lineJoin="round";g.lineCap="round";g.stroke();
+ }
+ // الفم: نفس مكان الفم في الرسمة، بيتفتح مع الصوت
+ {
+  const op=clamp((P.mouth&&P.mouth.o)||0,0,1);
+  const pt=(x,y)=>map([x,y]);
+  const a=pt(486,338), b=pt(542,352+op*40), c=pt(598,338), d=pt(542,344+op*3);
+  g.beginPath(); g.moveTo(a[0],a[1]); g.quadraticCurveTo(b[0],b[1],c[0],c[1]); g.quadraticCurveTo(d[0],d[1],a[0],a[1]); g.closePath();
+  if(op>0.08){ g.fillStyle="#412621"; g.fill(); }
+  g.strokeStyle=ink; g.lineWidth=Math.max(1,k*2.6); g.lineJoin="round"; g.stroke();
  }
 }
 function headShape(g,cam,P,fill,L){
@@ -1604,7 +1628,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
  }
 
  push(dep(P.chest)+0.5,()=>{
-  if(ch.head2d&&window.BODY2){drawTorsoV5(g,cam,P,ch);drawSleevesV5(g,cam,P,ch);}
+  if(ch.head2d&&window.BODY2){drawTorsoV5(g,cam,P,ch);drawSleevesV5(g,cam,P,ch);drawNeckV5(g,cam,P,ch);}
  });
  push(dep(P.headC)-2,()=>{
   if(ch.head2d&&window.HEAD){ drawHeadV5(g,cam,P,ch,L); return; }
