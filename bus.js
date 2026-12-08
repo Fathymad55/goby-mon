@@ -310,6 +310,46 @@
    return {active:EXW.active,done:EXW.done,error:EXW.error,frames:EXW.frames,total:EXW.total,
            bytes:EXW.bytes,mime:EXW.mime,duration:EXW.duration,w:EXW.w,h:EXW.h,fps:EXW.fps,elapsed:EXW.elapsed,stage:EXW.stage};
  },{desc:'حالة تصدير ffmpeg.wasm'});
+
+ /* ---------- تدقيق تصنيفات الأدوات (من السجل نفسه مش من قايمة مكتوبة) ---------- */
+ const CATMAP={carousel3d:'مؤثرات بصرية',objects3d:'مؤثرات بصرية',world:'مؤثرات بصرية',bgcut:'مؤثرات بصرية',
+   charts:'تعليقات',datanews:'تعليقات',datacmp:'تعليقات',datachips:'تعليقات',map:'تعليقات',geo:'تعليقات',
+   social:'تعليقات',socialsim:'تعليقات',card:'تعليقات',templates:'تعليقات',
+   motion:'حركة',stickman:'حركة',rig2d:'حركة'};
+ function arr(x){ return Array.isArray(x)?x.slice():(x&&typeof x==='object'?Object.keys(x).map(function(k){ return x[k]; }):[]); }
+ function registry(){
+   const a=arr(window.TOOLMAN); if(a.length)return Promise.resolve(a);
+   const b=arr(window.__TOOLMAN); if(b.length)return Promise.resolve(b);
+   const c=arr(window.SHTOOLS&&SHTOOLS.list?SHTOOLS.list():null); if(c.length)return Promise.resolve(c);
+   return fetch('toolman.js').then(function(r){ return r.text(); }).then(function(t){
+     const m=t.match(/=\s*(\[[\s\S]*\])\s*;?\s*$/);
+     return m?arr(JSON.parse(m[1])):[];
+   });
+ }
+ register('tools.auditAsync',function(){
+   return registry().then(function(list){
+     const all=list.map(function(t){ return {id:t.id,name:t.name,cat:t.cat}; });
+     const placed=[],unplaced=[],byCat={};
+     all.forEach(function(t){
+       const c=CATMAP[t.id];
+       if(c){ placed.push({id:t.id,name:t.name,cat:c}); byCat[c]=(byCat[c]||0)+1; }
+       else unplaced.push(t);
+     });
+     return {registered:all.length,placed:placed.length,unplaced:unplaced,byCat:byCat,placedList:placed};
+   });
+ },{desc:'تدقيق التصنيفات (غير متزامن)'});
+ register('tools.audit',function(){
+   const all=(window.TOOLMAN||[]).map(function(t){ return {id:t.id,name:t.name,cat:t.cat}; });
+   const placed=[],unplaced=[],byCat={};
+   all.forEach(function(t){
+     const c=CATMAP[t.id];
+     if(c){ placed.push({id:t.id,name:t.name,cat:c}); byCat[c]=(byCat[c]||0)+1; }
+     else unplaced.push(t);
+   });
+   return {registered:all.length,placed:placed.length,unplaced:unplaced,byCat:byCat,
+           cats:['تعليقات','مؤثرات بصرية','انتقالات','حركة','سلوك','مؤشر','صوت','تعليق صوتي','ترجمة'],
+           note:'التصنيفات اللي مفيهاش أدوات لسه فاضية — مش بتتخفي، بتظهر بعدد صفر'};
+ },{desc:'يعدّ الأدوات المسجلة ويقول كل واحدة في أي تصنيف ومين مش متصنف'});
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});

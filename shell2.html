@@ -53,6 +53,12 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 .rt span{font-size:9.5px;font-weight:700;text-align:center;line-height:1.25}
 .rt:hover{background:#151a22;color:#c9d2e0}
 .rt.on{background:#1a2230;color:#dbe8ff;border-inline-start-color:var(--ac)}
+  .rhdr{font-size:10px;letter-spacing:.4px;color:#6d7789;padding:9px 2px 3px;text-align:center;border-top:1px solid #1e242d;margin-top:2px}
+  .rhdr:first-child{border-top:0;margin-top:0}
+  .rt.tool .dot{font-size:11px;line-height:1;color:#7fa6e8}
+  .rt.tool:hover{background:#161d28}
+  #rail{overflow-y:auto;overflow-x:hidden}
+  .rt.more{margin-top:0}
 .rt.more{margin-top:auto;color:#6f7889}
 /* panel */
 #panel{grid-area:panel;background:var(--p1);border-inline-end:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
@@ -195,6 +201,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 </style>
 </head>
 <body>
+<script src="toolman.js"></script>
 <script>window.PROJ=window.PROJ||{w:1080,h:1920,fps:30,name:"مشروع جديد"};</script>
 <div id="app">
 
@@ -419,11 +426,52 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   }
 
   var rail = document.getElementById('rail');
+  /* one rail, built from the registry: every tool exactly once, under the type it belongs to */
+  var RAILCAT = ['وسائط', 'تعليقات', 'حركة', 'مؤثرات', 'قوالب ومكتبات'];
+  var RAILMAP = {
+    media: 0, rec: 0,
+    anno: 1, cursor: 1, stickman: 1, card: 1, charts: 1, datanews: 1, datacmp: 1, datachips: 1,
+    social: 1, socialsim: 1, map: 1, geo: 1,
+    anim: 2, behav: 2, motion: 2, carousel3d: 2, objects3d: 2, world: 2, rig2d: 2,
+    fx: 3, trans: 3, bgcut: 3,
+    templates: 4, more: 4
+  };
+  var RAIL = null;
+  function buildRail() {
+    var reg = (window.TOOLMAN || []).map(function (x) { return { id: x.id, name: x.name, kind: 'tool' }; });
+    var own = TOOLS.map(function (x) { return { id: x.id, name: t('tool.' + x.id), kind: 'panel' }; });
+    var all = own.concat(reg), seen = {}, placed = [], unplaced = [];
+    all.forEach(function (x) {
+      if (seen[x.id]) return;
+      seen[x.id] = 1;
+      if (typeof RAILMAP[x.id] === 'number') { x.cat = RAILMAP[x.id]; placed.push(x); }
+      else unplaced.push(x);
+    });
+    RAIL = { total: all.length, placed: placed, unplaced: unplaced };
+    window.RAILAUDIT = {
+      registered: all.length,
+      placed: placed.length,
+      unplaced: unplaced.map(function (u) { return u.id; }),
+      byCat: RAILCAT.map(function (c, i) { return [c, placed.filter(function (q) { return q.cat === i; }).length]; })
+    };
+    if (unplaced.length) console.warn('rail: unplaced', window.RAILAUDIT.unplaced);
+    return RAIL;
+  }
   function paintRail() {
-    rail.innerHTML = TOOLS.map(function (x) {
-      return '<div class="rt' + (x.id === cur ? ' on' : '') + (x.id === 'more' ? ' more' : '') + '" data-id="' + x.id + '">' +
-        ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
-    }).join('');
+    if (!RAIL) buildRail();
+    var html = '';
+    RAILCAT.forEach(function (cat, i) {
+      var items = RAIL.placed.filter(function (q) { return q.cat === i; });
+      if (!items.length) return;
+      html += '<div class="rhdr">' + cat + '</div>';
+      items.forEach(function (x) {
+        var on = (x.id === cur ? ' on' : '');
+        html += x.kind === 'tool'
+          ? '<div class="rt tool' + on + '" data-tool="' + x.id + '"><span class="dot">\u25c6</span><span>' + x.name + '</span></div>'
+          : '<div class="rt' + on + '" data-id="' + x.id + '">' + ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
+      });
+    });
+    rail.innerHTML = html;
   }
   function paintPanel() {
     var x = TOOLS.filter(function (y) { return y.id === cur; })[0];
@@ -445,13 +493,6 @@ html[dir=rtl] .df{transform:scaleX(-1)}
       }).join('');
     }
     grid.querySelectorAll('canvas.mt').forEach(function (cv) { poster(cv, +cv.closest('.tile').dataset.i); });
-    /* migrated: our own studio tools, real tiles first, old placeholder tiles kept below */
-    if (window.SHTOOLS && (x.id === 'anno' || x.id === 'anim' || x.id === 'more')) {
-      var mine = SHTOOLS.list.filter(function (r) { return (SHTOOLS.cats[x.id] || []).indexOf(r[0]) >= 0; });
-      grid.insertAdjacentHTML('afterbegin', mine.map(function (r) {
-        return '<div class="tile real" data-tool="' + r[0] + '"><i>\u25c6</i><span>' + pick(r[1]) + '</span></div>';
-      }).join(''));
-    }
   }
   function poster(cv, i) {
     var w = cv.clientWidth || 106, h = cv.clientHeight || 46, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -700,6 +741,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   rail.addEventListener('pointerdown', function (e) {
     var el = e.target.closest('.rt');
     if (!el) return;
+    if (el.dataset.tool) { if (window.SHTOOLS) SHTOOLS.open(el.dataset.tool); return; }
     cur = el.dataset.id;
     paintRail(); paintPanel();
   });
