@@ -749,13 +749,23 @@ function drawTorsoV5(g,cam,P,ch){
   g.strokeStyle=ink;g.lineWidth=2.2;g.lineJoin="round";g.stroke();
  }
 }
+// الرقبة في الرسمة الأصلية بتبان صندوق أبيض تحت القك — بنضيّقها لعمود رقبة حقيقي
+(function(){
+ const H=window.HEAD; if(!H||!H.white||H._neckFix||!H.white[1])return;
+ const CX=538.5;
+ H.white[1]=H.white[1].map(p=>{
+  const t=clamp((p[1]-440)/72,0,1), kx=0.58+t*0.14;   // تضيّق عند القك واتساع عند الياقة
+  return [CX+(p[0]-CX)*kx, Math.min(p[1],512)];
+ });
+ H._neckFix=1;
+})();
 function drawNeckV5(g,cam,P,ch){
  // رقبة مشدودة بين الياقة والقك، عشان متبانش صندوق أبيض تحت الراس
  const ink=ch.flat?"#141414":"#241a12", skin=ch.skin||"#f2efe8";
  const up=P.headUp||V(0,1,0), R=P.headR;
  const top=vadd(P.headC,vmul(up,-R*0.55));
- const bot=vadd(P.neck||P.chest,vmul(up,M.chest*(P.h||1)*0.07));
- const wT=R*0.20, wB=R*0.30;
+ const bot=vadd(P.neck||P.chest,vmul(up,M.chest*(P.h||1)*0.02));
+ const wT=R*0.115, wB=R*0.165;
  const rr=vmul(P.headRight||V(1,0,0),1);
  const a=cam.proj(vadd(top,vmul(rr,-wT))), b=cam.proj(vadd(top,vmul(rr,wT)));
  const c=cam.proj(vadd(bot,vmul(rr,wB))), d=cam.proj(vadd(bot,vmul(rr,-wB)));
@@ -1609,10 +1619,24 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
    const midEl=vlerp(sh,el,sleeveLen), sl=alpha(line,.35);
    const hd=vnorm(vsub(ha,el)), tip=vadd(ha,vmul(hd,rFore*.85));
    const armR=[rUp*1.42,rUp*.92,rUp*.72];   // wider deltoid so the sleeve merges into the torso
-   limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
+   const v5=!!ch.head2d, inkC=ch.flat?"#141414":"#241a12";
+   if(v5){
+    // كم طويل واحد من الكتف للرسغ، من غير أي وصلات عند الكوع
+    const rS=rUp*1.14, rE=rUp*1.02, rW=rFore*1.30;
+    const shIn=vlerp(sh,el,-0.22);
+    limbSil(g,cam,[shIn,el,ha],[rS,rE,rW],shirt,L,inkC,2.2,1);
+    const cw=cam.proj(vlerp(el,ha,.93)), ce=cam.proj(vlerp(el,ha,.55));
+    if(cw.vis&&ce.vis){
+     const ax=Math.atan2(cw.y-ce.y,cw.x-ce.x);
+     g.beginPath(); g.ellipse(cw.x,cw.y,Math.max(1,rW*cw.s),Math.max(.8,rW*.30*cw.s),ax,0.25,Math.PI-0.25);
+     g.strokeStyle=inkC; g.lineWidth=1.8; g.stroke();
+    }
+   } else {
+    limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
+   }
    const gripAmt=(ch.hold&&ch.hold.type&&((ch.hold.hand||"R")===side))?1:clamp(ch.grip==null?.34:ch.grip,0,1);
    drawHand(ha,hd,side,gripAmt,armR[2]*1.18,skin,sl);
-   if(sleeveLen>0.02){
+   if(!v5&&sleeveLen>0.02){
     const clS=(P.cloth&&P.cloth.hem)?P.cloth.hem[side==="L"?0:8]:null;
     const cEnd=vlerp(sh,el,Math.min(1,sleeveLen+.07));
     const cEnd2=clS?vadd(cEnd,V(clS.x*.42,clS.y*.3,clS.z*.42)):cEnd;
