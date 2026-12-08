@@ -857,7 +857,8 @@ function drawHeadSide(g,cam,P,ch,L){
  const wgt=clamp((0.62-dtF)/0.62,0,1)*0.85;
  const RF=wgt>0.001?vnorm(vadd(vmul(RF0,1-wgt),vmul(vmul(cr0,vdot(RF0,cr0)>=0?1:-1),wgt))):RF0;
  const SX=1.12, SY=0.95;   // نفس نسب الأمامية: الوش أوسع وأقصر من الجنب
- const map=p=>{const u=(p[0]-cx)*k3*SX, v=-(p[1]-cy)*k3*SY;
+ const CHIN_DROP=64;       // بينزّل كارت الراس الجانبي لحد ما الدقن تيجي على دقن الأمامية
+ const map=p=>{const u=(p[0]-cx)*k3*SX, v=-(p[1]-cy)*k3*SY-CHIN_DROP*k3;
   const q=cam.proj(vadd(P.headC,vadd(vmul(RF,u),vmul(UP,v)))); return [q.x,q.y];};
  const k=k3*hc.s, ST=STYLE_OF(ch), ink=ST.ink||(ch.flat?"#141414":"#241a12");
  const ex=P.expr||{}, ea=clamp(ch.exprAmt==null?1:ch.exprAmt,0,1.6);
