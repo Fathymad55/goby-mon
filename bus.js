@@ -235,6 +235,40 @@
    return {id:c.id,src:c.src,start:c.start,dur:c.dur,vol:c.vol,mute:!!c.mute,fadeIn:c.fadeIn||0,fadeOut:c.fadeOut||0};
   });
  },{desc:'مقاطع الصوت على التايم لاين'});
+ /* ---------- بيئات المشهد (بلايتس) ---------- */
+ register('plate.list',function(){
+  const P=window.PLATES||[];
+  return P.map(function(p){return {id:p.id,ar:p.ar,licence:p.licence};});
+ },{desc:'بيئات المشهد المتاحة'});
+ register('plate.add',function(a){
+  const tl=TL(); const q=String(a.plate||'').trim();
+  const p=window.PLATEBY?window.PLATEBY(q):null;
+  if(!p)throw new Error('no_plate');
+  const kind='image';
+  const tr=mediaTrack(tl);
+  const dur=Math.max(.1,Number(a.dur)||5), at=Math.max(0,Number(a.at)||0);
+  const c={id:'pl'+Date.now().toString(36),track:tr.id,start:at,dur:dur,n:[p.ar],type:'media',kind:kind,
+   src:p.file,plate:p.id,p:{x:.5,y:.5,sc:1,op:1}};
+  const cs=(tl.state.clips||[]).slice(); cs.push(c); tl.set({clips:cs,selected:[c.id]});
+  if(tl.render)tl.render();
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
+  return {id:c.id,plate:p.id,ar:p.ar,start:c.start,dur:c.dur,src:c.src};
+ },{args:{plate:'plate id or name',at:'seconds',dur:'seconds'},desc:'حط بيئة مشهد على التايم لاين'});
+ /* تبديل البلايت في خطوة واحدة: الصورة تتغير، والمشهد والحركة والكي فريمز ما يتلمسوش */
+ register('plate.swap',function(a){
+  const tl=TL(); const q=String(a.plate||'').trim(), to=String(a.to||'').trim();
+  const from=window.PLATEBY?window.PLATEBY(q):null, dest=window.PLATEBY?window.PLATEBY(to):null;
+  if(!from)throw new Error('no_plate');
+  if(!dest)throw new Error('no_target_plate');
+  const cs=(tl.state.clips||[]).slice(); let n=0;
+  cs.forEach(function(c){
+   if(c.plate===from.id||(c.type==='media'&&c.src===from.file)){ c.src=dest.file; c.plate=dest.id; c.n=[dest.ar]; n++; }
+  });
+  if(!n)throw new Error('plate_not_on_timeline');
+  tl.set({clips:cs}); if(tl.render)tl.render();
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
+  return {from:from.id,to:dest.id,swapped:n};
+ },{args:{plate:'current plate',to:'new plate'},desc:'بدّل صورة بيئة من غير ما تلمس المشهد'});
  /* ---------- خطوة زمنية ---------- */
  register('playhead.nudge',function(a){
   const tl=TL(); const dir=Number(a.dir)<0?-1:1; const by=Math.abs(Number(a.by))||1/30;
