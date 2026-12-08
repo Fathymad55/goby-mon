@@ -1314,11 +1314,13 @@ function drawChar(g,cam,P,ch,p,t,hairChains,L,ls){
    const bst=BT.bust>0;
    const loose=(botS==="abaya"||botS==="dress");
    const low=vlerp(P.hip,P.chest,loose?-.20:.02);
-   const trArr=loose
-    ? [M.shoulder*h*.86*bd,M.shoulder*h*.86*bd,M.shoulder*h*.84*bd,M.shoulder*h*.80*bd,M.shoulder*h*.74*bd,M.shoulder*h*1.0*bd]
-    : (bst
-       ? [M.shoulder*h*.86*bd,M.shoulder*h*.80*bd,M.shoulder*h*.84*bd,M.shoulder*h*.94*bd,M.shoulder*h*.90*bd,M.shoulder*h*.70*bd]
-       : [M.shoulder*h*.82*bd,M.shoulder*h*.78*bd,M.shoulder*h*.80*bd,M.shoulder*h*.95*bd,M.shoulder*h*.92*bd,M.shoulder*h*.72*bd]);
+   const v5b=!!ch.head2d;
+   const fac=loose
+    ? [.86,.86,.84,.80,.74,1.0]
+    : (v5b
+       ? (bst?[.92,.76,.74,.96,.92,.70]:[.90,.74,.72,.95,.92,.70])   // v5: وسط أضيق وحوض أوضح
+       : (bst?[.86,.80,.84,.94,.90,.70]:[.82,.78,.80,.95,.92,.72]));
+   const trArr=fac.map(f=>M.shoulder*h*f*bd);
    limbSil(g,cam,[low,vlerp(P.hip,P.chest,.30),vlerp(P.hip,P.chest,.52),vlerp(P.hip,P.chest,.72),vlerp(P.hip,P.chest,.90),P.neck],trArr,tcol,loose?null:L,loose?null:OUT,1.2,loose);
    if(!loose){
     crease(g,cam,vlerp(P.hip,P.chest,.16),vlerp(P.hip,P.chest,.24),M.hipHalf*h*1.02*bd,.5,1.6,shadeC(tcol,.62),.45,1.3);
