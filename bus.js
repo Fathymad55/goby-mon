@@ -93,6 +93,16 @@
   throw new Error('no_clip:'+id);
  }
  register('clip.get',function(a){ const c=findClip(a.id); return {id:c.id,track:c.track,start:c.start,dur:c.dur,st:c.st||null}; },{args:{id:'clip id'},desc:'كليب بالمعرّف'});
+ register('clip.delete',function(a){
+   const tl=TL(), s=tl.state;
+   let ids=(a&&a.ids)||[];
+   if(!ids.length){ let sel=(s.selected||[]).slice(); if(!sel.length&&s.sel)sel=[].slice.call(s.sel); if(sel.length)ids=sel; }
+   if(!ids.length)throw new Error('nothing_selected');
+   const keep=s.clips.filter(function(c){ return ids.indexOf(c.id)<0; });
+   if(keep.length===s.clips.length)throw new Error('clip_not_found');
+   tl.set({clips:keep,selected:[]});
+   return {deleted:s.clips.length-keep.length,left:keep.length};
+ },{args:{ids:'array of clip ids (default: the selection)'},desc:'حذف كليب — بيحتاج تأكيد من المساعد'});
  register('clip.setToolParam',function(a){
   const c=findClip(a.id); if(!c.st)throw new Error('clip_has_no_tool');
   const bag=c.st.params||c.st.p||c.st;
