@@ -240,19 +240,33 @@
   const P=window.PLATES||[];
   return P.map(function(p){return {id:p.id,ar:p.ar,licence:p.licence};});
  },{desc:'بيئات المشهد المتاحة'});
+ /* مسار البيئات: بيتحط في آخر المسارات = أعمق طبقة، فمهما حصل بيترسم الأول
+    وكل حاجة تانية ترسم فوقه. ومش بيتشارك مع مسار الكليبات. */
+ function plateTrack(tl){
+  const trs=(tl.state.tracks||[]);
+  let tr=trs.filter(function(x){return x.k==='plate';})[0];
+  if(!tr){ tr={id:'pl',k:'plate',n:'بيئات'}; tl.set({tracks:trs.concat([tr])}); }
+  return tr;
+ }
  register('plate.add',function(a){
   const tl=TL(); const q=String(a.plate||'').trim();
   const p=window.PLATEBY?window.PLATEBY(q):null;
   if(!p)throw new Error('no_plate');
   const kind='image';
-  const tr=mediaTrack(tl);
+  const tr=plateTrack(tl);
   const dur=Math.max(.1,Number(a.dur)||5), at=Math.max(0,Number(a.at)||0);
   const c={id:'pl'+Date.now().toString(36),track:tr.id,start:at,dur:dur,n:[p.ar],type:'media',kind:kind,
    src:p.file,plate:p.id,p:{x:.5,y:.5,sc:1,op:1}};
   const cs=(tl.state.clips||[]).slice(); cs.push(c); tl.set({clips:cs,selected:[c.id]});
   if(tl.render)tl.render();
   try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
-  return {id:c.id,plate:p.id,ar:p.ar,start:c.start,dur:c.dur,src:c.src};
+  /* لو فيه كليب كامل الكادر فوق البلايت في نفس الوقت، بنقولها صريح بدل ما تختفي في السكات */
+  const trs=(tl.state.tracks||[]), idx={}; trs.forEach(function(t,i){idx[t.id]=i;});
+  const coveredBy=(tl.state.clips||[]).filter(function(o){
+    return o.id!==c.id && idx[o.track]!==undefined && idx[o.track]<idx[c.track] &&
+      o.start < c.start+c.dur && o.start+o.dur > c.start;
+  }).map(function(o){return (o.n&&o.n[0])||o.type||o.id;});
+  return {id:c.id,plate:p.id,ar:p.ar,start:c.start,dur:c.dur,src:c.src,track:tr.id,coveredBy:coveredBy};
  },{args:{plate:'plate id or name',at:'seconds',dur:'seconds'},desc:'حط بيئة مشهد على التايم لاين'});
  /* تبديل البلايت في خطوة واحدة: الصورة تتغير، والمشهد والحركة والكي فريمز ما يتلمسوش */
  register('plate.swap',function(a){
