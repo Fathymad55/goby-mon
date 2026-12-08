@@ -856,7 +856,8 @@ function drawHeadSide(g,cam,P,ch,L){
  const cr0=cam.right||V(1,0,0), dtF=Math.abs(vdot(RF0,cr0));
  const wgt=clamp((0.62-dtF)/0.62,0,1)*0.85;
  const RF=wgt>0.001?vnorm(vadd(vmul(RF0,1-wgt),vmul(vmul(cr0,vdot(RF0,cr0)>=0?1:-1),wgt))):RF0;
- const map=p=>{const u=(p[0]-cx)*k3, v=-(p[1]-cy)*k3;
+ const SX=1.12, SY=0.95;   // نفس نسب الأمامية: الوش أوسع وأقصر من الجنب
+ const map=p=>{const u=(p[0]-cx)*k3*SX, v=-(p[1]-cy)*k3*SY;
   const q=cam.proj(vadd(P.headC,vadd(vmul(RF,u),vmul(UP,v)))); return [q.x,q.y];};
  const k=k3*hc.s, ST=STYLE_OF(ch), ink=ST.ink||(ch.flat?"#141414":"#241a12");
  const ex=P.expr||{}, ea=clamp(ch.exprAmt==null?1:ch.exprAmt,0,1.6);
@@ -873,15 +874,26 @@ function drawHeadSide(g,cam,P,ch,L){
  path([[450,234],[432,246],[434,268],[454,260]],shadeC(hairC,1.35),2.4);
  // رقبة بعرض في المنظر الجانبي (الرقبة الرسمية رفيعة من الجنب)
  // رقبة: عمود عريض مدفون تحت الدقن، من غير خط أفقي تحت (بيدخل في القميص)
- g.beginPath();{const q0=map([470,266]),q1=map([578,272]),q2=map([572,452]),q3=map([474,452]);
+ g.beginPath();{const q0=map([470,266]),q1=map([570,276]),q2=map([566,452]),q3=map([474,452]);
   g.moveTo(q0[0],q0[1]);g.lineTo(q1[0],q1[1]);g.lineTo(q2[0],q2[1]);g.lineTo(q3[0],q3[1]);g.closePath();}
  g.fillStyle=shadeC(skin,.97);g.fill();
- {const a1=map([470,266]),a2=map([474,440]),b1=map([578,272]),b2=map([572,440]);
+ {const a1=map([470,266]),a2=map([474,440]),b1=map([570,276]),b2=map([566,440]);
   g.strokeStyle=ink;g.lineWidth=Math.max(1,k*3.0*ST.lw);g.lineCap="round";
   g.beginPath();g.moveTo(a1[0],a1[1]);g.lineTo(a2[0],a2[1]);g.stroke();
   g.beginPath();g.moveTo(b1[0],b1[1]);g.lineTo(b2[0],b2[1]);g.stroke();}
  // الوش: جبهة، قصبة، مناخير قصيرة، شفة، دقن قصير مدور
- path([[540,96],[598,126],[620,158],[626,190],[618,206],[642,236],[660,246],[664,254],[642,260],[630,266],[636,276],[628,284],[634,294],[626,308],[606,318],[568,326],[530,326],[498,318],[470,300],[452,274],[446,222],[456,162],[486,114],[512,96]],skin,3.4);
+ path([[540,96],[598,126],[620,158],[626,190],[618,206],[642,236],[660,246],[664,254],[642,260],[630,266],[636,276],[628,284],[634,296],[626,314],[606,330],[574,340],[540,342],[506,334],[484,318],[468,298],[452,274],[446,222],[456,162],[486,114],[512,96]],skin,3.4);
+ // ظل تحت الدقن مقصوص على الرقبة: بيفصل الدقن ويعمل زاوية الفك
+ {g.save();
+  const n0=map([470,266]),n1=map([570,276]),n2=map([566,452]),n3=map([474,452]);
+  g.beginPath();g.moveTo(n0[0],n0[1]);g.lineTo(n1[0],n1[1]);g.lineTo(n2[0],n2[1]);g.lineTo(n3[0],n3[1]);g.closePath();g.clip();
+  const s1=map([486,314]),s2=map([534,330]),s3=map([572,314]),s4=map([566,398]),s5=map([490,398]);
+  g.beginPath();g.moveTo(s1[0],s1[1]);g.quadraticCurveTo(s2[0],s2[1],s3[0],s3[1]);g.lineTo(s4[0],s4[1]);g.lineTo(s5[0],s5[1]);g.closePath();
+  g.fillStyle=shadeC(skin,.80);g.globalAlpha=.5;g.fill();g.globalAlpha=1;
+  g.restore();
+  const j1=map([488,318]),j2=map([532,332]),j3=map([570,316]);
+  g.beginPath();g.moveTo(j1[0],j1[1]);g.quadraticCurveTo(j2[0],j2[1],j3[0],j3[1]);
+  g.strokeStyle=ink;g.lineWidth=Math.max(1.2,k*2.8*ST.lw);g.lineCap="round";g.stroke();}
  // غرة على الجبهة
  path([[524,98],[572,94],[604,120],[582,128],[540,120],[516,112]],hairC,3.0);
  // ودن
@@ -894,7 +906,7 @@ function drawHeadSide(g,cam,P,ch,L){
  // عين: بيضة كبيرة بنفس حجم عين الأمامية، مقصوصة بالمنظر الجانبي
  {
   const ex0=586, ey=212-br*7;
-  const erx=64*Math.min(1,0.88+eo*0.15), ery=68*Math.min(1.06,0.82+eo*0.26);
+  const erx=40*Math.min(1,0.88+eo*0.15), ery=36*Math.min(1.06,0.82+eo*0.26);
   const ctr=map([ex0,ey]), rr=erx*k, rr2=ery*k;
   if(ctr&&isFinite(ctr[0])){
    g.beginPath();g.ellipse(ctr[0],ctr[1],rr,rr2,0,0,TAU);
@@ -903,20 +915,20 @@ function drawHeadSide(g,cam,P,ch,L){
    // البؤبؤ ناحية قدام + لمعة
    const pc2=map([ex0+erx*0.35,ey+ery*0.02]);
    if(pc2&&isFinite(pc2[0])){
-    const pr3=Math.max(2.4,k*33*Math.min(1.15,eo));
+    const pr3=Math.max(2.4,k*21*Math.min(1.15,eo));
     g.save();g.beginPath();g.ellipse(ctr[0],ctr[1],rr,rr2,0,0,TAU);g.clip();
     g.beginPath();g.arc(pc2[0],pc2[1],pr3,0,TAU);g.fillStyle=ink;g.fill();
-    g.beginPath();g.arc(pc2[0]-pr3*0.45,pc2[1]-pr3*0.45,pr3*0.34,0,TAU);g.fillStyle="#ffffff";g.fill();
+    g.beginPath();g.arc(pc2[0]-pr3*0.42,pc2[1]-pr3*0.42,pr3*0.42,0,TAU);g.fillStyle="#ffffff";g.fill();
     // الجفن: قوس بيتنزّل مع قفل العين
     const lid=lerp(-ery*1.05,ery*0.55,1-Math.min(1,eo));
     g.beginPath();g.moveTo(ctr[0]-rr,ctr[1]);
     g.quadraticCurveTo(ctr[0],ctr[1]+lid*k*1.0,ctr[0]+rr,ctr[1]);
-    g.strokeStyle=ink;g.lineWidth=Math.max(1.6,k*4.4*ST.lw);g.stroke();
+    g.strokeStyle=ink;g.lineWidth=Math.max(1.8,k*6.0*ST.lw);g.stroke();
     g.restore();
    }
   }
   // حاجب تقيل فوق العين
-  const b1=map([ex0-erx*0.92,ey-ery-10-br*10]), b2=map([ex0+erx*0.12,ey-ery-20-br*14]), b3=map([ex0+erx*0.78,ey-ery-6-br*8]);
+  const b1=map([ex0-erx*1.15,ey-ery-8-br*9]), b2=map([ex0+erx*0.15,ey-ery-16-br*12]), b3=map([ex0+erx*0.95,ey-ery-4-br*7]);
   g.beginPath();g.moveTo(b1[0],b1[1]);g.quadraticCurveTo(b2[0],b2[1],b3[0],b3[1]);
   g.strokeStyle=ink;g.lineWidth=Math.max(2.4,k*8*ST.lw);g.lineCap="round";g.stroke();
  }
