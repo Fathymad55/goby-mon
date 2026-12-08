@@ -1660,7 +1660,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
     limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
    }
    const gripAmt=(ch.hold&&ch.hold.type&&((ch.hold.hand||"R")===side))?1:clamp(ch.grip==null?.34:ch.grip,0,1);
-   drawHand(ha,hd,side,gripAmt,armR[2]*1.18,skin,sl);
+   drawHand(ha,hd,side,gripAmt,v5?rUp*1.95:armR[2]*1.18,skin,sl);
    if(!v5&&sleeveLen>0.02){
     const clS=(P.cloth&&P.cloth.hem)?P.cloth.hem[side==="L"?0:8]:null;
     const cEnd=vlerp(sh,el,Math.min(1,sleeveLen+.07));
