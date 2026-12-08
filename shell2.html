@@ -386,6 +386,13 @@ html[dir=rtl] .df{transform:scaleX(-1)}
       }).join('');
     }
     grid.querySelectorAll('canvas.mt').forEach(function (cv) { poster(cv, +cv.closest('.tile').dataset.i); });
+    /* migrated: our own studio tools, real tiles first, old placeholder tiles kept below */
+    if (window.SHTOOLS && (x.id === 'anno' || x.id === 'anim' || x.id === 'more')) {
+      var mine = SHTOOLS.list.filter(function (r) { return (SHTOOLS.cats[x.id] || []).indexOf(r[0]) >= 0; });
+      grid.insertAdjacentHTML('afterbegin', mine.map(function (r) {
+        return '<div class="tile real" data-tool="' + r[0] + '"><i>\u25c6</i><span>' + r[1] + '</span><b class="bdg">' + t('tool.' + x.id) + '</b></div>';
+      }).join(''));
+    }
   }
   function poster(cv, i) {
     var w = cv.clientWidth || 106, h = cv.clientHeight || 46, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -418,6 +425,12 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     }
     pv.raf = requestAnimationFrame(frameLoop);
   }
+  document.getElementById('pgrid').addEventListener('pointerdown', function (e) {
+    var tl2 = e.target.closest('.tile[data-tool]');
+    if (!tl2 || !window.SHTOOLS) return;
+    e.stopPropagation(); e.preventDefault();
+    SHTOOLS.open(tl2.dataset.tool);
+  }, true);
   document.getElementById('pgrid').addEventListener('pointerover', function (e) {
     var t = e.target.closest('.tile');
     if (!t || !t.querySelector('canvas.mt') || pv.el === t) return;
@@ -833,5 +846,6 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   }).catch(function () {});
 })();
 </script>
+<script src="shell2_tools.js"></script>
 </body>
 </html>

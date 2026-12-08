@@ -1,0 +1,90 @@
+/* shell2_tools.js — bridge: our registered studio tools inside the new shell.
+   Loads the tool runtime lazily and mounts the tool editor inside #stage,
+   so the shell's rail, panel, preview and timeline stay around it.
+   Nothing about a tool's own behaviour is changed. */
+(function () {
+  var LOADED = false, LOADING = null;
+  var DEPS = ['ds.js', 'icons.js', 'toolman.js', 'st-core.js', 'studio.js'];
+
+  /* tool id -> the rail category it belongs to in the new shell */
+  var CATS = {
+    anno: ['card', 'st-card', 'stickman', 'templates', 'charts', 'datanews', 'datacmp', 'datachips', 'social', 'socialsim', 'map', 'geo'],
+    anim: ['motion', 'carousel3d', 'objects3d'],
+    more: ['char3d', 'rig2d', 'world', 'scenes', 'fig3d']
+  };
+
+  function load() {
+    if (LOADED) return Promise.resolve(true);
+    if (LOADING) return LOADING;
+    LOADING = DEPS.reduce(function (p, f) {
+      return p.then(function () {
+        return new Promise(function (res) {
+          var s = document.createElement('script');
+          s.src = f;
+          s.onload = function () { res(true); };
+          s.onerror = function () { res(false); };
+          document.head.appendChild(s);
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      LOADED = !!(window.STU && window.STC);
+      return LOADED;
+    });
+    return LOADING;
+  }
+
+  function mount() {
+    var stage = document.getElementById('stage');
+    var el = document.getElementById('studio');
+    if (!stage || !el) return null;
+    if (!el.classList.contains('inshell')) {
+      el.classList.add('inshell');
+      var st = document.createElement('style');
+      st.textContent = '#stage{position:relative}' +
+        '#studio.inshell{position:absolute!important;inset:0!important;z-index:6;display:flex!important;' +
+        'background:var(--bg,#0c1020);border-radius:10px;overflow:hidden}' +
+        '#studio.inshell .sth{display:none!important}';
+      document.head.appendChild(st);
+      stage.appendChild(el);
+    }
+    return el;
+  }
+
+  function open(id) {
+    return load().then(function (ok) {
+      if (!ok) { say('مش قادر أحمّل محرك الأدوات'); return false; }
+      if (!window.STU.el) { try { STU.open(); } catch (e) { say(String(e.message || e)); return false; } }
+      mount();
+      try { STU.openTool(id); } catch (e) { say(String(e.message || e)); return false; }
+      /* inside the shell we show only the tool editor, never the studio's own card grid */
+      setTimeout(function () {
+        var ed = document.getElementById('stEd');
+        if (ed) ed.classList.add('on');
+        var g = document.querySelector('#studio .stgrid');
+        if (g) g.style.display = 'none';
+      }, 500);
+      return true;
+    });
+  }
+
+  function close() {
+    var el = document.getElementById('studio');
+    if (el && el.classList.contains('inshell')) { try { STU.close(); } catch (e) {} }
+  }
+
+  function say(m) {
+    var n = document.getElementById('shnote');
+    if (!n) return;
+    n.textContent = m; n.style.display = 'block';
+    clearTimeout(say._t); say._t = setTimeout(function () { n.style.display = 'none'; }, 2600);
+  }
+
+  /* real tool tiles, taken from the registry once it is loaded */
+  var STATIC = [
+    ['card', 'كروت'], ['charts', 'إنفوجرافيك'], ['datanews', 'حزمة أرقام'], ['datacmp', 'مقارنة رقمين'],
+    ['datachips', 'شرائح أرقام'], ['social', 'سوشيال'], ['map', 'خرائط'], ['carousel3d', 'كاروسيل 3D'],
+    ['char3d', 'شخصيات 3D'], ['world', 'مشاهد']
+  ];
+
+  window.SHTOOLS = { open: open, close: close, load: load, mount: mount, cats: CATS, list: STATIC };
+})();
