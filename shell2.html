@@ -60,6 +60,12 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   .rhdr.open{color:#dbe8ff}
   .rgrp{display:block}
   .rgrp.closed{display:none}
+  .cmenu{position:fixed;z-index:9999;min-width:190px;max-width:260px;max-height:60vh;overflow:auto;background:#131922;border:1px solid #263041;border-radius:9px;padding:7px;box-shadow:0 12px 30px #0009;font-size:11.5px;color:#cfd8e6}
+  .cmenu b{display:block;padding:2px 4px 6px;color:#e6eefb;font-size:11.5px;border-bottom:1px solid #202836;margin-bottom:4px}
+  .cmenu .cmcat{color:#6f7d92;font-size:10px;padding:5px 4px 2px;margin:0}
+  .cmenu .cmi{padding:4px 6px;border-radius:6px;cursor:default;color:#c2ccdb}
+  .cmenu .cmi:hover{background:#1c2532;color:#eaf1fb}
+  .cmenu .cmnote{color:#8b97a8;line-height:1.6;padding:2px 4px;margin:0}
   .rhdr:first-child{border-top:0;margin-top:0}
   .rt.tool .dot{font-size:11px;line-height:1;color:#7fa6e8}
   .rt.tool:hover{background:#161d28}
@@ -765,12 +771,25 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     e.dataTransfer.effectAllowed = 'copy';
     e.dataTransfer.setData('text/plain', 'goby-tool:' + el.dataset.tool);
   });
+  function tlScroller() { return document.querySelector('#tlhost .tl2-scroll') || document.getElementById('tlhost'); }
   function tlTimeAt(clientX) {
-    var host = document.getElementById('tlhost');
-    var r = host.getBoundingClientRect();
+    var lanes = document.querySelector('#tlhost canvas.tl2-lanes') || tlScroller();
+    var r = lanes.getBoundingClientRect();
     var z = (tl.state && tl.state.zoom) || 42;
-    var t = (clientX - r.left + (host.scrollLeft || 0)) / z;
+    var t = (clientX - r.left + (tlScroller().scrollLeft || 0)) / z;
     return Math.max(0, Math.round(t * 100) / 100);
+  }
+  function tlTrackAt(clientY) {
+    /* the lane geometry is the reliable one: the rows are drawn in the lanes canvas at equal heights */
+    var lanes = document.querySelector('#tlhost canvas.tl2-lanes');
+    if (!lanes) return null;
+    var st = tl.state, tr = (st && st.tracks) || [];
+    if (!tr.length) return null;
+    var r = lanes.getBoundingClientRect();
+    var h = r.height / tr.length;
+    var i = Math.floor((clientY - r.top) / h);
+    if (i < 0 || i >= tr.length) return null;
+    return tr[i].id;
   }
   (function () {
     var host = document.getElementById('tlhost');
@@ -793,6 +812,56 @@ html[dir=rtl] .df{transform:scaleX(-1)}
       toast('اتضاف على المسار ' + c.track + ' عند ' + I18N.tc(c.start) + ' — دبل كليك يفتح إعداداته');
     });
   })();
+
+  /* right click on a clip: only what can apply to that object, and the clip is made by the same
+     TOOLCLIP.add the drag uses, so both routes leave exactly the same state */
+  var CTXM = null;
+  function closeCtx() { if (CTXM) { CTXM.remove(); CTXM = null; } }
+  function openCtx(x, y, clip, track) {
+    closeCtx();
+    var isAudio = track && track.k === 'audio';
+    var d = document.createElement('div');
+    d.className = 'cmenu';
+    var html = '<b>' + (clip.name || '') + '</b>';
+    if (isAudio) {
+      html += '<p class="cmnote">' + t('insp.audio') + ': مفيش أدوات بتنطبق على كليب صوت — الأدوات بتشتغل على الفيديو والصور.' + '</p>';
+    } else {
+      var reg = window.TOOLMAN || [], byCat = {};
+      reg.forEach(function (x) { var c = RAILMAP[x.id]; if (typeof c === 'number') (byCat[c] = byCat[c] || []).push(x); });
+      RAILCAT.forEach(function (cat, i) {
+        if (!byCat[i]) return;
+        html += '<p class="cmcat">' + cat + '</p>';
+        byCat[i].forEach(function (x) { html += '<div class="cmi" data-tool="' + x.id + '">' + x.name + '</div>'; });
+      });
+    }
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    var w = d.offsetWidth, h = d.offsetHeight;
+    d.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 8)) + 'px';
+    d.style.top = Math.max(6, Math.min(y, window.innerHeight - h - 8)) + 'px';
+    CTXM = d;
+    d.addEventListener('pointerdown', function (e) {
+      var it = e.target.closest('.cmi');
+      if (!it) return;
+      e.stopPropagation(); e.preventDefault();
+      var c = window.TOOLCLIP && TOOLCLIP.add(it.dataset.tool);
+      closeCtx();
+      if (c) toast('اتطبّقت على المسار ' + c.track + ' عند ' + I18N.tc(c.start) + ' — دبل كليك يفتح إعداداته');
+    });
+  }
+  document.addEventListener('pointerdown', function (e) { if (CTXM && !e.target.closest('.cmenu')) closeCtx(); }, true);
+  document.getElementById('tlhost').addEventListener('contextmenu', function (e) {
+    var st = tl.state, clips = st.clips || [];
+    var t0 = tlTimeAt(e.clientX);
+    var trId = tlTrackAt(e.clientY);
+    var hit = clips.filter(function (c) {
+      return (trId === null || c.track === trId) && t0 >= c.start && t0 <= c.start + c.dur;
+    })[0];
+    if (!hit) { closeCtx(); return; }
+    e.preventDefault();
+    var tr = (st.tracks || []).filter(function (x) { return x.id === hit.track; })[0];
+    openCtx(e.clientX, e.clientY, hit, tr);
+  });
 
   rail.addEventListener('pointerdown', function (e) {
     var hd = e.target.closest('.rhdr');
