@@ -22,6 +22,38 @@ jobs:
       - name: Build one-click installer + portable
         working-directory: electron
         run: npm run dist
+      - name: Check packaged modules inside app.asar
+        working-directory: electron
+        run: node smoke-pack.js release/win-unpacked/resources/app.asar
+
+      - name: Smoke run - the built app must open its window
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "electron/release/win-unpacked/*.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { Write-Host "::error::win-unpacked exe not found"; exit 1 }
+          Write-Host "smoke exe: $($exe.FullName)"
+          $out = Join-Path $env:RUNNER_TEMP "smoke.out.txt"
+          $err = Join-Path $env:RUNNER_TEMP "smoke.err.txt"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--disable-gpu" -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+          $opened = $false
+          for ($i = 0; $i -lt 20; $i++) {
+            Start-Sleep -Seconds 2
+            if ($p.HasExited) { break }
+            $w = Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -ne "" }
+            if ($w) { $opened = $true; break }
+          }
+          $errText = ""
+          if (Test-Path $err) { $errText = (Get-Content $err -Raw) }
+          if (Test-Path $out) { $stdout = (Get-Content $out -Raw); if ($stdout) { Write-Host "--- stdout ---"; Write-Host $stdout } }
+          if ($errText) { Write-Host "--- stderr ---"; Write-Host $errText }
+          $exited = $p.HasExited
+          $code = if ($exited) { $p.ExitCode } else { $null }
+          if (-not $exited) { try { Stop-Process -Id $p.Id -Force } catch {} }
+          Get-Process -Name $exe.BaseName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          if ($errText -match "Cannot find module") { Write-Host "::error::packaged app failed to load a module"; exit 1 }
+          if (-not $opened) { Write-Host "::error::app did not open its main window within 40s (exited=$exited code=$code)"; exit 1 }
+          Write-Host "smoke OK - main window opened and the process stayed alive"
+
       - uses: actions/upload-artifact@v4
         with:
           name: goby-mon-windows
