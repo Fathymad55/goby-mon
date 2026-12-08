@@ -53,7 +53,13 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 .rt span{font-size:9.5px;font-weight:700;text-align:center;line-height:1.25}
 .rt:hover{background:#151a22;color:#c9d2e0}
 .rt.on{background:#1a2230;color:#dbe8ff;border-inline-start-color:var(--ac)}
-  .rhdr{font-size:10px;letter-spacing:.4px;color:#6d7789;padding:9px 2px 3px;text-align:center;border-top:1px solid #1e242d;margin-top:2px}
+  .rhdr{font-size:10.5px;letter-spacing:.3px;color:#8592a6;padding:8px 6px 6px;display:flex;align-items:center;gap:4px;justify-content:center;cursor:pointer;border-top:1px solid #1e242d;margin-top:2px;user-select:none}
+  .rhdr:hover{color:#c3cede;background:#141a23}
+  .rhdr .car{font-size:9px;color:#5d6878}
+  .rhdr .cnt{font-size:9.5px;font-weight:700;color:#6f7d92;background:#171e28;border-radius:8px;padding:1px 5px;margin-inline-start:2px}
+  .rhdr.open{color:#dbe8ff}
+  .rgrp{display:block}
+  .rgrp.closed{display:none}
   .rhdr:first-child{border-top:0;margin-top:0}
   .rt.tool .dot{font-size:11px;line-height:1;color:#7fa6e8}
   .rt.tool:hover{background:#161d28}
@@ -457,19 +463,30 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     if (unplaced.length) console.warn('rail: unplaced', window.RAILAUDIT.unplaced);
     return RAIL;
   }
+  /* categories collapsed by default with their counts, the first one open, and the open set remembered */
+  var RAILOPEN = (function () {
+    try { var v = JSON.parse(localStorage.getItem('rail.open') || 'null'); if (v && v.length) return v; } catch (e) {}
+    return [0];
+  })();
+  function saveRailOpen() { try { localStorage.setItem('rail.open', JSON.stringify(RAILOPEN)); } catch (e) {} }
   function paintRail() {
     if (!RAIL) buildRail();
     var html = '';
     RAILCAT.forEach(function (cat, i) {
       var items = RAIL.placed.filter(function (q) { return q.cat === i; });
       if (!items.length) return;
-      html += '<div class="rhdr">' + cat + '</div>';
+      var open = RAILOPEN.indexOf(i) >= 0;
+      html += '<div class="rhdr' + (open ? ' open' : '') + '" data-cat="' + i + '">' +
+        '<span class="car">' + (open ? '\u25be' : '\u25b8') + '</span>' + cat +
+        '<b class="cnt">' + items.length + '</b></div>';
+      html += '<div class="rgrp' + (open ? '' : ' closed') + '" data-cat="' + i + '">';
       items.forEach(function (x) {
         var on = (x.id === cur ? ' on' : '');
         html += x.kind === 'tool'
           ? '<div class="rt tool' + on + '" data-tool="' + x.id + '"><span class="dot">\u25c6</span><span>' + x.name + '</span></div>'
           : '<div class="rt' + on + '" data-id="' + x.id + '">' + ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
       });
+      html += '</div>';
     });
     rail.innerHTML = html;
   }
@@ -739,6 +756,12 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   function startOvl() { if (!ovlRAF) { ovlT0 = performance.now(); ovlRAF = requestAnimationFrame(ovlDraw); } }
 
   rail.addEventListener('pointerdown', function (e) {
+    var hd = e.target.closest('.rhdr');
+    if (hd) {
+      var c = +hd.dataset.cat, k = RAILOPEN.indexOf(c);
+      if (k >= 0) RAILOPEN.splice(k, 1); else RAILOPEN.push(c);
+      saveRailOpen(); paintRail(); return;
+    }
     var el = e.target.closest('.rt');
     if (!el) return;
     if (el.dataset.tool) { if (window.SHTOOLS) SHTOOLS.open(el.dataset.tool); return; }
