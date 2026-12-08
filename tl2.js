@@ -333,6 +333,8 @@
     /* ---------- drawing ---------- */
     const drawHooks = [];
     function render() {
+      /* one truth for selection: everything outside reads st.selected, which mirrors the live set */
+      st.selected = st.sel ? [].slice.call(st.sel) : [];
       const t0 = performance.now();
       const dpr = st.dpr, W = st.w, H = st.h, z = st.zoom, sx = st.scrollX, sy = st.scrollY;
       const tv0 = sx / z, tv1 = (sx + W) / z;
