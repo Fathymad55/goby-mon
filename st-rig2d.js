@@ -749,6 +749,19 @@ function drawTorsoV5(g,cam,P,ch){
   g.strokeStyle=ink;g.lineWidth=2.2;g.lineJoin="round";g.stroke();
  }
 }
+// نسب الجسم: الرسمة المتتبعة طلعت مستطيل من الكتف للهدب (٢٩٠ عرض ثابت) — بنعمل وسط وحوض
+(function(){
+ const B=window.BODY2; if(!B||!B.torso||B._prop)return;
+ const CX=540;
+ const k=y=>{
+  if(y<=540) return 1.0;
+  if(y<=665) return 1.0-(y-540)/125*0.30;
+  if(y<=800) return 0.70+((y-665)/135)*0.18;
+  return 0.88-(y-800)/90*0.06;
+ };
+ B.torso=B.torso.map(pl=>pl.map(p=>[CX+(p[0]-CX)*k(p[1]),p[1]]));
+ B._prop=1;
+})();
 // الرقبة في الرسمة الأصلية بتبان صندوق أبيض تحت القك — بنضيّقها لعمود رقبة حقيقي
 (function(){
  const H=window.HEAD; if(!H||!H.white||H._neckFix)return;
