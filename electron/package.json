@@ -1,4 +1,78 @@
 {
+  "name": "goby-mon",
+  "productName": "Goby mon",
   "version": "0.99.116",
-  "notes": "0.99.115: (1) phone layout — viewport meta كان ناقص من shell2.html فالصفحة كانت بتتعرض بعرض 980px على الموبايل؛ اتضاف + البانل بقى bottom sheet والمعاينة بتفضل ظاهرة فوق محرر الأداة. (2) الأدوات بقت تفتح فعلاً في الشل: toolman.js كان مش موجود في جذر الموقع فالـloader كان بيفشل ويسكت. (3) زرار «أضف كليب للتايم لاين» جوه بانل كل أداة. (4) toolclip.js: كليب studio على تراك خاص + دبل كليك يفتح خصائصه."
+  "description": "Goby mon - محرر فيديو عربي بالكامل (أوفلاين)",
+  "main": "main.js",
+  "author": "Fathy Ahmed",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "sync": "node sync.js",
+    "start": "node sync.js && electron .",
+    "dist": "node sync.js && electron-builder --win nsis portable --x64 --publish never",
+    "dist:dir": "node sync.js && electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.gobymon.editor",
+    "productName": "Goby mon",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "voicestudio.js",
+      "app/**/*",
+      "!app/__*.html",
+      "!app/__*.js"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Goby-mon-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Goby mon",
+      "artifactName": "Goby-mon-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Fathymad55",
+        "repo": "goby-mon",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
 }
