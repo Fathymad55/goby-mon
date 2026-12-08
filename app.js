@@ -1059,7 +1059,7 @@ function demo(){
 // ================= UPDATER =================
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
   if(v.version!==VERSION){const reg=await navigator.serviceWorker?.getRegistration();await reg?.update();toast("تحديث "+v.version+" جاهز، جاري التطبيق");setTimeout(()=>location.reload(),1200)}else if(manual)toast("أنت على آخر نسخة "+VERSION)}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
-if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 setInterval(()=>checkUpdate(false),600000);
 // ================= INIT =================
 S.q=.5;sizeCanvas();demo();buildTabs();buildGrid();buildTL();insp();renderNow();
