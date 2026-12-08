@@ -123,6 +123,60 @@
  },{args:{id:'clip id',path:'a.b',value:'any'},desc:'تعديل إعداد في كليب أداة'});
 
 
+ /* ---------- المدة والتريم ---------- */
+ function commitClips(tl){ tl.set({clips:(tl.state.clips||[]).slice()}); if(tl.render)tl.render(); }
+ register('clip.setDuration',function(a){
+  const tl=TL(), c=findClip(a.id); const d=Number(a.dur);
+  if(!isFinite(d)||d<0.1)throw new Error('bad_duration');
+  c.dur=Math.round(d*1000)/1000; commitClips(tl);
+  return {id:c.id,start:c.start,dur:c.dur};
+ },{args:{id:'clip id',dur:'seconds'},desc:'طول الكليب بالثواني'});
+ register('clip.trim',function(a){
+  const tl=TL(), c=findClip(a.id); const by=Number(a.by);
+  const edge=a.edge||'tail';
+  if(!isFinite(by)||by<=0)throw new Error('bad_amount');
+  if(edge!=='head'&&edge!=='tail')throw new Error('bad_edge');
+  if(by>=c.dur-0.1)throw new Error('too_long');
+  if(edge==='head'){ c.start=Math.round((c.start+by)*1000)/1000; c.dur=Math.round((c.dur-by)*1000)/1000; }
+  else { c.dur=Math.round((c.dur-by)*1000)/1000; }
+  commitClips(tl);
+  return {id:c.id,start:c.start,dur:c.dur,edge:edge,by:by};
+ },{args:{id:'clip id',edge:'head|tail',by:'seconds'},desc:'تريم من الأول أو الآخر'});
+
+ /* ---------- الحجم والمكان ---------- */
+ register('clip.transform',function(a){
+  const tl=TL(), c=findClip(a.id); c.p=c.p||{x:.5,y:.5,sc:1,op:1,w:.6,rot:0};
+  const out={id:c.id};
+  if(a.sc!==undefined){ const v=Number(a.sc); if(!isFinite(v)||v<=0||v>8)throw new Error('bad_scale'); c.p.sc=v; out.sc=v; }
+  if(a.x!==undefined){ const v=Number(a.x); if(!isFinite(v))throw new Error('bad_x'); c.p.x=Math.max(0,Math.min(1,v)); out.x=c.p.x; }
+  if(a.y!==undefined){ const v=Number(a.y); if(!isFinite(v))throw new Error('bad_y'); c.p.y=Math.max(0,Math.min(1,v)); out.y=c.p.y; }
+  if(out.sc===undefined&&out.x===undefined&&out.y===undefined)throw new Error('nothing_to_change');
+  commitClips(tl);
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
+  return out;
+ },{args:{id:'clip id',sc:'1 = original',x:'0..1',y:'0..1'},desc:'حجم ومكان الكليب في الكادر'});
+ register('clip.fit',function(a){
+  const tl=TL(), c=findClip(a.id); c.p=c.p||{x:.5,y:.5,sc:1,op:1,w:.6,rot:0};
+  c.p.sc=1; c.p.x=.5; c.p.y=.5; commitClips(tl);
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
+  return {id:c.id,sc:1,x:.5,y:.5};
+ },{args:{id:'clip id'},desc:'الكليب يملأ الكادر في النص'});
+
+ /* ---------- خطوة زمنية ---------- */
+ register('playhead.nudge',function(a){
+  const tl=TL(); const dir=Number(a.dir)<0?-1:1; const by=Math.abs(Number(a.by))||1/30;
+  const t=Math.max(0,Math.min(tlEnd(tl),(Number(tl.state.playhead)||0)+dir*by));
+  tl.set({playhead:Math.round(t*1000)/1000}); if(tl.render)tl.render();
+  return {playhead:tl.state.playhead};
+ },{args:{dir:'1|-1',by:'seconds'},desc:'قدّم أو رجّع رأس القراءة'});
+ register('playhead.edge',function(a){
+  const tl=TL(); const w=a.which==='end'?'end':'start';
+  const t=w==='end'?tlEnd(tl):0;
+  tl.set({playhead:t}); if(tl.render)tl.render();
+  return {playhead:t,which:w};
+ },{args:{which:'start|end'},desc:'أول المشروع أو آخره'});
+ function tlEnd(tl){ const cs=(tl.state&&tl.state.clips)||[]; let e=0; cs.forEach(function(c){ e=Math.max(e,(c.start||0)+(c.dur||0)); }); return e; }
+
  /* ---------- حفظ المشروع وفتحه ---------- */
  const SAVE_KEY='goby.tl.v1';
  function plain(v){
