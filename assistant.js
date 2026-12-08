@@ -12,7 +12,7 @@
     d.className = 'aline' + (kind ? ' ' + kind : '');
     d.textContent = text;
     logEl.appendChild(d);
-    if (!quiet) el.classList.add('open');
+    if (!quiet) { el.classList.add('open'); setTimeout(fitTimeline, 0); }
     logEl.scrollTop = logEl.scrollHeight;
     while (logEl.children.length > 60) logEl.removeChild(logEl.firstChild);
   }
@@ -158,7 +158,8 @@
     micEl = el.querySelector('#asstMic');
     el.querySelector('#asstGo').addEventListener('click', function () { submit(inp.value); inp.value = ''; });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { submit(inp.value); inp.value = ''; } });
-    inp.addEventListener('focus', function () { el.classList.add('open'); });
+    inp.addEventListener('focus', function () { el.classList.add('open'); setTimeout(fitTimeline, 0); });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (!el.querySelector('.aconf')) { el.classList.remove('open'); fitTimeline(); } }, 120); });
     el.querySelector('.ahd').addEventListener('dblclick', function () { el.classList.toggle('open'); });
     wireMic();
     say(pick('جاهز — اكتب أمر أو دوس المايك', 'Ready'), 'ok', true);
@@ -221,6 +222,23 @@
     document.head.appendChild(s);
   }
 
+  /* the expanded panel takes its height from the timeline instead of sitting on top of the tracks */
+  var tlSaved = null;
+  function fitTimeline() {
+    var tlEl = document.getElementById('tl');
+    if (!tlEl) return;
+    var h = el && el.classList.contains('open') ? el.getBoundingClientRect().height : 0;
+    if (h > 0) {
+      if (tlSaved === null) tlSaved = tlEl.getBoundingClientRect().height;
+      var want = Math.max(160, tlSaved - h);
+      tlEl.style.height = want + 'px';
+      if (window.__tl && window.__tl.layout) { try { window.__tl.layout(); } catch (e) {} }
+    } else if (tlSaved !== null) {
+      tlEl.style.height = '';
+      tlSaved = null;
+      if (window.__tl && window.__tl.layout) { try { window.__tl.layout(); } catch (e) {} }
+    }
+  }
   function start() {
     if (el) return;
     css(); build();
