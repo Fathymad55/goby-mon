@@ -162,6 +162,36 @@
   return {id:c.id,sc:1,x:.5,y:.5};
  },{args:{id:'clip id'},desc:'الكليب يملأ الكادر في النص'});
 
+ /* ---------- الوسائط: فيديو وصور من مجلد الشغل ---------- */
+ function mediaTrack(tl){
+  const tr=(tl.state.tracks||[]).filter(function(x){return x.k==='media';})[0];
+  if(tr)return tr;
+  const nt={id:'md',k:'media',n:'وسائط'};
+  tl.set({tracks:[nt].concat(tl.state.tracks||[])});
+  return nt;
+ }
+ register('media.add',function(a){
+  const tl=TL(); const src=String(a.src||'').trim();
+  if(!src)throw new Error('need_src');
+  const ext=(src.split('.').pop()||'').toLowerCase();
+  const kind=(a.kind==='video'||['mp4','webm','mov','m4v'].indexOf(ext)>=0)?'video':'image';
+  const tr=mediaTrack(tl);
+  const dur=Math.max(.1,Number(a.dur)||(kind==='image'?4:5));
+  const at=Math.max(0,Number(a.at)||0);
+  const c={id:'md'+Date.now().toString(36),track:tr.id,start:at,dur:dur,n:[src.split('/').pop()],
+   type:'media',kind:kind,src:src,p:{x:.5,y:.5,sc:1,op:1}};
+  const cs=(tl.state.clips||[]).slice(); cs.push(c);
+  tl.set({clips:cs,selected:[c.id]});
+  if(tl.render)tl.render();
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
+  return {id:c.id,track:tr.id,start:c.start,dur:c.dur,kind:kind,src:src};
+ },{args:{src:'file path',kind:'image|video',at:'seconds',dur:'seconds'},desc:'ضيف صورة أو فيديو على التايم لاين'});
+ register('media.list',function(){
+  const tl=TL();
+  return (tl.state.clips||[]).filter(function(c){return c.type==='media';}).map(function(c){
+   return {id:c.id,kind:c.kind,src:c.src,start:c.start,dur:c.dur};
+  });
+ },{desc:'كليبات الوسائط على التايم لاين'});
  /* ---------- خطوة زمنية ---------- */
  register('playhead.nudge',function(a){
   const tl=TL(); const dir=Number(a.dir)<0?-1:1; const by=Math.abs(Number(a.by))||1/30;

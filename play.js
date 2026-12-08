@@ -32,6 +32,26 @@
     return c;
   }
 
+  /* one media element per source, shared by preview and export */
+  var MEDIA = {};
+  function mediaEl(cl) {
+    var k = cl.src;
+    var e = MEDIA[k];
+    if (!e) {
+      if (cl.kind === 'video') {
+        var v = document.createElement('video');
+        v.src = k; v.muted = true; v.playsInline = true; v.preload = 'auto';
+        e = MEDIA[k] = { el: v, ok: true };
+      } else {
+        var im = new Image();
+        e = MEDIA[k] = { el: im, ok: false };
+        im.onload = function () { e.ok = true; };
+        im.onerror = function () { e.ok = false; };
+        im.src = k;
+      }
+    }
+    return e;
+  }
   function trackOrder(s) {
     var m = {};
     (s.tracks || []).forEach(function (tr, i) { m[tr.id] = i; });
@@ -56,6 +76,24 @@
         if (!tmp) tmp = document.createElement('canvas');
         tmp.width = c.width; tmp.height = c.height;
         try { tool.render(tmp, p, local, { dur: cl.dur }); g.drawImage(tmp, 0, 0, c.width, c.height); } catch (e) {}
+      } else if (cl.type === 'media' && cl.src) {
+        var m = mediaEl(cl);
+        if (m && m.ok) {
+          var pm = cl.p || { x: .5, y: .5, sc: 1, op: 1 };
+          if (cl.kind === 'video') {
+            var want = (cl['in'] || 0) + local;
+            try { if (Math.abs((m.el.currentTime || 0) - want) > 0.12) m.el.currentTime = want; } catch (e) {}
+          }
+          /* cover: fill the frame, keep the aspect */
+          var iw = m.el.naturalWidth || m.el.videoWidth || 0, ih = m.el.naturalHeight || m.el.videoHeight || 0;
+          if (iw && ih) {
+            var sc = (pm.sc || 1) * Math.max(c.width / iw, c.height / ih);
+            var dw = iw * sc, dh = ih * sc;
+            var dx = (c.width - dw) * (pm.x === undefined ? .5 : pm.x);
+            var dy = (c.height - dh) * (pm.y === undefined ? .5 : pm.y);
+            try { g.globalAlpha = (pm.op === undefined ? 1 : pm.op); g.drawImage(m.el, dx, dy, dw, dh); g.globalAlpha = 1; } catch (e) {}
+          }
+        }
       } else if (cl.thumbs && cl.thumbs.length) {
         var k = Math.min(cl.thumbs.length - 1, Math.floor(local / Math.max(.001, cl.dur) * cl.thumbs.length));
         var th = cl.thumbs[k];
