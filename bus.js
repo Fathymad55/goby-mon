@@ -274,33 +274,62 @@
    const total=Math.max(1,Math.round(dur*fps));
    EXW.active=true; EXW.done=false; EXW.error=null; EXW.frames=0; EXW.total=total;
    EXW.duration=dur; EXW.w=w; EXW.h=h; EXW.fps=fps; EXW.stage='loading_ffmpeg'; EXW.elapsed=null;
+   EXW.chunks=0; EXW.chunkLog=[]; EXW.partBytes=0; EXW.concatMethod=null; EXW.concatCode=null; EXW.bytes=null;
    const t0=performance.now();
    (function(){
      (async function(){
        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-       let f=null; const made=[];
+       const CH=60;
+       let f=null; const parts=[];
        try{
          f=await ffLoad();
-         EXW.stage='writing_frames';
-         for(let i=0;i<total;i++){
-           PB.composite(cv, i/fps);
-           const blob=await new Promise(function(r){ cv.toBlob(r,'image/png'); });
-           const nm='f'+String(i).padStart(5,'0')+'.png';
-           await f.writeFile(nm,new Uint8Array(await blob.arrayBuffer()));
-           made.push(nm); EXW.frames=i+1;
+         for(let c0=0;c0<total;c0+=CH){
+           const c1=Math.min(total,c0+CH), made=[], ct=performance.now();
+           EXW.stage='frames_'+(EXW.chunks+1);
+           for(let i=c0;i<c1;i++){
+             PB.composite(cv, i/fps);
+             const blob=await new Promise(function(r){ cv.toBlob(r,'image/png'); });
+             const nm='f'+String(i-c0).padStart(5,'0')+'.png';
+             await f.writeFile(nm,new Uint8Array(await blob.arrayBuffer()));
+             made.push(nm); EXW.frames=i+1;
+           }
+           EXW.stage='encode_'+(EXW.chunks+1);
+           const pn='p'+String(EXW.chunks).padStart(3,'0')+'.mp4';
+           const rc=await f.exec(['-framerate',String(fps),'-i','f%05d.png','-c:v','libx264','-preset','ultrafast','-crf','20',
+             '-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+             '-y',pn]);
+           if(rc!==0)throw new Error('ffmpeg_exit_'+rc+'_chunk'+(EXW.chunks+1));
+           /* the frames of this chunk are gone before the next chunk is drawn: memory stays flat */
+           for(const n of made){ try{ await f.deleteFile(n); }catch(e){} }
+           const pb=await f.readFile(pn);
+           parts.push(pn); EXW.chunks++;
+           EXW.partBytes=(EXW.partBytes||0)+pb.length;
+           EXW.chunkLog.push({chunk:EXW.chunks,frames:c1-c0,bytes:pb.length,ms:Math.round(performance.now()-ct)});
          }
-         EXW.stage='encoding';
-         const rc=await f.exec(['-framerate',String(fps),'-i','f%05d.png','-c:v','libx264','-preset','ultrafast','-crf','20',
-           '-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-           '-movflags','+faststart','-y','out.mp4']);
-         if(rc!==0)throw new Error('ffmpeg_exit_'+rc);
+         EXW.stage='concat';
+         const txt=parts.map(function(x){ return "file '"+x+"'"; }).join('\n');
+         await f.writeFile('list.txt', new TextEncoder().encode(txt));
+         EXW.concatCode=await f.exec(['-f','concat','-safe','0','-i','list.txt','-c','copy','-movflags','+faststart','-y','out.mp4']);
+         EXW.concatMethod='copy';
+         if(EXW.concatCode!==0){
+           /* concat -c copy refused it: re-mux by re-encoding the joined stream rather than shipping a broken file */
+           EXW.concatMethod='reencode';
+           EXW.concatCode=await f.exec(['-f','concat','-safe','0','-i','list.txt','-c:v','libx264','-preset','ultrafast','-crf','20',
+             '-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+             '-movflags','+faststart','-y','out.mp4']);
+         }
+         if(EXW.concatCode!==0)throw new Error('concat_exit_'+EXW.concatCode);
          const data=await f.readFile('out.mp4');
          window.__lastExportBlob=new Blob([data.buffer],{type:'video/mp4'});
          EXW.bytes=window.__lastExportBlob.size; EXW.done=true; EXW.mime='video/mp4';
        }catch(e){ EXW.error=String((e&&e.message)||e); }
        finally{
          EXW.elapsed=Math.round(performance.now()-t0); EXW.stage='done'; EXW.active=false;
-         if(f){ for(const n of made){ try{ await f.deleteFile(n); }catch(e){} } try{ await f.deleteFile('out.mp4'); }catch(e){} }
+         if(f){
+           for(const n of parts){ try{ await f.deleteFile(n); }catch(e){} }
+           try{ await f.deleteFile('list.txt'); }catch(e){}
+           try{ await f.deleteFile('out.mp4'); }catch(e){}
+         }
        }
      })();
    })();
@@ -308,7 +337,8 @@
  },{args:{w:'px',h:'px',fps:'n',maxSeconds:'s'},desc:'تصدير عبر ffmpeg.wasm (yuv420p/tv/faststart)'});
  register('timeline.exportWasmStatus',function(){
    return {active:EXW.active,done:EXW.done,error:EXW.error,frames:EXW.frames,total:EXW.total,
-           bytes:EXW.bytes,mime:EXW.mime,duration:EXW.duration,w:EXW.w,h:EXW.h,fps:EXW.fps,elapsed:EXW.elapsed,stage:EXW.stage};
+           bytes:EXW.bytes,mime:EXW.mime,duration:EXW.duration,w:EXW.w,h:EXW.h,fps:EXW.fps,elapsed:EXW.elapsed,stage:EXW.stage,
+           chunks:EXW.chunks,chunkLog:EXW.chunkLog,partBytes:EXW.partBytes,concatMethod:EXW.concatMethod,concatCode:EXW.concatCode};
  },{desc:'حالة تصدير ffmpeg.wasm'});
 
  /* ---------- تدقيق تصنيفات الأدوات (من السجل نفسه مش من قايمة مكتوبة) ---------- */
