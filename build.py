@@ -35,7 +35,7 @@ for _f in _SRCLIST:
         continue
     _TOOLFILES.append(_f)
 print("tools in manifest:",len(_MANIFEST))
-for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js"):
+for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js","play.js"):
     try:
         wr(f"{o}/{_extra}",rd(f"{d}/{_extra}"))
     except Exception as _e:

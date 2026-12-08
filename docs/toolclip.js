@@ -189,5 +189,11 @@
   });
   mo.observe(document.body, { childList: true, subtree: true });
 
-  window.TOOLCLIP = { add: add, open: open, paint: paint, button: addButton };
+  function hide() {
+    var cv = document.getElementById('toolcv');
+    if (!cv) return;
+    var g = cv.getContext('2d');
+    g.clearRect(0, 0, cv.width, cv.height);
+  }
+  window.TOOLCLIP = { add: add, open: open, paint: paint, button: addButton, hide: hide };
 })();
