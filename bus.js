@@ -132,6 +132,8 @@
    if(d.proj){ try{ window.PROJ=Object.assign(window.PROJ||{},d.proj); }catch(e){} }
    tl.set({tracks:d.tracks,clips:d.clips,playhead:d.playhead||0});
    try{ if(window.PB&&PB.drawAt)PB.drawAt(d.playhead||0); }catch(e){}
+   /* the project settings just changed under the properties panel: repaint it so it never shows old numbers */
+   try{ if(window.__repaintInsp)window.__repaintInsp(); }catch(e){}
    return {clips:d.clips.length,tracks:(d.tracks||[]).length,at:d.at,bytes:str.length};
  },{desc:'فتح آخر مشروع محفوظ'});
  register('project.info',function(){

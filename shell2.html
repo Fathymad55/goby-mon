@@ -389,6 +389,8 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     { id: 113, track: 6, start: 0, dur: 27, n: ['موسيقى هادية', 'Soft music'], peaks: peaks(600, 7) }
   ];
   var NT = 6, TOTAL = 27.4;
+  /* the real end of the timeline: the number the export and the panel must both use */
+  function tlEnd() { var m = 0; CLIPS.forEach(function (c) { m = Math.max(m, c.start + c.dur); }); return m; }
   if (mode === 'stress') {
     NT = 10; TOTAL = 600; CLIPS = [];
     for (var i = 0; i < 72; i++) {
@@ -789,9 +791,9 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     if (!c) {
       b.innerHTML = '<div class="hint">' + t('insp.noneHint') + '</div>' +
         '<div class="grp"><label>' + t('insp.project') + '</label>' +
-        '<div class="row"><span class="k">' + t('insp.canvas') + '</span><span class="v">1080 × 1920</span></div>' +
-        '<div class="row"><span class="k">' + t('insp.rate') + '</span><span class="v">' + I18N.num(30) + ' fps</span></div>' +
-        '<div class="row"><span class="k">' + t('insp.duration') + '</span><span class="v">' + I18N.tc(TOTAL) + '</span></div></div>';
+        '<div class="row"><span class="k">' + t('insp.canvas') + '</span><span class="v">' + (PROJ.w||1080) + ' \u00d7 ' + (PROJ.h||1920) + '</span></div>' +
+        '<div class="row"><span class="k">' + t('insp.rate') + '</span><span class="v">' + I18N.num(PROJ.fps||30) + ' fps</span></div>' +
+        '<div class="row"><span class="k">' + t('insp.duration') + '</span><span class="v">' + I18N.tc(tlEnd()) + '</span></div></div>';
       return;
     }
     b.innerHTML =
@@ -962,6 +964,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 
   I18N.on(renderAll);
   paintStatic(); paintRail(); paintPanel(); propsFor(null);
+  window.__repaintInsp = function () { try { propsFor(null); } catch (e) {} };
   lastSnap = snapshot();
   window.__tl = tl;
   /* keyframes + camera on the same data model (kf2.js loads after this script) */
