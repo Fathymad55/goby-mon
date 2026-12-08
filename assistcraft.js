@@ -47,6 +47,34 @@
       { id: 'squash', ar: 'الانضغاط والتمدد', en: 'Squash and stretch', rule: 'أي حاجة بتتحرك بتتضغط في اتجاه الحركة.', fast: 'تحريك موضع بس.', pro: 'حجم + موضع مع بعض.', cmd: 'clip.transform' },
       { id: 'anticipate', ar: 'التمهيد', en: 'Anticipation', rule: 'حركة صغيرة عكس الاتجاه قبل الحركة الكبيرة.', fast: 'ابدأ الحركة فورًا.', pro: 'ارجع 3% لورا في أول 4 فريمات.', cmd: 'clip.transform' }
     ],
+    /* التصحيح اللوني: ترتيب الشغل، مش سلايدر */
+    colour: {
+      order: [
+        { id: 'wb', ar: 'توازن اللون الأبيض', en: 'White balance', rule: 'الأول دايماً: لو الأبيض مش أبيض، أي لوك هيزود الغلط.', fast: 'سيب الكاميرا زي ما هي.', pro: 'ظبط الأبيض على حاجة بيضا في الكادر الأول.', cmd: 'لسه مش في البرنامج: توازن لون أبيض للكليب' },
+        { id: 'exposure', ar: 'التعريض', en: 'Exposure', rule: 'بعد الأبيض: خلي الوش مش محروق ومش غامق.', fast: 'زوّد السطوع كله.', pro: 'ظبط التعريض لحد ما التفاصيل ترجع في الوش.', cmd: 'لسه مش في البرنامج: تعريض للكليب' },
+        { id: 'contrast', ar: 'التباين', en: 'Contrast', rule: 'بعد التعريض: التباين بيحدد شكل الصورة.', fast: 'تباين عالي على طول.', pro: 'تباين متوسط وبعدها منحنى.', cmd: 'لسه مش في البرنامج: منحنى تباين' },
+        { id: 'look', ar: 'اللوك', en: 'The look', rule: 'آخر حاجة، وخفيف. اللوك اللي بيتخانق مع الفوتاج أسوأ من مفيش لوك.', fast: 'فلتر جاهز قوي.', pro: 'لوك خفيف + ثبات بين الكليبات.', cmd: 'لسه مش في البرنامج: لوك للكليب' },
+        { id: 'consistency', ar: 'الثبات بين الكليبات', en: 'Consistency', rule: 'نفس المشهد مينفعش يغيّر لونه عند القطع — ده أهم من أي كليب لوحده.', fast: 'كل كليب لوحده.', pro: 'قارن كليب بجوار كليب وظبط الفرق قبل أي لوك.', cmd: 'لسه مش في البرنامج: مقارنة ألوان بين كليبين' }
+      ],
+      looks: [
+        { id: 'clean', ar: 'نضيف', en: 'Clean', rule: 'ألوان طبيعية، تباين متوسط — للخبر والشرح.', cmd: 'لسه مش في البرنامج' },
+        { id: 'warm', ar: 'دافي', en: 'Warm', rule: 'ميل للأصفر شوية — للقصص والحواديت.', cmd: 'لسه مش في البرنامج' },
+        { id: 'night', ar: 'ليلي', en: 'Night', rule: 'أزرق غامق، سواد أعمق — للغموض.', cmd: 'لسه مش في البرنامج' },
+        { id: 'eftekasat', ar: 'ستايل افتكاسات', en: 'Eftekasat look', rule: 'مشبع وحيوي مع نص كبير — للريلز.', cmd: 'لسه مش في البرنامج' },
+        { id: 'flat', ar: 'مسطّح', en: 'Flat', rule: 'تباين واطي للأرشيف اللي هيتظبط بعدين.', cmd: 'لسه مش في البرنامج' }
+      ]
+    },
+    /* تدقيق المشهد: بيقرا التايم لاين الحقيقي ويرجّع أعلى 3 بس */
+    auditRules: [
+      { id: 'notitle', ar: 'مفيش عنوان', test: 'no_title', fix: 'ضيف عنوان في أول 3 ث', cmd: 'tool.open' },
+      { id: 'noend', ar: 'مفيش كارت نهاية', test: 'no_endcard', fix: 'ضيف كارت نهاية 3–4 ث', cmd: 'tool.open' },
+      { id: 'deadair', ar: 'مقطع طويل من غير حاجة على الشاشة', test: 'empty_stretch', fix: 'اقصر أو اقسم', cmd: 'timeline.split' },
+      { id: 'audioGap', ar: 'فجوة في الصوت', test: 'audio_gap', fix: 'سيب صوت مكان تحت الفجوة', cmd: 'audio.add' },
+      { id: 'levels', ar: 'مستويات غير متساوية بين الكليبات', test: 'level_spread', fix: 'وحّد المستوى', cmd: 'clip.setVolume' },
+      { id: 'longshot', ar: 'لقطة طويلة زيادة', test: 'shot_too_long', fix: 'قصّرها', cmd: 'clip.setDuration' },
+      { id: 'texttime', ar: 'نص مش هيتقرا في وقته', test: 'text_too_short', fix: 'طوّل مدة الكارت', cmd: 'clip.setDuration' },
+      { id: 'colourshift', ar: 'لون بيتغير عند القطع', test: 'colour_shift', fix: 'وحّد اللون', cmd: 'لسه مش في البرنامج' }
+    ],
     /* الجواب المختصر على «إيه أحسن طريقة» */
     answer: function (q) {
       var t = String(q || ''), hit = null, all = [].concat(this.kinds, this.rhythm, this.structure, this.sound, this.titles, this.motion);
