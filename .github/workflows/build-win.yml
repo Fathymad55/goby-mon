@@ -19,6 +19,10 @@ jobs:
       - name: Install deps
         working-directory: electron
         run: npm install
+      - name: Probe WebCodecs inside Electron
+        working-directory: electron
+        run: node probe-codecs.js
+
       - name: Build one-click installer + portable
         working-directory: electron
         run: npm run dist
