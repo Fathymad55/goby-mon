@@ -7,11 +7,12 @@
   function pick(a, b) { return ar ? a : b; }
   var el = null, logEl = null, inp = null, micEl = null, pend = null;
 
-  function say(text, kind) {
+  function say(text, kind, quiet) {
     var d = document.createElement('div');
     d.className = 'aline' + (kind ? ' ' + kind : '');
     d.textContent = text;
     logEl.appendChild(d);
+    if (!quiet) el.classList.add('open');
     logEl.scrollTop = logEl.scrollHeight;
     while (logEl.children.length > 60) logEl.removeChild(logEl.firstChild);
   }
@@ -59,6 +60,7 @@
         var c = window.TOOLCLIP && TOOLCLIP.add(t.id);
         if (!c) return pick('مش قادر أضيف', 'Could not add');
         return pick('أضفت «' + t.name + '» على المسار ' + c.track + ' عند ' + tc(c.start), 'Added on track ' + c.track); } },
+    { re: /^(?:شيل|احذف|امسح|delete)\s*(?:الكليب)?\s*(?:المحدد)?$/i, needsSel: 'delete' },
     { re: /^(?:شيل|احذف|امسح|delete)\s+(.+)$/i, run: function (m) {
         var q = String(m[1] || '').replace(/^الكليب\s*/, '').trim();
         var clips = (window.__tl && window.__tl.state && window.__tl.state.clips) || [];
@@ -80,7 +82,6 @@
         });
         return pick('هحذف «' + (hit.name || q) + '» — أكّد', 'Confirm delete');
       } },
-    { re: /^(?:شيل|احذف|امسح|delete)\s*(?:الكليب)?\s*(?:المحدد)?$/i, needsSel: 'delete' }
   ];
 
   function parse(text) {
@@ -92,7 +93,7 @@
       if (r.run) { return { text: s, say: r.run(m) }; }
       if (r.needsSel) {
         var stt = (window.__tl && window.__tl.state) || {};
-        var sel = stt.selected || (stt.sel ? [].slice.call(stt.sel) : []);
+        var sel = (stt.sel && stt.sel.size) ? [].slice.call(stt.sel) : (stt.selected || []);
         if (!sel.length) return { text: s, say: pick('مفيش كليب محدد — اختار كليب من التايم لاين الأول وبعدين قول «احذف»', 'Nothing selected - select a clip first') };
         return { confirm: r.needsSel, text: s };
       }
@@ -157,8 +158,10 @@
     micEl = el.querySelector('#asstMic');
     el.querySelector('#asstGo').addEventListener('click', function () { submit(inp.value); inp.value = ''; });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { submit(inp.value); inp.value = ''; } });
+    inp.addEventListener('focus', function () { el.classList.add('open'); });
+    el.querySelector('.ahd').addEventListener('dblclick', function () { el.classList.toggle('open'); });
     wireMic();
-    say(pick('جاهز. جرّب: روح لـ 10 · قسّم عند 8 · أضف إزالة الخلفية · شغّل', 'Ready.'), 'ok');
+    say(pick('جاهز — اكتب أمر أو دوس المايك', 'Ready'), 'ok', true);
   }
 
   /* voice: it shows what it heard and waits for a yes before acting */
@@ -196,17 +199,19 @@
   function css() {
     var s = document.createElement('style');
     s.textContent =
-      '#asst{position:fixed;inset-inline-start:12px;bottom:12px;width:326px;max-height:44vh;background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;color:#cfd8e6;direction:rtl}' +
-      '#asst .ahd{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid #1d2634}' +
-      '#asst .ahd b{font-size:12.5px;color:#e8f0fb}' +
+      '#asst{position:fixed;inset-inline-start:50%;transform:translateX(-50%);bottom:0;width:460px;max-width:calc(100vw - 24px);background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;color:#cfd8e6;direction:rtl}' +
+      '#asst .ahd{display:none;align-items:center;gap:6px;padding:6px 9px;border-bottom:1px solid #1d2634}' +
+      '#asst.open .ahd{display:flex}' +
+      '#asst .ahd b{font-size:12px;color:#e8f0fb}' +
       '#asst .adot{width:7px;height:7px;border-radius:50%;background:#37d67a;text-decoration:none}' +
       '#asst .ahint{font-size:10px;color:#6d7b8e;margin-inline-start:auto}' +
-      '#asst .alog{flex:1;overflow:auto;padding:7px 9px;line-height:1.65;min-height:64px}' +
+      '#asst .alog{display:none;overflow:auto;padding:7px 9px;line-height:1.65;max-height:30vh}' +
+      '#asst.open .alog{display:block}' +
       '#asst .aline{padding:1px 0;color:#b9c5d6}' +
       '#asst .aline.me{color:#8fa9cc}' +
       '#asst .aline.ok{color:#8fe0a8}' +
       '#asst .aline.bad{color:#e8a08f}' +
-      '#asst .arow{display:flex;gap:6px;padding:7px;border-top:1px solid #1d2634}' +
+      '#asst .arow{display:flex;gap:6px;padding:6px 7px}' +
       '#asst input{flex:1;background:#0b1119;border:1px solid #26313f;border-radius:8px;color:#dfe8f5;padding:6px 8px;font:inherit}' +
       '#asst button{background:#1b2432;border:1px solid #2b3747;border-radius:8px;color:#cfd8e6;padding:6px 9px;font:inherit;cursor:default}' +
       '#asst button:hover{background:#233045}' +

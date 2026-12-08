@@ -96,7 +96,7 @@
  register('clip.delete',function(a){
    const tl=TL(), s=tl.state;
    let ids=(a&&a.ids)||[];
-   if(!ids.length){ let sel=(s.selected||[]).slice(); if(!sel.length&&s.sel)sel=[].slice.call(s.sel); if(sel.length)ids=sel; }
+   if(!ids.length){ let sel=(s.sel&&s.sel.size)?[].slice.call(s.sel):(s.selected||[]).slice(); if(sel.length)ids=sel; }
    if(!ids.length)throw new Error('nothing_selected');
    const keep=s.clips.filter(function(c){ return ids.indexOf(c.id)<0; });
    if(keep.length===s.clips.length)throw new Error('clip_not_found');
