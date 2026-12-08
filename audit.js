@@ -18,6 +18,7 @@
   liveDefault:true,
   async run(opt){
    opt=opt||{};const src=await corpus();
+   let tl=[];
    const scope=opt.scope||document.body;
    const els=[...scope.querySelectorAll('button,[role="button"],input[type="button"],input[type="submit"]')].filter(e=>!e.closest('#auditBox'));
    const dead=[],wired=[];
@@ -27,11 +28,6 @@
     const hit=inline||(id&&src.includes(id))||(act&&src.includes(act))||(cls&&src.includes(cls));
     (hit?wired:dead).push(k);
    }
-   let tl=[];try{tl=(window.STC&&STC.list)?STC.list():[]}catch(e){}
-   const stubs=tl.filter(t=>t.stub).map(t=>t.id);
-   const real=tl.filter(t=>!t.stub);
-   const noImpl=real.filter(t=>!(t.build||t.mount||t.open||t.make||t.create)).map(t=>t.id);
-   const cats={};for(const t of tl)cats[t.cat||'أخرى']=(cats[t.cat||'أخرى']||0)+1;
    /* فحص حي: حمّل ملف كل أداة وشوف اتسجّلت في STC ولا لأ */
    let live=[];
    if(opt.tools!==false){
@@ -48,6 +44,11 @@
      live.push({tool:id,opened:ok,err});
     }
    }
+   tl=[];try{tl=(window.STC&&STC.list)?STC.list():[]}catch(e){}
+   const stubs=tl.filter(t=>t.stub).map(t=>t.id);
+   const real=tl.filter(t=>!t.stub);
+   const noImpl=real.filter(t=>!(t.build||t.mount||t.open||t.make||t.create)).map(t=>t.id);
+   const cats={};for(const t of tl)cats[t.cat||'أخرى']=(cats[t.cat||'أخرى']||0)+1;
    return {toolsTotal:tl.length,toolsReal:real.length,toolsStub:stubs.length,stubList:stubs.slice(0,30),toolsNoImpl:noImpl.slice(0,20),cats,
     buttons:els.length,wired:wired.length,dead:dead.length,deadList:dead.slice(0,40),
     live:live,liveOk:live.filter(t=>t.opened).length,liveFail:live.filter(t=>!t.opened).map(t=>t.tool),
