@@ -751,12 +751,8 @@ function drawTorsoV5(g,cam,P,ch){
 }
 // الرقبة في الرسمة الأصلية بتبان صندوق أبيض تحت القك — بنضيّقها لعمود رقبة حقيقي
 (function(){
- const H=window.HEAD; if(!H||!H.white||H._neckFix||!H.white[1])return;
- const CX=538.5;
- H.white[1]=H.white[1].map(p=>{
-  const t=clamp((p[1]-440)/72,0,1), kx=0.58+t*0.14;   // تضيّق عند القك واتساع عند الياقة
-  return [CX+(p[0]-CX)*kx, Math.min(p[1],512)];
- });
+ const H=window.HEAD; if(!H||!H.white||H._neckFix)return;
+ H.white[1]=[];   // عمود الرقبة بتاع الرسمة بيتشال، الرقبة بقت من drawNeckV5
  H._neckFix=1;
 })();
 function drawNeckV5(g,cam,P,ch){
@@ -765,7 +761,7 @@ function drawNeckV5(g,cam,P,ch){
  const up=P.headUp||V(0,1,0), R=P.headR;
  const top=vadd(P.headC,vmul(up,-R*0.55));
  const bot=vadd(P.neck||P.chest,vmul(up,M.chest*(P.h||1)*0.02));
- const wT=R*0.115, wB=R*0.165;
+ const wT=R*0.13, wB=R*0.19;
  const rr=vmul(P.headRight||V(1,0,0),1);
  const a=cam.proj(vadd(top,vmul(rr,-wT))), b=cam.proj(vadd(top,vmul(rr,wT)));
  const c=cam.proj(vadd(bot,vmul(rr,wB))), d=cam.proj(vadd(bot,vmul(rr,-wB)));
@@ -777,6 +773,17 @@ function drawNeckV5(g,cam,P,ch){
  // الجانبين بس من غير خط تحت، عشان الرقبة تدوب في الياقة
  g.strokeStyle=ink; g.lineWidth=2.0; g.lineCap="round";
  g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(d.x,d.y); g.moveTo(b.x,b.y); g.lineTo(c.x,c.y); g.stroke();
+ // الياقة: قوس مقوّس بلون الكنزة، عشان الرقبة متخلصش بخط أفقي مقطوع
+ const cw=wB*1.55;
+ const c2=cam.proj(vadd(bot,vmul(rr,-cw))), d2=cam.proj(vadd(bot,vmul(rr,cw)));
+ if(c2.vis&&d2.vis){
+  const mx=(c2.x+d2.x)/2, my=(c2.y+d2.y)/2, bul=Math.hypot(d2.x-c2.x,d2.y-c2.y)*0.42;
+  g.beginPath(); g.moveTo(c2.x,c2.y); g.quadraticCurveTo(mx,my+bul,d2.x,d2.y);
+  g.lineTo(d2.x,d2.y+bul*3.2); g.quadraticCurveTo(mx,my+bul*3.4,c2.x,c2.y+bul*3.2); g.closePath();
+  g.fillStyle=ch.shirt||"#748cb2"; g.fill();
+  g.beginPath(); g.moveTo(c2.x,c2.y); g.quadraticCurveTo(mx,my+bul,d2.x,d2.y);
+  g.strokeStyle=ink; g.lineWidth=2.0; g.stroke();
+ }
 }
 function drawSleevesV5(g,cam,P,ch){
  // كمّ على عظمة العضد: من الكتف للمرفق، عريض عند الكتف وبيضيق عند الكوع
@@ -1621,15 +1628,33 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
    const armR=[rUp*1.42,rUp*.92,rUp*.72];   // wider deltoid so the sleeve merges into the torso
    const v5=!!ch.head2d, inkC=ch.flat?"#141414":"#241a12";
    if(v5){
-    // كم طويل واحد من الكتف للرسغ، من غير أي وصلات عند الكوع
-    const rS=rUp*1.14, rE=rUp*1.02, rW=rFore*1.30;
-    const shIn=vlerp(sh,el,-0.22);
-    limbSil(g,cam,[shIn,el,ha],[rS,rE,rW],shirt,L,inkC,2.2,1);
-    const cw=cam.proj(vlerp(el,ha,.93)), ce=cam.proj(vlerp(el,ha,.55));
-    if(cw.vis&&ce.vis){
+    // دراع أنبوبة بعرض ثابت من الكتف للرسغ: نفس لون الكنزة، والفاصل خط كونتور بس
+    const shIn=vlerp(sh,el,-0.20), wr=vlerp(el,ha,.90), rT=rUp*1.12;
+    const pts=[shIn,el,wr].map(q=>cam.proj(q));
+    if(pts.every(q=>q.vis)){
+     const rad=rT*(pts[0].s+pts[1].s+pts[2].s)/3;
+     // أنبوبة بعرض ثابت: كل قطعة مستطيل، والوصلات دايرية — الخطوط الأول وبعدين التعبئة بتخفي الداخلي
+     const segs=[];
+     for(let i=0;i<pts.length-1;i++){
+      const a=pts[i], b=pts[i+1], dx=b.x-a.x, dy=b.y-a.y, L2=Math.hypot(dx,dy)||1;
+      segs.push({a,b,nx:-dy/L2,ny:dx/L2});
+     }
+     const quads=segs.map(q=>[[q.a.x+q.nx*rad,q.a.y+q.ny*rad],[q.b.x+q.nx*rad,q.b.y+q.ny*rad],
+                              [q.b.x-q.nx*rad,q.b.y-q.ny*rad],[q.a.x-q.nx*rad,q.a.y-q.ny*rad]]);
+     const circles=pts.map(q=>[q.x,q.y]);
+     g.strokeStyle=inkC; g.lineWidth=2.2; g.lineJoin="round";
+     for(let ci=1;ci<circles.length;ci++){const c=circles[ci]; g.beginPath(); g.arc(c[0],c[1],rad,0,Math.PI*2); g.stroke(); }
+     for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.stroke(); }
+     g.fillStyle=shirt;
+     for(const c of circles){ g.beginPath(); g.arc(c[0],c[1],rad,0,Math.PI*2); g.fill(); }
+     for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.fill(); }
+     // حدود الأنبوبة الخارجية: الجانبين الطويلين بس
+
+     // كمّايه على الرسغ
+     const cw=pts[2], ce=pts[1];
      const ax=Math.atan2(cw.y-ce.y,cw.x-ce.x);
-     g.beginPath(); g.ellipse(cw.x,cw.y,Math.max(1,rW*cw.s),Math.max(.8,rW*.30*cw.s),ax,0.25,Math.PI-0.25);
-     g.strokeStyle=inkC; g.lineWidth=1.8; g.stroke();
+     g.beginPath(); g.ellipse(cw.x,cw.y,Math.max(1,rad),Math.max(.8,rad*.34),ax,0.2,Math.PI-0.2);
+     g.strokeStyle=inkC; g.lineWidth=1.9; g.stroke();
     }
    } else {
     limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
