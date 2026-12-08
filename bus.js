@@ -238,6 +238,78 @@
    return {active:EX.active,done:EX.done,error:EX.error,frames:EX.frames,total:EX.total,
            mime:EX.mime,bytes:EX.bytes,duration:EX.duration,w:EX.w,h:EX.h,fps:EX.fps,elapsed:EX.elapsed||null};
  },{desc:'حالة التصدير'});
+
+ /* ---------- تصدير بـffmpeg.wasm: فريمات PNG → x264 بـyuv420p/tv/faststart ---------- */
+ const EXW={active:false,done:false,error:null,frames:0,total:0,bytes:0,mime:null,duration:0,w:0,h:0,fps:30,elapsed:null,stage:''};
+ let _ff=null,_ffLoading=null;
+ function ffLoad(){
+   if(_ff)return Promise.resolve(_ff);
+   if(_ffLoading)return _ffLoading;
+   _ffLoading=(async function(){
+     const B='vendor/ffmpeg/';
+     if(!window.FFmpegWASM){
+       await new Promise(function(ok,no){ const sc=document.createElement('script'); sc.src=B+'ffmpeg.js'; sc.onload=ok; sc.onerror=function(){no(new Error('ffmpeg_script_load_failed'));}; document.head.appendChild(sc); });
+     }
+     const f=new FFmpegWASM.FFmpeg();
+     const abs=function(u){ return new URL(u,document.baseURI).href; };
+     await f.load({coreURL:abs(B+'core/ffmpeg-core.js'),wasmURL:abs(B+'core/ffmpeg-core.wasm')});
+     _ff=f; return f;
+   })();
+   return _ffLoading;
+ }
+ register('timeline.exportWasm',function(a){
+   if(EXW.active)throw new Error('export_running');
+   if(!window.PB||!PB.composite)throw new Error('no_compositor');
+   const s=TL().state, P=window.PROJ||{};
+   const toolClips=s.clips.filter(function(c){ return c.st&&c.st.tool; });
+   if(toolClips.length){
+     if(!PRE.started)throw new Error('preload_gate: not_started');
+     if(PRE.pending>0)throw new Error('preload_gate: still_loading');
+     if(PRE.failed.length)throw new Error('preload_gate: '+PRE.failed.map(function(f){ return f.id+'('+f.reason+')'; }).join(', '));
+   }
+   const w=(a&&a.w)||P.w||1080, h=(a&&a.h)||P.h||1920, fps=(a&&a.fps)||P.fps||30;
+   let dur=0; s.clips.forEach(function(c){ dur=Math.max(dur,c.start+c.dur); });
+   if(a&&a.maxSeconds)dur=Math.min(dur,+a.maxSeconds);
+   if(!dur)throw new Error('empty_timeline');
+   const total=Math.max(1,Math.round(dur*fps));
+   EXW.active=true; EXW.done=false; EXW.error=null; EXW.frames=0; EXW.total=total;
+   EXW.duration=dur; EXW.w=w; EXW.h=h; EXW.fps=fps; EXW.stage='loading_ffmpeg'; EXW.elapsed=null;
+   const t0=performance.now();
+   (function(){
+     (async function(){
+       const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+       let f=null; const made=[];
+       try{
+         f=await ffLoad();
+         EXW.stage='writing_frames';
+         for(let i=0;i<total;i++){
+           PB.composite(cv, i/fps);
+           const blob=await new Promise(function(r){ cv.toBlob(r,'image/png'); });
+           const nm='f'+String(i).padStart(5,'0')+'.png';
+           await f.writeFile(nm,new Uint8Array(await blob.arrayBuffer()));
+           made.push(nm); EXW.frames=i+1;
+         }
+         EXW.stage='encoding';
+         const rc=await f.exec(['-framerate',String(fps),'-i','f%05d.png','-c:v','libx264','-preset','ultrafast','-crf','20',
+           '-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
+           '-movflags','+faststart','-y','out.mp4']);
+         if(rc!==0)throw new Error('ffmpeg_exit_'+rc);
+         const data=await f.readFile('out.mp4');
+         window.__lastExportBlob=new Blob([data.buffer],{type:'video/mp4'});
+         EXW.bytes=window.__lastExportBlob.size; EXW.done=true; EXW.mime='video/mp4';
+       }catch(e){ EXW.error=String((e&&e.message)||e); }
+       finally{
+         EXW.elapsed=Math.round(performance.now()-t0); EXW.stage='done'; EXW.active=false;
+         if(f){ for(const n of made){ try{ await f.deleteFile(n); }catch(e){} } try{ await f.deleteFile('out.mp4'); }catch(e){} }
+       }
+     })();
+   })();
+   return {engine:'ffmpeg.wasm',total:total,duration:dur,w:w,h:h,fps:fps};
+ },{args:{w:'px',h:'px',fps:'n',maxSeconds:'s'},desc:'تصدير عبر ffmpeg.wasm (yuv420p/tv/faststart)'});
+ register('timeline.exportWasmStatus',function(){
+   return {active:EXW.active,done:EXW.done,error:EXW.error,frames:EXW.frames,total:EXW.total,
+           bytes:EXW.bytes,mime:EXW.mime,duration:EXW.duration,w:EXW.w,h:EXW.h,fps:EXW.fps,elapsed:EXW.elapsed,stage:EXW.stage};
+ },{desc:'حالة تصدير ffmpeg.wasm'});
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
