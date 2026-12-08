@@ -5,6 +5,8 @@
 (function () {
   var LOADED = false, LOADING = null, BASE = document.styleSheets.length;
   var DEPS = ['ds.js', 'icons.js', 'toolman.js', 'st-core.js', 'studio.js'];
+  /* toolman.js lives in dist/ in some builds: try the root first, then dist/ */
+  var FALLBACK = { 'toolman.js': 'dist/toolman.js' };
 
   /* tool id -> the rail category it belongs to in the new shell */
   var CATS = {
@@ -22,7 +24,14 @@
           var s = document.createElement('script');
           s.src = f;
           s.onload = function () { res(true); };
-          s.onerror = function () { res(false); };
+          s.onerror = function () {
+            if (!FALLBACK[f]) { res(false); return; }
+            var s2 = document.createElement('script');
+            s2.src = FALLBACK[f];
+            s2.onload = function () { res(true); };
+            s2.onerror = function () { res(false); };
+            document.head.appendChild(s2);
+          };
           document.head.appendChild(s);
         });
       });
@@ -41,8 +50,19 @@
        so the shell layout cannot move and the tool fills the preview area */
     /* keep the shell's arrangement exactly as designed while a tool is open */
     var app = document.getElementById('app');
-    if (app) app.style.gridTemplateColumns = '96px 252px minmax(0,1fr) 286px';
+    var mob = window.matchMedia('(max-width:820px)').matches;
+    if (app) app.style.gridTemplateColumns = mob ? '52px minmax(0,1fr)' : '96px 252px minmax(0,1fr) 286px';
     var r = stage.getBoundingClientRect();
+    /* on a phone the preview keeps its strip at the top of the stage and the tool
+       editor takes the space under it, so the result stays visible while editing */
+    if (mob) {
+      var wrap = document.getElementById('canvaswrap');
+      if (wrap) {
+        var wr = wrap.getBoundingClientRect();
+        var top = wr.bottom + 4;
+        r = { left: r.left, top: top, width: r.width, height: Math.max(180, r.bottom - top) };
+      }
+    }
     el.style.position = 'fixed';
     el.style.inset = 'auto';
     el.style.left = r.left + 'px';
@@ -93,11 +113,35 @@
     });
   }
 
+  /* load one tool's own script here, with an absolute URL and no async flag:
+     the studio's own loader keeps a failed attempt cached and then never retries,
+     which left a tile opening an empty editor. */
+  function preload(id) {
+    var e = (window.TOOLMAN || []).filter(function (x) { return x.id === id; })[0];
+    if (!e) return Promise.resolve(false);
+    if (window.STC && window.STC.get(id)) return Promise.resolve(true);
+    if (window.STU) { window.STU._load = window.STU._load || {}; window.STU._load[id] = null; }
+    return new Promise(function (res) {
+      var s = document.createElement('script');
+      s.src = new URL(e.file, location.href).href;
+      s.onload = function () { res(!!(window.STC && window.STC.get(id))); };
+      s.onerror = function () { res(false); };
+      document.head.appendChild(s);
+    });
+  }
+
   function open(id) {
     return load().then(function (ok) {
       if (!ok) { say('مش قادر أحمّل محرك الأدوات'); return false; }
       if (!window.STU.el) { try { STU.open(); } catch (e) { say(String(e.message || e)); return false; } }
       mount();
+      window.SHTOOLS.last = id;
+      try { var pn = document.getElementById('panel'); if (pn && window.matchMedia('(max-width:820px)').matches) pn.classList.remove('open'); } catch (e) {}
+      return preload(id).then(function () { return after(id); });
+    });
+  }
+
+  function after(id) {
       try { STU.openTool(id); } catch (e) { say(String(e.message || e)); return false; }
       scopeToolCss(); mount();
       setTimeout(function () { scopeToolCss(); mount(); }, 600);
@@ -110,7 +154,6 @@
         if (g) g.style.display = 'none';
       }, 500);
       return true;
-    });
   }
 
   function close() {
@@ -139,5 +182,5 @@
     ['world', ['مشاهد', 'Scenes']]
   ];
 
-  window.SHTOOLS = { open: open, close: close, load: load, mount: mount, cats: CATS, list: STATIC };
+  window.SHTOOLS = { open: open, close: close, load: load, mount: mount, cats: CATS, list: STATIC, preload: preload };
 })();

@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Goby mon</title>
 <style>
 @font-face{font-family:CairoSB;src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}
@@ -136,6 +137,16 @@ html[dir=rtl] .df{transform:scaleX(-1)}
  border-radius:7px;padding:6px 10px;font-size:11px;color:#dbe3f0;display:none}
 #tl{grid-area:tl;min-height:0;border-top:1px solid var(--ln);background:#15181f}
 #tlhost{height:100%}
+#toolcv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#tcadd{position:absolute;inset-inline-start:12px;bottom:12px;z-index:8;background:#1d4ed8;border:0;border-radius:8px;color:#fff;font-size:11.5px;padding:6px 10px;cursor:pointer;box-shadow:0 6px 16px #0008}
+#clipprops{position:absolute;inset-inline-end:12px;top:12px;width:210px;z-index:8;background:#141a24f2;border:1px solid #2a3342;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;color:#c2cad8;font-size:11px}
+#clipprops .ch{display:flex;align-items:center;gap:4px}
+#clipprops .ch button{background:#1b2330;border:1px solid #2f3a4b;color:#c2cad8;border-radius:6px;width:20px;height:20px;cursor:pointer}
+#clipprops .cb{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto}
+#clipprops label{display:flex;align-items:center;gap:5px}
+#clipprops label span{flex:1;font-size:10.5px}
+#clipprops input{width:66px;background:#0f141c;border:1px solid #2a3342;border-radius:5px;color:#e6edf7;font-size:10.5px;padding:2px 4px;text-align:center}
+#clipprops .cf button{width:100%;background:#1d4ed8;border:0;border-radius:6px;color:#fff;font-size:11px;padding:4px;cursor:pointer}
 #kfpanel{position:absolute;inset-inline-start:10px;bottom:10px;max-height:calc(100% - 20px);overflow:auto;width:186px;z-index:7;background:#141a24ee;border:1px solid #2a3342;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;backdrop-filter:blur(6px)}
 #kfpanel .kfh{display:flex;align-items:center;gap:4px;font-size:11px;color:#c2cad8}
 #kfpanel .kfh .sp{flex:1}
@@ -149,6 +160,34 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 #kfpanel .ke select{width:100%;background:#0f141c;border:1px solid #2a3342;border-radius:5px;color:#e6edf7;font-size:10.5px;padding:2px}
 #kfease{position:fixed;z-index:900;background:#161d28;border:1px solid #33405a;border-radius:9px;padding:8px;display:flex;flex-direction:column;gap:6px;color:#c2cad8;font-size:11.5px;box-shadow:0 12px 28px #000a}
 #kfease select,#kfease button{background:#0f141c;border:1px solid #2a3342;border-radius:6px;color:#e6edf7;font-size:11px;padding:3px 6px;cursor:pointer}
+
+#tcadd{position:absolute;inset-inline:10px;bottom:10px;z-index:24;height:44px;border-radius:10px;
+ border:1px solid #6ed048;color:#0d1a08;background:linear-gradient(#65c93f,#4fa82e);
+ font:800 13px/1 CairoSB;box-shadow:0 4px 14px #0008;cursor:pointer}
+#studio.inshell #stEd{padding-bottom:64px}
+/* ---------- phone layout: the panel becomes a bottom sheet and never covers the preview ---------- */
+@media (max-width:820px){
+ #app{grid-template-columns:52px minmax(0,1fr);
+  grid-template-rows:26px 40px minmax(0,1fr) minmax(170px,32%);
+  grid-template-areas:"chrome chrome" "bar bar" "rail stage" "tl tl"}
+ #panel{position:fixed;inset-inline:0;bottom:0;height:56vh;z-index:80;border-radius:14px 14px 0 0;
+  transform:translateY(101%);transition:transform .18s ease;box-shadow:0 -10px 30px #000b}
+ #panel.open{transform:none}
+ #insp{display:none}
+ #rail{padding:4px 0}
+ .rt{padding:9px 2px}
+ .rt span{display:none}
+ #chrome .pname{display:none}
+ #canvaswrap{height:34vh;flex:none;padding:6px}
+ #frame{height:100%;max-height:100%;aspect-ratio:auto}
+ .tile{padding:5px}
+ #studio.inshell #stEd{overflow:auto!important;-webkit-overflow-scrolling:touch}
+ #canvaswrap{height:30vh}
+ #shsheet{position:fixed;inset-inline:0;bottom:0;height:22px;z-index:79;display:none;
+  align-items:center;justify-content:center;background:#1b1f27;border-top:1px solid var(--ln);
+  border-radius:14px 14px 0 0;color:#9aa4b6;font:700 11px/1 CairoSB}
+ @media (max-width:820px){#shsheet{display:flex}}
+}
 </style>
 </head>
 <body>
@@ -188,7 +227,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   </div>
 
   <div id="stage">
-    <div id="canvaswrap"><div id="frame"><img src="tl2_prev.jpg" alt=""><canvas id="ovl"></canvas><div class="ph2" data-t="preview.title"></div></div></div>
+    <div id="canvaswrap"><div id="frame"><img src="tl2_prev.jpg" alt=""><canvas id="toolcv"></canvas><canvas id="ovl"></canvas><div class="ph2" data-t="preview.title"></div></div></div>
     <div id="pbar">
       <div class="pb" data-tip="preview.start">⏮</div><div class="pb" data-tip="preview.rew">⏪</div>
       <div class="pp" id="pplay" data-tip="preview.play">▶</div>
@@ -723,7 +762,8 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   var tl = TL2.mount(document.getElementById('tlhost'), {
     tracks: tracksNow(), clips: clipsNow(), duration: TOTAL, zoom: mode === 'stress' ? 60 : 42,
     playhead: 0, markers: [{ t: 6.6 }, { t: 20.4 }], dir: I18N.dir, strings: tlStrings(),
-    onSeek: function (v) { document.getElementById('tct').textContent = I18N.tc(v); if (window.__kf) { window.__kf.applyPreview(); window.__kf.panelPaint(); } },
+    onSeek: function (v) { document.getElementById('tct').textContent = I18N.tc(v); if (window.__kf) { window.__kf.applyPreview(); window.__kf.panelPaint(); } if (window.TOOLCLIP) TOOLCLIP.paint(); },
+    onOpen: function (id) { if (window.TOOLCLIP) TOOLCLIP.open(id); },
     onSelect: function (ids) {
       selIds = ids;
       var c = null;
@@ -876,6 +916,25 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     return c;
   }
   window.__cam = camEnsure;
+  /* the tool editor's own 'add to timeline' button now creates a real shell clip */
+  function hookStudioAdd() {
+    if (!window.STU) return setTimeout(hookStudioAdd, 150);
+    if (window.STU.__hooked) return;
+    window.STU.__hooked = 1;
+    var orig = window.STU.addToTimeline;
+    window.STU.addToTimeline = function () {
+      try {
+        if (window.TOOLCLIP && this.tool) {
+          var params = {};
+          try { params = JSON.parse(JSON.stringify(this.params || {})); } catch (e) { params = {}; }
+          var c = TOOLCLIP.add(this.tool.id, params);
+          if (c) { try { this.saveProject(); this.close(); } catch (e2) {} return c; }
+        }
+      } catch (e3) {}
+      return orig.apply(this, arguments);
+    };
+  }
+  hookStudioAdd();
   var camBtn = document.getElementById('bcam');
   if (camBtn) camBtn.onclick = function () { camEnsure(); camBtn.classList.add('on'); };
 
@@ -891,6 +950,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 })();
 </script>
 <script src="kf2.js?v=1"></script>
+<script src="toolclip.js?v=1"></script>
 <script src="shell2_tools.js?v=3"></script>
 </body>
 </html>

@@ -197,7 +197,8 @@
       onSplit: opts.onSplit || noop,
       onAddTrack: opts.onAddTrack || noop,
       onToggleTrack: opts.onToggleTrack || noop,
-      onPlayToggle: opts.onPlayToggle || noop
+      onPlayToggle: opts.onPlayToggle || noop,
+      onOpen: opts.onOpen || noop
     };
 
     /* ---------- DOM ---------- */
@@ -671,6 +672,13 @@
       const c = hit.c;
       const tr = hit.tr;
       if (tr.lock) return;
+      /* double-click a clip = open that clip's own properties */
+      if (e.detail >= 2 && hit.mode === 'm') {
+        st.sel.clear(); st.sel.add(c.id);
+        try { cb.onSelect([...st.sel]); cb.onOpen(c.id); } catch (err) {}
+        buildHeads();
+        return;
+      }
       if (hit.mode === 'm') {
         if (multi) {
           if (st.sel.has(c.id)) st.sel.delete(c.id); else st.sel.add(c.id);
