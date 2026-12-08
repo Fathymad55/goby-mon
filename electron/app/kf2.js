@@ -4,6 +4,7 @@
 (function () {
   var P = ['x', 'y', 'scale', 'rotate', 'opacity'];
   var EASE = ['linear', 'in', 'out', 'inout', 'smooth'];
+  var EASE_LABEL = { linear: 'ثابت (linear)', 'in': 'بداية بطيئة', out: 'نهاية بطيئة', inout: 'بطيء في الطرفين', smooth: 'ناعم', snap: 'خطف', hold: 'ثبات', back: 'رجوع', soft: 'هادي' };
 
   function pick(a, b) { return (window.I18N && I18N.lang === 'en') ? b : a; }
 
@@ -553,6 +554,54 @@
 
     /* ---------- wire ---------- */
     tl.onRedraw(drawLane);
+    /* double-click a keyframe: jump the playhead to it */
+    host.addEventListener('dblclick', function (e) {
+      var r = geom().lanes.getBoundingClientRect();
+      var d = hitDiamond(e.clientX - r.left, e.clientY - r.top);
+      if (!d) return;
+      var c = selClip();
+      if (!c) return;
+      tl.seek((c.start || 0) + d.t);
+      if (opts.onChange) opts.onChange();
+    });
+    /* right-click a keyframe: easing and delete, right where it is */
+    host.addEventListener('contextmenu', function (e) {
+      var r = geom().lanes.getBoundingClientRect();
+      var d = hitDiamond(e.clientX - r.left, e.clientY - r.top);
+      if (!d) return;
+      var c = selClip();
+      if (!c) return;
+      var a = kfs(c, d.prop);
+      var k = null;
+      for (var i = 0; i < a.length; i++) if (Math.abs(a[i].t - d.t) < 0.001) k = a[i];
+      if (!k) return;
+      e.preventDefault();
+      var old = document.getElementById('kfmenu');
+      if (old) old.remove();
+      var m = document.createElement('div');
+      m.id = 'kfmenu';
+      m.style.cssText = 'position:fixed;z-index:999;background:#161d28;border:1px solid #33405a;border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:2px;font:700 11px/1.4 CairoSB;color:#c2cad8;box-shadow:0 10px 24px #000a';
+      m.style.left = Math.min(e.clientX, window.innerWidth - 150) + 'px';
+      m.style.top = Math.min(e.clientY, window.innerHeight - 220) + 'px';
+      m.innerHTML = '<div style="padding:3px 8px;color:#8b94a6;font-size:10px">' + d.prop + ' · ' + (+d.t).toFixed(2) + 's</div>' +
+        EASE.map(function (x) {
+          return '<button data-e="' + x + '" style="background:' + (k.e === x ? '#22304a' : 'transparent') +
+            ';border:0;border-radius:5px;color:inherit;text-align:start;padding:5px 8px;cursor:pointer">' + (EASE_LABEL[x] || x) + '</button>';
+        }).join('') +
+        '<button data-del="1" style="background:transparent;border:0;border-radius:5px;color:#e0524a;text-align:start;padding:5px 8px;cursor:pointer">حذف الكي فريم</button>';
+      document.body.appendChild(m);
+      var close = function () { m.remove(); document.removeEventListener('pointerdown', close, true); };
+      setTimeout(function () { document.addEventListener('pointerdown', close, true); }, 0);
+      m.addEventListener('click', function (ev2) {
+        var b = ev2.target.closest('button');
+        if (!b) return;
+        if (b.dataset.del) { var ix = a.indexOf(k); if (ix >= 0) a.splice(ix, 1); }
+        else if (b.dataset.e) { k.e = b.dataset.e; }
+        tl.render(); panelPaint(); applyPreview();
+        if (opts.onChange) opts.onChange();
+        close();
+      });
+    });
     host.addEventListener('pointerdown', onDown, true);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
