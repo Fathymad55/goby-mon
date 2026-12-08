@@ -775,7 +775,7 @@ const STYLES={
  feat:{ink:"#2a1f16", lw:1.55,eye:"full"},
  hb:  {ink:"#000000", lw:1.9, eye:"dot"}
 };
-const STYLE_OF=ch=>STYLES[ch.style]||STYLES.v5;
+const STYLE_OF=ch=>STYLES[ch.style]||(ch.head2d?STYLES.hb:STYLES.v5);
 function drawGlove(wr,dir3,side,curl,scale,ink){
  const pw=cam.proj(wr); if(!pw.vis)return;
  const pf=cam.proj(vadd(wr,vmul(dir3,8)));
@@ -917,6 +917,7 @@ function drawHeadV5(g,cam,P,ch,L){
   g.strokeStyle=ink;g.lineWidth=Math.max(1,k*(i===9?2.0:2.6)*ST.lw);g.lineJoin="round";g.lineCap="round";g.stroke();
  }
  if(ST.eye!=="traced"){
+  const EXPR=ex;
   const eyeDraw=(ex,ey,sc)=>{
    const q=map([ex,ey]), rx=33*k*sc, ry=37*k*sc;
    const iw=Math.max(1.1,k*2.4*ST.lw);
@@ -942,8 +943,33 @@ function drawHeadV5(g,cam,P,ch,L){
      g.strokeStyle=ink; g.lineWidth=Math.max(1,k*2.2*ST.lw); g.stroke();
     }
    } else {
-    const r=Math.min(rx,ry)*0.48;
-    g.beginPath(); g.ellipse(q[0],q[1],r,r*1.18,0,0,Math.PI*2); g.fillStyle=ink; g.fill();
+    // هانا-باربيرا: نقطة بسيطة، بس بؤبؤ بتحرك وبصغر + جفن بيقفل + دمعة
+    const r=Math.min(rx,ry);
+    const open=clamp(fEye,0.06,1.45);
+    const pr=r*0.46*clamp(1.30-0.22*open,0.52,1.18);
+    const px=q[0]+gx*k*sc*0.42, py=q[1]+gy*k*sc*0.42;
+    g.beginPath(); g.ellipse(px,py,pr,pr*1.12,0,0,Math.PI*2); g.fillStyle=ink; g.fill();
+    if(open<0.97){
+     const lidY=q[1]-ry+2*ry*(1-open);
+     g.save();
+     g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,0,Math.PI*2); g.clip();
+     g.beginPath(); g.rect(q[0]-rx-1,q[1]-ry-1,rx*2+2,Math.max(0,lidY-(q[1]-ry)+1));
+     g.fillStyle=ch.skin||"#ffd9b0"; g.fill();
+     g.beginPath(); g.moveTo(q[0]-rx,lidY); g.lineTo(q[0]+rx,lidY);
+     g.strokeStyle=ink; g.lineWidth=Math.max(1.2,k*2.6*ST.lw); g.stroke();
+     g.restore();
+    }
+    if(EXPR.tears&&sc>0.9){
+     const tt=Math.max(0,Math.sin(tN*1.7+0.6));
+     const tcx=q[0]+rx*0.52, tY=q[1]+ry*(0.80+tt*0.42), tR=Math.max(2,k*9);
+     g.beginPath();
+     g.moveTo(tcx,tY-tR*1.55);
+     g.quadraticCurveTo(tcx+tR*0.95,tY+tR*0.05,tcx,tY+tR*0.72);
+     g.quadraticCurveTo(tcx-tR*0.95,tY+tR*0.05,tcx,tY-tR*1.55);
+     g.closePath();
+     g.fillStyle="#bfe6f7"; g.fill();
+     g.strokeStyle=ink; g.lineWidth=Math.max(1,k*1.8*ST.lw); g.stroke();
+    }
    }
    g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,0,Math.PI*2); g.strokeStyle=ink; g.lineWidth=iw; g.stroke();
    g.restore();
