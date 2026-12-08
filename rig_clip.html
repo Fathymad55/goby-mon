@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#20242c;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>window.__err="";window.addEventListener("error",function(e){window.__err+=(e.message||"")+" @"+(e.filename||"").split("/").pop()+":"+(e.lineno||"")+" | ";});</script>
+<script>window.STC={reg:function(){}};</script>
+<script src="trace/head.js"></script>
+<script src="trace/body2.js"></script>
+<script src="env.js"></script>
+<script src="st-rig2d.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);
+const cv=document.getElementById('c');
+cv.width=1280; cv.height=720;
+const P=RIG2D.DEF();
+P.char.height=1.65; P.dialog=0; P.cast=[];
+P.char.heads=3.15;
+P.char.flat=1; P.char.head2d=1;
+const STYLE=Q.get('style')||'hb';
+const PAL={v5:{skin:'#f2efe8',hair:'#322218',shirt:'#748cb2',pants:'#3a3f4a'},
+ hose:{skin:'#f3e4c9',hair:'#2a1c14',shirt:'#7e8ea1',pants:'#3b4046'},
+ feat:{skin:'#f8dcc0',hair:'#4a2f1d',shirt:'#8ba0c4',pants:'#333846'},
+ hb:{skin:'#ffd9b0',hair:'#3a2418',shirt:'#4f7fd8',pants:'#22305e'}};
+P.char.style=STYLE; Object.assign(P.char,PAL[STYLE]||PAL.v5);
+if(Q.get('dist'))P.cam.dist=parseFloat(Q.get('dist'));
+P.char.shoes='#2b2b2b';
+P.cam=P.cam||{}; P.cam.follow=true; P.cam.dist=420; P.cam.ty=78;
+const TALK0=5.7;
+const ENV=(window.__ENV||[]);
+P.seq=[
+ {t:0.0,dur:0.9,act:"idle",x0:-60,x1:-60,yaw0:0,yaw1:0},
+ {t:0.9,dur:4.1,act:"walk",x0:-330,x1:-40,yaw0:90,yaw1:90},
+ {t:5.0,dur:0.7,act:"turn",x0:-40,x1:-40,yaw0:90,yaw1:0},
+ {t:TALK0,dur:4.8,act:"talk",x0:-40,x1:-40,yaw0:0,yaw1:0}
+];
+
+const EXPR_T={
+ neutral:{eye:1,brow:0,mouthCurve:.2},
+ happy:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,cheek:.55,wide:1.07},
+ sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,wide:.92,squint:.12},
+ laugh:{eye:.22,brow:.55,mouthCurve:.95,wide:1.14},
+ cry:{eye:.7,brow:-.75,mouthCurve:-.62,wide:1.0,squint:.32,tears:1},
+ surprise:{eye:1.25,brow:.8,mouthCurve:.05,wide:.9},
+ angry:{eye:.86,brow:-.85,mouthCurve:-.45,tilt:.7,wide:1.02,squint:.34}
+};
+if(Q.get('expr')&&EXPR_T[Q.get('expr')])P.seq[P.seq.length-1].expr=EXPR_T[Q.get('expr')];
+if(Q.get('turn'))P.seq[P.seq.length-1].headTurn=parseFloat(Q.get('turn'));
+if(Q.get('amt'))P.char.exprAmt=parseFloat(Q.get('amt'));
+P.say={text:"",t0:TALK0,rate:1,bubble:0,env:ENV};
+P.scene.props=[{type:"streetlamp",x:210,z:-150,yaw:0,s:1}];
+window.__render=function(t){ RIG2D.render(cv,P,t); };
+window.__info=function(){ const q=RIG2D.buildPose(P,6.0); return {err:window.__err,turnDeg:Math.round((q.headYawRel||0)*57.3),tiltDeg:Math.round((q.headTilt||0)*57.3),eye:(q.expr&&q.expr.eye),mc:(q.expr&&q.expr.mouthCurve)}; };
+window.__ok=1;
+</script>
+</body></html>
