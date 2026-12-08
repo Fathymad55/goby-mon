@@ -1,0 +1,17 @@
+name: probe-codecs
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps
+        working-directory: electron
+        run: npm install
+      - name: Probe WebCodecs inside Electron
+        working-directory: electron
+        run: npx electron probe-codecs.js
