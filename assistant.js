@@ -163,6 +163,11 @@
   function parse(text) {
     var s = String(text || '').trim();
     if (!s) return null;
+    /* سؤال حرفة: بيجاوب من ملف الحرفة اللي البرنامج شايله، مش من معرفة عامة */
+    if (/أحسن طريقة|افضل طريقة|أفضل طريقة|إزاي أعمل|ازاي اعمل|إيه أحسن|ايه احسن|how do i|best way/i.test(s) && window.ASSTCRAFT) {
+      var A0 = window.ASSTCRAFT.answer(s);
+      if (A0) return { text: s, say: A0 };
+    }
     if (/^(?:انت|أنت|انتي)\s*مين|مين\s*(?:انت|أنت)|انت\s*فتحي|أنت\s*فتحي|انت\s*المساعد|are you (?:instinct|fathy)/i.test(s)) {
       var P0 = window.ASSTPROFILE || {};
       return { text: s, say: (P0.self && P0.self.say_when_asked) || 'أنا مساعد جوه المحرر — بشتغل على التايم لاين هنا.' };
