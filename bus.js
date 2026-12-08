@@ -283,6 +283,39 @@
   try{ if(window.PB&&PB.drawAt)PB.drawAt((tl.state.playhead)||0); }catch(e){}
   return {from:from.id,to:dest.id,swapped:n};
  },{args:{plate:'current plate',to:'new plate'},desc:'بدّل صورة بيئة من غير ما تلمس المشهد'});
+ /* ---------- مؤثرات صوتية حقيقية (CC0) ---------- */
+ register('sfx.list',function(){
+  return (window.SFX||[]).map(function(s){return {id:s.id,ar:s.ar,file:s.file,dur:s.dur,licence:s.licence,author:s.author};});
+ },{desc:'مكتبة المؤثرات الحقيقية بتراخيصها'});
+ register('sfx.place',function(a){
+  const tl=TL(); const q=String(a.name||'').trim();
+  const s=window.SFXBY?window.SFXBY(q):null;
+  if(!s)throw new Error('no_sfx');
+  const tr=audioTrack(tl);
+  const at=Math.max(0,Number(a.at)||0);
+  const lvl=(a.level===undefined?0.35:Math.max(0,Math.min(1,Number(a.level))));
+  if(!isFinite(lvl))throw new Error('bad_level');
+  const c={id:'sx'+Date.now().toString(36),track:tr.id,start:at,dur:s.dur,n:[s.ar],type:'audio',
+   src:s.file,'in':0,vol:lvl,mute:false,fadeIn:0,fadeOut:0,sfx:s.id};
+  const cs=(tl.state.clips||[]).slice(); cs.push(c); tl.set({clips:cs,selected:[c.id]});
+  if(tl.render)tl.render();
+  try{ if(window.PB&&PB.preloadMedia)PB.preloadMedia(s.file,'audio'); }catch(e){}
+  return {id:c.id,sfx:s.id,ar:s.ar,at:c.start,dur:c.dur,level:c.vol,licence:s.licence};
+ },{args:{name:'sfx id or name',at:'seconds',level:'0..1'},desc:'حط مؤثر حقيقي على لحظة محددة تحت التعليق'});
+ register('sfx.placed',function(){
+  const tl=TL();
+  return (tl.state.clips||[]).filter(function(c){return !!c.sfx;}).map(function(c){
+   return {id:c.id,sfx:c.sfx,ar:(c.n&&c.n[0])||'',at:c.start,dur:c.dur,level:c.vol};
+  });
+ },{desc:'المؤثرات المحطوطة على التايم لاين'});
+ register('sfx.remove',function(a){
+  const tl=TL(); const id=String(a.id||'').trim();
+  if(!id)throw new Error('need_id');
+  const cs=(tl.state.clips||[]).filter(function(c){return c.id!==id;});
+  if(cs.length===(tl.state.clips||[]).length)throw new Error('no_such_clip');
+  tl.set({clips:cs}); if(tl.render)tl.render();
+  return {removed:id};
+ },{args:{id:'clip id'},desc:'شيل مؤثر واحد (رجوع)'});
  /* ---------- خطوة زمنية ---------- */
  register('playhead.nudge',function(a){
   const tl=TL(); const dir=Number(a.dir)<0?-1:1; const by=Math.abs(Number(a.by))||1/30;
