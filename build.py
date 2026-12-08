@@ -35,18 +35,26 @@ for _f in _SRCLIST:
         continue
     _TOOLFILES.append(_f)
 print("tools in manifest:",len(_MANIFEST))
-for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js","play.js"):
+for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js","play.js","bus.js"):
     try:
         wr(f"{o}/{_extra}",rd(f"{d}/{_extra}"))
     except Exception as _e:
         print("skip",_extra,_e)
-for f in ("vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","icons.js","ds.js","wb.js","vendor/opentype.min.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","sbdesign.js","sbprefabs.js","sbscenes.js","char2d.js","avatar2d.js","uilayout.js","sbfig3d.js","scenebuild.js","gltrans.js","mp4muxer.js","expsess.js","app.js","mods.js","a12.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","animimg.js","toolmedia.js","studio.js","tlgest.js","st-carousel3d.js","st-charts.js","st-datanews.js","st-datacmp.js","st-datachips.js","st-fxlib.js","st-motion.js","st-objects3d.js","st-map.js","geo-ne.js","st-geo.js","st-social.js","st-socialsim.js","st-alpha.js","st-sound.js","st-export.js","st-tsc.js","uxclose.js","st-stickman.js","st-card.js","cardpresets.js","world.js","alley.js","st-world.js","st-rig2d.js","st-templates.js","render-queue.js","chime.js","keyhelp.js","lumakey.js","ckey.js","efx.js","marq.js","hdrc.js","split.js","tlbars.js","drag.js","fxmenu.js","nav.js","trans2.js","trans3.js","trans4.js","sect.js","fxall.js","lib.js","qmode.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js","amask.js","ffimp.js","proxy.js","pvzoom.js","pstore.js","vmask.js","cam3d.js","cam3presets.js","worklog.js","depthstack.js","expguard.js","expres.js","physx.js","cards.js","card3d.js","settings.js","edit2.js","edit3.js","edit4.js","edit5.js","edit6.js","edit7.js","edit8.js","draw.js","edit9.js","viz.js","edit10.js","kfx.js","matte.js","mpath.js","kcurve.js","assx.js","sizeest.js","lutx.js","scenedet.js","autocut.js","beats.js","noise.js","remux.js","freeze.js","groups.js","safeareas.js","nested.js","parent.js","volband.js","afxcopy.js","speedpanel.js","fxpick.js","hslsec.js","tonemap.js","codeanim.js","voice.js"):
+for f in ("vendor/mp/vision_bundle.mjs","vendor/anime.min.js","vendor/tween.min.js","vendor/kute.min.js","vendor/lottie.min.js","vendor/lame.min.js","vendor/webm-muxer.js","vendor/wbicons.js","icons.js","ds.js","wb.js","vendor/opentype.min.js","vendor/gsap.min.js","anim.js","camera.js","quran.js","effects.js","sbdesign.js","sbprefabs.js","sbscenes.js","char2d.js","avatar2d.js","uilayout.js","sbfig3d.js","scenebuild.js","gltrans.js","mp4muxer.js","expsess.js","app.js","mods.js","a12.js","audiofx.js","mg.js","mp.js","cv.js","presets.js","st-core.js","animimg.js","toolmedia.js","studio.js","tlgest.js","st-carousel3d.js","st-charts.js","st-datanews.js","st-datacmp.js","st-datachips.js","st-fxlib.js","st-motion.js","st-objects3d.js","st-map.js","geo-ne.js","st-geo.js","st-social.js","st-socialsim.js","st-alpha.js","st-sound.js","st-export.js","st-tsc.js","uxclose.js","st-stickman.js","st-card.js","cardpresets.js","world.js","alley.js","st-world.js","st-rig2d.js","st-templates.js","render-queue.js","chime.js","keyhelp.js","lumakey.js","ckey.js","efx.js","marq.js","hdrc.js","split.js","tlbars.js","drag.js","fxmenu.js","nav.js","trans2.js","trans3.js","trans4.js","sect.js","fxall.js","lib.js","qmode.js","audio-panel.js","grade.js","scopes.js","fxchain.js","gradeassist.js","subjectmask.js","amask.js","ffimp.js","proxy.js","pvzoom.js","pstore.js","vmask.js","cam3d.js","cam3presets.js","worklog.js","depthstack.js","expguard.js","expres.js","physx.js","cards.js","card3d.js","settings.js","edit2.js","edit3.js","edit4.js","edit5.js","edit6.js","edit7.js","edit8.js","draw.js","edit9.js","viz.js","edit10.js","kfx.js","matte.js","mpath.js","kcurve.js","assx.js","sizeest.js","lutx.js","scenedet.js","autocut.js","beats.js","noise.js","remux.js","freeze.js","groups.js","safeareas.js","nested.js","parent.js","volband.js","afxcopy.js","speedpanel.js","fxpick.js","hslsec.js","tonemap.js","codeanim.js","voice.js"):
     _op=f"{o}/{f}";os.makedirs(os.path.dirname(_op),exist_ok=True)
     wr(_op,rd(f"{d}/{f}"))
     if f in _TOOLFILES:
         h=h.replace(f'<script src="{f}"></script>','')
     else:
         h=h.replace(f'<script src="{f}"></script>',f'<script defer src="{f}"></script>')
+# ملفات ثنائية (wasm/model) — نسخ مباشر بدون قراءة نصية
+import shutil as _sh
+for _b in ("vendor/mp/wasm/vision_wasm_internal.wasm","vendor/mp/wasm/vision_wasm_internal.js"):
+    try:
+        _dst=f"{o}/{_b}";os.makedirs(os.path.dirname(_dst),exist_ok=True)
+        _sh.copyfile(f"{d}/{_b}",_dst);print("bin",_b)
+    except Exception as _e:
+        print("skip-bin",_b,_e)
 wr(o+"/toolman.js","window.TOOLMAN="+_json.dumps(_MANIFEST,ensure_ascii=False)+";\n")
 h=h.replace('<script defer src="studio.js"></script>','<script defer src="toolman.js"></script>\n<script defer src="studio.js"></script>')
 if 'toolman.js' not in h:

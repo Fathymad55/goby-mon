@@ -2,8 +2,9 @@
    واجهة الأداة: زرار واحد + سلايدر شدة، والمتقدم (تنعيم/إيرود/لون بديل/عرض المات) جوه expander.
    النموذج: BGCUT = {init, render, maskFor, state} */
 (function(){
- const ID='bgcut';
- const WASM_DIR='vendor/mp/';
+ const ID="bgcut";
+ const MP_DIR='vendor/mp/';
+ const WASM_DIR=MP_DIR+'wasm/';
  const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1,erode:0,bg:'#101820',ready:0};
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';
 
@@ -12,13 +13,13 @@
   if(seg)return seg;
   if(loading)return loading;
   loading=(async()=>{
-   const u=new URL(WASM_DIR+'vision_bundle.mjs',base()).href;
+   const u=new URL(MP_DIR+'vision_bundle.mjs',base()).href;
    const txt=await (await fetch(u)).text();
    const burl=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));
    const mod=await import(burl);
    const fileset=await mod.FilesetResolver.forVisionTasks(new URL(WASM_DIR,base()).href);
    seg=await mod.ImageSegmenter.createFromOptions(fileset,{
-    baseOptions:{modelAssetPath:new URL(WASM_DIR+'selfie_segmenter.tflite',base()).href,delegate:'CPU'},
+    baseOptions:{modelAssetPath:new URL(MP_DIR+'selfie_segmenter.tflite',base()).href,delegate:'CPU'},
     runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
    return seg;
   })();
@@ -119,7 +120,7 @@
  }
 
  if(window.STC&&STC.reg){
-  STC.reg({id:ID,name:'إزالة الخلفية',cat:'مؤثرات',icon:(window.IG?IG('cut',16):''),
+  STC.reg({id:ID,name:"إزالة الخلفية",cat:"مؤثرات",icon:(window.IG?IG('cut',16):''),
    desc:'تشيل خلفية الشخص من الصورة أو الفيديو محليًا — زرار واحد وسلايدر، والمتقدم جوه الإعدادات',
    help:'اختار صورة، اضغط «شيل الخلفية». الشدة بتوسّع أو تضيّق اللي بيتشال. «عرض المات» بيوريك اللي اتشال بالظبط.',
    defaults:()=>JSON.parse(JSON.stringify(DEF)),

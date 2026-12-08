@@ -218,7 +218,7 @@ const EXPRS={
  auto:null,
  neutral:{eye:1,brow:0,mouthCurve:.2},
  talk:{eye:.95,brow:.14,mouthCurve:.28,wide:1.0,open:.34},
- smile:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,tilt:.08,cheek:.55,wide:1.07},
+ smile:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,tilt:.08,cheek:.55,wide:1.07,open:.32},
  laugh:{eye:.22,brow:.55,mouthCurve:.95,blush:.45,squint:.5,cheek:.85,wide:1.14,open:.45},
  sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,cheek:-.3,wide:.92,squint:.12},
  angry:{eye:.86,brow:-.85,mouthCurve:-.45,tilt:.7,cheek:-.35,wide:1.02,squint:.34},
@@ -910,7 +910,7 @@ function drawHeadV5(g,cam,P,ch,L){
   }
   return [x,y];
  };
- if(HD.ink)for(let i=0;i<HD.ink.length;i++){
+ if(ST.eye==="traced"&&HD.ink)for(let i=0;i<HD.ink.length;i++){
   if(i>=11)continue;   // ponytail slivers, not part of the face
   if(ST.eye!=="traced"&&i>=2&&i<=7)continue;   // العيون بتترسم بالستايل
   if(i===10)continue;  // الفم بيتحرك مع الصوت، مش جزء من الرسم الثابت
@@ -922,65 +922,84 @@ function drawHeadV5(g,cam,P,ch,L){
   g.strokeStyle=ink;g.lineWidth=Math.max(1,k*(i===9?2.0:2.6)*ST.lw);g.lineJoin="round";g.lineCap="round";g.stroke();
  }
  if(ST.eye!=="traced"){
-  const EXPR=ex;
-  const eyeDraw=(ex,ey,sc)=>{
-   const q=map([ex,ey]), rx=33*k*sc, ry=37*k*sc;
-   const iw=Math.max(1.1,k*2.4*ST.lw);
-   g.save();
-   g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,0,Math.PI*2); g.fillStyle="#ffffff"; g.fill();
-   if(ST.eye==="pie"){
-    const r=Math.min(rx,ry)*0.94;
-    g.beginPath(); g.arc(q[0],q[1],r,0,Math.PI*2); g.fillStyle=ink; g.fill();
-    g.beginPath(); g.moveTo(q[0],q[1]); g.arc(q[0],q[1],r*1.04,-0.95,0.58); g.closePath();
-    g.fillStyle="#ffffff"; g.fill();
-    g.beginPath(); g.arc(q[0],q[1],r*0.34,-0.42,0.16); g.strokeStyle=ink; g.lineWidth=Math.max(1,k*2.0*ST.lw); g.stroke();
-   } else if(ST.eye==="full"){
-    const ir=Math.min(rx,ry)*0.54;
-    g.beginPath(); g.ellipse(q[0],q[1]+ry*0.06,ir,ir*1.05,0,0,Math.PI*2); g.fillStyle="#6b4a2f"; g.fill();
-    g.beginPath(); g.arc(q[0],q[1]+ry*0.06,ir*0.48,0,Math.PI*2); g.fillStyle="#17110c"; g.fill();
-    g.beginPath(); g.arc(q[0]-ir*0.30,q[1]-ir*0.32,ir*0.27,0,Math.PI*2); g.fillStyle="#ffffff"; g.fill();
-    g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,Math.PI*1.10,Math.PI*1.90);
-    g.strokeStyle=ink; g.lineWidth=Math.max(1.2,k*3.4*ST.lw); g.stroke();
-    for(let li=0;li<3;li++){
-     const a0=Math.PI*(1.88-li*0.16), lx=q[0]+Math.cos(a0)*rx, ly=q[1]+Math.sin(a0)*ry;
-     g.beginPath(); g.moveTo(lx,ly);
-     g.lineTo(lx+Math.cos(a0+0.30)*rx*0.30, ly+Math.sin(a0+0.30)*ry*0.30);
-     g.strokeStyle=ink; g.lineWidth=Math.max(1,k*2.2*ST.lw); g.stroke();
-    }
-   } else {
-    // هانا-باربيرا: نقطة بسيطة، بس بؤبؤ بتحرك وبصغر + جفن بيقفل + دمعة
-    const r=Math.min(rx,ry);
-    const open=clamp(fEye,0.06,1.45);
-    const pr=r*0.46*clamp(1.30-0.22*open,0.52,1.18);
-    const px=q[0]+gx*k*sc*0.42, py=q[1]+gy*k*sc*0.42;
-    g.beginPath(); g.ellipse(px,py,pr,pr*1.12,0,0,Math.PI*2); g.fillStyle=ink; g.fill();
-    if(open<0.97){
-     const lidY=q[1]-ry+2*ry*(1-open);
+  // ===== وش هانا-باربيرا: ملامح كبيرة بتاخد مساحة الراس =====
+  {
+   const eo=clamp((ex.eye==null?1:ex.eye)*(1-blink*0.95),0.05,1.5);
+   const br=clamp((ex.brow||0)*ea,-1.2,1.2);
+   const sq=clamp((ex.squint||0)*ea,0,1.2);
+   const tl=clamp((ex.tilt||0)*ea,-1.2,1.2);
+   const mc=clamp((ex.mouthCurve==null?.25:ex.mouthCurve)*ea,-1,1);
+   const wd=clamp(1+(((ex.wide==null?1:ex.wide)-1)*ea),0.75,1.35);
+   const opM=clamp(Math.max((P.mouth&&P.mouth.o)||0,0.10+0.55*Math.max(0,mc-0.25)),0,1);
+   const sadB=(br<0&&tl<=0), angB=(br<0&&tl>0);
+   const lwB=Math.max(2.2,k*7.5*ST.lw), lwL=Math.max(1.8,k*4.4*ST.lw);
+   const CX=515.5, CY=218.5;
+   const eX=78*wd, eY=CY+16, eRX=62*wd, eRY=56;
+   for(const sd of [-1,1]){
+    const c=map([CX+sd*eX,eY]), rx=eRX*k, ry=eRY*k;
+    g.beginPath(); g.ellipse(c[0],c[1],rx,ry,0,0,Math.PI*2); g.fillStyle="#ffffff"; g.fill();
+    const pr=Math.min(rx,ry)*0.46*clamp(1.28-0.46*eo,0.40,1.06);
+    const px2=c[0]+Math.sin(tN*0.75+sd*1.3)*rx*0.11+tl*0,
+          py2=c[1]+Math.cos(tN*0.95)*ry*0.09+Math.max(0,-mc)*ry*0.10;
+    g.beginPath(); g.ellipse(px2,py2,pr,pr*1.06,0,0,Math.PI*2); g.fillStyle=ink; g.fill();
+    g.beginPath(); g.arc(px2-pr*0.34,py2-pr*0.42,pr*0.30,0,Math.PI*2); g.fillStyle="#ffffff"; g.fill();
+    const lid=clamp(1-eo+sq*0.40,0,1);
+    if(lid>0.05){
+     const lidY=c[1]-ry+2*ry*lid;
      g.save();
-     g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,0,Math.PI*2); g.clip();
-     g.beginPath(); g.rect(q[0]-rx-1,q[1]-ry-1,rx*2+2,Math.max(0,lidY-(q[1]-ry)+1));
+     g.beginPath(); g.ellipse(c[0],c[1],rx,ry,0,0,Math.PI*2); g.clip();
+     g.beginPath(); g.rect(c[0]-rx-1,c[1]-ry-1,rx*2+2,Math.max(0,lidY-(c[1]-ry)+1));
      g.fillStyle=ch.skin||"#ffd9b0"; g.fill();
-     g.beginPath(); g.moveTo(q[0]-rx,lidY); g.lineTo(q[0]+rx,lidY);
-     g.strokeStyle=ink; g.lineWidth=Math.max(1.2,k*2.6*ST.lw); g.stroke();
+     g.beginPath(); g.moveTo(c[0]-rx,lidY); g.lineTo(c[0]+rx,lidY);
+     g.strokeStyle=ink; g.lineWidth=lwL; g.stroke();
      g.restore();
     }
-    if(EXPR.tears&&sc>0.9){
-     const tt=Math.max(0,Math.sin(tN*1.7+0.6));
-     const tcx=q[0]+rx*0.52, tY=q[1]+ry*(0.80+tt*0.42), tR=Math.max(2,k*9);
-     g.beginPath();
-     g.moveTo(tcx,tY-tR*1.55);
-     g.quadraticCurveTo(tcx+tR*0.95,tY+tR*0.05,tcx,tY+tR*0.72);
-     g.quadraticCurveTo(tcx-tR*0.95,tY+tR*0.05,tcx,tY-tR*1.55);
-     g.closePath();
-     g.fillStyle="#bfe6f7"; g.fill();
-     g.strokeStyle=ink; g.lineWidth=Math.max(1,k*1.8*ST.lw); g.stroke();
+    g.beginPath(); g.ellipse(c[0],c[1],rx,ry,0,0,Math.PI*2);
+    g.strokeStyle=ink; g.lineWidth=lwL; g.stroke();
+    if(ex.tears){
+     const tt=Math.max(0,Math.sin(tN*1.7+sd));
+     const tcx=c[0]+sd*rx*0.58, tY=c[1]+ry*(0.85+tt*0.50), tR=Math.max(2.5,k*11);
+     g.beginPath(); g.moveTo(tcx,tY-tR*1.65);
+     g.quadraticCurveTo(tcx+tR*1.05,tY+tR*0.05,tcx,tY+tR*0.80);
+     g.quadraticCurveTo(tcx-tR*1.05,tY+tR*0.05,tcx,tY-tR*1.65);
+     g.closePath(); g.fillStyle="#bfe6f7"; g.fill();
+     g.strokeStyle=ink; g.lineWidth=Math.max(1.2,k*3.0*ST.lw); g.stroke();
     }
    }
-   g.beginPath(); g.ellipse(q[0],q[1],rx,ry,0,0,Math.PI*2); g.strokeStyle=ink; g.lineWidth=iw; g.stroke();
-   g.restore();
-  };
-  eyeDraw(615,236,1.0); eyeDraw(438,260,0.94);
+   // حواجب تقيلة: هي اللي شايلة التعبير
+   for(const sd of [-1,1]){
+    const bx=CX+sd*80, by=CY-56;
+    const inner=CX+sd*20, outer=CX+sd*140;
+    const yb=by-br*34;
+    const p1=map([inner, yb + (sadB?-Math.abs(br)*40:0) + (angB?Math.abs(br)*34:0)]);
+    const p2=map([bx, yb-14*Math.max(0,br)+8*Math.max(0,-br)]);
+    const p3=map([outer, yb + (sadB?Math.abs(br)*20:0) + tl*22]);
+    g.beginPath(); g.moveTo(p1[0],p1[1]); g.quadraticCurveTo(p2[0],p2[1],p3[0],p3[1]);
+    g.strokeStyle=ink; g.lineWidth=lwB; g.lineCap="round"; g.stroke();
+   }
+   // نن
+   {
+    const n1=map([CX,CY+78]), n2=map([CX-12,CY+96]);
+    g.beginPath(); g.moveTo(n1[0],n1[1]);
+    g.quadraticCurveTo(n1[0]-k*16,n1[1]+k*8,n2[0],n2[1]);
+    g.strokeStyle=ink; g.lineWidth=lwL; g.lineCap="round"; g.stroke();
+   }
+   // فم بيفتح وبيغيّر شكله
+   {
+    const my=CY+132, mw=76*wd;
+    const cy0=my-mc*26;
+    const aT=map([CX-mw,cy0]), bT=map([CX+mw,cy0]);
+    const cTop=map([CX,my+mc*26-opM*20]), cBot=map([CX,my+mc*26+opM*58]);
+    g.beginPath(); g.moveTo(aT[0],aT[1]);
+    g.quadraticCurveTo(cTop[0],cTop[1],bT[0],bT[1]);
+    g.quadraticCurveTo(cBot[0],cBot[1],aT[0],aT[1]);
+    g.closePath();
+    g.fillStyle="#5a2b25"; g.fill();
+    g.strokeStyle=ink; g.lineWidth=Math.max(2,k*5.5*ST.lw); g.lineJoin="round"; g.stroke();
+   }
+  }
  }
+ if(ST.eye==="traced"){
  // الفم: نفس مكان الفم في الرسمة، بيتفتح مع الصوت
  {
   const op=clamp((P.mouth&&P.mouth.o)||0,0,1);
@@ -991,8 +1010,9 @@ function drawHeadV5(g,cam,P,ch,L){
   if(op>0.08){ g.fillStyle="#412621"; g.fill(); }
   g.strokeStyle=ink; g.lineWidth=Math.max(1,k*2.6*ST.lw); g.lineJoin="round"; g.stroke();
  }
+ }
  // دموع لما التعبير فيه عياط
- if(ex.tears){
+ if(ST.eye==="traced"&&ex.tears){
   for(const c of [[612,300],[440,322]]){
    const q=map([c[0],c[1]]), r=Math.max(1.2,k*13);
    g.beginPath(); g.moveTo(q[0],q[1]-r*1.5);
@@ -1963,6 +1983,7 @@ function drawHat(g,cam,P,ch,L){
  }
 }
 function drawFace(g,cam,P,ch,L,tt){
+ const ST=STYLE_OF(ch);
  const BT=P.BT||{};
  const FC=P.face||{}, fEyeGap=FC.eyeGap||1, fEyeSize=FC.eyeSize||1, fBrowW=FC.browW||1,
   fBrowLen=FC.browLen||1, fNoseW=FC.noseW||1, fMouthW=FC.mouthW||1, fAge=FC.age||0;
@@ -2024,6 +2045,20 @@ function drawFace(g,cam,P,ch,L,tt){
   if(!closedEye&&open>.12){
    const ix=e.x+sd*ew*.04, iy=e.y-eh*.24;
    g.save();almond();g.clip();
+   if(ST.eye==="dot"||ST.eye==="pie"){
+    /* ستايل كرتوني: نقطة أو فطيرة، مش قزحية واقعية */
+    const dr=Math.min(ew*1.02,eh*2.15)*(ST.eye==="pie"?0.98:0.60);
+    g.beginPath();g.arc(ix,iy,dr,0,TAU);g.fillStyle=ST.ink||"#000";g.fill();
+    if(ST.eye==="pie"){
+     g.beginPath();g.moveTo(ix,iy);g.arc(ix,iy,dr*1.04,-0.95,0.58);g.closePath();g.fillStyle="#ffffff";g.fill();
+    } else {
+     g.beginPath();g.arc(ix-dr*.30,iy-dr*.34,dr*.26,0,TAU);g.fillStyle="rgba(255,255,255,.60)";g.fill();
+    }
+    g.restore();
+    if(tears>.05){
+     g.beginPath();g.ellipse(ix+ew*.34,iy+eh*.34,ew*.32,eh*.3,0,0,TAU);g.fillStyle="rgba(188,226,248,.72)";g.fill();
+    }
+   } else {
    g.beginPath();g.arc(ix,iy,R*.070*e.s*k,0,TAU);g.fillStyle=ch.eye||"#4a3327";g.fill();
    g.beginPath();g.arc(ix,iy,R*.094*e.s*k,0,TAU);
    const irg=g.createRadialGradient(ix,iy,R*.03*e.s,ix,iy,R*.098*e.s);
@@ -2035,6 +2070,7 @@ function drawFace(g,cam,P,ch,L,tt){
    if(tears>.05){
     g.beginPath();g.ellipse(ix+ew*.34,iy+eh*.34,ew*.32,eh*.3,0,0,TAU);g.fillStyle="rgba(188,226,248,.72)";g.fill();
     g.beginPath();g.ellipse(ix+ew*.44,iy+eh*.2,ew*.09,eh*.12,0,0,TAU);g.fillStyle="rgba(255,255,255,.95)";g.fill();
+   }
    }
   }
   g.save();g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.clip();
@@ -2896,7 +2932,7 @@ function DEF(){
  const t0=5.4, dur=Math.round((t0+vt.dur+1.3)*10)/10;
  return {
   w:1280,h:720,dur:dur,
-  char:{style:"hb",head2d:1,flat:0,skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
+  char:{style:"hb",head2d:0,flat:0,skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
    eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
    top:"sweater",bottom:"trousers",hat:"none",face:"auto",bodyType:"man"},
   dir:{auto:1,yaw:0},

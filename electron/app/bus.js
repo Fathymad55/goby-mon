@@ -1,0 +1,121 @@
+/* bus.js — ناقل أوامر واحد للتطبيق + نموذج شغل طويل (jobs).
+   - كل أمر ليه اسم ثابت ووسائط واضحة؛ الواجهة والمساعد والجسر بينادوا نفس الناقل.
+   - الأمر الطويل بيرجع jobId فورًا، والشغل بيكمل، وحالته بتتسأل بأمر تاني.
+   - مفيش تقدّم وهمي: التقدّم بيتسجل بس لما الأمر نفسه يبلّغ عنه،
+     ولو الأمر مش قادر يبلّغ بيدّي state="unknown" صريحة. */
+(function(){
+ const REG=new Map(), LOG=[], JOBS=new Map();
+ let JOBSEQ=1;
+
+ function register(name,fn,meta){
+  if(typeof name!=='string'||!name)throw new Error('bad_command_name');
+  if(typeof fn!=='function')throw new Error('bad_command_fn');
+  REG.set(name,{name:name,fn:fn,meta:meta||{}});
+ }
+ function okLog(name){ LOG.push({t:Date.now(),name:name,ok:true}); if(LOG.length>300)LOG.shift(); }
+ function errLog(name,msg){ LOG.push({t:Date.now(),name:name,ok:false,error:msg}); if(LOG.length>300)LOG.shift(); }
+
+ function run(name,args){
+  const e=REG.get(name);
+  if(!e)return {ok:false,error:'unknown_command:'+name};
+  if(e.meta&&e.meta.long)return start(name,args);
+  let out;
+  try{ out=e.fn(args||{}); }
+  catch(err){ const m=String((err&&err.message)||err); errLog(name,m); return {ok:false,error:m}; }
+  okLog(name); return {ok:true,result:out};
+ }
+
+ function snap(j){
+  return {id:j.id,name:j.name,state:j.state,progress:j.progress,startedAt:j.started,endedAt:j.ended,
+   durationMs:j.ended?j.ended-j.started:(Date.now()-j.started),error:j.error,result:j.result,notes:j.notes.slice(-20),args:j.args};
+ }
+ function start(name,args){
+  const e=REG.get(name);
+  if(!e)return {ok:false,error:'unknown_command:'+name};
+  const id='job-'+JOBSEQ++;
+  const j={id:id,name:name,args:args||{},state:'running',started:Date.now(),ended:null,progress:null,error:null,result:null,notes:[],cancel:false};
+  JOBS.set(id,j);
+  const api={
+   id:id,
+   progress:function(p,note){
+    if(typeof p==='number'&&isFinite(p))j.progress=Math.max(0,Math.min(1,p));
+    if(note)j.notes.push({t:Date.now(),note:String(note)});
+   },
+   note:function(m){ j.notes.push({t:Date.now(),note:String(m)}); },
+   unknown:function(m){ j.state='unknown'; if(m)j.notes.push({t:Date.now(),note:String(m)}); },
+   cancelled:function(){ return j.cancel; }
+  };
+  Promise.resolve().then(function(){ return e.fn(j.args,api); }).then(function(res){
+   j.result=(res===undefined?null:res);
+   if(j.state==='running')j.state='done';
+   j.ended=Date.now(); okLog(name);
+  }).catch(function(err){
+   j.error=String((err&&err.message)||err); j.state='failed'; j.ended=Date.now(); errLog(name,j.error);
+  });
+  return {ok:true,jobId:id,state:'running'};
+ }
+
+ function jobInfo(id){ const j=JOBS.get(id); if(!j)return {ok:false,error:'unknown_job:'+id}; return {ok:true,job:snap(j)}; }
+ function jobList(){ const a=Array.from(JOBS.values()).sort(function(x,y){return y.started-x.started;}).slice(0,50).map(snap); return {ok:true,count:a.length,jobs:a}; }
+ function cancel(id){ const j=JOBS.get(id); if(!j)return {ok:false,error:'unknown_job:'+id};
+  if(j.ended)return {ok:true,state:j.state,note:'already_finished'};
+  j.cancel=true; j.notes.push({t:Date.now(),note:'cancel_requested'}); return {ok:true,state:j.state,note:'cancel_requested'};
+ }
+
+ function catalog(){ return Array.from(REG.values()).map(function(e){ return {name:e.name,args:e.meta.args||{},long:!!e.meta.long,desc:e.meta.desc||''}; }); }
+ function click(id){ const el=document.getElementById(id); if(!el)throw new Error('no_element:'+id); el.click(); return id; }
+ function num(v,d){ const n=Number(v); return isFinite(n)?n:d; }
+ function TL(){ const t=(window.APP&&window.APP.tl)||window.tl; if(!t||!t.set)throw new Error('no_timeline'); return t; }
+
+ window.BUS={register:register,run:run,start:start,job:jobInfo,jobs:jobList,cancel:cancel,catalog:catalog,click:click,log:function(){return LOG.slice();}};
+
+ /* ---------- أوامر الواجهة ---------- */
+ register('ui.click',function(a){ return click(a.id); },{args:{id:'string'},desc:'يضغط زرار الواجهة بنفس المسار اللي المستخدم بيضغطه'});
+
+ /* ---------- التايم لاين ---------- */
+ register('timeline.split',function(){ return click('tl2split'); },{desc:'قص عند رأس القراءة'});
+ register('timeline.undo',function(){ return click('undo'); },{desc:'تراجع'});
+ register('timeline.redo',function(){ return click('redo'); },{desc:'إعادة'});
+ register('timeline.seek',function(a){
+  const tl=TL(); const t=Math.max(0,num(a.t,0));
+  tl.set({playhead:t}); if(tl.render)tl.render(); return t;
+ },{args:{t:'seconds'},desc:'نقل رأس القراءة'});
+ register('timeline.info',function(){
+  const tl=TL(); const s=tl.state;
+  const sel=s.sel?(typeof s.sel.slice==='function'?s.sel.slice():Array.from(s.sel)):[];
+  return {playhead:s.playhead,tracks:(s.tracks||[]).length,clips:(s.clips||[]).length,sel:sel};
+ },{desc:'حالة التايم لاين'});
+
+ /* ---------- التشغيل ---------- */
+ register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
+ register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
+
+ /* ---------- الأدوات ---------- */
+ register('tool.open',function(a){
+  if(!a.id)throw new Error('need_id');
+  const ST=(window.APP&&window.APP.ST)||window.ST;
+  if(ST&&ST.openTool){ ST.openTool(a.id); return a.id; }
+  if(window.SHTOOLS&&SHTOOLS.open){ SHTOOLS.open(a.id); return a.id; }
+  throw new Error('no_studio');
+ },{args:{id:'tool id'},desc:'فتح أداة'});
+ register('tool.list',function(){ return (window.TOOLMAN||[]).map(function(t){return {id:t.id,name:t.name,cat:t.cat};}); },{desc:'قائمة الأدوات'});
+
+ /* ---------- الشغل الطويل ---------- */
+ register('job.status',function(a){ if(!a.id)throw new Error('need_id'); const r=jobInfo(a.id); if(!r.ok)throw new Error(r.error); return r.job; },{args:{id:'job id'},desc:'حالة شغل طويل'});
+ register('job.list',function(){ return jobList().jobs; },{desc:'آخر الشغل'});
+ register('job.cancel',function(a){ if(!a.id)throw new Error('need_id'); return cancel(a.id); },{args:{id:'job id'},desc:'طلب إلغاء (تعاوني)'});
+
+ /* أمر طويل مرجعي: بيثبت إن النموذج بيمشي من غير ما يدّعي تقدّم وهمي */
+ register('job.selftest',function(a,api){
+  const steps=Math.max(1,Math.min(20,num(a.steps,5))), ms=Math.max(10,num(a.ms,120));
+  api.note('selftest start');
+  let i=0;
+  return new Promise(function(res,rej){
+   const t=setInterval(function(){
+    if(api.cancelled()){ clearInterval(t); rej(new Error('cancelled')); return; }
+    i++; api.progress(i/steps,'step '+i+'/'+steps);
+    if(i>=steps){ clearInterval(t); res({steps:steps}); }
+   },ms);
+  });
+ },{args:{steps:'1..20',ms:'ms per step'},long:true,desc:'اختبار ذاتي لنموذج الشغل'});
+})();

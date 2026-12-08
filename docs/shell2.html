@@ -799,6 +799,10 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     onToggleTrack: function () {},
     onPlayToggle: function () {}
   });
+  /* ناقل الأوامر: الشل بيعرّف اللي جواه للخارج في مكان واحد */
+  window.APP = Object.assign(window.APP || {}, { tl: tl, clips: function () { return CLIPS; } });
+  try { Object.defineProperty(window.APP, 'ST', { get: function () { return window.ST; }, configurable: true }); } catch (e) {}
+
 
   /* ---------- share -> nashr handoff (no uploader of our own) ---------- */
   window.NASHR = {
@@ -957,5 +961,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 <script src="toolclip.js?v=1"></script>
 <script src="play.js?v=1"></script>
 <script src="shell2_tools.js?v=3"></script>
+<script src="st-bgcut.js"></script>
+<script src="bus.js"></script>
 </body>
 </html>
