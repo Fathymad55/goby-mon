@@ -192,6 +192,49 @@
    return {id:c.id,kind:c.kind,src:c.src,start:c.start,dur:c.dur};
   });
  },{desc:'كليبات الوسائط على التايم لاين'});
+ /* ---------- الصوت على الكليب ---------- */
+ function audioTrack(tl){
+  const tr=(tl.state.tracks||[]).filter(function(x){return x.k==='audio';})[0];
+  if(tr)return tr;
+  const nt={id:'au',k:'audio',n:'صوت'};
+  tl.set({tracks:[nt].concat(tl.state.tracks||[])});
+  return nt;
+ }
+ register('audio.add',function(a){
+  const tl=TL(); const src=String(a.src||'').trim(); if(!src)throw new Error('need_src');
+  const tr=audioTrack(tl);
+  const c={id:'au'+Date.now().toString(36),track:tr.id,start:Math.max(0,Number(a.at)||0),
+   dur:Math.max(.1,Number(a.dur)||5),n:[src.split('/').pop()],type:'audio',src:src,'in':Math.max(0,Number(a.in)||0),
+   vol:(a.vol===undefined?1:Math.max(0,Math.min(1,Number(a.vol)))),mute:false,fadeIn:0,fadeOut:0};
+  const cs=(tl.state.clips||[]).slice(); cs.push(c); tl.set({clips:cs,selected:[c.id]});
+  if(tl.render)tl.render();
+  return {id:c.id,track:tr.id,start:c.start,dur:c.dur,vol:c.vol};
+ },{args:{src:'file path',at:'seconds',dur:'seconds',in:'seconds',vol:'0..1'},desc:'ضيف مقطع صوت'});
+ register('clip.setVolume',function(a){
+  const tl=TL(), c=findClip(a.id); const v=Number(a.vol);
+  if(!isFinite(v)||v<0||v>1)throw new Error('bad_volume');
+  c.vol=v; commitClips(tl);
+  return {id:c.id,vol:c.vol};
+ },{args:{id:'clip id',vol:'0..1'},desc:'مستوى صوت الكليب'});
+ register('clip.mute',function(a){
+  const tl=TL(), c=findClip(a.id); const on=(a.on===undefined?true:!!a.on);
+  c.mute=on; commitClips(tl);
+  return {id:c.id,mute:c.mute};
+ },{args:{id:'clip id',on:'true|false'},desc:'كتم الكليب'});
+ register('clip.fade',function(a){
+  const tl=TL(), c=findClip(a.id);
+  const fi=Number(a['in']), fo=Number(a.out);
+  if(!isFinite(fi)||!isFinite(fo)||fi<0||fo<0)throw new Error('bad_fade');
+  if(fi+fo>c.dur)throw new Error('fade_longer_than_clip');
+  c.fadeIn=fi; c.fadeOut=fo; commitClips(tl);
+  return {id:c.id,fadeIn:fi,fadeOut:fo,dur:c.dur};
+ },{args:{id:'clip id',in:'seconds',out:'seconds'},desc:'فيد إن وفيد آوت'});
+ register('audio.list',function(){
+  const tl=TL();
+  return (tl.state.clips||[]).filter(function(c){return c.type==='audio';}).map(function(c){
+   return {id:c.id,src:c.src,start:c.start,dur:c.dur,vol:c.vol,mute:!!c.mute,fadeIn:c.fadeIn||0,fadeOut:c.fadeOut||0};
+  });
+ },{desc:'مقاطع الصوت على التايم لاين'});
  /* ---------- خطوة زمنية ---------- */
  register('playhead.nudge',function(a){
   const tl=TL(); const dir=Number(a.dir)<0?-1:1; const by=Math.abs(Number(a.by))||1/30;

@@ -103,10 +103,46 @@
     return vis.length;
   }
 
+  /* ---------- الصوت: مقطع صوتي بمستوى وكتم وفيْد ---------- */
+  var AUD = {};
+  function audioEl(src) {
+    var e = AUD[src];
+    if (!e) { var a = document.createElement('audio'); a.src = src; a.preload = 'auto'; e = AUD[src] = a; }
+    return e;
+  }
+  /* الكسب عند لحظة داخل الكليب: مستوى × الكتم × الفيد إن/آوت */
+  function gainAt(cl, local) {
+    var v = (cl.vol === undefined ? 1 : Math.max(0, Math.min(1, cl.vol)));
+    if (cl.mute) return 0;
+    var fi = Math.max(0, cl.fadeIn || 0), fo = Math.max(0, cl.fadeOut || 0);
+    if (fi > 0 && local < fi) v *= Math.max(0, local / fi);
+    var rem = (cl.dur || 0) - local;
+    if (fo > 0 && rem < fo) v *= Math.max(0, rem / fo);
+    return Math.max(0, Math.min(1, v));
+  }
+  function syncAudio(time) {
+    var s = tl() && tl().state; if (!s) return 0;
+    var auds = (s.clips || []).filter(function (c) { return c.type === 'audio' && c.src; });
+    var live = 0;
+    auds.forEach(function (cl) {
+      var el = audioEl(cl.src);
+      var inside = time >= cl.start && time < cl.start + cl.dur;
+      var local = time - cl.start;
+      if (!inside) { if (!el.paused) el.pause(); return; }
+      var want = (cl['in'] || 0) + local;
+      try { if (Math.abs((el.currentTime || 0) - want) > 0.25) el.currentTime = want; } catch (e) {}
+      el.volume = gainAt(cl, local);
+      if (el.paused && window.__pbPlaying) { try { el.play(); } catch (e) {} }
+      if (el.paused) { /* في وضع السكون: بنحسب الكسب بس */ }
+      live++;
+    });
+    return live;
+  }
   function drawAt(time) {
     var c = pv(); if (!c) return 0;
     size(c);
     var n = composite(c, time);
+    try { syncAudio(time); } catch (e) {}
     var tc = document.getElementById('tct');
     if (tc) tc.textContent = fmt(time);
     var td = document.getElementById('tcd');
@@ -221,7 +257,7 @@
     wire();
     t = window.__tl.state.playhead || 0;
     drawAt(t);
-    window.PB = { play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
+    window.PB = { gainAt: gainAt, syncAudio: syncAudio, play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
