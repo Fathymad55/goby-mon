@@ -216,6 +216,51 @@
 
     /* ---------- numeric panel ---------- */
     var panel = null;
+    /* one-click animations, built on our own keyframe model (no Camtasia assets or UI):
+       each preset writes real keyframes on the selected clip at the playhead. */
+    var PRESETS = [
+      ['fadein', 'ظهور', 'Fade in'],
+      ['fadeout', 'اختفاء', 'Fade out'],
+      ['scaleup', 'تكبير', 'Scale up'],
+      ['scaledown', 'تصغير', 'Scale down'],
+      ['slidel', 'دخول من اليمين', 'From right'],
+      ['slider', 'دخول من الشمال', 'From left'],
+      ['slideu', 'دخول من تحت', 'From bottom'],
+      ['pop', 'نبضة', 'Pop'],
+      ['restore', 'استرجاع الأصل', 'Restore']
+    ];
+    function writeProp(c, prop, pts) {
+      var a = kfs(c, prop);
+      a.length = 0;
+      pts.forEach(function (pt) { a.push({ t: +pt[0].toFixed(3), v: pt[1], e: pt[2] || 'smooth' }); });
+      a.sort(function (x, y) { return x.t - y.t; });
+    }
+    function applyPreset(id) {
+      var c = selClip();
+      if (!c) return;
+      if (id === 'restore') {
+        c.kf = {};
+      } else {
+        var t0 = localT(c, playhead());
+        var L = Math.min(0.8, Math.max(0.15, (c.dur || 1) - t0));
+        var t1 = t0 + L;
+        var cur = c.p || {};
+        var x = +cur.x || 0, y = +cur.y || 0;
+        var sc = +cur.scale || +cur.sc || 1;
+        var op = cur.opacity != null ? +cur.opacity : (cur.op != null ? +cur.op : 1);
+        if (id === 'fadein') writeProp(c, 'opacity', [[t0, 0], [t1, op]]);
+        else if (id === 'fadeout') writeProp(c, 'opacity', [[t0, op], [t1, 0]]);
+        else if (id === 'scaleup') writeProp(c, 'scale', [[t0, sc * 0.6], [t1, sc]]);
+        else if (id === 'scaledown') writeProp(c, 'scale', [[t0, sc * 1.25], [t1, sc]]);
+        else if (id === 'slidel') writeProp(c, 'x', [[t0, x - 0.35], [t1, x]]);
+        else if (id === 'slider') writeProp(c, 'x', [[t0, x + 0.35], [t1, x]]);
+        else if (id === 'slideu') writeProp(c, 'y', [[t0, y + 0.35], [t1, y]]);
+        else if (id === 'pop') writeProp(c, 'scale', [[t0, sc * 0.7], [t0 + L * 0.6, sc * 1.06], [t1, sc]]);
+      }
+      tl.render(); panelPaint(); applyPreview();
+      if (opts.onChange) opts.onChange();
+    }
+
     function buildPanel() {
       if (panel) return panel;
       panel = document.createElement('div');
@@ -226,9 +271,12 @@
         '<button data-a="paste" title="' + pick('لصق عند المؤشر', 'Paste at playhead') + '">📋</button>' +
         '<button data-a="delall" title="' + pick('مسح كل الكي فريمز', 'Delete all keyframes') + '">🗑</button>' +
         '<button data-a="curve" title="' + pick('منحنى التسارع', 'Easing curve') + '">∿</button></div>' +
+        '<div class="kfp">' + PRESETS.map(function (p) { return '<button data-p="' + p[0] + '">' + pick(p[1], p[2]) + '</button>'; }).join('') + '</div>' +
         '<div class="kfb"></div>';
       (opts.panelHost || document.getElementById('stage')).appendChild(panel);
       panel.addEventListener('click', function (e) {
+        var pb = e.target.closest('button[data-p]');
+        if (pb) { applyPreset(pb.dataset.p); return; }
         var b = e.target.closest('button[data-a]');
         if (!b) return;
         var a = b.dataset.a;
@@ -585,7 +633,8 @@
       record: record, valueAt: valueAt, transformOf: transformOf, panelPaint: panelPaint,
       applyPreview: applyPreview, delAll: delAll, copySel: copySel, pasteAt: pasteAt,
       selected: function () { return clip.slice(); }, props: P,
-      paramsAt: paramsAt, paramKeys: paramKeys, recordParam: recordParam, isStudio: isStudio, openCurve: openCurve
+      paramsAt: paramsAt, paramKeys: paramKeys, recordParam: recordParam, isStudio: isStudio, openCurve: openCurve,
+      presets: PRESETS, applyPreset: applyPreset
     };
     window.KF = api;
     setTimeout(function () { panelPaint(); applyPreview(); }, 0);
@@ -593,7 +642,10 @@
   }
 
   var css = document.createElement('style');
-  css.textContent = '#kfcurve{position:fixed;inset-inline-start:300px;bottom:70px;z-index:900;background:#161d28;border:1px solid #33405a;' +
+  css.textContent = '#kfpanel .kfp{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 2px}' +
+    '#kfpanel .kfp button{background:#1b2330;border:1px solid #2f3a4b;border-radius:6px;color:#c2cad8;font:700 10.5px/1 CairoSB;padding:3px 7px;cursor:pointer}' +
+    '#kfpanel .kfp button:hover{background:#22304a;border-color:#3b5480;color:#dbe8ff}' +
+    '#kfcurve{position:fixed;inset-inline-start:300px;bottom:70px;z-index:900;background:#161d28;border:1px solid #33405a;' +
     'border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;color:#c2cad8;font-size:11.5px;box-shadow:0 14px 30px #000a}' +
     '#kfcurve canvas{background:#0d1219;border-radius:7px}' +
     '#kfcurve .cp{display:flex;flex-wrap:wrap;gap:4px;max-width:180px}' +
