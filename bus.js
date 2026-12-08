@@ -106,6 +106,40 @@
   return {id:c.id,path:a.path,value:a.value};
  },{args:{id:'clip id',path:'a.b',value:'any'},desc:'تعديل إعداد في كليب أداة'});
 
+
+ /* ---------- حفظ المشروع وفتحه ---------- */
+ const SAVE_KEY='goby.tl.v1';
+ function plain(v){
+   return JSON.parse(JSON.stringify(v,function(k,x){
+     if(k==='thumbs')return undefined;
+     if(x&&typeof x==='object'&&(x instanceof HTMLCanvasElement||x instanceof HTMLImageElement||x instanceof Image))return undefined;
+     return x;
+   }));
+ }
+ register('project.save',function(){
+   const tl=TL(), s=tl.state;
+   const data={v:1,at:Date.now(),tracks:plain(s.tracks),clips:plain(s.clips),playhead:s.playhead||0};
+   const str=JSON.stringify(data);
+   let stored=false,err=null;
+   try{ localStorage.setItem(SAVE_KEY,str); stored=true; }catch(e){ err=String((e&&e.message)||e); }
+   return {bytes:str.length,clips:data.clips.length,tracks:data.tracks.length,stored:stored,error:err};
+ },{desc:'حفظ المشروع كله (مساراته وكليباته وإعدادات الأدوات)'});
+ register('project.load',function(){
+   let str=null; try{ str=localStorage.getItem(SAVE_KEY); }catch(e){ throw new Error('no_storage'); }
+   if(!str)throw new Error('no_saved_project');
+   const d=JSON.parse(str); const tl=TL();
+   if(!d||!d.clips)throw new Error('bad_project');
+   tl.set({tracks:d.tracks,clips:d.clips,playhead:d.playhead||0});
+   try{ if(window.PB&&PB.drawAt)PB.drawAt(d.playhead||0); }catch(e){}
+   return {clips:d.clips.length,tracks:(d.tracks||[]).length,at:d.at,bytes:str.length};
+ },{desc:'فتح آخر مشروع محفوظ'});
+ register('project.info',function(){
+   let str=null; try{ str=localStorage.getItem(SAVE_KEY); }catch(e){}
+   if(!str)return {saved:false};
+   const d=JSON.parse(str);
+   return {saved:true,clips:(d.clips||[]).length,at:d.at,bytes:str.length};
+ },{desc:'هل فيه مشروع محفوظ'});
+
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});

@@ -524,10 +524,20 @@ function peaks(buf){let p=PKC.get(buf);if(p)return p;const d=buf.getChannelData(
 function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(el,t);const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=el.src;const N=14;let i=0;
  const step=()=>{if(i>=N||!isFinite(v.duration)){t.done=true;clearTimeout(tlTimer);tlTimer=setTimeout(buildTL,150);return}v.currentTime=Math.min(v.duration-.05,v.duration*(i+.5)/N)};
  v.onloadedmetadata=step;v.onseeked=()=>{const c=document.createElement("canvas");c.width=96;c.height=54;try{c.getContext("2d").drawImage(v,0,0,96,54)}catch(e){}t.a.push(c);i++;if(i%4===0){clearTimeout(tlTimer);tlTimer=setTimeout(buildTL,200)}step()};v.onerror=()=>{t.done=true};return t}
+const IMGTH=new WeakMap();
+function imgThumb(el){
+ let t=IMGTH.get(el);
+ if(!t){const W=el.naturalWidth||el.width||1,Hh=el.naturalHeight||el.height||1;
+  const k=Math.min(1,180/Math.max(W,Hh));
+  t=document.createElement("canvas");t.width=Math.max(1,Math.round(W*k));t.height=Math.max(1,Math.round(Hh*k));
+  try{t.getContext("2d").drawImage(el,0,0,t.width,t.height)}catch(e){}
+  IMGTH.set(el,t);}
+ return t;
+}
 function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;const cv=document.createElement("canvas");cv.className="cv";const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);cv.width=Math.min(w,3000);cv.height=H;const g=cv.getContext("2d");
  if(c.type==="audio"&&c.buf){const p=peaks(c.buf),sp=c.p.speed||1,i0=(c.p.in||0),dur=c.buf.duration;g.fillStyle="rgba(255,255,255,.85)";for(let x=0;x<cv.width;x+=2){const tt=i0+(x/S.zoom)*sp;const pk=p[Math.min(p.length-1,Math.floor(tt/dur*p.length))]||0;const h=Math.max(1,pk*H*.9);g.fillRect(x,(H-h)/2,1.4,h)}d.prepend(cv)}
  else if(c.type==="media"&&c.el&&c.el.tagName==="VIDEO"){const t=thumbs(c.el);const pk=vidPeaks(c);if(!t.a.length){if(pk){waveDraw(g,cv.width,H,pk);d.prepend(cv)}else d.classList.add("film");return}const sp=c.p.speed||1,i0=c.p.in||0,dur=c.el.duration||c.dur,tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw){const tt=i0+(x/S.zoom)*sp;const th=t.a[Math.min(t.a.length-1,Math.floor(tt/dur*14))];if(th)g.drawImage(th,x,0,tw,H)}if(pk)waveDraw(g,cv.width,H,pk);d.prepend(cv);d.classList.add("film")}
- else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(c.el,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}}
+ else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
 function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
 function movePH(){$("#ph").style.transform=`translateX(${S.t*S.zoom}px)`}

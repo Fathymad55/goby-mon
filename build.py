@@ -35,7 +35,7 @@ for _f in _SRCLIST:
         continue
     _TOOLFILES.append(_f)
 print("tools in manifest:",len(_MANIFEST))
-for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js","play.js","bus.js"):
+for _extra in ("shell2.html","tl2.js","i18n.js","tl2_prev.jpg","kf2.js","shell2_tools.js","toolclip.js","toolman.js","play.js","bus.js","st-bgcut.js"):
     try:
         wr(f"{o}/{_extra}",rd(f"{d}/{_extra}"))
     except Exception as _e:
@@ -135,3 +135,26 @@ if "--deploy" in _sys.argv:
         if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
         else: _sh.copyfile(_sp,_dp)
     print("electron/app synced from dist")
+
+# كل ملف <script src> محلي في index.html أو shell2.html لازم يتحط في dist.
+# لو موجود في الجذر ننسخه، ولو مش موجود في الاتنين البناء يفشل بدل ما النقص يظهر في الـasar.
+import re as _re2
+_copied=[];_miss=[]
+for _h in ("index.html","shell2.html"):
+    try: _ht=open(os.path.join(d,_h),encoding="utf-8").read()
+    except Exception: continue
+    for _src in _re2.findall(r'<script[^>]+src="([^"]+)"',_ht):
+        if _src.startswith(("http","//","data:")): continue
+        _clean=_src.split("?")[0]
+        _dstf=os.path.join(o,_clean); _srcf=os.path.join(d,_clean)
+        if os.path.exists(_dstf): continue
+        if os.path.exists(_srcf):
+            os.makedirs(os.path.dirname(_dstf),exist_ok=True); wr(_dstf,rd(_srcf)); _copied.append(_clean)
+        else: _miss.append(_h+" -> "+_src)
+if _copied: print("script copies into dist:",len(_copied),sorted(set(_copied)))
+if _miss:
+    print("MISSING FROM DIST (referenced by html, not found at root either):")
+    for _m in _miss: print("  ",_m)
+    raise SystemExit("build failed: files referenced by html are missing")
+print("script check ok: every local script in index.html/shell2.html is in dist")
+
