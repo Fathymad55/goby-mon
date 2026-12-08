@@ -118,7 +118,7 @@
  }
  register('project.save',function(){
    const tl=TL(), s=tl.state;
-   const data={v:1,at:Date.now(),tracks:plain(s.tracks),clips:plain(s.clips),playhead:s.playhead||0};
+   const data={v:1,at:Date.now(),proj:plain(window.PROJ||{}),tracks:plain(s.tracks),clips:plain(s.clips),playhead:s.playhead||0};
    const str=JSON.stringify(data);
    let stored=false,err=null;
    try{ localStorage.setItem(SAVE_KEY,str); stored=true; }catch(e){ err=String((e&&e.message)||e); }
@@ -129,6 +129,7 @@
    if(!str)throw new Error('no_saved_project');
    const d=JSON.parse(str); const tl=TL();
    if(!d||!d.clips)throw new Error('bad_project');
+   if(d.proj){ try{ window.PROJ=Object.assign(window.PROJ||{},d.proj); }catch(e){} }
    tl.set({tracks:d.tracks,clips:d.clips,playhead:d.playhead||0});
    try{ if(window.PB&&PB.drawAt)PB.drawAt(d.playhead||0); }catch(e){}
    return {clips:d.clips.length,tracks:(d.tracks||[]).length,at:d.at,bytes:str.length};
@@ -146,7 +147,8 @@
    if(!window.PB||!PB.frameAt)throw new Error('no_playback');
    var s=TL().state;
    var t=(a&&a.time!=null)?+a.time:(s.playhead||0);
-   var w=(a&&a.w)||s.w||1080, h=(a&&a.h)||s.h||1920;
+   var P=window.PROJ||{};
+   var w=(a&&a.w)||P.w||1080, h=(a&&a.h)||P.h||1920;
    var r=PB.frameAt(t,w,h);
    return {w:r.canvas.width,h:r.canvas.height,time:t,clips:r.clips,png:r.canvas.toDataURL('image/png')};
  },{args:{time:'seconds',w:'px',h:'px'},desc:'يرسم فريم بمقاس المشروع من نفس مسار المعاينة'});
