@@ -1071,6 +1071,23 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   I18N.on(renderAll);
   paintStatic(); paintRail(); paintPanel(); propsFor(null);
   window.__repaintInsp = function () { try { propsFor(null); } catch (e) {} };
+  /* keyboard shortcuts: the app's own menu actions, nothing that only looks like one */
+  document.addEventListener('keydown', function (e) {
+    var t2 = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t2.tagName || '') || t2.isContentEditable) return;
+    var k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey, hit = null;
+    if (mod && k === 's') hit = ['project.save', {}, 'اتحفظ المشروع'];
+    else if (mod && k === 'z' && e.shiftKey) hit = ['timeline.redo', {}, 'تكرار'];
+    else if (mod && k === 'y') hit = ['timeline.redo', {}, 'تكرار'];
+    else if (mod && k === 'z') hit = ['timeline.undo', {}, 'تراجع'];
+    else if (!mod && k === ' ') hit = ['playback.toggle', {}, null];
+    else if (!mod && k === 's') hit = ['timeline.split', {}, 'قص عند المؤشر'];
+    if (!hit) return;
+    e.preventDefault();
+    try { window.BUS.run(hit[0], hit[1]); if (hit[2]) toast(hit[2]); }
+    catch (err) { toast('مش متاح دلوقتي: ' + (err.message || err)); }
+  });
+
   lastSnap = snapshot();
   window.__tl = tl;
   /* keyframes + camera on the same data model (kf2.js loads after this script) */
@@ -1139,6 +1156,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 <script src="shell2_tools.js?v=3"></script>
 <script src="st-bgcut.js"></script>
 <script src="bus.js"></script>
+<script src="asstdict.js"></script>
 <script src="assistant.js"></script>
 </body>
 </html>

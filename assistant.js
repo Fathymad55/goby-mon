@@ -100,6 +100,44 @@
     return hit;
   }
 
+
+  /* تطبيع الكتابة المصرية + قاموس الكلمات -> أمر حقيقي */
+  function norm(t) {
+    t = String(t || '');
+    t = t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '').replace(/\u0640/g, '');
+    t = t.replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0629/g, '\u0647').replace(/\u0649/g, '\u064A').replace(/\u0621/g, '');
+    t = t.replace(/[\u0660-\u0669]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0x0660 + 48); });
+    t = t.replace(/[\u06F0-\u06F9]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0x06F0 + 48); });
+    t = t.replace(/[\u060C\u061B.,!?\u061F]/g, ' ').replace(/\s+/g, ' ').trim();
+    ['يعني','طيب','بقى','خلاص','كده','شويه','كمان','بس','دلوقتي','لو سمحت','من فضلك'].forEach(function (w) {
+      t = t.replace(new RegExp('(^| )' + w + '( |$)', 'g'), ' ');
+    });
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  function dictMatch(text) {
+    var n = norm(text), dict = window.ASSDICT || [], best = null, bestScore = 0;
+    dict.forEach(function (e) {
+      var ok = e.k.every(function (w) { return n.indexOf(norm(w)) >= 0; });
+      if (!ok) return;
+      if (e.k.length > bestScore) { best = e; bestScore = e.k.length; }
+    });
+    if (!best) return null;
+    var args = {};
+    if (best.arg === 't') {
+      var m = n.match(/(\d+(?:\.\d+)?)/);
+      args.t = m ? +m[1] : null;
+      if (args.t == null) return null;
+    } else if (best.arg === 'tool') {
+      var tl = toolByName(n);
+      if (!tl) return null;
+      args.id = tl.id;
+    } else if (best.arg === 'name') {
+      var rest = n.replace(/^(احذف|امسح|شيل)\s*/, '').replace(/^الكليب\s*/, '').trim();
+      if (!rest) return { ask: true, cmd: best.cmd, args: {} };
+      args.name = rest;
+    }
+    return { cmd: best.cmd, args: args, ask: !!best.ask };
+  }
   function parse(text) {
     var s = String(text || '').trim();
     if (!s) return null;
@@ -237,6 +275,14 @@
   }
 
   function submit(text) {
+    var dm = dictMatch(text);
+    if (dm && dm.cmd) {
+      say('> ' + text, 'me');
+      if (dm.ask || dm.cmd === 'clip.delete' || dm.cmd === 'timeline.exportWasm') { askConfirm(dm.cmd === 'clip.delete' ? 'delete' : 'export', text); return; }
+      try { run(dm.cmd, dm.args); say(pick('اتنفّذ: ' + dm.cmd, 'Ran: ' + dm.cmd), 'ok'); }
+      catch (err) { say(pick('فشل: ', 'Failed: ') + err.message, 'bad'); }
+      return;
+    }
     var p = parse(text);
     if (!p) return;
     say('> ' + p.text, 'me');
@@ -382,7 +428,7 @@
     if (el) return;
     css(); build();
   }
-  window.ASST = { start: start, submit: submit, parse: parse, say: say, nearest: nearest, runModel: runModel, validate: validate, modelAsk: modelAsk, setStub: function (f) { STUB = f; }, getKey: getKey, setKey: setKey };
+  window.ASST = { dictMatch: dictMatch, norm: norm, start: start, submit: submit, parse: parse, say: say, nearest: nearest, runModel: runModel, validate: validate, modelAsk: modelAsk, setStub: function (f) { STUB = f; }, getKey: getKey, setKey: setKey };
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 300);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 300); });
 })();
