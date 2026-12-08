@@ -1963,6 +1963,7 @@ function drawHat(g,cam,P,ch,L){
  }
 }
 function drawFace(g,cam,P,ch,L,tt){
+ const ST=STYLE_OF(ch);
  const BT=P.BT||{};
  const FC=P.face||{}, fEyeGap=FC.eyeGap||1, fEyeSize=FC.eyeSize||1, fBrowW=FC.browW||1,
   fBrowLen=FC.browLen||1, fNoseW=FC.noseW||1, fMouthW=FC.mouthW||1, fAge=FC.age||0;
@@ -2024,6 +2025,20 @@ function drawFace(g,cam,P,ch,L,tt){
   if(!closedEye&&open>.12){
    const ix=e.x+sd*ew*.04, iy=e.y-eh*.24;
    g.save();almond();g.clip();
+   if(ST.eye==="dot"||ST.eye==="pie"){
+    /* ستايل كرتوني: نقطة أو فطيرة، مش قزحية واقعية */
+    const dr=Math.min(ew*1.02,eh*2.15)*(ST.eye==="pie"?0.98:0.60);
+    g.beginPath();g.arc(ix,iy,dr,0,TAU);g.fillStyle=ST.ink||"#000";g.fill();
+    if(ST.eye==="pie"){
+     g.beginPath();g.moveTo(ix,iy);g.arc(ix,iy,dr*1.04,-0.95,0.58);g.closePath();g.fillStyle="#ffffff";g.fill();
+    } else {
+     g.beginPath();g.arc(ix-dr*.30,iy-dr*.34,dr*.26,0,TAU);g.fillStyle="rgba(255,255,255,.60)";g.fill();
+    }
+    g.restore();
+    if(tears>.05){
+     g.beginPath();g.ellipse(ix+ew*.34,iy+eh*.34,ew*.32,eh*.3,0,0,TAU);g.fillStyle="rgba(188,226,248,.72)";g.fill();
+    }
+   } else {
    g.beginPath();g.arc(ix,iy,R*.070*e.s*k,0,TAU);g.fillStyle=ch.eye||"#4a3327";g.fill();
    g.beginPath();g.arc(ix,iy,R*.094*e.s*k,0,TAU);
    const irg=g.createRadialGradient(ix,iy,R*.03*e.s,ix,iy,R*.098*e.s);
@@ -2035,6 +2050,7 @@ function drawFace(g,cam,P,ch,L,tt){
    if(tears>.05){
     g.beginPath();g.ellipse(ix+ew*.34,iy+eh*.34,ew*.32,eh*.3,0,0,TAU);g.fillStyle="rgba(188,226,248,.72)";g.fill();
     g.beginPath();g.ellipse(ix+ew*.44,iy+eh*.2,ew*.09,eh*.12,0,0,TAU);g.fillStyle="rgba(255,255,255,.95)";g.fill();
+   }
    }
   }
   g.save();g.beginPath();g.ellipse(e.x,e.y,ew,eh,0,0,TAU);g.clip();
