@@ -1962,6 +1962,30 @@ function reelMake(c,mode){if(c.type!=="media")return;snap();const sx=S.w/S.h;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="reelB" style="margin-top:10px"><h3>▮ تحويل لريل (9:16)</h3><div class="tb"><button data-r="fill">خلفية مموهة</button><button data-r="pan">بان تلقائي</button><button data-r="split">تقسيم</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">الفيديو العريض مستحيل يتحط كله في الشاشة الطولية من غير ما يصغر أو يتقص. خلفية مموهة = كامل بس أصغر. بان = ملء الشاشة بس بيقص الأطراف ويتحرك. تقسيم = الكامل فوق وتكبير تحت.</p></div>`);
  el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>reelMake(c,b.dataset.r))}}
 
+// ===== كاميرا المشهد: ٧ بريسِتس على أي عنصر مرئي (كي فريمات جاهزة) =====
+const CAMPRESET={
+ in:   ["دخلان بطيء",  {sc:[[0,1],[1,1.15]]}],
+ turn: ["دوران ٣٦٠",   {rot:[[0,0],[1,360]]}],
+ fwd:  ["تقدم للأمام", {sc:[[0,1],[1,1.35]]}],
+ back: ["سحب للخلف",   {sc:[[0,1.35],[1,1]]}],
+ rise: ["رفع لفوق",    {y:[[0,0.60],[1,0.40]]}],
+ orbit:["لفة حوالين",  {x:[[0,0.34],[1,0.66]],sc:[[0,1.12],[1,1.12]]}],
+ still:["ثابت",        {}]
+};
+function camPreset(c,id){const P=CAMPRESET[id];if(!P)return null;
+ if(!c||!["media","bg","shape","text","studio"].includes(c.type)){try{toast("اختار عنصر مرئي الأول")}catch(e){}return null}
+ snap();const D=Math.max(.2,c.dur||1),E=(typeof kfEase==="function"?kfEase:undefined);
+ const kf={};for(const k in P[1])kf[k]=P[1][k].map(a=>[a[0]*D,a[1],E]);
+ if(Object.keys(kf).length)c.kf=kf;else delete c.kf;
+ try{buildTL()}catch(e){} try{insp()}catch(e){} try{req()}catch(e){}
+ try{toast("كاميرا: "+P[0])}catch(e){}
+ return {id:id,name:P[0],kf:c.kf||null};
+}
+{const _ic=insp;insp=function(){_ic();const c=sel();if(!c||!["media","bg","shape","text","studio"].includes(c.type))return;const el=$("#insp");if(!el||el.querySelector("#camB"))return;
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" id="camB" style="margin-top:10px"><h3>⌾ كاميرا المشهد</h3><div class="tb">${Object.keys(CAMPRESET).map(k=>`<button data-cam="${k}">${CAMPRESET[k][0]}</button>`).join("")}</div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">البريسِت بيحط كي فريمين (بداية ونهاية العنصر) وبيتظبط على طوله. تقدر تعدّل أي قيمة بعد كده من كي فريمات.</p></div>`);
+ el.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>camPreset(c,b.dataset.cam))}}
+
+
 // ===== blend modes + blur amount =====
 const BMODES=[["","عادي"],["multiply","ضرب (غامق)"],["screen","شاشة (فاتح)"],["overlay","أوفرلاي"],["soft-light","ضوء ناعم"],["hard-light","ضوء حاد"],["color-dodge","تفتيح لوني"],["color-burn","حرق لوني"],["darken","الأغمق"],["lighten","الأفتح"],["difference","فرق"],["exclusion","استبعاد"],["hue","تدرج"],["saturation","تشبع"],["color","لون"],["luminosity","إضاءة"]];
 {const _i2=insp;insp=function(){_i2();const c=sel();if(!c||c.type==="bg"&&0)return;const el=$("#insp");if(!c||el.querySelector("#bmB"))return;
