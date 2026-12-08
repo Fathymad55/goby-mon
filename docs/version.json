@@ -1,4 +1,4 @@
 {
-  "version": "0.99.111",
+  "version": "0.99.112",
   "notes": "إصلاح كراش نسخة ويندوز: البرنامج كان بيقفل عند الفتح برسالة Cannot find module '/voicestudio' لأن electron/voicestudio.js مكانش داخل الـapp.asar. اتضاف لملفات البناء، وmain.js بقى بيلفّ تحميل الموديول في try/catch وبيرجّع {ok:false} بدل ما يقفل التطبيق لو أي موديول ناقص."
 }
