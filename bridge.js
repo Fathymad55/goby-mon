@@ -64,7 +64,9 @@
   }
   function snapshot() {
     var o = { pageId: window.RELAY_PAGE_ID || null, version: window.BUILD_VERSION || null,
-      catalogCount: (window.BUS && BUS.catalog) ? (BUS.catalog() || []).length : null, project: '', clips: null, playhead: null, preview: '', lastAction: st.lastCmd, outcome: st.outcome || null, ok: null, error: st.lastErr || null, at: Date.now() };
+      catalogCount: (window.BUS && BUS.catalog) ? (BUS.catalog() || []).length : null,
+      commands: (window.BUS && BUS.catalog) ? (BUS.catalog() || []).slice(0, 10).map(function (c) { return c.name || c; }) : null,
+      project: '', clips: null, playhead: null, preview: '', lastAction: st.lastCmd, outcome: st.outcome || null, ok: null, error: st.lastErr || null, at: Date.now() };
     try { var i = window.BUS.run('timeline.info'); if (i.ok) { o.clips = i.result.clips; o.playhead = i.result.playhead; } } catch (e) {}
     try { var cv = document.getElementById('pvcv'); if (cv) o.preview = cv.width + 'x' + cv.height; } catch (e) {}
     try { o.project = (window.PROJ && (PROJ.name || PROJ.title)) || document.title || ''; } catch (e) {}

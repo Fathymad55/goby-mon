@@ -1,4 +1,4 @@
 {
-  "version": "0.99.141",
-  "notes": "0.99.141: كل نافذة ليها pageId بيتولد عند التحميل وبيتبعت في كل state مع version وcatalogCount، والأمر الموجّه لصفحة تانية بيتشال من غير تنفيذ، والأوامر اللي عدت ٦٠ ثانية من غير سحب بتتشال بدل ما تتنفذ متأخر، وزرار «امسح الطابور» في إعدادات الجسر بيفضي الطابور فورًا."
+  "version": "0.99.142",
+  "notes": "0.99.142: index.html بقى بيحمّل bus.js الحقيقي (٥٤ أمر في الكتالوج) وbusedit.js بقى طبقة توسيع فوقه مش بديل، وbusindex.js وصّل selection.info وtimeline.frame وtimeline.info على محرّك index نفسه، والـstate بيرجّع version وpageId وcatalogCount وأول ١٠ أسماء أوامر."
 }

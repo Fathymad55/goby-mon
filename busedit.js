@@ -87,5 +87,12 @@
  register('tool.open',function(a){ const id=String(a.tool||'').trim(); if(!id)throw new Error('need_tool');
   if(window.SHTOOLS&&SHTOOLS.open){ SHTOOLS.open(id); return {opened:id}; } throw new Error('no_tool_rail'); },{args:{tool:'tool id'},desc:'افتح أداة'});
 
- window.BUS={register:register,run:run,start:start,catalog:catalog,click:click,job:jobInfo,jobs:jobList,cancel:cancel,log:function(){return LOG.slice()}};
+ /* طبقة توسيع فوق bus.js: لو الناقل موجود نسجّل أوامرنا عليه من غير ما نستبدله */
+ if(window.BUS&&typeof window.BUS.register==='function'){
+  var _n=0;
+  REG.forEach(function(e){ try{ window.BUS.register(e.name,e.fn,e.meta); _n++; }catch(x){} });
+  window.BUSEDIT_ADDED=_n;
+ } else {
+  window.BUS={register:register,run:run,start:start,catalog:catalog,click:click,job:jobInfo,jobs:jobList,cancel:cancel,log:function(){return LOG.slice()}};
+ }
 })();
