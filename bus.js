@@ -94,8 +94,9 @@
  register('tool.open',function(a){
   if(!a.id)throw new Error('need_id');
   const ST=(window.APP&&window.APP.ST)||window.ST;
-  if(!ST||!ST.openTool)throw new Error('no_studio');
-  ST.openTool(a.id); return a.id;
+  if(ST&&ST.openTool){ ST.openTool(a.id); return a.id; }
+  if(window.SHTOOLS&&SHTOOLS.open){ SHTOOLS.open(a.id); return a.id; }
+  throw new Error('no_studio');
  },{args:{id:'tool id'},desc:'فتح أداة'});
  register('tool.list',function(){ return (window.TOOLMAN||[]).map(function(t){return {id:t.id,name:t.name,cat:t.cat};}); },{desc:'قائمة الأدوات'});
 
