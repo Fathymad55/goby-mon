@@ -38,9 +38,9 @@
     return m;
   }
 
-  function drawAt(time) {
-    var c = pv(); if (!c) return 0;
-    size(c);
+  /* composite() is the one draw path: the preview calls it on #pvcv, export calls it
+     on a canvas of the project's own size. Nothing here reads the playhead or scroll. */
+  function composite(c, time) {
     var g = c.getContext('2d');
     var s = tl().state, order = trackOrder(s);
     g.clearRect(0, 0, c.width, c.height);
@@ -62,11 +62,27 @@
         if (th) { try { g.drawImage(th, 0, 0, c.width, c.height); } catch (e) {} }
       }
     }
+    return vis.length;
+  }
+
+  function drawAt(time) {
+    var c = pv(); if (!c) return 0;
+    size(c);
+    var n = composite(c, time);
     var tc = document.getElementById('tct');
     if (tc) tc.textContent = fmt(time);
     var td = document.getElementById('tcd');
     if (td) td.textContent = fmt(dur());
-    return vis.length;
+    return n;
+  }
+
+  /* frame for export: the project's own size, independent of the preview element */
+  function frameAt(time, w, h) {
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(2, Math.round(w || 1920));
+    cv.height = Math.max(2, Math.round(h || 1080));
+    var n = composite(cv, time);
+    return { canvas: cv, clips: n };
   }
 
   function fmt(v) {
@@ -167,7 +183,7 @@
     wire();
     t = window.__tl.state.playhead || 0;
     drawAt(t);
-    window.PB = { play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, stats: stats, playing: function () { return playing; }, fps: FPS };
+    window.PB = { play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

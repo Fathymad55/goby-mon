@@ -140,6 +140,16 @@
    return {saved:true,clips:(d.clips||[]).length,at:d.at,bytes:str.length};
  },{desc:'هل فيه مشروع محفوظ'});
 
+
+ /* ---------- فريم للتصدير ---------- */
+ register('timeline.frame',function(a){
+   if(!window.PB||!PB.frameAt)throw new Error('no_playback');
+   var s=TL().state;
+   var t=(a&&a.time!=null)?+a.time:(s.playhead||0);
+   var w=(a&&a.w)||s.w||1080, h=(a&&a.h)||s.h||1920;
+   var r=PB.frameAt(t,w,h);
+   return {w:r.canvas.width,h:r.canvas.height,time:t,clips:r.clips,png:r.canvas.toDataURL('image/png')};
+ },{args:{time:'seconds',w:'px',h:'px'},desc:'يرسم فريم بمقاس المشروع من نفس مسار المعاينة'});
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
