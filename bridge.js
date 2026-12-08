@@ -63,7 +63,8 @@
     });
   }
   function snapshot() {
-    var o = { project: '', clips: null, playhead: null, preview: '', lastAction: st.lastCmd, outcome: st.outcome || null, ok: null, error: st.lastErr || null, at: Date.now() };
+    var o = { pageId: window.RELAY_PAGE_ID || null, version: window.BUILD_VERSION || null,
+      catalogCount: (window.BUS && BUS.catalog) ? (BUS.catalog() || []).length : null, project: '', clips: null, playhead: null, preview: '', lastAction: st.lastCmd, outcome: st.outcome || null, ok: null, error: st.lastErr || null, at: Date.now() };
     try { var i = window.BUS.run('timeline.info'); if (i.ok) { o.clips = i.result.clips; o.playhead = i.result.playhead; } } catch (e) {}
     try { var cv = document.getElementById('pvcv'); if (cv) o.preview = cv.width + 'x' + cv.height; } catch (e) {}
     try { o.project = (window.PROJ && (PROJ.name || PROJ.title)) || document.title || ''; } catch (e) {}
@@ -146,7 +147,9 @@
     var btn = document.getElementById('asstRelayOn');
     if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
   }
+  try { fetch('version.json').then(function (r) { return r.json(); }).then(function (v) { if (v && v.version) window.BUILD_VERSION = v.version; }).catch(function () {}); } catch (e) {}
   window.ASSTBRIDGE = {
+    clearQueue: function () { try { return relay ? relay.clear() : Promise.resolve(0); } catch (e) { return Promise.resolve(0); } },
     cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
     keyValue: function () { return ls(K_KEY) || ''; },
     save: save, state: function () { return Object.assign({}, st); }, snapshot: snapshot,

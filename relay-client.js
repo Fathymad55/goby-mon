@@ -7,6 +7,13 @@ const DEFAULT_HEARTBEAT_MS = 600000; // report state even if nothing changed, ev
 function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, heartbeatMs = DEFAULT_HEARTBEAT_MS }) {
   if (!url || !key) throw new Error('relay: url and key are required');
   const base = url.replace(/\/+$/, '');
+  const PAGE_ID = (function () {
+    try { var p = sessionStorage.getItem('goby.pageId'); if (!p) { p = 'p' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('goby.pageId', p); } return p; }
+    catch (e) { return 'p' + Math.random().toString(36).slice(2, 10); }
+  })();
+  window.RELAY_PAGE_ID = PAGE_ID;
+  const TTL_MS = 60000;
+  const firstSeen = {};
   const SEEN_KEY = 'goby.relay.seen';
   function loadSeen() { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } }
   function saveSeen(s) { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-400))); } catch (e) {} }
@@ -32,7 +39,7 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
     const changed = json !== lastState;
     const due = now - lastStateAt > heartbeatMs;
     if (!changed && !due && done.length === 0) return;
-    await call('/state', { method: 'POST', body: JSON.stringify({ done, state: state ?? null }) });
+    await call('/state', { method: 'POST', body: JSON.stringify({ done, state: state ?? null, page: PAGE_ID }) });
     lastState = json;
     lastStateAt = now;
   }
@@ -42,17 +49,31 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
     let delay = pollMs;
     try {
       const { commands = [] } = await call('/commands');
-      const fresh = commands.filter((c) => c && c.id && !seen.has(c.id));
-      if (fresh.length) {
-        for (const cmd of fresh) seen.add(cmd.id);
+      const mine = commands.filter((c) => c && c.id && !seen.has(c.id) && (!c.page || c.page === PAGE_ID));
+      const others = commands.filter((c) => c && c.id && !seen.has(c.id) && c.page && c.page !== PAGE_ID);
+      const now = Date.now();
+      const expired = [];
+      const fresh = [];
+      for (const c of mine) {
+        const at = +(c.at || c.ts || 0) || (firstSeen[c.id] = firstSeen[c.id] || now);
+        if (now - at > TTL_MS) expired.push(c); else fresh.push(c);
+      }
+      if (others.length) { for (const c of others) seen.add(c.id); saveSeen(seen); }
+      if (fresh.length || expired.length || others.length) {
+        for (const cmd of fresh.concat(expired)) seen.add(cmd.id);
         saveSeen(seen);
-        await postState(await getState(), fresh.map((c) => c.id));
+        await postState(await getState(), fresh.concat(expired).concat(others).map((c) => c.id));
+        for (const c of expired) results[c.id] = { ok: false, at: now, error: 'expired', version: window.BUILD_VERSION || null };
+      }
+      if (fresh.length) {
         for (const cmd of fresh) {
           try {
             await onCommand(cmd);
             results[cmd.id] = { ok: true, at: Date.now() };
           } catch (err) {
-            results[cmd.id] = { ok: false, at: Date.now(), error: String((err && err.message) || err) };
+            results[cmd.id] = { ok: false, at: Date.now(), error: String((err && err.message) || err),
+              version: window.BUILD_VERSION || (typeof VERSION !== 'undefined' ? VERSION : null),
+              catalogCount: (window.BUS && BUS.catalog) ? (BUS.catalog() || []).length : null };
             console.error('relay: command failed', cmd.id, err);
           }
         }
@@ -77,6 +98,15 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
       if (timer) clearTimeout(timer);
     },
     results() { return Object.assign({}, results); },
+    pageId: PAGE_ID,
+    async clear() {
+      const { commands = [] } = await call('/commands');
+      const ids = commands.filter((c) => c && c.id).map((c) => c.id);
+      for (const id of ids) { seen.add(id); results[id] = { ok: false, at: Date.now(), error: 'cleared' }; }
+      saveSeen(seen);
+      await postState(await getState(), ids);
+      return ids.length;
+    },
     // Call this when something changes in the app so the state goes out right away.
     push() {
       return postState(typeof getState === 'function' ? getState() : null).catch(() => {});

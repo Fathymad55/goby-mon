@@ -369,7 +369,7 @@
       '<span class="anote" id="asstKeyNote"></span></div>' +
       '<div class="acfg" id="asstRelay"><label>' + pick('جسر الريلّاي (المفتاح بيتحفظ على جهازك بس)', 'Relay bridge (key stays on this machine)') + '</label>' +
       '<div class="arow" style="padding:0"><input id="asstRelayKey" type="password" placeholder="relay key…" autocomplete="off">' +
-      '<button id="asstRelaySave">' + pick('حفظ', 'Save') + '</button><button id="asstRelayOn">' + pick('تشغيل', 'On') + '</button></div>' +
+      '<button id="asstRelaySave">' + pick('حفظ', 'Save') + '</button><button id="asstRelayOn">' + pick('تشغيل', 'On') + '</button><button id="asstRelayClr">' + pick('امسح الطابور', 'Clear queue') + '</button></div>' +
       '<span class="anote" id="brstate">' + pick('الجسر: مقفول', 'Bridge: off') + '</span></div>';
     document.body.appendChild(el);
     logEl = el.querySelector('#asstLog');
@@ -412,6 +412,9 @@
           if (!v) return say(pick('اكتب المفتاح الأول', 'Enter the key first'), 'warn');
           ASSTBRIDGE.save({ key: v }); rk.value = v; paintRelay();
           say(pick('اتحفظ مفتاح الجسر على جهازك — مش هيتبعت في أي لوج', 'Bridge key saved on this machine'), 'ok');
+        });
+        el.querySelector('#asstRelayClr') && el.querySelector('#asstRelayClr').addEventListener('click', function () {
+          try { ASSTBRIDGE.clearQueue().then(function (n) { say(pick('اتمسح ' + n + ' أمر من الطابور', 'Cleared ' + n + ' command(s)'), 'ok'); }); } catch (e) {}
         });
         el.querySelector('#asstRelayOn').addEventListener('click', function () {
           var c = ASSTBRIDGE.cfg();
