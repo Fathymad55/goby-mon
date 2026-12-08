@@ -173,3 +173,41 @@
   });
  },{args:{steps:'1..20',ms:'ms per step'},long:true,desc:'اختبار ذاتي لنموذج الشغل'});
 })();
+
+ /* ---------- زرار الحفظ + استرجاع آخر مشروع عند الفتح ---------- */
+ (function(){
+   function toast(msg){
+     try{ if(typeof window.toast==='function')return window.toast(msg); }catch(e){}
+     var d=document.createElement('div'); d.textContent=msg;
+     d.style.cssText='position:fixed;inset-inline:0;bottom:16px;margin:auto;width:max-content;max-width:80vw;z-index:9999;background:#1b2230;color:#dfe9ff;border:1px solid #35507e;border-radius:10px;padding:10px 16px;font:800 13px CairoSB,sans-serif;box-shadow:0 8px 24px #0009';
+     document.body.appendChild(d); setTimeout(function(){ try{d.remove()}catch(e){} },2800);
+   }
+   function wireSave(){
+     var el=document.getElementById('tlsave');
+     if(!el||el.__wired)return !!el;
+     el.__wired=1;
+     el.onclick=function(){
+       try{ var r=window.BUS.run('project.save',{}).result;
+         toast('اتحفظ المشروع: '+r.clips+' كليب، '+Math.round(r.bytes/1024)+' كيلوبايت'+(r.stored?'':' — مساحة التخزين مش كفاية'));
+       }catch(e){ toast('مقدرتش أحفظ: '+((e&&e.message)||e)); }
+     };
+     return true;
+   }
+   function tryRestore(){
+     try{
+       if(!window.__tl||!window.BUS)return false;
+       var info=window.BUS.run('project.info',{}).result;
+       if(!info||!info.saved)return false;
+       window.BUS.run('project.load',{});
+       toast('رجّعت آخر مشروع محفوظ ('+info.clips+' كليب)');
+       return true;
+     }catch(e){ return false; }
+   }
+   var n=0, done=false;
+   var iv=setInterval(function(){
+     n++;
+     var ok=wireSave();
+     if(ok&&window.__tl&&!done){ done=true; tryRestore(); clearInterval(iv); }
+     if(n>120)clearInterval(iv);
+   },250);
+ })();
