@@ -485,7 +485,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
       items.forEach(function (x) {
         var on = (x.id === cur ? ' on' : '');
         html += x.kind === 'tool'
-          ? '<div class="rt tool' + on + '" data-tool="' + x.id + '"><span class="dot">\u25c6</span><span>' + x.name + '</span></div>'
+          ? '<div class="rt tool' + on + '" draggable="true" data-tool="' + x.id + '"><span class="dot">\u25c6</span><span>' + x.name + '</span></div>'
           : '<div class="rt' + on + '" data-id="' + x.id + '">' + ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
       });
       html += '</div>';
@@ -756,6 +756,43 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     ovlRAF = requestAnimationFrame(ovlDraw);
   }
   function startOvl() { if (!ovlRAF) { ovlT0 = performance.now(); ovlRAF = requestAnimationFrame(ovlDraw); } }
+
+  /* drag a tool from the rail onto the timeline: the clip is made by the same TOOLCLIP.add that the
+     right-click route uses, so both routes end in exactly the same state */
+  rail.addEventListener('dragstart', function (e) {
+    var el = e.target.closest('.rt.tool');
+    if (!el || !e.dataTransfer) return;
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain', 'goby-tool:' + el.dataset.tool);
+  });
+  function tlTimeAt(clientX) {
+    var host = document.getElementById('tlhost');
+    var r = host.getBoundingClientRect();
+    var z = (tl.state && tl.state.zoom) || 42;
+    var t = (clientX - r.left + (host.scrollLeft || 0)) / z;
+    return Math.max(0, Math.round(t * 100) / 100);
+  }
+  (function () {
+    var host = document.getElementById('tlhost');
+    host.addEventListener('dragover', function (e) {
+      if (!e.dataTransfer) return;
+      var types = e.dataTransfer.types || [];
+      if (types.indexOf('text/plain') < 0) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    });
+    host.addEventListener('drop', function (e) {
+      var raw = '';
+      try { raw = e.dataTransfer.getData('text/plain') || ''; } catch (err) {}
+      if (raw.indexOf('goby-tool:') !== 0) return;
+      e.preventDefault();
+      var id = raw.slice(10);
+      var at = tlTimeAt(e.clientX);
+      tl.set({ playhead: at });
+      var c = window.TOOLCLIP && TOOLCLIP.add(id);
+      if (!c) { toast(t('insp.noneHint')); return; }
+      toast('اتضاف على المسار ' + c.track + ' عند ' + I18N.tc(c.start) + ' — دبل كليك يفتح إعداداته');
+    });
+  })();
 
   rail.addEventListener('pointerdown', function (e) {
     var hd = e.target.closest('.rhdr');
