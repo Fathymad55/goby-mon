@@ -45,6 +45,10 @@
     { re: /^(وقف|إيقاف|باز|pause|stop)$/i, run: function () { run('playback.toggle'); return pick('وقفت المعاينة', 'Paused'); } },
     { re: new RegExp('^(?:روح|اذهب|انتقل|خدني)\\s*(?:ل|إلى|عند|على)?\\s*' + NUM, 'i'),
       run: function (m) { run('timeline.seek', { t: +m[1] }); return pick('رحت لـ ' + tc(+m[1]), 'Moved to ' + tc(+m[1])); } },
+    { re: /^(?:اقسم|اقطع|قسّم|قص)\s*(?:هنا|دلوقتي|عند راس التشغيل|عند المؤشر)$/i,
+      run: function () { var t = (window.__tl && __tl.state && __tl.state.playhead) || 0;
+        run('timeline.seek', { t: t }); var s2 = run('timeline.split', { t: t });
+        return pick('قصّيت عند ' + tc(t) + (s2 && s2.clips ? ' — الكليبات بقت ' + s2.clips : ''), 'Split at ' + tc(t)); } },
     { re: new RegExp('^(?:اقسم|قسّم|اقطع|قص)\\s*(?:عند|على|في)?\\s*' + NUM, 'i'),
       run: function (m) { run('timeline.seek', { t: +m[1] }); var s = run('timeline.split', { t: +m[1] });
         return pick('قصّيت عند ' + tc(+m[1]) + (s && s.clips ? ' — الكليبات بقت ' + s.clips : ''), 'Split at ' + tc(+m[1])); } },
@@ -61,8 +65,9 @@
         if (!c) return pick('مش قادر أضيف', 'Could not add');
         return pick('أضفت «' + t.name + '» على المسار ' + c.track + ' عند ' + tc(c.start), 'Added on track ' + c.track); } },
     { re: /^(?:شيل|احذف|امسح|delete)\s*(?:الكليب)?\s*(?:المحدد)?$/i, needsSel: 'delete' },
+    { re: /^(?:شيل|احذف|امسح|delete)\s*(?:الكليب|المقطع|الفيديو)?\s*(?:ده|دي|دة|ديه|المحدد|اللي عليه|اللي محدده|هو|هي)\s*(?:الكليب|المقطع)?$/i, needsSel: 'delete' },
     { re: /^(?:شيل|احذف|امسح|delete)\s+(.+)$/i, run: function (m) {
-        var q = String(m[1] || '').replace(/^الكليب\s*/, '').trim();
+        var q = String(m[1] || '').replace(/^الكليب\s*/, '').replace(/\s+(ده|دي|دة|ديه|المحدد)$/, '').trim();
         var clips = (window.__tl && window.__tl.state && window.__tl.state.clips) || [];
         var hit = clips.filter(function (c) { return (c.name || (c.n && c.n[0]) || '') === q; })[0] ||
                   clips.filter(function (c) { return ((c.name || (c.n && c.n[0]) || '')).indexOf(q) >= 0; })[0];
