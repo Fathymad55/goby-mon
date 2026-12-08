@@ -84,6 +84,22 @@
       } },
   ];
 
+  /* what it thinks the sentence means, so it can be shown before anything runs */
+  function nearest(text) {
+    var s = String(text || '').toLowerCase();
+    var words = { 'قص': 'اقسم عند 5', 'قطع': 'اقسم عند 5', 'split': 'اقسم عند 5',
+      'شغل': 'شغل', 'تشغيل': 'شغل', 'play': 'شغل', 'وقف': 'وقف', 'ايقاف': 'وقف', 'pause': 'وقف',
+      'حفظ': 'احفظ', 'save': 'احفظ', 'تراجع': 'تراجع', 'undo': 'تراجع',
+      'احذف': 'احذف <اسم الكليب>', 'امسح': 'احذف <اسم الكليب>', 'delete': 'احذف <اسم الكليب>',
+      'افتح': 'افتح <اسم الأداة>', 'ضيف': 'أضف <اسم الأداة>', 'اضف': 'أضف <اسم الأداة>' };
+    var hit = null;
+    Object.keys(words).forEach(function (k) { if (!hit && s.indexOf(k) >= 0) hit = words[k]; });
+    if (!hit) return null;
+    var t = toolByName(s);
+    if (t && /افتح|ضيف|اضف/.test(hit)) hit = hit.replace('<اسم الأداة>', t.name);
+    return hit;
+  }
+
   function parse(text) {
     var s = String(text || '').trim();
     if (!s) return null;
@@ -101,8 +117,11 @@
       return { text: s, say: r.run(m) };
     }
     if (/^(?:صدّر|تصدير|export)/i.test(s)) return { confirm: 'export', text: s };
-    return { text: s, say: pick('مش فاهم الأمر: «' + s + '». جرّب: روح لـ 10 · قسّم عند 8 · شغّل · افتح إزالة الخلفية · احفظ',
-      'Not understood: ' + s) };
+    /* not a command it can map: never guess. Offer the closest known shape, or say plainly that it did not understand */
+    var guess = nearest(s);
+    if (guess) return { understood: guess, text: s };
+    return { text: s, say: pick('مش فاهم الأمر: «' + s + '» — مش هخمّن. الأوامر اللي أعرفها: روح لـ 10 · قسّم عند 8 · شغّل · أضف إزالة الخلفية · احفظ · احذف <اسم الكليب>',
+      'Not understood, not guessing: ' + s) };
   }
 
   /* ---------- confirmations: delete and export never run on their own ---------- */
@@ -138,6 +157,21 @@
     if (!p) return;
     say('> ' + p.text, 'me');
     if (p.confirm) { askConfirm(p.confirm, p.text); return; }
+    if (p.understood) {
+      /* it shows the reading first, then waits for the yes before anything changes */
+      say(pick('فهمت إنك تقصد: «' + p.understood + '» — أنفّذ؟', 'Understood as: "' + p.understood + '" — run it?'), 'me');
+      var bar = document.createElement('div');
+      bar.className = 'aconf';
+      bar.innerHTML = '<button data-y="1">' + pick('أيوه', 'Yes') + '</button><button data-n="1">' + pick('لأ', 'No') + '</button>';
+      logEl.appendChild(bar); logEl.scrollTop = logEl.scrollHeight;
+      bar.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        bar.remove();
+        if (b.dataset.n) { say(pick('اتلغى — مش هخمّن.', 'Cancelled.')); return; }
+        submit(p.understood);
+      });
+      return;
+    }
     say(p.say, p.say && /مش فاهم|Not understood/.test(p.say) ? 'bad' : 'ok');
   }
 
@@ -243,7 +277,7 @@
     if (el) return;
     css(); build();
   }
-  window.ASST = { start: start, submit: submit, parse: parse, say: say };
+  window.ASST = { start: start, submit: submit, parse: parse, say: say, nearest: nearest };
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 300);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 300); });
 })();
