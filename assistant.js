@@ -50,7 +50,7 @@
         return pick('قصّيت عند ' + tc(+m[1]) + (s && s.clips ? ' — الكليبات بقت ' + s.clips : ''), 'Split at ' + tc(+m[1])); } },
     { re: /^(تراجع|رجّع|undo)$/i, run: function () { run('timeline.undo'); return pick('رجّعت خطوة', 'Undone'); } },
     { re: /^(كرر|redo)$/i, run: function () { run('timeline.redo'); return pick('كررت خطوة', 'Redone'); } },
-    { re: /^(احفظ|حفظ|save)$/i, run: function () { var r = run('project.save');
+    { re: /^(احفظ|حفظ|save)(\s+المشروع|\s+project)?$/i, run: function () { var r = run('project.save');
         return pick('حفظت المشروع — ' + r.clips + ' كليب، ' + r.bytes + ' بايت', 'Saved ' + r.clips + ' clips'); } },
     { re: /^(?:افتح|هات|open)\s+(.+)$/i, run: function (m) { var t = toolByName(m[1]);
         if (!t) return pick('مفيش أداة بالاسم ده: ' + m[1], 'No tool named ' + m[1]);
@@ -122,7 +122,7 @@
     /* gate 2: it must not be a question or a description */
     if (/[?\u061F]/.test(text) || /(^| )(هل|ليه|ازاي|امتى|كام|يعني|يعنى)( |$)/.test(n) || /[:()]/.test(text)) return { no: 'question' };
     /* gate 3: the negative list wins over everything */
-    for (var i = 0; i < D.neg.length; i++) if (n.indexOf(norm(D.neg[i])) >= 0) return { no: 'negative' };
+    for (var i = 0; i < D.neg.length; i++) { var g = norm(D.neg[i]); if (!g) continue; if (n.indexOf(g) >= 0) return { no: 'negative' }; }
     /* gate 4: it must open with an imperative aimed at the app */
     var first = words[0] || '';
     var isImp = D.imp.some(function (w) { return norm(w) === first || (first.indexOf(norm(w)) === 0 && Math.abs(first.length - norm(w).length) <= 2); });
