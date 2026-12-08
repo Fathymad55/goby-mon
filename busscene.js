@@ -30,7 +30,7 @@
   buildTL();req();
   S.cam3.on=true;
   return {opened:opened,tool:tool,camera:camState(),ground:ground(),keyframes:keys()};
- },{args:{tool:'tool id'},desc:'افتح مشهد 3D: كاميرا + أرض افتراضية'});
+ },{args:{tool:'string: tool id'},desc:'افتح مشهد 3D: كاميرا + أرض افتراضية'});
 
  R('scene.camera.keyframes',function(a){
   const list=(a&&(a.keys||a.keyframes))||[];
@@ -65,7 +65,7 @@
   S.cam3=Object.assign({on:true,az:0,el:0,d:1,roll:0,fov:50},(S.cam3||{}),{on:true});
   req();
   return {keyframes:keys(),camera:camState()};
- },{args:{keys:'[{t,position:{x,y,z},target:{x,y,z},ease}]'},desc:'كي فريمات كاميرا (وقت + مكان + هدف)'});
+ },{args:{keys:'array: [{t,position:{x,y,z},target:{x,y,z},ease}]'},desc:'كي فريمات كاميرا (وقت + مكان + هدف)'});
 
  R('scene.effect.add',function(a){
   const kind=String((a&&a.kind)||'rain');
@@ -76,7 +76,7 @@
   const c=addClip({type:'fx',kind:kind,dur:dur,p:{}}); c.start=at;
   buildTL();req();
   return {id:c.id,kind:kind,start:c.start,dur:c.dur};
- },{args:{kind:'rain|snow|fog|sunrays|flare|daynight|lightning',at:'seconds',dur:'seconds'},desc:'أضف مؤثر بصري على المشهد'});
+ },{args:{kind:'string: rain|snow|fog|sunrays|flare|daynight|lightning',at:'seconds',dur:'seconds'},desc:'أضف مؤثر بصري على المشهد'});
 
  R('scene.state',function(){
   return {camera:camState(),keyframes:keys(),effects:effList(),ground:ground(),

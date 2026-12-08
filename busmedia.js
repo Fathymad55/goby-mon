@@ -20,7 +20,7 @@
   c.start=at;
   buildTL();req();
   return {id:c.id,start:c.start,dur:c.dur,src:src};
- },{args:{src:'file path or https url',at:'seconds',dur:'seconds',vol:'0..1'},desc:'ضيف مقطع صوت (ملف أو رابط)'});
+ },{args:{src:'string: file path or https url',at:'seconds',dur:'seconds',vol:'0..1'},desc:'ضيف مقطع صوت (ملف أو رابط)'});
 
  R('media.add',function(a){
   const src=String((a&&a.src)||'').trim(); if(!src)throw new Error('need_src');
@@ -34,7 +34,7 @@
   c.start=at;
   buildTL();req();
   return {id:c.id,start:c.start,dur:c.dur,kind:isVid?'video':'image',src:src};
- },{args:{src:'file path or https url',at:'seconds',dur:'seconds'},desc:'ضيف صورة أو فيديو من ملف أو رابط'});
+ },{args:{src:'string: file path or https url',at:'seconds',dur:'seconds'},desc:'ضيف صورة أو فيديو من ملف أو رابط'});
 
  R('music.list',function(){
   return MUSIC.map(function(m){return {name:m.name,file:m.file,dur:m.dur,lic:m.lic,src:m.src}});
@@ -50,5 +50,5 @@
   c.start=at;
   buildTL();req();
   return {id:c.id,name:m.name,start:c.start,dur:c.dur,vol:vol,file:m.file};
- },{args:{name:'music name (see music.list)',at:'seconds',dur:'seconds',vol:'0..1'},desc:'حط موسيقى تصويرية على التايم لاين'});
+ },{args:{name:'string: music name (see music.list)',at:'seconds',dur:'seconds',vol:'0..1'},desc:'حط موسيقى تصويرية على التايم لاين'});
 })();
