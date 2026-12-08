@@ -3,7 +3,7 @@
    so the shell's rail, panel, preview and timeline stay around it.
    Nothing about a tool's own behaviour is changed. */
 (function () {
-  var LOADED = false, LOADING = null;
+  var LOADED = false, LOADING = null, BASE = document.styleSheets.length;
   var DEPS = ['ds.js', 'icons.js', 'toolman.js', 'st-core.js', 'studio.js'];
 
   /* tool id -> the rail category it belongs to in the new shell */
@@ -62,12 +62,46 @@
     return el;
   }
 
+  /* the tool's own stylesheet must never restyle the shell: prefix every rule with #studio */
+  function scopeToolCss() {
+    var sheets = [].slice.call(document.styleSheets).slice(BASE);
+    sheets.forEach(function (sh) {
+      var owner = sh.ownerNode;
+      if (!owner || owner.id === 'shstudio-css' || owner.dataset.scoped) return;
+      var txt = owner.textContent || '';
+      if (!txt.trim()) return;
+      var out = '';
+      var walk = function (rules) {
+        for (var i = 0; i < rules.length; i++) {
+          var r = rules[i];
+          if (r.cssRules && !r.selectorText) {
+            var head = r.cssText.slice(0, r.cssText.indexOf('{'));
+            out += head + '{'; walk(r.cssRules); out += '}';
+            continue;
+          }
+          if (!r.selectorText) continue;
+          var sel = r.selectorText.split(',').map(function (x) {
+            x = x.trim();
+            return x.indexOf('#studio') >= 0 ? x : '#studio ' + x;
+          }).join(',');
+          out += sel + '{' + (r.style ? r.style.cssText : '') + '}';
+        }
+      };
+      try { walk(sh.cssRules); } catch (e) { return; }
+      owner.textContent = out;
+      owner.dataset.scoped = '1';
+    });
+  }
+
   function open(id) {
     return load().then(function (ok) {
       if (!ok) { say('مش قادر أحمّل محرك الأدوات'); return false; }
       if (!window.STU.el) { try { STU.open(); } catch (e) { say(String(e.message || e)); return false; } }
       mount();
       try { STU.openTool(id); } catch (e) { say(String(e.message || e)); return false; }
+      scopeToolCss(); mount();
+      setTimeout(function () { scopeToolCss(); mount(); }, 600);
+      setTimeout(function () { scopeToolCss(); mount(); }, 1500);
       /* inside the shell we show only the tool editor, never the studio's own card grid */
       setTimeout(function () {
         var ed = document.getElementById('stEd');
