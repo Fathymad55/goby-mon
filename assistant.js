@@ -164,6 +164,7 @@
     var s = String(text || '').trim();
     if (!s) return null;
     /* سؤال حرفة: بيجاوب من ملف الحرفة اللي البرنامج شايله، مش من معرفة عامة */
+    if (window.ASSTCAPS) { var C0 = window.ASSTCAPS.answer(s); if (C0) return { text: s, say: C0 }; }
     if (/أحسن طريقة|افضل طريقة|أفضل طريقة|إزاي أعمل|ازاي اعمل|إيه أحسن|ايه احسن|how do i|best way/i.test(s) && window.ASSTCRAFT) {
       var A0 = window.ASSTCRAFT.answer(s);
       if (A0) return { text: s, say: A0 };
