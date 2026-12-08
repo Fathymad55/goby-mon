@@ -65,7 +65,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 .psearch{margin:0 9px 7px;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:6px;
  background:#101318;border:1px solid #242a34;color:#6f7889;font-size:11px}
 .pgrid{padding:0 9px 9px;display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:auto;align-content:start}
-.tile{position:relative;border-radius:8px;background:#1c212a;border:1px solid #2a303c;padding:5px 5px 0;overflow:hidden}
+.tile{min-height:74px;position:relative;border-radius:8px;background:#1c212a;border:1px solid #2a303c;padding:5px 5px 0;overflow:hidden}
 .tile i{display:block;height:46px;border-radius:6px;overflow:hidden;background:#0d1016}
 .tile i svg,.tile i canvas{display:block;width:100%;height:100%}
 .tile:hover{border-color:#3f5a86;background:#202734}
@@ -390,7 +390,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     if (window.SHTOOLS && (x.id === 'anno' || x.id === 'anim' || x.id === 'more')) {
       var mine = SHTOOLS.list.filter(function (r) { return (SHTOOLS.cats[x.id] || []).indexOf(r[0]) >= 0; });
       grid.insertAdjacentHTML('afterbegin', mine.map(function (r) {
-        return '<div class="tile real" data-tool="' + r[0] + '"><i>\u25c6</i><span>' + r[1] + '</span><b class="bdg">' + t('tool.' + x.id) + '</b></div>';
+        return '<div class="tile real" data-tool="' + r[0] + '"><i>\u25c6</i><span>' + pick(r[1]) + '</span></div>';
       }).join(''));
     }
   }
@@ -846,6 +846,6 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   }).catch(function () {});
 })();
 </script>
-<script src="shell2_tools.js"></script>
+<script src="shell2_tools.js?v=3"></script>
 </body>
 </html>

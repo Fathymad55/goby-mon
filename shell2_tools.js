@@ -127,9 +127,16 @@
 
   /* real tool tiles, taken from the registry once it is loaded */
   var STATIC = [
-    ['card', 'كروت'], ['charts', 'إنفوجرافيك'], ['datanews', 'حزمة أرقام'], ['datacmp', 'مقارنة رقمين'],
-    ['datachips', 'شرائح أرقام'], ['social', 'سوشيال'], ['map', 'خرائط'], ['carousel3d', 'كاروسيل 3D'],
-    ['char3d', 'شخصيات 3D'], ['world', 'مشاهد']
+    ['card', ['كروت', 'Cards']],
+    ['charts', ['إنفوجرافيك', 'Infographic']],
+    ['datanews', ['حزمة أرقام', 'Numbers pack']],
+    ['datacmp', ['مقارنة رقمين', 'Two-number compare']],
+    ['datachips', ['شرائح أرقام', 'Number chips']],
+    ['social', ['سوشيال', 'Social']],
+    ['map', ['خرائط', 'Maps']],
+    ['carousel3d', ['كاروسيل 3D', '3D carousel']],
+    ['char3d', ['شخصيات 3D', '3D characters']],
+    ['world', ['مشاهد', 'Scenes']]
   ];
 
   window.SHTOOLS = { open: open, close: close, load: load, mount: mount, cats: CATS, list: STATIC };
