@@ -73,7 +73,7 @@
  function currentImg(p){
   if(!p.src)return null;
   if(imgCache.src!==p.src){ imgCache.src=p.src; imgCache.img=null;
-   const im=new Image(); im.onload=()=>{ imgCache.img=im; imgCache.src=p.src; if(window.STC&&STC.refresh)STC.refresh(ID); }; im.src=p.src; }
+   const im=new Image(); im.onload=function(){ imgCache.img=im; imgCache.src=p.src; try{ if(window.STC&&STC.refresh)STC.refresh(ID); }catch(e){} try{ if(window.PB&&PB.drawAt)PB.drawAt((window.__tl&&__tl.state.playhead)||0); }catch(e){} }; im.src=p.src; }
   return imgCache.img;
  }
  function load(src){ return new Promise(function(res,rej){ const im=new Image(); im.onload=function(){ imgCache.src=src; imgCache.img=im; res(im); }; im.onerror=function(){ rej(new Error('image_load_failed')); }; im.src=src; }); }

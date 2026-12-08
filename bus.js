@@ -86,6 +86,26 @@
   return {playhead:s.playhead,tracks:(s.tracks||[]).length,clips:(s.clips||[]).length,sel:sel};
  },{desc:'حالة التايم لاين'});
 
+ /* ---------- الكليبات ---------- */
+ function findClip(id){
+  const tl=TL(); const cs=(tl.state&&tl.state.clips)||[];
+  for(let i=0;i<cs.length;i++) if(String(cs[i].id)===String(id)) return cs[i];
+  throw new Error('no_clip:'+id);
+ }
+ register('clip.get',function(a){ const c=findClip(a.id); return {id:c.id,track:c.track,start:c.start,dur:c.dur,st:c.st||null}; },{args:{id:'clip id'},desc:'كليب بالمعرّف'});
+ register('clip.setToolParam',function(a){
+  const c=findClip(a.id); if(!c.st)throw new Error('clip_has_no_tool');
+  const bag=c.st.params||c.st.p||c.st;
+  if(!bag||typeof bag!=='object')throw new Error('no_params');
+  if(!a.path)throw new Error('need_path');
+  const parts=String(a.path).split('.');
+  let o=bag; for(let i=0;i<parts.length-1;i++){ if(!o[parts[i]])o[parts[i]]={}; o=o[parts[i]]; }
+  o[parts[parts.length-1]]=a.value;
+  const tl=TL(); if(tl.render)tl.render();
+  try{ if(window.PB&&PB.drawAt)PB.drawAt((tl&&tl.state.playhead)||0); }catch(e){}
+  return {id:c.id,path:a.path,value:a.value};
+ },{args:{id:'clip id',path:'a.b',value:'any'},desc:'تعديل إعداد في كليب أداة'});
+
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
