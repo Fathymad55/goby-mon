@@ -200,7 +200,9 @@
    if(a&&a.maxSeconds) dur=Math.min(dur,+a.maxSeconds);
    if(!dur)throw new Error('empty_timeline');
    const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-   const stream=cv.captureStream(fps);
+   const manual=!!(a&&a.manual);
+   const stream=cv.captureStream(manual?0:fps);
+   const vtrack=stream.getVideoTracks()[0];
    const tries=['video/mp4;codecs=avc1.4d0028','video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
    let mime=null;
    for(let i=0;i<tries.length;i++){ try{ if(MediaRecorder.isTypeSupported(tries[i])){ mime=tries[i]; break; } }catch(e){} }
@@ -217,6 +219,7 @@
        try{
          for(let i=0;i<EX.total;i++){
            PB.composite(cv, i/fps);
+           if(manual&&vtrack&&vtrack.requestFrame)vtrack.requestFrame();
            EX.frames=i+1;
            const wait=(t0+(i+1)*1000/fps)-performance.now();
            if(wait>0)await new Promise(function(r){ setTimeout(r,wait); });
