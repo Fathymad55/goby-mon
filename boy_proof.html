@@ -1,0 +1,57 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#20242c;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="960" height="540"></canvas>
+<script src="vendor/three/three.min.js"></script>
+<script src="vendor/three/GLTFLoader.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);
+const MODEL=Q.get('m')||'vendor/models/teen_lite.glb';
+const CLIP=Q.get('clip')||'walk';
+const W=parseInt(Q.get('w')||'960'), H=parseInt(Q.get('h')||'540');
+const cv=document.getElementById('c'); cv.width=W; cv.height=H;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H,false);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x39404a);
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2c30,0.85));
+const key=new THREE.DirectionalLight(0xfff2e2,1.9); key.position.set(2.2,3.4,2.6);
+key.castShadow=true; key.shadow.mapSize.set(1024,1024); scene.add(key);
+const fill=new THREE.DirectionalLight(0xa8c0e0,0.45); fill.position.set(-2.4,1.8,-1.6); scene.add(fill);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:0x4a5058,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.receiveShadow=true; scene.add(ground);
+// 1 m height marks so the eye can check proportions
+if(Q.get('marks')!=='0')for(let i=1;i<=2;i++){const r=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.006,0.02),new THREE.MeshBasicMaterial({color:0x8899aa}));
+ r.position.set(0,i,0.9); scene.add(r);}
+const cam=new THREE.PerspectiveCamera(36,W/H,0.05,60);
+let mixer=null,root=null,clipDur=1,meas=null;
+new THREE.GLTFLoader().load(MODEL,gl=>{
+  root=gl.scene; scene.add(root);
+  root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  const clip=(CLIP==='__rest')?null:(gl.animations.find(a=>a.name===CLIP)||gl.animations[0]);
+  clipDur=(clip&&clip.duration)||1; if(clip){mixer=new THREE.AnimationMixer(root); mixer.clipAction(clip).play();}
+  // measure from bone world positions only (never Box3 on a skinned rig)
+  if(mixer)mixer.setTime(0); root.updateMatrixWorld(true);
+  const V=()=>new THREE.Vector3(); let mn=Infinity,mx=-Infinity,bx=0,bz=0,n=0;
+  const byName={};
+  root.traverse(o=>{if(o.isBone){const v=V(); o.getWorldPosition(v); byName[o.name]=v.clone();
+    mn=Math.min(mn,v.y); mx=Math.max(mx,v.y); bx+=v.x; bz+=v.z; n++;}});
+  const top=byName['HeadTop_End']||byName['Head']||null;
+  const neck=byName['Neck']||null;
+  const hips=byName['Hips']||byName['Hips_01']||null;
+  const h=(mx-mn), headH=(top&&neck)?(top.y-neck.y):0;
+  meas={model:MODEL,height:+(h.toFixed(3)),feet:+(mn.toFixed(3)),crown:+(mx.toFixed(3)),
+        headLen:+(headH.toFixed(3)), heads: headH>0? +(h/headH).toFixed(2):null,
+        hipY: hips? +(hips.y-mn).toFixed(3):null, bones:n,
+        clips:gl.animations.map(a=>a.name+':'+a.duration.toFixed(2))};
+  // frame: whole body, 3/4 front, bone-derived
+  const mid=(mn+mx)/2, d=(h*1.35)/(2*Math.tan(36*Math.PI/360));
+  cam.position.set(bx/n+d*0.42, mid+h*0.02, bz/n+d*0.91); cam.lookAt(new THREE.Vector3(bx/n,mid,bz/n));
+  window.__ok=1;
+},undefined,e=>{window.__err=String(e);window.__ok=1;});
+window.__render=function(t){ if(!root)return 0; if(mixer)mixer.setTime(((t===undefined?0.6:t))%clipDur); root.updateMatrixWorld(true); renderer.render(scene,cam); return 1; };
+window.__info=()=>meas||{ok:!!window.__ok,err:window.__err||null};
+</script>
+</body></html>

@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#222;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id="c" width="960" height="1200"></canvas>
+<script src="trace/layers.js?v=1"></script>
+<script>document.write('<script src="st-ref.js?v='+Date.now()+'"><\/script>')</script>
+<script>
+const Q=new URLSearchParams(location.search);
+const g=document.getElementById('c').getContext('2d');
+let bg=new Image(), food=new Image(), n=0;
+function go(){ if(++n<2) return;
+  g.clearRect(0,0,960,1200);
+  if(Q.get('bg')==='0'){ g.fillStyle='#8a8378'; g.fillRect(0,0,960,1200); }
+  else g.drawImage(bg,0,0,960,1200);
+  const sc=parseFloat(Q.get('sc')||'0.85');
+  const ox=(960-1080*sc)/2, oy=parseFloat(Q.get('ty')||'10');
+  const info=REFDRAW(g,{scale:sc,x:ox,y:oy,food:food,top:Q.get('top')||'#7088b0',hair:Q.get('hair')||'#302010'});
+  const cap=Q.get('cap');
+  if(cap){
+    g.save();
+    g.font='900 '+Math.round(96*sc)+"px 'Noto Sans Arabic', sans-serif";
+    g.textAlign='center'; g.textBaseline='alphabetic';
+    g.direction='rtl';
+    const cx=960/2, cy=1200-Math.round(70*sc);
+    g.lineJoin='round'; g.lineWidth=Math.round(16*sc); g.strokeStyle='#0d0b0a';
+    g.strokeText(cap,cx,cy); g.fillStyle='#ffffff'; g.fillText(cap,cx,cy);
+    g.restore();
+  }
+  window.__info=info;
+}
+bg.onload=go; food.onload=go; bg.src='data/bg.jpg'; food.src='data/plate_food.png';
+</script></body></html>

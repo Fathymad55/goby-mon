@@ -1,0 +1,100 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#1b1a18;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="540" height="960"></canvas>
+<script src="vendor/three/three.min.js"></script>
+<script src="vendor/three/GLTFLoader.js"></script>
+<script>
+const Q=new URLSearchParams(location.search);
+const MODEL=Q.get('m')||'vendor/models/cafe_man.glb';
+const CLIP=Q.get('clip')||'sit';
+const W=parseInt(Q.get('w')||'540'), H=parseInt(Q.get('h')||'960');
+const cv=document.getElementById('c'); cv.width=W; cv.height=H;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1); renderer.setSize(W,H,false);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.NoToneMapping; renderer.toneMappingExposure=1.0;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x2a2620);
+scene.fog=new THREE.Fog(0x2a2620,7,20);
+const cam=new THREE.PerspectiveCamera(36,W/H,0.05,60);
+// warm alley light: sun from the left, sky bounce, cool fill from the back
+scene.add(new THREE.HemisphereLight(0xd8e0ee,0x40342a,0.55));
+const key=new THREE.DirectionalLight(0xffe6c2,1.45); key.position.set(2.6,4.2,2.8);
+key.castShadow=true; key.shadow.mapSize.set(1024,1024);
+key.shadow.camera.left=-3;key.shadow.camera.right=3;key.shadow.camera.top=3;key.shadow.camera.bottom=-3;
+scene.add(key);
+const fill=new THREE.DirectionalLight(0x9fb4d8,0.30); fill.position.set(-2.5,2.2,-2.0); scene.add(fill);
+const SCENELIGHT=Q.get('light')==='scene';
+if(SCENELIGHT){
+  scene.remove(key); scene.remove(fill);
+  scene.traverse(o=>{if(o.isHemisphereLight)scene.remove(o)});
+  const k2=new THREE.DirectionalLight(0xffab52,4.7); k2.position.set(-3,9,-32); k2.target.position.set(0,0,-4);
+  scene.add(k2.target); k2.castShadow=true; k2.shadow.mapSize.set(2048,2048);
+  k2.shadow.camera.left=-14;k2.shadow.camera.right=14;k2.shadow.camera.top=14;k2.shadow.camera.bottom=-14;
+  k2.shadow.camera.near=1;k2.shadow.camera.far=70;k2.shadow.bias=-0.0009;k2.shadow.normalBias=0.14; scene.add(k2);
+  scene.add(new THREE.HemisphereLight(0x9fb6cc,0x4a3626,0.62));
+  const pa=new THREE.PointLight(0xffa244,1.6,3.6,2.0); pa.position.set(-3.05,1.82,-4.6); scene.add(pa);
+  const pb=new THREE.PointLight(0xffa244,1.6,3.6,2.0); pb.position.set(-3.05,1.82,-7.8); scene.add(pb);
+  const st=new THREE.PointLight(0xff7a20,1.2,1.7,2.2); st.position.set(-3.50,0.86,-4.10); scene.add(st);
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0;
+}
+// stone ground
+const stone=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshStandardMaterial({color:0x6b6255,roughness:0.95}));
+stone.rotation.x=-Math.PI/2; stone.receiveShadow=true; scene.add(stone);
+for(let i=-6;i<=6;i++){
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(0.05,18),new THREE.MeshBasicMaterial({color:0x574f44}));
+  g.rotation.x=-Math.PI/2; g.position.set(i*0.55,0.002,0); scene.add(g);
+}
+for(let i=-6;i<=6;i++){
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(18,0.05),new THREE.MeshBasicMaterial({color:0x574f44}));
+  g.rotation.x=-Math.PI/2; g.position.set(0,0.002,i*0.55); scene.add(g);
+}
+// sandstone wall behind him
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(9,3.4),new THREE.MeshStandardMaterial({color:0x8a7d68,roughness:1}));
+wall.position.set(0,1.7,-1.55); wall.receiveShadow=true; scene.add(wall);
+const wood=new THREE.MeshStandardMaterial({color:0x6b4a2f,roughness:0.75});
+function box(w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat||wood);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
+// chair: seat top 0.47, backrest behind
+box(0.46,0.05,0.44,0,0.445,-0.06);
+box(0.46,0.52,0.05,0,0.72,-0.26);
+box(0.05,0.47,0.05,-0.20,0.235,-0.24); box(0.05,0.47,0.05,0.20,0.235,-0.24);
+box(0.05,0.47,0.05,-0.20,0.235,0.12); box(0.05,0.47,0.05,0.20,0.235,0.12);
+// table: top 0.735, near edge at z 0.20, knees pass under
+box(0.86,0.035,0.80,0,0.735,0.60);
+box(0.05,0.72,0.05,-0.38,0.36,0.24); box(0.05,0.72,0.05,0.38,0.36,0.24);
+box(0.05,0.72,0.05,-0.38,0.36,0.96); box(0.05,0.72,0.05,0.38,0.36,0.96);
+// cup on the table
+const cup=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.09,20),new THREE.MeshStandardMaterial({color:0xe8e2d6,roughness:0.5}));
+cup.position.set(0.10,0.735+0.045,0.55); cup.castShadow=true; scene.add(cup);
+const sau=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.008,24),new THREE.MeshStandardMaterial({color:0xe8e2d6,roughness:0.6}));
+sau.position.set(0.10,0.7375,0.55); scene.add(sau);
+// camera: three-quarter front, seated eye height, cafe framing
+const CAM=Q.get('cam');
+if(CAM==='front'){cam.position.set(0.10,1.20,2.45); cam.lookAt(new THREE.Vector3(0,0.84,0.30));}
+else if(CAM==='side'){cam.position.set(1.95,1.15,0.55); cam.lookAt(new THREE.Vector3(0,0.85,0.30));}
+else {cam.position.set(1.42,1.30,2.55); cam.lookAt(new THREE.Vector3(0,0.80,0.30));}
+let mixer=null, root=null, clipDur=5;
+new THREE.GLTFLoader().load(MODEL,gl=>{
+  root=gl.scene;
+  root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+    if(Q.get('nm')==='0'&&o.material){o.material.normalMap=null;o.material.needsUpdate=true;}}});
+  scene.add(root);
+  const clip=gl.animations.find(a=>a.name===CLIP)||gl.animations[0];
+  clipDur=clip.duration;
+  mixer=new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  window.__clips=gl.animations.map(a=>a.name+':'+a.duration.toFixed(3));
+  window.__ok=1;
+},undefined,e=>{window.__err=String(e);window.__ok=1;});
+window.__render=function(t){
+  if(!root)return 0;
+  mixer.setTime((t===undefined?2.0:t)%clipDur);
+  renderer.render(scene,cam);
+  return 1;
+};
+window.__info=()=>({ok:!!window.__ok,err:window.__err||null,clips:window.__clips||null});
+</script>
+</body></html>
