@@ -883,7 +883,7 @@ function drawHeadSide(g,cam,P,ch,L){
  // الوش: جبهة، قصبة، مناخير قصيرة، شفة، دقن قصير مدور
  path([[540,96],[598,126],[620,158],[626,190],[618,206],[642,236],[660,246],[664,254],[642,260],[630,266],[636,276],[628,284],[634,294],[626,308],[606,318],[568,326],[530,326],[498,318],[470,300],[452,274],[446,222],[456,162],[486,114],[512,96]],skin,3.4);
  // غرة على الجبهة
- path([[524,100],[570,96],[602,126],[578,140],[538,132],[516,118]],hairC,3.0);
+ path([[524,98],[572,94],[604,120],[582,128],[540,120],[516,112]],hairC,3.0);
  // ودن
  path([[462,244],[478,238],[482,258],[476,280],[462,284],[454,264]],shadeC(skin,.97),2.2);
  {
@@ -922,9 +922,9 @@ function drawHeadSide(g,cam,P,ch,L){
  }
  // فم بعرض فم الأمامية
  {
-  const my=290-mc*5, mw=72*wd;
-  const a=map([646,my-mc*2]), b=map([646-mw*0.88,my-mc*6]);
-  const cTop=map([646-mw*0.42,my+mc*6-opM*10]), cBot=map([646-mw*0.42,my+mc*6+opM*26]);
+  const my=292-mc*5, mw=70*wd;
+  const a=map([634,my-mc*2]), b=map([634-mw*0.9,my-mc*6]);
+  const cTop=map([634-mw*0.42,my+mc*6-opM*10]), cBot=map([634-mw*0.42,my+mc*6+opM*26]);
   g.beginPath();g.moveTo(a[0],a[1]);g.quadraticCurveTo(cTop[0],cTop[1],b[0],b[1]);g.quadraticCurveTo(cBot[0],cBot[1],a[0],a[1]);g.closePath();
   if(opM>0.14){g.fillStyle="#5a2b25";g.fill();}
   g.strokeStyle=ink;g.lineWidth=Math.max(2,k*5.5*ST.lw);g.lineJoin="round";g.stroke();
