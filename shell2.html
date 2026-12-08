@@ -729,6 +729,27 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     onPlayToggle: function () {}
   });
 
+  /* ---------- share -> nashr handoff (no uploader of our own) ---------- */
+  window.NASHR = {
+    base: 'https://nashr-ebon.vercel.app/',
+    url: function (o) {
+      o = o || {};
+      var q = ['platform=' + encodeURIComponent(o.platform || 'youtube')];
+      if (o.title) q.push('title=' + encodeURIComponent(String(o.title).slice(0, 100)));
+      if (o.desc) q.push('desc=' + encodeURIComponent(String(o.desc).slice(0, 4900)));
+      if (o.tags) q.push('tags=' + encodeURIComponent(String(o.tags).slice(0, 300)));
+      q.push('type=' + encodeURIComponent(o.type || 'video'));
+      return this.base + '?' + q.join('&');
+    },
+    youtube: function () {
+      var p = (window.__project && window.__project.snapshot && window.__project.snapshot()) || {};
+      var u = this.url({ platform: 'youtube', title: p.name || 'Goby mon', desc: '', tags: '' });
+      window.open(u, '_blank');
+      say(I18N.lang === 'ar' ? 'اتفتحت صفحة النشر — اختار الملف المصدَّر. لازم حساب يوتيوب يكون متوصل في نفس المتصفح.' : 'Publish page opened — pick the exported file. It only works where the YouTube account is connected.');
+      return u;
+    }
+  };
+
   /* ---------- share menu (single hook per destination) ---------- */
   var SHARE = [
     { k: 'local', icon: '⭳', key: 'share.local', fn: function () { return window.GOBY_EXPORT && window.GOBY_EXPORT.exportFile; } },
