@@ -27,10 +27,23 @@ P.seq=[
  {t:5.0,dur:0.7,act:"turn",x0:-40,x1:-40,yaw0:90,yaw1:0},
  {t:TALK0,dur:4.8,act:"talk",x0:-40,x1:-40,yaw0:0,yaw1:0}
 ];
+
+const EXPR_T={
+ neutral:{eye:1,brow:0,mouthCurve:.2},
+ happy:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,cheek:.55,wide:1.07},
+ sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,wide:.92,squint:.12},
+ laugh:{eye:.22,brow:.55,mouthCurve:.95,wide:1.14},
+ cry:{eye:.7,brow:-.75,mouthCurve:-.62,wide:1.0,squint:.32,tears:1},
+ surprise:{eye:1.25,brow:.8,mouthCurve:.05,wide:.9},
+ angry:{eye:.86,brow:-.85,mouthCurve:-.45,tilt:.7,wide:1.02,squint:.34}
+};
+if(Q.get('expr')&&EXPR_T[Q.get('expr')])P.seq[P.seq.length-1].expr=EXPR_T[Q.get('expr')];
+if(Q.get('turn'))P.seq[P.seq.length-1].headTurn=parseFloat(Q.get('turn'));
+if(Q.get('amt'))P.char.exprAmt=parseFloat(Q.get('amt'));
 P.say={text:"",t0:TALK0,rate:1,bubble:0,env:ENV};
 P.scene.props=[{type:"streetlamp",x:210,z:-150,yaw:0,s:1}];
 window.__render=function(t){ RIG2D.render(cv,P,t); };
-window.__info=function(){ return {err:window.__err,env:ENV.length,mouth:JSON.stringify(P.mouth),head2d:P.char.head2d,heads:P.char.heads}; };
+window.__info=function(){ const q=RIG2D.buildPose(P,6.0); return {err:window.__err,turnDeg:Math.round((q.headYawRel||0)*57.3),tiltDeg:Math.round((q.headTilt||0)*57.3),eye:(q.expr&&q.expr.eye),mc:(q.expr&&q.expr.mouthCurve)}; };
 window.__ok=1;
 </script>
 </body></html>
