@@ -45,7 +45,7 @@
       } else {
         var im = new Image();
         e = MEDIA[k] = { el: im, ok: false };
-        im.onload = function () { e.ok = true; };
+        im.onload = function () { e.ok = true; try { if (window.PB && PB.drawAt && tl()) PB.drawAt(tl().state.playhead || 0); } catch (x) {} };
         im.onerror = function () { e.ok = false; };
         im.src = k;
       }
@@ -69,6 +69,8 @@
     vis.sort(function (a, b) { return (order[b.track] || 0) - (order[a.track] || 0); });
     for (var i = 0; i < vis.length; i++) {
       var cl = vis[i], local = Math.max(0, time - cl.start);
+      /* كل كليب يبدأ بشفافية كاملة: كليب قبله ممكن يكون سايب alpha=0 فيفسد اللي بعده */
+      g.globalAlpha = 1;
       var tool = cl.st && window.STC ? window.STC.get(cl.st.tool) : null;
       if (tool && tool.render && !tool.stub) {
         var p = cl.st.params || {};
@@ -76,6 +78,7 @@
         if (!tmp) tmp = document.createElement('canvas');
         tmp.width = c.width; tmp.height = c.height;
         try { tool.render(tmp, p, local, { dur: cl.dur }); g.drawImage(tmp, 0, 0, c.width, c.height); } catch (e) {}
+        g.globalAlpha = 1;
       } else if (cl.type === 'media' && cl.src) {
         var m = mediaEl(cl);
         if (m && m.ok) {
@@ -137,6 +140,13 @@
       live++;
     });
     return live;
+  }
+  /* تحميل مسبق: الكليب اللي بره وقت رأس القراءة مش بيترسم، فلو استنينا أول فريم
+     بيطلع فاضي لأن الصورة لسه بتحمّل. بنحمّلها وقت الإضافة. */
+  function preloadMedia(src, kind) {
+    if (!src) return false;
+    var e = mediaEl({ src: src, kind: kind || 'image' });
+    return !!(e && e.el);
   }
   function drawAt(time) {
     var c = pv(); if (!c) return 0;
@@ -257,7 +267,7 @@
     wire();
     t = window.__tl.state.playhead || 0;
     drawAt(t);
-    window.PB = { gainAt: gainAt, syncAudio: syncAudio, play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
+    window.PB = { mediaState: function(){ return Object.keys(MEDIA).map(function(k){ var e=MEDIA[k]; return {src:k, ok:!!e.ok, nw:(e.el.naturalWidth||e.el.videoWidth||0), complete:!!e.el.complete}; }); }, preloadMedia: preloadMedia, gainAt: gainAt, syncAudio: syncAudio, play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
