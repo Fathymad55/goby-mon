@@ -817,7 +817,11 @@ function drawHeadV5(g,cam,P,ch,L){
  const hc=cam.proj(P.headC); if(!hc.vis)return;
  const k3=(2*P.headR*(ch.headScale||1.14))/437, cx=515.5, cy=218.5;
  const k=k3*hc.s;
- const RG=P.headRight||V(1,0,0), UP=P.headUp||V(0,1,0);
+ const RG0=P.headRight||V(1,0,0), UP=P.headUp||V(0,1,0);
+ // الوش كارت مسطح: لو الراس بقت حرف ناحية الكاميرا الوش بيختفي — بنقرّب مستوى الوش للكاميرا
+ const cr0=cam.right||V(1,0,0), dt0=Math.abs(vdot(RG0,cr0));
+ const wgt=clamp((0.62-dt0)/0.62,0,1)*0.85;
+ const RG=wgt>0.001?vnorm(vadd(vmul(RG0,1-wgt),vmul(vmul(cr0,vdot(RG0,cr0)>=0?1:-1),wgt))):RG0;
  // الوش بيترسم على مستوى الراس في 3D، فاللفة والميل بيلفّوا مع الراس
  const map=p=>{
   const u=(p[0]-cx)*k3, v=-(p[1]-cy)*k3;
@@ -1647,21 +1651,22 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
     const shIn=vlerp(sh,el,-0.20), wr=vlerp(el,ha,.90), rT=rUp*1.12;
     const pts=[shIn,el,wr].map(q=>cam.proj(q));
     if(pts.every(q=>q.vis)){
-     const rad=rT*(pts[0].s+pts[1].s+pts[2].s)/3;
+     const rads=pts.map(q=>rT*q.s), rad=(rads[0]+rads[1]+rads[2])/3;
      // أنبوبة بعرض ثابت: كل قطعة مستطيل، والوصلات دايرية — الخطوط الأول وبعدين التعبئة بتخفي الداخلي
      const segs=[];
      for(let i=0;i<pts.length-1;i++){
       const a=pts[i], b=pts[i+1], dx=b.x-a.x, dy=b.y-a.y, L2=Math.hypot(dx,dy)||1;
       segs.push({a,b,nx:-dy/L2,ny:dx/L2});
      }
-     const quads=segs.map(q=>[[q.a.x+q.nx*rad,q.a.y+q.ny*rad],[q.b.x+q.nx*rad,q.b.y+q.ny*rad],
-                              [q.b.x-q.nx*rad,q.b.y-q.ny*rad],[q.a.x-q.nx*rad,q.a.y-q.ny*rad]]);
-     const circles=pts.map(q=>[q.x,q.y]);
+     const quads=segs.map((q,i)=>{const r0=rads[i],r1=rads[i+1];
+      return [[q.a.x+q.nx*r0,q.a.y+q.ny*r0],[q.b.x+q.nx*r1,q.b.y+q.ny*r1],
+              [q.b.x-q.nx*r1,q.b.y-q.ny*r1],[q.a.x-q.nx*r0,q.a.y-q.ny*r0]];});
+     const circles=pts.map((q,i)=>[q.x,q.y,rads[i]]);
      g.strokeStyle=inkC; g.lineWidth=2.2; g.lineJoin="round";
-     for(let ci=1;ci<circles.length;ci++){const c=circles[ci]; g.beginPath(); g.arc(c[0],c[1],rad,0,Math.PI*2); g.stroke(); }
+     for(let ci=1;ci<circles.length;ci++){const c=circles[ci]; g.beginPath(); g.arc(c[0],c[1],c[2],0,Math.PI*2); g.stroke(); }
      for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.stroke(); }
      g.fillStyle=shirt;
-     for(const c of circles){ g.beginPath(); g.arc(c[0],c[1],rad,0,Math.PI*2); g.fill(); }
+     for(const c of circles){ g.beginPath(); g.arc(c[0],c[1],c[2],0,Math.PI*2); g.fill(); }
      for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.fill(); }
      // حدود الأنبوبة الخارجية: الجانبين الطويلين بس
 
