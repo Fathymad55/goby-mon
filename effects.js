@@ -117,6 +117,27 @@ const OVER={
  bars:["شريط سينمائي",(c,w,h)=>{c.fillStyle="#000";const b=h*.09;c.fillRect(0,0,w,b);c.fillRect(0,h-b,w,b)}],
  scan:["خطوط شاشة",(c,w,h)=>{c.globalAlpha=.12;c.fillStyle="#000";for(let y=0;y<h;y+=6)c.fillRect(0,y,w,3);c.globalAlpha=1}],
  dust:["غبار",(c,w,h,t)=>{c.fillStyle="#fff";for(let i=0;i<40;i++){c.globalAlpha=.25+.3*rnd(i+3);c.beginPath();c.arc((rnd(i)*w+t*20*rnd(i+1))%w,((rnd(i+7)*h-t*30*rnd(i+2))%h+h)%h,1+rnd(i+4)*3,0,7);c.fill()}c.globalAlpha=1}],
+ rain:["مطر",(c,w,h,t)=>{c.save();c.strokeStyle="#cfe6ff";c.lineWidth=Math.max(1,w/900);c.globalAlpha=.55;
+   for(let i=0;i<160;i++){const x=(rnd(i)*w*1.2+t*w*.12*rnd(i+7))%w;const y=(rnd(i+3)*h+t*h*(.9+rnd(i+11)*.6))%h;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x-w*.006,y+h*.05);c.stroke()}c.restore()}],
+ snow:["ثلج",(c,w,h,t)=>{c.save();c.fillStyle="#fff";
+   for(let i=0;i<150;i++){const x=(rnd(i)*w+Math.sin(t*.8+rnd(i+5)*6)*w*.02+w)%w;const y=(rnd(i+2)*h+t*h*(.08+rnd(i+9)*.12))%h;
+    c.globalAlpha=.35+.4*rnd(i+4);c.beginPath();c.arc(x,y,Math.max(1,w*.0016*(1+rnd(i+6)*1.6)),0,7);c.fill()}c.restore()}],
+ fog:["ضباب",(c,w,h,t)=>{c.save();c.globalCompositeOperation="screen";c.globalAlpha=.5;
+   for(let i=0;i<6;i++){const x=w*(.1+.8*((rnd(i)+t*.03*(1+rnd(i+1)))%1));blob(c,x,h*(.35+rnd(i+2)*.5),w*.5,"#dfe9f5",.22)}c.restore()}],
+ sunrays:["أشعة شمس",(c,w,h,t)=>{c.save();c.globalCompositeOperation="screen";const ox=w*.18,oy=-h*.1;
+   for(let i=0;i<14;i++){const a=-.5+i*.09+Math.sin(t*.3+i)*.01;c.globalAlpha=.06+.05*rnd(i);c.fillStyle="#ffe6a8";
+    c.beginPath();c.moveTo(ox,oy);c.lineTo(ox+Math.cos(a)*w*2,oy+Math.sin(a)*h*2);c.lineTo(ox+Math.cos(a+.03)*w*2,oy+Math.sin(a+.03)*h*2);c.closePath();c.fill()}
+   blob(c,ox,oy,w*.6,"#fff3c4",.35);c.restore()}],
+ flare:["عدسة (Lens flare)",(c,w,h,t)=>{c.save();c.globalCompositeOperation="screen";
+   const x=w*(.3+.4*Math.abs(Math.sin(t*.4))),y=h*.28;
+   blob(c,x,y,w*.06,"#fff6d8",.9);
+   for(let i=1;i<=4;i++){const k=i*.22;blob(c,x+(w/2-x)*k*2,y+(h/2-y)*k*2,w*(.03+.02*rnd(i)),i%2?"#8ec5ff":"#ffd28e",.35)}c.restore()}],
+ daynight:["ليل/نهار",(c,w,h,t)=>{c.save();const k=.5+.5*Math.sin(t*.25);
+   c.globalCompositeOperation="multiply";c.fillStyle=k>.5?"#fff3e0":"#2a3b6b";c.globalAlpha=Math.abs(k-.5)*.9;c.fillRect(0,0,w,h);c.restore()}],
+ lightning:["برق",(c,w,h,t)=>{c.save();const sg=Math.floor(t*3);const on=rnd(sg)>.72?1:0;
+   if(on){c.globalAlpha=.35;c.fillStyle="#eaf2ff";c.fillRect(0,0,w,h);c.globalAlpha=.9;c.strokeStyle="#fff";c.lineWidth=Math.max(1,w*.003);
+    c.beginPath();let x=w*(.3+rnd(sg+1)*.4),y=0;c.moveTo(x,y);for(let i=0;i<6;i++){x+=(rnd(sg+i)*2-1)*w*.05;y+=h/6;c.lineTo(x,y)}c.stroke()}c.restore()}],
  shake:["اهتزاز كاميرا",null],
 };
 let _gt=[];function grainTile(s){if(_gt[s])return _gt[s];const k=document.createElement("canvas");k.width=k.height=160;const x=k.getContext("2d"),d=x.createImageData(160,160);

@@ -1,4 +1,4 @@
 {
-  "version": "0.99.142",
-  "notes": "0.99.142: index.html بقى بيحمّل bus.js الحقيقي (٥٤ أمر في الكتالوج) وbusedit.js بقى طبقة توسيع فوقه مش بديل، وbusindex.js وصّل selection.info وtimeline.frame وtimeline.info على محرّك index نفسه، والـstate بيرجّع version وpageId وcatalogCount وأول ١٠ أسماء أوامر."
+  "version": "0.99.143",
+  "notes": "0.99.143: أوامر مشهد جديدة على الناقل للجسر: scene.open (كاميرا 3D + أرض افتراضية)، scene.camera.keyframes (وقت + مكان + هدف، بيكتب كي فريمات كاميرا 3D وكاميرا المعاينة مع بعض فالمشهد بيتحرك فعلًا)، scene.effect.add (مطر/ثلج/ضباب/أشعة/عدسة/ليل-نهار/برق)، scene.state للقراءة. زائد ٧ طبقات طقس وضوء جديدة في المؤثرات."
 }
