@@ -81,7 +81,7 @@ for _f in ("afxworker.js",):
 for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
     shutil.copyfile(_g,o+"/"+os.path.basename(_g))
 os.makedirs(o+"/assets/icons",exist_ok=True)
-for _sub in ("icons","tex512","packs","tex"):
+for _sub in ("icons","tex512","packs","tex","plates","sfx"):
     _sd=d+"/assets/"+_sub
     if os.path.isdir(_sd):
         for _root,_dirs,_fs in os.walk(_sd):
@@ -157,4 +157,16 @@ if _miss:
     for _m in _miss: print("  ",_m)
     raise SystemExit("build failed: files referenced by html are missing")
 print("script check ok: every local script in index.html/shell2.html is in dist")
+# كل مجلد أصول بتستخدمه موديولات الواجهة لازم يوصل للـ dist بنفس عدد الملفات
+for _sub in ("plates","sfx"):
+    _sd=d+"/assets/"+_sub
+    if os.path.isdir(_sd):
+        _want=len([f for f in os.listdir(_sd) if os.path.isfile(os.path.join(_sd,f))])
+        _dd=o+"/assets/"+_sub
+        _got=len([f for f in os.listdir(_dd) if os.path.isfile(os.path.join(_dd,f))]) if os.path.isdir(_dd) else 0
+        if _got!=_want:
+            print("ASSET MISMATCH:",_sub,"want",_want,"got",_got)
+            raise SystemExit("build failed: assets/"+_sub+" is not fully copied into dist")
+        print("assets check ok:",_sub,_got,"files")
+
 
