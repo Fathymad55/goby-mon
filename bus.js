@@ -152,6 +152,32 @@
    var r=PB.frameAt(t,w,h);
    return {w:r.canvas.width,h:r.canvas.height,time:t,clips:r.clips,png:r.canvas.toDataURL('image/png')};
  },{args:{time:'seconds',w:'px',h:'px'},desc:'يرسم فريم بمقاس المشروع من نفس مسار المعاينة'});
+
+ /* ---------- تحميل صور كليبات الأدوات قبل التصدير ---------- */
+ const PRE={started:false,total:0,ready:0,failed:[],pending:0};
+ function preReset(){ PRE.started=false; PRE.total=0; PRE.ready=0; PRE.failed=[]; PRE.pending=0; }
+ register('timeline.preload',function(a){
+   const tl=TL();
+   const clips=tl.state.clips.filter(function(c){ return c.st&&c.st.tool; });
+   const timeoutMs=(a&&a.timeoutMs)||8000;
+   preReset(); PRE.started=true; PRE.total=clips.length;
+   clips.forEach(function(c){
+     const p=c.st.params||{};
+     if(!p.src){ PRE.failed.push({id:c.id,tool:c.st.tool,reason:'no_source'}); return; }
+     PRE.pending++;
+     let done=false;
+     const im=new Image();
+     const to=setTimeout(function(){ if(done)return; done=true; PRE.pending--; PRE.failed.push({id:c.id,tool:c.st.tool,reason:'timeout'}); },timeoutMs);
+     im.onload=function(){ if(done)return; done=true; clearTimeout(to); p.__img=im; PRE.pending--; PRE.ready++; };
+     im.onerror=function(){ if(done)return; done=true; clearTimeout(to); PRE.pending--; PRE.failed.push({id:c.id,tool:c.st.tool,reason:'load_failed'}); };
+     im.src=p.src;
+   });
+   return {clips:clips.length,pending:PRE.pending,ready:PRE.ready,failed:PRE.failed.length};
+ },{args:{timeoutMs:'ms'},desc:'يبدأ تحميل صور كليبات الأدوات'});
+ register('timeline.preloadStatus',function(){
+   return {started:PRE.started,total:PRE.total,ready:PRE.ready,pending:PRE.pending,
+           failed:PRE.failed.slice(),done:PRE.started&&PRE.pending===0};
+ },{desc:'حالة تحميل صور كليبات الأدوات'});
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
