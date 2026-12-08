@@ -93,15 +93,21 @@
   throw new Error('no_clip:'+id);
  }
  register('clip.get',function(a){ const c=findClip(a.id); return {id:c.id,track:c.track,start:c.start,dur:c.dur,st:c.st||null}; },{args:{id:'clip id'},desc:'كليب بالمعرّف'});
+ register('selection.info',function(){
+   const t=TL(), s=t.state||{};
+   const ids=s.sel?Array.from(s.sel):((s.selected||[]).slice());
+   return {ids:ids,count:ids.length};
+ },{desc:'الكليب المحدد — من حالة التايم لاين نفسها'});
  register('clip.delete',function(a){
    const tl=TL(), s=tl.state;
    let ids=(a&&a.ids)||[];
-   if(!ids.length){ let sel=(s.selected&&s.selected.length)?s.selected.slice():((s.sel&&s.sel.size)?[].slice.call(s.sel):[]); if(sel.length)ids=sel; }
+   if(!ids.length){ let sel=(s.selected&&s.selected.length)?s.selected.slice():((s.sel&&s.sel.size)?Array.from(s.sel):[]); if(sel.length)ids=sel; }
    if(!ids.length)throw new Error('nothing_selected');
+   const before=s.clips.length;
    const keep=s.clips.filter(function(c){ return ids.indexOf(c.id)<0; });
-   if(keep.length===s.clips.length)throw new Error('clip_not_found');
+   if(keep.length===before)throw new Error('clip_not_found');
    tl.set({clips:keep,selected:[]});
-   return {deleted:s.clips.length-keep.length,left:keep.length};
+   return {deleted:before-keep.length,left:keep.length};
  },{args:{ids:'array of clip ids (default: the selection)'},desc:'حذف كليب — بيحتاج تأكيد من المساعد'});
  register('clip.setToolParam',function(a){
   const c=findClip(a.id); if(!c.st)throw new Error('clip_has_no_tool');

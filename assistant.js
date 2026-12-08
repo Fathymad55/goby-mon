@@ -92,8 +92,8 @@
       if (!m) continue;
       if (r.run) { return { text: s, say: r.run(m) }; }
       if (r.needsSel) {
-        var stt = (window.__tl && window.__tl.state) || {};
-        var sel = (stt.selected && stt.selected.length) ? stt.selected : ((stt.sel && stt.sel.size) ? [].slice.call(stt.sel) : []);
+        var sel = [];
+        try { sel = (run('selection.info', {}) || {}).ids || []; } catch (e) { sel = []; }
         if (!sel.length) return { text: s, say: pick('مفيش كليب محدد — اختار كليب من التايم لاين الأول وبعدين قول «احذف»', 'Nothing selected - select a clip first') };
         return { confirm: r.needsSel, text: s };
       }
