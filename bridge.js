@@ -68,6 +68,7 @@
     try { var cv = document.getElementById('pvcv'); if (cv) o.preview = cv.width + 'x' + cv.height; } catch (e) {}
     try { o.project = (window.PROJ && (PROJ.name || PROJ.title)) || document.title || ''; } catch (e) {}
     try { var lg = document.querySelector('.alog .aline:last-child'); o.assistant = lg ? String(lg.textContent).slice(0, 200) : ''; } catch (e) {}
+    try { if (relay && relay.results) o.results = relay.results(); } catch (e) {}
     if (st.img && Date.now() - (st.imgAt || 0) < 120000) o.image = st.img;
     if (st.imgErr) o.imageError = st.imgErr;
     return o;

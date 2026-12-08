@@ -7,7 +7,11 @@ const DEFAULT_HEARTBEAT_MS = 600000; // report state even if nothing changed, ev
 function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, heartbeatMs = DEFAULT_HEARTBEAT_MS }) {
   if (!url || !key) throw new Error('relay: url and key are required');
   const base = url.replace(/\/+$/, '');
-  const seen = new Set();
+  const SEEN_KEY = 'goby.relay.seen';
+  function loadSeen() { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } }
+  function saveSeen(s) { try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-400))); } catch (e) {} }
+  const seen = loadSeen();
+  const results = {};
   let stopped = false;
   let timer = null;
   let lastState = '';
@@ -38,20 +42,24 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
     let delay = pollMs;
     try {
       const { commands = [] } = await call('/commands');
-      const done = [];
-      for (const cmd of commands) {
-        if (!cmd || seen.has(cmd.id)) continue;
-        seen.add(cmd.id);
-        try {
-          await onCommand(cmd);
-        } catch (err) {
-          // Leave it unacked so the next poll tries again; report the failure upward.
-          console.error('relay: command failed', cmd.id, err);
-          continue;
+      const fresh = commands.filter((c) => c && c.id && !seen.has(c.id));
+      if (fresh.length) {
+        for (const cmd of fresh) seen.add(cmd.id);
+        saveSeen(seen);
+        await postState(await getState(), fresh.map((c) => c.id));
+        for (const cmd of fresh) {
+          try {
+            await onCommand(cmd);
+            results[cmd.id] = { ok: true, at: Date.now() };
+          } catch (err) {
+            results[cmd.id] = { ok: false, at: Date.now(), error: String((err && err.message) || err) };
+            console.error('relay: command failed', cmd.id, err);
+          }
         }
-        done.push(cmd.id);
+        await postState(await getState(), []);
+      } else {
+        await postState(await getState(), []);
       }
-      await postState(await getState(), done);
     } catch (err) {
       console.error('relay: poll failed', err.message);
       delay = Math.min(pollMs * 6, 30000); // back off when offline, keep trying
@@ -68,6 +76,7 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
       stopped = true;
       if (timer) clearTimeout(timer);
     },
+    results() { return Object.assign({}, results); },
     // Call this when something changes in the app so the state goes out right away.
     push() {
       return postState(typeof getState === 'function' ? getState() : null).catch(() => {});
