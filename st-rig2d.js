@@ -899,7 +899,12 @@ function drawHeadV5(g,cam,P,ch,L){
   if(bc){
    y-=fBrow*16;
    // الزعل بيرفع طرف الحاجب لجوه، الغضب بينزّله
-   const th=-fTilt*0.45*bc[2], dx=x-bc[0], dy=y-bc[1];
+   if(fBrow<0){
+    const inward=Math.sign(cx-bc[0])||1;
+    const kIn=(x-bc[0])*inward>0?1:0.22;
+    y-=Math.abs(fBrow)*11*kIn;
+   }
+   const th=-fTilt*0.72*bc[2], dx=x-bc[0], dy=y-bc[1];
    x=bc[0]+dx*Math.cos(th)-dy*Math.sin(th);
    y=bc[1]+dx*Math.sin(th)+dy*Math.cos(th);
   }
