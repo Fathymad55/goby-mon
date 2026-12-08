@@ -119,8 +119,9 @@
 
     function diamonds(c) {
       var out = [], gm = geom();
-      for (var pi = 0; pi < P.length; pi++) {
-        var prop = P[pi], a = (c.kf && c.kf[prop]) || [];
+      var props = P.concat(Object.keys(c.kf || {}).filter(function (k) { return k.indexOf('st.') === 0; }));
+      for (var pi = 0; pi < props.length; pi++) {
+        var prop = props[pi], a = (c.kf && c.kf[prop]) || [];
         for (var i = 0; i < a.length; i++) {
           out.push({ c: c, prop: prop, k: a[i], x: xOfT(c.start + a[i].t), y: 0 });
         }
@@ -258,8 +259,9 @@
       var c = selClip();
       if (!c) return null;
       var lt = localT(c, playhead());
-      for (var pi = 0; pi < P.length; pi++) {
-        var prop = P[pi], a = (c.kf && c.kf[prop]) || [];
+      var props = P.concat(Object.keys(c.kf || {}).filter(function (k) { return k.indexOf('st.') === 0; }));
+      for (var pi = 0; pi < props.length; pi++) {
+        var prop = props[pi], a = (c.kf && c.kf[prop]) || [];
         for (var i = 0; i < a.length; i++) if (Math.abs(a[i].t - lt) < 0.02) return { c: c, prop: prop, k: a[i] };
       }
       return null;
