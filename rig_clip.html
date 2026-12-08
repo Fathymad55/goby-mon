@@ -36,13 +36,13 @@ P.seq=[
 ];
 
 const EXPR_T={
- neutral:{eye:1,brow:0,mouthCurve:.2},
- happy:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,cheek:.55,wide:1.07,open:.34},
- sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,wide:.92,squint:.12},
- laugh:{eye:.22,brow:.55,mouthCurve:.95,wide:1.14},
- cry:{eye:.7,brow:-.75,mouthCurve:-.62,wide:1.0,squint:.32,tears:1},
- surprise:{eye:1.25,brow:.8,mouthCurve:.05,wide:.9},
- angry:{eye:.86,brow:-.85,mouthCurve:-.45,tilt:.7,wide:1.02,squint:.34}
+ neutral:{eye:1,brow:0,mouthCurve:.2,mouthW:1,mouthH:1,teeth:.45},
+ happy:{eye:.96,brow:.35,mouthCurve:.75,blush:.25,squint:.16,cheek:.55,wide:1.07,open:.34,mouthW:1.05,mouthH:1,teeth:.55},
+ sad:{eye:.82,brow:-.6,mouthCurve:-.7,tilt:-.55,wide:.92,squint:.12,mouthW:.92,mouthH:.85,teeth:0},
+ laugh:{eye:.22,brow:.55,mouthCurve:.95,wide:1.14,mouthW:1.08,mouthH:1.15,teeth:.6,tongue:1,squint:.5,cheek:.85,blush:.45},
+ cry:{eye:.7,brow:-.75,mouthCurve:-.62,wide:1.0,squint:.32,tears:1,mouthW:.88,mouthH:.9,teeth:0,blush:.2},
+ surprise:{eye:1.25,brow:.8,mouthCurve:.05,wide:.9,open:.32,mouthW:.6,mouthH:1.6,teeth:0},
+ angry:{eye:.86,brow:-.85,mouthCurve:-.45,tilt:.7,wide:1.02,squint:.34,mouthW:1,mouthH:1,teeth:.45}
 };
 if(Q.get('expr')&&EXPR_T[Q.get('expr')])P.seq[P.seq.length-1].expr=EXPR_T[Q.get('expr')];
 if(Q.get('turn'))P.seq[P.seq.length-1].headTurn=parseFloat(Q.get('turn'));
