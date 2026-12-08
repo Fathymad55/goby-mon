@@ -2912,7 +2912,7 @@ function DEF(){
  const t0=5.4, dur=Math.round((t0+vt.dur+1.3)*10)/10;
  return {
   w:1280,h:720,dur:dur,
-  char:{style:"hb",head2d:1,flat:0,skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
+  char:{style:"hb",head2d:0,flat:0,skin:"#e3b08a",hair:"#1f1713",hairStyle:"short",shirt:"#3d6fd6",pants:"#262c40",shoes:"#15161c",
    eye:"#2a2320",height:1,build:1,sleeve:.55,glasses:0,beard:0,outline:1,
    top:"sweater",bottom:"trousers",hat:"none",face:"auto",bodyType:"man"},
   dir:{auto:1,yaw:0},
