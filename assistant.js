@@ -115,25 +115,42 @@
     return t.replace(/\s+/g, ' ').trim();
   }
   function dictMatch(text) {
-    var n = norm(text), dict = window.ASSDICT || [], best = null, bestScore = 0;
-    dict.forEach(function (e) {
+    var n = norm(text), D = window.ASSDICT || { imp: [], obj: [], neg: [], entries: [] };
+    var words = n.split(' ').filter(Boolean);
+    /* gate 1: short. a long sentence is talk, not an order */
+    if (words.length > 12) return { no: 'long' };
+    /* gate 2: it must not be a question or a description */
+    if (/[?\u061F]/.test(text) || /(^| )(هل|ليه|ازاي|امتى|كام|يعني|يعنى)( |$)/.test(n) || /[:()]/.test(text)) return { no: 'question' };
+    /* gate 3: the negative list wins over everything */
+    for (var i = 0; i < D.neg.length; i++) if (n.indexOf(norm(D.neg[i])) >= 0) return { no: 'negative' };
+    /* gate 4: it must open with an imperative aimed at the app */
+    var first = words[0] || '';
+    var isImp = D.imp.some(function (w) { return norm(w) === first || (first.indexOf(norm(w)) === 0 && Math.abs(first.length - norm(w).length) <= 2); });
+    if (!isImp) return { no: 'not_imperative' };
+    /* gate 5: it must name something the editor actually has */
+    var hasObj = D.obj.some(function (w) { return n.indexOf(norm(w)) >= 0; });
+    /* an unambiguous verb on its own is allowed only for the few verbs that cannot mean anything else */
+    var selfVerb = ['وقف', 'كرر', 'اقسم', 'اقطع', 'احفظ', 'صد', 'صدر', 'شغل'].indexOf(first) >= 0;
+    if (!hasObj && !selfVerb) return { no: 'no_object' };
+    var best = null, bestScore = 0;
+    D.entries.forEach(function (e) {
       var ok = e.k.every(function (w) { return n.indexOf(norm(w)) >= 0; });
       if (!ok) return;
       if (e.k.length > bestScore) { best = e; bestScore = e.k.length; }
     });
-    if (!best) return null;
+    if (!best) return { no: 'no_entry' };
     var args = {};
     if (best.arg === 't') {
       var m = n.match(/(\d+(?:\.\d+)?)/);
-      args.t = m ? +m[1] : null;
-      if (args.t == null) return null;
+      if (!m) return { no: 'no_time' };
+      args.t = +m[1];
     } else if (best.arg === 'tool') {
       var tl = toolByName(n);
-      if (!tl) return null;
+      if (!tl) return { no: 'no_tool' };
       args.id = tl.id;
     } else if (best.arg === 'name') {
       var rest = n.replace(/^(احذف|امسح|شيل)\s*/, '').replace(/^الكليب\s*/, '').trim();
-      if (!rest) return { ask: true, cmd: best.cmd, args: {} };
+      if (!rest) return { ask: true, cmd: best.cmd, args: {}, question: 'أنهي كليب أحذف؟' };
       args.name = rest;
     }
     return { cmd: best.cmd, args: args, ask: !!best.ask };
