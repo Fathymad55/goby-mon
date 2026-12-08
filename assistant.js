@@ -163,6 +163,10 @@
   function parse(text) {
     var s = String(text || '').trim();
     if (!s) return null;
+    if (/^(?:انت|أنت|انتي)\s*مين|مين\s*(?:انت|أنت)|انت\s*فتحي|أنت\s*فتحي|انت\s*المساعد|are you (?:instinct|fathy)/i.test(s)) {
+      var P0 = window.ASSTPROFILE || {};
+      return { text: s, say: (P0.self && P0.self.say_when_asked) || 'أنا مساعد جوه المحرر — بشتغل على التايم لاين هنا.' };
+    }
     for (var i = 0; i < RULES.length; i++) {
       var r = RULES[i], m = s.match(r.re);
       if (!m) continue;
@@ -450,7 +454,7 @@
     if (el) return;
     css(); build();
   }
-  window.ASST = { dictMatch: dictMatch, norm: norm, start: start, submit: submit, parse: parse, say: say, nearest: nearest, runModel: runModel, validate: validate, modelAsk: modelAsk, setStub: function (f) { STUB = f; }, getKey: getKey, setKey: setKey };
+  window.ASST = { profile: function () { return window.ASSTPROFILE || null; }, dictMatch: dictMatch, norm: norm, start: start, submit: submit, parse: parse, say: say, nearest: nearest, runModel: runModel, validate: validate, modelAsk: modelAsk, setStub: function (f) { STUB = f; }, getKey: getKey, setKey: setKey };
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 300);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 300); });
 })();
