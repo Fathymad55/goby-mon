@@ -120,10 +120,94 @@
     /* not a command it can map: never guess. Offer the closest known shape, or say plainly that it did not understand */
     var guess = nearest(s);
     if (guess) return { understood: guess, text: s };
+    if (STUB || getKey()) return { text: s, model: true };
     return { text: s, say: pick('مش فاهم الأمر: «' + s + '» — مش هخمّن. الأوامر اللي أعرفها: روح لـ 10 · قسّم عند 8 · شغّل · أضف إزالة الخلفية · احفظ · احذف <اسم الكليب>',
       'Not understood, not guessing: ' + s) };
   }
 
+
+  /* ---------- the model layer: only for what the local parser cannot map.
+     Whatever it answers must resolve to a real bus command, or nothing happens. ---------- */
+  var KEY_STORE = 'goby.asst.key';
+  function getKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
+  function setKey(k) { try { if (k) localStorage.setItem(KEY_STORE, k); else localStorage.removeItem(KEY_STORE); } catch (e) {} }
+  var STUB = null;
+  function catalogList() { try { return window.BUS.catalog(); } catch (e) { return []; } }
+  function modelPrompt() {
+    var cmds = catalogList().filter(function (c) { return !c.long; })
+      .map(function (c) { return c.name + ' args:' + JSON.stringify(c.args || {}); }).join('\n');
+    return 'حوّل جملة عربية عامية إلى أمر واحد من الأوامر دي فقط:\n' + cmds +
+      '\nارجع JSON بس بالشكل {"cmd":"اسم الأمر","args":{...}} أو {"cmd":null} لو مش واضح.';
+  }
+  function modelAsk(text) {
+    if (STUB) return Promise.resolve(STUB(text));
+    var key = getKey();
+    if (!key) return Promise.resolve(null);
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key);
+    var body = { contents: [{ parts: [{ text: modelPrompt() + '\n\nالجملة: ' + text }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } };
+    var ac = new AbortController(), to = setTimeout(function () { ac.abort(); }, 6000);
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(to);
+        var c = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0];
+        return (c && c.text) || null;
+      })
+      .catch(function () { clearTimeout(to); return '__timeout__'; });
+  }
+  /* nothing reaches the timeline unless it passes every one of these */
+  function validate(raw) {
+    if (raw === '__timeout__') return { ok: false, why: 'slow' };
+    if (raw == null || String(raw).trim() === '') return { ok: false, why: 'empty' };
+    var o = raw;
+    if (typeof raw === 'string') { try { o = JSON.parse(raw); } catch (e) { return { ok: false, why: 'garbage' }; } }
+    if (!o || typeof o !== 'object' || !o.cmd) return { ok: false, why: 'garbage' };
+    var known = catalogList().filter(function (c) { return c.name === o.cmd; })[0];
+    if (!known) return { ok: false, why: 'unknown_cmd' };
+    var args = (o.args && typeof o.args === 'object') ? o.args : {}, spec = known.args || {}, out = {};
+    var NUMK0 = { t: 1, start: 1, dur: 1, w: 1, h: 1, fps: 1 };
+    Object.keys(args).forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(spec, k) || NUMK0[k]) out[k] = args[k];
+    });
+    var bad = false, NUMK = { t: 1, start: 1, dur: 1, w: 1, h: 1, fps: 1 };
+    Object.keys(out).forEach(function (k) {
+      var isText = (k === 'id' || k === 'name' || k === 'text');
+      if (!isText && (NUMK[k] || spec[k])) {
+        var n = Number(out[k]);
+        if (out[k] === '' || out[k] === null || !isFinite(n)) bad = true; else out[k] = n;
+      } else if (out[k] == null) { bad = true; }
+    });
+    if (bad) return { ok: false, why: 'bad_args' };
+    return { ok: true, cmd: known.name, args: out };
+  }
+  var WHY = {
+    slow: ['الموديل اتأخر — مفيش حاجة اتعملت', 'Model too slow - nothing done'],
+    empty: ['الموديل رجّع فاضي — مفيش حاجة اتعملت', 'Empty answer - nothing done'],
+    garbage: ['رد غير مفهوم — مفيش حاجة اتعملت', 'Unreadable answer - nothing done'],
+    unknown_cmd: ['فهم حاجة مش موجودة في البرنامج — مفيش حاجة اتعملت', 'Unknown command - nothing done'],
+    bad_args: ['الأمر ناقص أو غلط — مفيش حاجة اتعملت', 'Bad arguments - nothing done']
+  };
+  function explain(why) { var w = WHY[why] || WHY.garbage; return pick(w[0], w[1]); }
+  function runModel(text) {
+    return modelAsk(text).then(function (raw) {
+      var v = validate(raw);
+      if (!v.ok) { say(explain(v.why), 'bad'); return v; }
+      say(pick('فهمت إنك تقصد: ' + v.cmd + ' — أنفّذ؟', 'Understood: ' + v.cmd + ' — run it?'), 'me');
+      return new Promise(function (res) {
+        var bar = document.createElement('div');
+        bar.className = 'aconf';
+        bar.innerHTML = '<button data-y="1">' + pick('أيوه', 'Yes') + '</button><button data-n="1">' + pick('لأ', 'No') + '</button>';
+        logEl.appendChild(bar); logEl.scrollTop = logEl.scrollHeight;
+        bar.addEventListener('click', function (e) {
+          var b = e.target.closest('button'); if (!b) return;
+          bar.remove();
+          if (b.dataset.n) { say(pick('اتلغى — مفيش حاجة اتعملت', 'Cancelled - nothing done')); res({ ok: false, why: 'declined' }); return; }
+          try { run(v.cmd, v.args); say(pick('اتنفّذ: ' + v.cmd, 'Ran: ' + v.cmd), 'ok'); res({ ok: true, cmd: v.cmd }); }
+          catch (err) { say(pick('فشل: ', 'Failed: ') + err.message, 'bad'); res({ ok: false, why: 'error' }); }
+        });
+      });
+    });
+  }
   /* ---------- confirmations: delete and export never run on their own ---------- */
   function askConfirm(kind, text) {
     pend = { kind: kind, text: text };
@@ -156,6 +240,7 @@
     var p = parse(text);
     if (!p) return;
     say('> ' + p.text, 'me');
+    if (p.model) { say(pick('بفكر…', 'Thinking…'), 'me', true); runModel(p.text); return; }
     if (p.confirm) { askConfirm(p.confirm, p.text); return; }
     if (p.understood) {
       /* it shows the reading first, then waits for the yes before anything changes */
@@ -181,11 +266,16 @@
     el.id = 'asst';
     el.innerHTML =
       '<div class="ahd"><b>' + pick('المساعد', 'Assistant') + '</b><s class="adot"></s>' +
+      '<button id="asstGear" title="' + pick('إعدادات', 'Settings') + '">⚙</button>' +
       '<span class="ahint">' + pick('بينفّذ جوّه البرنامج فورًا', 'Runs inside the app') + '</span></div>' +
       '<div class="alog" id="asstLog"></div>' +
       '<div class="arow"><input id="asstIn" type="text" placeholder="' + pick('اكتب أمر… مثال: روح لـ 10', 'Type a command…') + '">' +
       '<button id="asstMic" title="' + pick('ميكروفون', 'Mic') + '">🎙</button>' +
-      '<button id="asstGo">' + pick('نفّذ', 'Run') + '</button></div>';
+      '<button id="asstGo">' + pick('نفّذ', 'Run') + '</button></div>' +
+      '<div class="acfg" id="asstCfg"><label>' + pick('مفتاح Google AI Studio (بيفضل على جهازك بس)', 'Google AI Studio key (stays on this machine)') + '</label>' +
+      '<div class="arow" style="padding:0"><input id="asstKey" type="password" placeholder="AIza…" autocomplete="off">' +
+      '<button id="asstKeySave">' + pick('حفظ', 'Save') + '</button></div>' +
+      '<span class="anote" id="asstKeyNote"></span></div>';
     document.body.appendChild(el);
     logEl = el.querySelector('#asstLog');
     inp = el.querySelector('#asstIn');
@@ -195,6 +285,16 @@
     inp.addEventListener('focus', function () { el.classList.add('open'); setTimeout(fitTimeline, 0); });
     inp.addEventListener('blur', function () { setTimeout(function () { if (!el.querySelector('.aconf')) { el.classList.remove('open'); fitTimeline(); } }, 120); });
     el.querySelector('.ahd').addEventListener('dblclick', function () { el.classList.toggle('open'); });
+    var cfg = el.querySelector('#asstCfg');
+    el.querySelector('#asstGear').addEventListener('click', function () { cfg.classList.toggle('on'); });
+    var kn = el.querySelector('#asstKeyNote');
+    function noteKey() { kn.textContent = getKey() ? pick('فيه مفتاح محفوظ على الجهاز', 'A key is saved on this machine') : pick('مفيش مفتاح — الأوامر المحلية بس', 'No key - local commands only'); }
+    noteKey();
+    el.querySelector('#asstKeySave').addEventListener('click', function () {
+      var v = el.querySelector('#asstKey').value.trim();
+      setKey(v); el.querySelector('#asstKey').value = ''; noteKey();
+      say(v ? pick('اتحفظ المفتاح على جهازك — مش هيتبعت في أي لوج', 'Key saved on your machine') : pick('اتشال المفتاح', 'Key removed'), 'ok');
+    });
     wireMic();
     say(pick('جاهز — اكتب أمر أو دوس المايك', 'Ready'), 'ok', true);
   }
@@ -252,7 +352,12 @@
       '#asst button:hover{background:#233045}' +
       '#asst button.on{background:#2a3b52;color:#fff}' +
       '#asst .aconf{display:flex;gap:6px;align-items:center;padding:5px 0;color:#e5c07b}' +
-      '#asst .aconf button{padding:3px 8px}';
+      '#asst .aconf button{padding:3px 8px}' +
+      '#asst .acfg{display:none;padding:6px 8px;border-top:1px solid #1d2634}' +
+      '#asst .acfg.on{display:block}' +
+      '#asst .acfg label{display:block;font-size:10.5px;color:#7d8a9d;margin-bottom:4px}' +
+      '#asst .anote{display:block;font-size:10px;color:#6d7b8e;margin-top:3px}' +
+      '#asst .ahd button{padding:2px 6px;font-size:11px}';
     document.head.appendChild(s);
   }
 
@@ -277,7 +382,7 @@
     if (el) return;
     css(); build();
   }
-  window.ASST = { start: start, submit: submit, parse: parse, say: say, nearest: nearest };
+  window.ASST = { start: start, submit: submit, parse: parse, say: say, nearest: nearest, runModel: runModel, validate: validate, modelAsk: modelAsk, setStub: function (f) { STUB = f; }, getKey: getKey, setKey: setKey };
   if (document.readyState === 'complete' || document.readyState === 'interactive') setTimeout(start, 300);
   else document.addEventListener('DOMContentLoaded', function () { setTimeout(start, 300); });
 })();
