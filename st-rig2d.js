@@ -845,8 +845,8 @@ function drawSleevesV5(g,cam,P,ch){
   g.fillStyle=shirt; g.fill(); g.strokeStyle=ink; g.lineWidth=2.2; g.lineJoin="round"; g.stroke();
  }
 }
-/* راس من الجنب: بروفايل مرسوم بنفس وزن الخط والألوان بتاعة الوش الأمامي.
-   الكارت الجانبي مستوي على محور الراس الأمامي (headF)، فبيلف مع الراس زي الأمامي. */
+/* راس من الجنب: نفس نسب الوش الأمامي — عين بيضة كبيرة، فم عريض، دقن قصير مدور،
+   غرة وديل في السيلويت. الكارت مستوي على محور الراس الأمامي فبيلف مع الراس. */
 function drawHeadSide(g,cam,P,ch,L){
  const HD=window.HEAD; if(!HD||!HD.white)return;
  const hc=cam.proj(P.headC); if(!hc.vis)return;
@@ -861,50 +861,72 @@ function drawHeadSide(g,cam,P,ch,L){
  const k=k3*hc.s, ST=STYLE_OF(ch), ink=ST.ink||(ch.flat?"#141414":"#241a12");
  const ex=P.expr||{}, ea=clamp(ch.exprAmt==null?1:ch.exprAmt,0,1.6);
  const br=clamp((ex.brow||0)*ea,-1.2,1.2), mc=clamp((ex.mouthCurve==null?.25:ex.mouthCurve)*ea,-1,1);
- const eo=clamp((ex.eye==null?1:ex.eye),0.05,1.5);
+ const eo=clamp((ex.eye==null?1:ex.eye)*(1-0),0.05,1.5);
+ const wd=clamp(1+(((ex.wide==null?1:ex.wide)-1)*ea),0.75,1.35);
  const opM=clamp(Math.max((P.mouth&&P.mouth.o)||0,0.10+0.55*Math.max(0,mc-0.25)),0,1);
- const path=(pl,fill,lw)=>{g.beginPath();for(let i=0;i<pl.length;i++){const q=map(pl[i]);if(i)g.lineTo(q[0],q[1]);else g.moveTo(q[0],q[1]);}g.closePath();
+ const skin=ch.skin||"#f2efe8", hairC=ch.hair||"#3a2418";
+ const path=(pl,fill,lw)=>{g.beginPath();for(let i2=0;i2<pl.length;i2++){const q=map(pl[i2]);if(i2)g.lineTo(q[0],q[1]);else g.moveTo(q[0],q[1]);}g.closePath();
   if(fill){g.fillStyle=fill;g.fill();}g.strokeStyle=ink;g.lineWidth=Math.max(1,k*lw*ST.lw);g.lineJoin="round";g.lineCap="round";g.stroke();};
- // كتلة الشعر ورا الأول عشان تبان حوالين الجمجمة
- const hair=[[404,214],[396,146],[440,96],[500,68],[556,78],[586,120],[560,142],[512,134],[472,168],[446,220],[440,286],[446,330],[404,320]];
- path(hair,ch.hair||"#3a2418",3.4);
- // الديل ورا الراس
- path([[430,240],[404,262],[384,300],[376,344],[384,378],[408,360],[424,318],[436,278]],shadeC(ch.hair||"#3a2418",.94),3.2);
- // الجمجمة والوش: جبهة، حاجب، قصبة، مناخير، شفة، دقن، فك
- const face=[[540,88],[598,118],[620,152],[626,186],[618,204],[628,226],[648,250],[650,262],[634,268],[624,276],[634,290],[628,298],[634,312],[620,340],[578,370],[550,390],[518,396],[488,390],[462,358],[448,304],[444,242],[452,172],[484,112],[512,90]];
- path(face,ch.skin||"#f2efe8",3.4);
- // غرة قدام على الجبهة زي الرسمة الأمامية
- path([[522,92],[566,92],[590,122],[568,142],[536,138],[512,116]],ch.hair||"#3a2418",3.0);
+ // الشعر الأول: كتلة الجمجمة + الديل الطويل زي الأمامية
+ path([[418,206],[412,148],[452,100],[510,74],[564,84],[598,126],[570,152],[522,144],[480,178],[454,228],[448,292],[454,336],[416,328]],hairC,3.4);
+ path([[446,236],[414,252],[388,296],[372,352],[366,404],[394,398],[418,352],[438,296]],shadeC(hairC,.94),3.2);
+ path([[450,234],[432,246],[434,268],[454,260]],shadeC(hairC,1.35),2.4);
+ // رقبة بعرض في المنظر الجانبي (الرقبة الرسمية رفيعة من الجنب)
+ path([[496,326],[558,326],[562,436],[494,436]],shadeC(skin,.97),3.0);
+ // الوش: جبهة، قصبة، مناخير قصيرة، شفة، دقن قصير مدور
+ path([[540,92],[598,124],[618,158],[626,192],[618,210],[640,238],[658,250],[662,258],[640,262],[628,268],[634,278],[626,286],[632,298],[626,316],[608,332],[566,346],[528,352],[496,344],[468,326],[452,290],[448,236],[456,170],[486,118],[512,94]],skin,3.4);
+ // غرة على الجبهة
+ path([[520,96],[566,92],[598,130],[572,154],[534,146],[512,120]],hairC,3.0);
  // ودن
- path([[448,248],[470,240],[476,262],[468,292],[450,298],[440,272]],ch.skin||"#f2efe8",2.4);
- // عين بروفايل: قوس + بؤبؤ لقدام + جفن + حاجب
+ path([[462,256],[478,250],[482,270],[476,292],[462,296],[454,276]],shadeC(skin,.97),2.2);
  {
-  const ey=242-br*6;
-  const a=map([590,ey-20]),b=map([626,ey-22]),c2=map([642,ey+3]),d=map([600,ey+15]);
-  g.beginPath();g.moveTo(a[0],a[1]);g.quadraticCurveTo(b[0],b[1],c2[0],c2[1]);g.quadraticCurveTo(d[0],d[1],a[0],a[1]);g.closePath();
-  g.fillStyle="#ffffff";g.fill();g.strokeStyle=ink;g.lineWidth=Math.max(1.6,k*4.4*ST.lw);g.stroke();
-  const pr2=map([622,ey+1]);
-  if(pr2.vis){g.beginPath();g.arc(pr2[0],pr2[1],Math.max(2,k*11*Math.min(1,eo*.85)),0,TAU);g.fillStyle=ink;g.fill();
-   g.beginPath();g.arc(pr2[0]-Math.max(1,k*2.4),pr2[1]-Math.max(1,k*2.4),Math.max(.8,k*2.2),0,TAU);g.fillStyle="#ffffff";g.fill();}
-  const l1=map([600,ey-12]),l2=map([626,ey-4]);
-  g.beginPath();g.moveTo(l1[0],l1[1]);g.quadraticCurveTo((l1[0]+l2[0])/2,l1[1]+k*(2+(1-eo)*12),l2[0],l2[1]);
-  g.strokeStyle=ink;g.lineWidth=Math.max(1.6,k*4.6*ST.lw);g.lineCap="round";g.stroke();
-  const b1=map([588,ey-34-br*10]),b2=map([612,ey-38-br*13]),b3=map([632,ey-30-br*9]);
-  g.beginPath();g.moveTo(b1[0],b1[1]);g.quadraticCurveTo(b2[0],b2[1],b3[0],b3[1]);
-  g.strokeStyle=ink;g.lineWidth=Math.max(2.2,k*7.5*ST.lw);g.lineCap="round";g.stroke();
+  const e1=map([466,264]), e2=map([474,266]), e3=map([470,284]);
+  g.beginPath();g.moveTo(e1[0],e1[1]);g.quadraticCurveTo(e2[0],e2[1],e3[0],e3[1]);
+  g.strokeStyle=ink;g.lineWidth=Math.max(1,k*2.6*ST.lw);g.lineCap="round";g.stroke();
  }
- // فم من الجنب
+ // عين: بيضة كبيرة بنفس حجم عين الأمامية، مقصوصة بالمنظر الجانبي
  {
-  const my=304-mc*5;
-  const a=map([628,my-mc*5]),b=map([652,my-mc*5+opM*8]);
-  if(opM>0.18){
-   const lo=map([628,my+opM*13]),mid=map([642,my+opM*15]);
-   g.beginPath();g.moveTo(a[0],a[1]);g.quadraticCurveTo(mid[0],mid[1],b[0],b[1]);g.quadraticCurveTo(mid[0],mid[1]+k*2,a[0],a[1]);g.closePath();
-   g.fillStyle="#5a2b25";g.fill();g.strokeStyle=ink;g.lineWidth=Math.max(2,k*5*ST.lw);g.stroke();
-  } else {
-   g.beginPath();g.moveTo(a[0],a[1]);g.quadraticCurveTo((a[0]+b[0])/2,b[1]+k*3,b[0],b[1]);
-   g.strokeStyle=ink;g.lineWidth=Math.max(2,k*5*ST.lw);g.lineCap="round";g.stroke();
+  const ex0=580, ey=232-br*7;
+  const erx=34*Math.min(1,0.85+eo*0.2), ery=44*Math.min(1.1,0.75+eo*0.35);
+  const ctr=map([ex0,ey]), rr=erx*k, rr2=ery*k;
+  if(ctr&&isFinite(ctr[0])){
+   g.beginPath();g.ellipse(ctr[0],ctr[1],rr,rr2,0,0,TAU);
+   g.fillStyle="#ffffff";g.fill();
+   g.strokeStyle=ink;g.lineWidth=Math.max(1.8,k*5*ST.lw);g.stroke();
+   // البؤبؤ ناحية قدام + لمعة
+   const pc2=map([ex0+erx*0.35,ey+ery*0.02]);
+   if(pc2&&isFinite(pc2[0])){
+    const pr3=Math.max(2.2,k*20*Math.min(1.15,eo));
+    g.save();g.beginPath();g.ellipse(ctr[0],ctr[1],rr,rr2,0,0,TAU);g.clip();
+    g.beginPath();g.arc(pc2[0],pc2[1],pr3,0,TAU);g.fillStyle=ink;g.fill();
+    g.beginPath();g.arc(pc2[0]-pr3*0.45,pc2[1]-pr3*0.45,pr3*0.34,0,TAU);g.fillStyle="#ffffff";g.fill();
+    // الجفن: قوس بيتنزّل مع قفل العين
+    const lid=lerp(-ery*1.05,ery*0.55,1-Math.min(1,eo));
+    g.beginPath();g.moveTo(ctr[0]-rr,ctr[1]);
+    g.quadraticCurveTo(ctr[0],ctr[1]+lid*k*1.0,ctr[0]+rr,ctr[1]);
+    g.strokeStyle=ink;g.lineWidth=Math.max(1.6,k*4.4*ST.lw);g.stroke();
+    g.restore();
+   }
   }
+  // حاجب تقيل فوق العين
+  const b1=map([ex0-erx-2,ey-ery-14-br*10]), b2=map([ex0+2,ey-ery-24-br*14]), b3=map([ex0+erx+6,ey-ery-10-br*8]);
+  g.beginPath();g.moveTo(b1[0],b1[1]);g.quadraticCurveTo(b2[0],b2[1],b3[0],b3[1]);
+  g.strokeStyle=ink;g.lineWidth=Math.max(2.4,k*8*ST.lw);g.lineCap="round";g.stroke();
+ }
+ // فم بعرض فم الأمامية
+ {
+  const my=306-mc*5, mw=60*wd;
+  const a=map([624,my-mc*2]), b=map([624-mw,my-mc*7]);
+  const cTop=map([624-mw*0.45,my+mc*7-opM*9]), cBot=map([624-mw*0.45,my+mc*7+opM*24]);
+  g.beginPath();g.moveTo(a[0],a[1]);g.quadraticCurveTo(cTop[0],cTop[1],b[0],b[1]);g.quadraticCurveTo(cBot[0],cBot[1],a[0],a[1]);g.closePath();
+  if(opM>0.14){g.fillStyle="#5a2b25";g.fill();}
+  g.strokeStyle=ink;g.lineWidth=Math.max(2,k*5.5*ST.lw);g.lineJoin="round";g.stroke();
+ }
+ // فتحة منخير
+ {
+  const n1=map([642,254]), n2=map([630,258]);
+  g.beginPath();g.moveTo(n1[0],n1[1]);g.quadraticCurveTo((n1[0]+n2[0])/2,n1[1]+k*4,n2[0],n2[1]);
+  g.strokeStyle=ink;g.lineWidth=Math.max(1.4,k*3.4*ST.lw);g.lineCap="round";g.stroke();
  }
 }
 function drawHeadV5(g,cam,P,ch,L){
