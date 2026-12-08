@@ -14,7 +14,22 @@
   }
   function has(c, prop) { return !!(c && c.kf && c.kf[prop] && c.kf[prop].length); }
 
-  function easeFn(e, t) {
+  function bez(b, t) {
+    /* cubic bezier with control points b=[x1,y1,x2,y2], solved for y at x=t */
+    if (!b || b.length !== 4) return t;
+    var x1 = b[0], y1 = b[1], x2 = b[2], y2 = b[3];
+    var lo = 0, hi = 1, u = t;
+    for (var i = 0; i < 18; i++) {
+      var xx = 3 * (1 - u) * (1 - u) * u * x1 + 3 * (1 - u) * u * u * x2 + u * u * u;
+      if (Math.abs(xx - t) < 1e-4) break;
+      if (xx < t) lo = u; else hi = u;
+      u = (lo + hi) / 2;
+    }
+    return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
+  }
+
+  function easeFn(e, t, b) {
+    if (b && b.length === 4) return bez(b, t);
     switch (e) {
       case 'in': return t * t * t;
       case 'out': return 1 - Math.pow(1 - t, 3);
@@ -35,7 +50,7 @@
       var k0 = a[i], k1 = a[i + 1];
       if (lt >= k0.t && lt <= k1.t) {
         var span = Math.max(1e-6, k1.t - k0.t);
-        var u = easeFn(k1.e || 'linear', (lt - k0.t) / span);
+        var u = easeFn(k0.e || 'linear', (lt - k0.t) / span, k0.b);
         return k0.v + (k1.v - k0.v) * u;
       }
     }
@@ -208,7 +223,8 @@
         '<div class="kfh"><b>' + pick('الكي فريمز', 'Keyframes') + '</b><span class="sp"></span>' +
         '<button data-a="copy" title="' + pick('نسخ', 'Copy') + '">⧉</button>' +
         '<button data-a="paste" title="' + pick('لصق عند المؤشر', 'Paste at playhead') + '">📋</button>' +
-        '<button data-a="delall" title="' + pick('مسح كل الكي فريمز', 'Delete all keyframes') + '">🗑</button></div>' +
+        '<button data-a="delall" title="' + pick('مسح كل الكي فريمز', 'Delete all keyframes') + '">🗑</button>' +
+        '<button data-a="curve" title="' + pick('منحنى التسارع', 'Easing curve') + '">∿</button></div>' +
         '<div class="kfb"></div>';
       (opts.panelHost || document.getElementById('stage')).appendChild(panel);
       panel.addEventListener('click', function (e) {
@@ -218,9 +234,15 @@
         if (a === 'copy') copySel();
         if (a === 'paste') pasteAt();
         if (a === 'delall') delAll();
+        if (a === 'curve') openCurve();
       });
       panel.addEventListener('change', function (e) {
         var inp = e.target;
+        if (inp.dataset.param) {
+          var c = selClip();
+          if (c) { recordParam(c, inp.dataset.param, +inp.value, localT(c, playhead())); tl.render(); panelPaint(); if (opts.onChange) opts.onChange(); }
+          return;
+        }
         if (!inp.dataset.prop) return;
         applyNumber(inp.dataset.prop, +inp.value);
       });
@@ -261,8 +283,21 @@
       var easeSel = '<select data-ease="' + (k ? k.prop : '') + '">' + EASE.map(function (x) {
         return '<option value="' + x + '"' + (k && k.k.e === x ? ' selected' : '') + '>' + easeName(x) + '</option>';
       }).join('') + '</select>';
+      var prm = '';
+      if (isStudio(c)) {
+        var ks = paramKeys(c);
+        if (ks.length) {
+          prm = '<div class="kt" style="margin-top:4px">' + pick('بارامترات الأداة', 'Tool parameters') + '</div>' +
+            ks.map(function (key) {
+              var v = paramsAt(c, lt)[key];
+              var n = (c.kf && c.kf['st.' + key] || []).length;
+              return '<label data-p="st.' + key + '"><span>' + key + '</span>' +
+                '<input type="number" step="0.01" data-param="' + key + '" value="' + (+v).toFixed(3) + '"><b class="kc">' + n + '</b></label>';
+            }).join('');
+        }
+      }
       body.innerHTML = '<div class="kt">' + pick('الوقت', 'Time') + ': ' + lt.toFixed(2) + 's</div>' +
-        rows + '<div class="ke">' + pick('تسارع', 'Easing') + ' ' + easeSel + '</div>';
+        rows + '<div class="ke">' + pick('تسارع', 'Easing') + ' ' + easeSel + '</div>' + prm;
     }
 
     function label(p) {
@@ -479,15 +514,89 @@
     });
     previewHandlers();
 
+    /* ---------- tool parameters as keyframable properties ---------- */
+    function isStudio(c) { return !!(c && c.st && c.st.params); }
+    function paramKeys(c) {
+      if (!isStudio(c)) return [];
+      return Object.keys(c.st.params).filter(function (k) { return typeof c.st.params[k] === 'number'; });
+    }
+    function paramsAt(c, lt) {
+      var out = {};
+      if (!isStudio(c)) return out;
+      Object.keys(c.st.params).forEach(function (k) {
+        out[k] = valueAt(c, 'st.' + k, lt, c.st.params[k]);
+      });
+      return out;
+    }
+    function recordParam(c, key, v, lt) { return record(c, 'st.' + key, v, lt); }
+
+    /* ---------- curve editor for the selected keyframe (bezier + presets) ---------- */
+    var CURVES = [
+      { id: 'linear', ar: 'خطي', en: 'Linear', b: [0, 0, 1, 1] },
+      { id: 'smooth', ar: 'ناعم', en: 'Smooth', b: [0.42, 0, 0.58, 1] },
+      { id: 'snap', ar: 'خطف', en: 'Snap', b: [0.9, 0.02, 1, 0.2] },
+      { id: 'hold', ar: 'توقف', en: 'Hold', b: [0.99, 0, 1, 0] },
+      { id: 'back', ar: 'ارتداد', en: 'Back', b: [0.34, 1.56, 0.64, 1] },
+      { id: 'soft', ar: 'هادي', en: 'Soft', b: [0.25, 0.1, 0.25, 1] }
+    ];
+    var curveBox = null;
+    function openCurve() {
+      var k = curKey();
+      if (!k) { toast(pick('اختار كي فريم الأول', 'Select a keyframe first')); return; }
+      if (curveBox) { curveBox.remove(); curveBox = null; return; }
+      curveBox = document.createElement('div');
+      curveBox.id = 'kfcurve';
+      curveBox.innerHTML = '<b>' + pick('منحنى التسارع', 'Easing curve') + '</b>' +
+        '<canvas width="180" height="120"></canvas>' +
+        '<div class="cp">' + CURVES.map(function (c) {
+          return '<button data-c="' + c.id + '">' + pick(c.ar, c.en) + '</button>';
+        }).join('') + '</div>';
+      document.body.appendChild(curveBox);
+      var cv = curveBox.querySelector('canvas'), g2 = cv.getContext('2d');
+      function paint() {
+        var b = k.k.b || [0.42, 0, 0.58, 1];
+        g2.clearRect(0, 0, 180, 120);
+        g2.strokeStyle = '#26303f'; g2.strokeRect(10.5, 10.5, 160, 100);
+        g2.beginPath();
+        for (var i = 0; i <= 60; i++) {
+          var t = i / 60, y = bez(b, t);
+          var x = 10 + t * 160, yy = 110 - y * 100;
+          i ? g2.lineTo(x, yy) : g2.moveTo(x, yy);
+        }
+        g2.strokeStyle = '#7cc4ff'; g2.lineWidth = 1.6; g2.stroke();
+        [[10 + b[0] * 160, 110 - b[1] * 100], [10 + b[2] * 160, 110 - b[3] * 100]].forEach(function (p) {
+          g2.beginPath(); g2.arc(p[0], p[1], 4, 0, Math.PI * 2);
+          g2.fillStyle = '#ffd166'; g2.fill();
+        });
+      }
+      paint();
+      curveBox.querySelectorAll('button[data-c]').forEach(function (btn) {
+        btn.onclick = function () {
+          var c = CURVES.filter(function (x) { return x.id === btn.dataset.c; })[0];
+          k.k.b = c.b.slice(); k.k.e = 'bezier';
+          paint(); tl.render(); applyPreview(); panelPaint();
+        };
+      });
+    }
+
     var api = {
       record: record, valueAt: valueAt, transformOf: transformOf, panelPaint: panelPaint,
       applyPreview: applyPreview, delAll: delAll, copySel: copySel, pasteAt: pasteAt,
-      selected: function () { return clip.slice(); }, props: P
+      selected: function () { return clip.slice(); }, props: P,
+      paramsAt: paramsAt, paramKeys: paramKeys, recordParam: recordParam, isStudio: isStudio, openCurve: openCurve
     };
     window.KF = api;
     setTimeout(function () { panelPaint(); applyPreview(); }, 0);
     return api;
   }
+
+  var css = document.createElement('style');
+  css.textContent = '#kfcurve{position:fixed;inset-inline-start:300px;bottom:70px;z-index:900;background:#161d28;border:1px solid #33405a;' +
+    'border-radius:10px;padding:9px;display:flex;flex-direction:column;gap:7px;color:#c2cad8;font-size:11.5px;box-shadow:0 14px 30px #000a}' +
+    '#kfcurve canvas{background:#0d1219;border-radius:7px}' +
+    '#kfcurve .cp{display:flex;flex-wrap:wrap;gap:4px;max-width:180px}' +
+    '#kfcurve .cp button{background:#1b2330;border:1px solid #2f3a4b;border-radius:6px;color:#c2cad8;font-size:10.5px;padding:2px 6px;cursor:pointer}';
+  document.head.appendChild(css);
 
   window.KF2 = { attach: attach, record: record, valueAt: valueAt, transformOf: transformOf, P: P, EASE: EASE };
 })();
