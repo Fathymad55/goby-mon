@@ -386,7 +386,7 @@
       el.querySelectorAll('.acfg').forEach(function (c) { c.classList.toggle('on', open); });
       el.classList.add('open');
       if (open) { var rk0 = el.querySelector('#asstRelayKey'); if (rk0 && window.ASSTBRIDGE && ASSTBRIDGE.keyValue) rk0.value = ASSTBRIDGE.keyValue(); }
-      setTimeout(fitTimeline, 0);
+      try { if (el.classList.contains('open')) setTimeout(fitTimeline, 0); } catch (e) {}
     });
     var kn = el.querySelector('#asstKeyNote');
     function noteKey() { kn.textContent = getKey() ? pick('فيه مفتاح محفوظ على الجهاز', 'A key is saved on this machine') : pick('مفيش مفتاح — الأوامر المحلية بس', 'No key - local commands only'); }
