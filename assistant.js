@@ -127,7 +127,9 @@
     /* gate 2: it must not be a question or a description */
     if (/[?\u061F]/.test(text) || /(^| )(هل|ليه|ازاي|امتى|كام|يعني|يعنى)( |$)/.test(n) || /[:()]/.test(text)) return { no: 'question' };
     /* gate 3: the negative list wins over everything */
-    for (var i = 0; i < D.neg.length; i++) { var g = norm(D.neg[i]); if (!g) continue; if (n.indexOf(g) >= 0) return { no: 'negative' }; }
+    for (var i = 0; i < D.neg.length; i++) { var g = norm(D.neg[i]).trim(); if (!g) continue;
+      if (g.indexOf(' ') >= 0) { if (n.indexOf(g) >= 0) return { no: 'negative' }; }
+      else if (n.split(' ').indexOf(g) >= 0) return { no: 'negative' }; }
     /* gate 4: it must open with an imperative aimed at the app */
     var first = words[0] || '';
     var isImp = D.imp.some(function (w) { return norm(w) === first || (first.indexOf(norm(w)) === 0 && Math.abs(first.length - norm(w).length) <= 2); });
@@ -153,16 +155,27 @@
       var tl = toolByName(n);
       if (!tl) return { no: 'no_tool' };
       args.id = tl.id;
-    } else if (best.arg === 'name') {
-      var rest = n.replace(/^(احذف|امسح|شيل)\s*/, '').replace(/^الكليب\s*/, '').trim();
-      if (!rest) return { ask: true, cmd: best.cmd, args: {}, question: 'أنهي كليب أحذف؟' };
-      args.name = rest;
+    } else if (best.arg === 'name' || best.arg === 'plate' || best.arg === 'preset') {
+      var drop = ['بلاطه','بلايت','بيئه','مؤثر','صوت','كاميرا','كليب','الكليب','لي','علي','في','فى','عند','من','اسمه','اسمها'];
+      var ws = n.split(' ');
+      var rest = ws.filter(function (w, i) { return i > 0 && drop.indexOf(w) < 0; }).join(' ').trim();
+      if (!rest && best.arg === 'name') return { ask: true, cmd: best.cmd, args: {}, question: 'أنهي كليب أحذف؟' };
+      if (!rest) return { no: 'no_arg' };
+      if (best.arg === 'name') args.name = rest;
+      else if (best.arg === 'plate') args.plate = rest;
+      else args.preset = rest;
     }
     return { cmd: best.cmd, args: args, ask: !!best.ask };
   }
   function parse(text) {
     var s = String(text || '').trim();
     if (!s) return null;
+    /* أمر صريح على أداة: القاموس بيكسب أي إجابة، عشان «ضيف مؤثر» تنفّذ مش تتشرح */
+    var dm0 = dictMatch(s);
+    if (dm0 && dm0.cmd) {
+      if (dm0.cmd === 'clip.delete') return { confirm: 'delete', text: s, cmd: dm0.cmd, args: dm0.args };
+      return { cmd: dm0.cmd, args: dm0.args || {}, ask: !!dm0.ask, text: s };
+    }
     /* سؤال حرفة: بيجاوب من ملف الحرفة اللي البرنامج شايله، مش من معرفة عامة */
     if (window.ASSTCAPS) { var C0 = window.ASSTCAPS.answer(s); if (C0) return { text: s, say: C0 }; }
     if (/أحسن طريقة|افضل طريقة|أفضل طريقة|إزاي أعمل|ازاي اعمل|إيه أحسن|ايه احسن|how do i|best way/i.test(s) && window.ASSTCRAFT) {

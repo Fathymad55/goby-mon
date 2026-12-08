@@ -147,7 +147,7 @@ for _h in ("index.html","shell2.html"):
         if _src.startswith(("http","//","data:")): continue
         _clean=_src.split("?")[0]
         _dstf=os.path.join(o,_clean); _srcf=os.path.join(d,_clean)
-        if os.path.exists(_dstf): continue
+        if os.path.exists(_dstf) and os.path.getmtime(_dstf)>=os.path.getmtime(_srcf): continue
         if os.path.exists(_srcf):
             os.makedirs(os.path.dirname(_dstf),exist_ok=True); wr(_dstf,rd(_srcf)); _copied.append(_clean)
         else: _miss.append(_h+" -> "+_src)
