@@ -829,18 +829,23 @@ function drawHeadV5(g,cam,P,ch,L){
   return [q.x,q.y];
  };
  const ink=ch.flat?"#141414":"#241a12";
- const paint=(polys,fill,lwm,doFill)=>{
+ const wgH=wgt*0.45;
+ const RGh=wgH>0.001?vnorm(vadd(vmul(RG0,1-wgH),vmul(vmul(cr0,vdot(RG0,cr0)>=0?1:-1),wgH))):RG0;
+ const mapH=p=>{const u=(p[0]-cx)*k3, v=-(p[1]-cy)*k3;
+  const q=cam.proj(vadd(P.headC,vadd(vmul(RGh,u),vmul(UP,v)))); return [q.x,q.y];};
+ const paint=(polys,fill,lwm,doFill,mf)=>{
   if(!polys)return;
   for(const pl of polys){
    g.beginPath();
-   for(let i=0;i<pl.length;i++){const q=map(pl[i]); if(i)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
+   const M2=mf||map;
+   for(let i=0;i<pl.length;i++){const q=M2(pl[i]); if(i)g.lineTo(q[0],q[1]); else g.moveTo(q[0],q[1]);}
    g.closePath();
    if(doFill!==false){g.fillStyle=fill||ink;g.fill('evenodd');}
    g.strokeStyle=ink;g.lineWidth=Math.max(1,k*lwm);g.lineJoin="round";g.stroke();
   }
  };
  paint(HD.white,ch.skin||"#f2efe8",3.4);
- paint(HD.hair,ch.hair||"#322218",3.4);
+ paint(HD.hair,ch.hair||"#322218",3.4,true,mapH);
  paint(HD.tie,ch.tieColor||"#848565",2.2);
  const FILLI={6:1,7:1};
  // التعبير: الحواجب والجفون بتتحرك على نفس الرسمة المسطحة
