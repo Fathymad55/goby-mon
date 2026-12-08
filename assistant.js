@@ -252,13 +252,26 @@
     Object.keys(args).forEach(function (k) {
       if (Object.prototype.hasOwnProperty.call(spec, k) || NUMK0[k]) out[k] = args[k];
     });
-    var bad = false, NUMK = { t: 1, start: 1, dur: 1, w: 1, h: 1, fps: 1 };
+    var bad = false;
+    var NUMK = { t: 1, start: 1, dur: 1, w: 1, h: 1, fps: 1, 'in': 1, out: 1, vol: 1, x: 1, y: 1, z: 1, sc: 1, op: 1, amt: 1, time: 1, size: 1, lh: 1, ls: 1, weight: 1, at: 1, level: 1 };
+    function numSpec(d) {
+      if (typeof d === 'number') return true;
+      if (typeof d !== 'string') return false;
+      var t = d.trim().toLowerCase();
+      if (/^(bool|boolean|true\/false)$/.test(t)) return false;
+      if (/^(number|num|seconds|sec|px|fps|ratio|degree|degrees|db|ms|percent)$/.test(t)) return true;
+      if (/^-?\d+(\.\d+)?\s*\.\.\s*-?\d+(\.\d+)?$/.test(t)) return true;
+      if (/^(seconds|px|number|fps)\b/.test(t)) return true;
+      return false;
+    }
     Object.keys(out).forEach(function (k) {
-      var isText = (k === 'id' || k === 'name' || k === 'text');
-      if (!isText && (NUMK[k] || spec[k])) {
-        var n = Number(out[k]);
-        if (out[k] === '' || out[k] === null || !isFinite(n)) bad = true; else out[k] = n;
-      } else if (out[k] == null) { bad = true; }
+      var v = out[k];
+      var numeric = (spec[k] !== undefined) ? numSpec(spec[k]) : !!NUMK[k];
+      if (numeric) {
+        if (v === '' || v === null || v === undefined) { bad = true; return; }
+        var n = Number(v);
+        if (!isFinite(n)) bad = true; else out[k] = n;
+      } else if (v === undefined) { bad = true; }
     });
     if (bad) return { ok: false, why: 'bad_args' };
     return { ok: true, cmd: known.name, args: out };

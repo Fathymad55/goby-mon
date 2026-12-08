@@ -1058,7 +1058,14 @@ function demo(){
 }
 // ================= UPDATER =================
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
-  if(v.version!==VERSION){const reg=await navigator.serviceWorker?.getRegistration();await reg?.update();toast("تحديث "+v.version+" جاهز، جاري التطبيق");setTimeout(()=>location.reload(),1200)}else if(manual)toast("أنت على آخر نسخة "+VERSION)}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
+  const localV=(window.BUILD_VERSION||VERSION||'0');
+  const cmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
+  const newer=/^\d+(\.\d+)*$/.test(String(v.version))&&cmp(v.version,localV)>0;
+  if(newer&&/^https?:$/.test(location.protocol)){
+   try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch(e){}
+   if((S.clips||[]).length===0){toast("تحديث "+v.version+" جاهز، جاري التطبيق");setTimeout(()=>location.reload(),1200)}
+   else toast("تحديث "+v.version+" جاهز — احفظ مشروعك الأول، مش بعمل reload وفيه شغل مفتوح")
+  }else if(manual)toast("أنت على آخر نسخة "+localV)}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 setInterval(()=>checkUpdate(false),600000);
 // ================= INIT =================
