@@ -81,7 +81,7 @@ for _f in ("afxworker.js",):
 for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):
     shutil.copyfile(_g,o+"/"+os.path.basename(_g))
 os.makedirs(o+"/assets/icons",exist_ok=True)
-for _sub in ("icons","tex512","packs","tex","plates","sfx"):
+for _sub in ("icons","tex512","packs","tex","plates","sfx","music"):
     _sd=d+"/assets/"+_sub
     if os.path.isdir(_sd):
         for _root,_dirs,_fs in os.walk(_sd):

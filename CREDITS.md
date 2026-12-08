@@ -16,6 +16,12 @@ Every file is a real recording or a real piece of music with a free licence. Not
 | tuktuk_engine.ogg | tuk-tuk engine loop (4 s excerpt) | **CC BY 4.0** | https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg | Work With Sounds / Technical Museum of Slovenia |
 | tuktuk_pass.ogg | tuk-tuk pass (edited from the same recording) | **CC BY 4.0** | https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg | Work With Sounds / Technical Museum of Slovenia |
 
+## Score library (assets/music/)
+
+| File | Used for | Licence | Source | Author |
+|---|---|---|---|---|
+| first-light.mp3 | built-in score, first entry (2:11) | CC0 1.0 | https://opengameart.org/ (first light particles) | OpenGameArt contributor |
+
 CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
 CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
