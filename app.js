@@ -878,8 +878,20 @@ function fxHub(add,g){
  note.textContent="الأقنعة (Masks) لسه مش موجودة — جاية في ستيدج جاي. المتاح حاليًا: قص الإطار وكرومات كي من لوحة العنصر.";
  g.appendChild(note)}
 
+async function addPlate(p){try{const im=new Image();im.src=p.file;await im.decode();
+ const dur=Math.max(S.defDur||5,S.dur-S.t);
+ const c=addClip({type:"media",track:"media",el:im,src:p.file,name:p.ar,dur,p:{fit:"cover",kb:true,vol:0}});
+ if(c){c.plate=p.id;c.licence=p.licence;c.plateSource=p.source}
+ try{toast("البيئة «"+p.ar+"» اتحطت على التايم لاين")}catch(e){}
+ return c}catch(e){try{toast("مقدرتش أحمّل البلاطة")}catch(_){}return null}}
+async function addSfx(s){try{const ab=await (await fetch(s.file)).arrayBuffer();const buf=await ac().decodeAudioData(ab);
+ const c=addClip({type:"audio",track:"audio",buf,name:s.ar,dur:buf.duration,p:{vol:0.35}});
+ if(c){c.src=s.file;c.sfx=s.id;c.licence=s.licence;c.author=s.author}
+ try{toast("المؤثر «"+s.ar+"» اتحط على التايم لاين — تسجيل حقيقي "+(s.licence||"")+" · "+(s.author||""))}catch(e){}
+ return c}catch(e){try{toast("مقدرتش أحمّل المؤثر")}catch(_){}return null}}
 function buildGrid(){const g=$("#grid");g.innerHTML="";const add=(...a)=>g.appendChild(item(...a));
- if(tab==="bg"){for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
+ if(tab==="bg"){for(const _p of (window.PLATES||[]))add(_p.ar,thumb((x,sz)=>{x.fillStyle="#0d1a2b";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("بيئة",sz/2,sz/2-8);x.font="700 8px Cairo,sans-serif";x.fillStyle="#7fa8c9";x.fillText("بلاطة",sz/2,sz/2+12)}),()=>addPlate(_p));
+  for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
  if(tab==="text"){TXT.forEach(([n,p],i)=>add(n,thumb((x,s)=>{x.fillStyle="#222";x.fillRect(0,0,s,s);x.font="800 26px "+(p.font?`"${p.font}"`:"Cairo")+",sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle=p.col||"#fff";if(p.pill){x.fillStyle=p.pill;x.beginPath();x.roundRect(8,34,80,28,14);x.fill();x.fillStyle="#fff"}if(p.glow){x.shadowColor=p.glow;x.shadowBlur=10}x.fillText(p.en?"Aa":"نص",s/2,s/2)}),()=>addClip({type:"text",track:"text",text:p.en?"Your text":"اكتب نصك هنا",p:{...p},dur:S.defDur||5})))}
  if(tab==="shape"){for(const k in SHAPES)COLS.forEach(col=>add(SHAPES[k],thumb((x,s)=>{x.fillStyle="#15161e";x.fillRect(0,0,s,s);drawShape(x,k,s/2,s/2,s*.6,s*.6,col,true)}),()=>addClip({type:"shape",track:"shape",kind:k,p:{col,w:.3,h:.3,soft:true,float:true},dur:S.defDur||5,trIn:"pop"})))}
  if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),()=>{const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return toast("اختار عنصر الأول");c.trIn=k;insp();req();S.t=c.start;seek(c.start);if(!S.playing)play()})}
@@ -887,7 +899,8 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";const add=(...a)=>g.appen
  if(tab==="wb"){wbPanel(add,g)}
  if(tab==="mg"){mgPanel(add,g)}
  if(tab==="fx"){fxHub(add,g)}
- if(tab==="sfx"){for(const k in SOUNDS)add(SOUNDS[k],thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#b184ff");gr.addColorStop(1,"#ff7ab6");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
+ if(tab==="sfx"){for(const _s of (window.SFX||[]))add(_s.ar+" · تسجيل حقيقي",thumb((x,sz)=>{x.fillStyle="#101a2e";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 15px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("♪",sz/2,sz/2-7);x.font="700 8px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText(_s.licence||"CC0",sz/2,sz/2+13)}),()=>addSfx(_s));
+  for(const k in SOUNDS)add(SOUNDS[k],thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#b184ff");gr.addColorStop(1,"#ff7ab6");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
  if(tab==="quran"){qBuildUI(g)}
  if(tab==="media"){const imp=document.createElement("div");imp.className="it";imp.style.gridColumn="1/-1";imp.innerHTML=`<div style="padding:10px;display:flex;gap:6px"><button id="bi" style="flex:1">+ ملفات</button><button id="bd" style="flex:1">+ فولدر (مؤثراتك)</button></div>`;g.appendChild(imp);$("#bi").onclick=()=>$("#file").click();$("#bd").onclick=()=>$("#dir").click();
   const pv=document.createElement("div");pv.className="it";pv.style.gridColumn="1/-1";pv.id="binpv";pv.innerHTML=`<div style="padding:8px;color:var(--mu)">اختار ملف عشان تشوفه هنا، وبعدين اسحبه للتايم لاين أو دوس "إضافة".</div>`;g.appendChild(pv);
@@ -1611,8 +1624,8 @@ async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_C
   if(s.supported){VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";return c}}catch(e){}}
  VCHW=false;VCHWN="مشفّر برمجي";return null}
 async function pickCodec(w,h,fps){return pickCodecKind("avc",w,h,fps)}
-async function ensureClipAudio(){const pend=S.clips.filter(c=>c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src));
- for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();c.abuf=await ac().decodeAudioData(buf)}catch(e){c.noAud=true}}
+async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src))||(c.type==="audio"&&!c.buf&&!c.synth&&(c.file||c.src)));
+ for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();const _dec=await ac().decodeAudioData(buf);if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec}catch(e){c.noAud=true}}
  return pend.length}
 async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAudio()}catch(e){}
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
