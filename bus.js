@@ -178,6 +178,63 @@
    return {started:PRE.started,total:PRE.total,ready:PRE.ready,pending:PRE.pending,
            failed:PRE.failed.slice(),done:PRE.started&&PRE.pending===0};
  },{desc:'حالة تحميل صور كليبات الأدوات'});
+
+ /* ---------- تصدير التايم لاين: MediaRecorder من كانفس بمقاس المشروع ---------- */
+ const EX={active:false,done:false,error:null,frames:0,total:0,mime:null,bytes:0,duration:0};
+ register('timeline.exportStart',function(a){
+   if(EX.active)throw new Error('export_running');
+   if(!window.PB||!PB.composite)throw new Error('no_compositor');
+   if(typeof MediaRecorder==='undefined')throw new Error('no_mediarecorder');
+   const s=TL().state, P=window.PROJ||{};
+   const toolClips=s.clips.filter(function(c){ return c.st&&c.st.tool; });
+   if(toolClips.length){
+     if(!PRE.started)throw new Error('preload_gate: not_started');
+     if(PRE.pending>0)throw new Error('preload_gate: still_loading');
+     if(PRE.failed.length){
+       const names=PRE.failed.map(function(f){ return f.id+'('+f.reason+')'; }).join(', ');
+       throw new Error('preload_gate: '+names);
+     }
+   }
+   const w=(a&&a.w)||P.w||1080, h=(a&&a.h)||P.h||1920, fps=(a&&a.fps)||P.fps||30;
+   let dur=0; s.clips.forEach(function(c){ dur=Math.max(dur,c.start+c.dur); });
+   if(a&&a.maxSeconds) dur=Math.min(dur,+a.maxSeconds);
+   if(!dur)throw new Error('empty_timeline');
+   const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+   const stream=cv.captureStream(fps);
+   const tries=['video/mp4;codecs=avc1.4d0028','video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+   let mime=null;
+   for(let i=0;i<tries.length;i++){ try{ if(MediaRecorder.isTypeSupported(tries[i])){ mime=tries[i]; break; } }catch(e){} }
+   if(!mime)throw new Error('no_recorder_codec');
+   const rec=new MediaRecorder(stream,{mimeType:mime});
+   const chunks=[]; rec.ondataavailable=function(e){ if(e.data&&e.data.size)chunks.push(e.data); };
+   EX.active=true; EX.done=false; EX.error=null; EX.frames=0;
+   EX.total=Math.max(1,Math.round(dur*fps)); EX.mime=mime; EX.bytes=0; EX.duration=dur;
+   EX.w=w; EX.h=h; EX.fps=fps;
+   rec.start(250);
+   const t0=performance.now();
+   (function(){
+     (async function(){
+       try{
+         for(let i=0;i<EX.total;i++){
+           PB.composite(cv, i/fps);
+           EX.frames=i+1;
+           const wait=(t0+(i+1)*1000/fps)-performance.now();
+           if(wait>0)await new Promise(function(r){ setTimeout(r,wait); });
+         }
+         await new Promise(function(r){ rec.onstop=r; rec.stop(); });
+         const blob=new Blob(chunks,{type:mime});
+         EX.bytes=blob.size; window.__lastExportBlob=blob; EX.done=true;
+         EX.elapsed=Math.round(performance.now()-t0);
+       }catch(e){ EX.error=String((e&&e.message)||e); }
+       EX.active=false;
+     })();
+   })();
+   return {mime:mime,total:EX.total,duration:dur,w:w,h:h,fps:fps};
+ },{args:{w:'px',h:'px',fps:'n',maxSeconds:'s'},desc:'يصدّر التايم لاين لملف فيديو'});
+ register('timeline.exportStatus',function(){
+   return {active:EX.active,done:EX.done,error:EX.error,frames:EX.frames,total:EX.total,
+           mime:EX.mime,bytes:EX.bytes,duration:EX.duration,w:EX.w,h:EX.h,fps:EX.fps,elapsed:EX.elapsed||null};
+ },{desc:'حالة التصدير'});
  /* ---------- التشغيل ---------- */
  register('playback.toggle',function(){ if(window.PB&&PB.toggle){PB.toggle();return 'pb';} throw new Error('no_playback'); },{desc:'تشغيل/إيقاف'});
  register('playback.stats',function(){ if(!window.PB||!PB.stats)throw new Error('no_playback'); return PB.stats(); },{desc:'أرقام التشغيل'});
