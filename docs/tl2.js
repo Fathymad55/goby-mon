@@ -330,6 +330,7 @@
     }
 
     /* ---------- drawing ---------- */
+    const drawHooks = [];
     function render() {
       const t0 = performance.now();
       const dpr = st.dpr, W = st.w, H = st.h, z = st.zoom, sx = st.scrollX, sy = st.scrollY;
@@ -394,6 +395,7 @@
       st.stats.draws.push(st.stats.last);
       if (st.stats.draws.length > 400) st.stats.draws.shift();
       drawRuler(W);
+      for (let hi = 0; hi < drawHooks.length; hi++) { try { drawHooks[hi](g, st); } catch (err) {} }
       const tc = $('tl2tc');
       if (tc) tc.textContent = fmtTC(st.playhead);
     }
@@ -951,6 +953,14 @@
       },
       render: render,
       screenX: function (t) { return xOf(t); },
+      onRedraw: function (fn) { drawHooks.push(fn); return api; },
+      geom: function () {
+        return {
+          lanes: lanes, xOf: xOf, tOf: tOf, trackH: trackH, trackAtY: trackAtY,
+          zoom: st.zoom, scrollY: st.scrollY, dir: st.dir, w: st.w, h: st.h,
+          playhead: st.playhead, selIds: [...st.sel], clips: st.clips, tracks: st.tracks
+        };
+      },
       /* Language switch = labels only. Tracks, clips, selection, playhead, zoom,
          scroll position and the undo history are never touched. */
       setLang(dir, strings) {
