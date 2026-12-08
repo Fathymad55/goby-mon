@@ -347,7 +347,11 @@
       '<div class="acfg" id="asstCfg"><label>' + pick('مفتاح Google AI Studio (بيفضل على جهازك بس)', 'Google AI Studio key (stays on this machine)') + '</label>' +
       '<div class="arow" style="padding:0"><input id="asstKey" type="password" placeholder="AIza…" autocomplete="off">' +
       '<button id="asstKeySave">' + pick('حفظ', 'Save') + '</button></div>' +
-      '<span class="anote" id="asstKeyNote"></span></div>';
+      '<span class="anote" id="asstKeyNote"></span></div>' +
+      '<div class="acfg" id="asstRelay"><label>' + pick('جسر الريلّاي (المفتاح بيتحفظ على جهازك بس)', 'Relay bridge (key stays on this machine)') + '</label>' +
+      '<div class="arow" style="padding:0"><input id="asstRelayKey" type="password" placeholder="relay key…" autocomplete="off">' +
+      '<button id="asstRelaySave">' + pick('حفظ', 'Save') + '</button><button id="asstRelayOn">' + pick('تشغيل', 'On') + '</button></div>' +
+      '<span class="anote" id="brstate">' + pick('الجسر: مقفول', 'Bridge: off') + '</span></div>';
     document.body.appendChild(el);
     logEl = el.querySelector('#asstLog');
     inp = el.querySelector('#asstIn');
@@ -367,6 +371,31 @@
       setKey(v); el.querySelector('#asstKey').value = ''; noteKey();
       say(v ? pick('اتحفظ المفتاح على جهازك — مش هيتبعت في أي لوج', 'Key saved on your machine') : pick('اتشال المفتاح', 'Key removed'), 'ok');
     });
+    /* الجسر: المفتاح مرة واحدة، وتشغيل/إيقاف في أي وقت */
+    try {
+      if (window.ASSTBRIDGE) {
+        var rk = el.querySelector('#asstRelayKey');
+        var rn = el.querySelector('#brstate');
+        function paintRelay() {
+          var c = ASSTBRIDGE.cfg();
+          rn.textContent = !c.on ? pick('الجسر: مقفول', 'Bridge: off') : (!c.keySet ? pick('الجسر: محتاج المفتاح', 'Bridge: needs the key') : pick('الجسر: مستني', 'Bridge: waiting'));
+          el.querySelector('#asstRelayOn').textContent = c.on ? pick('إيقاف', 'Off') : pick('تشغيل', 'On');
+        }
+        paintRelay();
+        el.querySelector('#asstRelaySave').addEventListener('click', function () {
+          var v = rk.value.trim();
+          if (!v) return say(pick('اكتب المفتاح الأول', 'Enter the key first'), 'warn');
+          ASSTBRIDGE.save({ key: v }); rk.value = ''; paintRelay();
+          say(pick('اتحفظ مفتاح الجسر على جهازك — مش هيتبعت في أي لوج', 'Bridge key saved on this machine'), 'ok');
+        });
+        el.querySelector('#asstRelayOn').addEventListener('click', function () {
+          var c = ASSTBRIDGE.cfg();
+          if (!c.keySet) return say(pick('لازم المفتاح الأول', 'Save the key first'), 'warn');
+          ASSTBRIDGE.save({ on: !c.on }); paintRelay();
+          say(!c.on ? pick('الجسر شغال — بيسأل كل 5 ثواني', 'Bridge on - polling every 5s') : pick('الجسر قفل — مفيش إرسال', 'Bridge off'), 'ok');
+        });
+      }
+    } catch (e) {}
     wireMic();
     say(pick('جاهز — اكتب أمر أو دوس المايك', 'Ready'), 'ok', true);
   }

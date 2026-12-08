@@ -1,59 +1,49 @@
-/* bridge.js — جسر اختياري: البرنامج بيسأل عنوان واحد كل كام ثانية لو الجسر شغال،
-   بينفّذ أي أمر جاي من الكتالوج بس، وبيرجّع اللي شايفه. مفيش عنوان ولا توكن في الريبو.
-   الجسر مقفول افتراضيًا؛ وهو مقفول مفيش سؤال ولا إرسال. */
+/* bridge.js — الجسر الاختياري: البرنامج بيسأل الريلّاي كل 5 ثواني عن أوامر،
+   بينفّذها حرفيًا (نفس الأمر ونفس الوسائط أو رفض بالسبب)، وبيرجّع اللي شايفه + صورة.
+   المفتاح بيتكتب مرة في الإعدادات وبيتحفظ على الجهاز بس — مفيش مفتاح في الريبو.
+   الجسر مقفول افتراضيًا؛ مقفول = مفيش سؤال ولا إرسال. */
 (function () {
-  var K_URL = 'goby.bridge.url', K_TOK = 'goby.bridge.tok', K_ON = 'goby.bridge.on';
-  var state = { on: false, phase: 'off', lastAt: 0, lastCmd: '', lastErr: '', outcome: '', polls: 0, sent: 0 };
-  var timer = null, busy = false;
-
+  var RELAY = 'https://relay-k7q2.fathyahmedesebaey2019.workers.dev';
+  var K_URL = 'goby.relay.url', K_KEY = 'goby.relay.key', K_ON = 'goby.relay.on';
+  var DESTRUCTIVE = { 'clip.delete': 1, 'timeline.exportWasm': 1, 'timeline.exportStart': 1 };
+  var OPTIONAL = { at: 1, dur: 1, x: 1, y: 1, sc: 1, by: 1, dir: 1, which: 1, edge: 1, path: 1, value: 1, w: 1, h: 1, fps: 1, name: 1, text: 1, kind: 1, tool: 1, in: 1, out: 1, vol: 1, on: 1 };
+  var st = { on: false, phase: 'off', lastAt: 0, lastCmd: '', lastErr: '', outcome: '', ran: 0 };
+  var relay = null;
   function ls(k, v) {
     try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; }
   }
-  function cfg() { return { url: ls(K_URL), token: ls(K_TOK), on: ls(K_ON) === '1' }; }
+  function cfg() { return { url: ls(K_URL) || RELAY, key: ls(K_KEY), on: ls(K_ON) === '1' }; }
   function save(c) {
     if (c.url !== undefined) ls(K_URL, c.url);
-    if (c.token !== undefined) ls(K_TOK, c.token);
+    if (c.key !== undefined) ls(K_KEY, c.key);
     if (c.on !== undefined) ls(K_ON, c.on ? '1' : null);
     apply();
   }
-  /* الحالة اللي بتتبعت: مفيش مسارات بره مجلد الشغل، ومفيش أي توكن */
-  function snapshot() {
-    var out = { cmd: state.lastCmd, outcome: state.outcome || null, ok: null, error: state.lastErr || null, clips: null, playhead: null, project: null, assistant: '', at: Date.now() };
-    try {
-      var info = window.BUS.run('timeline.info');
-      if (info && info.ok) { out.clips = info.result.clips; out.playhead = info.result.playhead; }
-    } catch (e) {}
-    try { out.project = (window.PROJ && (PROJ.name || PROJ.title)) || document.title || ''; } catch (e) {}
-    try { var lg = document.querySelector('.alog .aline:last-child'); out.assistant = lg ? String(lg.textContent).slice(0, 300) : ''; } catch (e) {}
-    return out;
+  function spec(text) {
+    var t = String(text || '').trim();
+    if (!t) return { ok: false, why: 'empty' };
+    if (t.charAt(0) === '{') {
+      var o; try { o = JSON.parse(t); } catch (e) { return { ok: false, why: 'garbage' }; }
+      return { ok: true, cmd: o.cmd || o.command, args: o.args || {} };
+    }
+    var m = t.match(/^([a-zA-Z][\w.]*)\s*(.*)$/);
+    if (!m) return { ok: false, why: 'not_a_command_spec' };
+    var args = {};
+    if (m[2]) { try { args = JSON.parse(m[2]); } catch (e) { return { ok: false, why: 'garbage_args' }; } }
+    return { ok: true, cmd: m[1], args: args };
   }
-  /* عنوان الحالة مشتق من عنوان الأوامر: /cmd → /state */
-  function stateUrl(u) {
-    var x = String(u || '').replace(/\/+$/, '');
-    if (/\/cmd$/.test(x)) return x.replace(/\/cmd$/, '/state');
-    return x + '/state';
-  }
-  function post(url, token, body) {
-    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Bridge-Token': token }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return {}; }); });
-  }
-  var DESTRUCTIVE = { 'clip.delete': 1, 'timeline.exportWasm': 1, 'timeline.exportStart': 1 };
-  var OPTIONAL = { at: 1, dur: 1, x: 1, y: 1, sc: 1, by: 1, dir: 1, which: 1, edge: 1, path: 1, value: 1, w: 1, h: 1, fps: 1, name: 1, text: 1, kind: 1, tool: 1 };
   function validateStrict(item) {
-    var o = item;
-    if (typeof item === 'string') { try { o = JSON.parse(item); } catch (e) { return { ok: false, why: 'garbage' }; } }
-    if (!o || typeof o !== 'object') return { ok: false, why: 'garbage' };
-    var cmd = String(o.cmd || o.command || '');
+    var s = spec(item && item.text !== undefined ? item.text : item);
+    if (!s.ok) return { ok: false, why: s.why };
+    var cmd = String(s.cmd || '');
     if (!cmd) return { ok: false, why: 'no_command' };
     var cat = (window.BUS.catalog() || []).filter(function (c) { return c.name === cmd; })[0];
     if (!cat) return { ok: false, cmd: cmd, why: 'unknown_cmd' };
-    var args = (o.args && typeof o.args === 'object') ? o.args : {};
+    var args = (s.args && typeof s.args === 'object') ? s.args : {};
     var need = Object.keys(cat.args || {}).filter(function (k) { return !OPTIONAL[k]; });
     for (var i = 0; i < need.length; i++) {
       if (args[need[i]] === undefined || args[need[i]] === null || args[need[i]] === '') return { ok: false, cmd: cmd, why: 'missing_arg:' + need[i] };
     }
-    var extra = Object.keys(args).filter(function (k) { return !(k in (cat.args || {})) && !OPTIONAL[k]; });
-    if (extra.length) return { ok: false, cmd: cmd, why: 'unknown_arg:' + extra[0] };
     var v = window.ASST && ASST.validate ? ASST.validate({ cmd: cmd, args: args }) : { ok: true, cmd: cmd, args: args };
     if (!v.ok) return { ok: false, cmd: cmd, why: v.why || 'invalid' };
     return { ok: true, cmd: v.cmd, args: v.args || args };
@@ -72,110 +62,93 @@
       });
     });
   }
-  /* الصورة مش بتوقف الأمر: لو فشلت، الـ state بيتبعت من غيرها وبسبب */
-  function withImage(url, token, payload) {
-    return capture().then(function (cap) {
-      if (cap && cap.dataUrl) { payload.image = cap.dataUrl; payload.imageBytes = cap.bytes; }
-      else payload.imageError = (cap && cap.error) || 'capture_failed';
-      return post(url, token, payload);
-    }).catch(function (e) {
-      payload.imageError = String(e && e.message || e).slice(0, 80);
-      return post(url, token, payload);
-    });
+  function snapshot() {
+    var o = { project: '', clips: null, playhead: null, preview: '', lastAction: st.lastCmd, outcome: st.outcome || null, ok: null, error: st.lastErr || null, at: Date.now() };
+    try { var i = window.BUS.run('timeline.info'); if (i.ok) { o.clips = i.result.clips; o.playhead = i.result.playhead; } } catch (e) {}
+    try { var cv = document.getElementById('pvcv'); if (cv) o.preview = cv.width + 'x' + cv.height; } catch (e) {}
+    try { o.project = (window.PROJ && (PROJ.name || PROJ.title)) || document.title || ''; } catch (e) {}
+    try { var lg = document.querySelector('.alog .aline:last-child'); o.assistant = lg ? String(lg.textContent).slice(0, 200) : ''; } catch (e) {}
+    if (st.img && Date.now() - (st.imgAt || 0) < 120000) o.image = st.img;
+    if (st.imgErr) o.imageError = st.imgErr;
+    return o;
   }
-  function poll() {
-    var c = cfg();
-    if (!c.on || !c.url) { state.phase = 'off'; paint(); return; }
-    if (busy) return;
-    busy = true; state.polls++;
-    fetch(c.url, { headers: { 'X-Bridge-Token': c.token } })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        state.lastAt = Date.now(); state.phase = 'connected';
-        var item = j && (j.command || j.cmd || (j.pending && j.pending[0]));
-        if (!item) { paint(); busy = false; return; }
-        var v = validateStrict(item);
-        if (!v.ok) {
-          state.lastCmd = v.cmd || ''; state.lastErr = v.why; state.outcome = 'refused_validation';
-          return withImage(stateUrl(c.url), c.token, Object.assign(snapshot(), { ok: false, error: v.why, outcome: 'refused_validation' }));
-        }
-        var go = function () {
-          var res = window.BUS.run(v.cmd, v.args || {});
-          state.lastCmd = v.cmd; state.lastErr = res.ok ? '' : String(res.error || 'failed');
-          state.sent++; state.outcome = res.ok ? 'executed' : 'failed_in_bus';
-          return withImage(stateUrl(c.url), c.token, Object.assign(snapshot(), { ok: !!res.ok, outcome: state.outcome }));
-        };
-        if (DESTRUCTIVE[v.cmd]) {
-          return askUser(v.cmd).then(function (yes) {
-            if (!yes) {
-              state.lastCmd = v.cmd; state.lastErr = 'refused_by_user'; state.outcome = 'refused_by_user';
-              return withImage(stateUrl(c.url), c.token, Object.assign(snapshot(), { ok: false, error: 'refused_by_user', outcome: 'refused_by_user' }));
-            }
-            return go();
-          });
-        }
-        return go();
-      })
-      .catch(function (e) { state.phase = 'waiting'; state.lastErr = String(e && e.message || e).slice(0, 120); paint(); })
-      .then(function () { busy = false; paint(); });
-  }
-  /* صورة الشاشة: بيتصوّر الكانفس الحقيقي (البرفيو + التايم لاين) — مفيش نصوص
-     ولا حقول إعدادات في الصورة، فالتوكن والمفتاح مش ممكن يتسربوا منها. */
   function capture() {
     return new Promise(function (res) {
       try {
-        var cvs = Array.prototype.slice.call(document.querySelectorAll('canvas')).filter(function (c) {
-          return c.offsetWidth > 40 && c.offsetHeight > 20 && c.width > 0 && c.height > 0;
-        });
+        var cvs = Array.prototype.slice.call(document.querySelectorAll('canvas')).filter(function (c) { return c.offsetWidth > 40 && c.offsetHeight > 20 && c.width > 0; });
         if (!cvs.length) return res({ error: 'no_canvas' });
         var W = Math.min(1280, Math.max.apply(null, cvs.map(function (c) { return c.width; })));
-        var H = cvs.reduce(function (a, c) { return a + Math.round(c.height * (W / c.width)); }, 0);
-        if (H > 4000) H = 4000;
-        var out = document.createElement('canvas');
-        out.width = W; out.height = Math.min(H, 1600);
-        var g = out.getContext('2d');
-        g.fillStyle = '#101014'; g.fillRect(0, 0, out.width, out.height);
+        var H = Math.min(1600, cvs.reduce(function (a, c) { return a + Math.round(c.height * (W / c.width)); }, 0));
+        var out = document.createElement('canvas'); out.width = W; out.height = H;
+        var g = out.getContext('2d'); g.fillStyle = '#101014'; g.fillRect(0, 0, W, H);
         var y = 0;
-        for (var i = 0; i < cvs.length && y < out.height; i++) {
-          var c = cvs[i], h = Math.round(c.height * (W / c.width));
-          try { g.drawImage(c, 0, y, W, h); } catch (e) {}
-          y += h;
-        }
-        var q = 0.72, data = out.toDataURL('image/jpeg', q);
-        var tries = 0;
+        for (var i = 0; i < cvs.length && y < H; i++) { var c = cvs[i], h = Math.round(c.height * (W / c.width)); try { g.drawImage(c, 0, y, W, h); } catch (e) {} y += h; }
+        var q = 0.72, data = out.toDataURL('image/jpeg', q), tries = 0;
         while (data.length * 0.75 > 300 * 1024 && tries < 6) {
-          tries++;
-          var sc = Math.sqrt((300 * 1024) / (data.length * 0.75));
-          var c2 = document.createElement('canvas');
-          c2.width = Math.max(80, Math.round(out.width * sc)); c2.height = Math.max(60, Math.round(out.height * sc));
-          c2.getContext('2d').drawImage(out, 0, 0, c2.width, c2.height);
-          out = c2; q = Math.max(0.4, q - 0.08); data = out.toDataURL('image/jpeg', q);
+          tries++; var sc = Math.sqrt((300 * 1024) / (data.length * 0.75));
+          var c2 = document.createElement('canvas'); c2.width = Math.max(80, Math.round(out.width * sc)); c2.height = Math.max(60, Math.round(out.height * sc));
+          c2.getContext('2d').drawImage(out, 0, 0, c2.width, c2.height); out = c2; q = Math.max(0.4, q - 0.08); data = out.toDataURL('image/jpeg', q);
         }
         res({ dataUrl: data, bytes: Math.round(data.length * 0.75), w: out.width, h: out.height });
       } catch (e) { res({ error: String(e && e.message || e).slice(0, 80) }); }
     });
   }
+  function onCommand(item) {
+    return new Promise(function (resolve, reject) {
+      st.lastAt = Date.now(); st.phase = 'connected';
+      var v = validateStrict(item);
+      if (!v.ok) {
+        st.lastCmd = v.cmd || ''; st.lastErr = v.why; st.outcome = 'refused_validation'; paint();
+        return reject(new Error(v.why));
+      }
+      var go = function () {
+        var res = window.BUS.run(v.cmd, v.args || {});
+        st.lastCmd = v.cmd; st.lastErr = res.ok ? '' : String(res.error || 'failed');
+        st.outcome = res.ok ? 'executed' : 'failed_in_bus';
+        if (res.ok) st.ran++;
+        paint();
+        /* صورة الشاشة بعد كل أمر — لو فشلت، الـ state بيتبعت من غيرها */
+        capture().then(function (cap) {
+          if (cap && cap.dataUrl) { st.img = cap.dataUrl; st.imgAt = Date.now(); st.imgErr = ''; }
+          else { st.imgErr = (cap && cap.error) || 'capture_failed'; }
+          if (res.ok) return resolve(); else return reject(new Error(st.lastErr));
+        }).catch(function (e) { st.imgErr = String(e && e.message || e).slice(0, 60); if (res.ok) resolve(); else reject(new Error(st.lastErr)); });
+      };
+      if (DESTRUCTIVE[v.cmd]) {
+        return askUser(v.cmd).then(function (yes) {
+          if (!yes) { st.lastCmd = v.cmd; st.lastErr = 'refused_by_user'; st.outcome = 'refused_by_user'; paint(); return reject(new Error('refused_by_user')); }
+          go();
+        });
+      }
+      go();
+    });
+  }
   function apply() {
     var c = cfg();
-    state.on = !!c.on;
-    if (timer) { clearInterval(timer); timer = null; }
-    if (state.on) { state.phase = 'waiting'; timer = setInterval(poll, 4000); poll(); }
-    else state.phase = 'off';
-    paint();
+    if (relay) { try { relay.stop(); } catch (e) {} relay = null; }
+    st.on = !!c.on;
+    if (!st.on) { st.phase = 'off'; paint(); return; }
+    if (!c.key) { st.phase = 'nokey'; paint(); return; }
+    if (!window.createRelay) { st.phase = 'noclient'; paint(); return; }
+    st.phase = 'waiting'; paint();
+    relay = window.createRelay({ url: c.url, key: c.key, onCommand: onCommand, getState: function () { return snapshot(); }, pollMs: 5000, heartbeatMs: 600000 });
   }
   function paint() {
     var el = document.getElementById('brstate');
     if (!el) return;
-    var t = state.lastAt ? new Date(state.lastAt).toLocaleTimeString('ar-EG') : '';
-    el.textContent = state.phase === 'off' ? 'الجسر: مقفول'
-      : state.phase === 'connected' ? ('الجسر: متصل — آخر تبادل ' + t + ' · ' + state.sent + ' أمر')
-        : 'الجسر: مستني الرد';
-    el.dataset.phase = state.phase;
+    var t = st.lastAt ? new Date(st.lastAt).toLocaleTimeString('ar-EG') : '';
+    el.textContent = st.phase === 'off' ? 'الجسر: مقفول'
+      : st.phase === 'nokey' ? 'الجسر: محتاج المفتاح'
+        : st.phase === 'connected' ? ('الجسر: متصل — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
+          : 'الجسر: مستني';
+    el.dataset.phase = st.phase;
+    var btn = document.getElementById('asstRelayOn');
+    if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
   }
   window.ASSTBRIDGE = {
-    cfg: function () { return { url: ls(K_URL), tokenSet: !!ls(K_TOK), on: ls(K_ON) === '1' }; },
-    save: save, poll: poll, state: function () { return Object.assign({}, state); },
-    snapshot: snapshot, apply: apply, capture: capture, _poll: poll
+    cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
+    save: save, state: function () { return Object.assign({}, st); }, snapshot: snapshot,
+    capture: capture, validateStrict: validateStrict, apply: apply, _onCommand: onCommand, url: RELAY
   };
   apply();
 })();
