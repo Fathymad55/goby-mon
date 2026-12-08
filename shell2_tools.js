@@ -42,6 +42,10 @@
     return LOADING;
   }
 
+  function st_rtl() {
+    return (document.documentElement.getAttribute('dir') || 'rtl') === 'rtl';
+  }
+
   function mount() {
     var stage = document.getElementById('stage');
     var el = document.getElementById('studio');
@@ -61,6 +65,17 @@
         var wr = wrap.getBoundingClientRect();
         var top = wr.bottom + 4;
         r = { left: r.left, top: top, width: r.width, height: Math.max(180, r.bottom - top) };
+      }
+    } else {
+      /* desktop: the preview keeps a 320px column on the leading edge and the tool
+         editor takes the rest, so the result stays visible while editing */
+      stage.classList.add('toolopen');
+      var wrap2 = document.getElementById('canvaswrap');
+      if (wrap2) {
+        var w2 = wrap2.getBoundingClientRect();
+        var left = st_rtl() ? r.left : w2.right + 6;
+        var right = st_rtl() ? w2.left - 6 : r.right;
+        r = { left: left, top: r.top, width: Math.max(240, right - left), height: r.height };
       }
     }
     el.style.position = 'fixed';
@@ -157,6 +172,8 @@
   }
 
   function close() {
+    var stg = document.getElementById('stage');
+    if (stg) stg.classList.remove('toolopen');
     var el = document.getElementById('studio');
     if (el && el.classList.contains('inshell')) { try { STU.close(); } catch (e) {} }
   }
