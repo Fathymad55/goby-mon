@@ -2680,4 +2680,16 @@ function loadStickDemo(){
  top.insertBefore(b2,top.firstChild);top.insertBefore(b1,top.firstChild);
  const hook=()=>{const row=document.getElementById("exGo")&&document.getElementById("exGo").parentElement;if(row&&!document.getElementById("exTsc")){const b=document.createElement("button");b.type="button";b.id="exTsc";b.className="ds-btn gh";b.textContent="تصدير Camtasia (.tscproj)";b.style.cssText="flex:0 0 auto";b.onclick=tscExport;row.appendChild(b)}};
  new MutationObserver(hook).observe(document.body,{childList:true,subtree:true});hook()})();
-
+/* هندسة الشكل الجديد — بتتحقن في الآخر عشان تكسب أي قاعدة سابقة */
+(function(){
+  var st=document.createElement('style');st.id='layoutNew';
+  st.textContent=[
+    'html #app{grid-template-rows:44px minmax(160px,1fr) minmax(260px,42vh)!important;grid-template-columns:300px 1fr 260px!important;grid-template-areas:"top top top" "insp prev lib" "tl tl tl"!important}',
+    'html[dir=ltr] #app{grid-template-columns:76px 1fr 250px!important;grid-template-areas:"top top top" "lib prev insp" "tl tl tl"!important}',
+    'html[dir=rtl] #tl #names{order:2!important;border-inline-start:2px solid #2b3a55!important;border-inline-end:0!important}',
+    'html[dir=ltr] #tl #names{order:0!important}',
+    'html #lib #grid{position:static!important;display:grid!important;width:auto!important;height:auto!important;top:auto!important;bottom:auto!important;inset:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:min-content!important;gap:6px!important;padding:6px!important;overflow:auto!important;flex:1 1 auto!important;min-height:0!important}',
+    'html #lib #tabs{display:flex!important;flex-wrap:wrap!important;gap:4px!important;padding:6px!important;overflow:auto!important;max-height:38%!important}'
+  ].join('\n');
+  document.head.appendChild(st);
+})();
