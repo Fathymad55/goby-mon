@@ -36,7 +36,10 @@
   }
   const b=pre(p); if(!b)return;
   const dur=Math.max(.2,p.dur||3);
-  const lt=t%dur;
+  const isBurst=(b.spawn&&b.spawn.mode==="burst");
+  const loopOn=(p.loop==null)?!isBurst:!!p.loop;
+  const lt=loopOn?(t%dur):t;
+  if(!loopOn&&t>dur)return;
   const clip={p:{pre:b,live:live(p)},dur:dur};
   try{window.P2D.draw(ctx,clip,lt,cv.width,cv.height)}catch(e){}
  }
@@ -63,6 +66,7 @@
    ${rng("opacity","الشفافية",0,1,.05,p.opacity==null?1:p.opacity)}
    ${rng("hue","إزاحة اللون (درجة)",0,360,5,p.hue||0)}
    <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${(p.bg||"#00000000").slice(0,7)}"></div></div>
+   <label class="ds-lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pLoop"${p.loop?" checked":""}> تكرار المؤثر (burst = مرة واحدة افتراضي)</label>
    <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="pClr">رجّع باراميترات البريست</button></div>
    <p class="ds-note">كل فريم بيتحسب من الزمن مباشرة — نفس الشكل في المعاينة والتصدير، والـseek مظبوط.</p>`;
   const sel=h.querySelector("#pPre");
@@ -78,6 +82,8 @@
    const o={};o[k]=+r.value;ctx.set(o);
   });
   h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
+  const lk=h.querySelector("#pLoop");
+  if(lk)lk.onchange=()=>ctx.set({loop:lk.checked},true);
   const clr=h.querySelector("#pClr");
   if(clr)clr.onclick=()=>ctx.set({count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0},true);
  }

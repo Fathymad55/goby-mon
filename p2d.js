@@ -51,8 +51,10 @@
   var c=rgba(pt.col,pt.a),R=Math.max(0.6,pt.s);
   ctx.fillStyle=c;
   if(t==="streak"){
-   ctx.strokeStyle=c;ctx.lineWidth=Math.max(0.6,R*0.25);ctx.beginPath();ctx.moveTo(pt.x,pt.y);
-   ctx.lineTo(pt.x-pt.vx*0.04,pt.y-pt.vy*0.04);ctx.stroke();return}
+   ctx.strokeStyle=c;ctx.lineWidth=Math.max(0.8,R*0.3);
+   var sx=pt.vx*0.04,sy=pt.vy*0.04,ln=Math.sqrt(sx*sx+sy*sy);
+   if(ln<1e-3){sx=R*1.4;sy=0}   /* خط ثابت السرعة كان بيرسم طول صفر */
+   ctx.beginPath();ctx.moveTo(pt.x,pt.y);ctx.lineTo(pt.x-sx,pt.y-sy);ctx.stroke();return}
   if(t==="spark-dot"||t==="spark-core"){
    ctx.beginPath();ctx.arc(pt.x,pt.y,R*0.45,0,6.2832);ctx.fill();return}
   if(t==="ring"){

@@ -13638,8 +13638,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 40,
-    "rate": 10
+    "count": 90,
+    "rate": 22.5
    },
    "lifetime": [
     3,
@@ -13647,8 +13647,8 @@
    ],
    "size": {
     "range": [
-     0.004,
-     0.011
+     0.006,
+     0.012
     ],
     "endScale": 1
    },
@@ -13685,7 +13685,7 @@
     }
    ],
    "opacity": {
-    "start": 1,
+    "start": 0.95,
     "fadeInPct": 0.3,
     "fadeOutCurve": 1
    },
@@ -13922,8 +13922,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 120,
-    "rate": 40
+    "count": 90,
+    "rate": 22.5
    },
    "lifetime": [
     2,
@@ -13931,8 +13931,8 @@
    ],
    "size": {
     "range": [
-     0.002,
-     0.006
+     0.006,
+     0.013
     ],
     "endScale": 0.3
    },
@@ -13969,7 +13969,7 @@
     }
    ],
    "opacity": {
-    "start": 0.9,
+    "start": 0.95,
     "fadeInPct": 0.1,
     "fadeOutCurve": 1
    },
@@ -14183,8 +14183,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 70,
-    "rate": 24
+    "count": 80,
+    "rate": 20.0
    },
    "lifetime": [
     2,
@@ -14192,8 +14192,8 @@
    ],
    "size": {
     "range": [
-     0.003,
-     0.009
+     0.006,
+     0.012
     ],
     "endScale": 0.2
    },
@@ -14230,7 +14230,7 @@
     }
    ],
    "opacity": {
-    "start": 0.9,
+    "start": 0.95,
     "fadeInPct": 0.1,
     "fadeOutCurve": 1
    },
@@ -14928,8 +14928,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 140,
-    "rate": 30
+    "count": 70,
+    "rate": 17.5
    },
    "lifetime": [
     4,
@@ -14937,8 +14937,8 @@
    ],
    "size": {
     "range": [
-     0.001,
-     0.004
+     0.005,
+     0.01
     ],
     "endScale": 1
    },
@@ -14975,7 +14975,7 @@
     }
    ],
    "opacity": {
-    "start": 0.7,
+    "start": 0.9,
     "fadeInPct": 0.3,
     "fadeOutCurve": 1
    },
@@ -15016,17 +15016,17 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 6,
-    "rate": 6
+    "count": 12,
+    "rate": 6.0
    },
    "lifetime": [
-    0.05,
-    0.12
+    0.4,
+    0.9
    ],
    "size": {
     "range": [
-     0.0006,
-     0.0014
+     0.004,
+     0.008
     ],
     "endScale": 1
    },
@@ -15063,7 +15063,7 @@
     }
    ],
    "opacity": {
-    "start": 0.9,
+    "start": 0.95,
     "fadeInPct": 0.1,
     "fadeOutCurve": 1
    },
