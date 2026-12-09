@@ -141,10 +141,12 @@
     var el = document.getElementById('brstate');
     if (!el) return;
     var t = st.lastAt ? new Date(st.lastAt).toLocaleTimeString('ar-EG') : '';
-    el.textContent = st.phase === 'off' ? 'الجسر: مقفول'
-      : st.phase === 'nokey' ? 'الجسر: محتاج المفتاح'
-        : st.phase === 'connected' ? ('الجسر: متصل — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
-          : 'الجسر: مستني';
+    var ver = window.BUILD_VERSION ? (' · النسخة ' + window.BUILD_VERSION) : '';
+    el.textContent = st.phase === 'off' ? ('الجسر: مقفول' + ver + ' — دوس تشغيل')
+      : st.phase === 'nokey' ? ('الجسر: مش متصل — المفتاح ناقص. الصقه في الخانة اللي فوق مرة واحدة وبيتحفظ على الجهاز بس' + ver)
+        : st.phase === 'noclient' ? ('الجسر: مش قادر يبدأ — عميل الجسر مش متحمّل' + ver)
+          : st.phase === 'connected' ? ('الجسر: متصل' + ver + ' — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
+            : ('الجسر: مستني الاتصال' + ver);
     el.dataset.phase = st.phase;
     var btn = document.getElementById('asstRelayOn');
     if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
