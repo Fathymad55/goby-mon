@@ -13,6 +13,14 @@ contextBridge.exposeInMainWorld("montageNative",{
     voices:()=>ipcRenderer.invoke("vs-voices"),
     speak:(o)=>ipcRenderer.invoke("vs-speak",o)
   },
+  perf:{
+    gpu:()=>ipcRenderer.invoke("perf-gpu"),
+    mem:()=>ipcRenderer.invoke("perf-mem"),
+    scratchPick:()=>ipcRenderer.invoke("scratch-pick"),
+    scratchInfo:(dir)=>ipcRenderer.invoke("scratch-info",dir),
+    scratchWrite:(o)=>ipcRenderer.invoke("scratch-write",o),
+    scratchPurge:(dir)=>ipcRenderer.invoke("scratch-purge",dir)
+  },
   winCtl:{
     min:()=>ipcRenderer.invoke("win-min"),
     max:()=>ipcRenderer.invoke("win-max"),

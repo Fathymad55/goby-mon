@@ -64,6 +64,42 @@ ipcMain.handle("pick-font-folder",async()=>{
   walk(dir,0);
   return {fonts:out};
 });
+/* ===== قياسات حقيقية للأداء (كرت الشاشة / الذاكرة / قرص العمل) ===== */
+ipcMain.handle("perf-gpu",async()=>{
+ const out={feature:null,devices:[]};
+ try{out.feature=app.getGPUFeatureStatus()}catch(e){}
+ try{const i=await app.getGPUInfo("basic");out.devices=((i&&i.gpuDevice)||[]).map(d=>({vendorId:d.vendorId||"",deviceString:d.deviceString||"",driverVersion:d.driverVersion||""}))}catch(e){}
+ return out;
+});
+ipcMain.handle("perf-mem",async()=>{try{const m=process.getSystemMemoryInfo();return {total:m.total,free:m.free,swapTotal:m.swapTotal,swapFree:m.swapFree}}catch(e){return {total:0,free:0}}});
+ipcMain.handle("scratch-pick",async()=>{try{const r=await dialog.showOpenDialog(win,{properties:["openDirectory","createDirectory"]});if(r.canceled||!r.filePaths[0])return {ok:false};return {ok:true,dir:r.filePaths[0]}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
+const SCR_PRE="goby-autosave-";
+function scrList(dir){try{return fs.readdirSync(dir).filter(f=>f.indexOf(SCR_PRE)===0).map(f=>{let sz=0;try{sz=fs.statSync(path.join(dir,f)).size}catch(e){}return {f,sz}})}catch(e){return []}}
+ipcMain.handle("scratch-info",async(e,dir)=>{
+ try{
+  const st=fs.statSync(dir);if(!st.isDirectory())return {ok:false,err:"مش مجلد"};
+  let free=0,total=0;
+  try{const s=fs.statfsSync?fs.statfsSync(dir):null;if(s){free=s.bavail*s.bsize;total=s.blocks*s.bsize}}catch(e){}
+  const L=scrList(dir);let bytes=0;L.forEach(x=>{bytes+=x.sz});
+  return {ok:true,files:L.length,bytes:bytes,free:free,total:total};
+ }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+});
+ipcMain.handle("scratch-write",async(e,o)=>{
+ try{
+  o=o||{};const dir=String(o.dir||"");if(!dir)return {ok:false,err:"مفيش مجلد"};
+  const name=String(o.name||"").replace(/[^A-Za-z0-9._-]/g,"");if(name.indexOf(SCR_PRE)!==0)return {ok:false,err:"اسم غير مسموح"};
+  const reserve=Math.max(0,+o.reserve||0);
+  const L=scrList(dir);let bytes=0;L.forEach(x=>{bytes+=x.sz});
+  L.sort((a,b)=>(a.f<b.f?-1:1));
+  while(reserve&&bytes>reserve&&L.length){const x=L.shift();try{fs.unlinkSync(path.join(dir,x.f));bytes-=x.sz}catch(e){break}}
+  fs.writeFileSync(path.join(dir,name),String(o.text||""),"utf8");
+  return {ok:true,path:path.join(dir,name),size:fs.statSync(path.join(dir,name)).size};
+ }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+});
+ipcMain.handle("scratch-purge",async(e,dir)=>{
+ let n=0;try{for(const x of scrList(dir)){try{fs.unlinkSync(path.join(dir,x.f));n++}catch(e){}}}catch(e){}
+ return {ok:true,removed:n};
+});
 ipcMain.handle("open-external",async(e,u)=>{try{const url=String(u||"");if(!/^https?:\/\//i.test(url))return {ok:false};await shell.openExternal(url);return {ok:true}}catch(err){return {ok:false,err:String(err)}}});
 ipcMain.handle("read-file",async(e,p)=>{try{return fs.readFileSync(p)}catch(err){return null}});
 

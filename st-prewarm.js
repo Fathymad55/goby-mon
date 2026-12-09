@@ -6,6 +6,7 @@
    ========================================================== */
 (function(){
  if(window.__prewarmStarted)return;window.__prewarmStarted=1;
+ if(window.PERF&&window.PERF.prewarmOK&&!window.PERF.prewarmOK())return;
  const MODELS={man:"vendor/models/adult_man.glb",woman:"vendor/models/woman_slim_cast.glb",teen:"vendor/models/teen_lite.glb"};
  window.__GLB_CACHE=window.__GLB_CACHE||{};
  function script(src){return new Promise(ok=>{if(document.querySelector('script[src="'+src+'"]'))return ok(true);
