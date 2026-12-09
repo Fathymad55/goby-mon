@@ -59,6 +59,11 @@
   CAM.lookAt(ctr.x,ctr.y+(p.ty||0),ctr.z);
 }
 
+ function attachModel(gl){
+  try{GRP.children.slice().forEach(function(o){if(o.userData&&o.userData.__mdl)GRP.remove(o)})}catch(e){}
+  try{gl.scene.userData.__mdl=1}catch(e){}
+  GRP.add(gl.scene);
+ }
  function render(cv,p,t){
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
@@ -75,7 +80,7 @@
    if(CACHE[m.f]){
     const gl=CACHE[m.f];
     GRP.userData.ready=1;GRP.userData.url=m.f;
-    GRP.add(gl.scene);
+    attachModel(gl);
     GRP.userData.clips=gl.animations||[];
     GRP.userData.act="";
     place(p);
@@ -87,7 +92,7 @@
      if(!LOADER){LOADING[m.f]=0;return}
      LOADER.load(m.f,gl=>{
       CACHE[m.f]=gl;LOADING[m.f]=0;GRP.userData.ready=1;GRP.userData.url=m.f;
-      GRP.add(gl.scene);
+      attachModel(gl);
       GRP.userData.clips=gl.animations||[];
       GRP.userData.act="";
       place(p);
@@ -98,7 +103,7 @@
   }
   const gl=CACHE[m.f];
   if(GRP.userData.url!==m.f&&gl){
-   GRP.clear();GRP.add(gl.scene);GRP.userData.url=m.f;
+   attachModel(gl);GRP.userData.url=m.f;
    GRP.userData.clips=gl.animations||[];GRP.userData.act="";
   }
   const clips=GRP.userData.clips||[];
