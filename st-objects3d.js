@@ -218,9 +218,13 @@ function loadGlbInto(GRP,p){
    ["heart","قلب"],["globe","كرة أرضية"],["toolbox","صندوق أدوات"]];
   const CATAR={buildings:"مبانٍ",vehicles:"عربيات",aircraft:"طيارات",armored:"مدرعات",trees:"شجر",street:"فرش شارع"};
   const MD=(window.MODELS3D||[]);
-  const mopts=Object.keys(CATAR).map(c=>{const L2=MD.filter(m=>m.category===c);if(!L2.length)return "";
-   return `<optgroup label="${CATAR[c]}">`+L2.map(m=>`<option value="${m.id}" ${p.model===m.id?"selected":""}>${m.ar}</option>`).join("")+`</optgroup>`}).join("");
-  h.innerHTML=`${MD.length?`<label class="ds-lab">مجسم جاهز (${MD.length} — بالمتر، Y فوق، الوش +Z)</label><select class="ds-in" id="oMdl"><option value="">— هندسة مرسومة (تحت) —</option>${mopts}</select>`:""}
+  let mcards="";
+  Object.keys(CATAR).forEach(function(c){
+   const L2=MD.filter(m=>m.category===c);if(!L2.length)return;
+   mcards+='<div style="grid-column:1/-1;font-size:11px;color:#8a97a8;padding:5px 2px 1px">'+CATAR[c]+' ('+L2.length+')</div>';
+   mcards+=L2.map(m=>'<button data-m="'+m.id+'" title="'+m.ar+'" style="display:flex;flex-direction:column;gap:2px;padding:3px;border-radius:7px;border:1px solid '+(p.model===m.id?'#4f8cff':'#2a3142')+';background:#141a26;cursor:pointer;color:#dbe6f5;font:600 10px Cairo,sans-serif">'+(m.thumb?'<img src="'+m.thumb+'" style="width:100%;height:52px;object-fit:contain;background:#0f1524;border-radius:5px" loading="lazy">':'')+'<span style="text-align:center;line-height:1.35">'+m.ar+'</span></button>').join("");
+  });
+  h.innerHTML=`${MD.length?`<label class="ds-lab">مجسمات جاهزة (${MD.length} — بالمتر، Y فوق، الوش +Z)</label><div id="oGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:5px;max-height:290px;overflow:auto;padding:2px">${mcards}</div>`:""}
    <label class="ds-lab">المجسم</label>
    <div class="ds-seg" id="oK">${items.map(([v,l])=>`<button data-v="${v}" class="${p.kind===v?"on":""}">${l}</button>`).join("")}</div>
    ${rng("count","عدد العناصر",3,24,1)}
@@ -238,8 +242,8 @@ function loadGlbInto(GRP,p){
    </div>
    <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="oWire">شبكي / مصمت</button></div>
    <p class="ds-note">كل مجسم مبني من هندسة حقيقية (كرة، أسطوانة، شكل مسحوب) — مش صورة مسطحة بتلف.</p>`;
-  const msel=h.querySelector("#oMdl");
-  if(msel)msel.onchange=()=>{const v=msel.value;ctx.set(v?{model:v,kind:"glb"}:{model:"",kind:"atom"},true)};
+  const gsel=h.querySelector("#oGrid");
+  if(gsel)gsel.onclick=e=>{const b=e.target.closest("button[data-m]");if(!b)return;ctx.set({model:b.dataset.m,kind:"glb"},true)};
   const seg=h.querySelector("#oK");
   seg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
    [...seg.children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({kind:b.dataset.v},true)};
