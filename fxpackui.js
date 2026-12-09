@@ -29,7 +29,7 @@
  }
  window.addFxPack=addFx;
  window.fxPackGrid=function(add,g){
-  var L=window.FXPACK||[];if(!L.length)return;
+  var L=window.FXPACK||[];if(!L.length)return;if(!window.__TH){window.__TH={};var pend=0;L.forEach(function(it){if(it.thumb){var im=new Image();im.onload=function(){window.__TH[it.thumb]=im;if(--pend===0){try{_rSig=""}catch(e){}try{buildGrid()}catch(e){}}};im.src=it.thumb;pend++}})}var TH=window.__TH||{};
   var ok=alphaOK();
   var hd=document.createElement("div");hd.style.cssText="grid-column:1/-1;font-size:12px;color:#8fe0a8;padding:6px 2px";
   hd.textContent="مؤثرات شفافة ("+L.length+") — فيديو WebM بقناة شفافية، من غير كي"+(ok?"":" — المتصفح ده مش بيفك الشفافية");
@@ -38,7 +38,7 @@
   var last="";
   L.forEach(function(it){
    if(it.cat!==last){last=it.cat;var h=document.createElement("div");h.style.cssText="grid-column:1/-1;font-size:11px;color:#8a97a8;padding:4px 2px;border-top:1px solid #1f2733";h.textContent=CAT[it.cat]||it.cat;g.appendChild(h)}
-   add(it.ar,thumb(function(x,s){x.fillStyle="#141c2b";x.fillRect(0,0,s,s);x.strokeStyle="#39d0ff55";for(var i=0;i<s;i+=8){x.beginPath();x.moveTo(i,0);x.lineTo(i,s);x.stroke()}x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(CAT[it.cat]||it.cat,s/2,s/2-6);x.fillStyle="#8fb6d6";x.font="700 9px Cairo,sans-serif";x.fillText((it.dur||3)+" ث · شفاف",s/2,s/2+12)}),function(){return addFx(it)});
+   add(it.ar,thumb(function(x,s){x.fillStyle="#141c2b";x.fillRect(0,0,s,s);var im2=TH[it.thumb];if(!im2&&it.thumb){im2=new Image();im2.onload=function(){try{x.clearRect(0,0,s,s);x.fillStyle="#141c2b";x.fillRect(0,0,s,s);x.drawImage(im2,0,0,s,s)}catch(e){}};im2.src=it.thumb;TH[it.thumb]=im2}if(im2&&im2.complete&&im2.naturalWidth){x.drawImage(im2,0,0,s,s);return}x.strokeStyle="#39d0ff55";for(var i=0;i<s;i+=8){x.beginPath();x.moveTo(i,0);x.lineTo(i,s);x.stroke()}x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(CAT[it.cat]||it.cat,s/2,s/2-6);x.fillStyle="#8fb6d6";x.font="700 9px Cairo,sans-serif";x.fillText((it.dur||3)+" ث · شفاف",s/2,s/2+12)}),function(){return addFx(it)});
   });
  };
 })();
