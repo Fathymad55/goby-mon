@@ -12,11 +12,11 @@
   function ls(k, v) {
     try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; }
   }
-  function cfg() { return { url: ls(K_URL) || RELAY, key: ls(K_KEY), on: ls(K_ON) === '1' }; }
+  function cfg() { var k = ls(K_KEY), f = ls(K_ON); return { url: ls(K_URL) || RELAY, key: k, on: (f === '1') || (!!k && f !== '0') }; }
   function save(c) {
     if (c.url !== undefined) ls(K_URL, c.url);
     if (c.key !== undefined) ls(K_KEY, c.key);
-    if (c.on !== undefined) ls(K_ON, c.on ? '1' : null);
+    if (c.on !== undefined) ls(K_ON, c.on ? '1' : '0');
     apply();
   }
   function spec(text) {
@@ -141,10 +141,12 @@
     var el = document.getElementById('brstate');
     if (!el) return;
     var t = st.lastAt ? new Date(st.lastAt).toLocaleTimeString('ar-EG') : '';
-    el.textContent = st.phase === 'off' ? 'الجسر: مقفول'
-      : st.phase === 'nokey' ? 'الجسر: محتاج المفتاح'
-        : st.phase === 'connected' ? ('الجسر: متصل — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
-          : 'الجسر: مستني';
+    var ver = window.BUILD_VERSION ? (' · النسخة ' + window.BUILD_VERSION) : '';
+    el.textContent = st.phase === 'off' ? ('الجسر: مقفول' + ver + ' — دوس تشغيل')
+      : st.phase === 'nokey' ? ('الجسر: مش متصل — المفتاح ناقص. الصقه في الخانة اللي فوق مرة واحدة وبيتحفظ على الجهاز بس' + ver)
+        : st.phase === 'noclient' ? ('الجسر: مش قادر يبدأ — عميل الجسر مش متحمّل' + ver)
+          : st.phase === 'connected' ? ('الجسر: متصل' + ver + ' — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
+            : ('الجسر: مستني الاتصال' + ver);
     el.dataset.phase = st.phase;
     var btn = document.getElementById('asstRelayOn');
     if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
@@ -154,7 +156,7 @@
     clearQueue: function () { try { return relay ? relay.clear() : Promise.resolve(0); } catch (e) { return Promise.resolve(0); } },
     cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
     keyValue: function () { return ls(K_KEY) || ''; },
-    save: save, state: function () { return Object.assign({}, st); }, snapshot: snapshot,
+    save: save, paint: paint, state: function () { return Object.assign({}, st); }, snapshot: snapshot,
     capture: capture, validateStrict: validateStrict, apply: apply, _onCommand: onCommand, url: RELAY
   };
   apply();
