@@ -12,6 +12,18 @@ if "--bump" in _sys.argv or "--deploy" in _sys.argv:
     _v["version"]=".".join(_n)
     wr(_vp,_json.dumps(_v,ensure_ascii=False,indent=2))
     print("version ->",_v["version"])
+# نسخة تطبيق ويندوز (electron/package.json) لازم تساوي version.json — غير كده الـSetup بيطلع باسم قديم
+_ep=d+"/electron/package.json"
+if os.path.exists(_ep):
+    _ej=_json.loads(rd(_ep))
+    _vv=_json.loads(rd(d+"/version.json"))["version"]
+    if _ej.get("version")!=_vv:
+        if "--bump" in _sys.argv or "--deploy" in _sys.argv:
+            _ej["version"]=_vv
+            wr(_ep,_json.dumps(_ej,ensure_ascii=False,indent=2)+"\n")
+            print("electron/package.json ->",_vv)
+        else:
+            raise SystemExit("build failed: electron/package.json "+str(_ej.get("version"))+" != version.json "+_vv)
 h=rd(d+"/index.html")
 import re as _re
 _TOOLFILES=[];_MANIFEST=[]
