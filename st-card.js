@@ -4,7 +4,7 @@
  if(window.STC&&STC.get&&STC.get("card"))return;
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"]];
- const HANGS=[["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
+ const HANGS=[["none","بدون تعليق"],["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
 
  /* عنصر الميديا بالاسم: صورة أو فيديو. الفيديو عنصر <video> والرسم بـ drawImage بيشتغل عليه. */
@@ -215,6 +215,31 @@
   e.img.onerror=function(){e.ok=false};
   e.img.src=src;_shapes[kind]=e;return null;
  }
+ function drawNine(g,src,x,y,w,h,cf){
+  const sw=src.width,sh=src.height;
+  const cs=Math.round(Math.min(sw,sh)*(cf||0.22));
+  const d0=Math.round(Math.min(w,h)*0.18);
+  const sx=[0,cs,sw-cs],sW=[cs,sw-2*cs,cs];
+  const dx=[x,x+d0,x+w-d0],dW=[d0,w-2*d0,d0];
+  const sy=[0,cs,sh-cs],sH=[cs,sh-2*cs,cs];
+  const dy=[y,y+d0,y+h-d0],dH=[d0,h-2*d0,d0];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+   if(sW[i]<=0||sH[j]<=0||dW[i]<=0||dH[j]<=0)continue;
+   g.drawImage(src,sx[i],sy[j],sW[i],sH[j],dx[i],dy[j],dW[i],dH[j]);
+  }
+ }
+ let _sm={},_smN=0;
+ function shapeMask(kind,w,h){
+  const W=Math.max(1,Math.round(w)),H=Math.max(1,Math.round(h));
+  const key=kind+"|"+W+"|"+H;
+  if(_sm[key])return _sm[key];
+  const te=shapeImg(kind);
+  if(!te||!te.ok||!te.mask)return null;
+  const mask=document.createElement("canvas");mask.width=W;mask.height=H;
+  drawNine(mask.getContext("2d"),te.mask,0,0,W,H,0.22);
+  if(_smN>28){_sm={};_smN=0}
+  const e={mask:mask,te:te};_sm[key]=e;_smN++;return e;
+ }
  const PAPER_BASE="assets/paper/p4_cream.jpg";
  const TONE={cream:{c:"#fffdf6",m:1.08},beige:{c:"#e6cba0",m:.95},kraft:{c:"#a9763f",m:.80},old:{c:"#83643e",m:.66}};
  let _base=null,_toneCache={};
@@ -257,34 +282,6 @@
   if(!_shc)_shc=document.createElement("canvas");
   if(_shc.width!==w||_shc.height!==h){_shc.width=w;_shc.height=h}
   return _shc;
- }
- function shapeFringe(te,r){
-  te._fr=te._fr||{};
-  const key="r"+r;
-  if(te._fr[key])return te._fr[key];
-  const W=te.mask.width,H=te.mask.height;
-  const e=document.createElement("canvas");e.width=W;e.height=H;
-  const ge=e.getContext("2d");ge.drawImage(te.mask,0,0);
-  ge.globalCompositeOperation="destination-in";
-  for(let a=0;a<8;a++){const an=a*Math.PI/4;ge.drawImage(te.mask,Math.cos(an)*r,Math.sin(an)*r)}
-  const f=document.createElement("canvas");f.width=W;f.height=H;
-  const gf=f.getContext("2d");gf.drawImage(te.mask,0,0);
-  gf.globalCompositeOperation="destination-out";gf.drawImage(e,0,0);
-  te._fr[key]=f;return f;
- }
- function shapeToned(te,kind){
-  const t=TONE[kind]||TONE.beige;
-  te._tc=te._tc||{};
-  if(te._tc[kind])return te._tc[kind];
-  const c=document.createElement("canvas");c.width=te.mask.width;c.height=te.mask.height;
-  const g=c.getContext("2d");g.drawImage(te.mask,0,0);
-  try{
-   g.globalCompositeOperation="color";g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height);
-   const dk=Math.max(0,Math.min(.55,1.06-t.m));
-   if(dk>0){g.globalCompositeOperation="multiply";g.globalAlpha=dk;g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height)}
-   g.globalAlpha=1;g.globalCompositeOperation="destination-in";g.drawImage(te.mask,0,0);
-  }catch(e){}
-  te._tc[kind]=c;return c;
  }
  function drawCover(g,img,x,y,w,h){
   const ir=img.width/img.height,br=w/h;
@@ -393,39 +390,37 @@
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
    }
    const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
-   if(SHK&&(p.tpl||"board")==="board"){
-    const te=shapeImg(SHK);
-    if(te&&te.ok&&te.mask){
-     const bx=cardBox(src.getContext("2d"),w,h);
-     const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
-     const x=Math.max(0,bx.x0-pad),y=Math.max(0,bx.y0-pad);
-     const tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2),th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
-     if(tw>8&&th>8){
-      const sg=src.getContext("2d");
-      sg.save();sg.globalCompositeOperation="destination-in";
-      sg.drawImage(te.mask,x,y,tw,th);
-      sg.restore();
-      if(timg&&timg.width){
-       sg.save();sg.globalCompositeOperation="destination-over";
-       sg.beginPath();sg.rect(x,y,tw,th);sg.clip();
-       drawCover(sg,timg,x,y,tw,th);
-       sg.restore();
-      }
-      const rr=Math.max(2,Math.round(Math.min(tw,th)*0.035));
-      const fr=shapeFringe(te,rr);
-      const tmp=offShape(w,h);
-      const tg=tmp.getContext("2d");
+   if(SHK&&SHAPE_SRC[SHK]&&(p.tpl||"board")==="board"){
+    const bx=cardBox(src.getContext("2d"),w,h);
+    const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
+    const x=Math.max(0,bx.x0-pad),y=Math.max(0,bx.y0-pad);
+    const tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2),th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
+    const m=(tw>8&&th>8)?shapeMask(SHK,tw,th):null;
+    if(m){
+     const sg=src.getContext("2d");
+     sg.save();sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y);sg.restore();
+     if(timg&&timg.width){
+      const tmp=offShape(w,h),tg=tmp.getContext("2d");
       tg.setTransform(1,0,0,1,0,0);tg.clearRect(0,0,w,h);
-      tg.drawImage(shapeToned(te,p.paperKind||"beige"),x,y,tw,th);
-      tg.globalCompositeOperation="destination-in";
-      tg.drawImage(fr,x,y,tw,th);
-      tg.globalCompositeOperation="source-atop";
-      tg.globalAlpha=.5;tg.fillStyle="#3a2416";tg.fillRect(0,0,w,h);
-      tg.globalAlpha=1;tg.globalCompositeOperation="source-over";
-      sg.save();sg.globalCompositeOperation="source-over";sg.drawImage(tmp,0,0);sg.restore();
-      sg.save();sg.globalCompositeOperation="destination-in";
-      sg.drawImage(te.mask,x,y,tw,th);
-      sg.restore();
+      tg.save();tg.beginPath();tg.rect(x,y,tw,th);tg.clip();drawCover(tg,timg,x,y,tw,th);tg.restore();
+      tg.globalCompositeOperation="destination-in";tg.drawImage(m.mask,x,y);
+      tg.globalCompositeOperation="source-over";
+      sg.save();sg.globalCompositeOperation="destination-over";sg.drawImage(tmp,0,0);sg.restore();
+     }
+     if(SHK==="burn"){
+      const ch=offShape(w,h),cg=ch.getContext("2d");
+      cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,w,h);
+      drawNine(cg,m.te.mask,x,y,tw,th,0.22);
+      const er=document.createElement("canvas");er.width=Math.max(1,tw);er.height=Math.max(1,th);
+      const eg=er.getContext("2d");eg.drawImage(m.mask,0,0);
+      eg.globalCompositeOperation="destination-in";
+      const rr=Math.max(2,Math.round(Math.min(tw,th)*0.035));
+      for(let a2=0;a2<8;a2++){const an=a2*Math.PI/4;eg.drawImage(m.mask,Math.cos(an)*rr,Math.sin(an)*rr)}
+      cg.globalCompositeOperation="destination-out";cg.drawImage(er,x,y);
+      cg.globalCompositeOperation="source-atop";
+      cg.globalAlpha=.45;cg.fillStyle="#3a2416";cg.fillRect(0,0,w,h);
+      cg.globalAlpha=1;cg.globalCompositeOperation="source-over";
+      sg.save();sg.drawImage(ch,0,0);sg.restore();
      }
     }
    }

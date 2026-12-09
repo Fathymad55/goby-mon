@@ -100,6 +100,7 @@
   const pad=n(d.pad,.042)*S0*1.4;
   const capGap=pad*.85;
   const topY=n(d.top,.055)*h;
+  const noHang=d.hang==="none";
   const capTxt=(c.card&&c.card.cap)||P.cap||"";
   const hangMin=Math.max(h*.05,h*n(d.lenMin,.05));
   /* مقاس الكارت من الضلع الأقصر مش من العرض: تغيير الشكل مايصغّرش الكارت */
@@ -112,7 +113,7 @@
   const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1)+tiltK)));
   const bh0=bw*1.28;
   let capH=capTxt?bh0*.13:0;
-  let hangLen=cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
+  let hangLen=noHang?0:cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
   const el0=c.el||(c.media&&c.media.el);
   const hasImg=!!(el0&&(el0.videoWidth||el0.naturalWidth||el0.width));
   const ttl=(c.card&&c.card.title!=null)?c.card.title:(P.title||"");
@@ -131,12 +132,12 @@
    }
   }
   capH=capTxt?bh*.13:0;
-  hangLen=cl(h-topY-bh-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
+  hangLen=noHang?0:cl(h-topY-bh-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
   const ang=FACE?0:((d.lock?0:ph.angle)*Math.PI/180);
-  const ax=px, ay=topY;                                  /* نقطة التعليق */
+  const ax=px, ay=noHang?Math.max(h*.05,(h-bh-capH)*.5):topY;                                  /* نقطة التعليق */
   const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
   ctx.save();
   if(d.shadow&&!FACE){
@@ -151,7 +152,7 @@
    FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad};
   }
   ctx.save();ctx.strokeStyle=d.hang==="string"?"#d8cfbb":"#a9a9a9";ctx.fillStyle=ctx.strokeStyle;
-  if(!FACE){
+  if(!FACE&&!noHang){
   if(d.hang==="chain"||d.hang==="chain2"){
    const cols=d.hang==="chain2"?[-bw*.3,bw*.3]:[0];
    for(const off of cols){
