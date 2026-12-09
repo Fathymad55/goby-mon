@@ -277,7 +277,8 @@ function pngBytes(cv){
   const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
   const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
   const q=patched(p,tool,W,H,"full"),cache={};
-  let ab=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)ab=await SND.exportBuffer(dur)}catch(e){}
+  let ab=null;try{if(tool.audioTrack)ab=await tool.audioTrack(q)}catch(e){}
+  if(!ab)try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)ab=await SND.exportBuffer(dur)}catch(e){}
   const frameFull=async tt=>{if(tool.primeOne)try{await tool.primeOne(q,tt)}catch(e){}return renderFrame(tool,q,dur,tt,W,H,"full",cache)};
   let blob=await encodeMp4(frameFull,W,H,fps,total,onProg,ab);
   if(blob.__audio==="needsMux"){try{blob=await muxAudio(blob,blob.__audioBuf)}catch(e){try{blob.__audio="muxfail"}catch(_){}}}

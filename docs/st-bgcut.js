@@ -44,6 +44,28 @@
   vEl=v;try{v.play().catch(function(){})}catch(e){}
   return v;
  }
+ let vAudio=null,vAudioKey='';
+ async function audioTrack(p){
+  const src=p&&p.vsrc;if(!src)return null;
+  const dur=Math.max(.1,+(p&&p.dur)||0);
+  if(vAudioKey===src&&vAudio)return trimAudio(vAudio,dur);
+  const r=await fetch(src);const ab=await r.arrayBuffer();
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
+  const buf=await new Promise(function(res,rej){ac.decodeAudioData(ab,res,rej)});
+  try{ac.close()}catch(e){}
+  if(!buf||!buf.length)return null;
+  vAudioKey=src;vAudio=buf;
+  return trimAudio(buf,dur);
+ }
+ function trimAudio(buf,dur){
+  if(!dur||!buf||buf.duration<=dur+0.05)return buf;
+  const n=Math.max(1,Math.min(buf.length,Math.round(dur*buf.sampleRate)));
+  const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const oc=new OAC(buf.numberOfChannels,n,buf.sampleRate);
+  const out=oc.createBuffer(buf.numberOfChannels,n,buf.sampleRate);
+  for(let c=0;c<buf.numberOfChannels;c++)out.getChannelData(c).set(buf.getChannelData(c).subarray(0,n));
+  return out;
+ }
  function seekTo(v,t){
   return new Promise(function(res){let d=false,tm=null;
    const fin=function(){if(d)return;d=true;try{v.removeEventListener('seeked',fin)}catch(e){}if(tm)clearTimeout(tm);res()};
@@ -276,10 +298,10 @@
  if(window.STC&&STC.reg){
   STC.reg({id:ID,name:"إزالة الخلفية",cat:"مؤثرات",icon:(window.IG?IG('cut',16):''),
    desc:'تشيل الخلفية اللي ورا شخص واقف قصاد الكاميرا — صورة أو فيديو، محليًا بالكامل',
-   help:'الموديل ده بيشتغل على شخص واحد قصاد الكاميرا (زي سيلفي أو فيديو لك). في مشهد فيه ناس كتير أو قاعة، بيمسك اللي قدام ويعتبر الباقي خلفية، فالنتيجة بتبقى خشنة. اختار صورة أو فيديو، اضغط «شيل الخلفية»، والشدة بتوسّع أو تضيّق اللي بيتشال. «عرض المات» بيوريك اللي اتشال بالظبط.',
+   help:'الموديل ده بيشتغل على شخص واحد قصاد الكاميرا (زي سيلفي أو فيديو لك). في مشهد فيه ناس كتير أو قاعة، بيمسك اللي قدام ويعتبر الباقي خلفية، فالنتيجة بتبقى خشنة. اختار صورة أو فيديو، اضغط «شيل الخلفية»، والشدة بتوسّع أو تضيّق اللي بيتشال. «عرض المات» بيوريك اللي اتشال بالظبط. التصدير من الاستوديو بياخد أول 60 ثانية من الفيديو.',
    defaults:()=>JSON.parse(JSON.stringify(DEF)),
    size:p=>({w:p.w||1280,h:p.h||720}),
-   render:render, primeOne:primeOne, ui:ui, destroy(){}
+   render:render, primeOne:primeOne, ui:ui, audioTrack:audioTrack, destroy(){}
   });
  }
  window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}}};
