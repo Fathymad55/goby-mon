@@ -160,6 +160,17 @@
 
  function legacyStops(p){return parse(p.route).map(s=>({q:s.n,name:s.n,lat:s.lat,lon:s.lon}))}
  function ui(h,ctx){const p=ctx.get(),G=window.GEOX,mode=p.mode||"route";
+ /* لافتة الاتصال: البلاطات بتيجي من OpenStreetMap على النت، ولازم المستخدم يعرف قبل ما يصدّر */
+ try{
+  var _nt=document.createElement("p");_nt.className="ds-note";
+  var _on=(typeof navigator!=="undefined"&&navigator.onLine===false)?false:true;
+  _nt.textContent=_on?"الخريطة بتحتاج اتصال بالنت عشان بلاطات OpenStreetMap تتحمّل. من غير نت المسار بيظهر على شبكة فاضية.":"مفيش اتصال بالنت دلوقتي — بلاطات الخريطة مش هتتحمّل، والمسار هيظهر على شبكة فاضية.";
+  if(!_on)_nt.style.color="#ffd166";
+  h.appendChild(_nt);
+  var _hOn=function(){try{_nt.style.color="";_nt.textContent="النت رجع — البلاطات هتتحمل من أول رسم جديد."}catch(e){}};
+  var _hOff=function(){try{_nt.style.color="#ffd166";_nt.textContent="مفيش اتصال بالنت دلوقتي — بلاطات الخريطة مش هتتحمّل، والمسار هيظهر على شبكة فاضية."}catch(e){}};
+  addEventListener("online",_hOn);addEventListener("offline",_hOff);
+ }catch(e){}
   const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p[k]==null?0:p[k]}</span></label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p[k]==null?0:p[k]}">`;
   const opt=(a,v)=>a.map(o=>`<option value="${o[0]}"${o[0]===v?" selected":""}>${o[1]}</option>`).join("");
   h.innerHTML=`<div id="mpTop" style="display:flex;gap:6px;margin-bottom:8px"><button class="ds-btn" data-m="route">مسار (محطات بالاسم)</button><button class="ds-btn" data-m="place">مكان واحد</button></div>

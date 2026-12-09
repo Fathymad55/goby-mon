@@ -205,11 +205,11 @@ function drawClip(ctx,c,t,w,h,dt){
  else if(c.type==="seq"&&window.NEST){NEST.paint(ctx,c,t,w,h,P,lt)}
  else if(c.type==="media"){const el=(window.PXY&&PXY.use(c))||c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(el.tagName==="VIDEO"){syncVideo(el,c,ltr)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((ltr*fp)%Math.max(1,fr-1),true)}catch(e){}}
-   const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;const k=(P.fit==="contain"?Math.min:Math.max)(w/iw,h/ih)*(1+(P.kb?.1*lt/c.dur:0));
+   const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;const k=(P.fit==="width"?w/iw:(P.fit==="contain"?Math.min:Math.max)(w/iw,h/ih))*(1+(P.kb?.1*lt/c.dur:0));
    const GG=window.GRADE&&window.GRADE.has(c.g)?c.g:null;
    if(P.key){const sc=Math.min(1,CS);const tw=Math.max(2,Math.round(w*sc)),th=Math.max(2,Math.round(h*sc));KT.width=tw;KT.height=th;const kx=KT.getContext("2d",{willReadFrequently:true});kx.clearRect(0,0,tw,th);kx.drawImage(el,tw/2-iw*k*sc/2,th/2-ih*k*sc/2,iw*k*sc,ih*k*sc);chroma(kx,tw,th,P.keyCol||"#00ff00",P.keyTol??.35,P.keySoft??.15,P);
     const gk=GG?GRADE.box(KT,tw,th,GG):null;if(gk)ctx.drawImage(gk,0,0,w,h);else ctx.drawImage(KT,0,0,w,h)}
-   else{const dw=iw*k,dh=ih*k;const gc=GG?GRADE.box(el,dw*CS,dh*CS,GG):null;ctx.drawImage(gc||el,w/2-dw/2,h/2-dh/2,dw,dh)}}}
+   else{const dw=iw*k,dh=ih*k;const gc=GG?GRADE.box(el,dw*CS,dh*CS,GG):null;ctx.drawImage(gc||el,w/2-dw/2,P.anc==='bottom'?h-dh:P.anc==='top'?0:h/2-dh/2,dw,dh)}}}
  ctx.restore();
 }
 const KT=document.createElement("canvas");
@@ -705,6 +705,7 @@ function insp(){
  _inspQ=true;
  requestAnimationFrame(()=>{_inspQ=false;try{_inspBuild()}catch(e){}if(_inspPend){_inspPend=false;insp()}});
 }
+
 function _inspBuild(){const el=$("#insp"),c=sel();
  if((S.msel||[]).length>1){const L=mselList();const types=[...new Set(L.map(x=>label(x).slice(0,14)))].slice(0,3).join(" · ");
   el.innerHTML=`<h3>${L.length} عناصر محددة</h3><div style="color:var(--mu);font-size:11px;margin-bottom:6px">${types}</div><label>المدة لكل واحد (ثانية)</label><input type="number" id="mdur" step=".1" min=".1" value="${L[0].dur.toFixed(1)}"><label>إزاحة البداية (+/- ثانية للكل)</label><input type="number" id="moff" step=".1" value="0"><div class="row" style="margin-top:8px"><button id="mcopy" style="padding:6px">نسخ الخصائص</button><button id="mpaste" style="padding:6px" ${S.prop?"":"disabled"}>لصق الخصائص</button></div><button id="mall" style="width:100%;margin-top:6px;padding:6px" ${S.prop?"":"disabled"}>تطبيق الخصائص على كل العناصر</button><p style="color:var(--mu);line-height:1.7;font-size:12px">Ctrl+كليك أو Shift+كليك يضيف/يشيل عنصر من التحديد. الخصائص = الحجم + الموضع + المدة. كليك يمين على أي عنصر في التحديد يفتح كل الأوامر.</p>`;
@@ -722,7 +723,7 @@ function _inspBuild(){const el=$("#insp"),c=sel();
  if(c.type==="bg"||c.type==="fx")h+=`<label>الألوان</label><select data-f="pal">${PALN.map((n,i)=>`<option value="${i}" ${i===(c.pal||0)?"selected":""}>${n}</option>`).join("")}</select>`;
  if(c.type==="audio")h+=`<label>الصوت</label><input type="range" min="0" max="1" step=".05" data-p="vol" value="${c.p.vol??.5}">`;
  if(c.type==="media"||c.type==="audio")h+=`<label>السرعة (${c.p.speed||1}x)</label><input type="range" min=".25" max="4" step=".25" data-p="speed" value="${c.p.speed||1}">`;
- if(c.type==="media")h+=`<label>قص الإطار (يمين / يسار / فوق / تحت)</label><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="cr" value="${c.p.cr||0}"><input type="range" min="0" max=".9" step=".01" data-p="cl" value="${c.p.cl||0}"></div><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="ct" value="${c.p.ct||0}"><input type="range" min="0" max=".9" step=".01" data-p="cb" value="${c.p.cb||0}"></div><label>اتجاه</label><select data-p="fit"><option value="cover" ${c.p.fit!=="contain"?"selected":""}>ملء الشاشة</option><option value="contain" ${c.p.fit==="contain"?"selected":""}>احتواء</option></select>`;
+ if(c.type==="media")h+=`<label>قص الإطار (يمين / يسار / فوق / تحت)</label><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="cr" value="${c.p.cr||0}"><input type="range" min="0" max=".9" step=".01" data-p="cl" value="${c.p.cl||0}"></div><div class="row"><input type="range" min="0" max=".9" step=".01" data-p="ct" value="${c.p.ct||0}"><input type="range" min="0" max=".9" step=".01" data-p="cb" value="${c.p.cb||0}"></div><label>اتجاه</label><select data-p="fit"><option value="cover" ${c.p.fit!=="contain"?"selected":""}>ملء الشاشة</option><option value="contain" ${c.p.fit==="contain"?"selected":""}>احتواء</option><option value="width" ${c.p.fit==="width"?"selected":""}>عرض كامل</option></select>`;
  if(c.type==="media"){
  const G=c.g||{},gv=(k,d)=>G[k]!==undefined?G[k]:d;
  h+=DS.card({ic:"◐",title:"تلوين سينمائي",badge:"PRO",sub:"حساب لكل بكسل على كرت الشاشة، بيتطبق لايف وبيتحفظ مع الكليب — والأصل ما بيتغيّرش.",body:`
@@ -994,7 +995,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";const add=(...a)=>g.appen
  if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");c.filt=k;insp();req()})}
  if(tab==="wb"){wbPanel(add,g)}
  if(tab==="mg"){mgPanel(add,g)}
- if(tab==="fx"){fxHub(add,g)}
+ if(tab==="fx"){fxHub(add,g);try{window.fxPackGrid&&fxPackGrid(add,g)}catch(e){}}
  if(tab==="sfx"){for(const _s of (window.SFX||[]))add(_s.ar+" · تسجيل حقيقي",thumb((x,sz)=>{x.fillStyle="#101a2e";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 15px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("♪",sz/2,sz/2-7);x.font="700 8px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText(_s.licence||"CC0",sz/2,sz/2+13)}),()=>addSfx(_s));
   for(const k in SOUNDS)add(SOUNDS[k]+" · مولّد",thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#b184ff");gr.addColorStop(1,"#ff7ab6");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
  if(tab==="quran"){qBuildUI(g)}
@@ -1192,9 +1193,20 @@ function updateBannerEx(text,btnText,onClick,spinner){
     n.onState(function(st){
       if(!st)return;
       if(st.state==="checking")updateBannerEx(EN()?"Checking for updates…":"بيتحقق من التحديثات…",null,null,true);
-      else if(st.state==="downloading")updateBannerEx((EN()?"Downloading update ":"بينزّل التحديث ")+(st.percent||0)+"%",null,null,true);
+      else if(st.state==="downloading"){
+        var mb=function(b){return Math.round((b||0)/104857.6)/10};
+        var txt=(EN()?"Downloading update ":"بينزّل التحديث ")+(st.percent||0)+"%";
+        if(st.total)txt+=" — "+mb(st.total)+" MB";
+        if(st.total&&st.full&&st.total<st.full*0.95)txt+=(EN()?" (delta, full installer "+mb(st.full)+" MB)":" (دلتا — النسخة الكاملة "+mb(st.full)+" م.ب)");
+        updateBannerEx(txt,null,null,true);
+      }
       else if(st.state==="current"){var b=document.getElementById("updBar");if(b)b.remove()}
-      else if(st.state==="ready")updateBannerEx((EN()?"Update "+st.version+" is ready — restart when you like":"تحديث "+st.version+" جاهز — شغّل النسخة الجديدة وقت ما تحب"),(EN()?"Restart now":"شغّل النسخة الجديدة"),function(){try{n.restart()}catch(e){}});
+      else if(st.state==="ready"){
+        var mb2=function(b){return Math.round((b||0)/104857.6)/10};
+        var t2=(EN()?"Update "+st.version+" is ready — restart when you like":"تحديث "+st.version+" جاهز — شغّل النسخة الجديدة وقت ما تحب");
+        if(st.full)t2+=(EN()?"  ·  installer "+mb2(st.full)+" MB":"  ·  الملف الكامل "+mb2(st.full)+" م.ب");
+        updateBannerEx(t2,(EN()?"Restart now":"شغّل النسخة الجديدة"),function(){try{n.restart()}catch(e){}});
+      }
       else if(st.state==="error")updateBannerEx(EN()?"Update check failed":"تعذّر التحقق من التحديث",EN()?"Retry":"حاول تاني",function(){try{n.check()}catch(e){}});
     });
   }catch(e){}
@@ -1242,6 +1254,7 @@ let clipboard=null;const cm=document.createElement("div");cm.id="cm";document.bo
 function hideCM(){cm.style.display="none"}
 addEventListener("pointerdown",e=>{if(!cm.contains(e.target))hideCM()});
 function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.sel=c.id;buildTL();insp();const it=[];const L=mselList(),multi=L.length>1;const vid=c.type==="media"&&c.el&&c.el.tagName==="VIDEO",aud=c.type==="audio";
+ if((aud||(c.type==="media"&&(c.abuf||c._abuf0)))&&!multi)it.push(["fx","معالجات الصوت (٢٠)...",()=>{try{window.openAfx(c)}catch(e){}}]);
  it.push(["time",multi?"تحديد مدة "+L.length+" عناصر":"تحديد المدة...",()=>durMenu(x,y,L)]);
  if(multi)it.push(["tick","تطبيق مدة "+((S.defDur||5))+" ث على المحدد",()=>{snap();L.forEach(k=>k.dur=Math.max(.1,S.defDur||5));fitDur(L);buildTL();insp();req();toast("المدة اتطبقت على "+L.length+" عنصر")}]);
  it.push(["props","نسخ الخصائص (حجم + موضع + مدة)",copyProps]);

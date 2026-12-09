@@ -47,4 +47,6 @@ Already in the project before this work (used by the 3D character tool); reused 
 |---|---|---|---|
 | adult_man.glb, woman_cast.glb, cafe_man.glb, teen_lite.glb, child_cast.glb | walk, run (+idle, sit on cafe_man) | CC0 1.0 | grab3d.com (see vendor/models/LICENSE-*.md) |
 
+| fxpack (94 transparent WebM effects, assets/fxpack) | lower thirds, titles, transitions, light leaks, bokeh, particles, HUD, countdowns, arrows, social | Original, generated for Goby mon, free for any use | per-file manifest: assets/fxpack/manifest.json |
+
 Nothing here is downloaded at runtime: every file above is copied into the build.

@@ -34,6 +34,7 @@ var SECTS=[
  ["prev","المعاينة","<rect x='3' y='4' width='18' height='13' rx='2'/><path d='M8 21h8'/>"],
  ["keys","الاختصارات","<rect x='3' y='6' width='18' height='12' rx='2'/><path d='M7 10h.01M11 10h.01M15 10h.01M8 14h8'/>"],
  ["upd","التحديثات","<path d='M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5'/>"],
+ ["asst","المساعد","<path d='M4 5h16v11H9l-5 4z'/><path d='M8 10h8'/>"],
  ["lic","التراخيص","<path d='M6 3h9l4 4v14H6z'/><path d='M9 12h7M9 16h5'/>"]
 ];
 function icon(d){return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'}
@@ -116,7 +117,7 @@ function buildNav(){
 function render(){
  bodyEl=P.querySelector("#setBody");bodyEl.innerHTML="";
  clearLive();
- var f={gen:renderGen,proj:renderProj,rec:renderRec,cap:renderCap,exp:renderExp,perf:renderPerf,store:renderStore,share:renderShare,prev:renderPrev,keys:renderKeys,upd:renderUpd,lic:renderLic}[cur];
+ var f={gen:renderGen,proj:renderProj,rec:renderRec,cap:renderCap,exp:renderExp,perf:renderPerf,store:renderStore,share:renderShare,prev:renderPrev,keys:renderKeys,upd:renderUpd,lic:renderLic,asst:renderAsst}[cur];
  if(!f)f=renderGen;
  try{f()}catch(e){card("خطأ في التاب","",String(e&&e.message||e))}
 }
@@ -169,15 +170,15 @@ function renderGen(){
  try{sel.value=String(S.q)}catch(e){}
  sel.onchange=function(){try{window.pqSet?pqSet(+sel.value,true):(S.q=+sel.value,sizeCanvas(),req())}catch(e){}};
  var qr=document.createElement("div");qr.className="row";qr.appendChild(sel);q.appendChild(qr);
- var mods=card("إدارة الموديولات","","موديول واحد شغال في اللحظة (التاب المفتوح) والباقي معلّق، ده اللي بيخلي التطبيق خفيف على 4 جيجا.");
- var row=document.createElement("div");row.className="row";
+ var mods=card("إدارة الموديولات","","موديول واحد شغال في اللحظة (التاب المفتوح) والباقي معلّق، ده اللي بيخلي التطبيق خفيف.");
+ var rw=document.createElement("div");rw.className="row";
  var b1=document.createElement("button");b1.className="sbtn";b1.textContent="تلقائي";
  try{b1.classList.toggle("on",!!MODS.auto)}catch(e){}
  b1.onclick=function(){try{MODS.auto=!MODS.auto;b1.classList.toggle("on",!!MODS.auto);MODS.paint()}catch(e){}};
  var b2=document.createElement("button");b2.className="sbtn";b2.textContent="مؤشر الحالة في الشريط";
  try{b2.classList.toggle("on",!!MODS.pillOn)}catch(e){}
  b2.onclick=function(){try{MODS.togglePill();b2.classList.toggle("on",!!MODS.pillOn)}catch(e){}};
- row.appendChild(b1);row.appendChild(b2);mods.appendChild(row);
+ rw.appendChild(b1);rw.appendChild(b2);mods.appendChild(rw);
  try{
   var rep=MODS.report();
   var p=document.createElement("p");
@@ -357,6 +358,26 @@ function renderUpd(){
   try{if(n&&n.update){n.update.check();toast("بيتحقق من التحديثات…")}else toast("نسخة المتصفح بتتحدّث لوحدها من السيرفر")}catch(e){}
  },1));
  if(n&&n.update)row(d,"",sbtn("شغّل النسخة الجديدة بعد التنزيل",function(){try{n.update.restart()}catch(e){}}));
+
+ var el2=card("سجل الأخطاء","","أي خطأ يحصل جوه البرنامج بيتسجل هنا بالرسالة والستاك والنسخة. نزّله وابعته لو حصلت مشكلة.");
+ try{
+  var cnt=(window.ERRLOG&&ERRLOG.count())||0;
+  var row2=document.createElement("div");row2.className="st-row";
+  var t2=document.createElement("span");t2.textContent=cnt?("فيه "+cnt+" خطأ مسجل"):"مفيش أخطاء مسجلة";
+  row2.appendChild(t2);
+  var b1=document.createElement("button");b1.className="st-btn";b1.textContent="نزّل السجل";b1.disabled=!cnt;
+  b1.onclick=function(){try{ERRLOG.download()?toast("السجل اتنزّل"):toast("مش قادر أنزّل السجل")}catch(e){}};
+  var b2=document.createElement("button");b2.className="st-btn";b2.textContent="امسح السجل";b2.disabled=!cnt;
+  b2.onclick=function(){try{ERRLOG.clear();render()}catch(e){}};
+  row2.appendChild(b1);row2.appendChild(b2);
+  el2.appendChild(row2);
+  if(cnt){
+   var pre=document.createElement("pre");pre.style.cssText="max-height:180px;overflow:auto;font-size:11px;direction:ltr;text-align:left;white-space:pre-wrap;background:#0b0e14;padding:8px;border-radius:8px";
+   pre.textContent=ERRLOG.text().slice(-3000);el2.appendChild(pre);
+  }
+  d.appendChild(el2);
+ }catch(e){}
+
 }
 function renderPrev(){
  var d=card("كارت «المعاينة السريعة»","","الكارت اللي فيه التكبير والشفافية للعنصر المحدد. الافتراضي إنه مثبّت هنا جوه الإعدادات، وتقدر تخليه عائم لو تحب.");
@@ -396,6 +417,7 @@ function setMode(m){
   toast(m==="dock"?"المعاينة السريعة اتثبتت في الإعدادات":"المعاينة السريعة بقت عائمة — اسحبها من عنوانها");
  }catch(e){toast("مش قادر أبدل الوضع")}
 }
+
 function renderLic(){
  card("الأصول والكود","","كل الأدوات والمؤثرات والانتقالات والستايلات في البرنامج مكتوبة بالكود عندنا. المكتبات الخارجية تحت، كل واحدة بمصدرها وترخيصها، واللي حالته «محتاج مراجعة» لسه بيتأكد قبل ما نعتمد عليه.");
  LIBS.forEach(function(L){
@@ -477,4 +499,32 @@ window.SETP={open:open,close:close,setMode:setMode,get mode(){return QCD.mode}};
  else setTimeout(boot,200);
  setTimeout(boot,1200);
 })();
+function renderAsst(){
+ var vis=true;try{vis=localStorage.getItem("goby.asst.vis")!=="0"}catch(e){}
+ var ico=true;try{ico=localStorage.getItem("goby.asst.icon")!=="0"}catch(e){}
+ var c1=card("المساعد","","أيقونة المساعد في الشريط العلوي، ونافذته. الاتنين بيتحفظوا ويفضلوا زي ما هما بعد ما تقفل البرنامج وتفتحه.");
+ row(c1,"أيقونة المساعد",selBox([["1","ظاهرة"],["0","مخفية"]],ico?"1":"0",function(v){
+  try{window.asstIcon(v==="1")}catch(e){}
+ }));
+ row(c1,"نافذة المساعد",selBox([["1","مفتوحة"],["0","مقفولة"]],vis?"1":"0",function(v){
+  try{window.asstShow(v==="1")}catch(e){}
+ }));
+ var L=[];try{L=(window.ASSTCMD&&ASSTCMD.list())||[]}catch(e){}
+ var c2=card("قاموس الأوامر","","كل أمر معروض هنا بينفّذ فعلاً — القايمة بتتولّد من نفس قواعد التنفيذ، مش قايمة مكتوبة بإيد.");
+ var inp=document.createElement("input");inp.className="sin";inp.placeholder="دوّر على أمر…";inp.style.width="100%";c2.appendChild(inp);
+ var list=document.createElement("div");c2.appendChild(list);
+ var cnt=document.createElement("p");cnt.className="pre";c2.appendChild(cnt);
+ function paint(){
+  list.innerHTML="";var q=inp.value.trim(),n=0;
+  L.forEach(function(x){
+   if(q&&x.ex.indexOf(q)<0&&!(x.ar||[]).some(function(a){return a.indexOf(q)>=0}))return;
+   n++;
+   var r=document.createElement("div");r.className="st-row";
+   var sp=document.createElement("span");sp.textContent=x.ex+"  ·  "+x.kind+"  ·  "+x.src;
+   r.appendChild(sp);list.appendChild(r);
+  });
+  cnt.textContent=n+" أمر من "+L.length;
+ }
+ inp.oninput=paint;paint();
+}
 })();

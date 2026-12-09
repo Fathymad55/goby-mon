@@ -28,12 +28,13 @@ app.whenReady().then(()=>{
   createWin();
   if(autoUpdater&&app.isPackaged){
     autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;
+    let updFull=0;
     const sendU=st=>{try{if(win&&!win.isDestroyed())win.webContents.send("upd-state",st)}catch(e){}};
     autoUpdater.on("checking-for-update",()=>sendU({state:"checking"}));
-    autoUpdater.on("update-available",i=>sendU({state:"downloading",version:i&&i.version,percent:0}));
-    autoUpdater.on("download-progress",pr=>sendU({state:"downloading",percent:Math.round((pr&&pr.percent)||0)}));
+    autoUpdater.on("update-available",i=>{try{updFull=((i&&i.files&&i.files[0]&&i.files[0].size)||0)}catch(e){updFull=0}sendU({state:"downloading",version:i&&i.version,percent:0,full:updFull})});
+    autoUpdater.on("download-progress",pr=>sendU({state:"downloading",percent:Math.round((pr&&pr.percent)||0),transferred:Math.round((pr&&pr.transferred)||0),total:Math.round((pr&&pr.total)||0),full:updFull}));
     autoUpdater.on("update-not-available",()=>sendU({state:"current",version:app.getVersion()}));
-    autoUpdater.on("update-downloaded",i=>sendU({state:"ready",version:i&&i.version}));
+    autoUpdater.on("update-downloaded",i=>sendU({state:"ready",version:i&&i.version,full:updFull}));
     autoUpdater.on("error",()=>{});
     setTimeout(()=>{autoUpdater.checkForUpdates().catch(()=>{})},8000);
   }

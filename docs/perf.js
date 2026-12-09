@@ -72,7 +72,7 @@ function ramLimit(){
  if(cfg.ram>0)return cfg.ram;
  var t=(ST.mem&&ST.mem.total)||0;
  if(!t)return 1024;
- return Math.round(cl(t*0.35,384,2048));
+ return Math.round(cl(t*0.4,512,4096));
 }
 function setRam(mb){cfg.ram=Math.max(0,Math.round(+mb||0));lss(KR,cfg.ram);lvl=0;try{window.__perfQCeil=0;window.__perfNoWarm=0}catch(e){}}
 
@@ -173,7 +173,7 @@ function startBackup(){
 window.PERF={
  probeGPU:probeGPU,probeMem:probeMem,probeScratch:probeScratch,
  heap:heap,ramLimit:ramLimit,setRam:setRam,
- recommend:function(){var t=(ST.mem&&ST.mem.total)||0;return t?Math.round(cl(t*0.35,384,2048)):1024},
+ recommend:function(){var t=(ST.mem&&ST.mem.total)||0;return t?Math.round(cl(t*0.4,512,4096)):2048},
  isAuto:function(){return !(cfg.ram>0)},
  gpuMode:function(){return cfg.gpu},
  setGpu:function(m){cfg.gpu=(m==="max"||m==="off")?m:"auto";lss(KG,cfg.gpu)},

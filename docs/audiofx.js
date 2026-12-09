@@ -136,9 +136,10 @@ function fxDsp(b,fx){
 }
 
 async function fxApply(c,quiet){
- if(!c)return null;const buf=c.type==="audio"?bufferOf(c):c.abuf;
+ if(!c)return null;if(c.type!=="audio"&&c._abuf0===undefined)c._abuf0=c.abuf||null;
+ const buf=c.type==="audio"?bufferOf(c):c._abuf0;
  if(!buf)return null;
- if(!fxHas(c.p.fx)){delete c._fxbuf;c._fxkey=null;req();return null}
+ if(!fxHas(c.p.fx)){delete c._fxbuf;c._fxkey=null;if(c.type!=="audio"&&c._abuf0)c.abuf=c._abuf0;req();return null}
  const key=JSON.stringify(fxNorm(c.p.fx));
  if(c._fxkey===key&&c._fxbuf)return c._fxbuf;
  try{

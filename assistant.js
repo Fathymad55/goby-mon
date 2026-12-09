@@ -89,6 +89,74 @@
       } },
   ];
 
+  /* ---------- قاموس الأوامر: القاموس مبني من نفس قواعد التنفيذ الحقيقية، فأي أمر معروض هنا بينفّذ فعلاً ---------- */
+  var REG = [];  /* أوامر بتسجّلها الأدوات بنفسها: {id, ar:[...], ex, run, params} */
+  function phrasings(re) {
+    try {
+      var s = String(re && re.source || "");
+      var m = s.match(/\(\?:([^()]*)\)/) || s.match(/\(([^()]*)\)/);
+      var inner = m ? m[1] : s;
+      return inner.split("|").map(function (x) {
+        return x.replace(/\\s\*|\\s\+|\\s/g, " ").replace(/\\d\+\(\?:\\\\\.\\d\+\)\?/g, "رقم")
+          .replace(/\[\^?[^\]]*\]/g, "").replace(/[\^$\\]/g, "").replace(/\s+/g, " ").trim();
+      }).filter(function (x) { return x && x.length > 1; });
+    } catch (e) { return []; }
+  }
+  function dictList() {
+    var out = [];
+    RULES.forEach(function (r, i) {
+      var ex = phrasings(r.re);
+      if (!ex.length) return;
+      var kind = r.needsSel ? "بتأكيد" : (r.confirm ? "بتأكيد" : (typeof r.run === "function" ? "تنفيذ مباشر" : ""));
+      if (!kind) return;
+      var ex0 = ex[0];
+      if (/\\d/.test(r.re.source) && !/[0-9]/.test(ex0)) ex0 = ex0 + " 5";
+      out.push({ id: "rule" + (i + 1), ar: ex, ex: ex0, kind: kind, src: "المحرر" });
+    });
+    (window.TOOLMAN || []).forEach(function (t) {
+      out.push({ id: "tool.open:" + t.id, ar: ["افتح " + t.name], ex: "افتح " + t.name, kind: "تنفيذ مباشر", src: "أداة", tool: t.id });
+      out.push({ id: "tool.add:" + t.id, ar: ["أضف " + t.name], ex: "أضف " + t.name, kind: "تنفيذ مباشر", src: "أداة", tool: t.id });
+    });
+    REG.forEach(function (x) {
+      var ex = x.ex || (x.ar && x.ar[0]) || x.id;
+      out.push({ id: x.id, ar: x.ar || [ex], ex: ex, kind: "تنفيذ مباشر", src: x.src || "أداة", run: x.run });
+    });
+    return out;
+  }
+  function score(a, b) {
+    a = norm(a); b = norm(b);
+    if (!a || !b) return 0;
+    if (a === b) return 3;
+    if (b.indexOf(a) >= 0 || a.indexOf(b) >= 0) return 2;
+    var wa = a.split(/\s+/).filter(Boolean), wb = b.split(/\s+/).filter(Boolean), n = 0;
+    wa.forEach(function (w) { if (w.length > 1 && wb.some(function (v) { return v.indexOf(w) === 0 || w.indexOf(v) === 0; })) n++; });
+    return n ? 1 + n / Math.max(wa.length, wb.length) : 0;
+  }
+  function suggest(text, k) {
+    var best = [];
+    dictList().forEach(function (c) {
+      var sc = 0;
+      c.ar.forEach(function (p) { sc = Math.max(sc, score(text, p)); });
+      if (sc > 0) best.push({ c: c, sc: sc });
+    });
+    best.sort(function (a, b) { return b.sc - a.sc; });
+    var out = [], seen = {};
+    best.forEach(function (x) { if (out.length < (k || 3) && !seen[x.c.ex]) { seen[x.c.ex] = 1; out.push(x.c); } });
+    return out;
+  }
+  window.ASSTCMD = {
+    add: function (o) { if (o && o.id && typeof o.run === "function") { REG.push(o); return true } return false },
+    list: dictList,
+    suggest: suggest,
+    run: function (id, args) {
+      var hit = REG.filter(function (x) { return x.id === id; })[0];
+      if (hit) return hit.run(args || {});
+      var m = /^tool\.(open|add):(.+)$/.exec(String(id || ""));
+      if (m) return submit(m[1] === "open" ? "افتح " + (toolByName(m[2]) || {}).name : "أضف " + (toolByName(m[2]) || {}).name);
+      return null;
+    }
+  };
+
   /* what it thinks the sentence means, so it can be shown before anything runs */
   function nearest(text) {
     var s = String(text || '').toLowerCase();
@@ -201,6 +269,10 @@
     }
     if (/^(?:صدّر|تصدير|export)/i.test(s)) return { confirm: 'export', text: s };
     /* not a command it can map: never guess. Offer the closest known shape, or say plainly that it did not understand */
+    /* الاقتراحات بتتولّد من قاموس الأوامر الحقيقي؛ لو مفيش تقارب نرجع للخريطة القديمة */
+    var sug = suggest(s, 3);
+    if (sug.length === 1) return { understood: sug[0].ex, text: s };
+    if (sug.length > 1) return { suggest: sug, text: s };
     var guess = nearest(s);
     if (guess) return { understood: guess, text: s };
     if (STUB || getKey()) return { text: s, model: true };
@@ -345,6 +417,16 @@
     if (!p) return;
     say('> ' + p.text, 'me');
     if (p.model) { say(pick('بفكر…', 'Thinking…'), 'me', true); runModel(p.text); return; }
+    if (p.suggest) {
+      say(pick('مش أمر أعرفه بالظبط — أقرب الأوامر اللي بتشتغل:', 'Not an exact command - the closest real ones:'), 'me');
+      var box = document.createElement('div'); box.className = 'aconf';
+      p.suggest.forEach(function (c) {
+        var b = document.createElement('button'); b.textContent = c.ex; b.style.marginInlineEnd = '4px';
+        b.onclick = function () { box.remove(); submit(c.ex); };
+        box.appendChild(b);
+      });
+      logEl.appendChild(box); logEl.scrollTop = logEl.scrollHeight; return;
+    }
     if (p.confirm) { askConfirm(p.confirm, p.text); return; }
     if (p.understood) {
       /* it shows the reading first, then waits for the yes before anything changes */
@@ -371,6 +453,7 @@
     el.innerHTML =
       '<div class="ahd"><b>' + pick('المساعد', 'Assistant') + '</b><s class="adot"></s>' +
       '<button id="asstGear" title="' + pick('إعدادات', 'Settings') + '">⚙</button>' +
+      '<button id="asstX" title="' + pick('إخفاء المساعد', 'Hide assistant') + '">✕</button>' +
       '<span class="ahint">' + pick('بينفّذ جوّه البرنامج فورًا', 'Runs inside the app') + '</span></div>' +
       '<div class="alog" id="asstLog"></div>' +
       '<div class="arow"><input id="asstIn" type="text" placeholder="' + pick('اكتب أمر… مثال: روح لـ 10', 'Type a command…') + '">' +
@@ -385,6 +468,43 @@
       '<button id="asstRelaySave">' + pick('حفظ', 'Save') + '</button><button id="asstRelayOn">' + pick('تشغيل', 'On') + '</button><button id="asstRelayClr">' + pick('امسح الطابور', 'Clear queue') + '</button></div>' +
       '<span class="anote" id="brstate">' + pick('الجسر: مقفول — الصق المفتاح فوق مرة واحدة وبيتحفظ على الجهاز بس، وبعدين دوس تشغيل', 'Bridge: off — paste the key above once (saved on this device only), then press On') + '</span></div>';
     document.body.appendChild(el);
+    /* مكانه فوق: زر في الشريط العلوي + إخفاء بزر ✕، والحالة بتتحفظ */
+    var VK = 'goby.asst.vis';
+    function setVis(v) {
+      el.classList.toggle('hid', !v);
+      var bt = document.getElementById('bAsst'); if (bt) bt.classList.toggle('on', !!v);
+      try { localStorage.setItem(VK, v ? '1' : '0'); } catch (e) {}
+      if (v) placeTop();
+    }
+    function placeTop() {
+      var t = document.getElementById('top');
+      var b = t ? Math.round(t.getBoundingClientRect().bottom) : 46;
+      el.style.setProperty('--asstTop', (b + 2) + 'px');
+    }
+    var bA = document.getElementById('bAsst');
+    if (!bA) {
+      bA = document.createElement('button'); bA.id = 'bAsst'; bA.dataset.tip = pick('المساعد', 'Assistant'); bA.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 10h7"/></svg>';
+      bA.title = pick('إظهار/إخفاء المساعد', 'Show/hide assistant');
+      var tp = document.getElementById('top'), anchor = document.getElementById('bSet');
+      if (tp) tp.insertBefore(bA, tp.firstChild); else document.body.appendChild(bA);
+      if (tp && anchor && anchor.parentNode === tp) tp.insertBefore(anchor, bA.nextSibling);
+    }
+    /* إظهار/إخفاء الأيقونة نفسها — إعداد مستقل عن فتح النافذة، وبيتحفظ */
+    var IK = 'goby.asst.icon';
+    function setIcon(v) {
+      bA.style.display = v ? '' : 'none';
+      try { localStorage.setItem(IK, v ? '1' : '0'); } catch (e) {}
+      if (!v) setVis(false);
+    }
+    window.asstIcon = setIcon;
+    bA.onclick = function () { setVis(el.classList.contains('hid')); };
+    el.querySelector('#asstX').addEventListener('click', function () { setVis(false); });
+    addEventListener('resize', placeTop);
+    var v0 = true; try { v0 = localStorage.getItem(VK) !== '0'; } catch (e) {}
+    setVis(v0);
+    window.asstShow = setVis;
+    var i0 = true; try { i0 = localStorage.getItem(IK) !== '0'; } catch (e) {}
+    setIcon(i0);
     logEl = el.querySelector('#asstLog');
     inp = el.querySelector('#asstIn');
     micEl = el.querySelector('#asstMic');
@@ -476,7 +596,7 @@
   function css() {
     var s = document.createElement('style');
     s.textContent =
-      '#asst{position:fixed;inset-inline-start:50%;transform:translateX(-50%);bottom:0;width:460px;max-width:calc(100vw - 24px);background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;color:#cfd8e6;direction:rtl}' +
+      '#asst{position:fixed;inset-inline-start:50%;transform:translateX(-50%);top:var(--asstTop,46px);width:460px;max-width:calc(100vw - 24px);background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;border-top-left-radius:0;border-top-right-radius:0;color:#cfd8e6;direction:rtl}' +
       '#asst .ahd{display:none;align-items:center;gap:6px;padding:6px 9px;border-bottom:1px solid #1d2634}' +
       '#asst.open .ahd{display:flex}' +
       '#asst .ahd b{font-size:12px;color:#e8f0fb}' +
@@ -499,7 +619,8 @@
       '#asst .acfg.on{display:block}' +
       '#asst .acfg label{display:block;font-size:10.5px;color:#7d8a9d;margin-bottom:4px}' +
       '#asst .anote{display:block;font-size:10px;color:#6d7b8e;margin-top:3px}' +
-      '#asst .ahd button{padding:2px 6px;font-size:11px}';
+      '#asst .ahd button{padding:2px 6px;font-size:11px}' +
+      '#top{overflow-x:auto;scrollbar-width:thin}#top #bAsst svg{width:20px;height:20px;fill:none;stroke:#cfd8e6;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#top #bAsst.on svg{stroke:#8fe0a8}#asst.hid{display:none}#bAsst.on{background:#2a3b52;color:#fff}';
     document.head.appendChild(s);
   }
 
@@ -508,7 +629,7 @@
   function fitTimeline() {
     var tlEl = document.getElementById('tl');
     if (!tlEl) return;
-    var h = el && el.classList.contains('open') ? el.getBoundingClientRect().height : 0;
+    var h = 0; /* المساعد فوق وعايم، مفيش داعي يقلّص التايم لاين */
     if (h > 0) {
       if (tlSaved === null) tlSaved = tlEl.getBoundingClientRect().height;
       var want = Math.max(160, tlSaved - h);
