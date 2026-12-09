@@ -165,13 +165,76 @@
     lang = l;
     try { localStorage.setItem('goby.lang', l); } catch (e) {}
     applyDir();
+    try { localize(document.body); } catch (e) {}
     for (var i = 0; i < listeners.length; i++) { try { listeners[i](lang); } catch (e) {} }
   }
   function on(fn) { listeners.push(fn); return function () { var i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; }
 
+
+  /* ---------- DOM localisation ----------
+     كل نص في القاموس ليه نسخة عربي ونسخة إنجليزي. بدل ما نلف على آلاف مواضع الكتابة،
+     بنترجم شجرة الـDOM نفسها: أي عقدة نص قيمتها بالظبط = مدخل في القاموس بتتبدل.
+     مراقب DOM بيعيد الترجمة على أي عنصر جديد (اللوحات بتبني نفسها وقت التشغيل). */
+  var A2E = {}, E2A = {};
+  function buildMaps() {
+    A2E = {}; E2A = {};
+    for (var k in DICT) { var a = DICT[k][0], e = DICT[k][1]; if (!a || !e || a === e) continue; if (!(a in A2E)) A2E[a] = e; if (!(e in E2A)) E2A[e] = a; }
+  }
+  buildMaps();
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1, OPTION: 1, CODE: 1, PRE: 1 };
+  var _localizing = false;
+  function swapText(txt) {
+    var lead = txt.match(/^\s*/)[0], trail = txt.match(/\s*$/)[0];
+    var core = txt.trim();
+    if (!core) return null;
+    var out = lang === 'en' ? A2E[core] : E2A[core];
+    if (out == null) return null;
+    return lead + out + trail;
+  }
+  function localize(root) {
+    if (_localizing) return;
+    _localizing = true;
+    try {
+      root = root || document.body;
+      if (!root) return;
+      var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+      var n, todo = [];
+      while ((n = walker.nextNode())) {
+        var p = n.parentNode;
+        if (!p || SKIP[p.nodeName] || (p.closest && p.closest('[data-i18n-skip],[contenteditable="true"]'))) continue;
+        var v = swapText(n.nodeValue);
+        if (v != null && v !== n.nodeValue) todo.push([n, v]);
+      }
+      for (var i = 0; i < todo.length; i++) todo[i][0].nodeValue = todo[i][1];
+      var els = root.querySelectorAll ? root.querySelectorAll('[title],[placeholder],[aria-label]') : [];
+      for (var j = 0; j < els.length; j++) {
+        var el = els[j];
+        ['title', 'placeholder', 'aria-label'].forEach(function (at) {
+          var cur = el.getAttribute(at); if (!cur) return;
+          var v2 = swapText(cur); if (v2 != null && v2 !== cur) el.setAttribute(at, v2);
+        });
+      }
+    } finally { _localizing = false; }
+  }
+  var _mo = null;
+  function autoLocalize() {
+    if (_mo || typeof MutationObserver === 'undefined') return;
+    _mo = new MutationObserver(function (recs) {
+      if (_localizing) return;
+      for (var i = 0; i < recs.length; i++) {
+        var r = recs[i];
+        if (r.type === 'childList') { for (var j = 0; j < r.addedNodes.length; j++) { var a = r.addedNodes[j]; if (a.nodeType === 1 || a.nodeType === 3) localize(a.nodeType === 3 ? a.parentNode : a); } }
+      }
+    });
+    _mo.observe(document.body, { childList: true, subtree: true });
+  }
+  function addWords(pairs) {
+    for (var i = 0; i < pairs.length; i++) { var a = pairs[i][0], e = pairs[i][1]; if (!a || !e || a === e) continue; if (!(a in A2E)) A2E[a] = e; if (!(e in E2A)) E2A[e] = a; }
+  }
+
   applyDir();
   g.I18N = {
-    t: t, pick: pick, setLang: setLang, on: on, num: num, date: date, tc: tc, applyDir: applyDir,
+    t: t, pick: pick, setLang: setLang, on: on, localize: localize, autoLocalize: autoLocalize, addWords: addWords, num: num, date: date, tc: tc, applyDir: applyDir,
     get lang() { return lang; },
     get dir() { return lang === 'ar' ? 'rtl' : 'ltr'; },
     dict: DICT

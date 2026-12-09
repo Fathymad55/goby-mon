@@ -310,7 +310,7 @@ function renderNow(){
  /* حالة كاميرا 3D جزء من البصمة: قبل كده تعديل أي إعداد كاميرا ما كانش بيلغي إعادة الرسم
     فالمعاينة ما كانتش بتتغير (اتقاس على 8 إعدادات: كلها false). */
  let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify(CAM3.state()):""}catch(e){}
- const sig=S.t.toFixed(3)+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig;
+ const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  _rSig=sig;
  if(S.playing){
@@ -359,6 +359,12 @@ $("#bFloat").onclick=()=>{const p=$("#prev");p.classList.toggle("float");if(p.cl
  bar.addEventListener("pointermove",e=>{if(d){p.style.left=clamp(e.clientX-d[0],0,innerWidth-80)+"px";p.style.top=clamp(e.clientY-d[1],0,innerHeight-60)+"px"}});bar.addEventListener("pointerup",()=>d=null)}
 const ASPS=[["9:16",1080,1920],["16:9",1920,1080],["1:1",1080,1080],["4:5",1080,1350],["4:3",1440,1080]];
 function aspLabel(){const a=ASPS.find(x=>x[1]===S.w&&x[2]===S.h);return a?a[0]:S.w+"×"+S.h}
+/* مفتاح اللغة: بيقلب الواجهة كلها عربي/إنجليزي وبيتحفظ على الجهاز */
+function langLabel(){try{return I18N.lang==="ar"?"EN":"ع"}catch(e){return "EN"}}
+function langPaint(){const b=document.querySelector("#bLang");if(b){b.textContent=langLabel();b.title=(I18N.lang==="ar"?"Switch to English":"التبديل للعربية")}}
+try{if(window.I18N){langPaint();I18N.autoLocalize();I18N.localize(document.body)}}catch(e){}
+const _bLang=document.querySelector("#bLang");
+if(_bLang)_bLang.onclick=()=>{try{I18N.setLang(I18N.lang==="ar"?"en":"ar");langPaint();_rSig="";req()}catch(e){}};
 $("#bAspect").onclick=()=>{let i=ASPS.findIndex(x=>x[1]===S.w&&x[2]===S.h);const a=ASPS[(i+1)%ASPS.length];S.w=a[1];S.h=a[2];chromeSet("bAspect",a[0],a[0]);sizeCanvas();req();toast("نسبة العرض "+a[0]+" ("+S.w+"×"+S.h+")")};
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
  if(e.code==="Space"){e.preventDefault();S.playing?pause():play()}
