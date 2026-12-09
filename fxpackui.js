@@ -1,7 +1,7 @@
 /* fxpackui.js — تاب المؤثرات الشفافة (WebM VP9 alpha): بيعرض حزمة FXPACK مجمّعة بالفئة،
    وبيضيف المؤثر كليب ميديا عادي (نفس الترانسفورم والدخول/الخروج والتكديس)، من غير أي كي. */
 (function(){
- var CAT={"lower-thirds":"لوَر ثيرد","titles":"عناوين","transitions":"انتقالات","shape-wipes":"مسحات أشكال","light-leaks":"تسريب ضوء","bokeh":"بوكيه","particles":"جسيمات","dust-grain":"غبار وحبيبات","hud":"HUD","countdowns":"عدّادات","arrows":"أسهم","social":"سوشيال","fire":"نار","smoke":"دخان","sparks":"شرر","explosions":"انفجارات"};
+ var CAT={"blood":"دم","impacts":"اصطدامات","horror":"رعب","lower-thirds":"لوَر ثيرد","titles":"عناوين","transitions":"انتقالات","shape-wipes":"مسحات أشكال","light-leaks":"تسريب ضوء","bokeh":"بوكيه","particles":"جسيمات","dust-grain":"غبار وحبيبات","hud":"HUD","countdowns":"عدّادات","arrows":"أسهم","social":"سوشيال","fire":"نار","smoke":"دخان","sparks":"شرر","explosions":"انفجارات"};
  function alphaOK(){
   try{
    var ua=navigator.userAgent||"";
