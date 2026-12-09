@@ -368,6 +368,70 @@
    if(a==="1:1")return {w:900,h:900};
    return {w:1280,h:720};
   },
+  overlay(pv,cv,ctx){
+   const SELF=this;
+   try{pv.style.position=pv.style.position||"relative"}catch(e){}
+   let ov=pv.querySelector("canvas.stOv");
+   if(!ov){ov=document.createElement("canvas");ov.className="stOv";
+    ov.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
+    pv.appendChild(ov)}
+   const paint=function(){
+    try{
+     ov.width=cv.width;ov.height=cv.height;
+     const g=ov.getContext("2d");g.clearRect(0,0,ov.width,ov.height);
+     const i=ctx.get().selText;const bx=(SELF._boxes||[])[i];
+     if(bx){
+      g.save();g.strokeStyle="#5ad1ff";g.lineWidth=Math.max(2,ov.width*.0035);
+      g.setLineDash([Math.max(6,ov.width*.012),Math.max(4,ov.width*.008)]);
+      g.strokeRect(bx.x,bx.y,bx.w,bx.h);
+      g.setLineDash([]);g.fillStyle="#5ad1ff";
+      for(const q of [[bx.x,bx.y],[bx.x+bx.w,bx.y],[bx.x,bx.y+bx.h],[bx.x+bx.w,bx.y+bx.h]]){
+       g.fillRect(q[0]-ov.width*.006,q[1]-ov.width*.006,ov.width*.012,ov.width*.012)}
+      g.restore();
+     }
+    }catch(e){}
+   };
+   SELF._ovPaint=paint;window.__cardOvPaint=paint;
+   (function loop(){if(!ov.isConnected)return;try{paint()}catch(e){}requestAnimationFrame(loop)})();
+   const toCv=function(e){const r=cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*cv.width,y:(e.clientY-r.top)/r.height*cv.height,r:r}};
+   const hit=function(pt){
+    const bs=SELF._boxes||[];const arr=ctx.get().texts||[];
+    for(let i=bs.length-1;i>=0;i--){const b=bs[i];if(!b)continue;
+     if(pt.x>=b.x-8&&pt.x<=b.x+b.w+8&&pt.y>=b.y-8&&pt.y<=b.y+b.h+8)return i}
+    return -1;
+   };
+   let drag=null;
+   cv.style.touchAction="none";cv.style.cursor="default";
+   cv.onpointerdown=function(e){
+    const pt=toCv(e),i=hit(pt);
+    if(i<0){if(ctx.get().selText!=null){ctx.set({selText:null},true)}return}
+    ctx.set({selText:i});
+    const R=SELF._rect||{x:0,y:0,w:cv.width,h:cv.height};
+    const arr=ctx.get().texts||[];const el=arr[i]||{};
+    drag={i:i,dx:(el.x==null?.5:+el.x)*R.w-(pt.x-R.x),dy:(el.y==null?.5:+el.y)*R.h-(pt.y-R.y),R:R};
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    cv.style.cursor="grabbing";paint();
+    e.preventDefault();
+   };
+   cv.onpointermove=function(e){
+    const pt=toCv(e);
+    if(!drag){const i=hit(pt);cv.style.cursor=i>=0?"grab":"default";return}
+    const R=drag.R;
+    const nx=Math.max(-.1,Math.min(1.1,((pt.x-R.x)+drag.dx)/R.w));
+    const ny=Math.max(-.1,Math.min(1.1,((pt.y-R.y)+drag.dy)/R.h));
+    const arr=(ctx.get().texts||[]).map(x=>Object.assign({},x));
+    if(!arr[drag.i])return;
+    arr[drag.i].x=+nx.toFixed(4);arr[drag.i].y=+ny.toFixed(4);
+    ctx.set({texts:arr});
+    paint();
+    e.preventDefault();
+   };
+   cv.onpointerup=function(e){
+    if(drag){drag=null;cv.style.cursor="grab";try{cv.releasePointerCapture(e.pointerId)}catch(_){}paint()}
+   };
+   paint();
+  },
   render(cv,p,t,o){
    const g=cv.getContext("2d");
    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
@@ -440,6 +504,7 @@
     const fr=(window.__CARDFACE&&window.__CARDFACE.rect)||null;
     const rw=fr?fr.w:Math.min(w,h)*.62, rh=fr?fr.h:rw*1.28;
     const rx=fr?fr.x:(w-rw)/2, ry=fr?fr.y:(h-rh)/2;
+    this._boxes=[];this._rect={x:rx,y:ry,w:rw,h:rh,cw:w,ch:h};
     tx2.save();
     tx2.direction="rtl";tx2.textAlign="center";tx2.textBaseline="middle";
     for(let i=0;i<TXS.length;i++){
@@ -449,7 +514,21 @@
      const fam=FL[Math.max(0,Math.min(FL.length-1,+el.f||0))]||"sans-serif";
      tx2.font="700 "+sz+"px "+fam;
      tx2.fillStyle=el.c||"#1a1208";
-     tx2.fillText(t,rx+rw*(el.x==null?.5:+el.x),ry+rh*(el.y==null?.5:+el.y));
+     const cxp=rx+rw*(el.x==null?.5:+el.x), cyp=ry+rh*(el.y==null?.5:+el.y);
+     const olw=Math.max(0,+el.olw||0), shb=Math.max(0,+el.shb||0), shd=Math.max(0,+el.shd||0);
+     if(shd>0||shb>0){
+      tx2.save();tx2.shadowColor=el.shc||"#000000";
+      tx2.shadowBlur=shb*rw/400;tx2.shadowOffsetY=shd*rw/400;
+      tx2.fillText(t,cxp,cyp);tx2.restore();
+     }
+     if(olw>0){
+      tx2.save();tx2.lineJoin="round";tx2.miterLimit=2;
+      tx2.lineWidth=olw*rw/220;tx2.strokeStyle=el.olc||"#000000";
+      tx2.strokeText(t,cxp,cyp);tx2.restore();
+     }
+     tx2.fillText(t,cxp,cyp);
+     const mw=tx2.measureText(t).width, mh=sz*1.3;
+     if(this._boxes)this._boxes[i]={x:cxp-mw/2,y:cyp-mh/2,w:mw,h:mh};
     }
     tx2.restore();
     if(skM){const sg3=src.getContext("2d");sg3.save();sg3.globalCompositeOperation="destination-in";sg3.drawImage(skM,skX,skY);sg3.restore()}
@@ -629,15 +708,7 @@
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
     <label class="ds-lab" style="margin-top:10px">نصوص على الورقة (${(p.texts||[]).length})</label>
-    <div id="cdTx" style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
-     ${(p.texts||[]).map((el,i)=>`<div style="display:flex;gap:4px;align-items:center" data-ti="${i}">
-      <input class="ds-in" data-tk="t" value="${escT(el.t||"")}" style="flex:2;min-width:0">
-      <select class="ds-in" data-tk="f" style="flex:1;min-width:0">${((window.S&&S.fonts)||["Cairo"]).map((f,fi)=>`<option value="${fi}" ${(+el.f||0)===fi?"selected":""}>${escT(f)}</option>`).join("")}</select>
-      <input class="ds-in" type="number" data-tk="s" min="0.03" max="0.4" step="0.01" value="${(+el.s||.12).toFixed(2)}" style="width:58px">
-      <input class="ds-in" type="color" data-tk="c" value="${el.c||"#1a1208"}" style="width:34px;padding:0">
-      <button class="ds-btn" data-txdel="${i}" style="padding:2px 6px">✕</button>
-     </div>`).join("")}
-    </div>
+    <div id="cdTx" style="display:flex;flex-direction:column;gap:8px;margin-top:4px"></div>
     <button class="ds-btn" id="cdTxAdd" style="width:100%;margin-top:6px">+ نص جديد على الورقة</button>
     <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
     <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
@@ -653,19 +724,46 @@
    seg("#cdAsp","aspect");
    const arIn=host.querySelector("#cdAr");if(arIn){arIn.oninput=arIn.onchange=()=>{ctx.set({ar:+arIn.value||1.6});const v=host.querySelector("#cdArV");if(v)v.textContent=(+arIn.value||1.6).toFixed(2)}}seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
    const txW=host.querySelector("#cdTx");
+   const txRedraw=function(){
+    if(!txW)return;
+    const FL=(window.S&&S.fonts)||["Cairo"];
+    const arr=(ctx.get().texts||[]);
+    txW.innerHTML=arr.map(function(el,i){return `<div data-ti="${i}" style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px">
+      <div style="display:flex;gap:4px;align-items:center">
+       <input class="ds-in" data-tk="t" value="${escT(el.t||"")}" style="flex:2;min-width:0">
+       <select class="ds-in" data-tk="f" style="flex:1;min-width:0">${FL.map((f,fi)=>`<option value="${fi}" ${(+el.f||0)===fi?"selected":""}>${escT(f)}</option>`).join("")}</select>
+       <input class="ds-in" type="number" data-tk="s" min="0.03" max="0.4" step="0.01" value="${(+el.s||.12).toFixed(2)}" style="width:58px">
+       <input class="ds-in" type="color" data-tk="c" value="${el.c||"#1a1208"}" style="width:34px;padding:0">
+       <button class="ds-btn" data-txdel="${i}" style="padding:2px 6px">✕</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
+       <span class="ds-lab" style="margin:0;flex:none;font-size:11px">حواف</span>
+       <input class="ds-in" type="color" data-tk="olc" value="${el.olc||"#000000"}" style="width:34px;padding:0">
+       <input class="ds-in" type="number" data-tk="olw" min="0" max="30" step="1" value="${Math.round(+el.olw||0)}" style="width:52px">
+       <span class="ds-lab" style="margin:0;flex:none;font-size:11px">ظل</span>
+       <input class="ds-in" type="color" data-tk="shc" value="${el.shc||"#000000"}" style="width:34px;padding:0">
+       <input class="ds-in" type="number" data-tk="shd" min="0" max="60" step="1" value="${Math.round(+el.shd||0)}" style="width:48px" title="مسافة">
+       <input class="ds-in" type="number" data-tk="shb" min="0" max="60" step="1" value="${Math.round(+el.shb||0)}" style="width:48px" title="بلور">
+      </div>
+     </div>`}).join("");
+   };
    if(txW){
     const getT=()=>{const a=ctx.get().texts;return Array.isArray(a)?a.map(x=>Object.assign({},x)):[]};
     txW.oninput=txW.onchange=function(e){
      const row=e.target.closest("[data-ti]");if(!row)return;
      const i=+row.dataset.ti,k=e.target.dataset.tk;if(!k)return;
      const a=getT();if(!a[i])return;
-     a[i][k]=(k==="s")?(+e.target.value||.12):(k==="f")?(+e.target.value||0):e.target.value;
+     const NUM={s:1,f:1,olw:1,shd:1,shb:1};
+     a[i][k]=NUM[k]?(+e.target.value||0):e.target.value;
+     if(k==="s"&&!(+e.target.value>0))a[i][k]=.12;
      ctx.set({texts:a});
     };
-    txW.onclick=function(e){const b=e.target.closest("[data-txdel]");if(!b)return;const a=getT();a.splice(+b.dataset.txdel,1);ctx.set({texts:a},true)};
+    txRedraw();
+    txW.onclick=function(e){const b=e.target.closest("[data-txdel]");if(!b)return;const a=getT();a.splice(+b.dataset.txdel,1);ctx.set({texts:a,selText:null});txRedraw()};
    }
    const txAdd=host.querySelector("#cdTxAdd");
-   if(txAdd)txAdd.onclick=function(){const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));a.push({t:"نص جديد",f:0,s:.12,c:"#1a1208",x:.5,y:.5});ctx.set({texts:a},true)};
+   if(window.__cardOvPaint)setTimeout(window.__cardOvPaint,0);
+   if(txAdd)txAdd.onclick=function(){const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));a.push({t:"نص جديد",f:0,s:.12,c:"#1a1208",x:.5,y:.5});ctx.set({texts:a,selText:a.length-1});txRedraw()};
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
    if(window.TMEDIA&&window.__TMUI!==0)try{
