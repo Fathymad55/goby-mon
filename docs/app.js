@@ -3006,3 +3006,33 @@ function loadStickDemo(){
   });
  }catch(e){}
 })();
+
+/* ===== شريط التشغيل تحت البريفيو: تخطيط فليكس حقيقي بدل التراكب، والثانوي يختفي لو المساحة ضاقت ===== */
+(function(){
+ try{
+  var st=document.createElement('style');st.id='ctlFit';
+  st.textContent=[
+   '#ctl{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important;overflow:hidden!important;position:relative!important;padding:6px 10px!important}',
+   '#ctl #tp{position:static!important;left:auto!important;right:auto!important;top:auto!important;transform:none!important;margin:0 2px!important;z-index:auto!important;flex:0 0 auto!important}',
+   '#ctl>*{flex:0 0 auto!important;min-width:0!important}',
+   '#ctl .tc{min-width:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis}',
+   '#ctl #fps{flex:0 0 auto!important}','#ctl #rqBtn{order:9!important}','#ctl .tc{order:0!important;position:static!important;left:auto!important;right:auto!important;top:auto!important;transform:none!important}'
+  ].join("");
+  document.head.appendChild(st);
+  var c=document.getElementById('ctl');if(!c)return;
+  function dbSpan(){for(var i=0;i<c.children.length;i++){var e=c.children[i];if(e.tagName!=='BUTTON'&&e.tagName!=='DIV'||e.id==='tp'){if(e.tagName!=='BUTTON'&&/dB/.test(e.textContent||''))return e}}for(var j=0;j<c.children.length;j++){var d=c.children[j];if(/dB/.test(d.textContent||'')&&!d.querySelector('button'))return d}return null}
+  function fit(){
+   try{
+    var t=[dbSpan(),document.getElementById('fps'),document.getElementById('bScopes'),document.getElementById('bSafe'),document.getElementById('bFl'),document.getElementById('bLoop'),document.getElementById('rqBtn')];
+    t.forEach(function(e){if(e)e.style.removeProperty('display')});
+    for(var i=0;i<t.length;i++){
+     if(c.scrollWidth<=c.clientWidth+1)break;
+     var e=t[i];if(e)e.style.setProperty('display','none','important');
+    }
+   }catch(_){}
+  }
+  try{new ResizeObserver(fit).observe(c)}catch(_){}
+  window.addEventListener('resize',fit);
+  setInterval(fit,900);fit();
+ }catch(e){}
+})();
