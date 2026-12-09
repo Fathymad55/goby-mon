@@ -428,12 +428,20 @@ STU.sndSync=function(){
  return ev.length;
 };
 
-STU.paint=function(){
+STU.paintNow=function(){
  if(!this.cv||!this.tool)return;
  const cv=this.cv;
  try{this.tool.render(cv,this.params,this.t,{dur:this.dur})}catch(e){console.error("studio render",e)}
  const tm=this.el.querySelector("#stTime");if(tm)tm.textContent=this.t.toFixed(2)+" / "+(this.dur||0).toFixed(2);
  const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
+};
+/* الرسم بيتجمّع في فريم واحد: عشر تغييرات ورا بعض = رسمة واحدة، مش عشر رسمات على الـmain thread */
+STU.paint=function(){
+ if(!this.cv||!this.tool)return;
+ const self=this;
+ if(this.__pRaf||this.__pTm)return;
+ this.__pRaf=requestAnimationFrame(function(){self.__pRaf=0;if(self.__pTm){clearTimeout(self.__pTm);self.__pTm=0}self.paintNow()});
+ this.__pTm=setTimeout(function(){self.__pTm=0;if(self.__pRaf){cancelAnimationFrame(self.__pRaf);self.__pRaf=0}self.paintNow()},200);
 };
 STU.play=function(){this.stop();this.playing=true;
  if(window.SND&&SND.tick&&this.tool&&this.tool.sounds){try{this.sndSync();SND.tick(this.t)}catch(e){}}
