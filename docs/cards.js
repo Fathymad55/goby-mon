@@ -138,7 +138,7 @@
   const px=n(P.x,.5)*w;
   const ph=window.PHYS?PHYS.pendulum({len:Math.max(.06,hangLen/Math.max(1,h))*1.7,angle0:d.lock?0:d.angle0,
     damp:d.damp,idle:d.lock?0:d.idle,idleHz:d.idleHz,gravity:9.81},lt):{angle:0};
-  const ang=FACE?0:((d.lock?0:ph.angle)*Math.PI/180);
+  const ang=(FACE||noHang)?0:((d.lock?0:ph.angle)*Math.PI/180);
   const ax=px, ay=noHang?Math.max(h*.05,(h-bh-capH)*.5):topY;                                  /* نقطة التعليق */
   const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
   ctx.save();

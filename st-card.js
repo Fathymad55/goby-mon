@@ -508,27 +508,39 @@
     tx2.save();
     tx2.direction="rtl";tx2.textAlign="center";tx2.textBaseline="middle";
     for(let i=0;i<TXS.length;i++){
-     const el=TXS[i]||{};const t=String(el.t==null?"":el.t);if(!t)continue;
+     const el=TXS[i]||{};const full=String(el.t==null?"":el.t);if(!full)continue;
      const sz=Math.max(4,Math.round(rw*(+el.s||.12)));
      const FL=(window.S&&S.fonts)||["Cairo"];
      const fam=FL[Math.max(0,Math.min(FL.length-1,+el.f||0))]||"sans-serif";
-     tx2.font="700 "+sz+"px "+fam;
+     tx2.font=(el.it?"italic ":"")+(+el.w||700)+" "+sz+"px "+fam;
      tx2.fillStyle=el.c||"#1a1208";
+     const t0=Math.max(0,+el.st||0), spd=Math.max(1,+el.tws||16);
+     let shown=full;
+     if(el.tw==="letter"){const n=Math.max(0,Math.floor((tt-t0)*spd));shown=full.slice(0,n)}
+     else if(el.tw==="word"){const ws=full.split(/\s+/).filter(Boolean);const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ws.slice(0,n).join(" ")}
+     else if(el.tw==="line"){const ls=full.split("\n");const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ls.slice(0,n).join("\n")}
      const cxp=rx+rw*(el.x==null?.5:+el.x), cyp=ry+rh*(el.y==null?.5:+el.y);
      const olw=Math.max(0,+el.olw||0), shb=Math.max(0,+el.shb||0), shd=Math.max(0,+el.shd||0);
-     if(shd>0||shb>0){
-      tx2.save();tx2.shadowColor=el.shc||"#000000";
-      tx2.shadowBlur=shb*rw/400;tx2.shadowOffsetY=shd*rw/400;
-      tx2.fillText(t,cxp,cyp);tx2.restore();
+     const lines=String(shown).split("\n");
+     const lh=sz*1.35;
+     let mwMax=0;
+     for(let li=0;li<lines.length;li++){
+      const ln=lines[li];if(!ln)continue;
+      const yy=cyp+(li-(lines.length-1)/2)*lh;
+      if(shd>0||shb>0){
+       tx2.save();tx2.shadowColor=el.shc||"#000000";
+       tx2.shadowBlur=shb*rw/400;tx2.shadowOffsetY=shd*rw/400;
+       tx2.fillText(ln,cxp,yy);tx2.restore();
+      }
+      if(olw>0){
+       tx2.save();tx2.lineJoin="round";tx2.miterLimit=2;
+       tx2.lineWidth=olw*rw/220;tx2.strokeStyle=el.olc||"#000000";
+       tx2.strokeText(ln,cxp,yy);tx2.restore();
+      }
+      tx2.fillText(ln,cxp,yy);
+      mwMax=Math.max(mwMax,tx2.measureText(ln).width);
      }
-     if(olw>0){
-      tx2.save();tx2.lineJoin="round";tx2.miterLimit=2;
-      tx2.lineWidth=olw*rw/220;tx2.strokeStyle=el.olc||"#000000";
-      tx2.strokeText(t,cxp,cyp);tx2.restore();
-     }
-     tx2.fillText(t,cxp,cyp);
-     const mw=tx2.measureText(t).width, mh=sz*1.3;
-     if(this._boxes)this._boxes[i]={x:cxp-mw/2,y:cyp-mh/2,w:mw,h:mh};
+     if(this._boxes)this._boxes[i]={x:cxp-mwMax/2,y:cyp-lh*lines.length/2,w:mwMax,h:lh*lines.length};
     }
     tx2.restore();
     if(skM){const sg3=src.getContext("2d");sg3.save();sg3.globalCompositeOperation="destination-in";sg3.drawImage(skM,skX,skY);sg3.restore()}
@@ -745,6 +757,22 @@
        <input class="ds-in" type="number" data-tk="shd" min="0" max="60" step="1" value="${Math.round(+el.shd||0)}" style="width:48px" title="مسافة">
        <input class="ds-in" type="number" data-tk="shb" min="0" max="60" step="1" value="${Math.round(+el.shb||0)}" style="width:48px" title="بلور">
       </div>
+      <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
+       <select class="ds-in" data-tk="w" style="flex:1;min-width:0">
+        <option value="400" ${(+el.w||700)===400?"selected":""}>عادي</option>
+        <option value="700" ${(+el.w||700)===700?"selected":""}>عريض</option>
+        <option value="900" ${(+el.w||700)===900?"selected":""}>أسود</option>
+       </select>
+       <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" data-tk="it" ${el.it?"checked":""}><span>مائل</span></label>
+       <select class="ds-in" data-tk="tw" style="flex:1;min-width:0">
+        <option value="" ${!el.tw?"selected":""}>بدون كتابة</option>
+        <option value="letter" ${el.tw==="letter"?"selected":""}>حرف حرف</option>
+        <option value="word" ${el.tw==="word"?"selected":""}>كلمة كلمة</option>
+        <option value="line" ${el.tw==="line"?"selected":""}>سطر سطر</option>
+       </select>
+       <input class="ds-in" type="number" data-tk="tws" min="1" max="60" step="1" value="${Math.round(+el.tws||16)}" style="width:52px" title="سرعة (وحدة/ث)">
+       <input class="ds-in" type="number" data-tk="st" min="0" max="60" step="0.1" value="${(+el.st||0).toFixed(1)}" style="width:52px" title="يبدأ عند الثانية">
+      </div>
      </div>`}).join("");
    };
    if(txW){
@@ -753,9 +781,14 @@
      const row=e.target.closest("[data-ti]");if(!row)return;
      const i=+row.dataset.ti,k=e.target.dataset.tk;if(!k)return;
      const a=getT();if(!a[i])return;
-     const NUM={s:1,f:1,olw:1,shd:1,shb:1};
-     a[i][k]=NUM[k]?(+e.target.value||0):e.target.value;
-     if(k==="s"&&!(+e.target.value>0))a[i][k]=.12;
+     const NUM={s:1,f:1,olw:1,shd:1,shb:1,w:1,tws:1,st:1};
+     if(k==="it"){a[i].it=e.target.checked?1:0}
+     else{
+      a[i][k]=NUM[k]?(+e.target.value||0):e.target.value;
+      if(k==="s"&&!(+e.target.value>0))a[i][k]=.12;
+      if(k==="w"&&!(+e.target.value>0))a[i][k]=700;
+      if(k==="tws"&&!(+e.target.value>0))a[i][k]=16;
+     }
      ctx.set({texts:a});
     };
     txRedraw();
