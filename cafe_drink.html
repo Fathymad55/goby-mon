@@ -9,7 +9,6 @@
 /* shot 2 of the alley build, camera + lights copied exactly from the scene owner's numbers.
    t=11.0 frame: pos (0.35,1.42,-3.20) look (-1.70,1.12,-9.00) fov 49 (x1.28 portrait). */
 const Q=new URLSearchParams(location.search);
-const HX=parseFloat(Q.get('hx')||'0'),HY=parseFloat(Q.get('hy')||'0'),HZ=parseFloat(Q.get('hz')||'0');
 const MODEL=Q.get('m')||'vendor/models/cafe_man.glb';
 const CLIP=Q.get('clip')||'sit';
 const W=parseInt(Q.get('w')||'540'), H=parseInt(Q.get('h')||'960');
@@ -64,13 +63,57 @@ const sau=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.008,24),new THRE
 sau.position.set(-1.72,0.7405,-5.24); scene.add(sau);
 let mixer=null,root=null,clipDur=5;
 const CUP0=new THREE.Vector3(-1.72,0.738+0.045,-5.24);
-const GRIP=0.045;            // cup centre sits this far past the wrist along the forearm
-let B={},LEN={},SNAP=null;
+let B={},LEN={},SNAP=null,HAND=null,BODYMAT=null,BODYMESH=null,SHADER=null,BMINV=new THREE.Matrix4();
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const clamp01=x=>clamp(x,0,1);
-const ease=x=>{x=clamp01(x);return x*x*(3-2*x);};
+const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
 const seg=(t,a,b)=>ease((t-a)/(b-a));
+
+/* ---------- hand: palm + 4 fingers + thumb, built on the hand bone ---------- */
+function buildHand(){
+  const RH=B.RightHand; if(!RH)return;
+  const sc=new THREE.Vector3(); RH.getWorldScale(sc);
+  const S=Math.max(1e-6,(sc.x+sc.y+sc.z)/3);
+  const g=new THREE.Group(); g.name='procHand';
+  const skin=new THREE.MeshStandardMaterial({color:0xc99b7c,roughness:0.72,metalness:0.0});
+  const mk=(geo,pos,rot)=>{const m=new THREE.Mesh(geo,skin); m.position.copy(pos); if(rot)m.rotation.copy(rot);
+    m.castShadow=true; m.receiveShadow=true; return m;};
+  // palm: rounded box, Y = fingers, Z = palm normal
+  const palm=mk(new THREE.BoxGeometry(0.082/S,0.086/S,0.030/S),V(0,0.045/S,0));
+  g.add(palm);
+  const cap=(r,l)=>new THREE.CylinderGeometry(r/S,l/S,1/S,10,1,false).scale(1,1,1)&&new THREE.CylinderGeometry(r/S,r/S,l/S,10,1,false);
+  const xs=[-0.030,-0.010,0.011,0.029];
+  const lens=[[0.044,0.032],[0.048,0.034],[0.046,0.032],[0.040,0.028]];
+  const FINGERS=[];
+  for(let i=0;i<4;i++){
+    const kn=new THREE.Group(); kn.position.set(xs[i]/S,0.086/S,0.002/S);
+    const s1=mk(cap(0.0088,lens[i][0]),V(0,lens[i][0]/(2*S),0));
+    kn.add(s1);
+    const mid=new THREE.Group(); mid.position.set(0,lens[i][0]/S,0);
+    const s2=mk(cap(0.0080,lens[i][1]),V(0,lens[i][1]/(2*S),0));
+    mid.add(s2);
+    const tip=mk(new THREE.SphereGeometry(0.0080/S,8,6),V(0,lens[i][1]/S,0));
+    mid.add(tip);
+    kn.add(mid); g.add(kn);
+    FINGERS.push({kn:kn,mid:mid});
+  }
+  // thumb: from the palm's inner side, opposing the fingers
+  const th=new THREE.Group(); th.position.set(-0.040/S,0.030/S,0.004/S); th.rotation.z=-0.85;
+  const t1=mk(cap(0.0100,0.040),V(0,0.020/S,0)); th.add(t1);
+  const tm=new THREE.Group(); tm.position.set(0,0.040/S,0);
+  const t2=mk(cap(0.0090,0.030),V(0,0.015/S,0)); tm.add(t2);
+  const tt=mk(new THREE.SphereGeometry(0.0090/S,8,6),V(0,0.030/S,0)); tm.add(tt);
+  th.add(tm); g.add(th);
+  RH.add(g);
+  HAND={group:g,fingers:FINGERS,thumb:{kn:th,mid:tm}};
+}
+function curlHand(k){                       // k 0..1
+  if(!HAND)return;
+  const a1=0.35+k*1.15, a2=0.25+k*1.25;
+  for(const f of HAND.fingers){ f.kn.rotation.x=a1; f.mid.rotation.x=a2; }
+  HAND.thumb.kn.rotation.z=-0.85+k*0.30; HAND.thumb.mid.rotation.x=-a2*0.7;
+}
+/* ---------- two-bone IK ---------- */
 function aim(boneObj,childObj,targetWorld){
   const bw=new THREE.Vector3(),cw=new THREE.Vector3();
   boneObj.getWorldPosition(bw); childObj.getWorldPosition(cw);
@@ -88,28 +131,25 @@ function ik2(up,fore,hand,target,polePoint){
   const toT=target.clone().sub(S); let d=toT.length();
   d=clamp(d,Math.abs(L1-L2)+0.004,L1+L2-0.004);
   const dirT=toT.normalize();
-  // pole hint, projected perpendicular to dirT so it never degenerates
   const pole=polePoint.clone().sub(S);
   pole.sub(dirT.clone().multiplyScalar(pole.dot(dirT)));
   if(pole.lengthSq()<1e-6)pole.set(0,0,1);
   pole.normalize();
   const cosA=clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1);
-  const A=Math.acos(cosA);
   const axis=new THREE.Vector3().crossVectors(dirT,pole).normalize();
-  const dirE=dirT.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis,A));
+  const dirE=dirT.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(axis,Math.acos(cosA)));
   aim(up,fore,S.clone().add(dirE.multiplyScalar(L1)));
   aim(fore,hand,S.clone().add(dirT.multiplyScalar(d)));
 }
 const T={r0:0.0,r1:0.9,l0:0.9,l1:2.0,s0:2.0,s1:3.2,d0:3.2,d1:4.1,rel:4.25,end:4.9};
+const PALM_Y=0.055, PALM_Z=0.050;     // palm centre ahead of the wrist, cup beside the palm
 window.__drink=function(t){
   if(!root)return 0;
-  if(SNAP){ for(const it of SNAP){ it.o.quaternion.copy(it.q); it.o.position.copy(it.p); } }
+  if(SNAP){for(const it of SNAP){it.o.quaternion.copy(it.q); it.o.position.copy(it.p);}}
   root.updateMatrixWorld(true);
   const RA=B.RightArm,RF=B.RightForeArm,RH=B.RightHand,LA=B.LeftArm,LF=B.LeftForeArm,LH=B.LeftHand,HD=B.Head;
   if(!RA||!RH||!HD){r.render(scene,cam);return 1;}
-  // left arm resting on the table
   ik2(LA,LF,LH,V(-1.62,0.795,-5.03),V(-1.95,0.35,-4.95));
-  // head tilt back while sipping
   const sip=seg(t,T.s0,T.s0+0.5)*(1-seg(t,T.s1-0.4,T.s1));
   HD.rotateX(-0.26*sip);
   root.updateMatrixWorld(true);
@@ -117,54 +157,77 @@ window.__drink=function(t){
   const mw=new THREE.Vector3(); mk.getWorldPosition(mw);
   const hq=new THREE.Quaternion(); HD.getWorldQuaternion(hq);
   const fwd=V(0,0,1).applyQuaternion(hq), upH=V(0,1,0).applyQuaternion(hq);
-  const cupAtMouth=mw.clone().add(fwd.clone().multiplyScalar(0.030)).add(upH.clone().multiplyScalar(0.027));
+  const cupAtMouth=mw.clone().add(fwd.clone().multiplyScalar(0.020)).add(upH.clone().multiplyScalar(0.035));
   const restW=new THREE.Vector3(); RH.getWorldPosition(restW);
   const cupStand=CUP0.clone().add(V(0,0.052,0));
   const lift=seg(t,T.l0,T.l1), down=1-seg(t,T.d0,T.d1);
   const k=Math.min(lift,down);
-  const polePt=V(-2.30,0.30,-5.00);
   const want=new THREE.Vector3();
-  if(t<T.l0){ want.copy(restW).lerp(cupStand,seg(t,T.r0,T.r1)); }
-  else { want.copy(cupStand).lerp(cupAtMouth,k); }
-  // hand target = where the hand must be so the held cup lands on `want`
-  const handT=want.clone();
+  if(t<T.l0) want.copy(restW).lerp(cupStand,seg(t,T.r0,T.r1));
+  else want.copy(cupStand).lerp(cupAtMouth,k);
   const held=(t>=T.r1&&t<T.rel);
+  // hand frame: fingers wrap the cup, palm faces it from the camera side
+  const cupUp=V(0,1,0).applyAxisAngle(V(0,0,1),1.05*sip);
+  const sideDir=V(0,0,-1);
+  const palmN=sideDir.clone().negate();
+  const fingerDir=new THREE.Vector3().crossVectors(cupUp,sideDir).normalize();
+  const palmCentre=want.clone().add(sideDir.clone().multiplyScalar(PALM_Z));
+  const wristT=palmCentre.clone().sub(fingerDir.clone().multiplyScalar(PALM_Y));
+  const polePt=V(-2.30,0.30,-5.00);
+  const handT=held?wristT.clone():want.clone();
   if(held){
     for(let i=0;i<6;i++){
-      RH.updateWorldMatrix(true,false);
-      const hw=new THREE.Vector3(); RH.getWorldPosition(hw);
-      const fw=new THREE.Vector3(); RF.getWorldPosition(fw);
-      const dir=hw.clone().sub(fw).normalize();
-      const cupNow=hw.clone().add(dir.clone().multiplyScalar(GRIP));
-      const delta=want.clone().sub(cupNow);
+      const hp=new THREE.Vector3(); RH.getWorldPosition(hp);
+      const delta=wristT.clone().sub(hp);
       if(delta.length()<0.002)break;
       handT.add(delta);
       ik2(RA,RF,RH,handT,polePt);
     }
-  } else {
-    ik2(RA,RF,RH,handT,polePt);
-  }
-  if(held){ RH.rotateX(1.57+HX); RH.rotateY(HY); RH.rotateZ(HZ); root.updateMatrixWorld(true); }
-  // place the cup
+  } else ik2(RA,RF,RH,handT,polePt);
+  // orient the hand: Y->fingerDir, Z->palmN
   if(held){
-    RH.updateWorldMatrix(true,false);
-    const hw=new THREE.Vector3(); RH.getWorldPosition(hw);
+    const X=new THREE.Vector3().crossVectors(fingerDir,palmN).normalize();
+    const Z=new THREE.Vector3().crossVectors(X,fingerDir).normalize();
+    const m4=new THREE.Matrix4().makeBasis(X,fingerDir,Z);
+    const qW=new THREE.Quaternion().setFromRotationMatrix(m4);
+    const qb=new THREE.Quaternion(); RH.getWorldQuaternion(qb);
+    if(HAND){ HAND.group.quaternion.copy(qb.clone().invert().multiply(qW)); curlHand(0.95); }
+  } else if(HAND){ curlHand(0.15); }
+  root.updateMatrixWorld(true);
+  // cup
+  if(held){
+    const hp=new THREE.Vector3(); RH.getWorldPosition(hp);
+    const qb=new THREE.Quaternion(); RH.getWorldQuaternion(qb);
+    const X=new THREE.Vector3().crossVectors(fingerDir,palmN).normalize();
+    const Z=new THREE.Vector3().crossVectors(X,fingerDir).normalize();
+    const m4=new THREE.Matrix4().makeBasis(X,fingerDir,Z);
+    const qW=new THREE.Quaternion().setFromRotationMatrix(m4);
+    cup.position.copy(hp).add(fingerDir.clone().multiplyScalar(PALM_Y)).add(palmN.clone().multiplyScalar(PALM_Z));
+    cup.quaternion.copy(qW).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),-Math.PI/2));
+    cup.quaternion.setFromAxisAngle(cupUp,0); // keep upright: rebuild from cupUp
+    cup.quaternion.identity(); cup.quaternion.setFromAxisAngle(V(0,0,1),1.05*sip);
+  } else { cup.position.copy(CUP0); cup.quaternion.identity(); }
+  // shader cut: remove the modelled open hand past the wrist
+  if(SHADER&&BODYMESH){
+    const hp=new THREE.Vector3(); RH.getWorldPosition(hp);
     const fw=new THREE.Vector3(); RF.getWorldPosition(fw);
-    const dir=hw.clone().sub(fw).normalize();
-    cup.position.copy(hw).add(dir.clone().multiplyScalar(GRIP));
-    cup.quaternion.identity();
-    if(sip>0.01){ cup.quaternion.setFromAxisAngle(V(0,0,1),1.05*sip); }
-  } else {
-    cup.position.copy(CUP0); cup.quaternion.identity();
+    const dir=hp.clone().sub(fw).normalize();
+    BODYMESH.updateWorldMatrix(true,false);
+    BMINV.copy(BODYMESH.matrixWorld).invert();
+    const wl=hp.clone().sub(dir.clone().multiplyScalar(0.010)).applyMatrix4(BMINV);
+    const dl=dir.clone().transformDirection(BMINV).normalize();
+    SHADER.uniforms.uWrist.value.copy(wl);
+    SHADER.uniforms.uWristDir.value.copy(dl);
   }
   {const hp=new THREE.Vector3(); RH.getWorldPosition(hp);
    window.__dbg={t:t,cup:cup.position.toArray().map(x=>+x.toFixed(3)),hand:hp.toArray().map(x=>+x.toFixed(3)),
-     cupErr:+cup.position.distanceTo(want).toFixed(4),sip:+sip.toFixed(2)};}
+     cupErr:+cup.position.distanceTo(want).toFixed(4),sip:+sip.toFixed(2),held:held};}
   r.render(scene,cam); return 1;
 };
 new THREE.GLTFLoader().load(MODEL,gl=>{
   root=gl.scene; root.position.set(MX,0.0,MZ); root.rotation.y=RY;
-  root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
+    if(o.isSkinnedMesh&&!BODYMAT){BODYMAT=Array.isArray(o.material)?o.material[0]:o.material;}}});
   scene.add(root);
   const clip=gl.animations.find(a=>a.name===CLIP)||gl.animations[0];
   clipDur=clip.duration; mixer=new THREE.AnimationMixer(root); mixer.clipAction(clip).play();
@@ -174,9 +237,24 @@ new THREE.GLTFLoader().load(MODEL,gl=>{
   const d3=(a,b)=>{if(!a||!b)return 0;const p=new THREE.Vector3(),q=new THREE.Vector3();a.getWorldPosition(p);b.getWorldPosition(q);return p.distanceTo(q);};
   LEN.RightArm=d3(B.RightArm,B.RightForeArm); LEN.RightForeArm=d3(B.RightForeArm,B.RightHand);
   LEN.LeftArm=d3(B.LeftArm,B.LeftForeArm);   LEN.LeftForeArm=d3(B.LeftForeArm,B.LeftHand);
-  window.__len=JSON.stringify(LEN); window.__ok=1;
+  buildHand();
+  if(BODYMAT){
+    BODYMAT.onBeforeCompile=sh=>{
+      sh.uniforms.uWrist={value:new THREE.Vector3()};
+      sh.uniforms.uWristDir={value:new THREE.Vector3(0,0,1)};
+      sh.uniforms.uCutOn={value:1.0};
+      sh.vertexShader='varying vec3 vCutPos;\n'+sh.vertexShader.replace('#include <skinning_vertex>',
+        '#include <skinning_vertex>\nvCutPos=transformed;');
+      sh.fragmentShader='varying vec3 vCutPos;\nuniform vec3 uWrist;\nuniform vec3 uWristDir;\nuniform float uCutOn;\n'+
+        sh.fragmentShader.replace('void main() {',
+        'void main() {\n  if(uCutOn>0.5){vec3 cd=vCutPos-uWrist; if(length(cd)<0.17 && dot(cd,uWristDir)>0.004) discard;}\n');
+      SHADER=sh;
+    };
+    BODYMAT.needsUpdate=true;
+  }
+  window.__ok=1;
 },undefined,e=>{window.__err=String(e);window.__ok=1;});
 window.__render=function(t){ return window.__drink(t===undefined?1.5:t); };
-window.__info=()=>({ok:!!window.__ok,err:window.__err||null,len:window.__len||null});
+window.__info=()=>({ok:!!window.__ok,err:window.__err||null,len:window.__len||null,hand:!!HAND,shader:!!SHADER});
 </script>
 </body></html>
