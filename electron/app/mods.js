@@ -36,6 +36,7 @@ const MODS={
   this.q=q;return q},
  applyQuality(){if(!this.auto)return;let q=this.plan();
   try{if(window.pqManual&&pqManual()){const c=+window.__pqCeil||S.q;q=Math.min(q,c)}}catch(e){}
+  try{if(window.__perfQCeil)q=Math.min(q,+window.__perfQCeil)}catch(e){}
   const tgt=QL.find(x=>Math.abs(x[0]-q)<.01);
   if(tgt&&S.q!==tgt[0]){S.q=tgt[0];try{qLabel();sizeCanvas();req()}catch(e){}}},
  onTab(t){this.tab=t;const mod=t==="wb"?"wb":t==="quran"?"quran":"core";this.sleepAllBut(mod);this.wake(mod)},

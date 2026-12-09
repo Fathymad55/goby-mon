@@ -3,8 +3,9 @@
 (function(){
  if(window.STC&&STC.get&&STC.get("card"))return;
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
- const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"]];
- const HANGS=[["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
+ const escT=function(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")};
+ const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"],["free","نسبة حرة"]];
+ const HANGS=[["none","بدون تعليق"],["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
 
  /* عنصر الميديا بالاسم: صورة أو فيديو. الفيديو عنصر <video> والرسم بـ drawImage بيشتغل عليه. */
@@ -123,7 +124,9 @@
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
-   hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
+   ph:((p.texts&&p.texts.length)||(p.shape&&p.shape!=="clean"))?0:1,
+   ar:(p.aspect==="free"?Math.max(.35,Math.min(3.2,+p.ar||1.6)):0),
+   hang:p.hang||"none",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
    panel:p.panel||"#f4f1ea",ink:p.ink||"#151515",
    m3d:p.m3d?1:0,rotY:+p.rotY||0,rotSpd:+p.rotSpd||0.6,rotDir:(+p.rotDir<0?-1:1),yaw0:+p.yaw0||0,
@@ -152,18 +155,282 @@
   return STCLIP.addToTimeline({tool:"card",params:p,dur:Math.max(.5,+p.dur||6)});
  }
 
+
+ /* أدوات الخامة: كانفس مساعد + نويز متولّد مرة واحدة + خامة ورق (ألياف، كرمشة، كي، انحناء حواف) */
+ let _off=null;
+ function offCanvas(w,h){
+  if(!_off)_off=document.createElement("canvas");
+  if(_off.width!==w||_off.height!==h){_off.width=w;_off.height=h}
+  return _off;
+ }
+ let _grain=null;
+ function grainCanvas(){
+  if(_grain)return _grain;
+  const S=192;const cv=document.createElement("canvas");cv.width=S;cv.height=S;
+  const g=cv.getContext("2d");const im=g.createImageData(S,S);const d=im.data;
+  let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+  for(let i=0;i<S*S;i++){const v=200+rnd()*55;d[i*4]=v;d[i*4+1]=v;d[i*4+2]=v;d[i*4+3]=255}
+  g.putImageData(im,0,0);
+  g.globalAlpha=.18;g.strokeStyle="#8a8578";g.lineWidth=1;
+  for(let i=0;i<26;i++){const y=rnd()*S;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(S*.33,y+rnd()*6-3,S*.66,y+rnd()*6-3,S,y+rnd()*4-2);g.stroke()}
+  _grain=cv;return cv;
+ }
+ const SHAPE_SRC={torn:"assets/paper/p5_torn.jpg",burn:"assets/paper/p6_burn.jpg"};
+ let _shapes={};
+ function keyCanvas(img,white){
+  const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+  const g=c.getContext("2d");g.drawImage(img,0,0);
+  const im=g.getImageData(0,0,c.width,c.height),d=im.data,W=c.width,H=c.height;
+  if(!white){
+   for(let i=0;i<d.length;i+=4){
+    const lum=(d[i]*.299+d[i+1]*.587+d[i+2]*.114);
+    d[i+3]=Math.round(Math.max(0,Math.min(1,(lum-16)/34))*255);
+   }
+  }else{
+   const bg=new Uint8Array(W*H);
+   const isBg=function(i){const r=d[i*4],g2=d[i*4+1],b2=d[i*4+2];const mx=Math.max(r,g2,b2),mn=Math.min(r,g2,b2);return mx>232&&(mx-mn)<16};
+   const q=[];
+   for(let x=0;x<W;x++){q.push(x);q.push((H-1)*W+x)}
+   for(let y=0;y<H;y++){q.push(y*W);q.push(y*W+W-1)}
+   while(q.length){
+    const i=q.pop();
+    if(bg[i]||!isBg(i))continue;
+    bg[i]=1;
+    const x=i%W,y=(i-x)/W;
+    if(x>0)q.push(i-1);
+    if(x<W-1)q.push(i+1);
+    if(y>0)q.push(i-W);
+    if(y<H-1)q.push(i+W);
+   }
+   for(let i=0;i<W*H;i++)if(bg[i])d[i*4+3]=0;
+  }
+  g.putImageData(im,0,0);
+  return c;
+ }
+ function shapeImg(kind){
+  const src=SHAPE_SRC[kind];if(!src)return null;
+  let e=_shapes[kind];
+  if(e)return e.ok?e:null;
+  e={img:new Image(),mask:null,ok:false};
+  e.img.onload=function(){
+   try{e.mask=keyCanvas(e.img,kind==="burn");e.ok=true}catch(_){e.ok=false}
+  };
+  e.img.onerror=function(){e.ok=false};
+  e.img.src=src;_shapes[kind]=e;return null;
+ }
+ function drawNine(g,src,x,y,w,h,cf){
+  const sw=src.width,sh=src.height;
+  const cs=Math.round(Math.min(sw,sh)*(cf||0.22));
+  const d0=Math.round(Math.min(w,h)*0.18);
+  const sx=[0,cs,sw-cs],sW=[cs,sw-2*cs,cs];
+  const dx=[x,x+d0,x+w-d0],dW=[d0,w-2*d0,d0];
+  const sy=[0,cs,sh-cs],sH=[cs,sh-2*cs,cs];
+  const dy=[y,y+d0,y+h-d0],dH=[d0,h-2*d0,d0];
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+   if(sW[i]<=0||sH[j]<=0||dW[i]<=0||dH[j]<=0)continue;
+   g.drawImage(src,sx[i],sy[j],sW[i],sH[j],dx[i],dy[j],dW[i],dH[j]);
+  }
+ }
+ let _sm={},_smN=0;
+ function shapeMask(kind,w,h){
+  const W=Math.max(1,Math.round(w)),H=Math.max(1,Math.round(h));
+  const key=kind+"|"+W+"|"+H;
+  if(_sm[key])return _sm[key];
+  const te=shapeImg(kind);
+  if(!te||!te.ok||!te.mask)return null;
+  const mask=document.createElement("canvas");mask.width=W;mask.height=H;
+  drawNine(mask.getContext("2d"),te.mask,0,0,W,H,0.22);
+  if(_smN>28){_sm={};_smN=0}
+  const e={mask:mask,te:te};_sm[key]=e;_smN++;return e;
+ }
+ const PAPER_BASE="assets/paper/p4_cream.jpg";
+ const TONE={cream:{c:"#fffdf6",m:1.08},beige:{c:"#e6cba0",m:.95},kraft:{c:"#a9763f",m:.80},old:{c:"#83643e",m:.66}};
+ let _base=null,_toneCache={};
+ function basePaper(){
+  if(_base)return _base.ok?_base.img:null;
+  const e={img:new Image(),ok:false};
+  e.img.onload=function(){e.ok=true};e.img.onerror=function(){e.ok=false};
+  e.img.src=PAPER_BASE;_base=e;return null;
+ }
+ function toneTex(kind){
+  const t=TONE[kind];if(!t)return null;
+  if(_toneCache[kind])return _toneCache[kind];
+  const base=basePaper();if(!base)return null;
+  try{
+   const c=document.createElement("canvas");c.width=base.width;c.height=base.height;
+   const g=c.getContext("2d");g.drawImage(base,0,0);
+   g.globalCompositeOperation="color";g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height);
+   const dk=Math.max(0,Math.min(.55,1.06-t.m));
+   if(dk>0){g.globalCompositeOperation="multiply";g.globalAlpha=dk;g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height)}
+   g.globalAlpha=1;g.globalCompositeOperation="source-over";
+   _toneCache[kind]=c;return c;
+  }catch(e){return null}
+ }
+ let _box={f:-99,x0:0,y0:0,x1:0,y1:0};
+ let _frameNo=0;
+ function cardBox(g,w,h){
+  if(_frameNo-_box.f<6&&_box.x1>_box.x0)return _box;
+  try{
+   const d=g.getImageData(0,0,w,h).data;
+   let x0=w,y0=h,x1=0,y1=0;
+   for(let y=0;y<h;y+=3)for(let x=0;x<w;x+=3){
+    if(d[(y*w+x)*4+3]>16){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   }
+   if(x1>x0&&y1>y0)_box={f:_frameNo,x0:x0,y0:y0,x1:x1,y1:y1};
+  }catch(e){}
+  return _box;
+ }
+ let _shc=null;
+ function offShape(w,h){
+  if(!_shc)_shc=document.createElement("canvas");
+  if(_shc.width!==w||_shc.height!==h){_shc.width=w;_shc.height=h}
+  return _shc;
+ }
+ function drawCover(g,img,x,y,w,h){
+  const ir=img.width/img.height,br=w/h;
+  let sw,sh,sx,sy;
+  if(ir>br){sh=img.height;sw=sh*br;sx=(img.width-sw)/2;sy=0}
+  else{sw=img.width;sh=sw/br;sx=0;sy=(img.height-sh)/2}
+  g.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+ }
+ function paperTexture(g,w,h,amt,kind,isTex){
+  kind=kind||"aged";
+  const gr=grainCanvas();
+  const K={
+   aged :{grain:.13,scale:1,   crease:1,   burn:.30,sheen:.05,border:.20},
+   kraft:{grain:.24,scale:2.6, crease:.5,  burn:.34,sheen:.02,border:.10},
+   clean:{grain:.06,scale:.8,  crease:.15, burn:.10,sheen:.09,border:.34}
+  }[kind]||{grain:.12,scale:1,crease:1,burn:.3,sheen:.05,border:.2};
+  if(isTex){K={grain:0,scale:1,crease:.55,burn:.26,sheen:.07,border:.20}}
+  g.save();
+  g.globalCompositeOperation="source-atop";
+  const pat=g.createPattern(gr,"repeat");
+  g.save();g.scale(K.scale,K.scale);
+  g.globalAlpha=K.grain*amt;g.fillStyle=pat;g.fillRect(0,0,w/K.scale,h/K.scale);
+  g.restore();
+  g.globalAlpha=1;
+  if(K.crease>0){
+   const crease=(cx,cy,ang,len,st)=>{
+    g.save();g.translate(cx,cy);g.rotate(ang);
+    const lg=g.createLinearGradient(0,-st,0,st);
+    lg.addColorStop(0,"rgba(0,0,0,0)");lg.addColorStop(.45,"rgba(0,0,0,"+(0.10*amt*K.crease).toFixed(3)+")");
+    lg.addColorStop(.55,"rgba(255,255,255,"+(0.20*amt*K.crease).toFixed(3)+")");lg.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle=lg;g.fillRect(-len/2,-st,len,st*2);g.restore();
+   };
+   crease(w*.30,h*.62,0.12,w*.62,Math.max(3,h*.006));
+   crease(w*.68,h*.34,-0.09,w*.5,Math.max(2,h*.004));
+  }
+  const sh=g.createLinearGradient(0,0,0,h);
+  sh.addColorStop(0,"rgba(255,255,255,"+(K.sheen*amt).toFixed(3)+")");
+  sh.addColorStop(.35,"rgba(255,255,255,0)");
+  sh.addColorStop(.72,"rgba(255,255,255,"+(K.sheen*.6*amt).toFixed(3)+")");
+  sh.addColorStop(1,"rgba(0,0,0,"+(K.burn*.35*amt).toFixed(3)+")");
+  g.fillStyle=sh;g.fillRect(0,0,w,h);
+  const e=Math.max(6,Math.min(w,h)*(kind==="kraft"?0.075:0.05));
+  const eg=(x0,y0,x1,y1,a)=>{
+   const lg=g.createLinearGradient(x0,y0,x1,y1);
+   lg.addColorStop(0,"rgba(0,0,0,"+(a*amt).toFixed(3)+")");lg.addColorStop(1,"rgba(0,0,0,0)");
+   g.fillStyle=lg;
+   if(x0===x1)g.fillRect(0,Math.min(y0,y1),w,e);else g.fillRect(Math.min(x0,x1),0,e,h);
+  };
+  eg(0,0,0,e,K.burn*.7);eg(0,h,0,h-e,K.burn*.85);eg(0,0,e,0,K.burn*.55);eg(w,0,w-e,0,K.burn*.55);
+  if(kind==="aged"){
+   g.globalAlpha=1;
+   for(let i=0;i<26;i++){
+    const side=i%4;const t=(i*37%100)/100;
+    const x=side===0?w*t:side===1?w*t:side===2?0:w;
+    const y=side===0?0:side===1?h:h*t;
+    const rr=Math.min(w,h)*(0.02+((i*13)%7)/220);
+    const rg=g.createRadialGradient(x,y,0,x,y,rr);
+    rg.addColorStop(0,"rgba(120,80,35,"+(0.16*amt).toFixed(3)+")");rg.addColorStop(1,"rgba(120,80,35,0)");
+    g.fillStyle=rg;g.beginPath();g.arc(x,y,rr,0,Math.PI*2);g.fill();
+   }
+  }
+  g.strokeStyle="rgba(255,255,255,"+(K.border*amt).toFixed(3)+")";g.lineWidth=kind==="clean"?1.6:1.2;g.strokeRect(.8,.8,w-1.6,h-1.6);
+  g.restore();
+ }
+
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
-   hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0}},
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+   hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
+   if(a==="free"){
+    const LE=1280;
+    const ar=Math.max(.35,Math.min(3.2,+((p&&p.ar)||1.6)||1.6));
+    return ar>=1?{w:LE,h:Math.round(LE/ar)}:{w:Math.round(LE*ar),h:LE};
+   }
    if(a==="9:16")return {w:720,h:1280};
    if(a==="1:1")return {w:900,h:900};
    return {w:1280,h:720};
+  },
+  overlay(pv,cv,ctx){
+   const SELF=this;
+   try{pv.style.position=pv.style.position||"relative"}catch(e){}
+   let ov=pv.querySelector("canvas.stOv");
+   if(!ov){ov=document.createElement("canvas");ov.className="stOv";
+    ov.style.cssText="position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
+    pv.appendChild(ov)}
+   const paint=function(){
+    try{
+     ov.width=cv.width;ov.height=cv.height;
+     const g=ov.getContext("2d");g.clearRect(0,0,ov.width,ov.height);
+     const i=ctx.get().selText;const bx=(SELF._boxes||[])[i];
+     if(bx){
+      g.save();g.strokeStyle="#5ad1ff";g.lineWidth=Math.max(2,ov.width*.0035);
+      g.setLineDash([Math.max(6,ov.width*.012),Math.max(4,ov.width*.008)]);
+      g.strokeRect(bx.x,bx.y,bx.w,bx.h);
+      g.setLineDash([]);g.fillStyle="#5ad1ff";
+      for(const q of [[bx.x,bx.y],[bx.x+bx.w,bx.y],[bx.x,bx.y+bx.h],[bx.x+bx.w,bx.y+bx.h]]){
+       g.fillRect(q[0]-ov.width*.006,q[1]-ov.width*.006,ov.width*.012,ov.width*.012)}
+      g.restore();
+     }
+    }catch(e){}
+   };
+   SELF._ovPaint=paint;window.__cardOvPaint=paint;
+   (function loop(){if(!ov.isConnected)return;try{paint()}catch(e){}requestAnimationFrame(loop)})();
+   const toCv=function(e){const r=cv.getBoundingClientRect();
+    return {x:(e.clientX-r.left)/r.width*cv.width,y:(e.clientY-r.top)/r.height*cv.height,r:r}};
+   const hit=function(pt){
+    const bs=SELF._boxes||[];const arr=ctx.get().texts||[];
+    for(let i=bs.length-1;i>=0;i--){const b=bs[i];if(!b)continue;
+     if(pt.x>=b.x-8&&pt.x<=b.x+b.w+8&&pt.y>=b.y-8&&pt.y<=b.y+b.h+8)return i}
+    return -1;
+   };
+   let drag=null;
+   cv.style.touchAction="none";cv.style.cursor="default";
+   cv.onpointerdown=function(e){
+    const pt=toCv(e),i=hit(pt);
+    if(i<0){if(ctx.get().selText!=null){ctx.set({selText:null},true)}return}
+    ctx.set({selText:i});
+    const R=SELF._rect||{x:0,y:0,w:cv.width,h:cv.height};
+    const arr=ctx.get().texts||[];const el=arr[i]||{};
+    drag={i:i,dx:(el.x==null?.5:+el.x)*R.w-(pt.x-R.x),dy:(el.y==null?.5:+el.y)*R.h-(pt.y-R.y),R:R};
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    cv.style.cursor="grabbing";paint();
+    e.preventDefault();
+   };
+   cv.onpointermove=function(e){
+    const pt=toCv(e);
+    if(!drag){const i=hit(pt);cv.style.cursor=i>=0?"grab":"default";return}
+    const R=drag.R;
+    const nx=Math.max(-.1,Math.min(1.1,((pt.x-R.x)+drag.dx)/R.w));
+    const ny=Math.max(-.1,Math.min(1.1,((pt.y-R.y)+drag.dy)/R.h));
+    const arr=(ctx.get().texts||[]).map(x=>Object.assign({},x));
+    if(!arr[drag.i])return;
+    arr[drag.i].x=+nx.toFixed(4);arr[drag.i].y=+ny.toFixed(4);
+    ctx.set({texts:arr});
+    paint();
+    e.preventDefault();
+   };
+   cv.onpointerup=function(e){
+    if(drag){drag=null;cv.style.cursor="grab";try{cv.releasePointerCapture(e.pointerId)}catch(_){}paint()}
+   };
+   paint();
   },
   render(cv,p,t,o){
    const g=cv.getContext("2d");
@@ -173,7 +440,157 @@
    driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
-   try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   try{const SH=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(SH&&(p.tpl||"board")==="board"){c.card.panel="rgba(0,0,0,0)"}}
+   catch(e){}
+   try{const PK=p.paperKind||"aged";const PCOL={cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[PK];
+    const SHX=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(PCOL){c.card.panel=SHX?"rgba(0,0,0,0)":PCOL.panel;c.card.ink=PCOL.ink}}catch(e){}
+   const tt=Math.max(0,t||0);
+   const unf=+p.unf||0;
+   const paper=Math.max(0,Math.min(1,+p.paper||0));
+   _frameNo++;
+   const timg=toneTex(p.paperKind);
+   try{if(timg&&timg.width)c.card.panelImg=timg}catch(e){}
+   const needsOff=(unf>0&&tt<unf)||paper>0||!!timg;
+   let src=cv;
+   if(needsOff){
+    src=offCanvas(w,h);
+    const og=src.getContext("2d");
+    og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
+    try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+    if(paper>0||timg)try{paperTexture(og,w,h,timg?Math.max(.35,paper):paper,p.paperKind,!!timg)}catch(e){}
+   }else{
+    try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   }
+   const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+   let skDraw=null;
+   if(SHK&&SHAPE_SRC[SHK]&&(p.tpl||"board")==="board"){
+    const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
+    let x,y,tw,th,rot=0,RAX0=0,RAY0=0;
+    if(fr0&&fr0.w>8&&fr0.h>8){
+     const pad=Math.max(6,Math.round(fr0.w*0.05));
+     x=Math.round(fr0.x-pad);y=Math.round(fr0.y-pad);
+     tw=Math.round(fr0.w+pad*2);th=Math.round(fr0.h+pad*2);
+     rot=+fr0.ang||0;RAX0=fr0.ax;RAY0=fr0.ay;
+    }else{
+     const bx=cardBox(src.getContext("2d"),w,h);
+     const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
+     x=Math.max(0,bx.x0-pad);y=Math.max(0,bx.y0-pad);
+     tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2);th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
+    }
+    const m=(tw>8&&th>8)?shapeMask(SHK,tw,th):null;
+    if(m){
+     const sg=src.getContext("2d");
+     const withRot=function(fn){sg.save();if(rot){sg.translate(RAX0,RAY0);sg.rotate(rot);sg.translate(-RAX0,-RAY0)}try{fn()}finally{sg.restore()}};
+     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y)};
+     withRot(clipMask);
+     if(timg&&timg.width){
+      const tmp=offShape(w,h),tg=tmp.getContext("2d");
+      tg.setTransform(1,0,0,1,0,0);tg.clearRect(0,0,w,h);
+      tg.save();tg.beginPath();tg.rect(x,y,tw,th);tg.clip();drawCover(tg,timg,x,y,tw,th);tg.restore();
+      tg.globalCompositeOperation="destination-in";tg.drawImage(m.mask,x,y);
+      tg.globalCompositeOperation="source-over";
+      withRot(function(){sg.globalCompositeOperation="destination-over";sg.drawImage(tmp,0,0)});
+     }
+     if(SHK==="burn"){
+      const ch=offShape(w,h),cg=ch.getContext("2d");
+      cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,w,h);
+      drawNine(cg,m.te.mask,x,y,tw,th,0.22);
+      const er=document.createElement("canvas");er.width=Math.max(1,tw);er.height=Math.max(1,th);
+      const eg=er.getContext("2d");eg.drawImage(m.mask,0,0);
+      eg.globalCompositeOperation="destination-in";
+      const rr=Math.max(2,Math.round(Math.min(tw,th)*0.035));
+      for(let a2=0;a2<8;a2++){const an=a2*Math.PI/4;eg.drawImage(m.mask,Math.cos(an)*rr,Math.sin(an)*rr)}
+      cg.globalCompositeOperation="destination-out";cg.drawImage(er,x,y);
+      cg.globalCompositeOperation="source-atop";
+      cg.globalAlpha=.45;cg.fillStyle="#3a2416";cg.fillRect(0,0,w,h);
+      cg.globalAlpha=1;cg.globalCompositeOperation="source-over";
+      withRot(function(){sg.drawImage(ch,0,0)});
+     }
+     skDraw=function(){withRot(clipMask)};
+    }
+   }
+   const TXS=(p.texts&&p.texts.length)?p.texts:[];
+   if(TXS.length){
+    const tx2=src.getContext("2d");
+    const fr=(window.__CARDFACE&&window.__CARDFACE.rect)||(window.CARDS&&window.CARDS.lastRect)||null;
+    const rw=fr?fr.w:Math.min(w,h)*.62, rh=fr?fr.h:rw*1.28;
+    const rx=fr?fr.x:(w-rw)/2, ry=fr?fr.y:(h-rh)/2;
+    this._boxes=[];this._rect={x:rx,y:ry,w:rw,h:rh,cw:w,ch:h};
+    tx2.save();
+    tx2.direction="rtl";tx2.textAlign="center";tx2.textBaseline="middle";
+    const RANG=(fr&&fr.ang)?fr.ang:0, RAX=(fr&&fr.ax!=null)?fr.ax:0, RAY=(fr&&fr.ay!=null)?fr.ay:0;
+    for(let i=0;i<TXS.length;i++){
+     const el=TXS[i]||{};const full=String(el.t==null?"":el.t);if(!full)continue;
+     const sz=Math.max(4,Math.round(rw*(+el.s||.12)));
+     const FL=(window.S&&S.fonts)||["Cairo"];
+     const fam=FL[Math.max(0,Math.min(FL.length-1,+el.f||0))]||"sans-serif";
+     tx2.font=(el.it?"italic ":"")+(+el.w||700)+" "+sz+"px "+fam;
+     tx2.fillStyle=el.c||"#1a1208";
+     const t0=Math.max(0,+el.st||0), spd=Math.max(1,+el.tws||16);
+     let shown=full;
+     if(el.tw==="letter"){const n=Math.max(0,Math.floor((tt-t0)*spd));shown=full.slice(0,n)}
+     else if(el.tw==="word"){const ws=full.split(/\s+/).filter(Boolean);const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ws.slice(0,n).join(" ")}
+     else if(el.tw==="line"){const ls=full.split("\n");const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ls.slice(0,n).join("\n")}
+     const cxp=rx+rw*(el.x==null?.5:+el.x), cyp=ry+rh*(el.y==null?.5:+el.y);
+     const pinned=(el.pin==null?1:el.pin)?1:0;
+     const ROT=(pinned&&RANG)?1:0;
+     if(ROT){tx2.save();tx2.translate(RAX,RAY);tx2.rotate(RANG);tx2.translate(-RAX,-RAY)}
+     const olw=Math.max(0,+el.olw||0), shb=Math.max(0,+el.shb||0), shd=Math.max(0,+el.shd||0);
+     const lines=String(shown).split("\n");
+     const lh=sz*1.35;
+     let mwMax=0;
+     for(let li=0;li<lines.length;li++){
+      const ln=lines[li];if(!ln)continue;
+      const yy=cyp+(li-(lines.length-1)/2)*lh;
+      if(shd>0||shb>0){
+       tx2.save();tx2.shadowColor=el.shc||"#000000";
+       tx2.shadowBlur=shb*rw/400;tx2.shadowOffsetY=shd*rw/400;
+       tx2.fillText(ln,cxp,yy);tx2.restore();
+      }
+      if(olw>0){
+       tx2.save();tx2.lineJoin="round";tx2.miterLimit=2;
+       tx2.lineWidth=olw*rw/220;tx2.strokeStyle=el.olc||"#000000";
+       tx2.strokeText(ln,cxp,yy);tx2.restore();
+      }
+      tx2.fillText(ln,cxp,yy);
+      mwMax=Math.max(mwMax,tx2.measureText(ln).width);
+     }
+     if(this._boxes)this._boxes[i]={x:cxp-mwMax/2,y:cyp-lh*lines.length/2,w:mwMax,h:lh*lines.length};
+     if(ROT)tx2.restore();
+    }
+    tx2.restore();
+    if(skDraw)skDraw();
+   }
+   if(unf>0&&tt<unf){
+    let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
+    const N=48,expo=1+2.6*Math.pow(1-u,1.3);
+    for(let k=0;k<N;k++){
+     const y0=h*k/N,y1=h*(k+1)/N;
+     const sy0=h*u*Math.pow(k/N,expo),sy1=h*u*Math.pow((k+1)/N,expo);
+     const dh=Math.max(.6,sy1-sy0);
+     const t0=k/N;
+     const squeeze=0.055*(1-u)*Math.pow(t0,1.4);
+     const dx=w*squeeze*0.5;
+     g.drawImage(src,0,y0,w,y1-y0,dx,sy0,w-2*dx,dh+0.6);
+    }
+    const hh=h*u;
+    /* عرض الكارت الفعلي عند خط الطيّة — عشان الظل واللمعة ما يمتدوش على الكادر كله */
+    let x0=0,x1=w;
+    try{
+     const rowY=Math.max(0,Math.min(h-1,Math.round(hh-3)));
+     const dd=src.getContext("2d").getImageData(0,rowY,w,1).data;
+     let a=-1,b=-1;
+     for(let x=0;x<w;x++){if(dd[x*4+3]>70){if(a<0)a=x;b=x}}
+     if(a>=0&&b>a){x0=a;x1=b}
+    }catch(e){}
+    const cw=Math.max(1,x1-x0);
+    const sg=g.createLinearGradient(0,Math.max(0,hh-h*.1),0,hh);
+    sg.addColorStop(0,"rgba(0,0,0,0)");sg.addColorStop(.75,"rgba(0,0,0,"+(0.34*(1-u)).toFixed(3)+")");sg.addColorStop(1,"rgba(0,0,0,"+(0.5*(1-u)).toFixed(3)+")");
+    g.save();g.fillStyle=sg;g.fillRect(x0,Math.max(0,hh-h*.1),cw,Math.min(h*.1,hh));g.restore();
+    g.save();g.fillStyle="rgba(255,255,255,"+(0.34*(1-u)).toFixed(3)+")";g.fillRect(x0,Math.max(0,hh-2),cw,2);g.restore();
+   }else if(needsOff){
+    g.drawImage(src,0,0);
+   }
   },
   /* أصوات الكارت: بتتحسب من نفس فيزياء الحركة اللي cards.js بيرسم بيها،
      فالضربة بتقع على الحركة نفسها مش على ساعة الحيط. */
@@ -211,11 +628,18 @@
    const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image"||m.kind==="video")}catch(e){return []}})();
    host.innerHTML=`
     <label class="ds-lab">الشكل</label>
-    <div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin:6px 0"><label class="ds-lab" style="margin:0;flex:1">نسبة الكارت (عرض ÷ طول) — للنسبة الحرة<input class="ds-in" type="range" min="0.35" max="3.2" step="0.01" id="cdAr" value="${(+p.ar||1.6).toFixed(2)}"></label><span id="cdArV" style="min-width:3.2em;text-align:center">${(+p.ar||1.6).toFixed(2)}</span></div>
+<div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">نوع الكارت</label>
     <div class="ds-seg" id="cdTpl">
      <button type="button" data-v="board" class="${(p.tpl||"board")==="board"?"on":""}">لوح معلّق</button>
      <button type="button" data-v="arrow" class="${p.tpl==="arrow"?"on":""}">سهم ليبل</button>
+    </div>
+    <label class="ds-lab" style="margin-top:8px">شكل الورق</label>
+    <div class="ds-seg" id="cdShape">
+     <button type="button" data-v="clean" class="${(p.shape||"clean")==="clean"?"on":""}">سليم</button>
+     <button type="button" data-v="torn" class="${p.shape==="torn"?"on":""}">مقطوع الحواف</button>
+     <button type="button" data-v="burn" class="${p.shape==="burn"?"on":""}">حواف محروقة</button>
     </div>
     <label class="ds-lab" style="margin-top:8px">الصورة</label>
     <div class="ds-row" style="gap:6px;align-items:center">
@@ -236,6 +660,17 @@
      <label class="ds-lab" style="margin:0;flex:none">لونها<input class="ds-in" type="color" id="cdTagCol" value="${p.tagCol||"#c62828"}"></label>
     </div>
     <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
+    <label class="ds-lab" style="margin-top:8px">تفريدة الكارت (ثانية — 0 = بدون تفريدة)</label>
+    <input type="range" id="cdUnf" min="0" max="2.5" step="0.05" value="${+p.unf||0}" style="width:100%">
+    <label class="ds-lab" style="margin-top:8px">درجة الورق</label>
+    <div class="ds-seg" id="cdPaperK">
+     <button type="button" data-v="cream" class="${(p.paperKind||"beige")==="cream"?"on":""}">فاتح كريمي</button>
+     <button type="button" data-v="beige" class="${(p.paperKind||"beige")==="beige"?"on":""}">بيج دافي</button>
+     <button type="button" data-v="kraft" class="${p.paperKind==="kraft"?"on":""}">بني كرافت</button>
+     <button type="button" data-v="old" class="${p.paperKind==="old"?"on":""}">عتيق غامق</button>
+    </div>
+    <label class="ds-lab" style="margin-top:6px">قوة الخامة</label>
+    <input type="range" id="cdPaper" min="0" max="1" step="0.05" value="${p.paper==null?0.45:p.paper}" style="width:100%">
     <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
     <div class="ds-seg" id="cdAl">${ALIGNS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.align||"top")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">شكل الكارت (صورة + نص)</label>
@@ -300,6 +735,9 @@
      <label class="ds-lab" style="margin:0;flex:1">ورق الكارت<input class="ds-in" type="color" id="cdPan" value="${p.panel||"#f4f1ea"}"></label>
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
+    <label class="ds-lab" style="margin-top:10px">نصوص على الورقة (${(p.texts||[]).length})</label>
+    <div id="cdTx" style="display:flex;flex-direction:column;gap:8px;margin-top:4px"></div>
+    <button class="ds-btn" id="cdTxAdd" style="width:100%;margin-top:6px">+ نص جديد على الورقة</button>
     <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
     <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
      <button class="ds-btn" id="cdTrayFill" style="flex:none">املا بالقوالب</button></div>
@@ -311,13 +749,78 @@
     el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
-   seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
+   seg("#cdAsp","aspect");
+   const arIn=host.querySelector("#cdAr");if(arIn){arIn.oninput=arIn.onchange=()=>{ctx.set({ar:+arIn.value||1.6});const v=host.querySelector("#cdArV");if(v)v.textContent=(+arIn.value||1.6).toFixed(2)}}seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
+   const txW=host.querySelector("#cdTx");
+   const txRedraw=function(){
+    if(!txW)return;
+    const FL=(window.S&&S.fonts)||["Cairo"];
+    const arr=(ctx.get().texts||[]);
+    txW.innerHTML=arr.map(function(el,i){return `<div data-ti="${i}" style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px">
+      <div style="display:flex;gap:4px;align-items:center">
+       <input class="ds-in" data-tk="t" value="${escT(el.t||"")}" style="flex:2;min-width:0">
+       <select class="ds-in" data-tk="f" style="flex:1;min-width:0">${FL.map((f,fi)=>`<option value="${fi}" ${(+el.f||0)===fi?"selected":""}>${escT(f)}</option>`).join("")}</select>
+       <input class="ds-in" type="number" data-tk="s" min="0.03" max="0.4" step="0.01" value="${(+el.s||.12).toFixed(2)}" style="width:58px">
+       <input class="ds-in" type="color" data-tk="c" value="${el.c||"#1a1208"}" style="width:34px;padding:0">
+       <button class="ds-btn" data-txdel="${i}" style="padding:2px 6px">✕</button>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
+       <span class="ds-lab" style="margin:0;flex:none;font-size:11px">حواف</span>
+       <input class="ds-in" type="color" data-tk="olc" value="${el.olc||"#000000"}" style="width:34px;padding:0">
+       <input class="ds-in" type="number" data-tk="olw" min="0" max="30" step="1" value="${Math.round(+el.olw||0)}" style="width:52px">
+       <span class="ds-lab" style="margin:0;flex:none;font-size:11px">ظل</span>
+       <input class="ds-in" type="color" data-tk="shc" value="${el.shc||"#000000"}" style="width:34px;padding:0">
+       <input class="ds-in" type="number" data-tk="shd" min="0" max="60" step="1" value="${Math.round(+el.shd||0)}" style="width:48px" title="مسافة">
+       <input class="ds-in" type="number" data-tk="shb" min="0" max="60" step="1" value="${Math.round(+el.shb||0)}" style="width:48px" title="بلور">
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;margin-top:4px">
+       <select class="ds-in" data-tk="w" style="flex:1;min-width:0">
+        <option value="400" ${(+el.w||700)===400?"selected":""}>عادي</option>
+        <option value="700" ${(+el.w||700)===700?"selected":""}>عريض</option>
+        <option value="900" ${(+el.w||700)===900?"selected":""}>أسود</option>
+       </select>
+       <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" data-tk="it" ${el.it?"checked":""}><span>مائل</span></label>
+       <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" data-tk="pin" ${(el.pin==null?1:el.pin)?"checked":""}><span>مثبّت</span></label>
+       <select class="ds-in" data-tk="tw" style="flex:1;min-width:0">
+        <option value="" ${!el.tw?"selected":""}>بدون كتابة</option>
+        <option value="letter" ${el.tw==="letter"?"selected":""}>حرف حرف</option>
+        <option value="word" ${el.tw==="word"?"selected":""}>كلمة كلمة</option>
+        <option value="line" ${el.tw==="line"?"selected":""}>سطر سطر</option>
+       </select>
+       <input class="ds-in" type="number" data-tk="tws" min="1" max="60" step="1" value="${Math.round(+el.tws||16)}" style="width:52px" title="سرعة (وحدة/ث)">
+       <input class="ds-in" type="number" data-tk="st" min="0" max="60" step="0.1" value="${(+el.st||0).toFixed(1)}" style="width:52px" title="يبدأ عند الثانية">
+      </div>
+     </div>`}).join("");
+   };
+   if(txW){
+    const getT=()=>{const a=ctx.get().texts;return Array.isArray(a)?a.map(x=>Object.assign({},x)):[]};
+    txW.oninput=txW.onchange=function(e){
+     const row=e.target.closest("[data-ti]");if(!row)return;
+     const i=+row.dataset.ti,k=e.target.dataset.tk;if(!k)return;
+     const a=getT();if(!a[i])return;
+     const NUM={s:1,f:1,olw:1,shd:1,shb:1,w:1,tws:1,st:1};
+     if(k==="it"){a[i].it=e.target.checked?1:0}
+     else if(k==="pin"){a[i].pin=e.target.checked?1:0}
+     else{
+      a[i][k]=NUM[k]?(+e.target.value||0):e.target.value;
+      if(k==="s"&&!(+e.target.value>0))a[i][k]=.12;
+      if(k==="w"&&!(+e.target.value>0))a[i][k]=700;
+      if(k==="tws"&&!(+e.target.value>0))a[i][k]=16;
+     }
+     ctx.set({texts:a});
+    };
+    txRedraw();
+    txW.onclick=function(e){const b=e.target.closest("[data-txdel]");if(!b)return;const a=getT();a.splice(+b.dataset.txdel,1);ctx.set({texts:a,selText:null});txRedraw()};
+   }
+   const txAdd=host.querySelector("#cdTxAdd");
+   if(window.__cardOvPaint)setTimeout(window.__cardOvPaint,0);
+   if(txAdd)txAdd.onclick=function(){const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));a.push({t:"نص جديد",f:0,s:.12,c:"#1a1208",x:.5,y:.5});ctx.set({texts:a,selText:a.length-1});txRedraw()};
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
    if(window.TMEDIA&&window.__TMUI!==0)try{
     const pv=document.querySelector("#stPv canvas");
     const mEl=()=>{const m=mediaByName(ctx.get().img);return (m&&(m.el||(m.frames&&m.frames[0]&&m.frames[0].image)))||null};
-    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
+    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{edgeDef:.3,title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
     if(window.__TMUI_WIRE!==0)TMEDIA.wire(document.querySelector("#stPv")||pv,ctx,{input:"#cdFile",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box},
      sync:()=>{const c=host.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
    }catch(e){}
@@ -348,6 +851,11 @@
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
+  bind("#cdUnf","unf",1);bind("#cdPaper","paper",1);
+  const shp=host.querySelector("#cdShape");
+  if(shp)shp.onclick=function(e){const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({shape:b.dataset.v,torn:b.dataset.v==="torn"?1:0},true);shp.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)})};
+  const pk=host.querySelector("#cdPaperK");
+  if(pk)pk.onclick=(e)=>{const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({paperKind:b.dataset.v},true);pk.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
    bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);
    const list=host.querySelector("#cdTrayList");
    const paintTray=()=>{

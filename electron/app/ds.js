@@ -5,12 +5,12 @@
    «التصميم» بيتطبّق على التطبيق كله في نفس اللحظة.
    ========================================================== */
 const DS_KEY="goby.ds.v2";
-const DSDEF={bg:"#141518",p1:"#1b1c1f",p2:"#232428",ln:"#33343a",ac:"#ff7ab6",ac2:"#a855f7",
- tx:"#e7e8ec",mu:"#8f9199",ok:"#3fd9b4",bad:"#ff5d8f",warn:"#ffd166",
- card1:"#212227",card2:"#1a1b1e",cardLn:"#ffffff14",
- clipVid:"#5b7bff",clipImg:"#ffb04a",clipAud:"#b184ff",clipSht:"#3fd9b4",clipTxt:"#ff6fa5",clipShp:"#4ec9ff",clipBg:"#8d96c0",clipFx:"#8d96c0",
+const DSDEF={bg:"#17181c",p1:"#1e1f23",p2:"#26272c",ln:"#34363c",ac:"#4f8cff",ac2:"#3f6ac4",
+ tx:"#e7e8ea",mu:"#8b8e96",ok:"#3fb98f",bad:"#ef4444",warn:"#e8b64c",pri:"#2fa963",
+ card1:"#232428",card2:"#1d1e22",cardLn:"#ffffff14",
+ clipVid:"#3d7fd6",clipImg:"#3d7fd6",clipAud:"#2e9e6a",clipSht:"#4f9e8d",clipTxt:"#a63a4e",clipShp:"#4f9e8d",clipBg:"#3d7fd6",clipFx:"#5a6072",
  rS:6,rM:9,rL:11,rXL:12,sp:8,icW:2,icS:18,icCap:"round"};
-const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"اللون الأساسي",ac2:"اللون الثاني",
+const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"الاختيار (أزرق)",ac2:"اللون الثاني",pri:"الزر الأساسي (أخضر)",
  tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت",clipVid:"كليب فيديو",clipImg:"كليب صورة",clipAud:"كليب صوت طويل",clipSht:"كليب قصير (<20ث)",clipTxt:"كليب نص",clipShp:"كليب شكل",clipBg:"كليب خلفية",clipFx:"كليب مؤثر"};
 const DS_SL={rS:["نصف قطر صغير",0,24],rM:["نصف قطر متوسط",0,30],rL:["نصف قطر كبير",0,40],rXL:["نصف قطر الكروت",0,48],
  sp:["وحدة المسافات",2,20],icW:["سُمك خط الأيقونات",1,4],icS:["مقاس الأيقونة",12,32]};
@@ -23,7 +23,7 @@ const DS={
  get(k){return this.t[k]},
  css(){const t=this.t;return `
 :root{--bg:${t.bg};--p1:${t.p1};--p2:${t.p2};--ln:${t.ln};--ac:${t.ac};--ac2:${t.ac2};--tx:${t.tx};--mu:${t.mu};
- --ds-ok:${t.ok};--ds-bad:${t.bad};--ds-warn:${t.warn};--ds-card1:${t.card1};--ds-card2:${t.card2};--ds-cardLn:${t.cardLn};
+ --ds-ok:${t.ok};--ds-bad:${t.bad};--ds-warn:${t.warn};--ds-pri:${t.pri};--ds-card1:${t.card1};--ds-card2:${t.card2};--ds-cardLn:${t.cardLn};
  --ds-r-s:${t.rS}px;--ds-r-m:${t.rM}px;--ds-r-l:${t.rL}px;--ds-r-xl:${t.rXL}px;--ds-sp:${t.sp}px;
  --ds-ic-w:${t.icW};--ds-ic-s:${t.icS}px;--ds-cap:${t.icCap};--ds-clip-vid:${t.clipVid};--ds-clip-img:${t.clipImg};--ds-clip-aud:${t.clipAud};--ds-clip-sht:${t.clipSht};--ds-clip-txt:${t.clipTxt};--ds-clip-shp:${t.clipShp};--ds-clip-bg:${t.clipBg};--ds-clip-fx:${t.clipFx}}
 .ds-panel{grid-column:1/-1;padding:var(--ds-sp);display:flex;flex-direction:column;gap:var(--ds-sp);direction:rtl}

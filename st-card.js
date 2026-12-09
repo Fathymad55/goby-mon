@@ -356,7 +356,7 @@
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="free"){
@@ -820,7 +820,7 @@
    if(window.TMEDIA&&window.__TMUI!==0)try{
     const pv=document.querySelector("#stPv canvas");
     const mEl=()=>{const m=mediaByName(ctx.get().img);return (m&&(m.el||(m.frames&&m.frames[0]&&m.frames[0].image)))||null};
-    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
+    if(window.__TMUI_UI!==0)TMEDIA.ui(host,ctx,{edgeDef:.3,title:"الصورة أو الفيديو",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box}});
     if(window.__TMUI_WIRE!==0)TMEDIA.wire(document.querySelector("#stPv")||pv,ctx,{input:"#cdFile",media:mEl,box:()=>{const b=TMEDIA.last;return b&&b.box},
      sync:()=>{const c=host.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
    }catch(e){}

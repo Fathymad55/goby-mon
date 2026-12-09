@@ -23,7 +23,7 @@
    rep:Math.max(0,Math.round(n(p.mRep,0))),
    fit:(p.mFit==="contain"||p.mFit==="cover")?p.mFit:"auto",
    scale:cl(n(p.mScale,1),.1,4),
-   zoom:cl(n(p.mZoom,1),.2,8),
+   zoom:cl(n(p.mZoom,1),.2,8),edge:cl(n(p.mEdge,0),0,1),
    panX:cl(n(p.mPanX,0),-1,1),panY:cl(n(p.mPanY,0),-1,1)};
  }
  /* وقت الوسائط عند زمن المشهد: يلف لآخر المدة أو لعدد لفات، وبعدها يقف على الآخر */
@@ -64,6 +64,15 @@
   if(rad&&g.beginPath&&g.roundRect){g.beginPath();g.roundRect(x,y,w,h,rad);g.clip()}
   else{g.beginPath();g.rect(x,y,w,h);g.clip()}
   try{g.drawImage(src,cx-m.dw/2,cy-m.dh/2,m.dw,m.dh)}catch(e){g.restore();return null}
+  /* عمق الأطراف للداخل: ظل داخلي بيمشي مع حدود الإطار (نفس زوايا الورقة) */
+  if(m.c.edge>0){
+   const k=m.c.edge,bl=Math.max(2,Math.min(w,h)*.16*k);
+   g.beginPath();g.rect(x-w,y-h,w*3,h*3);
+   if(rad&&g.roundRect)g.roundRect(x,y,w,h,rad);else g.rect(x,y,w,h);
+   g.shadowColor="rgba(0,0,0,"+(.35+.55*k).toFixed(3)+")";g.shadowBlur=bl;g.shadowOffsetX=0;g.shadowOffsetY=0;
+   g.fillStyle="#000";g.fill("evenodd");
+   g.shadowColor="transparent";g.shadowBlur=0;
+  }
   g.restore();
   const r={x:cx-m.dw/2,y:cy-m.dh/2,w:m.dw,h:m.dh,box:{x,y,w,h},mode:m.mode,scale:m.s,base:m.base,src};
   last=r;
@@ -97,6 +106,8 @@
    <input type="range" data-rng="mScale" min="0.2" max="3" step="0.02" value="${c.scale}">
    <label class="ds-lab" style="margin-top:6px">تكبير القص (زووم) <span data-v="mZoom">${c.zoom.toFixed(2)}</span></label>
    <input type="range" data-rng="mZoom" min="1" max="4" step="0.02" value="${c.zoom}">
+   <label class="ds-lab" style="margin-top:6px">عمق تأثير الأطراف للداخل <span data-v="mEdge">${c.edge.toFixed(2)}</span></label>
+   <input type="range" data-rng="mEdge" min="0" max="1" step="0.02" value="${c.edge}">
    <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
     <label class="ds-lab" style="margin:0;flex:1">إزاحة أفقية<input class="ds-in" type="range" min="-1" max="1" step="0.02" data-rng="${pk[0]}" value="${cl(n(p[pk[0]],0),-1,1)}"></label>
     <label class="ds-lab" style="margin:0;flex:1">إزاحة رأسية<input class="ds-in" type="range" min="-1" max="1" step="0.02" data-rng="${pk[1]}" value="${cl(n(p[pk[1]],0),-1,1)}"></label>
@@ -118,7 +129,7 @@
   const rep=card.querySelector('[data-num="mRep"]');
   if(rep)rep.onchange=()=>set({mRep:Math.max(0,Math.min(20,Math.round(+rep.value||0)))},true);
   const pc=(opts.panCenter==null?0:opts.panCenter);
-  card.querySelector("[data-reset]").onclick=()=>set({mFit:"auto",mScale:1,mZoom:1,[pk[0]]:pc,[pk[1]]:pc},true);
+  card.querySelector("[data-reset]").onclick=()=>set({mFit:"auto",mScale:1,mZoom:1,mEdge:opts.edgeDef||0,[pk[0]]:pc,[pk[1]]:pc},true);
   const note=card.querySelector("[data-fitnote]");
   const paintNote=()=>{
    if(!note)return;
