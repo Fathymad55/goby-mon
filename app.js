@@ -1178,7 +1178,21 @@ function fxMenu(x,y,c){cm.innerHTML="";cm.style.display="flex";const g=document.
  for(const k in FILT){const b=document.createElement("button");b.textContent=FILT[k][0];b.onclick=()=>{snap();c.filt=k;hideCM();insp();req()};g.appendChild(b)}cm.appendChild(g)}
 async function detach(c){try{toast("جاري فصل الصوت...");const ab=await (await fetch(c.el.src)).arrayBuffer();const buf=await ac().decodeAudioData(ab);snap();
  addClip({type:"audio",track:"audio",buf,name:"صوت "+(c.name||""),start:c.start,dur:c.dur,p:{in:c.p.in||0,speed:c.p.speed||1,rev:c.p.rev,vol:c.p.vol??1}},false);c.p.mute=true;buildTL();insp();req();toast("تم فصل الصوت في مسار صوت جديد")}catch(e){toast("الفيديو ده مفيهوش صوت أو مش قابل للفصل")}}
-lanes.addEventListener("contextmenu",e=>{const el=e.target.closest(".clip");if(!el)return;e.preventDefault();showCM(e.clientX,e.clientY,clipById(el.dataset.id))});
+/* قائمة الكليك يمين: موديولات كتير بتزوّد بنود على نفس القائمة، فبنتأكد إن كل بند ظاهر مرة
+   واحدة بس (كان فيه «اعمل مجموعة» و«حذف» متكررين). */
+function dedupeCM(){
+ try{
+  const m=document.getElementById("cm");if(!m)return;
+  const seen=new Set();
+  [...m.querySelectorAll("button")].forEach(b=>{
+   const t=(b.textContent||"").replace(/\s+/g," ").trim();
+   if(!t)return;
+   if(seen.has(t)){b.remove()}else{seen.add(t)}
+  });
+ }catch(e){}
+}
+function cmOpen(x,y,c){try{showCM(x,y,c)}catch(e){}setTimeout(dedupeCM,0)}
+lanes.addEventListener("contextmenu",e=>{const el=e.target.closest(".clip");if(!el)return;e.preventDefault();cmOpen(e.clientX,e.clientY,clipById(el.dataset.id))});
 {let lp;lanes.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;const el=e.target.closest(".clip");if(!el)return;const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{lp=null;showCM(x,y,clipById(el.dataset.id))},550)});
  ["pointerup","pointercancel"].forEach(ev=>lanes.addEventListener(ev,()=>{clearTimeout(lp)}));lanes.addEventListener("pointermove",e=>{if(lp&&e.pointerType==="touch"&&(Math.abs(e.movementX)>3||Math.abs(e.movementY)>3)){clearTimeout(lp);lp=null}})}
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key==="c"){const c=sel();if(c){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}}if((e.ctrlKey||e.metaKey)&&e.key==="v")pasteClip();if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();dup()}if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="c"){e.preventDefault();copyProps()}if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="v"){e.preventDefault();pasteProps("all")}});
@@ -2215,7 +2229,7 @@ addEventListener("resize",()=>qcShow());
   add(c.p.ac?"إلغاء اللون التلقائي":"لون تلقائي",()=>{snap();c.p.ac=c.p.ac?undefined:1;insp();req()});
   if(c.type==="media"&&c.kind==="image")add("شيل خلفية الصورة",()=>bgCut(c,40));
   if(c.type==="media")add(c.p.kx0||c.p.ky0||c.p.kx1<1||c.p.ky1<1?"تعديل القص":"قص (على المعاينة)",()=>cropStart(c))}}
-cv.addEventListener("contextmenu",e=>{if(S.playing)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S.w,y=(e.clientY-r.top)/r.height*S.h,h=hitClip(x,y);if(!h)return;e.preventDefault();showCM(e.clientX,e.clientY,h)});
+cv.addEventListener("contextmenu",e=>{if(S.playing)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S.w,y=(e.clientY-r.top)/r.height*S.h,h=hitClip(x,y);if(!h)return;e.preventDefault();cmOpen(e.clientX,e.clientY,h)});
 
 // ===== floating / pinnable / resizable preview =====
 {const prev=$("#prev");prev.style.position="relative";prev.style.overflow="hidden";
