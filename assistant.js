@@ -398,7 +398,7 @@
       var open = !el.querySelector('.acfg.on');
       el.querySelectorAll('.acfg').forEach(function (c) { c.classList.toggle('on', open); });
       el.classList.add('open');
-      if (open) { var rk0 = el.querySelector('#asstRelayKey'); if (rk0 && window.ASSTBRIDGE && ASSTBRIDGE.keyValue) rk0.value = ASSTBRIDGE.keyValue(); }
+      if (open) { var rk0 = el.querySelector('#asstRelayKey'); if (rk0 && window.ASSTBRIDGE && ASSTBRIDGE.keyValue) rk0.value = ASSTBRIDGE.keyValue(); try { if (window.ASSTBRIDGE && ASSTBRIDGE.paint) ASSTBRIDGE.paint(); } catch (e) {} }
       try { if (el.classList.contains('open')) setTimeout(fitTimeline, 0); } catch (e) {}
     });
     var kn = el.querySelector('#asstKeyNote');
