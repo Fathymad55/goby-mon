@@ -178,15 +178,16 @@
 
  /* تسخين كامل: نبني المشهد والرندر مرة واحدة في وقت مفيش تفاعل،
     فالفتح بيلاقي SIG مطابق ومش بيعيد البناء ولا بيكومبايل الشيدرز. */
+ window.__char3dReady=function(){try{return !!(GRP&&GRP.userData&&GRP.userData.ready)}catch(e){return false}};
  window.__char3dWarmBuild=function(){
   try{
-   if(!window.THREE)return false;
+   if(!window.THREE){try{window.__warmErr="no THREE"}catch(x){};return false}
    const p=Object.assign({},DEF);
    const c=document.createElement("canvas");c.width=p.w;c.height=p.h;
    render(c,p,0);
    if(R&&S&&CAM)R.render(S,CAM);
    return !!(GRP&&GRP.userData&&GRP.userData.ready);
-  }catch(e){return false}
+  }catch(e){try{window.__warmErr=String((e&&e.message)||e)}catch(x){};return false}
  };
  STC.reg({id:ID,name:"شخصيات 3D",cat:"3D",icon:IG("user",16),
   desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",

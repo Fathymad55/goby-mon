@@ -32,8 +32,10 @@ const CAM=(()=>{
  function mount(){if(document.getElementById("camP"))return;const p=document.createElement("div");p.id="camP";
   p.style.cssText="position:fixed;left:8px;bottom:56px;z-index:40;width:212px;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl";
   document.body.appendChild(p);
-  const b=document.createElement("button");b.id="bCam";b.textContent="CAM";b.title="الكاميرا";b.style.cssText="position:fixed;left:8px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:linear-gradient(160deg,#3a4170,#232850);color:#fff;font-size:11px;font-weight:800;cursor:pointer;box-shadow:0 8px 18px #000a";
-  b.onclick=()=>{p.style.display=p.style.display==="none"?"":"none";ui()};document.body.appendChild(b);
+  const b=document.createElement("button");b.id="bCam";b.textContent="CAM";b.title="الكاميرا";b.style.cssText="height:30px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid #ffffff26;background:linear-gradient(160deg,#3a4170,#232850);color:#fff;font-size:11px;font-weight:800;cursor:pointer;margin-inline-start:6px;flex:0 0 auto";
+  b.onclick=()=>{p.style.display=p.style.display==="none"?"":"none";ui()};
+  /* شريط الأدوات بدل العوم فوق التايم لاين */
+  {const host=document.getElementById("bQ");if(host&&host.parentNode)host.parentNode.insertBefore(b,host.nextSibling);else document.body.appendChild(b)}
   p.style.display="none";ui();
   // camera interaction on the preview canvas
   cv.addEventListener("pointerdown",e=>{

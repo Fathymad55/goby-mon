@@ -285,6 +285,21 @@ function drawText(ctx,c,lt,w,h,px,py){
 let raf=0,need=false,t0=0,tStart=0,actx,adest,srcs=[],fpsN=0,fpsT=performance.now();
 function req(){if(need)return;need=true;requestAnimationFrame(()=>{need=false;renderNow()})}
 function sizeCanvas(){cv.width=Math.round(S.w*S.q);cv.height=Math.round(S.h*S.q);cv.style.aspectRatio=S.w+"/"+S.h}
+/* اختيار جودة المعاينة: بيتحفظ في المتصفح (goby_pq) مع علامة إنه اختيار يدوي (goby_pq_manual)،
+   فما بيرجعش لوحده، والمحرك التلقائي ما يقدرش يرفعه فوق اللي اختاره المستخدم. */
+const PQ_KEY="goby_pq",PQ_MAN="goby_pq_manual";
+function pqManual(){try{return localStorage.getItem(PQ_MAN)==="1"}catch(e){return false}}
+function pqSet(v,manual){
+ v=+v;if(!(v>0))return;
+ S.q=v;
+ if(manual!==false){
+  try{localStorage.setItem(PQ_KEY,String(v));localStorage.setItem(PQ_MAN,"1");window.__pqCeil=v}catch(e){}
+ }else{try{window.__pqCeil=v}catch(e){}}
+ try{if(typeof qLabel==="function")qLabel()}catch(e){}
+ sizeCanvas();try{_rSig=""}catch(e){}req();
+ try{MODS&&MODS.paint&&MODS.paint()}catch(e){}
+}
+window.pqSet=pqSet;window.pqManual=pqManual;
 let _rSig="",_tcT=0,_lo=null,_loC=null;
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
@@ -329,7 +344,7 @@ $("#bStart").onclick=()=>seek(0);$("#bBack").onclick=()=>seek(S.t-1);$("#bFwd").
 $("#bLoop").onclick=()=>{S.loop=!S.loop;chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"))};
 $("#bFull").onclick=()=>cv.requestFullscreen?.();
 const QL=[[1,"كاملة"],[.5,"نصف"],[.25,"ربع"]];
-$("#bQ").onclick=()=>{const i=QL.findIndex(q=>q[0]===S.q);S.q=QL[(i+1)%3][0];qLabel();sizeCanvas();req()};
+$("#bQ").onclick=()=>{let i=QL.findIndex(q=>Math.abs(q[0]-S.q)<.01);if(i<0)i=QL.reduce((b,q,k)=>Math.abs(q[0]-S.q)<Math.abs(QL[b][0]-S.q)?k:b,0);pqSet(QL[(i+1)%QL.length][0],true)};
 function qLabel(){chromeSet("bQ","جودة المعاينة: "+QL.find(q=>q[0]===S.q)[1])}
 $("#bFloat").onclick=()=>{const p=$("#prev");p.classList.toggle("float");if(p.classList.contains("float")&&!p.dataset.pos){p.style.left="40px";p.style.top="70px";p.dataset.pos=1}setTimeout(()=>{buildTL();req()},50)};
 {const p=$("#prev"),bar=document.createElement("div");bar.id="fbar";bar.textContent="⠿ اسحب لتحريك المعاينة، واسحب الركن لتغيير الحجم";p.prepend(bar);let d=null;
@@ -1085,7 +1100,9 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 setInterval(()=>checkUpdate(false),600000);
 // ================= INIT =================
-S.q=.5;sizeCanvas();demo();buildTabs();buildGrid();buildTL();insp();renderNow();
+S.q=.5;sizeCanvas();
+try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;window.__pqCeil=v;sizeCanvas();qLabel()}}}catch(e){}
+demo();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 addEventListener("resize",()=>{buildTL()});
 window.__S=S;window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
