@@ -2950,7 +2950,11 @@ function loadStickDemo(){
   var root=document.documentElement;
   var w=parseFloat(localStorage.getItem(KEY)||"")||360;
   var g=document.getElementById("grid"); if(!g)return;
-  function apply(v){root.style.setProperty("--libw",v+"px");try{g.style.setProperty("width","min("+v+"px,90vw)","important")}catch(_){}}
+  function apply(v){
+   root.style.setProperty("--libw",v+"px");
+   try{g.style.setProperty("width","min("+v+"px,90vw)","important")}catch(_){}
+   try{var app=document.getElementById("app");if(app){var cs=getComputedStyle(app).gridTemplateColumns.split(" ");if(cs.length>1){cs[cs.length-1]=Math.round(v)+"px";app.style.setProperty("grid-template-columns",cs.join(" "),"important")}}}catch(_){}
+  }
   apply(w);
   var h=document.createElement("div");
   h.id="libGrip";
