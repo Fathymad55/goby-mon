@@ -216,7 +216,7 @@
   file.onchange=()=>{ const f=file.files&&file.files[0]; if(!f)return;
    if(/^video\//.test(f.type||'')){
     const url=URL.createObjectURL(f);const v=videoFor(url);vMasks=null;vMeta=null;
-    const go=()=>{st.textContent='فيديو جاهز — دوس «شيل الخلفية»';ctx.set({vsrc:url,src:'',w:v.videoWidth||1280,h:v.videoHeight||720})};
+    const go=()=>{st.textContent='فيديو جاهز — دوس «شيل الخلفية»';ctx.set({vsrc:url,src:'',w:(v.videoWidth||1280)-(v.videoWidth||1280)%2,h:(v.videoHeight||720)-(v.videoHeight||720)%2});try{if(window.STU&&isFinite(v.duration)&&v.duration>0){STU.dur=Math.max(.5,Math.min(60,Math.round(v.duration*100)/100));var sd=document.querySelector('#stDur');if(sd)sd.value=STU.dur;STU.saveDraft&&STU.saveDraft()}}catch(_){}};
     if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
     return;
    }
