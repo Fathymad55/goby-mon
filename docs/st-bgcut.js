@@ -10,7 +10,7 @@
 
  /* ---- فيديو: ماسك مسبق الحساب في worker (بره الـmain thread) ---- */
  let vEl=null,vKey='',vMasks=null,vMeta=null,wk=null,wkReady=null;
- const MASK_W=360,MASK_FPS=12;
+ const MASK_W=256,MASK_FPS=6;
 
  function wkBoot(){
   if(wkReady)return wkReady;
@@ -25,7 +25,8 @@
       seg=await mod.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:d.model,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
       self.postMessage({t:'ready'})}catch(err){self.postMessage({t:'err',where:'init',m:String((err&&err.message)||err)})}return}
      if(d.t==='frame'){try{const oc=new OffscreenCanvas(d.bmp.width,d.bmp.height);oc.getContext('2d').drawImage(d.bmp,0,0);
-      const r=seg.segment(oc);const c=r.confidenceMasks&&r.confidenceMasks[0];const a=c?c.getAsFloat32Array():null;const cp=a?new Float32Array(a):null;
+      const r=seg.segment(oc);const c=r.confidenceMasks&&r.confidenceMasks[0];const a=c?c.getAsFloat32Array():null;
+      let cp=null;if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
       self.postMessage({t:'mask',i:d.i,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
    const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
@@ -59,22 +60,23 @@
   const dur=isFinite(v.duration)?v.duration:0;if(!dur)throw new Error('مدة الفيديو لسه مش معروفة');
   const W=Math.min(MASK_W,Math.max(64,v.videoWidth||MASK_W));
   const H=Math.max(2,Math.round(W*((v.videoHeight||9)/(v.videoWidth||16))));
-  const n=Math.max(1,Math.min(1200,Math.round(dur*MASK_FPS)));
+  const fps=Math.max(2,Math.min(MASK_FPS,Math.floor(240/Math.max(.5,dur))||2));
+  const n=Math.max(1,Math.min(240,Math.round(dur*fps)));
   const w=await wkBoot();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const masks=new Array(n);let i=0;
   for(;i<n;i++){
-   await seekTo(v,Math.min(dur-0.001,i/MASK_FPS));
+   await seekTo(v,Math.min(dur-0.001,i/fps));
    g.drawImage(v,0,0,W,H);
    const bmp=await createImageBitmap(cv);
    const m=await new Promise(function(res,rej){
     const on=function(e){const d=e.data||{};if(d.t==='mask'&&d.i===i){w.removeEventListener('message',on);res(d)}else if(d.t==='err'){w.removeEventListener('message',on);rej(new Error(d.m))}};
     w.addEventListener('message',on);w.postMessage({t:'frame',i:i,bmp:bmp},[bmp]);
    });
-   masks[i]=m.m?new Float32Array(m.m):null;
+   masks[i]=m.m?new Uint8Array(m.m):null;
    if(onProg)onProg((i+1)/n);
   }
-  vMasks=masks;vMeta={fps:MASK_FPS,w:W,h:H,n:n};
+  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n};
   return vMeta;
  }
  function maskCanvas(arr,w,h,strength){
@@ -82,8 +84,10 @@
   const lo=0.5-(s*0.45),hi=0.5+(s*0.45);
   const out=document.createElement('canvas');out.width=w;out.height=h;
   const og=out.getContext('2d');const im=og.createImageData(w,h);
+  const u8=(arr instanceof Uint8Array)||(arr.BYTES_PER_ELEMENT===1);
   for(let i=0,p2=0;i<w*h;i++,p2+=4){
-   let a=(arr[i]-lo)/Math.max(0.001,hi-lo);a=a<0?0:a>1?1:a;
+   const raw=u8?arr[i]/255:arr[i];
+   let a=(raw-lo)/Math.max(0.001,hi-lo);a=a<0?0:a>1?1:a;
    im.data[p2]=255;im.data[p2+1]=255;im.data[p2+2]=255;im.data[p2+3]=Math.round(a*255);
   }
   og.putImageData(im,0,0);return out;
@@ -255,12 +259,12 @@
 
  if(window.STC&&STC.reg){
   STC.reg({id:ID,name:"إزالة الخلفية",cat:"مؤثرات",icon:(window.IG?IG('cut',16):''),
-   desc:'تشيل خلفية الشخص من الصورة أو الفيديو محليًا — زرار واحد وسلايدر، والمتقدم جوه الإعدادات',
-   help:'اختار صورة، اضغط «شيل الخلفية». الشدة بتوسّع أو تضيّق اللي بيتشال. «عرض المات» بيوريك اللي اتشال بالظبط.',
+   desc:'تشيل الخلفية اللي ورا شخص واقف قصاد الكاميرا — صورة أو فيديو، محليًا بالكامل',
+   help:'الموديل ده بيشتغل على شخص واحد قصاد الكاميرا (زي سيلفي أو فيديو لك). في مشهد فيه ناس كتير أو قاعة، بيمسك اللي قدام ويعتبر الباقي خلفية، فالنتيجة بتبقى خشنة. اختار صورة أو فيديو، اضغط «شيل الخلفية»، والشدة بتوسّع أو تضيّق اللي بيتشال. «عرض المات» بيوريك اللي اتشال بالظبط.',
    defaults:()=>JSON.parse(JSON.stringify(DEF)),
    size:p=>({w:p.w||1280,h:p.h||720}),
    render:render, primeOne:primeOne, ui:ui, destroy(){}
   });
  }
- window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};}};
+ window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}}};
 })();
