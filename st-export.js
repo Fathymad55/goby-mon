@@ -204,8 +204,15 @@
  }
 
  /* PNG lossless لكل فريم بمقاس التصدير (الأساس لألفا الحقيقية) */
- function pngBytes(cv){return new Promise((ok,no)=>cv.toBlob(b=>{if(!b)return no(new Error("toBlob"));const r=new FileReader();
-  r.onload=()=>ok(new Uint8Array(r.result));r.onerror=()=>no(new Error("read"));r.readAsArrayBuffer(b)},"image/png"))}
+ /* toBlob بيعمل بلوك على كنفس أدوات الـ3D (WebGL) — اتقاس: 15 فريم وقفوا أكتر من 40 ثانية
+   من غير رجوع، بينما toDataURL خلّص نفس الـ15 فريم في 7.4 ثانية. فبنقرأ الـPNG من dataURL. */
+function pngBytes(cv){
+  const u=cv.toDataURL("image/png"),i=u.indexOf(",");
+  if(i<0)throw new Error("png");
+  const bin=atob(u.slice(i+1)),arr=new Uint8Array(bin.length);
+  for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
+  return Promise.resolve(arr);
+ }
 
  async function zipOf(files){
   if(typeof TSCZ!=="undefined")return TSCZ(files);
