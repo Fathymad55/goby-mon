@@ -1180,6 +1180,24 @@ function updateBannerEx(text,btnText,onClick,spinner){
   }catch(e){}
 })();
 
+
+/* أزرار النافذة (سطح المكتب بس): إغلاق/تكبير/تصغير مرسومة جوه شريطنا، ومش بتظهر في نسخة الويب */
+(function winCtlUI(){
+  try{
+    var n=window.montageNative&&window.montageNative.winCtl;
+    if(!n)return;
+    document.documentElement.classList.add('native');
+    var top=document.querySelector('#top');if(!top||document.getElementById('winCtl'))return;
+    var wrap=document.createElement('div');wrap.id='winCtl';
+    wrap.style.cssText='display:flex;gap:6px;align-items:center;margin-inline-start:10px;-webkit-app-region:no-drag';
+    function mk(label,title,fn,cls){var b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.className='wbtn'+(cls?' '+cls:'');b.onclick=fn;return b}
+    wrap.appendChild(mk("—","تصغير",function(){n.min()}));
+    wrap.appendChild(mk("▢","تكبير / استعادة",function(){n.max()}));
+    wrap.appendChild(mk("✕","إغلاق",function(){n.close()},"wclose"));
+    top.appendChild(wrap);
+  }catch(e){}
+})();
+
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
   const localV=(window.BUILD_VERSION||VERSION||'0');
   const cmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
@@ -2417,7 +2435,7 @@ function logoStart(){
 logoStart();
 
 // ================= الشعار: حركة + فتح الموقع =================
-const APP_SITE="https://montage-eftekasat.onrender.com/";
+const APP_SITE="https://fathymad55.github.io/goby-mon/";
 function openSite(){
  try{if(window.montageNative&&window.montageNative.openExternal){window.montageNative.openExternal(APP_SITE);return}}catch(e){}
  try{window.open(APP_SITE,"_blank","noopener")}catch(e){location.href=APP_SITE}
@@ -2447,7 +2465,7 @@ function connInit(){
  async function probe(){
   if(location.protocol==="file:"){paint(true,true);return}
   if(!navigator.onLine){paint(false,true);return}
-  const urls=[location.protocol==="file:"?"https://montage-eftekasat.onrender.com/version.json":("version.json"),"https://montage-eftekasat.onrender.com/version.json"];
+  const urls=["version.json"];
   for(const u of urls){try{
    const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
    const r=await fetch(u+"?ping="+Date.now(),{method:"GET",cache:"no-store",signal:c.signal,mode:u.startsWith("http")&&location.protocol==="file:"?"no-cors":"cors"});
@@ -2737,6 +2755,11 @@ function loadStickDemo(){
     'html[dir=rtl] #tl #names{order:2!important;border-inline-start:2px solid #2b3a55!important;border-inline-end:0!important}',
     'html[dir=ltr] #tl #names{order:0!important}',
     'html #lib #grid{position:static!important;display:grid!important;width:auto!important;height:auto!important;top:auto!important;bottom:auto!important;inset:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:min-content!important;gap:6px!important;padding:6px!important;overflow:auto!important;flex:1 1 auto!important;min-height:0!important}',
+    'html.native #top{-webkit-app-region:drag}',
+    'html.native #top button,html.native #top input,html.native #top select{-webkit-app-region:no-drag}',
+    '#winCtl .wbtn{width:30px;height:24px;border-radius:6px;border:1px solid #2b3a55;background:#141826;color:#cfe0ff;font:700 12px/1 Cairo,sans-serif;cursor:pointer}',
+    '#winCtl .wbtn:hover{background:#1d2a44}',
+    '#winCtl .wclose:hover{background:#b3261e;border-color:#b3261e;color:#fff}',
     'html #lib #tabs{display:flex!important;flex-wrap:wrap!important;gap:4px!important;padding:6px!important;overflow:auto!important;max-height:38%!important}'
   ].join('\n');
   document.head.appendChild(st);

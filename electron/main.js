@@ -3,7 +3,7 @@ let autoUpdater=null;try{({autoUpdater}=require("electron-updater"))}catch(e){}
 const path=require("path"),fs=require("fs");
 let win=null;
 function createWin(){
-  win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",
+  win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
   win.loadFile(path.join(__dirname,"app","index.html"));
   win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
@@ -40,6 +40,9 @@ app.whenReady().then(()=>{
 });
 app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
 app.on("activate",()=>{if(!win)createWin()});
+ipcMain.handle("win-min",()=>{try{win&&win.minimize()}catch(e){}return true});
+ipcMain.handle("win-max",()=>{try{if(win){win.isMaximized()?win.unmaximize():win.maximize()}}catch(e){}return true});
+ipcMain.handle("win-close",()=>{try{win&&win.close()}catch(e){}return true});
 ipcMain.handle("upd-check",async()=>{try{if(autoUpdater)await autoUpdater.checkForUpdates()}catch(e){}return true});
 ipcMain.handle("upd-restart",async()=>{try{if(autoUpdater)autoUpdater.quitAndInstall()}catch(e){}return true});
 ipcMain.handle("save-file",async(e,{name,data})=>{
