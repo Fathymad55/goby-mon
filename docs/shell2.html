@@ -53,6 +53,24 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 .rt span{font-size:9.5px;font-weight:700;text-align:center;line-height:1.25}
 .rt:hover{background:#151a22;color:#c9d2e0}
 .rt.on{background:#1a2230;color:#dbe8ff;border-inline-start-color:var(--ac)}
+  .rhdr{font-size:10.5px;letter-spacing:.3px;color:#8592a6;padding:8px 6px 6px;display:flex;align-items:center;gap:4px;justify-content:center;cursor:pointer;border-top:1px solid #1e242d;margin-top:2px;user-select:none}
+  .rhdr:hover{color:#c3cede;background:#141a23}
+  .rhdr .car{font-size:9px;color:#5d6878}
+  .rhdr .cnt{font-size:9.5px;font-weight:700;color:#6f7d92;background:#171e28;border-radius:8px;padding:1px 5px;margin-inline-start:2px}
+  .rhdr.open{color:#dbe8ff}
+  .rgrp{display:block}
+  .rgrp.closed{display:none}
+  .cmenu{position:fixed;z-index:9999;min-width:190px;max-width:260px;max-height:60vh;overflow:auto;background:#131922;border:1px solid #263041;border-radius:9px;padding:7px;box-shadow:0 12px 30px #0009;font-size:11.5px;color:#cfd8e6}
+  .cmenu b{display:block;padding:2px 4px 6px;color:#e6eefb;font-size:11.5px;border-bottom:1px solid #202836;margin-bottom:4px}
+  .cmenu .cmcat{color:#6f7d92;font-size:10px;padding:5px 4px 2px;margin:0}
+  .cmenu .cmi{padding:4px 6px;border-radius:6px;cursor:default;color:#c2ccdb}
+  .cmenu .cmi:hover{background:#1c2532;color:#eaf1fb}
+  .cmenu .cmnote{color:#8b97a8;line-height:1.6;padding:2px 4px;margin:0}
+  .rhdr:first-child{border-top:0;margin-top:0}
+  .rt.tool .dot{font-size:11px;line-height:1;color:#7fa6e8}
+  .rt.tool:hover{background:#161d28}
+  #rail{overflow-y:auto;overflow-x:hidden}
+  .rt.more{margin-top:0}
 .rt.more{margin-top:auto;color:#6f7889}
 /* panel */
 #panel{grid-area:panel;background:var(--p1);border-inline-end:1px solid var(--ln);display:flex;flex-direction:column;min-height:0}
@@ -195,6 +213,8 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 </style>
 </head>
 <body>
+<script src="toolman.js"></script>
+<script>window.PROJ=window.PROJ||{w:1080,h:1920,fps:30,name:"مشروع جديد"};</script>
 <div id="app">
 
   <div id="chrome">
@@ -218,6 +238,7 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     <span class="sp"></span>
     <div id="lang" data-tip="app.language"><b data-l="ar">ع</b><b data-l="en">EN</b></div>
     <div class="tb" data-tip="app.settings">⚙</div>
+    <div class="tb" id="tlsave" title="حفظ المشروع" style="width:auto;padding:0 9px;gap:5px;display:flex;align-items:center;font:800 11px/1 CairoSB">⭳<span>حفظ</span></div>
     <div id="share">⇪<span data-t="app.share"></span></div>
   </div>
 
@@ -374,6 +395,8 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     { id: 113, track: 6, start: 0, dur: 27, n: ['موسيقى هادية', 'Soft music'], peaks: peaks(600, 7) }
   ];
   var NT = 6, TOTAL = 27.4;
+  /* the real end of the timeline: the number the export and the panel must both use */
+  function tlEnd() { var m = 0; CLIPS.forEach(function (c) { m = Math.max(m, c.start + c.dur); }); return m; }
   if (mode === 'stress') {
     NT = 10; TOTAL = 600; CLIPS = [];
     for (var i = 0; i < 72; i++) {
@@ -417,11 +440,63 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   }
 
   var rail = document.getElementById('rail');
+  /* one rail, built from the registry: every tool exactly once, under the type it belongs to */
+  var RAILCAT = ['وسائط', 'تعليقات', 'حركة', 'مؤثرات', 'قوالب ومكتبات'];
+  var RAILMAP = {
+    media: 0, rec: 0,
+    anno: 1, cursor: 1, stickman: 1, card: 1, charts: 1, datanews: 1, datacmp: 1, datachips: 1,
+    social: 1, socialsim: 1, map: 1, geo: 1,
+    anim: 2, behav: 2, motion: 2, carousel3d: 2, objects3d: 2, world: 2, rig2d: 2,
+    fx: 3, trans: 3, bgcut: 3,
+    templates: 4, more: 4
+  };
+  var RAIL = null;
+  function buildRail() {
+    var reg = (window.TOOLMAN || []).map(function (x) { return { id: x.id, name: x.name, kind: 'tool' }; });
+    var own = TOOLS.map(function (x) { return { id: x.id, name: t('tool.' + x.id), kind: 'panel' }; });
+    var all = own.concat(reg), seen = {}, placed = [], unplaced = [];
+    all.forEach(function (x) {
+      if (seen[x.id]) return;
+      seen[x.id] = 1;
+      if (typeof RAILMAP[x.id] === 'number') { x.cat = RAILMAP[x.id]; placed.push(x); }
+      else unplaced.push(x);
+    });
+    RAIL = { total: all.length, placed: placed, unplaced: unplaced };
+    window.RAILAUDIT = {
+      registered: all.length,
+      placed: placed.length,
+      unplaced: unplaced.map(function (u) { return u.id; }),
+      byCat: RAILCAT.map(function (c, i) { return [c, placed.filter(function (q) { return q.cat === i; }).length]; })
+    };
+    if (unplaced.length) console.warn('rail: unplaced', window.RAILAUDIT.unplaced);
+    return RAIL;
+  }
+  /* categories collapsed by default with their counts, the first one open, and the open set remembered */
+  var RAILOPEN = (function () {
+    try { var v = JSON.parse(localStorage.getItem('rail.open') || 'null'); if (v && v.length) return v; } catch (e) {}
+    return [0];
+  })();
+  function saveRailOpen() { try { localStorage.setItem('rail.open', JSON.stringify(RAILOPEN)); } catch (e) {} }
   function paintRail() {
-    rail.innerHTML = TOOLS.map(function (x) {
-      return '<div class="rt' + (x.id === cur ? ' on' : '') + (x.id === 'more' ? ' more' : '') + '" data-id="' + x.id + '">' +
-        ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
-    }).join('');
+    if (!RAIL) buildRail();
+    var html = '';
+    RAILCAT.forEach(function (cat, i) {
+      var items = RAIL.placed.filter(function (q) { return q.cat === i; });
+      if (!items.length) return;
+      var open = RAILOPEN.indexOf(i) >= 0;
+      html += '<div class="rhdr' + (open ? ' open' : '') + '" data-cat="' + i + '">' +
+        '<span class="car">' + (open ? '\u25be' : '\u25b8') + '</span>' + cat +
+        '<b class="cnt">' + items.length + '</b></div>';
+      html += '<div class="rgrp' + (open ? '' : ' closed') + '" data-cat="' + i + '">';
+      items.forEach(function (x) {
+        var on = (x.id === cur ? ' on' : '');
+        html += x.kind === 'tool'
+          ? '<div class="rt tool' + on + '" draggable="true" data-tool="' + x.id + '"><span class="dot">\u25c6</span><span>' + x.name + '</span></div>'
+          : '<div class="rt' + on + '" data-id="' + x.id + '">' + ICO[x.id] + '<span>' + t('tool.' + x.id) + '</span></div>';
+      });
+      html += '</div>';
+    });
+    rail.innerHTML = html;
   }
   function paintPanel() {
     var x = TOOLS.filter(function (y) { return y.id === cur; })[0];
@@ -443,13 +518,6 @@ html[dir=rtl] .df{transform:scaleX(-1)}
       }).join('');
     }
     grid.querySelectorAll('canvas.mt').forEach(function (cv) { poster(cv, +cv.closest('.tile').dataset.i); });
-    /* migrated: our own studio tools, real tiles first, old placeholder tiles kept below */
-    if (window.SHTOOLS && (x.id === 'anno' || x.id === 'anim' || x.id === 'more')) {
-      var mine = SHTOOLS.list.filter(function (r) { return (SHTOOLS.cats[x.id] || []).indexOf(r[0]) >= 0; });
-      grid.insertAdjacentHTML('afterbegin', mine.map(function (r) {
-        return '<div class="tile real" data-tool="' + r[0] + '"><i>\u25c6</i><span>' + pick(r[1]) + '</span></div>';
-      }).join(''));
-    }
   }
   function poster(cv, i) {
     var w = cv.clientWidth || 106, h = cv.clientHeight || 46, dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -695,9 +763,116 @@ html[dir=rtl] .df{transform:scaleX(-1)}
   }
   function startOvl() { if (!ovlRAF) { ovlT0 = performance.now(); ovlRAF = requestAnimationFrame(ovlDraw); } }
 
+  /* drag a tool from the rail onto the timeline: the clip is made by the same TOOLCLIP.add that the
+     right-click route uses, so both routes end in exactly the same state */
+  rail.addEventListener('dragstart', function (e) {
+    var el = e.target.closest('.rt.tool');
+    if (!el || !e.dataTransfer) return;
+    e.dataTransfer.effectAllowed = 'copy';
+    e.dataTransfer.setData('text/plain', 'goby-tool:' + el.dataset.tool);
+  });
+  function tlScroller() { return document.querySelector('#tlhost .tl2-scroll') || document.getElementById('tlhost'); }
+  function tlTimeAt(clientX) {
+    var lanes = document.querySelector('#tlhost canvas.tl2-lanes') || tlScroller();
+    var r = lanes.getBoundingClientRect();
+    var z = (tl.state && tl.state.zoom) || 42;
+    var t = (clientX - r.left + (tlScroller().scrollLeft || 0)) / z;
+    return Math.max(0, Math.round(t * 100) / 100);
+  }
+  function tlTrackAt(clientY) {
+    /* the lane geometry is the reliable one: the rows are drawn in the lanes canvas at equal heights */
+    var lanes = document.querySelector('#tlhost canvas.tl2-lanes');
+    if (!lanes) return null;
+    var st = tl.state, tr = (st && st.tracks) || [];
+    if (!tr.length) return null;
+    var r = lanes.getBoundingClientRect();
+    var h = r.height / tr.length;
+    var i = Math.floor((clientY - r.top) / h);
+    if (i < 0 || i >= tr.length) return null;
+    return tr[i].id;
+  }
+  (function () {
+    var host = document.getElementById('tlhost');
+    host.addEventListener('dragover', function (e) {
+      if (!e.dataTransfer) return;
+      var types = e.dataTransfer.types || [];
+      if (types.indexOf('text/plain') < 0) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    });
+    host.addEventListener('drop', function (e) {
+      var raw = '';
+      try { raw = e.dataTransfer.getData('text/plain') || ''; } catch (err) {}
+      if (raw.indexOf('goby-tool:') !== 0) return;
+      e.preventDefault();
+      var id = raw.slice(10);
+      var at = tlTimeAt(e.clientX);
+      tl.set({ playhead: at });
+      var c = window.TOOLCLIP && TOOLCLIP.add(id);
+      if (!c) { toast(t('insp.noneHint')); return; }
+      toast('اتضاف على المسار ' + c.track + ' عند ' + I18N.tc(c.start) + ' — دبل كليك يفتح إعداداته');
+    });
+  })();
+
+  /* right click on a clip: only what can apply to that object, and the clip is made by the same
+     TOOLCLIP.add the drag uses, so both routes leave exactly the same state */
+  var CTXM = null;
+  function closeCtx() { if (CTXM) { CTXM.remove(); CTXM = null; } }
+  function openCtx(x, y, clip, track) {
+    closeCtx();
+    var isAudio = track && track.k === 'audio';
+    var d = document.createElement('div');
+    d.className = 'cmenu';
+    var html = '<b>' + (clip.name || '') + '</b>';
+    if (isAudio) {
+      html += '<p class="cmnote">' + t('insp.audio') + ': مفيش أدوات بتنطبق على كليب صوت — الأدوات بتشتغل على الفيديو والصور.' + '</p>';
+    } else {
+      var reg = window.TOOLMAN || [], byCat = {};
+      reg.forEach(function (x) { var c = RAILMAP[x.id]; if (typeof c === 'number') (byCat[c] = byCat[c] || []).push(x); });
+      RAILCAT.forEach(function (cat, i) {
+        if (!byCat[i]) return;
+        html += '<p class="cmcat">' + cat + '</p>';
+        byCat[i].forEach(function (x) { html += '<div class="cmi" data-tool="' + x.id + '">' + x.name + '</div>'; });
+      });
+    }
+    d.innerHTML = html;
+    document.body.appendChild(d);
+    var w = d.offsetWidth, h = d.offsetHeight;
+    d.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 8)) + 'px';
+    d.style.top = Math.max(6, Math.min(y, window.innerHeight - h - 8)) + 'px';
+    CTXM = d;
+    d.addEventListener('pointerdown', function (e) {
+      var it = e.target.closest('.cmi');
+      if (!it) return;
+      e.stopPropagation(); e.preventDefault();
+      var c = window.TOOLCLIP && TOOLCLIP.add(it.dataset.tool);
+      closeCtx();
+      if (c) toast('اتطبّقت على المسار ' + c.track + ' عند ' + I18N.tc(c.start) + ' — دبل كليك يفتح إعداداته');
+    });
+  }
+  document.addEventListener('pointerdown', function (e) { if (CTXM && !e.target.closest('.cmenu')) closeCtx(); }, true);
+  document.getElementById('tlhost').addEventListener('contextmenu', function (e) {
+    var st = tl.state, clips = st.clips || [];
+    var t0 = tlTimeAt(e.clientX);
+    var trId = tlTrackAt(e.clientY);
+    var hit = clips.filter(function (c) {
+      return (trId === null || c.track === trId) && t0 >= c.start && t0 <= c.start + c.dur;
+    })[0];
+    if (!hit) { closeCtx(); return; }
+    e.preventDefault();
+    var tr = (st.tracks || []).filter(function (x) { return x.id === hit.track; })[0];
+    openCtx(e.clientX, e.clientY, hit, tr);
+  });
+
   rail.addEventListener('pointerdown', function (e) {
+    var hd = e.target.closest('.rhdr');
+    if (hd) {
+      var c = +hd.dataset.cat, k = RAILOPEN.indexOf(c);
+      if (k >= 0) RAILOPEN.splice(k, 1); else RAILOPEN.push(c);
+      saveRailOpen(); paintRail(); return;
+    }
     var el = e.target.closest('.rt');
     if (!el) return;
+    if (el.dataset.tool) { if (window.SHTOOLS) SHTOOLS.open(el.dataset.tool); return; }
     cur = el.dataset.id;
     paintRail(); paintPanel();
   });
@@ -722,9 +897,9 @@ html[dir=rtl] .df{transform:scaleX(-1)}
     if (!c) {
       b.innerHTML = '<div class="hint">' + t('insp.noneHint') + '</div>' +
         '<div class="grp"><label>' + t('insp.project') + '</label>' +
-        '<div class="row"><span class="k">' + t('insp.canvas') + '</span><span class="v">1080 × 1920</span></div>' +
-        '<div class="row"><span class="k">' + t('insp.rate') + '</span><span class="v">' + I18N.num(30) + ' fps</span></div>' +
-        '<div class="row"><span class="k">' + t('insp.duration') + '</span><span class="v">' + I18N.tc(TOTAL) + '</span></div></div>';
+        '<div class="row"><span class="k">' + t('insp.canvas') + '</span><span class="v">' + (PROJ.w||1080) + ' \u00d7 ' + (PROJ.h||1920) + '</span></div>' +
+        '<div class="row"><span class="k">' + t('insp.rate') + '</span><span class="v">' + I18N.num(PROJ.fps||30) + ' fps</span></div>' +
+        '<div class="row"><span class="k">' + t('insp.duration') + '</span><span class="v">' + I18N.tc(tlEnd()) + '</span></div></div>';
       return;
     }
     b.innerHTML =
@@ -895,6 +1070,24 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 
   I18N.on(renderAll);
   paintStatic(); paintRail(); paintPanel(); propsFor(null);
+  window.__repaintInsp = function () { try { propsFor(null); } catch (e) {} };
+  /* keyboard shortcuts: the app's own menu actions, nothing that only looks like one */
+  document.addEventListener('keydown', function (e) {
+    var t2 = e.target || {};
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(t2.tagName || '') || t2.isContentEditable) return;
+    var k = (e.key || '').toLowerCase(), mod = e.ctrlKey || e.metaKey, hit = null;
+    if (mod && k === 's') hit = ['project.save', {}, 'اتحفظ المشروع'];
+    else if (mod && k === 'z' && e.shiftKey) hit = ['timeline.redo', {}, 'تكرار'];
+    else if (mod && k === 'y') hit = ['timeline.redo', {}, 'تكرار'];
+    else if (mod && k === 'z') hit = ['timeline.undo', {}, 'تراجع'];
+    else if (!mod && k === ' ') hit = ['playback.toggle', {}, null];
+    else if (!mod && k === 's') hit = ['timeline.split', {}, 'قص عند المؤشر'];
+    if (!hit) return;
+    e.preventDefault();
+    try { window.BUS.run(hit[0], hit[1]); if (hit[2]) toast(hit[2]); }
+    catch (err) { toast('مش متاح دلوقتي: ' + (err.message || err)); }
+  });
+
   lastSnap = snapshot();
   window.__tl = tl;
   /* keyframes + camera on the same data model (kf2.js loads after this script) */
@@ -963,5 +1156,14 @@ html[dir=rtl] .df{transform:scaleX(-1)}
 <script src="shell2_tools.js?v=3"></script>
 <script src="st-bgcut.js"></script>
 <script src="bus.js"></script>
+<script src="asstdict.js"></script>
+<script src="relay-client.js"></script>
+<script src="bridge.js"></script>
+<script src="sfx.js"></script>
+<script src="plates.js"></script>
+<script src="assistcaps.js"></script>
+<script src="assistcraft.js"></script>
+<script src="assistprofile.js"></script>
+<script src="assistant.js"></script>
 </body>
 </html>
