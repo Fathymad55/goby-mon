@@ -373,7 +373,17 @@ function clipSrcKey(c){
 }
 
 const sc=$("#scroll"),lanes=$("#lanes"),inner=$("#inner");
-function layerThumbs(){const t=S.t;document.querySelectorAll('#names canvas.lth').forEach(cv=>{const id=+cv.dataset.id;const x=cv.getContext("2d");if(!x)return;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.fillStyle="#000";x.fillRect(0,0,cv.width,cv.height);try{draw(x,t,cv.width,cv.height,1,{onlyTrack:id})}catch(e){}})}
+let _lthSig="";
+function layerThumbs(force){
+ /* بصمة: نفس المؤشر ونفس العناصر ونفس الطبقات = مفيش داعي نرسم مصغّرات الطبقات تاني.
+    قبل كده كل buildTL كان بيرسم كل طبقة من الأول (رسمة كاملة لكل طبقة). */
+ const sig=S.t.toFixed(2)+"|"+S.tracks.length+"|"+S.tracks.map(t=>t.id+":"+(t.hid?1:0)).join(",")+"|"+S.clips.map(c=>c.id+":"+c.start.toFixed(2)+":"+c.dur.toFixed(2)+":"+c.track).join(",");
+ if(!force&&sig===_lthSig)return;
+ _lthSig=sig;
+ const run=()=>{const t=S.t;document.querySelectorAll('#names canvas.lth').forEach(cv=>{const id=+cv.dataset.id;const x=cv.getContext("2d");if(!x)return;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.fillStyle="#000";x.fillRect(0,0,cv.width,cv.height);try{draw(x,t,cv.width,cv.height,1,{onlyTrack:id})}catch(e){}})};
+ if(window.__tlDrag){clearTimeout(_lthT);_lthT=setTimeout(run,160);return}
+ run();
+}
 function clipBadges(c){
  const b=[];const add=(t,bg,tip)=>b.push(`<i class="bdg2" style="background:${bg}" title="${tip}">${t}</i>`);
  const P=c.p||{};
@@ -534,10 +544,16 @@ function imgThumb(el){
   IMGTH.set(el,t);}
  return t;
 }
-function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;const cv=document.createElement("canvas");cv.className="cv";const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);cv.width=Math.min(w,3000);cv.height=H;const g=cv.getContext("2d");
+function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
+ const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);
+ /* كاش المصغّر: لو نفس العرض والارتفاع ونفس نقطة الدخول، نعيد استخدام نفس الكانفس بدل ما نرسمه من الأول */
+ const _sig=Math.min(w,3000)+"x"+H+"|"+(c.p&&c.p.in||0)+"|"+(c.p&&c.p.speed||1)+"|"+(c.dur.toFixed(2));
+ if(c._pc&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
+ const cv=document.createElement("canvas");cv.className="cv";cv.width=Math.min(w,3000);cv.height=H;const g=cv.getContext("2d");
  if(c.type==="audio"&&c.buf){const p=peaks(c.buf),sp=c.p.speed||1,i0=(c.p.in||0),dur=c.buf.duration;g.fillStyle="rgba(255,255,255,.85)";for(let x=0;x<cv.width;x+=2){const tt=i0+(x/S.zoom)*sp;const pk=p[Math.min(p.length-1,Math.floor(tt/dur*p.length))]||0;const h=Math.max(1,pk*H*.9);g.fillRect(x,(H-h)/2,1.4,h)}d.prepend(cv)}
  else if(c.type==="media"&&c.el&&c.el.tagName==="VIDEO"){const t=thumbs(c.el);const pk=vidPeaks(c);if(!t.a.length){if(pk){waveDraw(g,cv.width,H,pk);d.prepend(cv)}else d.classList.add("film");return}const sp=c.p.speed||1,i0=c.p.in||0,dur=c.el.duration||c.dur,tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw){const tt=i0+(x/S.zoom)*sp;const th=t.a[Math.min(t.a.length-1,Math.floor(tt/dur*14))];if(th)g.drawImage(th,x,0,tw,H)}if(pk)waveDraw(g,cv.width,H,pk);d.prepend(cv);d.classList.add("film")}
- else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}}
+ else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}
+ if(cv.parentNode===d){c._pc=cv;c._pcSig=_sig}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
 function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
 function movePH(){$("#ph").style.transform=`translateX(${S.t*S.zoom}px)`}
