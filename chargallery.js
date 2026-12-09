@@ -53,20 +53,21 @@
  }
  function thumbTool(id,params){
   const cv=document.createElement("canvas");cv.width=TH;cv.height=TH;
-  /* أدوات الـ3D بتحتاج تحميل مجسم: أول رندر بيرسم «بيحمّل…»، فبنعيد الرندر على نفس
-     الكانفس ونفس المقاس بعد شوية — نفس المقاس معناه مفيش إعادة بناء، فالمجسم بيظهر. */
+  /* بنرندر مباشرة على كانفس المصغرة ومرتين في كل تِك: أول رندر بيرسم حالة التحميل،
+     والتاني بيرسم المجسم (اتقاس: الأول 21 لون والتاني 809 لون). */
   const draw=()=>{try{
    const tool=STC.get(id);
-   if(tool&&tool.render){
-    /* بنرندر بمقاس الأداة الطبيعي وبعدين نصغّر للمصغرة — الرندر بمقاس 180 كان بيخلّي
-       بعض الأدوات تفضل على شاشة التحميل. */
-    const P=Object.assign({},tool.defaults?tool.defaults():{},params);
-    const gw=Math.max(64,Math.min(1080,P.w||TH)),gh=Math.max(64,Math.round(gw*((P.h||TH)/(P.w||TH))));
-    const gl=document.createElement("canvas");gl.width=gw;gl.height=gh;
-    tool.render(gl,Object.assign({},P,{w:gw,h:gh}),0.6,{});
-    const g=cv.getContext("2d");g.clearRect(0,0,TH,TH);g.drawImage(gl,0,0,TH,TH);}
+   if(!tool||!tool.render||tool.stub)return;
+   const P=Object.assign({},tool.defaults?tool.defaults():{},params,{w:TH,h:TH});
+   tool.render(cv,P,0.6,{});
+   tool.render(cv,P,0.6,{});
   }catch(e){}};
-  draw();let n=0;const iv=setInterval(()=>{draw();if(++n>14)clearInterval(iv)},700);
+  const run=()=>{draw();[60,200,500,1000,1800,2800,4200,6500,9000,12000,15000].forEach(ms=>setTimeout(draw,ms))};
+  try{
+   const t=STC.get(id);
+   if(!t||t.stub){if(window.STU&&STU.loadTool)STU.loadTool(id).then(run).catch(run);else run()}
+   else run();
+  }catch(e){run()}
   return cv;
  }
 
