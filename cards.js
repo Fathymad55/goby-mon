@@ -266,7 +266,7 @@
    }else{
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad*.55,P);
    }
-  }else if(!hasText){
+  }else if(!hasText&&d.ph!==0){
    /* مفيش صورة ومفيش نص: خانة صورة مقصودة، مش لوح فاضي */
    ctx.save();
    ctx.fillStyle="rgba(0,0,0,.045)";roundRect(ctx,rx+pad,ry+pad,iw2,ih2,rad*.5);ctx.fill();

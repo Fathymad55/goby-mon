@@ -3,6 +3,7 @@
 (function(){
  if(window.STC&&STC.get&&STC.get("card"))return;
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+ const escT=function(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")};
  const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"],["free","نسبة حرة"]];
  const HANGS=[["none","بدون تعليق"],["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
@@ -123,6 +124,7 @@
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
+   ph:((p.texts&&p.texts.length)||(p.shape&&p.shape!=="clean"))?0:1,
    ar:(p.aspect==="free"?Math.max(.35,Math.min(3.2,+p.ar||1.6)):0),
    hang:p.hang||"none",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
@@ -352,7 +354,7 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
@@ -396,6 +398,7 @@
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
    }
    const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+   let skM=null,skX=0,skY=0;
    if(SHK&&SHAPE_SRC[SHK]&&(p.tpl||"board")==="board"){
     const bx=cardBox(src.getContext("2d"),w,h);
     const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
@@ -403,6 +406,7 @@
     const tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2),th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
     const m=(tw>8&&th>8)?shapeMask(SHK,tw,th):null;
     if(m){
+     skM=m.mask;skX=x;skY=y;
      const sg=src.getContext("2d");
      sg.save();sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y);sg.restore();
      if(timg&&timg.width){
@@ -429,6 +433,26 @@
       sg.save();sg.drawImage(ch,0,0);sg.restore();
      }
     }
+   }
+   const TXS=(p.texts&&p.texts.length)?p.texts:[];
+   if(TXS.length){
+    const tx2=src.getContext("2d");
+    const fr=(window.__CARDFACE&&window.__CARDFACE.rect)||null;
+    const rw=fr?fr.w:Math.min(w,h)*.62, rh=fr?fr.h:rw*1.28;
+    const rx=fr?fr.x:(w-rw)/2, ry=fr?fr.y:(h-rh)/2;
+    tx2.save();
+    tx2.direction="rtl";tx2.textAlign="center";tx2.textBaseline="middle";
+    for(let i=0;i<TXS.length;i++){
+     const el=TXS[i]||{};const t=String(el.t==null?"":el.t);if(!t)continue;
+     const sz=Math.max(4,Math.round(rw*(+el.s||.12)));
+     const FL=(window.S&&S.fonts)||["Cairo"];
+     const fam=FL[Math.max(0,Math.min(FL.length-1,+el.f||0))]||"sans-serif";
+     tx2.font="700 "+sz+"px "+fam;
+     tx2.fillStyle=el.c||"#1a1208";
+     tx2.fillText(t,rx+rw*(el.x==null?.5:+el.x),ry+rh*(el.y==null?.5:+el.y));
+    }
+    tx2.restore();
+    if(skM){const sg3=src.getContext("2d");sg3.save();sg3.globalCompositeOperation="destination-in";sg3.drawImage(skM,skX,skY);sg3.restore()}
    }
    if(unf>0&&tt<unf){
     let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
@@ -604,6 +628,17 @@
      <label class="ds-lab" style="margin:0;flex:1">ورق الكارت<input class="ds-in" type="color" id="cdPan" value="${p.panel||"#f4f1ea"}"></label>
      <label class="ds-lab" style="margin:0;flex:1">لون النص<input class="ds-in" type="color" id="cdInk" value="${p.ink||"#151515"}"></label>
     </div>
+    <label class="ds-lab" style="margin-top:10px">نصوص على الورقة (${(p.texts||[]).length})</label>
+    <div id="cdTx" style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
+     ${(p.texts||[]).map((el,i)=>`<div style="display:flex;gap:4px;align-items:center" data-ti="${i}">
+      <input class="ds-in" data-tk="t" value="${escT(el.t||"")}" style="flex:2;min-width:0">
+      <select class="ds-in" data-tk="f" style="flex:1;min-width:0">${((window.S&&S.fonts)||["Cairo"]).map((f,fi)=>`<option value="${fi}" ${(+el.f||0)===fi?"selected":""}>${escT(f)}</option>`).join("")}</select>
+      <input class="ds-in" type="number" data-tk="s" min="0.03" max="0.4" step="0.01" value="${(+el.s||.12).toFixed(2)}" style="width:58px">
+      <input class="ds-in" type="color" data-tk="c" value="${el.c||"#1a1208"}" style="width:34px;padding:0">
+      <button class="ds-btn" data-txdel="${i}" style="padding:2px 6px">✕</button>
+     </div>`).join("")}
+    </div>
+    <button class="ds-btn" id="cdTxAdd" style="width:100%;margin-top:6px">+ نص جديد على الورقة</button>
     <label class="ds-lab" style="margin-top:10px">الصينية (كروت محفوظة)</label>
     <div class="ds-acts"><button class="ds-btn pri" id="cdTrayAdd" style="flex:1">احفظ الكارت في الصينية</button>
      <button class="ds-btn" id="cdTrayFill" style="flex:none">املا بالقوالب</button></div>
@@ -617,6 +652,20 @@
      ctx.set({[k]:b.dataset.v},true)}};
    seg("#cdAsp","aspect");
    const arIn=host.querySelector("#cdAr");if(arIn){arIn.oninput=arIn.onchange=()=>{ctx.set({ar:+arIn.value||1.6});const v=host.querySelector("#cdArV");if(v)v.textContent=(+arIn.value||1.6).toFixed(2)}}seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
+   const txW=host.querySelector("#cdTx");
+   if(txW){
+    const getT=()=>{const a=ctx.get().texts;return Array.isArray(a)?a.map(x=>Object.assign({},x)):[]};
+    txW.oninput=txW.onchange=function(e){
+     const row=e.target.closest("[data-ti]");if(!row)return;
+     const i=+row.dataset.ti,k=e.target.dataset.tk;if(!k)return;
+     const a=getT();if(!a[i])return;
+     a[i][k]=(k==="s")?(+e.target.value||.12):(k==="f")?(+e.target.value||0):e.target.value;
+     ctx.set({texts:a});
+    };
+    txW.onclick=function(e){const b=e.target.closest("[data-txdel]");if(!b)return;const a=getT();a.splice(+b.dataset.txdel,1);ctx.set({texts:a},true)};
+   }
+   const txAdd=host.querySelector("#cdTxAdd");
+   if(txAdd)txAdd.onclick=function(){const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));a.push({t:"نص جديد",f:0,s:.12,c:"#1a1208",x:.5,y:.5});ctx.set({texts:a},true)};
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
    if(window.TMEDIA&&window.__TMUI!==0)try{
