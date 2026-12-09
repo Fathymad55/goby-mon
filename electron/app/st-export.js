@@ -296,7 +296,7 @@ function pngBytes(cv){
       على تسلسل PNG بشفافية كاملة على طول — بيرجع في ثواني ومضمون. */
    /* char3d: ffmpeg بيعلّق في الترميز حتى بعد إصلاح pngBytes (اتقاس: 26 ثانية لحد المهلة)
       فبيمشي على تسلسل PNG بشفافية كاملة على طول — بيرجع في 7.4 ثانية. objects3d بيرجع ProRes عادي. */
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,tool.id==="char3d");
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,false);
    await deliverBlob(r.blob,r.ext);
    return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size,audio:!!r.audio,audioState:r.audio?"pcm":null};
   }

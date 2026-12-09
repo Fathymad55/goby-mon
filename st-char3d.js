@@ -67,8 +67,8 @@
   if(sig!==SIG){SIG=sig;build(p)}
   const ctx=cv.getContext("2d");
   if(!GRP.userData.ready){
-   ctx.clearRect(0,0,cv.width,cv.height);ctx.fillStyle=new THREE.Color(p.bg).getStyle();
-   ctx.fillRect(0,0,cv.width,cv.height);
+   ctx.clearRect(0,0,cv.width,cv.height);
+   if(!p.transparentBg){ctx.fillStyle=new THREE.Color(p.bg).getStyle();ctx.fillRect(0,0,cv.width,cv.height)}
    ctx.fillStyle="#c9d2e6";ctx.font="600 "+Math.round(cv.width*.03)+"px Cairo,Tajawal,sans-serif";ctx.textAlign="center";
    ctx.fillText("بيحمّل "+m.l+"…",cv.width/2,cv.height/2);
    if(CACHE[m.f]){
