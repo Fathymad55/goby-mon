@@ -335,6 +335,7 @@ function pause(){S.playing=false;stopAudio();try{if(window.audStopMeter)audStopM
 function FPS(){return +(localStorage.montage_fps||30)}
 function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(performance.now()-t0)/1000;
  if(S.t>=S.dur){if(S.loop){S.t=0;tStart=0;t0=performance.now();startAudio()}else{S.t=S.dur;pause();return}}
+ movePH(); /* الخيط بيتحرك كل فريم، مش مع إعادة الرسم */
  if(performance.now()-(S._lr||0)<1000/FPS()-3){loop();return}S._lr=performance.now();renderNow();followPH();fpsN++;if(performance.now()-fpsT>1000){$("#fps").textContent=fpsN+" fps";fpsN=0;fpsT=performance.now()}loop()})}
 let _lthT=0;
 function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req();
@@ -571,7 +572,24 @@ function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  if(cv.parentNode===d){c._pc=cv;c._pcSig=_sig}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
 function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
-function movePH(){$("#ph").style.transform=`translateX(${S.t*S.zoom}px)`}
+/* الخيط: عنصر واحد دايم في الـDOM، بيتحرك بـtransform بس (مفيش reflow)، ولو أي إعادة
+   بناء أو تعديل شاله بيرجع يتزرع تاني — عشان ما يختفيش أبداً وهو شغال على صورة. */
+let PH_EL=null;
+function phEl(){
+ if(PH_EL&&PH_EL.isConnected)return PH_EL;
+ PH_EL=document.getElementById("ph");
+ if(!PH_EL){PH_EL=document.createElement("div");PH_EL.id="ph"}
+ const host=document.getElementById("inner");
+ if(host&&PH_EL.parentNode!==host)host.appendChild(PH_EL);
+ PH_EL.style.zIndex="60";PH_EL.style.display="block";
+ return PH_EL;
+}
+function movePH(){
+ const e=phEl();if(!e)return;
+ const x=Math.round(S.t*S.zoom*100)/100;
+ e.style.transform="translateX("+x+"px)";
+ e.dataset.x=String(x);e.dataset.t=String(Math.round(S.t*1000)/1000);
+}
 function followPH(){const x=S.t*S.zoom,l=sc.scrollLeft,w=sc.clientWidth;if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}
 // scrub on ruler
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek((e.clientX-r.left)/S.zoom)}
