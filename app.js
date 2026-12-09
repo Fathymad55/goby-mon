@@ -304,7 +304,10 @@ let _rSig="",_tcT=0,_lo=null,_loC=null;
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
  const _sc=sel();
- const sig=S.t.toFixed(3)+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0);
+ /* حالة كاميرا 3D جزء من البصمة: قبل كده تعديل أي إعداد كاميرا ما كانش بيلغي إعادة الرسم
+    فالمعاينة ما كانتش بتتغير (اتقاس على 8 إعدادات: كلها false). */
+ let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify(CAM3.state()):""}catch(e){}
+ const sig=S.t.toFixed(3)+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  _rSig=sig;
  if(S.playing){
