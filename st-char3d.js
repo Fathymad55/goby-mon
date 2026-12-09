@@ -71,6 +71,7 @@
    if(!p.transparentBg){ctx.fillStyle=new THREE.Color(p.bg).getStyle();ctx.fillRect(0,0,cv.width,cv.height)}
    ctx.fillStyle="#c9d2e6";ctx.font="600 "+Math.round(cv.width*.03)+"px Cairo,Tajawal,sans-serif";ctx.textAlign="center";
    ctx.fillText("بيحمّل "+m.l+"…",cv.width/2,cv.height/2);
+   if(!CACHE[m.f]&&window.__GLB_CACHE&&window.__GLB_CACHE[m.f])CACHE[m.f]=window.__GLB_CACHE[m.f];
    if(CACHE[m.f]){
     const gl=CACHE[m.f];
     GRP.userData.ready=1;GRP.userData.url=m.f;
@@ -153,6 +154,40 @@
   h.querySelector("#cGnd").onclick=()=>ctx.set({ground:p.ground?0:1},true);
  }
 
+ /* تسخين في الخلفية: بنحمّل three.js + GLTFLoader + المجسم الافتراضي بعد فتح التطبيق
+    في وقت مفيش تفاعل، ففتح الأداة ما بيفكّش الـ2.5 ميجا على الـmain thread وقت الضغط. */
+ let WARMED=false;
+ function loadScript(src,cb){try{window.__ws="script:"+src}catch(e){}const s=document.createElement("script");s.src=src;s.onload=()=>cb(true);s.onerror=()=>cb(false);document.head.appendChild(s)}
+ function warm(){
+  if(WARMED)return;WARMED=true;
+  const go=()=>{try{window.__ws="go";ensureLoader(()=>{
+    if(!LOADER)return;
+    const f=MODELS[DEF.who].f;
+    if(CACHE[f]||LOADING[f])return;
+    LOADING[f]=1;try{window.__ws="load:"+f}catch(e){}
+    LOADER.load(f,g=>{CACHE[f]=g;LOADING[f]=0;try{window.__char3dWarm=1;window.__ws="ok"}catch(e){}},undefined,()=>{LOADING[f]=0;try{window.__ws="err"}catch(e){}});
+   })}catch(e){}};
+  try{window.__ws="start"}catch(e){}
+  if(window.THREE)return go();
+  loadScript("vendor/three/three.min.js",ok=>{try{window.__ws="three:"+ok}catch(e){};if(ok)go()});
+ }
+ try{
+  const sched=()=>{try{if(window.requestIdleCallback)requestIdleCallback(()=>warm(),{timeout:6000});else setTimeout(warm,4000)}catch(e){}};
+  setTimeout(sched,3000);
+ }catch(e){}
+
+ /* تسخين كامل: نبني المشهد والرندر مرة واحدة في وقت مفيش تفاعل،
+    فالفتح بيلاقي SIG مطابق ومش بيعيد البناء ولا بيكومبايل الشيدرز. */
+ window.__char3dWarmBuild=function(){
+  try{
+   if(!window.THREE)return false;
+   const p=Object.assign({},DEF);
+   const c=document.createElement("canvas");c.width=p.w;c.height=p.h;
+   render(c,p,0);
+   if(R&&S&&CAM)R.render(S,CAM);
+   return !!(GRP&&GRP.userData&&GRP.userData.ready);
+  }catch(e){return false}
+ };
  STC.reg({id:ID,name:"شخصيات 3D",cat:"3D",icon:IG("user",16),
   desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",
   help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
