@@ -171,16 +171,8 @@
    g.fillText(p.label,cx,H*.965)}
  }
 
- /* تسجيل الأداة */
- function reg(){
-  if(!window.STC||STC.get("toon2d"))return;
-  STC.reg({id:"toon2d",name:"شخصية كرتون",cat:"شخصيات",icon:"☺",
-   desc:"كرتون كلاسيك: ألوان مسطحة، كونتور واضح، تعبيرات كبيرة، حركة مرنة.",
-   defaults(){return {x:.5,y:.92,scale:1,yaw:-14,act:"idle",dur:6,
-    char:{skin:"#f0c19b",hair:"#221a16",shirt:"#3f7fd0",pants:"#2f3550",shoes:"#241d20",hairStyle:"short",beard:0}}},
-   size(){return {w:1280,h:720}},
-   render(cv,p,t){render(cv,p,t)}});
- }
+ /* التسجيل بقى في st-toon2d.js (اللي فيه لوحة الإعدادات الكاملة) */
+ function reg(){if(window.CARTOON2D&&!CARTOON2D.reg&&window.STC&&!STC.get("toon2d"))return;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",reg);else reg();
  setTimeout(reg,1200);setTimeout(reg,3000);
  window.CARTOON2D={render,pose,reg};
