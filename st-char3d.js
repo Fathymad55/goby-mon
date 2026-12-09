@@ -8,7 +8,7 @@
  const ID="char3d";
  const MODELS={
   man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
-  woman:{f:"vendor/models/adult_woman.glb",l:"ست بالغة"},
+  woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
   teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"}
  };
  const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.5,ty:0,bg:"#20232c",ground:1,label:""};
