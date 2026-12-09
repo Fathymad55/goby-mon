@@ -172,7 +172,128 @@
   for(let i=0;i<26;i++){const y=rnd()*S;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(S*.33,y+rnd()*6-3,S*.66,y+rnd()*6-3,S,y+rnd()*4-2);g.stroke()}
   _grain=cv;return cv;
  }
- function paperTexture(g,w,h,amt,kind){
+ const SHAPE_SRC={torn:"assets/paper/p5_torn.jpg",burn:"assets/paper/p6_burn.jpg"};
+ let _shapes={};
+ function keyCanvas(img,white){
+  const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+  const g=c.getContext("2d");g.drawImage(img,0,0);
+  const im=g.getImageData(0,0,c.width,c.height),d=im.data,W=c.width,H=c.height;
+  if(!white){
+   for(let i=0;i<d.length;i+=4){
+    const lum=(d[i]*.299+d[i+1]*.587+d[i+2]*.114);
+    d[i+3]=Math.round(Math.max(0,Math.min(1,(lum-16)/34))*255);
+   }
+  }else{
+   const bg=new Uint8Array(W*H);
+   const isBg=function(i){const r=d[i*4],g2=d[i*4+1],b2=d[i*4+2];const mx=Math.max(r,g2,b2),mn=Math.min(r,g2,b2);return mx>232&&(mx-mn)<16};
+   const q=[];
+   for(let x=0;x<W;x++){q.push(x);q.push((H-1)*W+x)}
+   for(let y=0;y<H;y++){q.push(y*W);q.push(y*W+W-1)}
+   while(q.length){
+    const i=q.pop();
+    if(bg[i]||!isBg(i))continue;
+    bg[i]=1;
+    const x=i%W,y=(i-x)/W;
+    if(x>0)q.push(i-1);
+    if(x<W-1)q.push(i+1);
+    if(y>0)q.push(i-W);
+    if(y<H-1)q.push(i+W);
+   }
+   for(let i=0;i<W*H;i++)if(bg[i])d[i*4+3]=0;
+  }
+  g.putImageData(im,0,0);
+  return c;
+ }
+ function shapeImg(kind){
+  const src=SHAPE_SRC[kind];if(!src)return null;
+  let e=_shapes[kind];
+  if(e)return e.ok?e:null;
+  e={img:new Image(),mask:null,ok:false};
+  e.img.onload=function(){
+   try{e.mask=keyCanvas(e.img,kind==="burn");e.ok=true}catch(_){e.ok=false}
+  };
+  e.img.onerror=function(){e.ok=false};
+  e.img.src=src;_shapes[kind]=e;return null;
+ }
+ const PAPER_BASE="assets/paper/p4_cream.jpg";
+ const TONE={cream:{c:"#fffdf6",m:1.08},beige:{c:"#e6cba0",m:.95},kraft:{c:"#a9763f",m:.80},old:{c:"#83643e",m:.66}};
+ let _base=null,_toneCache={};
+ function basePaper(){
+  if(_base)return _base.ok?_base.img:null;
+  const e={img:new Image(),ok:false};
+  e.img.onload=function(){e.ok=true};e.img.onerror=function(){e.ok=false};
+  e.img.src=PAPER_BASE;_base=e;return null;
+ }
+ function toneTex(kind){
+  const t=TONE[kind];if(!t)return null;
+  if(_toneCache[kind])return _toneCache[kind];
+  const base=basePaper();if(!base)return null;
+  try{
+   const c=document.createElement("canvas");c.width=base.width;c.height=base.height;
+   const g=c.getContext("2d");g.drawImage(base,0,0);
+   g.globalCompositeOperation="color";g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height);
+   const dk=Math.max(0,Math.min(.55,1.06-t.m));
+   if(dk>0){g.globalCompositeOperation="multiply";g.globalAlpha=dk;g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height)}
+   g.globalAlpha=1;g.globalCompositeOperation="source-over";
+   _toneCache[kind]=c;return c;
+  }catch(e){return null}
+ }
+ let _box={f:-99,x0:0,y0:0,x1:0,y1:0};
+ let _frameNo=0;
+ function cardBox(g,w,h){
+  if(_frameNo-_box.f<6&&_box.x1>_box.x0)return _box;
+  try{
+   const d=g.getImageData(0,0,w,h).data;
+   let x0=w,y0=h,x1=0,y1=0;
+   for(let y=0;y<h;y+=3)for(let x=0;x<w;x+=3){
+    if(d[(y*w+x)*4+3]>16){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   }
+   if(x1>x0&&y1>y0)_box={f:_frameNo,x0:x0,y0:y0,x1:x1,y1:y1};
+  }catch(e){}
+  return _box;
+ }
+ let _shc=null;
+ function offShape(w,h){
+  if(!_shc)_shc=document.createElement("canvas");
+  if(_shc.width!==w||_shc.height!==h){_shc.width=w;_shc.height=h}
+  return _shc;
+ }
+ function shapeFringe(te,r){
+  te._fr=te._fr||{};
+  const key="r"+r;
+  if(te._fr[key])return te._fr[key];
+  const W=te.mask.width,H=te.mask.height;
+  const e=document.createElement("canvas");e.width=W;e.height=H;
+  const ge=e.getContext("2d");ge.drawImage(te.mask,0,0);
+  ge.globalCompositeOperation="destination-in";
+  for(let a=0;a<8;a++){const an=a*Math.PI/4;ge.drawImage(te.mask,Math.cos(an)*r,Math.sin(an)*r)}
+  const f=document.createElement("canvas");f.width=W;f.height=H;
+  const gf=f.getContext("2d");gf.drawImage(te.mask,0,0);
+  gf.globalCompositeOperation="destination-out";gf.drawImage(e,0,0);
+  te._fr[key]=f;return f;
+ }
+ function shapeToned(te,kind){
+  const t=TONE[kind]||TONE.beige;
+  te._tc=te._tc||{};
+  if(te._tc[kind])return te._tc[kind];
+  const c=document.createElement("canvas");c.width=te.mask.width;c.height=te.mask.height;
+  const g=c.getContext("2d");g.drawImage(te.mask,0,0);
+  try{
+   g.globalCompositeOperation="color";g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height);
+   const dk=Math.max(0,Math.min(.55,1.06-t.m));
+   if(dk>0){g.globalCompositeOperation="multiply";g.globalAlpha=dk;g.fillStyle=t.c;g.fillRect(0,0,c.width,c.height)}
+   g.globalAlpha=1;g.globalCompositeOperation="destination-in";g.drawImage(te.mask,0,0);
+  }catch(e){}
+  te._tc[kind]=c;return c;
+ }
+ function drawCover(g,img,x,y,w,h){
+  const ir=img.width/img.height,br=w/h;
+  let sw,sh,sx,sy;
+  if(ir>br){sh=img.height;sw=sh*br;sx=(img.width-sw)/2;sy=0}
+  else{sw=img.width;sh=sw/br;sx=0;sy=(img.height-sh)/2}
+  g.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+ }
+ function paperTexture(g,w,h,amt,kind,isTex){
   kind=kind||"aged";
   const gr=grainCanvas();
   const K={
@@ -180,6 +301,7 @@
    kraft:{grain:.24,scale:2.6, crease:.5,  burn:.34,sheen:.02,border:.10},
    clean:{grain:.06,scale:.8,  crease:.15, burn:.10,sheen:.09,border:.34}
   }[kind]||{grain:.12,scale:1,crease:1,burn:.3,sheen:.05,border:.2};
+  if(isTex){K={grain:0,scale:1,crease:.55,burn:.26,sheen:.07,border:.20}}
   g.save();
   g.globalCompositeOperation="source-atop";
   const pat=g.createPattern(gr,"repeat");
@@ -234,7 +356,7 @@
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8,paper:.45,paperKind:"aged"}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="9:16")return {w:720,h:1280};
@@ -249,20 +371,63 @@
    driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
-   try{const PK=p.paperKind||"aged";const PCOL={aged:{panel:"#e9dcc0",ink:"#2b2317"},kraft:{panel:"#c9a97c",ink:"#241a10"},clean:{panel:"#fbfbfb",ink:"#151515"}}[PK];if(PCOL){c.card.panel=PCOL.panel;c.card.ink=PCOL.ink}}catch(e){}
+   try{const SH=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(SH&&(p.tpl||"board")==="board"){c.card.panel="rgba(0,0,0,0)"}}
+   catch(e){}
+   try{const PK=p.paperKind||"aged";const PCOL={cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[PK];
+    const SHX=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(PCOL){c.card.panel=SHX?"rgba(0,0,0,0)":PCOL.panel;c.card.ink=PCOL.ink}}catch(e){}
    const tt=Math.max(0,t||0);
    const unf=+p.unf||0;
    const paper=Math.max(0,Math.min(1,+p.paper||0));
-   const needsOff=(unf>0&&tt<unf)||paper>0;
+   _frameNo++;
+   const timg=toneTex(p.paperKind);
+   try{if(timg&&timg.width)c.card.panelImg=timg}catch(e){}
+   const needsOff=(unf>0&&tt<unf)||paper>0||!!timg;
    let src=cv;
    if(needsOff){
     src=offCanvas(w,h);
     const og=src.getContext("2d");
     og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
     try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
-    if(paper>0)try{paperTexture(og,w,h,paper,p.paperKind)}catch(e){}
+    if(paper>0||timg)try{paperTexture(og,w,h,timg?Math.max(.35,paper):paper,p.paperKind,!!timg)}catch(e){}
    }else{
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   }
+   const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+   if(SHK&&(p.tpl||"board")==="board"){
+    const te=shapeImg(SHK);
+    if(te&&te.ok&&te.mask){
+     const bx=cardBox(src.getContext("2d"),w,h);
+     const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
+     const x=Math.max(0,bx.x0-pad),y=Math.max(0,bx.y0-pad);
+     const tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2),th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
+     if(tw>8&&th>8){
+      const sg=src.getContext("2d");
+      sg.save();sg.globalCompositeOperation="destination-in";
+      sg.drawImage(te.mask,x,y,tw,th);
+      sg.restore();
+      if(timg&&timg.width){
+       sg.save();sg.globalCompositeOperation="destination-over";
+       sg.beginPath();sg.rect(x,y,tw,th);sg.clip();
+       drawCover(sg,timg,x,y,tw,th);
+       sg.restore();
+      }
+      const rr=Math.max(2,Math.round(Math.min(tw,th)*0.035));
+      const fr=shapeFringe(te,rr);
+      const tmp=offShape(w,h);
+      const tg=tmp.getContext("2d");
+      tg.setTransform(1,0,0,1,0,0);tg.clearRect(0,0,w,h);
+      tg.drawImage(shapeToned(te,p.paperKind||"beige"),x,y,tw,th);
+      tg.globalCompositeOperation="destination-in";
+      tg.drawImage(fr,x,y,tw,th);
+      tg.globalCompositeOperation="source-atop";
+      tg.globalAlpha=.5;tg.fillStyle="#3a2416";tg.fillRect(0,0,w,h);
+      tg.globalAlpha=1;tg.globalCompositeOperation="source-over";
+      sg.save();sg.globalCompositeOperation="source-over";sg.drawImage(tmp,0,0);sg.restore();
+      sg.save();sg.globalCompositeOperation="destination-in";
+      sg.drawImage(te.mask,x,y,tw,th);
+      sg.restore();
+     }
+    }
    }
    if(unf>0&&tt<unf){
     let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
@@ -337,6 +502,12 @@
      <button type="button" data-v="board" class="${(p.tpl||"board")==="board"?"on":""}">لوح معلّق</button>
      <button type="button" data-v="arrow" class="${p.tpl==="arrow"?"on":""}">سهم ليبل</button>
     </div>
+    <label class="ds-lab" style="margin-top:8px">شكل الورق</label>
+    <div class="ds-seg" id="cdShape">
+     <button type="button" data-v="clean" class="${(p.shape||"clean")==="clean"?"on":""}">سليم</button>
+     <button type="button" data-v="torn" class="${p.shape==="torn"?"on":""}">مقطوع الحواف</button>
+     <button type="button" data-v="burn" class="${p.shape==="burn"?"on":""}">حواف محروقة</button>
+    </div>
     <label class="ds-lab" style="margin-top:8px">الصورة</label>
     <div class="ds-row" style="gap:6px;align-items:center">
      <select class="ds-in" id="cdImg" style="flex:1;min-width:0">
@@ -358,11 +529,12 @@
     <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
     <label class="ds-lab" style="margin-top:8px">تفريدة الكارت (ثانية — 0 = بدون تفريدة)</label>
     <input type="range" id="cdUnf" min="0" max="2.5" step="0.05" value="${+p.unf||0}" style="width:100%">
-    <label class="ds-lab" style="margin-top:8px">نوع الورق</label>
+    <label class="ds-lab" style="margin-top:8px">درجة الورق</label>
     <div class="ds-seg" id="cdPaperK">
-     <button type="button" data-v="aged" class="${(p.paperKind||"aged")==="aged"?"on":""}">ورق قديم</button>
-     <button type="button" data-v="kraft" class="${p.paperKind==="kraft"?"on":""}">كرافت بني</button>
-     <button type="button" data-v="clean" class="${p.paperKind==="clean"?"on":""}">أبيض نضيف</button>
+     <button type="button" data-v="cream" class="${(p.paperKind||"beige")==="cream"?"on":""}">فاتح كريمي</button>
+     <button type="button" data-v="beige" class="${(p.paperKind||"beige")==="beige"?"on":""}">بيج دافي</button>
+     <button type="button" data-v="kraft" class="${p.paperKind==="kraft"?"on":""}">بني كرافت</button>
+     <button type="button" data-v="old" class="${p.paperKind==="old"?"on":""}">عتيق غامق</button>
     </div>
     <label class="ds-lab" style="margin-top:6px">قوة الخامة</label>
     <input type="range" id="cdPaper" min="0" max="1" step="0.05" value="${p.paper==null?0.45:p.paper}" style="width:100%">
@@ -479,6 +651,8 @@
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
   bind("#cdUnf","unf",1);bind("#cdPaper","paper",1);
+  const shp=host.querySelector("#cdShape");
+  if(shp)shp.onclick=function(e){const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({shape:b.dataset.v,torn:b.dataset.v==="torn"?1:0},true);shp.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)})};
   const pk=host.querySelector("#cdPaperK");
   if(pk)pk.onclick=(e)=>{const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({paperKind:b.dataset.v},true);pk.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b))};
    bind("#cdTag","tag");bind("#cdTagCol","tagCol");bind("#cdBig","big");bind("#cdHang","hang");bind("#cdLock","lock");bind("#cdLen","len",1);bind("#cdAng","angle0",1);

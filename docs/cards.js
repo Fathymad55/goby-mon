@@ -187,7 +187,15 @@
   ctx.save();ctx.translate(ax,ay);ctx.rotate(ang);ctx.translate(-ax,-ay);
   ctx.save();
   if(!FACE){ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=w*.018;ctx.shadowOffsetY=w*.006}
-  ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill();ctx.restore();
+  if(d.panelImg&&d.panelImg.width){
+   ctx.save();roundRect(ctx,rx,ry,bw,bh,rad);ctx.clip();
+   const pi=d.panelImg,pir=pi.width/pi.height,br2=bw/bh;
+   let sw2,sh2,sx2,sy2;
+   if(pir>br2){sh2=pi.height;sw2=sh2*br2;sx2=(pi.width-sw2)/2;sy2=0}
+   else{sw2=pi.width;sh2=sw2/br2;sx2=0;sy2=(pi.height-sh2)/2}
+   ctx.drawImage(pi,sx2,sy2,sw2,sh2,rx,ry,bw,bh);ctx.restore();
+  }else{ctx.fillStyle=d.panel||"#f4f1ea";roundRect(ctx,rx,ry,bw,bh,rad);ctx.fill()}
+  ctx.restore();
   const iw2=bw-pad*2, ih2=bh-pad*2;
   /* النص جوه لوح مايل يفضل أفقي: بندوّر الصندوق بعكس ميل اللوح حوالين مركزه */
   const level=(x,y,w2,h2,fn)=>{ctx.save();const mx=x+w2/2,my=y+h2/2;
