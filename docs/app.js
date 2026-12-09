@@ -441,6 +441,8 @@ function buildTL(){
  if(S.fitTL!==false){S.zoom=fitZoomTL();const zi=document.getElementById("zoom");if(zi)zi.value=S.zoom}
  const W=S.fitTL!==false?Math.max(160,sc.clientWidth):Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
  const K2L={media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"};
+ /* اسم المسار ما ينفعش يطلع "undefined" لو المسار اتخلق بنوع مش معروف */
+ S.tracks.forEach(function(t){if(!t.n||t.n==="undefined"){t.n="مسار "+(({media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"})[t.k]||"T")}});
  const TLC={media:"#ffb04a",audio:"#b184ff",text:"#ff6fa5",shape:"#3fd9b4",fx:"#8d96c0",bg:"#5b7bff",seq:"#67e8f9"};
  const num={};
  $("#names").innerHTML=S.tracks.map(t=>{const L=K2L[t.k]||"T";num[L]=(num[L]||0)+1;const tag=L+num[L];
@@ -622,7 +624,7 @@ function followPH(){const x=tX(S.t),l=sc.scrollLeft,w=sc.clientWidth;
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek(xT(e.clientX-r.left))}
 $("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
 // clip drag / resize with snapping
-lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
+lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}catch(_e){}const el0=e.target.closest(".clip");
  if(el0){const c0=clipById(el0.dataset.id);const tr0=c0&&S.tracks.find(t=>t.id===c0.track);
   if(tr0&&tr0.lock){toast("الطبقة «"+tr0.n+"» مقفولة — افتح القفل الأول");return}}
  const el=e.target.closest(".clip");if(!el){if(e.target.classList.contains("lane")){S.sel=null;S.msel=[];buildTL();insp();scrubFrom(e)}return}
@@ -630,9 +632,11 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
  if(e.ctrlKey||e.metaKey||e.shiftKey){const cur=S.msel||[];const has=cur.includes(c.id);setSel(has?cur.filter(i=>i!==c.id):[...cur,c.id],has?(cur.find(i=>i!==c.id)??null):c.id);return}
  const keepGrp=(S.msel||[]).length>1&&(S.msel||[]).includes(c.id);if(!keepGrp)S.msel=[c.id];S.sel=c.id;
  document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));document.querySelectorAll(".clip").forEach(x=>{const o=clipById(x.dataset.id);if(o&&isSel(o))x.classList.add("sel")});insp();
+ try{window.__PDsel=(window.__PDsel||0)+1}catch(_e){}
  const grpStart=keepGrp?mselList().map(o=>[o,o.start]):null;
  const _rtlD=tlRTL();const _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
  const mode=(_rtlD&&_hc!=="m")?(_hc==="l"?"r":"l"):_hc,x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();TLDRAG=1;try{el.setPointerCapture(e.pointerId)}catch(_e){}
+ try{window.__PDdrag=(window.__PDdrag||0)+1}catch(_e){}
  const pts=[S.t,0,...S.clips.filter(o=>o!==c).flatMap(o=>[o.start,o.start+o.dur])];const sn=v=>{if(S.nosnap)return v;for(const p of pts)if(Math.abs(p-v)*S.zoom<7)return p;return v};
  const mv=ev=>{moved=true;const dt=((ev.clientX-x0)/S.zoom)*(_rtlD?-1:1);
   if(mode==="m"&&grpStart&&grpStart.length>1){const d=Math.max(0,sn(s0+dt))-s0;grpStart.forEach(([o,os])=>{o.start=Math.max(0,os+d)});

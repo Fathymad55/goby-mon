@@ -173,6 +173,8 @@ function startBackup(){
 window.PERF={
  probeGPU:probeGPU,probeMem:probeMem,probeScratch:probeScratch,
  heap:heap,ramLimit:ramLimit,setRam:setRam,
+ recommend:function(){var t=(ST.mem&&ST.mem.total)||0;return t?Math.round(cl(t*0.35,384,2048)):1024},
+ isAuto:function(){return !(cfg.ram>0)},
  gpuMode:function(){return cfg.gpu},
  setGpu:function(m){cfg.gpu=(m==="max"||m==="off")?m:"auto";lss(KG,cfg.gpu)},
  pickScratch:pickScratch,clearScratch:clearScratch,setReserve:setReserve,

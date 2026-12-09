@@ -280,6 +280,13 @@ function renderPerf(){
  row(m,"حد التطبيق (م.ب)",numBox(lim,function(v){
   try{PERF.setRam(v);toast("حد الذاكرة "+PERF.ramLimit()+" م.ب");paintMem()}catch(e){}
  },128,8192,64));
+ var rec=1024,auto=true;try{rec=PERF.recommend();auto=PERF.isAuto()}catch(e){}
+ kv(m,"الموصى به لجهازك",rec+" م.ب (35% من ذاكرة الجهاز)");
+ kv(m,"النمط",auto?"تلقائي — بيتبع ذاكرة الجهاز":"يدوي — الرقم اللي كتبته");
+ row(m,"",sbtn("رجّع الموصى به",function(){
+  try{PERF.setRam(0);toast("رجعت لحد الموصى به: "+PERF.ramLimit()+" م.ب");render()}catch(e){}
+ }));
+ note(m,"الرقم الافتراضي بيتحسب من ذاكرة الجهاز نفسه: 35% منها، وبين 512 و2048 م.ب. تقدر تكتب أي رقم بدالك، وزرار «رجّع الموصى به» بيرجّعك للحساب التلقائي.");
  function paintMem(){
   try{
    var o=PERF.heap(),lm=PERF.ramLimit(),st=PERF.state()||{},lv=st.level||0;
