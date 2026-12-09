@@ -84,6 +84,14 @@ for _f in os.listdir(d+"/vendor/mp/wasm"):
 os.makedirs(o+"/vendor/cv",exist_ok=True)
 if os.path.exists(d+"/vendor/cv/opencv.js"): shutil.copyfile(d+"/vendor/cv/opencv.js",o+"/vendor/cv/opencv.js")
 import glob
+# خطوط وأعلام وأيقونات محزومة محليًا (مفيش أي تحميل من النت وقت التشغيل)
+for _d in ("vendor/fonts","vendor/flags","vendor/sicons"):
+    _src=os.path.join(d,_d); _dst=os.path.join(o,_d)
+    if os.path.isdir(_src):
+        os.makedirs(_dst,exist_ok=True)
+        for _f in os.listdir(_src):
+            _p=os.path.join(_src,_f)
+            if os.path.isfile(_p): shutil.copyfile(_p,os.path.join(_dst,_f))
 os.makedirs(o+"/vendor/ffmpeg/core",exist_ok=True)
 for _f in os.listdir(d+"/vendor/ffmpeg"):
     if os.path.isfile(d+"/vendor/ffmpeg/"+_f): shutil.copyfile(d+"/vendor/ffmpeg/"+_f,o+"/vendor/ffmpeg/"+_f)
