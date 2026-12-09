@@ -3,7 +3,7 @@
 (function(){
  if(window.STC&&STC.get&&STC.get("card"))return;
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
- const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"]];
+ const ASPECTS=[["16:9","عريض 16:9"],["9:16","طولي 9:16"],["1:1","مربع 1:1"],["free","نسبة حرة"]];
  const HANGS=[["none","بدون تعليق"],["chain","جنزير"],["chain2","جنزيرين"],["string","خيط"],["clip","مشبك"],["tape","لزق"],["nail","مسمار"]];
  const ALIGNS=[["top","فوق"],["center","نص"],["bottom","تحت"]];
 
@@ -123,7 +123,8 @@
   const card={title:p.title||"",sub:p.sub||"",cap:p.cap||"",align:p.align||"top",
    lay:p.lay||"auto",big:p.big?1:0,tag:p.tag||"",tagCol:p.tagCol||"#c62828",
    scale:Math.max(.3,Math.min(2,+p.scale||1)),split:+p.split||.62,scrim:+p.scrim||.46,
-   hang:p.hang||"chain",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
+   ar:(p.aspect==="free"?Math.max(.35,Math.min(3.2,+p.ar||1.6)):0),
+   hang:p.hang||"none",len:+p.len||.42,angle0:+p.angle0||0,damp:+p.damp||.11,
    idle:p.lock?0:(+p.idle||0),lock:p.lock?1:0,shadow:p.shadow?1:0,
    panel:p.panel||"#f4f1ea",ink:p.ink||"#151515",
    m3d:p.m3d?1:0,rotY:+p.rotY||0,rotSpd:+p.rotSpd||0.6,rotDir:(+p.rotDir<0?-1:1),yaw0:+p.yaw0||0,
@@ -351,11 +352,16 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
-   hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
+  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+   hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
+   if(a==="free"){
+    const LE=1280;
+    const ar=Math.max(.35,Math.min(3.2,+((p&&p.ar)||1.6)||1.6));
+    return ar>=1?{w:LE,h:Math.round(LE/ar)}:{w:Math.round(LE*ar),h:LE};
+   }
    if(a==="9:16")return {w:720,h:1280};
    if(a==="1:1")return {w:900,h:900};
    return {w:1280,h:720};
@@ -491,7 +497,8 @@
    const imgs=(()=>{try{return (S.media||[]).filter(m=>m.kind==="image"||m.kind==="video")}catch(e){return []}})();
    host.innerHTML=`
     <label class="ds-lab">الشكل</label>
-    <div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin:6px 0"><label class="ds-lab" style="margin:0;flex:1">نسبة الكارت (عرض ÷ طول) — للنسبة الحرة<input class="ds-in" type="range" min="0.35" max="3.2" step="0.01" id="cdAr" value="${(+p.ar||1.6).toFixed(2)}"></label><span id="cdArV" style="min-width:3.2em;text-align:center">${(+p.ar||1.6).toFixed(2)}</span></div>
+<div class="ds-seg" id="cdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"16:9")===v?"on":""}">${l}</button>`).join("")}</div>
     <label class="ds-lab" style="margin-top:8px">نوع الكارت</label>
     <div class="ds-seg" id="cdTpl">
      <button type="button" data-v="board" class="${(p.tpl||"board")==="board"?"on":""}">لوح معلّق</button>
@@ -608,7 +615,8 @@
     el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
      el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
      ctx.set({[k]:b.dataset.v},true)}};
-   seg("#cdAsp","aspect");seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
+   seg("#cdAsp","aspect");
+   const arIn=host.querySelector("#cdAr");if(arIn){arIn.oninput=arIn.onchange=()=>{ctx.set({ar:+arIn.value||1.6});const v=host.querySelector("#cdArV");if(v)v.textContent=(+arIn.value||1.6).toFixed(2)}}seg("#cdTpl","tpl");seg("#cdAl","align");seg("#cdLay","lay");
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
    if(window.TMEDIA&&window.__TMUI!==0)try{

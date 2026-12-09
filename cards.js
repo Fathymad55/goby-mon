@@ -105,20 +105,22 @@
   const hangMin=Math.max(h*.05,h*n(d.lenMin,.05));
   /* مقاس الكارت من الضلع الأقصر مش من العرض: تغيير الشكل مايصغّرش الكارت */
   const tall=h>w*1.2;
+  const AR=Math.max(0,+d.ar||0);
+  const rat=AR>0?1/AR:1.28;
   const bwBase=(d.bw==null||!isFinite(+d.bw)||+d.bw<=0)?(tall?.78:.62):+d.bw;
-  const bwT=bwBase*S0*Math.max(.3,Math.min(2,n(d.scale,1)));
+  const bwT=AR>0?Math.min(w*.78,(h*.62)*AR)*Math.max(.3,Math.min(2,n(d.scale,1))):bwBase*S0*Math.max(.3,Math.min(2,n(d.scale,1)));
   const room=h-topY-hangMin-h*.06;
   /* الميل بياكل مساحة رأسية: بنحجزها من الأول عشان الكابشن مايخرجش بره الكادر */
   const tiltK=Math.sin(Math.min(70,Math.abs(n(d.angle0,0)))*Math.PI/180)*.5;
-  const bw=Math.max(S0*.18,Math.min(bwT,room/(1.28*(capTxt?1.13:1)+tiltK)));
-  const bh0=bw*1.28;
+  const bw=Math.max(S0*.18,Math.min(bwT,room/(rat*(capTxt?1.13:1)+tiltK)));
+  const bh0=bw*rat;
   let capH=capTxt?bh0*.13:0;
   let hangLen=noHang?0:cl(h-topY-bh0-capGap-capH-h*.06,hangMin,n(d.len,.42)*h);
   const el0=c.el||(c.media&&c.media.el);
   const hasImg=!!(el0&&(el0.videoWidth||el0.naturalWidth||el0.width));
   const ttl=(c.card&&c.card.title!=null)?c.card.title:(P.title||"");
   const sbb=(c.card&&c.card.sub!=null)?c.card.sub:(P.sub||"");
-  let bh=bw*1.28;
+  let bh=bw*rat;
   /* لو مفيش صورة: اللوح بيتقلّص على قد النص (أو يفضل مقاسه لو النص طويل) */
   if(!hasImg&&(ttl||sbb)&&d.fit!==0){
    const iw0=bw-pad*2;
@@ -128,7 +130,7 @@
     const b1=fitBlock(mctx,ttl||" ",iw0,iw0*.9,iw0*.15,fam0,800,3);
     const b2=sbb?fitBlock(mctx,sbb,iw0,iw0*.6,iw0*.075,fam0,500,3):null;
     const need=pad*2+b1.lines.length*b1.lh+(b2?pad*.6+b2.lines.length*b2.lh:0)+pad*.8;
-    bh=cl(need,bw*.42,bw*1.28);
+    bh=cl(need,bw*.42,bw*rat);
    }
   }
   capH=capTxt?bh*.13:0;
