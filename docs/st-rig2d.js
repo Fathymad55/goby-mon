@@ -3272,7 +3272,7 @@ ${Object.keys(SFXAR).map(k=>`<div style="display:flex;gap:6px;align-items:center
      if(window.STU)STU.dur=p.dur;
      refresh();
      if(typeof toast==="function")toast("اتظبط الفم على الصوت ("+buf.duration.toFixed(1)+" ث)");
-    }catch(e){if(typeof alert==="function")alert("مقدرتش أقرأ الملف: "+(e&&e.message||e))}
+    }catch(e){if(typeof stNote==="function")stNote("مقدرتش أقرأ الملف: "+(e&&e.message||e))}
    };
   }
   const tb=host.querySelector("[data-tts]");
@@ -3280,7 +3280,7 @@ ${Object.keys(SFXAR).map(k=>`<div style="display:flex;gap:6px;align-items:center
    tb.onclick=async()=>{
     const txt=P().say.text;if(!txt)return;
     const key=localStorage.getItem("montage_gk");
-    if(!key){if(typeof alert==="function")alert("حط مفتاح Gemini المحلي الأول (إعدادات التعليق الصوتي)");return}
+    if(!key){if(typeof stNote==="function")stNote("حط مفتاح Gemini المحلي الأول (إعدادات التعليق الصوتي)");return}
     const old=tb.textContent;tb.disabled=true;tb.textContent="بيولّد…";
     try{
      const vEl=document.getElementById("ttV"),sEl=document.getElementById("ttS");
@@ -3291,7 +3291,7 @@ ${Object.keys(SFXAR).map(k=>`<div style="display:flex;gap:6px;align-items:center
      p.dur=Math.max(p.dur||10,buf.duration+1);
      ctx.set(p);if(window.STU)STU.dur=p.dur;refresh();
      if(typeof toast==="function")toast("الصوت اتولّد والفم اتزامن");
-    }catch(e){if(typeof alert==="function")alert("فشل توليد الصوت: "+(e&&e.message||e));tb.disabled=false;tb.textContent=old}
+    }catch(e){if(typeof stNote==="function")stNote("فشل توليد الصوت: "+(e&&e.message||e));tb.disabled=false;tb.textContent=old}
    };
   }
  }

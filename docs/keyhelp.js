@@ -7,7 +7,7 @@
    steps:["دوس «سجّل بجوجل» وهيفتحلك صفحة المفاتيح في تبويب جديد.","سجّل دخول بحساب جوجل بتاعك.","دوس Create API key وانسخ المفتاح.","ارجع هنا ودوس «الصق المفتاح»."]}};
  const $=s=>document.querySelector(s);
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
- const note=m=>{try{toast(m)}catch(e){alert(m)}};
+ const note=m=>{try{toast(m)}catch(e){try{console.warn(m)}catch(x){}}};
  const getK=p=>localStorage.getItem(PROV[p].key)||"";
  async function testKey(p,key){
   try{

@@ -107,7 +107,9 @@ const CAM3=(()=>{
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(MBA,0,0,cw,ch);ctx.restore();return true}
  // ---- تحكم ----
  function setVal(k,v){const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
-  if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;req()}
+  if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;
+  try{if(typeof _rSig!=="undefined")_rSig=""}catch(e){}
+  req()}
  function kfAdd(){const cur=at(S.t),ks=KS(),i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);const o={t:+(S.t||0).toFixed(3),v:Object.assign({},cur),e:ease};if(i>=0)ks[i]=o;else ks.push(o);ks.sort((a,c)=>a.t-c.t);req();paint();toast("كيفريم كاميرا 3D عند "+S.t.toFixed(2)+" ث")}
  function kfDel(){const ks=KS();let bi=-1,bd=9;ks.forEach((a,i)=>{const d=Math.abs(a.t-S.t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>.35)return toast("مفيش كيفريم 3D قريب من المؤشر");ks.splice(bi,1);req();paint()}
  function orbit360(){const b=st();b.on=true;const base=at(S.t);S.camK3=[{t:0,v:Object.assign({},base,{az:0}),e:"lin"},{t:+(S.dur).toFixed(3),v:Object.assign({},base,{az:360}),e:"lin"}];req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية في آخر المشروع")}

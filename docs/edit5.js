@@ -76,7 +76,8 @@
    _s.apply(this,arguments);
    try{
     const cmEl=document.getElementById("cm"); if(!cmEl||!c)return;
-    const add=(t,f)=>{const b=document.createElement("button");b.innerHTML='<span>'+t+'</span>';b.onclick=()=>{try{hideCM()}catch(e){};f()};cmEl.insertBefore(b,cmEl.lastElementChild?cmEl.lastElementChild.previousElementSibling:null)};
+    const add=(t,f)=>{try{if([...cmEl.querySelectorAll("button")].some(x=>(x.textContent||"").trim()===t))return}catch(e){}
+     const b=document.createElement("button");b.innerHTML='<span>'+t+'</span>';b.onclick=()=>{try{hideCM()}catch(e){};f()};cmEl.insertBefore(b,cmEl.lastElementChild?cmEl.lastElementChild.previousElementSibling:null)};
     if(c.gid!=null)add("فك المجموعة",()=>EDIT5.ungroup()); else add("اعمل مجموعة من المحدد",()=>EDIT5.group());
    }catch(e){}
   }; w.__g5=1; showCM=w; window.showCM=w;
