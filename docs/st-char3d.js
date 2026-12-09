@@ -68,7 +68,7 @@
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
   const m=MODELS[p.who]||MODELS.man;
-  const sig=[p.who,p.w,p.h,p.bg,p.ground].join("~");
+  const sig=[p.who,p.w,p.h,p.bg,p.ground,p.transparentBg?1:0].join("~");
   if(sig!==SIG){SIG=sig;build(p)}
   const ctx=cv.getContext("2d");
   if(!GRP.userData.ready){
@@ -199,6 +199,7 @@
   help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
   defaults:()=>Object.assign({},DEF),
   size:p=>({w:p.w,h:p.h}),
+  primeOne:async(p,t)=>{const c=document.createElement("canvas");c.width=p.w;c.height=p.h;for(let i=0;i<80;i++){render(c,p,t||0);if(GRP&&GRP.userData&&GRP.userData.ready)return;await new Promise(r=>setTimeout(r,250))}},
   render,ui,lib:"THREE",libSrc:"vendor/three/three.min.js",
   destroy(){try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}R=null;S=null;GRP=null;MX=null;SIG=""}
  });

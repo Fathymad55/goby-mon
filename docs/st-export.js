@@ -233,9 +233,9 @@ function pngBytes(cv){
   return bytes;
  }
  /* تراكب ألفا: ProRes 4444 (أو qtrle) عبر ffmpeg.wasm، ولو فشل تسلسل PNG lossless */
- async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf,skipFF){
+ async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf,skipFF,tmo){
   const cache={};
-  const framePng=async i=>pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache));
+  const framePng=async i=>{if(tool.primeOne)try{await tool.primeOne(q,i/fps)}catch(e){}return pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache))};
   /* مسار ffmpeg كله محدد بمهلة واحدة: بعض أدوات الـ3D بتعلّق الترميز (ProRes) من غير أي خطأ،
      فبعد المهلة بنسيبها ونرجع تسلسل PNG بشفافية كاملة — الزرار بيرجع بحاجة شغالة بدل ما يعلّق. */
   const _ff=async()=>{
@@ -264,7 +264,7 @@ function pngBytes(cv){
   };
   if(!skipFF){
    try{
-    const r=await Promise.race([_ff().catch(()=>null),new Promise(res=>setTimeout(()=>res(null),22000))]);
+    const r=await Promise.race([_ff().catch(()=>null),new Promise(res=>setTimeout(()=>res(null),tmo||22000))]);
     if(r&&r.bytes){if(onProg)onProg(1);return {blob:new Blob([r.bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec:r.codec,audio:!!r.haveAudio}}
    }catch(e){}
   }
@@ -318,12 +318,12 @@ function pngBytes(cv){
   let blob,ext;
   if(overlay){
    const q=patched(p,tool,W,H,"alpha");
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,q2=>onProg&&onProg(q2*.9));
-   if(r.ext!=="mov")throw new Error("مش قادر أجهّز طبقة MOV بألفا — التصدير كحزمة كامتازيا محتاج ترميز MOV");
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,q2=>onProg&&onProg(q2*.9),null,false,60000+total*1500);
+   if(r.ext!=="mov"){await deliverBlob(r.blob,"zip");return {W,H,ext:"zip",codec:"pngseq",bytes:r.blob.size,note:"png-sequence-fallback"}}
    blob=r.blob;ext="mov";
   }else{
    const q=patched(p,tool,W,H,"full"),cache={};
-   blob=await encodeMp4(tt=>renderFrame(tool,q,dur,tt,W,H,"full",cache),W,H,fps,total,q2=>onProg&&onProg(q2*.9));ext="mp4";
+   blob=await encodeMp4(async tt=>{if(tool.primeOne)try{await tool.primeOne(q,tt)}catch(e){}return renderFrame(tool,q,dur,tt,W,H,"full",cache)},W,H,fps,total,q2=>onProg&&onProg(q2*.9));ext="mp4";
   }
   if(typeof tscProject!=="function")throw new Error("مولّد مشروع كامتازيا مش متاح");
   const proj=tscProject({W,H,fps,dur,name,ext,hasAudio:false});
