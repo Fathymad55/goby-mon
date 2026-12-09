@@ -73,6 +73,19 @@
   var dur=pre.duration||c.dur||2;
   if(pre.loop!==false&&lt>dur)lt=lt%dur;
   ctx.save();ctx.globalCompositeOperation=blendOf(pre.blend);
+  /* وميض + موجة صدمة (الانفجارات): كانوا في البريسِتات من غير تنفيذ */
+  try{
+   var em0=pre.emitter||{},cx0=(em0.position?em0.position[0]:.5)*w,cy0=(em0.position?em0.position[1]:.5)*h;
+   var fl=pre.flash,sw=pre.shockwave,op0=Math.max(.65,(pre.opacity&&pre.opacity.start!=null)?pre.opacity.start:1);
+   if(fl&&fl.enabled!==false&&fl.duration){var kf=Math.min(1,lt/fl.duration),af=(1-kf)*op0;
+    if(af>0.01){var rf=Math.max(1,(fl.radius||.3)*w*(.4+.6*kf)),gf=ctx.createRadialGradient(cx0,cy0,0,cx0,cy0,rf);
+     var fc=fl.color||[1,1,1];gf.addColorStop(0,rgba(fc,af));gf.addColorStop(.55,rgba(fc,af*.45));gf.addColorStop(1,rgba(fc,0));
+     ctx.fillStyle=gf;ctx.beginPath();ctx.arc(cx0,cy0,rf,0,6.2832);ctx.fill()}}
+   if(sw&&sw.enabled!==false&&sw.duration&&lt<=sw.duration){var ks=lt/sw.duration,rs=Math.max(1,(sw.radius||.4)*w*ks),as=(1-ks)*op0;
+    if(as>0.01){var sc2=sw.color||[1,1,1];ctx.strokeStyle=rgba(sc2,as);ctx.lineWidth=Math.max(1,(sw.thickness||.02)*w);
+     ctx.beginPath();ctx.arc(cx0,cy0,rs,0,6.2832);ctx.stroke()}}
+  }catch(e){}
+
   var mb=pre.motionBlur||{samples:1,shutter:0},sam=Math.max(1,Math.min(6,mb.samples||1)),sh=(mb.shutter||0)/60;
   for(var i=0;i<n;i++){
    for(var j=0;j<sam;j++){
