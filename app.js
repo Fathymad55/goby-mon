@@ -32,6 +32,7 @@ function redoStep(){if(!redo.length)return;hist.push(JSON.stringify({c:S.clips,t
  restore(redo.pop());histUI()}
 try{window.redoStep=redoStep;window.snap=snap;window.histUI=histUI}catch(e){}
 function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.i);toast.i=setTimeout(()=>t.style.display="none",1800)}
+function stNote(m,ms){try{const t=$("#toast");if(!t)throw 0;t.textContent=String(m==null?"":m);t.style.display="block";clearTimeout(stNote.i);stNote.i=setTimeout(()=>t.style.display="none",ms||3600)}catch(e){try{console.warn(m)}catch(x){}}}
 const KN={media:"فيديو",audio:"صوت",text:"نص",shape:"عناصر",bg:"خلفية",fx:"مؤثرات"};
 function newTrack(k,after){const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};
  let i=S.tracks.map(t=>t.k).lastIndexOf(k);if(i<0)i=k==="audio"?S.tracks.length-1:0;
@@ -1055,7 +1056,7 @@ async function importFiles(files){let n=0;const bad=[];for(const f of files){con
   else if(f.type.startsWith("audio/")||/^(mp3|wav|ogg|m4a)$/.test(ext)){const b=await ac().decodeAudioData(await f.arrayBuffer());S.media.push({name:f.name,kind:"audio",buf:b,dur:b.duration});n++}
   else if(ext==="srt"){importSRT(await f.text());n++}
   else if(NTR()){const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}else bad.push(f.name)}catch(e){bad.push(f.name)}}
- if(bad.length)alert("ملفات مش مدعومة على الجهاز ده ("+bad.length+"):\n"+bad.slice(0,8).join("\n")+"\nحوّلها إلى MP4 (H.264) أو MP3/WAV. نسخة ويندوز بتحول أغلب الصيغ تلقائيا.");
+ if(bad.length)stNote("ملفات مش مدعومة على الجهاز ده ("+bad.length+"):\n"+bad.slice(0,8).join("\n")+"\nحوّلها إلى MP4 (H.264) أو MP3/WAV. نسخة ويندوز بتحول أغلب الصيغ تلقائيا.");
  toast("تم استيراد "+n+" ملف");tab="media";buildTabs();buildGrid()}
 function useMedia(m){if(m.kind==="audio")addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}});
  else addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}})}
@@ -1973,7 +1974,7 @@ function expDialog(){
   try{await navigator.clipboard.writeText(txt);toast("اتنسخت التفاصيل — الصقها وأنا أصلّح")}catch(e){
    try{const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();toast("اتنسخت التفاصيل")}catch(e2){toast("مش قادر أنسخ — التفاصيل ظاهرة قدامك")}}};
  el.querySelector("#exErrLog").onclick=()=>{let a=[];try{a=JSON.parse(localStorage.getItem("goby.errlog")||"[]")}catch(e){}
-  alert(a.length?("آخر "+a.length+" خطأ:\n\n"+a.map(x=>x.t.slice(11,19)+" — "+x.msg).join("\n")):"مفيش أخطاء مسجلة")};
+  stNote(a.length?("آخر "+a.length+" خطأ:\n\n"+a.map(x=>x.t.slice(11,19)+" — "+x.msg).join("\n")):"مفيش أخطاء مسجلة")};
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
   el.querySelector("#exPause").onclick=()=>{if(window.__EXPORTING){window.__EXPPAUSE=true;EXPUI.st.textContent="بيوقف بعد الفريم الحالي…"}else toast("مفيش تصدير شغال دلوقتي")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};

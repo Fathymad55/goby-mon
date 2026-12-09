@@ -791,21 +791,21 @@
   h.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{const pp=clone(P()),i=+b.dataset.rm;pp.shots.splice(i,1);ctx.set({shots:pp.shots,dur:totalDur(pp)});refresh()});
   // صوت Gemini (دالة التطبيق الأصلية ttsOne) + مزامنة الفم من منحنى الصوت
   h.querySelectorAll("[data-tts]").forEach(b=>b.onclick=async()=>{
-   const si=+b.dataset.tts,t=getTarget(P(),si),txt=t&&t.say&&t.say.text;if(!txt)return alert("اكتب النص الأول");
-   const key=localStorage.getItem("montage_gk");if(!key)return alert("حط مفتاحك المحلي الأول (في إعدادات التعليق الصوتي)");
-   if(typeof ttsOne!=="function")return alert("توليد الصوت مش متاح في النسخة دي");
+   const si=+b.dataset.tts,t=getTarget(P(),si),txt=t&&t.say&&t.say.text;if(!txt)return stNote("اكتب النص الأول");
+   const key=localStorage.getItem("montage_gk");if(!key)return stNote("حط مفتاحك المحلي الأول (في إعدادات التعليق الصوتي)");
+   if(typeof ttsOne!=="function")return stNote("توليد الصوت مش متاح في النسخة دي");
    const old=b.textContent;b.disabled=true;b.textContent="بيولد...";
    try{const voiceEl=document.getElementById("ttV"),styleEl=document.getElementById("ttS");const buf=await ttsOne(txt,voiceEl?voiceEl.value:"Kore",styleEl?styleEl.value.trim():"",key);
     const env=bufEnv(buf);TTSBUF[si+"|"+txt]=buf;
     mut(si,(tt,pp)=>{tt.say=Object.assign({fig:0,text:txt,t0:.3},tt.say||{});tt.say.env=env;tt.say.t0=tt.say.t0==null?.3:tt.say.t0;if(si>=0)tt.dur=Math.max(+tt.dur||3,Math.ceil((tt.say.t0+buf.duration+.4)*2)/2)},true)}
-   catch(e){alert("فشل توليد الصوت: "+(e&&e.message||e));b.disabled=false;b.textContent=old}});
+   catch(e){stNote("فشل توليد الصوت: "+(e&&e.message||e));b.disabled=false;b.textContent=old}});
   h.querySelectorAll("[data-ttsadd]").forEach(b=>b.onclick=()=>{
    const si=+b.dataset.ttsadd,t=getTarget(P(),si),txt=t&&t.say&&t.say.text,buf=TTSBUF[si+"|"+txt];
-   if(!buf)return alert("ولّد الصوت الأول (الصوت المتحمل بيتحفظ في الجلسة دي بس)");
+   if(!buf)return stNote("ولّد الصوت الأول (الصوت المتحمل بيتحفظ في الجلسة دي بس)");
    try{const c=(S.clips||[]).find(c=>c.type==="studio"&&c.st&&c.st.tool==="stickman"&&(c.id===S.sel))||(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.tool==="stickman").pop();
-    if(!c)return alert("ضيف عنصر ستيك مان للتايم لاين الأول، وبعدين ضيف الصوت");
+    if(!c)return stNote("ضيف عنصر ستيك مان للتايم لاين الأول، وبعدين ضيف الصوت");
     let off=0;if(si>=0){const sh=(c.st.params.shots||[]);for(let i=0;i<si;i++)off+=Math.max(.5,+sh[i].dur||3)}
-    snap();addClip({type:"audio",track:"audio",buf,name:"صوت ستيك مان",start:c.start+off+(t.say.t0||0),dur:buf.duration,p:{vol:1}});buildTL();req();toast("اتضاف الصوت على مسار الصوت")}catch(e){alert("مقدرتش أضيف الصوت: "+(e&&e.message||e))}});
+    snap();addClip({type:"audio",track:"audio",buf,name:"صوت ستيك مان",start:c.start+off+(t.say.t0||0),dur:buf.duration,p:{vol:1}});buildTL();req();toast("اتضاف الصوت على مسار الصوت")}catch(e){stNote("مقدرتش أضيف الصوت: "+(e&&e.message||e))}});
  }
  const TTSBUF={};
 

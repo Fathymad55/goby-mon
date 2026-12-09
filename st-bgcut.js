@@ -51,11 +51,33 @@
   return out;
  }
 
+ function drawable(im){
+  try{
+   if(!im)return false;
+   if(im instanceof HTMLCanvasElement||im instanceof ImageBitmap||im instanceof OffscreenCanvas)return true;
+   if(im instanceof HTMLVideoElement)return im.readyState>=2&&im.videoWidth>0;
+   if(im instanceof HTMLImageElement)return !!im.complete&&im.naturalWidth>0;
+   return false;
+  }catch(e){return false}
+ }
+ function note(g,W,H,msg){
+  try{ g.fillStyle='rgba(20,26,36,.82)'; g.fillRect(0,H-46,W,46);
+   g.fillStyle='#cfe0f5'; g.font='700 17px CairoSB,sans-serif'; g.textAlign='center'; g.direction='rtl';
+   g.fillText(msg,W/2,H-16); g.textAlign='left'; }catch(e){}
+ }
  function draw(cv,srcImg,p,matteOnly){
   const W=cv.width,H=cv.height,g=cv.getContext('2d');
   g.clearRect(0,0,W,H);
-  if(!srcImg){ g.fillStyle='#1a1f2a'; g.fillRect(0,0,W,H); return; }
-  if(!seg){ g.drawImage(srcImg,0,0,W,H); return; }
+  if(!drawable(srcImg)){
+   g.fillStyle='#1a1f2a'; g.fillRect(0,0,W,H);
+   note(g,W,H,(p&&p.src)?'بيحمّل الصورة…':'اختار صورة الأول (زرار «اختار صورة»)');
+   return;
+  }
+  if(!seg){
+   g.drawImage(srcImg,0,0,W,H);
+   note(g,W,H,err?('الموديل مش اشتغل: '+String(err).slice(0,70)):'دوس «شيل الخلفية» لتشغيل الموديل');
+   return;
+  }
   const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
   sc.getContext('2d').drawImage(srcImg,0,0,W,H);
   const mask=maskFor(sc,p.strength,p.feather,p.erode);
@@ -79,7 +101,8 @@
  function load(src){ return new Promise(function(res,rej){ const im=new Image(); im.onload=function(){ imgCache.src=src; imgCache.img=im; res(im); }; im.onerror=function(){ rej(new Error('image_load_failed')); }; im.src=src; }); }
  function render(cv,p,t,opts){ draw(cv,(p&&p.__img)||currentImg(p),p,!!p.matte); }
 
- function ui(host,p,ctx){
+ function ui(host,ctx){
+  const p=ctx.get();
   host.innerHTML='';
   const bar=document.createElement('div'); bar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0';
   const btn=document.createElement('button'); btn.id='bcRun'; btn.textContent='شيل الخلفية';
