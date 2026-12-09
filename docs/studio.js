@@ -126,7 +126,7 @@ function stShell(){
       <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
       <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
       <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="تراكب بشفافية حقيقية (ProRes 4444 MOV أو تسلسل PNG)">ألفا</button>
-      <button id="stExC" class="ds-btn" style="flex:none;min-width:70px" title="نفس المحتوى على أخضر موحّد للتركيب بالكروما">كروما</button>
+      <button id="stExC" class="ds-btn" style="flex:none;min-width:104px" title="تصدير مفرغ: الكارت على خلفية خضرا موحّدة (#00B140) — نزّله على التايم لاين وشغّل عليه الكروما كي عشان يطلع بخلفية شفافة">تصدير مفرغ</button>
       <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
       <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
       </span>
