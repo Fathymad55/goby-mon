@@ -53,7 +53,12 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
 function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
- if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur+1);if(sel)S.sel=c.id;buildTL();req();insp();return c}
+ if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur+1);if(sel)S.sel=c.id;
+ /* إضافة عنصر واحد بتبني فورًا زي الأول؛ لكن إضافة كتير في نفس اللحظة (استيراد/لصق) بتتبني مرة واحدة
+    في آخر الطابور بدل ما تعيد بناء التايم لاين لكل عنصر */
+ if(!_tlB){_tlB=1;buildTL();Promise.resolve().then(function(){_tlB=0;if(_tlBq){_tlBq=0;try{buildTL()}catch(e){}}})}else _tlBq=1;
+ req();insp();return c}
+let _tlB=0,_tlBq=0;
 const sel=()=>clipById(S.sel);
 function clipById(v){return (S.clips||[]).find(c=>String(c.id)===String(v))}
 function isSel(c){return !!c&&(c.id===S.sel||(S.msel||[]).includes(c.id))}
@@ -432,6 +437,7 @@ function clipBadges(c){
 }
 function fitZoomTL(){const w=Math.max(160,(sc.clientWidth||360)-2);return clamp(w/Math.max(.5,+S.dur||5),1,300)}
 function buildTL(){
+ if(TLDRAG){TLPEND=1;return}
  if(S.fitTL!==false){S.zoom=fitZoomTL();const zi=document.getElementById("zoom");if(zi)zi.value=S.zoom}
  const W=S.fitTL!==false?Math.max(160,sc.clientWidth):Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
  const K2L={media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"};
@@ -491,7 +497,7 @@ $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropaga
    const _k=clipSrcKey(c);let _rep=false;
    if(_k&&c.type==="media"){if(_seenSrc[_k])_rep=true;_seenSrc[_k]=(_seenSrc[_k]||0)+1}
    d.className="clip "+clipClass(c)+(_rep?" rep":"")+(isSel(c)?" sel":"");d.dataset.id=c.id;
-   d.style.left=c.start*S.zoom+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+(["text","shape","media","bg"].includes(c.type)?`<b class="fxb" data-id="${c.id}" title="مؤثرات الكليب">${(()=>{try{return ICON("fx",15)}catch(e){return "FX"}})()}</b>`:"")+clipBadges(c);ln.appendChild(d);
+   d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+(["text","shape","media","bg"].includes(c.type)?`<b class="fxb" data-id="${c.id}" title="مؤثرات الكليب">${(()=>{try{return ICON("fx",15)}catch(e){return "FX"}})()}</b>`:"")+clipBadges(c);ln.appendChild(d);
    if(c.type==="audio"&&!c.buf&&c.synth){try{c.buf=bufferOf(c)}catch(e){}}
    if(c.type==="audio"&&!c.buf&&!c.synth&&!c._dec&&(c.file||c.src)){c._dec=1;try{ensureClipAudio().then(()=>{c._dec=0;setTimeout(()=>{document.querySelectorAll("#lanes .clip").forEach(el2=>{const cc=clipById(el2.dataset.id);if(cc&&cc.type==="audio"&&cc.buf){const o2=el2.querySelector("canvas.cv");if(o2)o2.remove();paintClip(el2,cc)}})},80)}).catch(()=>{c._dec=0})}catch(e){c._dec=0}}
    paintClip(d,c);
@@ -500,12 +506,12 @@ $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropaga
   const _srt=S.clips.filter(x=>x.track===tr.id).sort((a,b)=>a.start-b.start);
   for(let qi=0;qi<_srt.length-1;qi++){const A=_srt[qi],B=_srt[qi+1];const os=B.start,oe=Math.min(A.start+A.dur,B.start+B.dur);
    if(oe-os>0.02){const nm=(B.trIn&&B.trIn!=="none"&&typeof TRANS!=="undefined"&&TRANS[B.trIn])?TRANS[B.trIn].n:"تراكب";
-    const ov=document.createElement("div");ov.className="ovl";ov.style.left=os*S.zoom+"px";ov.style.width=Math.max(8,(oe-os)*S.zoom)+"px";
+    const ov=document.createElement("div");ov.className="ovl";ov.style.left=(tlRTL()?(tlW()-oe*S.zoom):os*S.zoom)+"px";ov.style.width=Math.max(8,(oe-os)*S.zoom)+"px";
     ov.innerHTML=`<span>${nm} ${(oe-os).toFixed(2)}ث</span>`;ov.title="منطقة تراكب بين عنصرين: "+nm+" • "+(oe-os).toFixed(2)+" ثانية — الانتقال بيشتغل هنا";
     ln.appendChild(ov)}}});
  // ruler
  let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;
- for(let s=0;s<=S.dur+4;s+=step){rh+=`<div class="tick" style="left:${s*S.zoom}px">${fmtS(s)}</div>`}
+ const _rt=tlRTL();for(let s=0;s<=S.dur+4;s+=step){rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(s)}px">${fmtS(s)}</div>`}
  $("#ruler").innerHTML=rh;$("#ruler").style.width=W+"px";
  $("#cnt").textContent=S.clips.length+" عنصر";movePH();try{zwinRender()}catch(e){}
 }
@@ -596,15 +602,24 @@ function phEl(){
  PH_EL.style.zIndex="60";PH_EL.style.display="block";
  return PH_EL;
 }
+/* ===== اتجاه التايم لاين: في العربي الوقت بيزيد من اليمين للشمال، و0:00 على اليمين ===== */
+function tlRTL(){try{return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}}
+function tlW(){try{var w=parseFloat(inner.style.width)||0;return w||(S.dur*S.zoom)}catch(e){return S.dur*S.zoom}}
+function tX(t){var z=S.zoom||1;return tlRTL()?Math.round((tlW()-t*z)*100)/100:Math.round(t*z*100)/100}
+function cL(c){var z=S.zoom||1;return tlRTL()?Math.round((tlW()-(c.start+c.dur)*z)*100)/100:Math.round(c.start*z*100)/100}
+function xT(x){var z=S.zoom||1;return Math.max(0,tlRTL()?(tlW()-x)/z:x/z)}
+var TLDRAG=0,TLPEND=0;
 function movePH(){
  const e=phEl();if(!e)return;
- const x=Math.round(S.t*S.zoom*100)/100;
+ const x=tX(S.t);
  e.style.transform="translateX("+x+"px)";
  e.dataset.x=String(x);e.dataset.t=String(Math.round(S.t*1000)/1000);
 }
-function followPH(){const x=S.t*S.zoom,l=sc.scrollLeft,w=sc.clientWidth;if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}
+function followPH(){const x=tX(S.t),l=sc.scrollLeft,w=sc.clientWidth;
+ if(tlRTL()){if(x<l+60)sc.scrollLeft=Math.max(0,x-60);else if(x>l+w-60)sc.scrollLeft=Math.max(0,x-w+60)}
+ else{if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}}
 // scrub on ruler
-function scrubFrom(e){const r=inner.getBoundingClientRect();seek((e.clientX-r.left)/S.zoom)}
+function scrubFrom(e){const r=inner.getBoundingClientRect();seek(xT(e.clientX-r.left))}
 $("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
 // clip drag / resize with snapping
 lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
@@ -616,25 +631,26 @@ lanes.addEventListener("pointerdown",e=>{const el0=e.target.closest(".clip");
  const keepGrp=(S.msel||[]).length>1&&(S.msel||[]).includes(c.id);if(!keepGrp)S.msel=[c.id];S.sel=c.id;
  document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));document.querySelectorAll(".clip").forEach(x=>{const o=clipById(x.dataset.id);if(o&&isSel(o))x.classList.add("sel")});insp();
  const grpStart=keepGrp?mselList().map(o=>[o,o.start]):null;
- const mode=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m",x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();try{el.setPointerCapture(e.pointerId)}catch(_e){}
+ const _rtlD=tlRTL();const _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
+ const mode=(_rtlD&&_hc!=="m")?(_hc==="l"?"r":"l"):_hc,x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();TLDRAG=1;try{el.setPointerCapture(e.pointerId)}catch(_e){}
  const pts=[S.t,0,...S.clips.filter(o=>o!==c).flatMap(o=>[o.start,o.start+o.dur])];const sn=v=>{if(S.nosnap)return v;for(const p of pts)if(Math.abs(p-v)*S.zoom<7)return p;return v};
- const mv=ev=>{moved=true;const dt=(ev.clientX-x0)/S.zoom;
+ const mv=ev=>{moved=true;const dt=((ev.clientX-x0)/S.zoom)*(_rtlD?-1:1);
   if(mode==="m"&&grpStart&&grpStart.length>1){const d=Math.max(0,sn(s0+dt))-s0;grpStart.forEach(([o,os])=>{o.start=Math.max(0,os+d)});
-   document.querySelectorAll(".clip.sel").forEach(el2=>{const o=clipById(el2.dataset.id);if(o)el2.style.left=o.start*S.zoom+"px"});req();return}
+   document.querySelectorAll(".clip.sel").forEach(el2=>{const o=clipById(el2.dataset.id);if(o)el2.style.left=cL(o)+"px"});req();return}
   if(mode==="m"){c.start=Math.max(0,sn(s0+dt));const e2=sn(c.start+c.dur);if(e2!==c.start+c.dur&&Math.abs(e2-(s0+dt+c.dur))<Math.abs(c.start-(s0+dt)))c.start=Math.max(0,e2-c.dur)}
   else if(mode==="l"){const ns=clamp(sn(s0+dt),0,s0+d0-.1);c.dur=d0-(ns-s0);c.start=ns}
   else c.dur=Math.max(.1,sn(s0+d0+dt)-c.start);
-  el.style.left=c.start*S.zoom+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px";if(mode==="m"){const ln=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList?.contains("lane"));
+  el.style.left=cL(c)+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px";if(mode==="m"){const ln=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList?.contains("lane"));
   if(ln&&+ln.dataset.id!==c.track&&kindOfTrack(+ln.dataset.id)===kindOfTrack(c.track)){
    const tgt=S.tracks.find(t=>t.id===+ln.dataset.id);
    if(tgt&&tgt.lock){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مقفولة — مش هينفع تنقل عليها")}}
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
- const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
+ const up=()=>{TLDRAG=0;TLPEND=0;el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
-$("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
+$("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
  const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
@@ -2762,6 +2778,11 @@ function loadStickDemo(){
     '#winCtl .wbtn{width:30px;height:24px;border-radius:6px;border:1px solid #2b3a55;background:#141826;color:#cfe0ff;font:700 12px/1 Cairo,sans-serif;cursor:pointer}',
     '#winCtl .wbtn:hover{background:#1d2a44}',
     '#winCtl .wclose:hover{background:#b3261e;border-color:#b3261e;color:#fff}',
+    'html #tl{overflow:hidden!important}',
+    'html #tlwrap{min-height:0!important;overflow:hidden!important}',
+    'html #scroll{min-height:0!important}',
+    'html #app{padding-bottom:48px!important;box-sizing:border-box!important}',
+    'html[dir=rtl] #ruler .tick.rt{border-left:0!important;border-right:1px solid var(--mu)!important;padding-left:0!important;padding-right:3px!important;transform:translateX(-100%)}',
     'html #lib #tabs{display:flex!important;flex-wrap:wrap!important;gap:4px!important;padding:6px!important;overflow:auto!important;max-height:38%!important}'
   ].join('\n');
   document.head.appendChild(st);
