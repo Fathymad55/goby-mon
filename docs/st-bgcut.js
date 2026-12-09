@@ -195,6 +195,12 @@
  function primeOne(q,t){
   const src=q&&q.vsrc;if(!src)return Promise.resolve();
   const v=videoFor(src);if(!v||!isFinite(v.duration)||!v.duration)return Promise.resolve();
+  /* التصدير بيعتمد على دي: لو الماسك مش محسوب (جلسة جديدة أو مشروع محفوظ) بنحسبه هنا مرة واحدة قبل أول فريم
+     بدل ما نصدّر فيديو من غير إزالة خلفية في صمت */
+  if(!vMasks){
+   if(!vKey)vKey=src;
+   return buildVideoMasks(v).then(function(){return seekTo(v,Math.max(0,Math.min(v.duration-0.001,t)))});
+  }
   return seekTo(v,Math.max(0,Math.min(v.duration-0.001,t)));
  }
 
