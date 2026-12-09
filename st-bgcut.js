@@ -9,7 +9,7 @@
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';
 
  /* ---- فيديو: ماسك مسبق الحساب في worker (بره الـmain thread) ---- */
- let vEl=null,vKey='',vMasks=null,vMeta=null,wk=null,wkReady=null;
+ let vEl=null,vKey='',vMasks=null,vMeta=null,wk=null,wkReady=null,vCancel=false;
  const MASK_W=256,MASK_FPS=6;
 
  function wkBoot(){
@@ -56,7 +56,7 @@
   const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
   return vMasks[i]||null;
  }
- async function buildVideoMasks(v,onProg){
+ async function buildVideoMasks(v,onProg,shouldStop){
   const dur=isFinite(v.duration)?v.duration:0;if(!dur)throw new Error('مدة الفيديو لسه مش معروفة');
   const W=Math.min(MASK_W,Math.max(64,v.videoWidth||MASK_W));
   const H=Math.max(2,Math.round(W*((v.videoHeight||9)/(v.videoWidth||16))));
@@ -66,6 +66,7 @@
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const masks=new Array(n);let i=0;
   for(;i<n;i++){
+   if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
    await seekTo(v,Math.min(dur-0.001,i/fps));
    g.drawImage(v,0,0,W,H);
    const bmp=await createImageBitmap(cv);
@@ -219,7 +220,11 @@
   rng.style.cssText='flex:1;min-width:120px';
   const rl=document.createElement('span'); rl.textContent='الشدة'; rl.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff';
   rng.oninput=()=>ctx.set({strength:Number(rng.value)/100});
-  bar.appendChild(btn); bar.appendChild(pick); bar.appendChild(file); bar.appendChild(rl); bar.appendChild(rng); bar.appendChild(st);
+  const pw=document.createElement('div');pw.id='bcProg';pw.style.cssText='display:none;height:8px;border-radius:6px;background:#26303f;overflow:hidden;flex:1 1 100%';
+  const pf=document.createElement('div');pf.id='bcProgF';pf.style.cssText='height:100%;width:0;background:#2f7d5b;transition:width .12s linear';pw.appendChild(pf);
+  const cb=document.createElement('button');cb.id='bcCancel';cb.textContent='إلغاء';cb.style.cssText='display:none;padding:6px 12px;border-radius:10px;border:1px solid #4a5568;background:#1b2230;color:#ffb3b3;cursor:pointer';
+  bar.appendChild(btn); bar.appendChild(pick); bar.appendChild(file); bar.appendChild(rl); bar.appendChild(rng); bar.appendChild(st); bar.appendChild(pw); bar.appendChild(cb);
+  cb.onclick=()=>{vCancel=true;cb.disabled=true;st.textContent='بيلغي…'};
   host.appendChild(bar);
 
   const adv=document.createElement('details'); adv.style.cssText='margin-top:6px';
@@ -242,13 +247,18 @@
     if(!P0.vsrc)return;
     const v=videoFor(P0.vsrc);
     if(!v||!isFinite(v.duration)){st.textContent='الفيديو لسه بيحمّل…';return}
-    btn.disabled=true;
+    btn.disabled=true;vCancel=false;cb.disabled=false;
+    pw.style.display='block';cb.style.display='inline-block';pf.style.width='0%';
     const t0=performance.now();
     try{
-     await buildVideoMasks(v,(f)=>{st.textContent='بيشيل الخلفية… '+Math.round(f*100)+'%'});
+     await buildVideoMasks(v,(f)=>{pf.style.width=Math.round(f*100)+'%';st.textContent='بيشيل الخلفية… '+Math.round(f*100)+'%'},()=>vCancel);
      st.textContent='تم — '+vMeta.n+' فريم في '+((performance.now()-t0)/1000).toFixed(1)+' ث';
-    }catch(e){st.textContent='فشل: '+String((e&&e.message)||e)}
-    btn.disabled=false;ctx.rerender&&ctx.rerender();return;
+    }catch(e){
+     const m=String((e&&e.message)||e);
+     st.textContent=(m.indexOf('__CANCEL__')>=0)?'اتلغى — '+Math.round(performance.now()-t0)+'ms':'فشل: '+m;
+     if(m.indexOf('__CANCEL__')>=0){vMasks=null;vMeta=null}
+    }
+    btn.disabled=false;pw.style.display='none';cb.style.display='none';ctx.rerender&&ctx.rerender();return;
    }
    st.textContent='بيحمّل الموديل…';
    try{ await init(); st.textContent='جاهز — اشتغل'; ctx.rerender&&ctx.rerender(); }
