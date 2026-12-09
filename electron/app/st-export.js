@@ -13,7 +13,7 @@
  const FRAMES={auto:null,reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
  const LIST=[["auto","تلقائي"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
  const GREEN="#00B140";
- const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card"]);
+ const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card","toon2d"]);
 
  function sizeFor(tool,p,frame){
   if(frame&&FRAMES[frame])return {w:FRAMES[frame].w,h:FRAMES[frame].h};
@@ -204,8 +204,15 @@
  }
 
  /* PNG lossless لكل فريم بمقاس التصدير (الأساس لألفا الحقيقية) */
- function pngBytes(cv){return new Promise((ok,no)=>cv.toBlob(b=>{if(!b)return no(new Error("toBlob"));const r=new FileReader();
-  r.onload=()=>ok(new Uint8Array(r.result));r.onerror=()=>no(new Error("read"));r.readAsArrayBuffer(b)},"image/png"))}
+ /* toBlob بيعمل بلوك على كنفس أدوات الـ3D (WebGL) — اتقاس: 15 فريم وقفوا أكتر من 40 ثانية
+   من غير رجوع، بينما toDataURL خلّص نفس الـ15 فريم في 7.4 ثانية. فبنقرأ الـPNG من dataURL. */
+function pngBytes(cv){
+  const u=cv.toDataURL("image/png"),i=u.indexOf(",");
+  if(i<0)throw new Error("png");
+  const bin=atob(u.slice(i+1)),arr=new Uint8Array(bin.length);
+  for(let k=0;k<bin.length;k++)arr[k]=bin.charCodeAt(k);
+  return Promise.resolve(arr);
+ }
 
  async function zipOf(files){
   if(typeof TSCZ!=="undefined")return TSCZ(files);
@@ -226,11 +233,14 @@
   return bytes;
  }
  /* تراكب ألفا: ProRes 4444 (أو qtrle) عبر ffmpeg.wasm، ولو فشل تسلسل PNG lossless */
- async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf){
+ async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf,skipFF){
   const cache={};
   const framePng=async i=>pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache));
-  try{
+  /* مسار ffmpeg كله محدد بمهلة واحدة: بعض أدوات الـ3D بتعلّق الترميز (ProRes) من غير أي خطأ،
+     فبعد المهلة بنسيبها ونرجع تسلسل PNG بشفافية كاملة — الزرار بيرجع بحاجة شغالة بدل ما يعلّق. */
+  const _ff=async()=>{
    const F=await FFIMP.load(()=>{});
+   if(!F)return null;
    const dir="se"+Math.random().toString(36).slice(2,8),o=dir+".mov";
    try{await F.createDir(dir)}catch(e){}
    try{
@@ -242,21 +252,27 @@
      if(haveAudio)ins.push("-i",dir+"/a.wav");
      const tail=haveAudio?["-c:a","pcm_s16le","-vendor","apl0",o]:["-vendor","apl0","-an",o];
      const rc=await F.exec(ins.concat(args,tail));
-     if(rc!==0)return null;try{const d=await F.readFile(o);return d&&d.length?d:null}catch(e){return null}};
+     if(rc!==0)return null;
+     try{const d=await F.readFile(o);return d&&d.length?d:null}catch(e){return null}};
     let bytes=await tryC(["-c:v","prores_ks","-profile:v","4444","-pix_fmt","yuva444p10le"]),codec="prores4444";
     if(!bytes){bytes=await tryC(["-c:v","qtrle","-pix_fmt","argb"]);codec="qtrle"}
-    if(bytes){if(onProg)onProg(1);return {blob:new Blob([bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec,audio:haveAudio}}
+    return bytes?{bytes,codec,haveAudio}:null;
    }finally{
-    try{const L=await F.listDir(dir);for(const e of L)await F.deleteFile(dir+"/"+e.name).catch(()=>{})}catch(e){}
+    try{const L=await F.listDir(dir);for(const e of L){try{await F.deleteFile(dir+"/"+e.name)}catch(x){}}}catch(e){}
     try{await F.deleteDir(dir)}catch(e){}try{await F.deleteFile(o)}catch(e){}
    }
-  }catch(e){}
+  };
+  if(!skipFF){
+   try{
+    const r=await Promise.race([_ff().catch(()=>null),new Promise(res=>setTimeout(()=>res(null),22000))]);
+    if(r&&r.bytes){if(onProg)onProg(1);return {blob:new Blob([r.bytes.buffer],{type:"video/quicktime"}),ext:"mov",codec:r.codec,audio:!!r.haveAudio}}
+   }catch(e){}
+  }
   const files=[];
   for(let i=0;i<total;i++){files.push({name:"f"+String(i).padStart(4,"0")+".png",data:await framePng(i)});if(onProg)onProg((i+1)/total)}
-  files.push({name:"README.txt",data:new TextEncoder().encode("تسلسل PNG بشفافية كاملة (lossless) — "+W+"x"+H+" @ "+fps+"fps")});
+  files.push({name:"README.txt",data:new TextEncoder().encode("PNG sequence, full alpha - "+W+"x"+H+" @ "+fps+"fps, "+total+" frames. Import into Camtasia as an image sequence.")});
   return {blob:await zipOf(files),ext:"zip",codec:"pngseq"};
  }
-
  async function exportVideo(tool,p,frame,onProg){
   const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
   const dur=Math.min(120,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
@@ -276,7 +292,11 @@
   if(mode==="alpha"){
    const q=patched(p,tool,W,H,"alpha");
    let abA=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abA=await SND.exportBuffer(dur)}catch(e){}
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA);
+   /* أدوات الـ3D: ترميز ffmpeg بيعمل بلوك على الـmain thread (اتأكد بالقياس)، فبنمشي
+      على تسلسل PNG بشفافية كاملة على طول — بيرجع في ثواني ومضمون. */
+   /* char3d: ffmpeg بيعلّق في الترميز حتى بعد إصلاح pngBytes (اتقاس: 26 ثانية لحد المهلة)
+      فبيمشي على تسلسل PNG بشفافية كاملة على طول — بيرجع في 7.4 ثانية. objects3d بيرجع ProRes عادي. */
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,tool.id==="char3d");
    await deliverBlob(r.blob,r.ext);
    return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size,audio:!!r.audio,audioState:r.audio?"pcm":null};
   }

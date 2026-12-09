@@ -64,7 +64,7 @@ input,select{background:var(--p2);border:1px solid var(--ln);border-radius:6px;p
 #ruler{background:linear-gradient(#2b3050,#222640)}
 .kd{position:absolute;top:50%;width:9px;height:9px;margin:-4px 0 0 -4px;background:#fff;border:2px solid #ff5d8f;transform:rotate(45deg);z-index:4;pointer-events:none;box-shadow:0 1px 3px #0009}
 .xt{position:absolute;top:1px;left:3px;font-size:12px;cursor:pointer;color:#f87171;font-weight:400}.t-bg{background:linear-gradient(#5b7bff,#3a4fc9)}.t-text{background:linear-gradient(#ff6fa5,#c43a73)}.t-shape{background:linear-gradient(#3fd9b4,#1f9478)}.t-media{background:linear-gradient(#ffb04a,#d9792f)}.t-audio{background:linear-gradient(#b184ff,#7a4ad9)}.t-fx{background:linear-gradient(#8d96c0,#5b6290)}
-#ph{position:absolute;top:0;bottom:0;width:0;z-index:6;pointer-events:none;will-change:transform}
+#ph{position:absolute;top:0;bottom:0;left:0;width:0;z-index:6;pointer-events:none;will-change:transform}
 .ic{display:block;flex:none;transition:transform .18s cubic-bezier(.3,1.6,.5,1)}
 button.ib{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px;background:var(--p2)} button.ib:hover .ic{transform:translateY(-2px) scale(1.12)} button.ib:active .ic{transform:scale(.92)}
 #play{width:auto;padding:2px;background:transparent;border:0} #play:hover .ic{transform:scale(1.1)}
@@ -284,6 +284,20 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <script defer src="gltrans.js"></script>
 <script defer src="mp4muxer.js"></script>
 <script defer src="expsess.js"></script>
+<script src="sfx.js"></script>
+<script src="plates.js"></script>
+<script src="bus.js"></script>
+<script src="busedit.js"></script>
+<script src="busindex.js"></script>
+<script src="busscene.js"></script>
+<script src="busmedia.js"></script>
+<script src="asstdict.js"></script>
+<script src="assistprofile.js"></script>
+<script src="assistcraft.js"></script>
+<script src="assistcaps.js"></script>
+<script src="assistant.js"></script>
+<script src="relay-client.js"></script>
+<script src="bridge.js"></script>
 <script defer src="app.js"></script>
 <script defer src="fxchain.js"></script>
 <script defer src="gradeassist.js"></script>
@@ -374,6 +388,8 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 <script defer src="cardpresets.js"></script>
 
 
+
+
 <script defer src="render-queue.js"></script>
 <script defer src="chime.js"></script>
 <script defer src="keyhelp.js"></script>
@@ -426,4 +442,6 @@ addEventListener("resize",()=>{clearTimeout(window._mfT);window._mfT=setTimeout(
 addEventListener("load",_mobFix);setTimeout(_mobFix,600);setTimeout(_mobFix,2000);setTimeout(_mobFix,4000);
 </script>
 <script src="st-bgcut.js"></script>
+<script src="afxui.js"></script>
+<script src="audit.js"></script>
 </body></html>

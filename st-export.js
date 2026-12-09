@@ -294,7 +294,9 @@ function pngBytes(cv){
    let abA=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abA=await SND.exportBuffer(dur)}catch(e){}
    /* أدوات الـ3D: ترميز ffmpeg بيعمل بلوك على الـmain thread (اتأكد بالقياس)، فبنمشي
       على تسلسل PNG بشفافية كاملة على طول — بيرجع في ثواني ومضمون. */
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,tool.id==="char3d"||tool.id==="objects3d");
+   /* char3d: ffmpeg بيعلّق في الترميز حتى بعد إصلاح pngBytes (اتقاس: 26 ثانية لحد المهلة)
+      فبيمشي على تسلسل PNG بشفافية كاملة على طول — بيرجع في 7.4 ثانية. objects3d بيرجع ProRes عادي. */
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,tool.id==="char3d");
    await deliverBlob(r.blob,r.ext);
    return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size,audio:!!r.audio,audioState:r.audio?"pcm":null};
   }

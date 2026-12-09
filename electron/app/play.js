@@ -32,15 +32,35 @@
     return c;
   }
 
+  /* one media element per source, shared by preview and export */
+  var MEDIA = {};
+  function mediaEl(cl) {
+    var k = cl.src;
+    var e = MEDIA[k];
+    if (!e) {
+      if (cl.kind === 'video') {
+        var v = document.createElement('video');
+        v.src = k; v.muted = true; v.playsInline = true; v.preload = 'auto';
+        e = MEDIA[k] = { el: v, ok: true };
+      } else {
+        var im = new Image();
+        e = MEDIA[k] = { el: im, ok: false };
+        im.onload = function () { e.ok = true; try { if (window.PB && PB.drawAt && tl()) PB.drawAt(tl().state.playhead || 0); } catch (x) {} };
+        im.onerror = function () { e.ok = false; };
+        im.src = k;
+      }
+    }
+    return e;
+  }
   function trackOrder(s) {
     var m = {};
     (s.tracks || []).forEach(function (tr, i) { m[tr.id] = i; });
     return m;
   }
 
-  function drawAt(time) {
-    var c = pv(); if (!c) return 0;
-    size(c);
+  /* composite() is the one draw path: the preview calls it on #pvcv, export calls it
+     on a canvas of the project's own size. Nothing here reads the playhead or scroll. */
+  function composite(c, time) {
     var g = c.getContext('2d');
     var s = tl().state, order = trackOrder(s);
     g.clearRect(0, 0, c.width, c.height);
@@ -49,6 +69,8 @@
     vis.sort(function (a, b) { return (order[b.track] || 0) - (order[a.track] || 0); });
     for (var i = 0; i < vis.length; i++) {
       var cl = vis[i], local = Math.max(0, time - cl.start);
+      /* كل كليب يبدأ بشفافية كاملة: كليب قبله ممكن يكون سايب alpha=0 فيفسد اللي بعده */
+      g.globalAlpha = 1;
       var tool = cl.st && window.STC ? window.STC.get(cl.st.tool) : null;
       if (tool && tool.render && !tool.stub) {
         var p = cl.st.params || {};
@@ -56,17 +78,95 @@
         if (!tmp) tmp = document.createElement('canvas');
         tmp.width = c.width; tmp.height = c.height;
         try { tool.render(tmp, p, local, { dur: cl.dur }); g.drawImage(tmp, 0, 0, c.width, c.height); } catch (e) {}
+        g.globalAlpha = 1;
+      } else if (cl.type === 'media' && cl.src) {
+        var m = mediaEl(cl);
+        if (m && m.ok) {
+          var pm = cl.p || { x: .5, y: .5, sc: 1, op: 1 };
+          if (cl.kind === 'video') {
+            var want = (cl['in'] || 0) + local;
+            try { if (Math.abs((m.el.currentTime || 0) - want) > 0.12) m.el.currentTime = want; } catch (e) {}
+          }
+          /* cover: fill the frame, keep the aspect */
+          var iw = m.el.naturalWidth || m.el.videoWidth || 0, ih = m.el.naturalHeight || m.el.videoHeight || 0;
+          if (iw && ih) {
+            var sc = (pm.sc || 1) * Math.max(c.width / iw, c.height / ih);
+            var dw = iw * sc, dh = ih * sc;
+            var dx = (c.width - dw) * (pm.x === undefined ? .5 : pm.x);
+            var dy = (c.height - dh) * (pm.y === undefined ? .5 : pm.y);
+            try { g.globalAlpha = (pm.op === undefined ? 1 : pm.op); g.drawImage(m.el, dx, dy, dw, dh); g.globalAlpha = 1; } catch (e) {}
+          }
+        }
       } else if (cl.thumbs && cl.thumbs.length) {
         var k = Math.min(cl.thumbs.length - 1, Math.floor(local / Math.max(.001, cl.dur) * cl.thumbs.length));
         var th = cl.thumbs[k];
         if (th) { try { g.drawImage(th, 0, 0, c.width, c.height); } catch (e) {} }
       }
     }
+    return vis.length;
+  }
+
+  /* ---------- الصوت: مقطع صوتي بمستوى وكتم وفيْد ---------- */
+  var AUD = {};
+  function audioEl(src) {
+    var e = AUD[src];
+    if (!e) { var a = document.createElement('audio'); a.src = src; a.preload = 'auto'; e = AUD[src] = a; }
+    return e;
+  }
+  /* الكسب عند لحظة داخل الكليب: مستوى × الكتم × الفيد إن/آوت */
+  function gainAt(cl, local) {
+    var v = (cl.vol === undefined ? 1 : Math.max(0, Math.min(1, cl.vol)));
+    if (cl.mute) return 0;
+    var fi = Math.max(0, cl.fadeIn || 0), fo = Math.max(0, cl.fadeOut || 0);
+    if (fi > 0 && local < fi) v *= Math.max(0, local / fi);
+    var rem = (cl.dur || 0) - local;
+    if (fo > 0 && rem < fo) v *= Math.max(0, rem / fo);
+    return Math.max(0, Math.min(1, v));
+  }
+  function syncAudio(time) {
+    var s = tl() && tl().state; if (!s) return 0;
+    var auds = (s.clips || []).filter(function (c) { return c.type === 'audio' && c.src; });
+    var live = 0;
+    auds.forEach(function (cl) {
+      var el = audioEl(cl.src);
+      var inside = time >= cl.start && time < cl.start + cl.dur;
+      var local = time - cl.start;
+      if (!inside) { if (!el.paused) el.pause(); return; }
+      var want = (cl['in'] || 0) + local;
+      try { if (Math.abs((el.currentTime || 0) - want) > 0.25) el.currentTime = want; } catch (e) {}
+      el.volume = gainAt(cl, local);
+      if (el.paused && window.__pbPlaying) { try { el.play(); } catch (e) {} }
+      if (el.paused) { /* في وضع السكون: بنحسب الكسب بس */ }
+      live++;
+    });
+    return live;
+  }
+  /* تحميل مسبق: الكليب اللي بره وقت رأس القراءة مش بيترسم، فلو استنينا أول فريم
+     بيطلع فاضي لأن الصورة لسه بتحمّل. بنحمّلها وقت الإضافة. */
+  function preloadMedia(src, kind) {
+    if (!src) return false;
+    var e = mediaEl({ src: src, kind: kind || 'image' });
+    return !!(e && e.el);
+  }
+  function drawAt(time) {
+    var c = pv(); if (!c) return 0;
+    size(c);
+    var n = composite(c, time);
+    try { syncAudio(time); } catch (e) {}
     var tc = document.getElementById('tct');
     if (tc) tc.textContent = fmt(time);
     var td = document.getElementById('tcd');
     if (td) td.textContent = fmt(dur());
-    return vis.length;
+    return n;
+  }
+
+  /* frame for export: the project's own size, independent of the preview element */
+  function frameAt(time, w, h) {
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(2, Math.round(w || 1920));
+    cv.height = Math.max(2, Math.round(h || 1080));
+    var n = composite(cv, time);
+    return { canvas: cv, clips: n };
   }
 
   function fmt(v) {
@@ -167,7 +267,7 @@
     wire();
     t = window.__tl.state.playhead || 0;
     drawAt(t);
-    window.PB = { play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, stats: stats, playing: function () { return playing; }, fps: FPS };
+    window.PB = { mediaState: function(){ return Object.keys(MEDIA).map(function(k){ var e=MEDIA[k]; return {src:k, ok:!!e.ok, nw:(e.el.naturalWidth||e.el.videoWidth||0), complete:!!e.el.complete}; }); }, preloadMedia: preloadMedia, gainAt: gainAt, syncAudio: syncAudio, play: play, pause: stop, toggle: toggle, seek: seekTo, drawAt: drawAt, frameAt: frameAt, composite: composite, stats: stats, playing: function () { return playing; }, fps: FPS };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
