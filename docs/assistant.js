@@ -383,7 +383,7 @@
       '<div class="acfg" id="asstRelay"><label>' + pick('جسر الريلّاي (المفتاح بيتحفظ على جهازك بس)', 'Relay bridge (key stays on this machine)') + '</label>' +
       '<div class="arow" style="padding:0"><input id="asstRelayKey" type="password" placeholder="relay key…" autocomplete="off">' +
       '<button id="asstRelaySave">' + pick('حفظ', 'Save') + '</button><button id="asstRelayOn">' + pick('تشغيل', 'On') + '</button><button id="asstRelayClr">' + pick('امسح الطابور', 'Clear queue') + '</button></div>' +
-      '<span class="anote" id="brstate">' + pick('الجسر: مقفول', 'Bridge: off') + '</span></div>';
+      '<span class="anote" id="brstate">' + pick('الجسر: مقفول — الصق المفتاح فوق مرة واحدة وبيتحفظ على الجهاز بس، وبعدين دوس تشغيل', 'Bridge: off — paste the key above once (saved on this device only), then press On') + '</span></div>';
     document.body.appendChild(el);
     logEl = el.querySelector('#asstLog');
     inp = el.querySelector('#asstIn');
