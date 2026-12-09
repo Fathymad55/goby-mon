@@ -247,10 +247,12 @@ STU.openTool=function(id){
  const pv=el.querySelector("#stPv");
  pv.innerHTML="";const cv=document.createElement("canvas");
  let sz={w:1080,h:1080};try{sz=t.size?t.size(this.params):sz}catch(e){}
- cv.width=sz.w;cv.height=sz.h;pv.appendChild(cv);this.cv=cv;
+ this.sz=sz;this.pq=stuPQ(t,sz);
+ cv.width=Math.max(2,Math.round(sz.w*this.pq));cv.height=Math.max(2,Math.round(sz.h*this.pq));cv.style.aspectRatio=sz.w+"/"+sz.h;
+ pv.appendChild(cv);this.cv=cv;
  const panel=el.querySelector("#stPanel");
  panel.innerHTML=`<div class="ds-card" style="margin:0"><div class="ds-hd"><span class="ds-ic">${t.icon||"◆"}</span><b>${stEsc(t.name)}</b></div>
-   <p class="ds-note" style="margin-top:0">${stEsc(t.help||t.desc||"")}</p><div id="stCtl"></div></div>`;
+   <p class="ds-note" style="margin-top:0">${stEsc(t.help||t.desc||"")}</p><p class="ds-note" id="stPqNote" style="margin:2px 0 8px"></p><div id="stCtl"></div></div>`;
  const host=panel.querySelector("#stCtl");
  const ctx={set:(patch,rebuild)=>{Object.assign(this.params,patch||{});
    if(rebuild&&this.tool&&this.tool.rebuild)try{this.tool.rebuild(this.params)}catch(e){}
@@ -259,6 +261,7 @@ STU.openTool=function(id){
   get:()=>this.params,rerender:()=>this.paint()};
  if(t.overlay)try{t.overlay(pv,cv,ctx)}catch(e){}
  if(t.ui)try{t.ui(host,ctx)}catch(e){host.innerHTML=`<p class="ds-note">خطأ في بناء الإعدادات: ${stEsc(e.message)}</p>`}
+ try{stuSizeCv(this)}catch(e){}
  if(t.sounds){
   const cfg=STU.sndCfg(t.id);
   const sc=document.createElement("div");
@@ -428,6 +431,26 @@ STU.sndSync=function(){
  return ev.length;
 };
 
+/* مقياس معاينة الأداة: بيتبع نفس اختيار جودة المعاينة بتاع التايم لاين (goby_pq)،
+   وأدوات الـ3D التقيلة بتفتح على نصف الجودة لو المستخدم ما اختارش بنفسه. التصدير دايماً بالحجم الكامل. */
+const STU_HEAVY={char3d:.5,objects3d:.5,world:.5};
+function stuPQ(t,sz){
+ try{
+  const cur=+(window.__pqNow||(window.S&&window.S.q)||1);
+  if(typeof pqManual==="function"&&pqManual()){return (cur>0&&cur<=1)?cur:1}
+  const d=STU_HEAVY[t&&t.id];if(d)return d;
+  return (cur>0&&cur<=1)?cur:1;
+ }catch(e){return 1}
+}
+function stuSizeCv(st){
+ if(!st.cv||!st.sz)return;
+ const pq=stuPQ(st.tool,st.sz);st.pq=pq;
+ const w=Math.max(2,Math.round(st.sz.w*pq)),h=Math.max(2,Math.round(st.sz.h*pq));
+ if(st.cv.width!==w||st.cv.height!==h){st.cv.width=w;st.cv.height=h}
+ st.cv.style.aspectRatio=st.sz.w+"/"+st.sz.h;
+ const n=st.el&&st.el.querySelector("#stPqNote");
+ if(n)n.textContent="معاينة "+w+"×"+h+" ("+Math.round(pq*100)+"% من "+st.sz.w+"×"+st.sz.h+") — التصدير بالحجم الكامل";
+}
 STU.paintNow=function(){
  if(!this.cv||!this.tool)return;
  const cv=this.cv;
@@ -436,6 +459,7 @@ STU.paintNow=function(){
  const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
 };
 /* الرسم بيتجمّع في فريم واحد: عشر تغييرات ورا بعض = رسمة واحدة، مش عشر رسمات على الـmain thread */
+STU.resize=function(){if(!this.cv||!this.tool)return;const o=this.pq;stuSizeCv(this);if(this.pq!==o)this.paintNow()};
 STU.paint=function(){
  if(!this.cv||!this.tool)return;
  const self=this;
@@ -462,8 +486,10 @@ STU.toggle=function(){this.playing?this.stop():this.play()};
 
 STU.exportPNG=async function(){
  if(!this.cv||!this.tool)return;
- this.tool.render(this.cv,this.params,this.t,{dur:this.dur});
- const ok=await stExportPNG(this.cv,"studio-"+(this.tool.id)+"-"+Math.round(this.t*100)+".png");
+ let full=this.cv;
+ if(this.sz){full=document.createElement("canvas");full.width=this.sz.w;full.height=this.sz.h}
+ this.tool.render(full,this.params,this.t,{dur:this.dur});
+ const ok=await stExportPNG(full,"studio-"+(this.tool.id)+"-"+Math.round(this.t*100)+".png");
  if(typeof toast==="function")toast(ok?"اتصدّرت صورة PNG":"التصدير فشل — جرّب تاني");
 };
 STU.saveProject=function(){

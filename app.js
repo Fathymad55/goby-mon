@@ -293,12 +293,14 @@ function pqManual(){try{return localStorage.getItem(PQ_MAN)==="1"}catch(e){retur
 function pqSet(v,manual){
  v=+v;if(!(v>0))return;
  S.q=v;
+ try{window.__pqNow=v;window.S&&(window.S.q=v)}catch(e){}
  if(manual!==false){
   try{localStorage.setItem(PQ_KEY,String(v));localStorage.setItem(PQ_MAN,"1");window.__pqCeil=v}catch(e){}
  }else{try{window.__pqCeil=v}catch(e){}}
  try{if(typeof qLabel==="function")qLabel()}catch(e){}
  sizeCanvas();try{_rSig=""}catch(e){}req();
  try{MODS&&MODS.paint&&MODS.paint()}catch(e){}
+ try{if(window.STU&&STU.resize)STU.resize()}catch(e){}
 }
 window.pqSet=pqSet;window.pqManual=pqManual;
 let _rSig="",_tcT=0,_lo=null,_loC=null;
@@ -646,7 +648,20 @@ $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
 $("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.fitTL=false;S.zoom=clamp(z,1,300);$("#zoom").value=S.zoom;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
 $("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>{S.fitTL=true;buildTL();sc.scrollLeft=0;const zi=$("#zoom");if(zi)zi.value=S.zoom};
 $("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
-$("#bKeys").onclick=()=>alert("اختصارات:\nمسافة = تشغيل/إيقاف\nS = قص عند المؤشر\nQ = قص قبل المؤشر\nW = قص بعد المؤشر\nR = حذف وسد الفراغ\nDelete = حذف\n← → = إطار بإطار (Shift = ثانية)\n+ / - = تكبير/تصغير التايم لاين\nCtrl+Z = تراجع\nCtrl+عجلة الماوس = تكبير");
+$("#bKeys").onclick=()=>{
+ let m=$("#kOv");if(m){m.remove();return}
+ m=document.createElement("div");m.id="kOv";
+ m.style.cssText="position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px";
+ const rows=[["مسافة","تشغيل/إيقاف"],["S","قص عند المؤشر"],["Q","قص قبل المؤشر"],["W","قص بعد المؤشر"],["R","حذف وسد الفراغ"],["Delete","حذف"],["← →","إطار بإطار (Shift = ثانية)"],["+ / -","تكبير/تصغير التايم لاين"],["Ctrl+Z","تراجع"],["Ctrl+عجلة الماوس","تكبير"]];
+ const b=document.createElement("div");
+ b.style.cssText="background:#161c26;border:1px solid #ffffff26;border-radius:14px;padding:16px 20px;max-width:min(560px,94vw);max-height:80vh;overflow:auto;direction:rtl;font:700 14px CairoSB,sans-serif;color:#dfe9ff";
+ b.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px"><b style="font-size:16px">اختصارات</b><button id="kOvX" style="background:#26303f;border:0;color:#dfe9ff;border-radius:8px;padding:4px 12px;cursor:pointer;font:800 15px CairoSB,sans-serif">×</button></div>'+rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:4px 0;border-bottom:1px solid #ffffff10"><span style="color:#9fb3c8">'+r[0]+'</span><span>'+r[1]+'</span></div>').join("");
+ m.appendChild(b);document.body.appendChild(m);
+ m.onclick=e=>{if(e.target===m)m.remove()};
+ b.querySelector("#kOvX").onclick=()=>m.remove();
+ const esc=e=>{if(e.key==="Escape"){m.remove();document.removeEventListener("keydown",esc)}};
+ document.addEventListener("keydown",esc);
+};
 $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
 $("#bInsp").onclick=()=>{const el=$("#insp");if(!el)return;
  const L=mselList();
