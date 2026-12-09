@@ -4,6 +4,7 @@
  if(window.__PINFO)return;window.__PINFO=1;
  const st=document.createElement("style");
  st.textContent=`
+#lanes .lane{contain:layout style;content-visibility:auto;contain-intrinsic-size:auto 44px}
 #pinfo{margin:8px 10px 4px;padding:8px 10px;border:1px solid var(--ln,#2a2f3a);border-radius:10px;background:rgba(255,255,255,.03);font-size:12px}
 #pinfo b{display:block;margin-bottom:6px;font-size:12px}
 #pinfo .r{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
