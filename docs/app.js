@@ -2950,10 +2950,27 @@ function loadStickDemo(){
   var root=document.documentElement;
   var w=parseFloat(localStorage.getItem(KEY)||"")||360;
   var g=document.getElementById("grid"); if(!g)return;
+  var want=w;
   function apply(v){
+   want=v;
+   /* سقف ذكي: سيب على الأقل 300px للمفتش و380px للبريفيو، عشان مفيش قطع على أي مقاس شاشة */
+   var cap=Math.max(320,Math.min(640,window.innerWidth-680));
+   v=Math.max(320,Math.min(v,cap));
    root.style.setProperty("--libw",v+"px");
    try{g.style.setProperty("width","min("+v+"px,90vw)","important")}catch(_){}
-   try{var app=document.getElementById("app");if(app){var cs=getComputedStyle(app).gridTemplateColumns.split(" ");if(cs.length>1){cs[cs.length-1]=Math.round(v)+"px";app.style.setProperty("grid-template-columns",cs.join(" "),"important")}}}catch(_){}
+   try{
+    var app=document.getElementById("app");if(app){
+     var cs=getComputedStyle(app).gridTemplateColumns.split(" ");
+     if(cs.length===3&&window.innerWidth>820){
+      var rtl=(root.getAttribute("dir")!=="ltr"),li=rtl?2:0,out=cs.slice();
+      out[li]=Math.round(v)+"px";
+      var mw=-1,mx=0;
+      out.forEach(function(c,k){var n=parseFloat(c)||0;if(k!==li&&n>mx){mx=n;mw=k}});
+      if(mw>=0)out[mw]="minmax(0,1fr)";
+      app.style.setProperty("grid-template-columns",out.join(" "),"important");
+     }
+    }
+   }catch(_){}
   }
   apply(w);
   var h=document.createElement("div");
@@ -2972,6 +2989,7 @@ function loadStickDemo(){
    }catch(e){}
   }
   setInterval(place,350);
+  window.addEventListener("resize",function(){try{apply(want)}catch(_){}});
   var drag=null;
   h.addEventListener("pointerdown",function(e){drag={x:e.clientX,w:g.getBoundingClientRect().width};try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
   h.addEventListener("pointermove",function(e){
@@ -2984,7 +3002,7 @@ function loadStickDemo(){
   h.addEventListener("pointerup",function(){
    if(!drag)return;drag=null;
    var nw=parseFloat(root.style.getPropertyValue("--libw"))||360;
-   try{localStorage.setItem(KEY,String(Math.round(nw)))}catch(_){}
+   try{localStorage.setItem(KEY,String(Math.round(want)))}catch(_){}
   });
  }catch(e){}
 })();
