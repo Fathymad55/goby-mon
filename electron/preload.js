@@ -13,5 +13,10 @@ contextBridge.exposeInMainWorld("montageNative",{
     voices:()=>ipcRenderer.invoke("vs-voices"),
     speak:(o)=>ipcRenderer.invoke("vs-speak",o)
   },
+  update:{
+    onState:(cb)=>{try{ipcRenderer.on("upd-state",(e,st)=>cb(st))}catch(e){}},
+    check:()=>ipcRenderer.invoke("upd-check"),
+    restart:()=>ipcRenderer.invoke("upd-restart")
+  },
   onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}
 });

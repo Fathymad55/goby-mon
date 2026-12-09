@@ -1131,14 +1131,62 @@ function demo(){
  S.sel=null;hist=[];
 }
 // ================= UPDATER =================
+
+/* شريط تحديث غير مُقاطِع: مفيش reload ولا ريستارت من عندنا — القرار للمستخدم */
+function updateBanner(ver){
+  try{
+    var id="updBar";var old=document.getElementById(id);if(old)old.remove();
+    var b=document.createElement("div");b.id=id;
+    b.style.cssText="position:fixed;inset-inline:0;bottom:0;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 12px;background:#1b2436;color:#e8eefc;border-top:1px solid #3a4a68;font:600 13px Cairo,sans-serif";
+    var t=document.createElement("span");t.textContent=(window.I18N&&I18N.lang==="en")?"Update "+ver+" is ready. Save your work, then restart when you want.":"تحديث "+ver+" جاهز — احفظ شغلك، وشغّل النسخة الجديدة وقت ما تحب";
+    var go=document.createElement("button");go.textContent=(window.I18N&&I18N.lang==="en")?"Restart now":"شغّل النسخة الجديدة";
+    go.style.cssText="padding:5px 12px;border-radius:8px;border:0;background:#3d7bfd;color:#fff;font:700 13px Cairo,sans-serif;cursor:pointer";
+    go.onclick=function(){ if(document.body.dataset.dirty==="1" && !confirm((window.I18N&&I18N.lang==="en")?"Unsaved work may be lost. Continue?":"في شغل مش محفوظ. أكمل؟"))return; location.reload(); };
+    var x=document.createElement("button");x.textContent="✕";x.style.cssText="background:none;border:0;color:#9fb0c8;cursor:pointer;font-size:15px";
+    x.onclick=function(){b.remove()};
+    b.appendChild(t);b.appendChild(go);b.appendChild(x);document.body.appendChild(b);
+  }catch(e){}
+}
+
+
+/* حالة التحديث جوه التطبيق (نسخة سطح المكتب): بتعرض النسخة والحالة، والريستارت بقرار المستخدم */
+function updateBannerEx(text,btnText,onClick,spinner){
+  try{
+    var id="updBar";var old=document.getElementById(id);if(old)old.remove();
+    if(!text)return;
+    var b=document.createElement("div");b.id=id;
+    b.style.cssText="position:fixed;inset-inline:0;bottom:0;z-index:9999;display:flex;gap:10px;align-items:center;justify-content:center;padding:8px 12px;background:#1b2436;color:#e8eefc;border-top:1px solid #3a4a68;font:600 13px Cairo,sans-serif";
+    var t=document.createElement("span");t.textContent=text;b.appendChild(t);
+    if(btnText){var go=document.createElement("button");go.textContent=btnText;
+      go.style.cssText="padding:5px 12px;border-radius:8px;border:0;background:#3d7bfd;color:#fff;font:700 13px Cairo,sans-serif;cursor:pointer";
+      go.onclick=onClick;b.appendChild(go)}
+    if(!spinner){var x=document.createElement("button");x.textContent="✕";x.style.cssText="background:none;border:0;color:#9fb0c8;cursor:pointer;font-size:15px";x.onclick=function(){b.remove()};b.appendChild(x)}
+    document.body.appendChild(b);
+  }catch(e){}
+}
+(function nativeUpdateUI(){
+  try{
+    var n=window.montageNative&&window.montageNative.update;
+    if(!n||!n.onState)return;
+    var EN=function(){try{return window.I18N&&I18N.lang==="en"}catch(e){return false}};
+    n.onState(function(st){
+      if(!st)return;
+      if(st.state==="checking")updateBannerEx(EN()?"Checking for updates…":"بيتحقق من التحديثات…",null,null,true);
+      else if(st.state==="downloading")updateBannerEx((EN()?"Downloading update ":"بينزّل التحديث ")+(st.percent||0)+"%",null,null,true);
+      else if(st.state==="current"){var b=document.getElementById("updBar");if(b)b.remove()}
+      else if(st.state==="ready")updateBannerEx((EN()?"Update "+st.version+" is ready — restart when you like":"تحديث "+st.version+" جاهز — شغّل النسخة الجديدة وقت ما تحب"),(EN()?"Restart now":"شغّل النسخة الجديدة"),function(){try{n.restart()}catch(e){}});
+      else if(st.state==="error")updateBannerEx(EN()?"Update check failed":"تعذّر التحقق من التحديث",EN()?"Retry":"حاول تاني",function(){try{n.check()}catch(e){}});
+    });
+  }catch(e){}
+})();
+
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
   const localV=(window.BUILD_VERSION||VERSION||'0');
   const cmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
   const newer=/^\d+(\.\d+)*$/.test(String(v.version))&&cmp(v.version,localV)>0;
   if(newer&&/^https?:$/.test(location.protocol)){
    try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch(e){}
-   if((S.clips||[]).length===0){toast("تحديث "+v.version+" جاهز، جاري التطبيق");setTimeout(()=>location.reload(),1200)}
-   else toast("تحديث "+v.version+" جاهز — احفظ مشروعك الأول، مش بعمل reload وفيه شغل مفتوح")
+   updateBanner(v.version)
   }else if(manual)toast("أنت على آخر نسخة "+localV)}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 setInterval(()=>checkUpdate(false),600000);

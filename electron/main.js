@@ -28,16 +28,20 @@ app.whenReady().then(()=>{
   createWin();
   if(autoUpdater&&app.isPackaged){
     autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;
-    autoUpdater.on("update-downloaded",(i)=>{
-      dialog.showMessageBox(win,{type:"info",buttons:["إعادة التشغيل الآن","لاحقًا"],defaultId:0,cancelId:1,
-        title:"تحديث جاهز",message:"نزل تحديث جديد (v"+i.version+").","detail":"تحب تشغّل التطبيق بالنسخة الجديدة دلوقتي؟"}).then(r=>{if(r.response===0)autoUpdater.quitAndInstall()});
-    });
+    const sendU=st=>{try{if(win&&!win.isDestroyed())win.webContents.send("upd-state",st)}catch(e){}};
+    autoUpdater.on("checking-for-update",()=>sendU({state:"checking"}));
+    autoUpdater.on("update-available",i=>sendU({state:"downloading",version:i&&i.version,percent:0}));
+    autoUpdater.on("download-progress",pr=>sendU({state:"downloading",percent:Math.round((pr&&pr.percent)||0)}));
+    autoUpdater.on("update-not-available",()=>sendU({state:"current",version:app.getVersion()}));
+    autoUpdater.on("update-downloaded",i=>sendU({state:"ready",version:i&&i.version}));
     autoUpdater.on("error",()=>{});
     setTimeout(()=>{autoUpdater.checkForUpdates().catch(()=>{})},8000);
   }
 });
 app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
 app.on("activate",()=>{if(!win)createWin()});
+ipcMain.handle("upd-check",async()=>{try{if(autoUpdater)await autoUpdater.checkForUpdates()}catch(e){}return true});
+ipcMain.handle("upd-restart",async()=>{try{if(autoUpdater)autoUpdater.quitAndInstall()}catch(e){}return true});
 ipcMain.handle("save-file",async(e,{name,data})=>{
   const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath("videos"),name)});
   if(r.canceled||!r.filePath)return {ok:false};
