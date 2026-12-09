@@ -53,12 +53,21 @@
  }
  function thumbTool(id,params){
   const cv=document.createElement("canvas");cv.width=TH;cv.height=TH;
-  try{
+  /* بنرندر مباشرة على كانفس المصغرة ومرتين في كل تِك: أول رندر بيرسم حالة التحميل،
+     والتاني بيرسم المجسم (اتقاس: الأول 21 لون والتاني 809 لون). */
+  const draw=()=>{try{
    const tool=STC.get(id);
-   if(tool&&tool.render){const gl=document.createElement("canvas");gl.width=TH;gl.height=TH;
-    tool.render(gl,Object.assign({},tool.defaults?tool.defaults():{},params),0.6,{});
-    cv.getContext("2d").drawImage(gl,0,0);}
-  }catch(e){}
+   if(!tool||!tool.render||tool.stub)return;
+   const P=Object.assign({},tool.defaults?tool.defaults():{},params,{w:TH,h:TH});
+   tool.render(cv,P,0.6,{});
+   tool.render(cv,P,0.6,{});
+  }catch(e){}};
+  const run=()=>{draw();[60,200,500,1000,1800,2800,4200,6500,9000,12000,15000].forEach(ms=>setTimeout(draw,ms))};
+  try{
+   const t=STC.get(id);
+   if(!t||t.stub){if(window.STU&&STU.loadTool)STU.loadTool(id).then(run).catch(run);else run()}
+   else run();
+  }catch(e){run()}
   return cv;
  }
 
@@ -85,7 +94,8 @@
  function cards(){
   const out=[];
   if(window.RIG2D)for(const r of R2)out.push({n:r.n,sub:"2D مرسوم",cv:thumbRig(r),tool:"rig2d",params:rigParams(r,"idle")});
-  if(window.STC&&STC.get("char3d"))for(const [who,l] of [["man","راجل 3D"],["woman","ست 3D"],["teen","مراهق 3D"]])
+  const t3=window.STC&&STC.get("char3d");
+ if(t3&&!t3.stub)for(const [who,l] of [["man","راجل 3D"],["woman","ست 3D"],["teen","مراهق 3D"]])
    out.push({n:l,sub:"3D glTF",cv:thumbTool("char3d",{who:who,act:"walk"}),tool:"char3d",params:{who:who,act:"walk"}});
   return out;
  }
@@ -106,6 +116,8 @@
    d.onclick=()=>{add(c);close()};
    g.appendChild(d);
   });
+  /* مصغرات 3D بتبدأ «بيحمّل…» لحد ما المجسم يخلص — بنعيد الرسم لما يجهز
+     بدل ما الجاليري يفضل فاضي قدام المستخدم. */
   return list.length;
  }
  function add(c){
@@ -115,14 +127,28 @@
   try{toast&&toast("مقدرتش أضيف الشخصية")}catch(e){}
  }
  function open(){const ov=build();ov.style.display="flex";paint();
-  try{if(window.STCLIP&&STCLIP.need&&!STC.get("char3d")){STCLIP.need("char3d");let n=0;const iv=setInterval(()=>{n++;if(STC.get("char3d")||n>25){clearInterval(iv);if(OV&&OV.style.display!=="none")paint()}},400)}}catch(e){} }
+  /* لو الأداة لسه stub (ملفها ما اتحمّلش) بنحمّلها ونعيد الرسم لما تخلص —
+     قبل كده كان الجاليري بيفضل على «جاري الرسم…» للأبد. */
+  try{
+   const t=STC.get&&STC.get("char3d");
+   if(!t||t.stub){
+    const reload=()=>{if(OV&&OV.style.display!=="none")paint()};
+    if(window.STU&&STU.loadTool)STU.loadTool("char3d").then(reload).catch(()=>{});
+    let n=0;const iv=setInterval(()=>{n++;const tt=STC.get&&STC.get("char3d");if((tt&&!tt.stub)||n>20){clearInterval(iv);reload()}},500);
+   }
+  }catch(e){} }
  function close(){if(OV)OV.style.display="none"}
 
  function button(){
   if(document.getElementById("chgBtn"))return;
   const b=document.createElement("button");b.id="chgBtn";b.textContent="الشخصيات";
-  b.style.cssText="position:fixed;right:12px;bottom:96px;z-index:41;height:34px;padding:0 14px;border-radius:11px;border:1px solid #a78bfa66;background:#241a3a;color:#e6dcff;font-weight:800;font-size:12px;cursor:pointer";
-  b.onclick=open;document.body.appendChild(b);
+  /* الزرار مكانه في شريط الأدوات جنب «جودة المعاينة» — كان قبل كده position:fixed فوق
+     التايم لاين (bottom:96px) فكان عايم على التراكات ويغطيها. */
+  const host=document.getElementById("bQ");
+  b.style.cssText="height:30px;padding:0 12px;border-radius:9px;border:1px solid #a78bfa66;background:#241a3a;color:#e6dcff;font-weight:800;font-size:12px;cursor:pointer;margin-inline-start:6px;flex:0 0 auto";
+  if(host&&host.parentNode){host.parentNode.insertBefore(b,host.nextSibling)}
+  else{b.style.cssText+="position:fixed;right:12px;top:56px;z-index:41";document.body.appendChild(b)}
+  b.onclick=open;
  }
  function boot(){regTool();button();}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();

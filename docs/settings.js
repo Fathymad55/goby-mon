@@ -117,7 +117,7 @@ function renderGen(){
   var o=document.createElement("option");o.value=x[0];o.textContent=x[1];sel.appendChild(o);
  });
  try{sel.value=String(S.q)}catch(e){}
- sel.onchange=function(){try{S.q=+sel.value;sizeCanvas();req()}catch(e){}};
+ sel.onchange=function(){try{window.pqSet?pqSet(+sel.value,true):(S.q=+sel.value,sizeCanvas(),req())}catch(e){}};
  var qr=document.createElement("div");qr.className="row";qr.appendChild(sel);q.appendChild(qr);
  var mods=card("إدارة الموديولات","","موديول واحد شغال في اللحظة (التاب المفتوح) والباقي معلّق، ده اللي بيخلي التطبيق خفيف على 4 جيجا.");
  var row=document.createElement("div");row.className="row";

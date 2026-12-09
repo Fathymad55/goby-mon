@@ -34,7 +34,9 @@ const MODS={
   if(this.ft>34&&q>.25)q=q===1?.5:.25;
   else if(this.ft<18&&q<1&&d.tier==="high"&&w.tier!=="ثقيل")q=q===.25?.5:1;
   this.q=q;return q},
- applyQuality(){if(!this.auto)return;const q=this.plan();const tgt=QL.find(x=>Math.abs(x[0]-q)<.01);
+ applyQuality(){if(!this.auto)return;let q=this.plan();
+  try{if(window.pqManual&&pqManual()){const c=+window.__pqCeil||S.q;q=Math.min(q,c)}}catch(e){}
+  const tgt=QL.find(x=>Math.abs(x[0]-q)<.01);
   if(tgt&&S.q!==tgt[0]){S.q=tgt[0];try{qLabel();sizeCanvas();req()}catch(e){}}},
  onTab(t){this.tab=t;const mod=t==="wb"?"wb":t==="quran"?"quran":"core";this.sleepAllBut(mod);this.wake(mod)},
  async tick(){this.sample();this.applyQuality();this.paint()},

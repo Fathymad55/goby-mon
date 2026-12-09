@@ -169,10 +169,11 @@ const CAM3=(()=>{
   q("#c3r").onclick=()=>{S.cam3=Object.assign(def(),{on:b.on});S.camK3=[];req();paint()}}
  function mount(){if(document.getElementById("cam3P"))return;
   P=document.createElement("div");P.id="cam3P";P.style.cssText="position:fixed;left:228px;bottom:56px;z-index:40;width:250px;max-height:72vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";document.body.appendChild(P);
-  const b=document.createElement("button");b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="position:fixed;left:58px;bottom:12px;z-index:41;width:46px;height:34px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer";
+  const b=document.createElement("button");b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="height:30px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;font-size:11px;cursor:pointer;margin-inline-start:6px;flex:0 0 auto";
   b.onclick=()=>{const open=P.style.display==="none";
    if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none";dockPanel(P)}
-   else{P.style.display="none"}paint()};document.body.appendChild(b);
+   else{P.style.display="none"}paint()};
+  {const host=document.getElementById("bQ");if(host&&host.parentNode)host.parentNode.insertBefore(b,host.nextSibling);else document.body.appendChild(b)}
   const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
   b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
   b3.onclick=()=>start3D();document.body.appendChild(b3);

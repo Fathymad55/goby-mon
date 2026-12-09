@@ -332,14 +332,14 @@
   if(!isPhone())return;
   const menu=$("#mobMenu");if(!menu)return;
   const has=$("#pqSel");
-  if(has){const v=has.value||"0.35";try{S.q=+v;sizeCanvas();try{_rSig="";}catch(_){}req()}catch(e){}return}
+  if(has){const v=has.value||"0.35";try{if(window.pqSet)pqSet(+v,true)}catch(e){}return}
   const box=document.createElement("div");box.id="pqBox";box.style.cssText="display:flex;gap:6px;align-items:center;padding:2px 4px";
   const lab=document.createElement("span");lab.textContent="\u062c\u0648\u062f\u0629 \u0627\u0644\u0645\u0639\u0627\u064a\u0646\u0629";lab.style.cssText="font-size:11px;opacity:.8;white-space:nowrap";
   const sel=document.createElement("select");sel.id="pqSel";sel.style.cssText="flex:1;height:28px;font-size:12px;border-radius:8px";
   [["0.35","\u0645\u0646\u062e\u0641\u0636\u0629"],["0.5","\u0645\u062a\u0648\u0633\u0637\u0629"],["0.75","\u0639\u0627\u0644\u064a\u0629"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;sel.appendChild(o)});
   let cur="0.35";try{cur=localStorage.getItem("goby_pq")||"0.35"}catch(e){}
   sel.value=cur;
-  const apply=v=>{try{localStorage.setItem("goby_pq",v)}catch(e){}try{S.q=+v;sizeCanvas();try{_rSig="";}catch(_){}req()}catch(e){}};
+  const apply=v=>{try{if(window.pqSet)return pqSet(+v,true)}catch(e){}try{localStorage.setItem("goby_pq",v)}catch(e){}try{S.q=+v;sizeCanvas();try{_rSig="";}catch(_){}req()}catch(e){}};
   sel.onchange=()=>apply(sel.value);
   box.append(lab,sel);menu.appendChild(box);
   apply(cur);
