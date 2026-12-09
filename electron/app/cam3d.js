@@ -106,7 +106,15 @@ const CAM3=(()=>{
   ax.globalAlpha=1;ax.globalCompositeOperation="source-over";
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(MBA,0,0,cw,ch);ctx.restore();return true}
  // ---- تحكم ----
- function setVal(k,v){const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
+ /* الكاميرا مالهاش تأثير غير على طبقات معلّمة 3D. لو مفيش ولا طبقة 3D، بنحوّل الطبقات المرئية (ميديا/نص/عناصر) لـ3D بعمق 0 عشان أي إعداد يبان فورًا. */
+ function ensure3D(){try{
+  const vis=S.clips.filter(c=>c.type==="media"||c.type==="text"||c.type==="shape");
+  if(!vis.length||vis.some(c=>c.p&&c.p.d3))return;
+  try{snap()}catch(e){}
+  vis.forEach(c=>{c.p=c.p||{};c.p.d3=true;if(c.p.z3===undefined)c.p.z3=0});
+  try{toast("حوّلت "+vis.length+" طبقة لـ3D عشان الكاميرا تأثّر عليها")}catch(e){}
+ }catch(e){}}
+ function setVal(k,v){ensure3D();const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
   if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;
   try{if(typeof _rSig!=="undefined")_rSig=""}catch(e){}
   req()}
@@ -163,7 +171,7 @@ const CAM3=(()=>{
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
   const q=s=>P.querySelector(s);
   const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
-  q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;req()};
+  q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
   P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(i.dataset.c3==="d"?2:0)}});
   q("#c3e").onchange=e=>{ease=e.target.value};q("#c3k").onclick=kfAdd;q("#c3d").onclick=kfDel;
