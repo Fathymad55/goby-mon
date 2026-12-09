@@ -67,8 +67,8 @@
   const top=$("#top");if(!top||$("#projbar"))return;
   const bar=document.createElement("div");bar.id="projbar";
   bar.innerHTML='<input id="pjName" placeholder="اسم المشروع" title="اسم المشروع (بيتسمّى بيه ملف التصدير)">'+
-   '<input id="pjW" type="number" min="16" max="4096" step="2" title="العرض">×'+
-   '<input id="pjH" type="number" min="16" max="4096" step="2" title="الارتفاع">'+
+   '<span class="pj-u">ع</span><input id="pjW" type="number" min="16" max="4096" step="2" title="العرض">×'+
+   '<span class="pj-u">ط</span><input id="pjH" type="number" min="16" max="4096" step="2" title="الارتفاع">'+
    '<select id="pjFps" title="معدل الفريمات"><option>24</option><option>25</option><option>30</option><option>50</option><option>60</option></select>'+
    '<input id="pjDur" type="number" min="1" max="3600" step="1" title="مدة المشروع بالثواني"><span class="pj-u">ث</span>';
   top.insertBefore(bar,top.firstChild);

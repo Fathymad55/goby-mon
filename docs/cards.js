@@ -147,11 +147,12 @@
    ctx.beginPath();ctx.ellipse(cx+Math.sin(ang)*bh*.3,cy+bh*1.02,bw*.42,bh*.055,0,0,TAU);ctx.fill();ctx.restore();
   }
   /* التعليق */
-  const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;   /* نهاية التعليق = حد اللوح العلوي، فاللوح كله تحت المشبك */
+  const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;
+  try{if(window.CARDS)window.CARDS.lastRect={x:rx,y:ry,w:bw,h:bh,ax:ax,ay:ay,ang:ang}}catch(e){}   /* نهاية التعليق = حد اللوح العلوي، فاللوح كله تحت المشبك */
   if(FACE){
    /* الكابشن جزء من سطح الكارت: بنضمه لمساحة الوش عشان يتلف مع الكارت */
    const capTxt0=(c.card&&c.card.cap)||P.cap||"";
-   FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad};
+   FACE.rect={x:rx,y:ry,w:bw,h:bh,bh:bh,ax:ax,ay:ay,cx:cx,cy:cy,rad:rad,ang:ang};
   }
   ctx.save();ctx.strokeStyle=d.hang==="string"?"#d8cfbb":"#a9a9a9";ctx.fillStyle=ctx.strokeStyle;
   if(!FACE&&!noHang){

@@ -12,11 +12,11 @@
   function ls(k, v) {
     try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; }
   }
-  function cfg() { return { url: ls(K_URL) || RELAY, key: ls(K_KEY), on: ls(K_ON) === '1' }; }
+  function cfg() { var k = ls(K_KEY), f = ls(K_ON); return { url: ls(K_URL) || RELAY, key: k, on: (f === '1') || (!!k && f !== '0') }; }
   function save(c) {
     if (c.url !== undefined) ls(K_URL, c.url);
     if (c.key !== undefined) ls(K_KEY, c.key);
-    if (c.on !== undefined) ls(K_ON, c.on ? '1' : null);
+    if (c.on !== undefined) ls(K_ON, c.on ? '1' : '0');
     apply();
   }
   function spec(text) {

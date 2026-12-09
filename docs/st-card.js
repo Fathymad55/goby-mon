@@ -462,24 +462,34 @@
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
    }
    const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
-   let skM=null,skX=0,skY=0;
+   let skDraw=null;
    if(SHK&&SHAPE_SRC[SHK]&&(p.tpl||"board")==="board"){
-    const bx=cardBox(src.getContext("2d"),w,h);
-    const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
-    const x=Math.max(0,bx.x0-pad),y=Math.max(0,bx.y0-pad);
-    const tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2),th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
+    const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
+    let x,y,tw,th,rot=0,RAX0=0,RAY0=0;
+    if(fr0&&fr0.w>8&&fr0.h>8){
+     const pad=Math.max(6,Math.round(fr0.w*0.05));
+     x=Math.round(fr0.x-pad);y=Math.round(fr0.y-pad);
+     tw=Math.round(fr0.w+pad*2);th=Math.round(fr0.h+pad*2);
+     rot=+fr0.ang||0;RAX0=fr0.ax;RAY0=fr0.ay;
+    }else{
+     const bx=cardBox(src.getContext("2d"),w,h);
+     const pad=Math.max(6,Math.round((bx.x1-bx.x0)*0.06));
+     x=Math.max(0,bx.x0-pad);y=Math.max(0,bx.y0-pad);
+     tw=Math.min(w-x,(bx.x1-bx.x0)+pad*2);th=Math.min(h-y,(bx.y1-bx.y0)+pad*2);
+    }
     const m=(tw>8&&th>8)?shapeMask(SHK,tw,th):null;
     if(m){
-     skM=m.mask;skX=x;skY=y;
      const sg=src.getContext("2d");
-     sg.save();sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y);sg.restore();
+     const withRot=function(fn){sg.save();if(rot){sg.translate(RAX0,RAY0);sg.rotate(rot);sg.translate(-RAX0,-RAY0)}try{fn()}finally{sg.restore()}};
+     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y)};
+     withRot(clipMask);
      if(timg&&timg.width){
       const tmp=offShape(w,h),tg=tmp.getContext("2d");
       tg.setTransform(1,0,0,1,0,0);tg.clearRect(0,0,w,h);
       tg.save();tg.beginPath();tg.rect(x,y,tw,th);tg.clip();drawCover(tg,timg,x,y,tw,th);tg.restore();
       tg.globalCompositeOperation="destination-in";tg.drawImage(m.mask,x,y);
       tg.globalCompositeOperation="source-over";
-      sg.save();sg.globalCompositeOperation="destination-over";sg.drawImage(tmp,0,0);sg.restore();
+      withRot(function(){sg.globalCompositeOperation="destination-over";sg.drawImage(tmp,0,0)});
      }
      if(SHK==="burn"){
       const ch=offShape(w,h),cg=ch.getContext("2d");
@@ -494,19 +504,21 @@
       cg.globalCompositeOperation="source-atop";
       cg.globalAlpha=.45;cg.fillStyle="#3a2416";cg.fillRect(0,0,w,h);
       cg.globalAlpha=1;cg.globalCompositeOperation="source-over";
-      sg.save();sg.drawImage(ch,0,0);sg.restore();
+      withRot(function(){sg.drawImage(ch,0,0)});
      }
+     skDraw=function(){withRot(clipMask)};
     }
    }
    const TXS=(p.texts&&p.texts.length)?p.texts:[];
    if(TXS.length){
     const tx2=src.getContext("2d");
-    const fr=(window.__CARDFACE&&window.__CARDFACE.rect)||null;
+    const fr=(window.__CARDFACE&&window.__CARDFACE.rect)||(window.CARDS&&window.CARDS.lastRect)||null;
     const rw=fr?fr.w:Math.min(w,h)*.62, rh=fr?fr.h:rw*1.28;
     const rx=fr?fr.x:(w-rw)/2, ry=fr?fr.y:(h-rh)/2;
     this._boxes=[];this._rect={x:rx,y:ry,w:rw,h:rh,cw:w,ch:h};
     tx2.save();
     tx2.direction="rtl";tx2.textAlign="center";tx2.textBaseline="middle";
+    const RANG=(fr&&fr.ang)?fr.ang:0, RAX=(fr&&fr.ax!=null)?fr.ax:0, RAY=(fr&&fr.ay!=null)?fr.ay:0;
     for(let i=0;i<TXS.length;i++){
      const el=TXS[i]||{};const full=String(el.t==null?"":el.t);if(!full)continue;
      const sz=Math.max(4,Math.round(rw*(+el.s||.12)));
@@ -520,6 +532,9 @@
      else if(el.tw==="word"){const ws=full.split(/\s+/).filter(Boolean);const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ws.slice(0,n).join(" ")}
      else if(el.tw==="line"){const ls=full.split("\n");const n=Math.max(0,Math.floor((tt-t0)*spd));shown=ls.slice(0,n).join("\n")}
      const cxp=rx+rw*(el.x==null?.5:+el.x), cyp=ry+rh*(el.y==null?.5:+el.y);
+     const pinned=(el.pin==null?1:el.pin)?1:0;
+     const ROT=(pinned&&RANG)?1:0;
+     if(ROT){tx2.save();tx2.translate(RAX,RAY);tx2.rotate(RANG);tx2.translate(-RAX,-RAY)}
      const olw=Math.max(0,+el.olw||0), shb=Math.max(0,+el.shb||0), shd=Math.max(0,+el.shd||0);
      const lines=String(shown).split("\n");
      const lh=sz*1.35;
@@ -541,9 +556,10 @@
       mwMax=Math.max(mwMax,tx2.measureText(ln).width);
      }
      if(this._boxes)this._boxes[i]={x:cxp-mwMax/2,y:cyp-lh*lines.length/2,w:mwMax,h:lh*lines.length};
+     if(ROT)tx2.restore();
     }
     tx2.restore();
-    if(skM){const sg3=src.getContext("2d");sg3.save();sg3.globalCompositeOperation="destination-in";sg3.drawImage(skM,skX,skY);sg3.restore()}
+    if(skDraw)skDraw();
    }
    if(unf>0&&tt<unf){
     let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
@@ -764,6 +780,7 @@
         <option value="900" ${(+el.w||700)===900?"selected":""}>أسود</option>
        </select>
        <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" data-tk="it" ${el.it?"checked":""}><span>مائل</span></label>
+       <label class="ds-chk" style="margin:0;flex:none"><input type="checkbox" data-tk="pin" ${(el.pin==null?1:el.pin)?"checked":""}><span>مثبّت</span></label>
        <select class="ds-in" data-tk="tw" style="flex:1;min-width:0">
         <option value="" ${!el.tw?"selected":""}>بدون كتابة</option>
         <option value="letter" ${el.tw==="letter"?"selected":""}>حرف حرف</option>
@@ -783,6 +800,7 @@
      const a=getT();if(!a[i])return;
      const NUM={s:1,f:1,olw:1,shd:1,shb:1,w:1,tws:1,st:1};
      if(k==="it"){a[i].it=e.target.checked?1:0}
+     else if(k==="pin"){a[i].pin=e.target.checked?1:0}
      else{
       a[i][k]=NUM[k]?(+e.target.value||0):e.target.value;
       if(k==="s"&&!(+e.target.value>0))a[i][k]=.12;
