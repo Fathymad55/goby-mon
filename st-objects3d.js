@@ -17,6 +17,31 @@
     wireframe:!!p.wire,transparent:true,opacity:.96});
   return new THREE.MeshBasicMaterial({color:new THREE.Color(c)});
  }
+function loadGlbInto(GRP,p){
+  const it=(window.MODELS3D||[]).find(m=>m.id===p.model);
+  if(!it)return;
+  const go=()=>{
+   try{
+    const L=new THREE.GLTFLoader();
+    L.load(it.file,g=>{
+     try{
+      const o=g.scene;
+      const sm=it.size_m||[1,1,1];
+      const k=4/Math.max(.001,Math.max(sm[0],sm[1],sm[2]));
+      o.scale.setScalar(k);
+      o.position.y=-(sm[1]*k)/2;
+      o.traverse(n=>{if(n.isMesh&&n.material){n.material.envMapIntensity=1;if(n.material.metalness!=null)n.material.metalness=Math.min(1,(n.material.metalness||0)+.15*(p.metal||0))}});
+      GRP.add(o);
+     }catch(e){}
+    },undefined,()=>{});
+   }catch(e){}
+  };
+  if(window.THREE&&THREE.GLTFLoader){go();return}
+  const s2=document.createElement("script");s2.src="vendor/three/GLTFLoader.js";
+  s2.onload=()=>{try{new THREE.GLTFLoader();go()}catch(e){}};
+  s2.onerror=()=>{};
+  document.head.appendChild(s2);
+ }
  function build(p){
   if(!R){
    const c=document.createElement("canvas");
@@ -33,6 +58,7 @@
   const d2=new THREE.DirectionalLight(0x88aaff,.6*L);d2.position.set(-5,-3,-4);S.add(d2);
   const pt=new THREE.PointLight(0xff88cc,.8*L,40);pt.position.set(0,0,6);S.add(pt);
   GRP=new THREE.Group();S.add(GRP);
+  if(p.model){loadGlbInto(GRP,p);return}
   const A=mat(p,p.c1),B=mat(p,p.c2),W=mat(p,"#ffffff");
   const K=p.kind,n=Math.max(2,Math.min(24,p.count||6));
 
@@ -159,7 +185,7 @@
  function render(cv,p,t){
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
-  const sig=[p.kind,p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h,p.transparentBg].join("~");
+  const sig=[p.kind,p.model||"",p.count,p.c1,p.c2,p.bg,p.metal,p.rough,p.light,p.camZ,p.wire,p.w,p.h,p.transparentBg].join("~");
   if(sig!==SIG||!S){SIG=sig;build(p)}
   const ang=t*Math.PI*2*(p.speed||0);
   GRP.rotation.y=ang;
@@ -190,7 +216,12 @@
   const items=[["atom","ذرة"],["dna","DNA"],["molecule","جزيء"],["gear","ترس"],["planet","كوكب بحلقة"],
    ["shield","درع"],["rocket","صاروخ"],["pyramid","هرم"],["lattice","شبكة بلورية"],["cell","خلية"],
    ["heart","قلب"],["globe","كرة أرضية"],["toolbox","صندوق أدوات"]];
-  h.innerHTML=`<label class="ds-lab">المجسم</label>
+  const CATAR={buildings:"مبانٍ",vehicles:"عربيات",aircraft:"طيارات",armored:"مدرعات",trees:"شجر",street:"فرش شارع"};
+  const MD=(window.MODELS3D||[]);
+  const mopts=Object.keys(CATAR).map(c=>{const L2=MD.filter(m=>m.category===c);if(!L2.length)return "";
+   return `<optgroup label="${CATAR[c]}">`+L2.map(m=>`<option value="${m.id}" ${p.model===m.id?"selected":""}>${m.ar}</option>`).join("")+`</optgroup>`}).join("");
+  h.innerHTML=`${MD.length?`<label class="ds-lab">مجسم جاهز (${MD.length} — بالمتر، Y فوق، الوش +Z)</label><select class="ds-in" id="oMdl"><option value="">— هندسة مرسومة (تحت) —</option>${mopts}</select>`:""}
+   <label class="ds-lab">المجسم</label>
    <div class="ds-seg" id="oK">${items.map(([v,l])=>`<button data-v="${v}" class="${p.kind===v?"on":""}">${l}</button>`).join("")}</div>
    ${rng("count","عدد العناصر",3,24,1)}
    ${rng("speed","سرعة الدوران",0,1.5,.05)}
@@ -207,6 +238,8 @@
    </div>
    <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="oWire">شبكي / مصمت</button></div>
    <p class="ds-note">كل مجسم مبني من هندسة حقيقية (كرة، أسطوانة، شكل مسحوب) — مش صورة مسطحة بتلف.</p>`;
+  const msel=h.querySelector("#oMdl");
+  if(msel)msel.onchange=()=>{const v=msel.value;ctx.set(v?{model:v,kind:"glb"}:{model:"",kind:"atom"},true)};
   const seg=h.querySelector("#oK");
   seg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
    [...seg.children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({kind:b.dataset.v},true)};
