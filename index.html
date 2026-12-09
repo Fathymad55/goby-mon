@@ -246,6 +246,12 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
 @font-face{font-family:TajawalSB;src:url("assets/fonts/Tajawal-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 @font-face{font-family:AmiriSB;src:url("assets/fonts/Amiri-Bold.ttf") format("truetype");font-weight:700;font-display:swap}
 </style>
+<style id="libw-css">
+:root{--libw:360px}
+html #grid,html #lib #grid{width:min(var(--libw),90vw)!important}
+html #grid.fxbig .it canvas,html #grid.fxbig .it .ph{aspect-ratio:4/5}
+html #grid .it{min-height:0}
+</style>
 </head><body>
 <button id="mvTog">الخصائص</button>
 <div id="sbub"></div>

@@ -996,7 +996,7 @@ async function addSfx(s,at,level){try{const ab=await (await fetch(s.file)).array
  if(c){c.src=s.file;c.sfx=s.id;c.licence=s.licence;c.author=s.author}
  try{toast("المؤثر «"+s.ar+"» اتحط على التايم لاين — تسجيل حقيقي "+(s.licence||"")+" · "+(s.author||""))}catch(e){}
  return c}catch(e){try{toast("مقدرتش أحمّل المؤثر")}catch(_){}return null}}
-function buildGrid(){const g=$("#grid");g.innerHTML="";
+function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
  const bar=document.createElement("div");bar.className="libBar";
  bar.innerHTML='<button class="libTab'+(FAVON?"":" on")+'" data-f="0">الكل</button><button class="libTab'+(FAVON?" on":"")+'" data-f="1">\u2605 المفضلة</button><span class="libCnt"></span>';
  setTimeout(function(){
@@ -2941,4 +2941,46 @@ function loadStickDemo(){
  const _insp=insp;insp=function(){_insp.apply(this,arguments);try{group()}catch(e){}};
  window.__inspGroup=group;
  setTimeout(function(){try{group()}catch(e){}},1500);
+})();
+
+/* ===== عرض المكتبة: سحب من الحرف + حفظ (يشتغل على كل التابات) ===== */
+(function(){
+ try{
+  var KEY="goby.libw";
+  var root=document.documentElement;
+  var w=parseFloat(localStorage.getItem(KEY)||"")||360;
+  var g=document.getElementById("grid"); if(!g)return;
+  function apply(v){root.style.setProperty("--libw",v+"px");try{g.style.setProperty("width","min("+v+"px,90vw)","important")}catch(_){}}
+  apply(w);
+  var h=document.createElement("div");
+  h.id="libGrip";
+  h.title="اسحب لتغيير عرض المكتبة";
+  h.style.cssText="position:fixed;z-index:31;width:12px;cursor:ew-resize;display:none;border-radius:6px;background:linear-gradient(180deg,#ffffff00,#ffffff22,#ffffff00)";
+  document.body.appendChild(h);
+  function place(){
+   try{
+    var r=g.getBoundingClientRect(),rtl=(root.getAttribute("dir")!=="ltr");
+    var vis=getComputedStyle(g).display!=="none"&&r.width>0;
+    h.style.display=vis?"block":"none";
+    if(!vis)return;
+    h.style.top=r.top+"px";h.style.height=r.height+"px";
+    h.style.left=((rtl?r.left:r.right)-6)+"px";
+   }catch(e){}
+  }
+  setInterval(place,350);
+  var drag=null;
+  h.addEventListener("pointerdown",function(e){drag={x:e.clientX,w:g.getBoundingClientRect().width};try{h.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  h.addEventListener("pointermove",function(e){
+   if(!drag)return;
+   var rtl=(root.getAttribute("dir")!=="ltr");
+   var d=rtl?(drag.x-e.clientX):(e.clientX-drag.x);
+   var nw=Math.max(320,Math.min(640,drag.w+d));
+   apply(nw);place();
+  });
+  h.addEventListener("pointerup",function(){
+   if(!drag)return;drag=null;
+   var nw=parseFloat(root.style.getPropertyValue("--libw"))||360;
+   try{localStorage.setItem(KEY,String(Math.round(nw)))}catch(_){}
+  });
+ }catch(e){}
 })();

@@ -158,7 +158,7 @@
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"chain",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,unf:0.8}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="9:16")return {w:720,h:1280};
@@ -173,7 +173,25 @@
    driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
-   try{CARDS.draw(g,c,Math.max(0,t||0),w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   const unf=+p.unf||0;
+   const tt=Math.max(0,t||0);
+   if(unf>0&&tt<unf){
+    /* التفريدة: الكارت بيتفرد من فوق لتحت بحركة ناعمة + كرمشة عند خط الطي */
+    const off=document.createElement("canvas");off.width=w;off.height=h;
+    try{CARDS.draw(off.getContext("2d"),c,tt,w,h,w*.5,h*.5)}catch(e){}
+    let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
+    const H=Math.max(2,h*u);
+    g.save();g.beginPath();g.rect(0,0,w,H);g.clip();
+    const tilt=0.06*(1-u);                     /* ميل بسيط بيختفي مع الفرد */
+    g.translate(0,0);g.transform(1,0,0,1-tilt*0.5,0,H*tilt*0.25);
+    g.drawImage(off,0,0);g.restore();
+    const sg=g.createLinearGradient(0,H-Math.max(18,h*.07),0,H);
+    sg.addColorStop(0,"rgba(0,0,0,0)");sg.addColorStop(1,"rgba(0,0,0,.38)");
+    g.save();g.fillStyle=sg;g.fillRect(0,H-Math.max(18,h*.07),w,Math.max(18,h*.07));
+    g.fillStyle="rgba(255,255,255,.28)";g.fillRect(0,H-2,w,2);g.restore();
+   }else{
+    try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   }
   },
   /* أصوات الكارت: بتتحسب من نفس فيزياء الحركة اللي cards.js بيرسم بيها،
      فالضربة بتقع على الحركة نفسها مش على ساعة الحيط. */
