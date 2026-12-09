@@ -8,3 +8,11 @@ android/assets/
 android/build/
 android/*.jks
 android/*.apk
+
+# scratch / test copies — never commit user media or build copies
+dist2/
+__*
+*__clip*
+*__test*
+*__cut*
+/downloads/
