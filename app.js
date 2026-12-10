@@ -439,14 +439,14 @@ function clipBadges(c){
 }
 function fitZoomTL(){const w=Math.max(160,(sc.clientWidth||360)-2);return clamp(w/Math.max(.5,+S.dur||5),1,300)}
 /* أيقونة مؤثرات الكليب: SVG بـ26 عقدة كانت بتتكرر على كل كليب. دلوقتي بتتحوّل مرة واحدة لصورة ويبقى الكليب عقدة واحدة بدلها (بناء التايم لاين أسرع). */
-let _fxIco=null;
+let _fxIco=null,_fxBg=null;
 function fxIcoHTML(){
  if(_fxIco===null){
   try{
    const h=ICON("fx",15),m=/<svg[\s\S]*<\/svg>/.exec(h);
    if(m){let sv=m[0];if(!/xmlns=/.test(sv))sv=sv.replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg"');
     /* الأيقونة بقت خلفية على الزرار نفسه بدل عقدة <i> جوه كل كليب */
-    const st=document.createElement("style");st.textContent=".fxb{background:url(\"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(sv)+"\") center/contain no-repeat}.fxb .fxi{display:none}";document.head.appendChild(st);_fxIco=''}
+    _fxBg='url(\"data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sv)+'\")';_fxIco=''}
    else return h;
   }catch(e){return "FX"}
  }
@@ -461,6 +461,7 @@ S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("d
  d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+(["text","shape","media","bg"].includes(c.type)?`<b class="fxb" data-id="${c.id}" title="مؤثرات الكليب">${fxIcoHTML()}</b>`:"")+clipBadges(c);ln.appendChild(d);
  if(c.type==="audio"&&!c.buf&&c.synth){try{c.buf=bufferOf(c)}catch(e){}}
  if(c.type==="audio"&&!c.buf&&!c.synth&&!c._dec&&(c.file||c.src)){c._dec=1;try{ensureClipAudio().then(()=>{c._dec=0;setTimeout(()=>{document.querySelectorAll("#lanes .clip").forEach(el2=>{const cc=clipById(el2.dataset.id);if(cc&&cc.type==="audio"&&cc.buf){const o2=el2.querySelector("canvas.cv");if(o2)o2.remove();paintClip(el2,cc)}})},80)}).catch(()=>{c._dec=0})}catch(e){c._dec=0}}
+ if(_fxBg){const _fb=d.querySelector(".fxb");if(_fb){_fb.style.backgroundImage=_fxBg;_fb.style.backgroundSize="contain";_fb.style.backgroundPosition="center";_fb.style.backgroundRepeat="no-repeat"}}
  paintClip(d,c);
  if(c.type==="media"&&c.el&&c.el.tagName==="IMG"&&!c.el.complete){try{c.el.addEventListener("load",()=>{setTimeout(()=>{const el3=document.querySelector('.clip[data-id="'+c.id+'"]');if(el3){const o3=el3.querySelector("canvas.cv");if(o3)o3.remove();paintClip(el3,c)}},60)},{once:true})}catch(e){}}
 });
