@@ -17,3 +17,5 @@ __*
 *__cut*
 /downloads/
 electron/tts-python/
+reports/
+node_modules/
