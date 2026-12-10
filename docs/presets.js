@@ -13,24 +13,48 @@ const PAL_FAMS=[
  {k:"mono",n:"مونو",h0:220,h1:220,s0:0,s1:8,l0:78,l1:96,gl:56,st:6},
  {k:"contrast",n:"تباين عالي",h0:0,h1:60,s0:88,s1:100,l0:72,l1:88,gl:50,st:0},
  {k:"candy",n:"كاندي",h0:288,h1:360,s0:70,s1:94,l0:70,l1:86,gl:56,st:12},
- {k:"earth",n:"ترابي",h0:24,h1:120,s0:34,s1:56,l0:62,l1:78,gl:40,st:16}
+ {k:"earth",n:"ترابي",h0:24,h1:120,s0:34,s1:56,l0:62,l1:78,gl:40,st:16},
+ {k:"ocean",n:"محيط",h0:186,h1:216,s0:70,s1:96,l0:48,l1:66,gl:36,st:8},
+ {k:"ice",n:"جليدي",h0:172,h1:196,s0:36,s1:58,l0:86,l1:95,gl:74,st:30},
+ {k:"mint",n:"نعناعي",h0:150,h1:172,s0:52,s1:74,l0:74,l1:88,gl:60,st:18},
+ {k:"forest",n:"غابة",h0:96,h1:140,s0:44,s1:68,l0:52,l1:70,gl:34,st:10},
+ {k:"sand",n:"رملي",h0:32,h1:44,s0:26,s1:44,l0:78,l1:90,gl:64,st:26},
+ {k:"rust",n:"صدأ",h0:10,h1:26,s0:58,s1:80,l0:44,l1:60,gl:30,st:6},
+ {k:"berry",n:"توت",h0:306,h1:338,s0:56,s1:82,l0:56,l1:74,gl:38,st:10},
+ {k:"violet",n:"بنفسجي",h0:262,h1:288,s0:60,s1:88,l0:62,l1:80,gl:44,st:8},
+ {k:"royal",n:"ملكي",h0:246,h1:264,s0:74,s1:96,l0:40,l1:58,gl:28,st:6},
+ {k:"sunset",n:"غروب",hs:[12,20,28,336,344,352,8,16,340,348],h0:16,h1:348,s0:76,s1:98,l0:58,l1:76,gl:44,st:8}
 ];
 const PAL_VARS=["فاتح","غامق","هادئ","جريء","كلاسيك","عصري","ناعم","قوي","مضيء","عميق"];
 const PALETTES=(()=>{
  const out=[];
- PAL_FAMS.forEach(f=>{
+ /* فاصل بسيط بين لونين على عجلة HSL — بيستخدم عشان نضمن مفيش لوحة مكررة */
+ const hd=(a,b)=>{let d=Math.abs(a-b)%360;return d>180?360-d:d};
+ const clash=(h,s,l)=>{
+  for(const p of out){
+   const q=p._hsl;
+   if(hd(h,q[0])<9&&Math.abs(s-q[1])<9&&Math.abs(l-q[2])<5)return true;
+  }
+  return false;
+ };
+ PAL_FAMS.forEach((f,fi)=>{
   for(let i=0;i<10;i++){
    const t=i/9;
-   const h=f.hs?f.hs[i]:Math.round(f.h0+(f.h1-f.h0)*t);
-   const s=Math.round(f.s0+(f.s1-f.s0)*((i%3)/2));
-   const l=Math.round(f.l0+(f.l1-f.l0)*(i/9));
+   const h0=f.hs?f.hs[i]:Math.round(f.h0+(f.h1-f.h0)*t);
+   const s0=Math.round(f.s0+(f.s1-f.s0)*((i%3)/2));
+   const l0=Math.round(f.l0+(f.l1-f.l0)*(i/9));
+   let h=h0,s=s0,l=l0,tries=0;
+   /* لو اللون قريب من لوحة موجودة، نبعّد الإضاءة شوية لحد ما يبقى مختلف */
+   while(fi>=10&&clash(h,s,l)&&tries<8){l=Math.max(28,Math.min(94,l+(tries%2?7:-7)-Math.floor(tries/2)*2));tries++}
    const fill=`hsl(${h} ${s}% ${l}%)`;
    const glow=`hsl(${(h+16)%360} ${Math.min(100,s+8)}% ${Math.max(30,f.gl)}%)`;
    const stroke=`hsl(${h} ${Math.max(12,s-38)}% ${f.st}%)`;
    const icon=`hsl(${(h+34)%360} ${Math.min(100,s+12)}% ${Math.min(78,Math.max(52,l-6))}%)`;
-   out.push({id:f.k+"-"+(i+1),fam:f.k,famN:f.n,name:f.n+" · "+PAL_VARS[i],fill,glow,stroke,icon});
+   const p={id:f.k+"-"+(i+1),fam:f.k,famN:f.n,name:f.n+" · "+PAL_VARS[i],fill,glow,stroke,icon,_hsl:[h,s,l]};
+   out.push(p);
   }
  });
+ out.forEach(p=>{delete p._hsl});
  return out;
 })();
 let _palSel=null,_palQ="",_palFam="all";
@@ -48,7 +72,7 @@ function palApply(p,quiet){
 }
 function palCard(){
  const cur=PALETTES.find(p=>p.id===S.palId);
- return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحة الألوان</b><span class="ds-badge">100 لوحة</span></div>
+ return `<div class="ds-card" id="palCard"><div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحة الألوان</b><span class="ds-badge">${PALETTES.length} لوحة</span></div>
   <p class="ds-note" style="margin-top:0">${cur?("الحالية: <b>"+cur.name+"</b>"):"اختار لوحة تطبّق على كل النصوص (لون + هالة + حد) والأيقونات مرة واحدة."}</p>
   <div class="ds-acts"><button class="ds-btn pri" id="palOpen">${cur?"تغيير اللوحة":"افتح اللوحات"}</button></div></div>`;
 }
@@ -58,7 +82,7 @@ function palOpen(){
  ov.style.cssText="position:fixed;inset:0;z-index:330;background:#000b;backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:14px";
  const fams=[["all","الكل"]].concat(PAL_FAMS.map(f=>[f.k,f.n]));
  ov.innerHTML=`<div class="ds-card" style="max-width:760px;width:100%;max-height:90vh;display:flex;flex-direction:column">
-  <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحات الألوان</b><span class="ds-badge">100 هوية</span></div>
+  <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>لوحات الألوان</b><span class="ds-badge">${PALETTES.length} هوية</span></div>
   <div class="ds-row" style="gap:8px;align-items:center"><input class="ds-in" id="palSearch" placeholder="ابحث بالاسم أو العائلة…" style="flex:1"><button class="ds-btn gh" id="palX" style="flex:0 0 auto">إغلاق</button></div>
   <div class="ds-seg" id="palFams" style="margin-top:8px;flex-wrap:wrap"></div>
   <div id="palGrid" style="margin-top:10px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:8px;padding:2px"></div>
