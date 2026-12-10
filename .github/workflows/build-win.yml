@@ -16,6 +16,38 @@ jobs:
       - name: Build web dist
         shell: bash
         run: python build.py
+      - name: Bundle Python + TTS deps (local speech sidecar)
+        shell: pwsh
+        run: |
+          $v = "3.11.9"
+          Invoke-WebRequest "https://www.python.org/ftp/python/$v/python-$v-embed-amd64.zip" -OutFile py.zip
+          Expand-Archive py.zip electron/tts-python -Force
+          $pth = Get-ChildItem electron/tts-python/python3*._pth | Select-Object -First 1
+          (Get-Content $pth.FullName) -replace '#import site','import site' | Set-Content $pth.FullName
+          Invoke-WebRequest https://bootstrap.pypa.io/get-pip.py -OutFile get-pip.py
+          & electron/tts-python/python.exe get-pip.py --no-warn-script-location
+          & electron/tts-python/python.exe -m pip install --no-warn-script-location -r tts/requirements.txt
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::pip install failed"; exit 1 }
+          Get-ChildItem electron/tts-python -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          "{0:N0} MB" -f ((Get-ChildItem electron/tts-python -Recurse | Measure-Object Length -Sum).Sum/1MB) | Write-Host
+      - name: Smoke - TTS sidecar speaks (downloads model once, then synthesizes)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $py = (Resolve-Path electron/tts-python/python.exe).Path
+          $p = Start-Process -FilePath $py -ArgumentList "server.py","--host","127.0.0.1","--port","3901" -WorkingDirectory (Resolve-Path electron/tts-service).Path -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/tts.out" -RedirectStandardError "$env:RUNNER_TEMP/tts.err"
+          $ok = $false
+          for ($i = 0; $i -lt 150; $i++) { Start-Sleep -Seconds 2; try { $h = Invoke-RestMethod http://127.0.0.1:3901/health -TimeoutSec 2; if ($h.ok) { $ok = $true; break } } catch {}; if ($p.HasExited) { break } }
+          if (-not $ok) { Write-Host (Get-Content "$env:RUNNER_TEMP/tts.err" -Raw); Write-Host "::error::TTS sidecar did not come up"; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }; exit 1 }
+          Write-Host "health: $($h | ConvertTo-Json -Compress)"
+          $wav = Join-Path $env:RUNNER_TEMP "t.wav"
+          Invoke-WebRequest -Uri http://127.0.0.1:3901/tts -Method Post -ContentType "application/json" -Body '{"text":"Hello from Goby mon","voice":"M1","lang":"en"}' -OutFile $wav
+          $hdr = [System.IO.File]::ReadAllBytes($wav)[0..3]
+          $riff = [System.Text.Encoding]::ASCII.GetString($hdr)
+          Write-Host "wav bytes: $((Get-Item $wav).Length) header: $riff"
+          Stop-Process -Id $p.Id -Force
+          if ($riff -ne "RIFF" -or (Get-Item $wav).Length -lt 10000) { Write-Host "::error::TTS output is not a WAV"; exit 1 }
+          Write-Host "TTS smoke OK"
       - name: Install deps
         working-directory: electron
         run: npm install

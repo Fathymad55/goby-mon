@@ -190,4 +190,12 @@ for _sub in ("plates","sfx"):
             raise SystemExit("build failed: assets/"+_sub+" is not fully copied into dist")
         print("assets check ok:",_sub,_got,"files")
 
-
+# خدمة الصوت المحلية: ملفات السيرفر بتتنسخ جنب بايثون المرفق (بيتجهّز في الـCI)
+import shutil as _sh
+_ts=os.path.join("electron","tts-service")
+os.makedirs(_ts,exist_ok=True)
+for _f in ("server.py","requirements.txt","LICENSE-model.txt","README.md","start.bat","setup.bat"):
+    _sh.copyfile(os.path.join("tts",_f),os.path.join(_ts,_f))
+os.makedirs(os.path.join("electron","tts-python"),exist_ok=True)
+_ph=os.path.join("electron","tts-python","README.txt")
+if not os.path.exists(_ph): open(_ph,"w").write("Embedded Python for the local TTS sidecar is installed here by CI.\n")

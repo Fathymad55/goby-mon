@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("montageNative",{
   pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
   transcode:null,
   openExternal:(u)=>ipcRenderer.invoke("open-external",u),
+  tts:{start:()=>ipcRenderer.invoke("tts-start"),status:()=>ipcRenderer.invoke("tts-status"),stop:()=>ipcRenderer.invoke("tts-stop")},
   voiceStudio:{
     status:()=>ipcRenderer.invoke("vs-status"),
     voices:()=>ipcRenderer.invoke("vs-voices"),
