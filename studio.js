@@ -437,8 +437,10 @@ const STU_HEAVY={char3d:.5,objects3d:.5,world:.5};
 function stuPQ(t,sz){
  try{
   const cur=+(window.__pqNow||(window.S&&window.S.q)||1);
+  const d=STU_HEAVY[t&&t.id];
+  /* الأدوات التقيلة: المعاينة سقفها دقة الأدوات التقيلة (نص) حتى لو جودة المعاينة كاملة — التصدير بيفضل كامل */
+  if(d)return Math.min((cur>0&&cur<=1)?cur:1,d);
   if(typeof pqManual==="function"&&pqManual()){return (cur>0&&cur<=1)?cur:1}
-  const d=STU_HEAVY[t&&t.id];if(d)return d;
   return (cur>0&&cur<=1)?cur:1;
  }catch(e){return 1}
 }

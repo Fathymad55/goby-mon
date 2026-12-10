@@ -28,15 +28,15 @@
   LOADER=new THREE.GLTFLoader();cb();
  }
 
- function build(p){
+ function build(p,VW,VH){
   if(!R){
    const c=document.createElement("canvas");
    R=new THREE.WebGLRenderer({antialias:true,alpha:true,canvas:c,preserveDrawingBuffer:true});
    R.setPixelRatio(1);
   }
-  R.setSize(p.w,p.h,false);
+  R.setSize((VW||p.w),(VH||p.h),false);
   S=new THREE.Scene();if(p.transparentBg){S.background=null;R.setClearColor(0x000000,0)}else{S.background=new THREE.Color(p.bg)}
-  CAM=new THREE.PerspectiveCamera(32,p.w/p.h,.01,200);
+  CAM=new THREE.PerspectiveCamera(32,(VW||p.w)/(VH||p.h),.01,200);
   S.add(new THREE.HemisphereLight(0xffffff,0x4a4a58,1.5));
   const k=new THREE.DirectionalLight(0xfff2e0,1.7);k.position.set(-2,4,3);S.add(k);
   const f=new THREE.DirectionalLight(0x9fb6ff,.5);f.position.set(3,2,-3);S.add(f);
@@ -68,8 +68,8 @@
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
   const m=MODELS[p.who]||MODELS.man;
-  const sig=[p.who,p.w,p.h,p.bg,p.ground,p.transparentBg?1:0].join("~");
-  if(sig!==SIG){SIG=sig;build(p)}
+  const sig=[p.who,p.w,p.h,p.bg,p.ground,p.transparentBg?1:0,cv.width,cv.height].join("~");
+  if(sig!==SIG){SIG=sig;build(p,cv.width,cv.height)}
   const ctx=cv.getContext("2d");
   if(!GRP.userData.ready){
    ctx.clearRect(0,0,cv.width,cv.height);
