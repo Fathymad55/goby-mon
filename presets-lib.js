@@ -9,9 +9,15 @@
  var ov=null,pv=null,pvg=null,pvName=null,grid=null,searchEl=null,tabEl=null,statEl=null,applyBtn=null;
 
  function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e}
- function transKeys(){
+ function transKeys(io){
   var out=[];
-  for(var k in TRANS){if(k==="none"||TRANS[k].gl!==undefined)continue;out.push(k)}
+  for(var k in TRANS){
+   if(k==="none"||TRANS[k].gl!==undefined)continue;
+   var t=TRANS[k]||{};
+   if(io){if(t.io!==io)continue}
+   else if(t.io)continue;          /* الدخولات والخروجات ليها تابها لوحدها */
+   out.push(k);
+  }
   return out;
  }
  function palList(){return (window.PALETTES||[]).map(function(p,i){return {k:p.id||String(i),n:p.name,p:p}})}
@@ -23,7 +29,7 @@
    if(q)L=L.filter(function(x){return x.n.indexOf(q)>=0});
    return L;
   }
-  var K=transKeys();
+  var K=transKeys(state.tab==="in"?"in":state.tab==="out"?"out":null);
   if(q)K=K.filter(function(k){return (TRANS[k].n||"").indexOf(q)>=0||k.indexOf(q)>=0});
   return K.map(function(k){return {k:k,n:TRANS[k].n}});
  }
