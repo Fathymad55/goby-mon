@@ -82,7 +82,8 @@
  function render(cv,p,t){
   const W=cv.width,H=cv.height,g=cv.getContext('2d');
   g.clearRect(0,0,W,H);
-  g.fillStyle=(p&&p.bg)||'#101820';g.fillRect(0,0,W,H);
+  /* خلفية شفافة: الوش يتركّب فوق فيديو/صورة تحته بدل ما يغطيها */
+  if(!p||p.bg!=='none'){g.fillStyle=(p&&p.bg)||'#101820';g.fillRect(0,0,W,H)}
   const vmode=!!(p&&p.vsrc&&vtrack&&vrig);
   const r=vmode?vrig.P:rig;
   if(!r){
@@ -193,6 +194,12 @@
   bVid.onclick=function(){vidIn.click()};
   bImg.onclick=function(){imgIn.click()};
   bAud.onclick=function(){audIn.click()};
+  /* خلفية شفافة: الوش يتركّب فوق الفيديو/الصورة اللي تحته */
+  const bgLbl=document.createElement('label');bgLbl.style.cssText='display:inline-flex;gap:5px;align-items:center;font:700 11px Cairo,sans-serif;color:#dfe9ff;cursor:pointer';
+  const bgChk=document.createElement('input');bgChk.type='checkbox';bgChk.id='fpBgNone';bgChk.checked=(p.bg==='none');
+  bgChk.onchange=function(){ctx.set({bg:bgChk.checked?'none':'#101820'});try{ctx.rerender&&ctx.rerender()}catch(e){}paint()};
+  bgLbl.appendChild(bgChk);bgLbl.appendChild(document.createTextNode('خلفية شفافة'));
+  bar.appendChild(bgLbl);
   if(p.vsrc&&vkey!==p.vsrc)loadVideo(p.vsrc,pv.width,pv.height).then(function(){paint()},function(){});
   else if(p.src&&key!==p.src)loadRig(p.src).then(function(){paint()},function(){});
   if(p.asrc&&akey!==p.asrc)loadEnv(p.asrc).then(function(){paint()},function(){});
