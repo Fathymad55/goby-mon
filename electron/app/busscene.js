@@ -12,7 +12,37 @@
  function effList(){return (S.clips||[]).filter(function(c){return c.type==='fx'}).map(function(c){return {id:c.id,kind:c.kind,start:c.start,dur:c.dur}})}
  function ground(){const g=(S.clips||[]).find(function(c){return c.p&&c.p._ground});return g?{id:g.id,kind:g.kind,start:g.start,dur:g.dur}:null}
 
- R('scene.open',function(a){
+
+ /* حماية: لو buildTL وقع بسبب كليب ناقص بيانات، نصلّح الكليبات الناقصة ونعيد المحاولة مرة. */
+ function sanitizeClips(){
+  const fixed=[];
+  S.tracks=Array.isArray(S.tracks)?S.tracks:[];
+  (S.clips||[]).forEach(function(c){
+   let ch=0;
+   if(!c.p||typeof c.p!=='object'){c.p={};ch=1}
+   if(!isFinite(+c.start)){c.start=0;ch=1}
+   if(!isFinite(+c.dur)||+c.dur<=0){c.dur=S.defDur||5;ch=1}
+   if(!S.tracks.some(function(t){return t.id===c.track})){
+    const k=c.type==='audio'?'audio':(c.type==='text'?'text':(c.type==='shape'?'shape':(c.type==='fx'?'fx':'media')));
+    let t=S.tracks.find(function(x){return x.k===k});
+    if(!t){try{t=newTrack(k)}catch(e){t=null}}
+    if(t){c.track=t.id;ch=1}
+   }
+   if(ch)fixed.push(c.id);
+  });
+  return fixed;
+ }
+ function safeBuild(){
+  try{buildTL();return null}catch(e1){
+   let fx=[];try{fx=sanitizeClips()}catch(e){}
+   try{buildTL();return {repaired:fx,first:String(e1&&e1.message||e1)}}catch(e2){
+    const err=new Error('buildTL_failed: '+String(e2&&e2.message||e2)+' | at '+String((e2&&e2.stack)||'').split('\n').slice(1,4).join(' < ').slice(0,300));
+    throw err;
+   }
+  }
+ }
+
+ function openImpl(a){
   const tool=(a&&a.tool)||'objects3d';
   let opened=false;
   try{ if(window.STU&&STU.open){STU.open();opened=true} }catch(e){}
@@ -27,10 +57,11 @@
   }
   S.cam3=Object.assign({on:true,az:-18,el:8,d:5.2,roll:0,fov:50},(S.cam3||{}),{on:true});
   try{ if(window.CAM3&&CAM3.paint)CAM3.paint(); }catch(e){}
-  buildTL();req();
+  const rep=safeBuild();req();
   S.cam3.on=true;
-  return {opened:opened,tool:tool,camera:camState(),ground:ground(),keyframes:keys()};
- },{args:{tool:'string: tool id'},desc:'افتح مشهد 3D: كاميرا + أرض افتراضية'});
+  return {repaired:rep,opened:opened,tool:tool,camera:camState(),ground:ground(),keyframes:keys()};
+ }
+ R('scene.open',function(a){try{return openImpl(a)}catch(e){throw new Error(String(e&&e.message||e)+' | at '+String((e&&e.stack)||'').split('\n').slice(1,4).join(' < ').slice(0,300))}},{args:{tool:'string: tool id'},desc:'افتح مشهد 3D: كاميرا + أرض افتراضية'});
 
  R('scene.camera.keyframes',function(a){
   const list=(a&&(a.keys||a.keyframes))||[];
