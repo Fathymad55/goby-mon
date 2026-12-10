@@ -4,7 +4,7 @@
    PLIB.open(tab) — تفتح المكتبة. */
 (function(){
  if(window.PLIB)return;
- var TABS=[["trans","انتقالات"],["in","دخولات"],["out","خروجات"],["pal","ألوان"]];
+ var TABS=[["trans","انتقالات"],["in","دخولات"],["out","خروجات"],["anim","تحريك"],["pal","ألوان"]];
  var state={tab:"trans",q:"",sel:null,raf:0,t0:0};
  var ov=null,pv=null,pvg=null,pvName=null,grid=null,searchEl=null,tabEl=null,statEl=null,applyBtn=null;
 
@@ -28,6 +28,12 @@
    var L=palList();
    if(q)L=L.filter(function(x){return x.n.indexOf(q)>=0});
    return L;
+  }
+  if(state.tab==="anim"){
+   var LP=window.LOOP||{},KA=[];
+   for(var ka in LP)KA.push(ka);
+   if(q)KA=KA.filter(function(k){return (LP[k].n||"").indexOf(q)>=0||k.indexOf(q)>=0});
+   return KA.map(function(k){return {k:k,n:LP[k].n,kind:"anim"}});
   }
   var K=transKeys(state.tab==="in"?"in":state.tab==="out"?"out":null);
   if(q)K=K.filter(function(k){return (TRANS[k].n||"").indexOf(q)>=0||k.indexOf(q)>=0});
@@ -53,9 +59,12 @@
    pvg.fillStyle=c.stroke;pvg.fillRect(W*.18,H*.62,W*.64,H*.1);
    return;
   }
-  try{ r=TRANS[p.k].f(t,W,H)||{} }catch(e){ r={} }
+  if(p.kind==="anim"){ try{ r=(window.LOOP[p.k].f(t*1.6,1.6,W,H))||{} }catch(e){ r={} } }
+  else try{ r=TRANS[p.k].f(t,W,H)||{} }catch(e){ r={} }
   var a=r.a===undefined?1:r.a,s=r.s===undefined?1:r.s,sx=r.sx===undefined?1:r.sx,sy=r.sy===undefined?1:r.sy;
   pvg.save();
+  if(r.clip){pvg.beginPath();pvg.rect(r.clip[0],r.clip[1],r.clip[2]-r.clip[0],r.clip[3]-r.clip[1]);pvg.clip()}
+  if(r.circ!==null&&r.circ!==undefined){pvg.beginPath();pvg.arc(W/2,H/2,Math.hypot(W,H)*r.circ,0,7);pvg.clip()}
   pvg.globalAlpha=Math.max(0,Math.min(1,a));
   pvg.translate(W/2+(r.tx||0),H/2+(r.ty||0));
   pvg.rotate(r.rot||0);
@@ -82,7 +91,7 @@
  function loop(){
   if(!ov){state.raf=0;return}
   var dur=1100,u=((performance.now()-state.t0)%dur)/dur;
-  var p=u<0.62?u/0.62:1;
+  var p=(state.tab==="anim")?u:(u<0.62?u/0.62:1);
   if(state.sel)drawPreview(Math.min(1,p),state.sel);
   state.raf=requestAnimationFrame(loop);
  }
@@ -96,6 +105,15 @@
   var it=state.sel;if(!it)return;
   if(state.tab==="pal"){
    try{window.palApply&&window.palApply(it.k);toast&&toast("اتطبقت اللوحة: "+it.n)}catch(e){}
+   return;
+  }
+  if(state.tab==="anim"){
+   var ca=null;try{ca=sel&&sel()}catch(e){}
+   if(!ca){toast&&toast("اختار كليب في التايم لاين الأول");return}
+   try{snap&&snap()}catch(e){}
+   ca.an=(ca.an===it.k)?null:it.k;
+   try{buildTL&&buildTL();req&&req();insp&&insp()}catch(e){}
+   toast&&toast(ca.an?("اتطبّقت الحركة: "+it.n):"اتشالت الحركة");
    return;
   }
   var c=null;try{c=sel&&sel()}catch(e){}
@@ -131,8 +149,12 @@
      g.fillStyle=c.glow;g.fillRect(W*.18,H*.2,W*.64,H*.12);
      g.fillStyle=c.stroke;g.fillRect(W*.18,H*.62,W*.64,H*.1);
     }else{
-     var r={};try{r=TRANS[it.k].f(0.45,W,H)||{}}catch(e){}
-     g.save();g.globalAlpha=Math.max(0,Math.min(1,r.a===undefined?1:r.a));
+     var r={};
+     if(it.kind==="anim"){try{r=(window.LOOP[it.k].f(0.8,1.6,W,H))||{}}catch(e){}}
+     else try{r=TRANS[it.k].f(0.45,W,H)||{}}catch(e){}
+     g.save();
+     if(r.clip){g.beginPath();g.rect(r.clip[0],r.clip[1],r.clip[2]-r.clip[0],r.clip[3]-r.clip[1]);g.clip()}
+     if(r.circ!==null&&r.circ!==undefined){g.beginPath();g.arc(W/2,H/2,Math.hypot(W,H)*r.circ,0,7);g.clip()}g.globalAlpha=Math.max(0,Math.min(1,r.a===undefined?1:r.a));
      g.translate(W/2+(r.tx||0),H/2+(r.ty||0));g.rotate(r.rot||0);
      g.scale((r.s===undefined?1:r.s)*(r.sx===undefined?1:r.sx),(r.s===undefined?1:r.s)*(r.sy===undefined?1:r.sy));
      if(r.blur)g.filter="blur("+Math.min(10,r.blur)+"px)";
@@ -185,7 +207,7 @@
   pvg=pv.getContext("2d");
   applyBtn=el("button","padding:11px 14px;border-radius:12px;border:0;background:#2f6df6;color:#fff;cursor:pointer;font:800 13px CairoSB,sans-serif","طبّق على الكليب");
   applyBtn.disabled=true;applyBtn.onclick=apply;
-  var hint=el("p","font:700 11px CairoSB,sans-serif;color:#8fa3bf;margin:0","المعاينة بتشتغل بنفس دالة الانتقال الحقيقية. التطبيق بيروح على الكليب المحدد في التايم لاين.");
+  var hint=el("p","font:700 11px CairoSB,sans-serif;color:#8fa3bf;margin:0","المعاينة بتشتغل بنفس دالة الحركة أو الانتقال الحقيقية. التطبيق بيروح على الكليب المحدد في التايم لاين. الحركة بتتداس تاني عشان تتشال.");
   side.appendChild(pvName);side.appendChild(pv);side.appendChild(applyBtn);side.appendChild(hint);
   body.appendChild(side);
   card.appendChild(body);
@@ -205,7 +227,7 @@
   var top=document.getElementById("top");
   if(!top||document.getElementById("bPLIB"))return;
   var b=document.createElement("button");
-  b.id="bPLIB";b.title="مكتبة البريستس (انتقالات، دخولات، خروجات، ألوان)";b.textContent="المكتبة";
+  b.id="bPLIB";b.title="مكتبة البريستس (انتقالات، دخولات، خروجات، تحريك، ألوان)";b.textContent="المكتبة";
   var ref=document.getElementById("bTTS")||document.getElementById("bQ")||document.getElementById("bSet");
   top.insertBefore(b,ref||null);
   b.onclick=function(){open("trans")};
