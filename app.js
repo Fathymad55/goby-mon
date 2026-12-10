@@ -675,8 +675,13 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
  document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));document.querySelectorAll(".clip").forEach(x=>{const o=clipById(x.dataset.id);if(o&&isSel(o))x.classList.add("sel")});insp();
  try{window.__PDsel=(window.__PDsel||0)+1}catch(_e){}
  const grpStart=keepGrp?mselList().map(o=>[o,o.start]):null;
- const _rtlD=tlRTL();const _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
- const mode=(_rtlD&&_hc!=="m")?(_hc==="l"?"r":"l"):_hc,x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();TLDRAG=1;try{el.setPointerCapture(e.pointerId)}catch(_e){}
+ const _rtlD=tlRTL();
+ /* المقبض بيتحدد من مكانه على الشاشة مش من اسم الكلاس: في العربي اليمين = بداية الكليب */
+ let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
+ if(_hc!=="m"){try{const _hr=e.target.getBoundingClientRect(),_cr=el.getBoundingClientRect();
+  const _right=Math.abs(_hr.left-_cr.left)>Math.abs(_hr.right-_cr.right);
+  _hc=_rtlD?(_right?"l":"r"):(_right?"r":"l")}catch(_e){}}
+ const mode=_hc,x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();TLDRAG=1;try{el.setPointerCapture(e.pointerId)}catch(_e){}
  try{window.__PDdrag=(window.__PDdrag||0)+1}catch(_e){}
  const pts=[S.t,0,...S.clips.filter(o=>o!==c).flatMap(o=>[o.start,o.start+o.dur])];const sn=v=>{if(S.nosnap)return v;for(const p of pts)if(Math.abs(p-v)*S.zoom<7)return p;return v};
  const mv=ev=>{moved=true;const dt=((ev.clientX-x0)/S.zoom)*(_rtlD?-1:1);
@@ -1147,7 +1152,9 @@ window.addEventListener("drop",async e=>{
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
 lanes.addEventListener("drop",e=>{e.preventDefault();if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
- const st=Math.max(0,(e.clientX-r.left)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
+ const _px=e.clientX-r.left;
+ /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
+ const st=Math.max(0,(tlRTL()?(r.width-_px):_px)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
  const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
 const NTR=()=>(window.montageNative&&window.montageNative.transcode)?window.montageNative.transcode.bind(window.montageNative):(window.FFIMP?window.FFIMP.transcode:null);
@@ -1903,8 +1910,16 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
  const master=oc.createGain();master.gain.value=(S.master==null?1:Math.max(0,Math.min(2,S.master)));master.connect(oc.destination);
  const anySolo=S.tracks.some(t=>t.solo);
- for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute;if(c.type!=="audio"&&!isVid)continue;
-  const _tr=S.tracks.find(t=>t.id===c.track);if(_tr&&(_tr.mute||(anySolo&&!_tr.solo)))continue;const b=c.type==="audio"?bufferOf(c):c.abuf;if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="media"?1:.5))*(c.p.gain??1);g.gain.value=vol;
+ /* أصوات أدوات الاستوديو (زي «وش بيتكلم»): كل أداة بتقدّم audioTrack(params) بنفسها */
+ const stBuf=new Map();
+ for(const c of S.clips){
+  if(c.type!=="studio"||!c.st||!c.st.tool)continue;
+  try{const tl2=(window.STC&&STC.get)?STC.get(c.st.tool):null;
+   if(tl2&&typeof tl2.audioTrack==="function"){const b2=await tl2.audioTrack(c.st.params||{});if(b2&&b2.length)stBuf.set(c.id,b2)}
+  }catch(e){}
+ }
+ for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute,isStu=c.type==="studio"&&stBuf.has(c.id);if(c.type!=="audio"&&!isVid&&!isStu)continue;
+  const _tr=S.tracks.find(t=>t.id===c.track);if(_tr&&(_tr.mute||(anySolo&&!_tr.solo)))continue;const b=c.type==="audio"?bufferOf(c):(isStu?stBuf.get(c.id):c.abuf);if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="audio"?.5:1))*(c.p.gain??1)*((c.st&&c.st.params&&c.st.params.gain)||1);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
@@ -1942,7 +1957,17 @@ async function expStart(norm){
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
  const SR=48000;let acodec=null;
- const hasAudio=S.clips.some(c=>c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute));
+ /* نستنى كل أدوات الاستوديو تخلص تجهيزها (تتبع الوش مثلاً) قبل أول فريم، عشان التصدير ميطبعش شاشة انتظار */
+ try{const b0=$("#bExp");if(b0)b0.textContent="تجهيز الأدوات…"}catch(e){}
+ for(const c0 of S.clips){
+  if(c0.type!=="studio"||!c0.st||!c0.st.tool)continue;
+  try{const t3=(window.STC&&STC.get)?STC.get(c0.st.tool):null;if(t3&&typeof t3.primeOne==="function")await t3.primeOne(c0.st.params||{},0)}catch(e){}
+ }
+ const hasAudio=S.clips.some(c=>{
+  if(c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute))return true;
+  if(c.type==="studio"&&c.st&&c.st.tool){try{const t2=(window.STC&&STC.get)?STC.get(c.st.tool):null;return !!(t2&&typeof t2.audioTrack==="function")}catch(e){return false}}
+  return false;
+ });
  if(hasAudio)for(const [cn,ms] of (isW?[["opus","opus"]]:[["mp4a.40.2","aac"],["opus","opus"]])){try{if((await AudioEncoder.isConfigSupported({codec:cn,sampleRate:SR,numberOfChannels:2,bitrate:128000})).supported){acodec=[cn,ms];break}}catch(e){}}
  const mv=isW?{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps}:{codec:(vc==="hevc"?"hevc":vc==="av1"?"av1":"avc"),width:W,height:H};
  const audioFallback=!isW&&!!acodec&&acodec[0]==="opus";

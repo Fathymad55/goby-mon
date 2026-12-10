@@ -15,13 +15,20 @@
    await new Promise(r=>{let done=false;const f=()=>{if(!done){done=true;el.removeEventListener("seeked",f);r()}};
     el.addEventListener("seeked",f);el.currentTime=want;setTimeout(f,900)});
   }
+  // الفيديو ممكن يكون لسه ما فكّش الفريم بعد السيك: نستنى بيانات حقيقية ونتأكد إن الصورة مش سودة
+  if(el.readyState<2){await new Promise(function(r){var d=false;var f=function(){if(!d){d=true;r()}};el.addEventListener("loadeddata",f,{once:true});setTimeout(f,2000)})}
   const w=el.videoWidth||S.w,h=el.videoHeight||S.h;
   if(!w||!h)return null;
   const cv2=document.createElement("canvas");cv2.width=w;cv2.height=h;
-  cv2.getContext("2d").drawImage(el,0,0,w,h);
-  const im=new Image();im.src=cv2.toDataURL("image/png");
-  try{await im.decode()}catch(e){}
-  return im;
+  const g2=cv2.getContext("2d");
+  for(let k=0;k<5;k++){
+   g2.drawImage(el,0,0,w,h);
+   // فريم سودا معناها إن الفيديو لسه ما جابش الصورة — نستنى شوية ونجرب تاني
+   let bright=0;try{const d2=g2.getImageData(0,0,Math.min(w,80),Math.min(h,80)).data;for(let i2=0;i2<d2.length;i2+=4)bright+=d2[i2]+d2[i2+1]+d2[i2+2]}catch(e){bright=999}
+   if(bright>300){const im=new Image();im.src=cv2.toDataURL("image/png");try{await im.decode()}catch(e){}return im}
+   await new Promise(function(r){setTimeout(r,180)});
+  }
+  return null;
  }
 
  async function freeze(c,dur){

@@ -116,6 +116,7 @@
   const jobs=[];
   if(q&&q.src)jobs.push(loadRig(q.src).catch(function(){}));
   if(q&&q.asrc)jobs.push(loadEnv(q.asrc).catch(function(){}));
+  if(q&&q.vsrc)jobs.push(loadVideo(q.vsrc,(q.w||1280),(q.h||720)).catch(function(){}));
   return Promise.all(jobs);
  }
  function audioTrack(p){

@@ -105,8 +105,8 @@
   const nb=document.getElementById("nestBtn");if(nb)nb.style.display=path().length?"none":"";
   if(!path().length){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="nestCrumb";
-   el.style.cssText="position:absolute;bottom:6px;left:6px;z-index:8;display:flex;gap:6px;align-items:center;font:700 11px/1 Cairo,sans-serif;color:#fff;background:#000a;border:1px solid #ffffff33;border-radius:8px;padding:4px 6px";
-   const stage=document.getElementById("stage");if(stage)stage.appendChild(el);else document.body.appendChild(el)}
+   el.style.cssText="position:static;display:flex;gap:6px;align-items:center;font:700 11px/1 Cairo,sans-serif;color:#fff;background:#0007;border:1px solid #ffffff33;border-radius:8px;padding:3px 6px";
+   const bar=document.getElementById("tlbar");if(bar)bar.appendChild(el);else document.body.appendChild(el)}
   const sq=byId(S.seqCur);
   el.innerHTML="";
   const b=document.createElement("button");b.type="button";b.textContent="↩ بره";b.style.cssText="font:700 11px/1 Cairo,sans-serif;color:#0b0d16;background:#6c8cff;border:0;border-radius:6px;padding:4px 7px;cursor:pointer";
@@ -115,12 +115,15 @@
   el.append(b,s);
  }
  function btn(){
-  const stage=document.getElementById("stage");if(!stage||document.getElementById("nestBtn"))return;
+  const bar=document.getElementById("tlbar");if(!bar||document.getElementById("nestBtn"))return;
   const b=document.createElement("button");b.id="nestBtn";b.type="button";b.textContent="⧉ سيكوينس";
   b.title="اجمع الكليبات المحددة في سيكوينس متداخل (دبل كليك على كليب السيكوينس تدخل جواه)";
-  b.style.cssText="position:absolute;bottom:6px;left:6px;z-index:8;font:700 10.5px/1 Cairo,sans-serif;color:#fff;background:#0009;border:1px solid #ffffff33;border-radius:8px;padding:5px 8px;cursor:pointer";
+  /* مكانه في شريط أدوات التايم لاين، مش فوق أزرار التشغيل */
+  /* جوّه المعاينة بس على الحرف الجانبي في نص الارتفاع — بعيد عن أزرار التشغيل اللي تحت */
+  b.style.cssText="position:absolute;top:50%;right:6px;transform:translateY(-50%);z-index:9;display:inline-flex;align-items:center;justify-content:center;min-width:78px;height:22px;box-sizing:border-box;white-space:nowrap;font:700 11px/1 Cairo,sans-serif;color:#fff;background:#0009;border:1px solid #ffffff33;border-radius:8px;padding:0 8px;cursor:pointer";
   b.onclick=ev=>{ev.stopPropagation();make()};
-  stage.appendChild(b);
+  const stage=document.getElementById("stage");
+  if(stage)stage.appendChild(b);else bar.appendChild(b);
  }
  function init(){
   btn();

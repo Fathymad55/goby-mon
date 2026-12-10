@@ -34,9 +34,13 @@
   if(set.length>1){setSel(set.map(x=>x.id),c.id)}
   else{S.msel=[c.id];S.sel=c.id;document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");insp()}
   const els=set.map(x=>{const n=document.querySelector('.clip[data-id="'+x.id+'"]');return {c:x,el:n,s0:x.start,d0:x.dur}});
-  const _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
+  let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
   const _rtl=RTLD();
-  const mode=(set.length===1)?((_rtl&&_hc!=="m")?(_hc==="l"?"r":"l"):_hc):"m";
+  /* في العربي اليمين = بداية الكليب: نحدد المقبض من مكانه الفعلي على الشاشة */
+  if(_hc!=="m"){try{const _hr=e.target.getBoundingClientRect(),_cr=el.getBoundingClientRect();
+   const _right=Math.abs(_hr.left-_cr.left)>Math.abs(_hr.right-_cr.right);
+   _hc=_rtl?(_right?"l":"r"):(_right?"r":"l")}catch(_){_hc="m"}}
+  const mode=(set.length===1)?_hc:"m";
   const x0=e.clientX,y0=e.clientY,s0=c.start,d0=c.dur,sc0=sc.scrollLeft,src0=d0*(c.p.speed||1);let px=x0,py=y0,moved=false,raf=0,snapped=null,snapAnchor=null;snap();
   try{el.setPointerCapture(e.pointerId)}catch(_){}
   const pts=[S.t,0,...S.clips.filter(o=>!set.includes(o)).flatMap(o=>[o.start,o.start+o.dur])];
