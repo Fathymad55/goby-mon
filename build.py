@@ -78,6 +78,7 @@ os.makedirs(o+"/vendor/mp/wasm",exist_ok=True)
 import shutil
 shutil.copyfile(d+"/vendor/mp/vision_bundle.mjs",o+"/vendor/mp/vision_bundle.mjs")
 shutil.copyfile(d+"/vendor/mp/selfie_segmenter.tflite",o+"/vendor/mp/selfie_segmenter.tflite")
+shutil.copyfile(d+"/vendor/mp/face_landmarker.task",o+"/vendor/mp/face_landmarker.task")
 for _f in os.listdir(d+"/vendor/mp/wasm"):
     if "nosimd" in _f: continue
     shutil.copyfile(d+"/vendor/mp/wasm/"+_f,o+"/vendor/mp/wasm/"+_f)
