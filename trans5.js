@@ -6,7 +6,11 @@
    التوليد من عائلات بمعاملات، مفيش أسماء أو أصول من أي مشروع تاني.
    ========================================================== */
 (function(){
- if(typeof TRANS!=="object")return;
+ /* التحميل بيختلف بين نسخة الريبو والبيلد (effects.js ممكن تتحمّل defer)،
+    فبنشغّل التوليد أول ما TRANS يبقى موجود. */
+ function go(){
+  if(window.__T5DONE)return;window.__T5DONE=1;
+  if(typeof TRANS!=="object"||!TRANS)return;
  var E={
   lin:function(t){return t},
   smooth:function(t){return t*t*(3-2*t)},
@@ -168,4 +172,7 @@
   bad.forEach(function(k){try{delete TRANS[k]}catch(e){}});
   window.__TRANS5={mine:OWN.length,alive:OWN.filter(function(k){return !!TRANS[k]}).length,bad:bad.length,badKeys:bad.slice(0,20)};
  }catch(e){try{console.error("trans5 clean",e)}catch(_){}}
+}
+ if(typeof TRANS==="object"&&TRANS)go();
+ else{document.addEventListener("DOMContentLoaded",go);addEventListener("load",go);}
 })();
