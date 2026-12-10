@@ -85,7 +85,7 @@
   box.value=fmt(r,r.value);
   box.title="اكتب الرقم أو لف العجلة على الشريط";
   box.setAttribute("data-nwbox","1");
-  box.style.cssText="width:58px;flex:0 0 auto;margin-inline-start:6px;padding:2px 6px;border-radius:7px;border:1px solid #ffffff2e;background:#0f1424;color:#dfe9ff;font:700 11px CairoSB,sans-serif;text-align:center;direction:ltr";
+  box.style.cssText="width:56px;flex:0 0 auto;margin:0 4px;vertical-align:middle;padding:2px 6px;border-radius:7px;border:1px solid #ffffff2e;background:#0f1424;color:#dfe9ff;font:700 11px CairoSB,sans-serif;text-align:center;direction:ltr";
   box.addEventListener("input",function(){
    var t=toLatin(box.value);
    if(t===""||t==="-"||t===".")return;
@@ -107,7 +107,7 @@
    e.preventDefault();e.stopPropagation();
    nudge(r,e.deltaY<0?1:-1,e.shiftKey?10:(e.altKey?.1:1));
   },{passive:false});
-  host.appendChild(box);
+  try{r.insertAdjacentElement("afterend",box)}catch(e){host.appendChild(box)}
   r._nwb=box;
   r.addEventListener("input",function(){sync(r)});
   sync(r);
