@@ -131,7 +131,7 @@ for _d in ("three3","models"):
         _dst=os.path.join(o,"vendor",_d) if _rel=="." else os.path.join(o,"vendor",_d,_rel)
         os.makedirs(_dst,exist_ok=True)
         for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
-for f in ("version.json","manifest.json","_headers"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
+for f in ("version.json","manifest.json","_headers","TERMS.md"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 if os.path.exists(d+"/rig3d-human.html"): shutil.copyfile(d+"/rig3d-human.html",o+"/rig3d-human.html")
 print(os.listdir(o))
 
@@ -139,23 +139,6 @@ print(os.listdir(o))
 if os.path.isdir(d+"/assets/char"):
     import shutil as _shc
     _shc.copytree(d+"/assets/char",o+"/assets/char",dirs_exist_ok=True)
-
-# النشر: bump + بناء + نسخ على docs (Pages بيخدم من docs/ مش من الجذر)
-if "--deploy" in _sys.argv:
-    import shutil as _sh
-    _dd=d+"/docs";os.makedirs(_dd,exist_ok=True)
-    for _f in sorted(os.listdir(o)):
-        _sp=os.path.join(o,_f);_dp=os.path.join(_dd,_f)
-        if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
-        else: _sh.copyfile(_sp,_dp)
-    print("docs synced from dist — ready to push")
-    # تطبيق ويندوز بيحزم electron/app — لازم يبقى نفس البناء اللايف مش نسخة قديمة
-    _ea=d+"/electron/app";os.makedirs(_ea,exist_ok=True)
-    for _f in sorted(os.listdir(o)):
-        _sp=os.path.join(o,_f);_dp=os.path.join(_ea,_f)
-        if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
-        else: _sh.copyfile(_sp,_dp)
-    print("electron/app synced from dist")
 
 # كل ملف <script src> محلي في index.html أو shell2.html لازم يتحط في dist.
 # لو موجود في الجذر ننسخه، ولو مش موجود في الاتنين البناء يفشل بدل ما النقص يظهر في الـasar.
@@ -199,3 +182,20 @@ for _f in ("server.py","requirements.txt","LICENSE-model.txt","README.md","start
 os.makedirs(os.path.join("electron","tts-python"),exist_ok=True)
 _ph=os.path.join("electron","tts-python","README.txt")
 if not os.path.exists(_ph): open(_ph,"w").write("Embedded Python for the local TTS sidecar is installed here by CI.\n")
+
+# النشر: bump + بناء + نسخ على docs (Pages بيخدم من docs/ مش من الجذر)
+if "--deploy" in _sys.argv:
+    import shutil as _sh
+    _dd=d+"/docs";os.makedirs(_dd,exist_ok=True)
+    for _f in sorted(os.listdir(o)):
+        _sp=os.path.join(o,_f);_dp=os.path.join(_dd,_f)
+        if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
+        else: _sh.copyfile(_sp,_dp)
+    print("docs synced from dist — ready to push")
+    # تطبيق ويندوز بيحزم electron/app — لازم يبقى نفس البناء اللايف مش نسخة قديمة
+    _ea=d+"/electron/app";os.makedirs(_ea,exist_ok=True)
+    for _f in sorted(os.listdir(o)):
+        _sp=os.path.join(o,_f);_dp=os.path.join(_ea,_f)
+        if os.path.isdir(_sp): _sh.copytree(_sp,_dp,dirs_exist_ok=True)
+        else: _sh.copyfile(_sp,_dp)
+    print("electron/app synced from dist")

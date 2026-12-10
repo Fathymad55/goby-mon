@@ -43,7 +43,7 @@
 <div><label>الصوت</label><select id="ttsVoice">${VOICES.map(v=>`<option>${v}</option>`).join("")}</select></div>
 <div><label>السرعة <span id="ttsSpV">1.0</span></label><input type="range" id="ttsSp" min="0.7" max="1.4" step="0.05" value="1"></div></div>
 <div class="ttsBt"><button class="pri" id="ttsGo">ولّد وضيف على التايم لاين</button><button id="ttsPv">جرّب بس</button><button id="ttsX">إغلاق</button></div>
-<div class="ttsStt" id="ttsSt"></div><audio id="ttsAu" controls style="display:none"></audio></div>`;
+<div class="ttsStt" id="ttsSt"></div><div style="margin-top:8px;font-size:10.5px;color:var(--mu,#8b93a7)">الصوت متولّد بالذكاء الاصطناعي: ممنوع انتحال صوت شخص من غير إذنه أو التضليل، ولازم تنبّه المشاهد إنه مولّد آليًا. التفاصيل: المصادر والتراخيص.</div><audio id="ttsAu" controls style="display:none"></audio></div>`;
   document.body.appendChild(ov);
   const sp=$$("#ttsSp",ov);sp.oninput=()=>$$("#ttsSpV",ov).textContent=(+sp.value).toFixed(2);
   $$("#ttsX",ov).onclick=()=>{ov.style.display="none"};
