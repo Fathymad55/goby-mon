@@ -2,9 +2,10 @@
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */
 (function(){
  const ID="facepuppet";
- const DEF={w:1280,h:720,src:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820'};
+ const DEF={w:1280,h:720,src:'',vsrc:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820'};
  let key='',rig=null,rigBusy=null,rigErr='';
  let akey='',env=null,envFps=30,aBusy=null,aErr='';
+ let vkey='',vtrack=null,vrig=null,vbusy=null,verr='',vprog=0;
 
  function base(){ return (document.baseURI||location.href).replace(/[^/]*$/,''); }
  function note(g,W,H,msg){
@@ -29,6 +30,35 @@
   rigBusy=rigBusy.catch(function(e){rigErr=String((e&&e.message)||e);rigBusy=null;throw e});
   return rigBusy;
  }
+ /* ---- فيديو الوش: تتبع الوش في الفيديو مرة واحدة، وبعدها الحركة بتتحسب من العينات ---- */
+ function loadVideo(src,W,H){
+  if(!src)return Promise.reject(new Error('مفيش فيديو'));
+  if(vkey===src&&vtrack&&vrig)return Promise.resolve({trk:vtrack,rig:vrig});
+  if(vbusy&&vkey===src)return vbusy;
+  vkey=src;vtrack=null;vrig=null;verr='';vprog=0;
+  vbusy=(async()=>{
+   const v=document.createElement('video');
+   v.muted=true;v.playsInline=true;v.preload='auto';v.src=src;
+   await new Promise(function(res,rej){
+    const ok=function(){res()};
+    v.addEventListener('loadedmetadata',ok,{once:true});
+    v.addEventListener('error',function(){rej(new Error('الفيديو مش بيتفتح'))},{once:true});
+    setTimeout(ok,8000);
+   });
+   if(!v.videoWidth)throw new Error('الفيديو مش مقروء');
+   const trk=await FACE.track(v,{fps:12,onProg:function(x){vprog=x}});
+   if(!trk||!trk.samples||!trk.samples.length)throw new Error('مفيش وش اتلقى في الفيديو');
+   const good=trk.samples.filter(function(s){return !s.miss});
+   if(!good.length)throw new Error('مفيش وش واضح في الفيديو');
+   const tRef=good[Math.floor(good.length/2)].t;
+   const rig=await FACE.videoRig(v,trk,tRef,W||1280,H||720);
+   vtrack=trk;vrig=rig;vprog=1;
+   return {trk:trk,rig:rig};
+  })();
+  vbusy=vbusy.catch(function(e){verr=String((e&&e.message)||e);vbusy=null;throw e});
+  return vbusy;
+ }
+
  /* ---- الصوت → منحنى فتح الفم ---- */
  function loadEnv(src){
   if(!src)return Promise.reject(new Error('مفيش صوت'));
@@ -53,18 +83,34 @@
   const W=cv.width,H=cv.height,g=cv.getContext('2d');
   g.clearRect(0,0,W,H);
   g.fillStyle=(p&&p.bg)||'#101820';g.fillRect(0,0,W,H);
-  const r=rig;
+  const vmode=!!(p&&p.vsrc&&vtrack&&vrig);
+  const r=vmode?vrig.P:rig;
   if(!r){
    if(p&&p.src&&key!==p.src&&!rigBusy)loadRig(p.src).then(function(){try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}},function(){});
-   note(g,W,H,rigErr?('الوش مش جاهز: '+String(rigErr).slice(0,70)):((p&&p.src)?'بيجهّز الوش…':'اختار صورة وش الأول'));
+   if(p&&p.vsrc&&!vtrack&&!vbusy&&vkey!==p.vsrc)loadVideo(p.vsrc,W,H).then(function(){try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}},function(){});
+   const msg=(p&&p.vsrc)?(verr?('الفيديو: '+String(verr).slice(0,60)):(vbusy?('بيتبع الوش… '+Math.round(vprog*100)+'%'):'بيجهّز الفيديو…')):(rigErr?('الوش مش جاهز: '+String(rigErr).slice(0,70)):((p&&p.src)?'بيجهّز الوش…':'اختار صورة وش أو فيديو وش الأول'));
+   note(g,W,H,msg);
    return;
   }
   let open=0;
   if(env&&env.length){ const i=Math.max(0,Math.min(env.length-1,Math.round(Math.max(0,t||0)*envFps))); open=Math.min(1,env[i]*((p&&p.gain)||1)); }
   const bk=blinkAt(t||0)*((p&&p.blink)?1:0);
   const hh=r.h+r.pad;
-  const k=Math.min(W*0.92/r.w,H*0.96/hh);
-  r.render(g,(W-r.w*k)/2,H-hh*k,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1});
+  let k=Math.min(W*0.92/r.w,H*0.96/hh);
+  let ox=(W-r.w*k)/2, oy=H-hh*k, rot=0;
+  if(vmode){
+   const tr=FACE.trackAt(vtrack,t||0)||vrig.ref, rf=vrig.ref||{nx:.5,ny:.5,s:.2,roll:0};
+   const rs=(rf.s>1e-4)?(tr.s/rf.s):1;
+   k*=Math.max(.35,Math.min(2.6,rs));
+   ox+=((tr.nx||.5)-(rf.nx||.5))*W;
+   oy+=((tr.ny||.5)-(rf.ny||.5))*H;
+   rot=(tr.roll||0)-(rf.roll||0);
+  }
+  if(rot){
+   g.save();g.translate(W/2,H/2);g.rotate(rot);g.translate(-W/2,-H/2);
+   r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1});
+   g.restore();
+  } else r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1});
  }
  function primeOne(q,t){
   const jobs=[];
@@ -86,11 +132,13 @@
   const bar=document.createElement('div');bar.style.cssText='display:flex;gap:8px;align-items:center;flex-wrap:wrap';
   const imgIn=document.createElement('input');imgIn.type='file';imgIn.accept='image/*';imgIn.style.display='none';imgIn.id='fpImg';
   const audIn=document.createElement('input');audIn.type='file';audIn.accept='audio/*';audIn.style.display='none';audIn.id='fpAud';
+  const vidIn=document.createElement('input');vidIn.type='file';vidIn.accept='video/*';vidIn.style.display='none';vidIn.id='fpVid';
+  const bVid=document.createElement('button');bVid.textContent='اختار فيديو الوش';bVid.style.cssText='padding:9px 14px;border-radius:10px;border:1px solid #4a5568;background:#1b2230;color:#dfe9ff;cursor:pointer;font:700 13px CairoSB,sans-serif';
   const bImg=document.createElement('button');bImg.textContent='اختار صورة الوش';bImg.style.cssText='padding:9px 14px;border-radius:10px;border:1px solid #4a5568;background:#1b2230;color:#dfe9ff;cursor:pointer;font:700 13px CairoSB,sans-serif';
   const bAud=document.createElement('button');bAud.textContent='اختار ملف الصوت';bAud.style.cssText=bImg.style.cssText;
   const bPlay=document.createElement('button');bPlay.textContent='شغّل المعاينة';bPlay.style.cssText='padding:9px 14px;border-radius:10px;border:0;background:#2f7d5b;color:#fff;cursor:pointer;font:800 13px CairoSB,sans-serif';
   const st=document.createElement('span');st.id='fpStat';st.style.cssText='font:700 12px CairoSB,sans-serif;color:#9fb3c8';
-  bar.appendChild(bImg);bar.appendChild(bAud);bar.appendChild(bPlay);bar.appendChild(imgIn);bar.appendChild(audIn);bar.appendChild(st);
+  bar.appendChild(bVid);bar.appendChild(bImg);bar.appendChild(bAud);bar.appendChild(bPlay);bar.appendChild(imgIn);bar.appendChild(vidIn);bar.appendChild(audIn);bar.appendChild(st);
   wrap.appendChild(bar);
   const pv=document.createElement('canvas');pv.id='fpPrev';pv.width=480;pv.height=270;
   pv.style.cssText='width:100%;max-width:520px;border-radius:10px;background:#0d1117';
@@ -111,7 +159,7 @@
   wrap.appendChild(rows);
   host.appendChild(wrap);
 
-  function params(){const q=ctx.get()||{};return {src:q.src||'',asrc:q.asrc||'',bg:q.bg||'#101820',mouthSize:(q.mouthSize||100)/100,gain:(q.gain||100)/100,smile:(q.smile||0)/100,blink:q.blink}};
+  function params(){const q=ctx.get()||{};return {src:q.src||'',vsrc:q.vsrc||'',asrc:q.asrc||'',bg:q.bg||'#101820',mouthSize:(q.mouthSize||100)/100,gain:(q.gain||100)/100,smile:(q.smile||0)/100,blink:q.blink}};
   function paint(t){ render(pv,params(),t||0); }
   imgIn.onchange=function(){const f=imgIn.files&&imgIn.files[0];if(!f)return;
    const r=new FileReader();r.onload=function(){ctx.set({src:r.result});st.textContent='بيجهّز الوش…';
@@ -135,9 +183,17 @@
     tick();
    }).catch(function(){st.textContent='المتصفح منع التشغيل — دوس تاني'});
   };
+  vidIn.onchange=function(){const f=vidIn.files&&vidIn.files[0];if(!f)return;
+   const rd=new FileReader();rd.onload=function(){ctx.set({vsrc:rd.result});st.textContent='بيتبع الوش في الفيديو…';
+    const W=pv.width,H=pv.height;
+    loadVideo(rd.result,W,H).then(function(){st.textContent='الفيديو متتبَّع — '+(vtrack.samples.length)+' عينة';paint(0);ctx.rerender&&ctx.rerender()},
+     function(e){st.textContent='فشل: '+String(e.message||e)})};
+   rd.readAsDataURL(f)};
+  bVid.onclick=function(){vidIn.click()};
   bImg.onclick=function(){imgIn.click()};
   bAud.onclick=function(){audIn.click()};
-  if(p.src&&key!==p.src)loadRig(p.src).then(function(){paint()},function(){});
+  if(p.vsrc&&vkey!==p.vsrc)loadVideo(p.vsrc,pv.width,pv.height).then(function(){paint()},function(){});
+  else if(p.src&&key!==p.src)loadRig(p.src).then(function(){paint()},function(){});
   if(p.asrc&&akey!==p.asrc)loadEnv(p.asrc).then(function(){paint()},function(){});
   if(rigErr)st.textContent='فشل: '+rigErr;else if(rig&&env)st.textContent='جاهز';else if(rig)st.textContent='الوش جاهز — اختار الصوت';
   paint((window.__tl&&__tl.state&&__tl.state.playhead)||0);
@@ -145,7 +201,7 @@
  if(window.STC&&STC.reg){
   STC.reg({id:ID,name:"وش بيتكلم",cat:"مؤثرات",icon:(window.IG?IG('user',16):''),
    desc:'صورة وش + صوت → الفم بيتحرك مع الكلام لوحده، مع رمش. كله محلي على الجهاز',
-   help:'اختار صورة وش واضح (وش واحد قصاد الكاميرا)، واختار ملف الصوت اللي عايز الوش يتكلم بيه (مثلاً WAV من «صوت من نص»). الفم بيفتح ويقفل مع الكلام تلقائيًا، وبيغمض عينه كل شوية. «حساسية الصوت» بتكبّر أو تصغّر حركة الفم، و«حجم الفم» بيظبط مقدار الفتح. «شغّل المعاينة» بيسمّعك الصوت ويوريك الحركة في نفس الوقت. لسه مفيش تتبع لوش متحرك في فيديو — ده الخطوة الجاية.',
+   help:'اختار صورة وش واضح (وش واحد قصاد الكاميرا)، واختار ملف الصوت اللي عايز الوش يتكلم بيه (مثلاً WAV من «صوت من نص»). الفم بيفتح ويقفل مع الكلام تلقائيًا، وبيغمض عينه كل شوية. «حساسية الصوت» بتكبّر أو تصغّر حركة الفم، و«حجم الفم» بيظبط مقدار الفتح. «شغّل المعاينة» بيسمّعك الصوت ويوريك الحركة في نفس الوقت. «اختار فيديو الوش» بيتبع الوش في الفيديو كله (تتبع محلي على الجهاز) والوش بيفضل لازق في مكانه مع الحركة والزوم والدوران، والفم بيتحرك مع الصوت اللي تختاره.',
    defaults:function(){return JSON.parse(JSON.stringify(DEF))},
    size:function(p){return {w:p.w||1280,h:p.h||720}},
    render:render,primeOne:primeOne,ui:ui,audioTrack:audioTrack,destroy:function(){}
