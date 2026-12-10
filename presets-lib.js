@@ -20,7 +20,7 @@
   }
   return out;
  }
- function palList(){return (window.PALETTES||[]).map(function(p,i){return {k:p.id||String(i),n:p.name,p:p}})}
+ function palList(){return (window.PALETTES||[]).map(function(p,i){return {k:p.id||String(i),n:p.name,p:p,kind:"pal"}})}
 
  function items(){
   var q=state.q.trim();
