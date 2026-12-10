@@ -104,7 +104,11 @@
  function apply(){
   var it=state.sel;if(!it)return;
   if(state.tab==="pal"){
-   try{window.palApply&&window.palApply(it.k);toast&&toast("اتطبقت اللوحة: "+it.n)}catch(e){}
+   try{
+    var pl=(window.PALETTES||[]).filter(function(x){return (x.id||"")===it.k})[0];
+    if(window.palApply&&pl)window.palApply(pl);
+    toast&&toast("اتطبقت اللوحة: "+it.n);
+   }catch(e){}
    return;
   }
   if(state.tab==="anim"){
