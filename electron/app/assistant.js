@@ -596,7 +596,7 @@
   function css() {
     var s = document.createElement('style');
     s.textContent =
-      '#asst{position:fixed;inset-inline-start:50%;transform:translateX(-50%);top:var(--asstTop,46px);width:460px;max-width:calc(100vw - 24px);background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;border-top-left-radius:0;border-top-right-radius:0;color:#cfd8e6;direction:rtl}' +
+      '#asst{position:fixed;left:var(--asstLeft,300px);right:var(--asstRight,100px);transform:none;top:var(--asstTop,46px);width:auto;max-width:none;background:#10161e;border:1px solid #24303f;border-radius:11px;display:flex;flex-direction:column;z-index:9000;box-shadow:0 14px 34px #000a;font-size:12px;border-top-left-radius:0;border-top-right-radius:0;color:#cfd8e6;direction:rtl}' +
       '#asst .ahd{display:none;align-items:center;gap:6px;padding:6px 9px;border-bottom:1px solid #1d2634}' +
       '#asst.open .ahd{display:flex}' +
       '#asst .ahd b{font-size:12px;color:#e8f0fb}' +
