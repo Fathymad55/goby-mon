@@ -20,11 +20,11 @@ jobs:
           KS_B64: ${{ secrets.GOBY_KEYSTORE_B64 }}
         run: |
           if [ -z "$KS_B64" ]; then
+            echo "::error title=No signed APK::GOBY_KEYSTORE_B64 is not set, so this run cannot produce an Android APK. Add the GOBY_KEYSTORE_B64 and GOBY_KEYSTORE_PASS repository secrets."
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::GOBY_KEYSTORE_B64 secret is not set, so no signed APK can be built."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 1
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Build APK
         if: steps.key.outputs.ready == 'true'
         env:
