@@ -40,10 +40,14 @@ const STCLIP={
   const tool=STC.get(c.st&&c.st.tool);
   if(!tool||tool.stub){this.need(c.st&&c.st.tool);return null}
   let size={w:1080,h:1080};try{size=tool.size?tool.size(c.st.params):size}catch(e){}
-  const key=c.id+"|"+size.w+"x"+size.h;
+  /* دقة رسم الأداة: ١ في التصدير، وأقل منها أثناء التشغيل — الكارت بيتحسب بالحجم الكامل كل فريم
+     وهو معروض في كادر أصغر منه بكتير. الرسم نفسه هو نفس الكود، بس على كانفس أصغر. */
+  const k=Math.max(.2,Math.min(1,+this.pq||1));
+  const rw=Math.max(2,Math.round(size.w*k)), rh=Math.max(2,Math.round(size.h*k));
+  const key=c.id+"|"+rw+"x"+rh;
   let e=this.cache.get(key);
-  if(!e){const cv=document.createElement("canvas");cv.width=size.w;cv.height=size.h;
-   const gl=document.createElement("canvas");gl.width=size.w;gl.height=size.h;
+  if(!e){const cv=document.createElement("canvas");cv.width=rw;cv.height=rh;
+   const gl=document.createElement("canvas");gl.width=rw;gl.height=rh;
    e={cv,gl,ok:false};this.cache.set(key,e)}
   return {tool,size,cv:e.cv,gl:e.gl,entry:e};
  },

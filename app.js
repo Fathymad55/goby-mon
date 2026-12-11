@@ -352,12 +352,15 @@ function renderNow(){
  if(S.playing){
   /* أثناء التشغيل: رسم على دقة أقل ورفعه للشاشة — الشكل نفسه، شغل أقل */
   const q=Math.max(.25,S.q*.55),wq=Math.max(2,Math.round(S.w*q)),hq=Math.max(2,Math.round(S.h*q));
+  /* وأدوات الاستوديو كمان بترسم على دقة أقل وهي شغالة: الكارت بالحجم الكامل كل فريم كان أغلى جزء في المعاينة */
+  if(window.STCLIP)STCLIP.pq=Math.max(.35,Math.min(1,q*1.5));
   if(!_lo){_lo=document.createElement("canvas");_loC=_lo.getContext("2d")}
   if(_lo.width!==wq||_lo.height!==hq){_lo.width=wq;_lo.height=hq}
   draw(_loC,S.t,S.w,S.h,q);
   cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=true;
   cx.drawImage(_lo,0,0,cv.width,cv.height);
  }else{
+  if(window.STCLIP)STCLIP.pq=1;
   draw(cx,S.t,S.w,S.h,S.q);
   if(window.__pvHover||window.__pvDrag)selBox();
  }
@@ -1274,6 +1277,7 @@ async function slowExport(){if(!window.MediaRecorder)return toast("المتصف�
  const mime=["video/mp4;codecs=avc1","video/webm;codecs=vp9,opus","video/webm"].find(m=>MediaRecorder.isTypeSupported(m));
  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>ch.push(e.data);
  const done=new Promise(r=>rec.onstop=r);S.t=0;S.playing=true;tStart=0;t0=performance.now();startAudio(dest);rec.start(500);
+ try{if(window.STCLIP)STCLIP.pq=1}catch(e){}
  const b=$("#bExp");let lf=-1;const step=()=>{const raw=(performance.now()-t0)/1000;if(raw>=S.dur){rec.stop();return}const fr=Math.floor(raw*FPS());if(fr===lf){requestAnimationFrame(step);return}lf=fr;S.t=fr/FPS();draw(ex,S.t,S.w,S.h,1);b.textContent="تصدير "+Math.round(S.t/S.dur*100)+"%";requestAnimationFrame(step)};step();await done;
  S.playing=false;stopAudio();b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),ext=mime.includes("mp4")?"mp4":"webm";
  if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
@@ -2029,6 +2033,7 @@ let EXPSESS=null,EXPPAUSED=null;
 function expHasPaused(){return !!(EXPPAUSED||(EXPSESS&&EXPSESS.paused&&!EXPSESS.done))}
 function expSameNorm(a,b){return !!a&&!!b&&a.mul===b.mul&&a.container===b.container&&(a.vc||"avc")===(b.vc||"avc")&&Math.abs(a.t0-b.t0)<1e-6&&Math.abs(a.t1-b.t1)<1e-6}
 async function fastExport0(o){
+ try{if(window.STCLIP)STCLIP.pq=1}catch(e){}
  o=o||{};
  const norm={mul:o.mul||100,container:o.container||"mp4",vc:o.vc||S.vcodec||"avc",t0:o.t0||0,t1:o.t1==null?S.dur:o.t1};
  /* فيه تصدير متوقف محفوظ بنفس الإعدادات؟ نكمّل من نفس الفريم */
