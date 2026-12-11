@@ -293,7 +293,7 @@
   else{sw=img.width;sh=sw/br;sx=0;sy=(img.height-sh)/2}
   g.drawImage(img,sx,sy,sw,sh,x,y,w,h);
  }
- function paperTexture(g,w,h,amt,kind,isTex){
+ function paperTexture(g,w,h,amt,kind,isTex,tm){
   kind=kind||"aged";
   const gr=grainCanvas();
   const K={
@@ -317,8 +317,11 @@
     lg.addColorStop(.55,"rgba(255,255,255,"+(0.20*amt*K.crease).toFixed(3)+")");lg.addColorStop(1,"rgba(0,0,0,0)");
     g.fillStyle=lg;g.fillRect(-len/2,-st,len,st*2);g.restore();
    };
-   crease(w*.30,h*.62,0.12,w*.62,Math.max(3,h*.006));
-   crease(w*.68,h*.34,-0.09,w*.5,Math.max(2,h*.004));
+   /* الكرمشة بتتحرك مع الطيّة: بتتشد ناحية خط الطيّة وترجع تستقر بعد ما الورق يتفرد */
+   const kf=Math.max(0,Math.min(1,+tm||0));
+   const k1=0.030*kf, k2=0.024*kf;
+   crease(w*(.30+k1*Math.sin(kf*6.2)),h*(.62-k1*0.8*Math.cos(kf*5.1)),0.12+k1*0.9,w*.62,Math.max(3,h*.006));
+   crease(w*(.68-k2*Math.sin(kf*5.4)),h*(.34+k2*0.9*Math.cos(kf*4.3)),-0.09-k2*0.8,w*.5,Math.max(2,h*.004));
   }
   const sh=g.createLinearGradient(0,0,0,h);
   sh.addColorStop(0,"rgba(255,255,255,"+(K.sheen*amt).toFixed(3)+")");
@@ -457,7 +460,7 @@
     const og=src.getContext("2d");
     og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
     try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
-    if(paper>0||timg)try{paperTexture(og,w,h,timg?Math.max(.35,paper):paper,p.paperKind,!!timg)}catch(e){}
+    if(paper>0||timg)try{paperTexture(og,w,h,timg?Math.max(.35,paper):paper,p.paperKind,!!timg,(unf>0&&tt<unf)?(1-tt/unf):0)}catch(e){}
    }else{
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
    }
