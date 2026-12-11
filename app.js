@@ -642,7 +642,34 @@ function imgThumb(el){
   IMGTH.set(el,t);}
  return t;
 }
-function paintClip(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
+/* المصغّر التقيل (فك صورة كبيرة/فيديو) بيتأجل لوقت فاضي: الكليب والمؤشر والسحب
+   ميفضلوش مستنيين رسم المصغّر، والكليب بيظهر فوراً وبعدها المصغّر بيتحط مكانه */
+const THQ=[];let THQrun=false;
+function thPaintNow(){
+ THQrun=false;
+ while(THQ.length){
+  const job=THQ.shift();
+  const node=job.d, cc=clipById(job.id);
+  if(node&&node.isConnected&&cc&&cc._pcQ){cc._pcQ=0;try{paintClipNow(node,cc)}catch(e){}}
+  if(performance.now()-(job.t0||0)>24)break;
+ }
+ if(THQ.length){THQrun=true;setTimeout(thPaintNow,24)}
+}
+function paintClip(d,c){
+ const w=Math.max(14,c.dur*S.zoom|0);
+ if(w<30)return;
+ const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);
+ const _sig=Math.min(w,3000)+"x"+H+"|"+(c.p&&c.p.in||0)+"|"+(c.p&&c.p.speed||1)+"|"+(c.dur.toFixed(2));
+ if(c._pc&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
+ const heavy=c.type==="media"&&c.el&&(c.el.tagName==="IMG"||c.el.tagName==="VIDEO");
+ if(!heavy){paintClipNow(d,c);return}
+ if(c._pcQ)return;
+ c._pcQ=1;
+ THQ.push({d:d,id:c.id,t0:performance.now()});
+ if(c.type==="media")d.classList.add("film");
+ if(!THQrun){THQrun=true;setTimeout(thPaintNow,16)}
+}
+function paintClipNow(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);
  /* كاش المصغّر: لو نفس العرض والارتفاع ونفس نقطة الدخول، نعيد استخدام نفس الكانفس بدل ما نرسمه من الأول */
  const _sig=Math.min(w,3000)+"x"+H+"|"+(c.p&&c.p.in||0)+"|"+(c.p&&c.p.speed||1)+"|"+(c.dur.toFixed(2));
@@ -717,10 +744,10 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
    if(tgt&&tgt.lock){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مقفولة — مش هينفع تنقل عليها")}}
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
- const up=()=>{TLDRAG=0;TLPEND=0;el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);
+ const up=()=>{TLDRAG=0;TLPEND=0;el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);window.removeEventListener("pointerup",up);
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
- el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up)});
+ el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);window.addEventListener("pointerup",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
