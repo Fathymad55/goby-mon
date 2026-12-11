@@ -128,6 +128,7 @@
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
      <label class="ds-lab" style="margin:0;flex:1">قرب/بعد<input class="ds-in" type="number" min="-8" max="40" step="0.5" id="wdCamZ" value="${(+(p.camZ||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">مشي في العالم (م/ث)<input class="ds-in" type="number" min="-20" max="20" step="0.5" id="wdTravel" value="${(+(p.travel||0)).toFixed(1)}"></label>
      <label class="ds-lab" style="margin:0;flex:1">دوران حول الهدف<input class="ds-in" type="number" min="-80" max="80" step="1" id="wdCamYaw" value="${Math.round(p.camYaw||0)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
@@ -226,7 +227,7 @@
    bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
    bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);
   bind("#wdDebug","debug",1);bind("#wdAccident","accident",1);bind("#wdChaos","chaos",1);bind("#wdAccAt","accAt",1);bind("#wdAccWait","accWait",1);
-   bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);
+   bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);bind("#wdTravel","travel",1);
    bind("#wdCamYaw","camYaw",1);bind("#wdCamPitch","camPitch",1);bind("#wdCamFov","camFov",1);
    const camSet=(v)=>{for(const k in v){const id={camZ:"wdCamZ",camFov:"wdCamFov",camY:"wdCamY",camPitch:"wdCamPitch",camYaw:"wdCamYaw",camX:"wdCamX",pedsN:"wdPedsN",pedsDensity:"wdPedsDens"}[k];const el=document.getElementById(id);if(el){el.value=v[k];el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}};
    const bp=document.getElementById("wdCamPeople");if(bp)bp.onclick=()=>camSet({camZ:-3,camFov:1.6,camY:0,camPitch:0,camYaw:22,camX:2.5,pedsN:30,pedsDensity:3});

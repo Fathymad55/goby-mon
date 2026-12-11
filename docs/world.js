@@ -25,7 +25,7 @@
   lamps:1, trees:1, haze:.5, hills:1,
   ground:"grass", grassDensity:1, hillsType:"rock", hillsN:3,
   treesN:14, treesSpacing:11, treesDir:0, treesDepth:1,
-  camX:0, camY:0, camZ:0, camYaw:0, camPitch:0, camFov:1,
+  camX:0, camY:0, camZ:0, camYaw:0, camPitch:0, camFov:1, travel:0,
   lampsN:7, lampsSpacing:26, lampsDir:0, carsDir:0,
   peds:1, pedsN:10, pedsDensity:1, pedsDir:0, pedCross:.35,
   bikes:1, bikesN:4, bikesDir:0, bikeMix:.5, streetBusy:1,
@@ -1980,6 +1980,10 @@ function trainSet(p,i){
  function render(ctx,p,t,w,h){
   if(p&&p.scene==="alley"&&window.ALLEY){try{if(ALLEY.render(ctx,p,t,w,h))return}catch(e){try{console.error("alley",e)}catch(_){}}}
   const P=Object.assign({},DEF,p||{});
+  /* مشي الكاميرا جوه العالم: بتحرّك الإسقاط للأمام مع الوقت، فالمشهد بيفضل متصل
+     والعربيات والأشجار بتعدّي الكاميرا بدل ما الكاميرا تقف مكانها. */
+  const _tv=n(P.travel,0);
+  if(_tv)P.camZ=n(P.camZ,0)-_tv*(t||0);
   const q=Q(P.quality);
   const hour=cl(n(P.hour,17.4),0,24);
   const sky=skyColors(hour), sun=sunPos(hour);
