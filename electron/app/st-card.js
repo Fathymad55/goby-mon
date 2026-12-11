@@ -353,13 +353,52 @@
   g.restore();
  }
 
+ /* صوت تفريد الورق — توليد بالكود: نويز مفلتر (هاي باس + لو باس) بيتقسم لتلات مراحل
+    متطابقة مع مراحل التفريدة، مع طقطقة ورق عشوائية خفيفة. بيطلع AudioBuffer جاهز. */
+ function paperBuf(p){
+  try{
+   if(p.snd!=null&&+p.snd===0)return null;
+   const unf=Math.max(0,+p.unf||0);
+   if(!(unf>0.05))return null;
+   const dur=Math.max(.3,+p.dur||6);
+   const SR=48000,N=Math.ceil(dur*SR);
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return null;
+   const ac2=new AC();
+   const buf=ac2.createBuffer(1,N,SR);
+   try{ac2.close()}catch(e){}
+   const d=buf.getChannelData(0);
+   let seed=987654321;
+   const rnd=function(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+   const ev=[[0,Math.min(dur,.62*unf),1],[.34*unf,Math.min(dur,.92*unf),.72],[Math.min(dur,.88*unf),Math.min(dur,unf+.38),.4]];
+   for(let e2=0;e2<ev.length;e2++){
+    const t0=Math.max(0,ev[e2][0]),t1=Math.max(t0+.02,ev[e2][1]),amp=ev[e2][2];
+    const i0=Math.max(0,Math.floor(t0*SR)),i1=Math.min(N,Math.floor(t1*SR));
+    let hp=0,lp=0,lp2=0,prev=0;
+    for(let i=i0;i<i1;i++){
+     const x=rnd()*2-1;
+     hp=.94*(hp+x-prev);prev=x;
+     lp=lp+.3*(hp-lp);
+     lp2=lp2+.12*(lp-lp2);
+     const u=(i-i0)/Math.max(1,i1-i0);
+     const env=Math.pow(Math.sin(Math.PI*Math.min(1,Math.max(0,u))),1.5);
+     const crack=(rnd()<.0018)?(rnd()*2-1)*1.8:0;
+     d[i]+=(lp*0.7+lp2*0.5+crack)*env*amp*.42;
+    }
+   }
+   let peak=0;
+   for(let i=0;i<N;i++){const v=d[i]<0?-d[i]:d[i];if(v>peak)peak=v}
+   if(peak>.0001){const k=Math.min(3,.5/peak);for(let i=0;i<N;i++)d[i]*=k}
+   return buf;
+  }catch(e){return null}
+ }
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,snd:1,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="free"){
@@ -772,6 +811,7 @@
     <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdBig" ${p.big?"checked":""}><span>رقم كبير (للأرقام والإحصاءات)</span></label>
     <label class="ds-lab" style="margin-top:8px">تفريدة الكارت (ثانية — 0 = بدون تفريدة)</label>
     <input type="range" id="cdUnf" min="0" max="2.5" step="0.05" value="${+p.unf||0}" style="width:100%">
+    <label class="ds-chk" style="margin-top:4px"><input type="checkbox" id="cdSnd" ${(+p.snd===0)?"":"checked"}><span>صوت تفريد الورق</span></label>
     <label class="ds-lab" style="margin-top:8px">درجة الورق</label>
     <div class="ds-seg" id="cdPaperK">
      <button type="button" data-v="cream" class="${(p.paperKind||"beige")==="cream"?"on":""}">فاتح كريمي</button>
@@ -974,7 +1014,7 @@
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
-  bind("#cdUnf","unf",1);bind("#cdPaper","paper",1);
+  bind("#cdUnf","unf",1);const sndEl=host.querySelector("#cdSnd");if(sndEl)sndEl.onchange=()=>ctx.set({snd:sndEl.checked?1:0},true);bind("#cdPaper","paper",1);
   const shp=host.querySelector("#cdShape");
   if(shp)shp.onclick=function(e){const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({shape:b.dataset.v,torn:b.dataset.v==="torn"?1:0},true);shp.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)})};
   const pk=host.querySelector("#cdPaperK");
@@ -1037,7 +1077,10 @@
     try{if(typeof kfToggle==="function")kfToggle(c,"st."+k)}catch(e){try{toast("مش قادر أحط المفتاح")}catch(_){}}};
    ["rotY","swAmp","chainFlex"].forEach(k=>{const b=host.querySelector("#cdKf_"+k);if(b)b.onclick=()=>kfBtn(k)});
    bind("#cdScale","scale",1);bind("#cdSplit","split",1);bind("#cdDamp","damp",1);bind("#cdIdle","idle",1);bind("#cdSh","shadow");bind("#cdPan","panel");bind("#cdInk","ink");
-  }
+  },
+  /* صوت تفريد الورق: بيتولّد بالكود (نويز مفلتر + طقطقة) فمفيش ملف صوت مطلوب،
+     وبيطلع بنفس توقيت التفريدة: فردة أولى، فردة تانية، وبعدها وقفة ورق خفيفة. */
+  audioTrack(p){try{return Promise.resolve(paperBuf(p||{}))}catch(e){return Promise.resolve(null)}},
  };
  try{STC.reg(TOOL)}catch(e){}
  try{window.STC_CARD_PRIME=primeAll;TOOL.primeAll=primeAll;TOOL.primeOne=primeOne}catch(e){}
