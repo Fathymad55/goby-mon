@@ -25,7 +25,7 @@
   if(!insp||!ctl||typeof S==="undefined")return setTimeout(mount,400);
   if(!$("#pinfo")){
    const b=document.createElement("div");b.id="pinfo";
-   b.innerHTML='<b>بيانات المشروع</b><div class="r"><span>الكادر</span><span id="piSz"></span></div><div class="r"><span>المعدل</span><span id="piFps"></span></div><div class="r"><span>المدة</span><span id="piDur"></span></div>';
+   b.innerHTML='<div class="inspTop"><span class="t">الخصائص</span><span class="k">بيانات المشروع</span></div><div class="projBlk"><div><label>الكادر</label><b id="piSz"></b></div><div><label>المعدل</label><b id="piFps"></b></div><div><label>المدة</label><b id="piDur"></b></div></div>';
    insp.prepend(b);
    new MutationObserver(()=>{const x=$("#pinfo")||b;if(insp.firstChild!==x)insp.prepend(x)}).observe(insp,{childList:true});
   }
