@@ -493,12 +493,22 @@
    catch(e){}
    try{const PK=p.paperKind||"aged";const PCOL={cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[PK];
     const SHX=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(PCOL){c.card.panel=SHX?"rgba(0,0,0,0)":PCOL.panel;c.card.ink=PCOL.ink}}catch(e){}
+   /* ستايل بيفرض ورقته بنفسه (كرافت للخيط، سبورة غامقة، معدن) — غير كده لون المستخدم هو الحاكم */
+   try{const fp=(window.CARDS&&window.CARDS.paperFor)?window.CARDS.paperFor(p.style||"clean"):null;
+    if(fp){const PC2=fp.kind?{cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[fp.kind]:null;
+     const SHY=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+     if(PC2){c.card.panel=SHY?"rgba(0,0,0,0)":PC2.panel;c.card.ink=PC2.ink}
+     if(fp.panel){c.card.panel=fp.panel;c.card.noTex=1}
+     if(fp.ink)c.card.ink=fp.ink;
+     if(fp.kind||fp.panel||fp.ink)c.card.paperLocked=1}}catch(e){}
    const tt=Math.max(0,t||0);
    const unf=+p.unf||0;
    const paper=Math.max(0,Math.min(1,+p.paper||0));
    _frameNo++;
    const timg=toneTex(p.paperKind);
    try{if(timg&&timg.width)c.card.panelImg=timg}catch(e){}
+   /* ستايل بيفرض لونه بنفسه: الخامة الورقية بتتشال عشان اللون يبان */
+   try{if(c.card.noTex)c.card.panelImg=null}catch(e){}
    const needsOff=(unf>0&&tt<unf)||paper>0||!!timg;
    let src=cv;
    if(needsOff){
