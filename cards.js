@@ -45,11 +45,34 @@
   ctx.fillStyle=opt.col||"#fff";
   if(opt.glow){ctx.shadowColor="rgba(0,0,0,.65)";ctx.shadowBlur=b.fs*0.35}
   const total=b.lines.length*b.lh;
-  const ax=opt.align==="center"?x+maxW/2:(rtl?x+maxW:x);
+  const ax=opt.align==="center"?x+maxW/2:(opt.align==="right"?x+maxW:(opt.align==="left"?x:(rtl?x+maxW:x)));
   let cy=y+(maxH-total)/2+b.lh/2;
   for(const L of b.lines){ctx.fillText(L,ax,cy);cy+=b.lh}
   ctx.restore();
   return b;
+ }
+ /* عنوان + سطر كبلوك واحد: بيتقاسوا ويتوزّعوا بمحاذاة واحدة على مساحة الورقة */
+ function tsBlock(ctx,mctx,ttl,sbb,box,o){
+  o=o||{};
+  const fam=o.family||(window.FONTS&&FONTS[0])||"sans-serif";
+  const align=o.align||((isRTL(sbb||"")||isRTL(ttl||""))?"right":"left");
+  const tFs=o.tFs||box.w*.15, sFs=o.sFs||box.w*.075;
+  let tH=tFs*1.32, sH=sbb?sFs*1.32:0;
+  if(mctx){
+   const b1=fitBlock(mctx,ttl||" ",box.w,sbb?box.h*.68:box.h,tFs,fam,800,3);
+   tH=Math.max(tFs*1.1,b1.lines.length*b1.lh);
+   if(sbb){const b2=fitBlock(mctx,sbb,box.w,box.h*.34,sFs,fam,500,3);sH=Math.max(sFs*1.1,b2.lines.length*b2.lh)}
+  }
+  const gap=sbb?Math.max((o.pad||0)*.5,tFs*.3):0;
+  const total=tH+gap+sH;
+  const free=Math.max(0,box.h-total);
+  const anc=o.anchor||"top";
+  const y0=box.y+(anc==="bottom"?free:(anc==="center"?free/2:0));
+  const lv=o.level||((x,y,w2,h2,fn)=>fn());
+  lv(box.x,y0,box.w,tH,()=>drawBlock(ctx,ttl||" ",box.x,y0,box.w,tH,{fs:tFs,col:o.col,weight:800,maxLines:3,align:align}));
+  if(sbb)lv(box.x,y0+tH+gap,box.w,sH,()=>{if(o.subAlpha!=null)ctx.globalAlpha=o.subAlpha;
+   drawBlock(ctx,sbb,box.x,y0+tH+gap,box.w,sH,{fs:sFs,col:o.col2||o.col,weight:500,maxLines:3,align:align})});
+  return {y0,tH,gap,sH,total};
  }
  function roundRect(ctx,x,y,w,h,r){
   r=Math.min(r,Math.abs(w)/2,Math.abs(h)/2);
@@ -259,11 +282,11 @@
     const ih3=ih2*split;
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad,P);
     drawTag(rx+pad,ry+pad);
-    const ty0=ry+pad+ih3+pad*.45, room2=Math.max(pad*2,bh-(pad*2+ih3+pad*.45));
-    level(rx+pad,ty0,iw2,sbb?room2*.62:room2,()=>{
-     drawBlock(ctx,ttl,rx+pad,ty0,iw2,sbb?room2*.62:room2,{fs:d.big?iw2*.34:iw2*.125,col:d.ink||"#151515",weight:800,maxLines:2})});
-    if(sbb)level(rx+pad,ty0+room2*.62,iw2,room2*.34,()=>{
-     drawBlock(ctx,sbb,rx+pad,ty0+room2*.62,iw2,room2*.34,{fs:d.big?iw2*.07:iw2*.058,col:d.ink||"#151515",weight:500,maxLines:2})});
+    const ty0=ry+pad+ih3+pad*.55, room2=Math.max(pad*2,ih2-ih3-pad*1.1);
+    const mctxU=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+    tsBlock(ctx,mctxU,ttl,sbb,{x:rx+pad,y:ty0,w:iw2,h:room2},
+     {tFs:d.big?iw2*.34:iw2*.125,sFs:d.big?iw2*.07:iw2*.058,family:(window.FONTS&&FONTS[0])||"sans-serif",
+      col:d.ink||"#151515",anchor:"center",pad:pad,level:level});
    }else{
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih2,P.posx,P.posy,rad,P);
    }
@@ -294,13 +317,11 @@
    const title=ttl,sub=sbb;
    const chipH=d.tag?drawTag(rx+pad,ry+pad)+pad*.35:0;
    const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH);
-   const th2=sub?innerH*.56:innerH*.8;
    const al=d.align||"top";
-   const offY=al==="center"?innerH*.24:(al==="bottom"?innerH*.44:0);
-   level(rx+pad,innerY+offY,iw2,th2,()=>{
-    drawBlock(ctx,title,rx+pad,innerY+offY,iw2,th2,{fs:d.big?iw2*.40:iw2*.15,col:d.ink||"#151515",weight:800,maxLines:3})});
-   if(sub){level(rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,()=>{ctx.globalAlpha=.72;
-    drawBlock(ctx,sub,rx+pad,innerY+offY+innerH*.56,iw2,innerH*.34,{fs:d.big?iw2*.075:iw2*.075,col:d.ink||"#151515",weight:500,maxLines:3})})}
+   const mctxN=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   tsBlock(ctx,mctxN,title,sub,{x:rx+pad,y:innerY,w:iw2,h:innerH},
+    {tFs:d.big?iw2*.34:iw2*.15,sFs:iw2*.075,family:(window.FONTS&&FONTS[0])||"sans-serif",
+     col:d.ink||"#151515",subAlpha:.72,anchor:al==="center"?"center":(al==="bottom"?"bottom":"top"),pad:pad,level:level});
    ctx.restore();
   }
   if(d.cap){

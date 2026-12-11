@@ -924,7 +924,20 @@
    }
    const txAdd=host.querySelector("#cdTxAdd");
    if(window.__cardOvPaint)setTimeout(window.__cardOvPaint,0);
-   if(txAdd)txAdd.onclick=function(){const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));a.push({t:"نص جديد",f:0,s:.12,c:"#1a1208",x:.5,y:.5});ctx.set({texts:a,selText:a.length-1});txRedraw()};
+   if(txAdd)txAdd.onclick=function(){
+    const a=(ctx.get().texts||[]).map(x=>Object.assign({},x));
+    /* كل نص جديد بيتحط تحت آخر نص بمسافة على قد ارتفاع سطره، مش فوقه في نفس النقطة */
+    const s0=.12;
+    const lhF=s=>Math.max(.02,+s||s0)*.94;   /* ارتفاع السطر كنسبة من ارتفاع الورقة */
+    let y0=.5;
+    if(a.length){
+     let bot=-1;
+     for(const el of a){const s=Math.max(.02,+el.s||s0),yy=(el.y==null?.5:+el.y);
+      const b=yy+lhF(s)*.5;if(b>bot)bot=b}
+     y0=Math.max(.08,Math.min(.92-lhF(s0)*.5,bot+lhF(s0)*.62));
+    }
+    a.push({t:"نص جديد",f:0,s:s0,c:"#1a1208",x:.5,y:+y0.toFixed(3)});
+    ctx.set({texts:a,selText:a.length-1});txRedraw()};
    const sel=host.querySelector("#cdImg");if(sel)sel.onchange=()=>ctx.set({img:sel.value});
    /* طبقة الوسائط المشتركة: لف/تكرار + ملاءمة + حجم + تكبير + إزاحة */
    if(window.TMEDIA&&window.__TMUI!==0)try{
