@@ -54,28 +54,30 @@
    }
    /* تجويف الفم: شفة علوية داخلية ثابتة، سفلية متزاحة بقيمة jaw */
    if(o>.03){
-    const sh=jaw*1.35,cx=(cL.x+cR.x)/2;
-    let up=upIn.map(q=>({x:q.x,y:q.y})),lo=loIn.map(q=>({x:q.x,y:q.y+sh*sm(clamp(1-Math.abs(q.x-cx)/(mw/2),0,1))}));
-    /* قصّ التجويف على مقاس الفم الحقيقي: ما يعديش حدود الشفايف المقاسة من البكسل */
-    if(maxH!=null){
-     const tp=Math.min.apply(null,up.map(q=>q.y)),hNat=Math.max.apply(null,lo.map(q=>q.y))-tp;
-     if(hNat>maxH){const k=maxH/hNat;lo=lo.map(q=>({x:q.x,y:tp+(q.y-tp)*k}))}
-    }
-    t.save();t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));for(let i=lo.length-1;i>=0;i--)t.lineTo(lo[i].x,lo[i].y);t.closePath();t.clip();
-    const top=Math.min(...up.map(q=>q.y)),bot=Math.max(...lo.map(q=>q.y));
-    const gr=t.createLinearGradient(0,top,0,bot);gr.addColorStop(0,"#3a1216");gr.addColorStop(1,"#12060a");t.fillStyle=gr;t.fillRect(cL.x-mw*.1,top-2,mw*1.2,bot-top+4);
-    /* أسنان فوق: شريط بيتبع تقويس الشفة العليا */
-    const th=Math.min((bot-top)*.22,mw*.062);
-    t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));
-    for(let i=up.length-1;i>=0;i--)t.lineTo(up[i].x,up[i].y+th);t.closePath();
-    t.fillStyle="#d9d2c2";t.fill();
-    t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));
-    for(let i=up.length-1;i>=0;i--)t.lineTo(up[i].x,up[i].y+th*.35);t.closePath();
-    t.fillStyle="rgba(255,252,246,.35)";t.fill();
-    t.strokeStyle="rgba(60,25,25,.30)";t.lineWidth=Math.max(1,mw*.02);t.beginPath();
-    up.forEach((q,i)=>i?t.lineTo(q.x,q.y+th):t.moveTo(q.x,q.y+th));t.stroke();
+    /* التجويف بشكل فم حقيقي: قطع ناقص جوه الشفايف (مش مثلث)، بأسنان في النص العلوي ولسان تحت.
+       الارتفاع محصور بين الشفة العليا الداخلية وأطرف نقطة في الشفة السفلية، فما بيطلعش على الشنب ولا الدقن. */
+    const cx=(cL.x+cR.x)/2;
+    const lipTopY=Math.min.apply(null,upIn.map(q=>q.y));
+    const lipGap=Math.max.apply(null,loIn.map(q=>q.y))-lipTopY;
+    const sh=jaw*1.35;
+    /* الفتحة بتكبر مع الصوت: من فتحة رفيعة وقت السكون لحد أقصى فتحة مسموحة عند أعلى صوت */
+    const openK=Math.max(0,Math.min(1.2,o));
+    const hMax=(maxH!=null?maxH:lipGap*1.15);
+    const hMin=lipGap*.30;
+    const hh=Math.max(1.2,hMin+(hMax-hMin)*Math.min(1,openK));
+    const ry=hh/2, cyy=lipTopY+ry, rx=Math.max(2,mw*.45);
+    const ell=(ctx2,ex,ey,erx,ery)=>{ctx2.beginPath();ctx2.ellipse(ex,ey,erx,ery,0,0,Math.PI*2);ctx2.closePath()};
+    t.save();ell(t,cx,cyy,rx,ry);t.clip();
+    const gr=t.createLinearGradient(0,cyy-ry,0,cyy+ry);gr.addColorStop(0,"#2e0f14");gr.addColorStop(.55,"#1b070c");gr.addColorStop(1,"#12060a");
+    t.fillStyle=gr;t.fillRect(cx-rx-2,cyy-ry-2,rx*2+4,ry*2+4);
+    /* أسنان: النص العلوي من التجويف، بحد سفلي مقوّس شوية */
+    const th=Math.max(1.2,ry*.95);
+    t.save();t.beginPath();t.rect(cx-rx,cyy-ry,rx*2,th*.55);t.clip();
+    t.fillStyle="#ded6c6";t.beginPath();t.ellipse(cx,cyy-ry*.02,rx*.96,ry*.99,0,0,Math.PI*2);t.fill();t.restore();
+    t.strokeStyle="rgba(70,40,35,.38)";t.lineWidth=Math.max(1,rx*.05);
+    t.beginPath();t.moveTo(cx-rx*.88,cyy-ry+th*.55);t.quadraticCurveTo(cx,cyy-ry+th*.72,cx+rx*.88,cyy-ry+th*.55);t.stroke();
     /* لسان */
-    t.fillStyle="#8a2f3a";t.beginPath();t.ellipse(cx,bot-1,mw*.22,(bot-top)*.28,0,Math.PI,0);t.fill();
+    t.fillStyle="#8d3340";t.beginPath();t.ellipse(cx,cyy+ry*.80,rx*.50,ry*.34,0,0,Math.PI*2);t.fill();
     t.restore();
    }
    /* تقويس الشفة: بنزحزح زوايا الفم لفوق/تحت بتشويه خفيف حوالين الزاوية */
