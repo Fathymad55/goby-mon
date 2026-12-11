@@ -9,7 +9,13 @@ const CAM3=(()=>{
  /* كاميرا خاصة بالكليب المحدد. وقت الرسم بنمرر كاميرا الكليب اللي بيترسم عبر __CAM3OVR،
     عشان كاميرا كليب ما تتسرّبش لكليب تاني. وقت التعديل (واجهة) بنستخدم الكليب المحدد. */
  const OVR=()=>window.__CAM3OVR||null;
- const ownClip=()=>{try{const c=(typeof sel==="function")?sel():null;return (c&&c.cam3Own)?c:null}catch(e){return null}};
+ const clipMode=()=>{try{const m=S.camMode;if(m)return m==="clip";return !((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length)||(S.cam3&&S.cam3.on))}catch(e){return true}};
+ const ownClip=()=>{try{
+  const c=(typeof sel==="function")?sel():null;
+  if(!c||c.type==="audio")return null;
+  if(clipMode())return c;
+  return c.cam3Own?c:null;
+ }catch(e){return null}};
  const st=()=>{const o=OVR();if(o)return o.cam;const c=ownClip();if(c)return c.cam3||(c.cam3=def());return S.cam3||(S.cam3=def())};
  const KS=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c)return c.camK3||(c.camK3=[]);return S.camK3||(S.camK3=[])};
  let ease="ease";
@@ -170,7 +176,7 @@ const CAM3=(()=>{
  function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
   const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%">`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
-  <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:6px"><input type="checkbox" id="c3own" ${ownClip()?"checked":""}> كاميرا الكليب المحدد بس (مش المشروع كله)</label>
+  <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
   ${Object.keys(PR).map(row).join("")}
@@ -181,12 +187,11 @@ const CAM3=(()=>{
   const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
-  const ownEl=q("#c3own");if(ownEl)ownEl.onchange=ev=>{
-   const c=(typeof sel==="function")?sel():null;
-   if(!c||c.type==="audio"){ev.target.checked=false;toast("اختار كليب الأول");return}
-   if(ev.target.checked){c.cam3=Object.assign(def(),S.cam3||{},{on:!!((S.cam3&&S.cam3.on)||(c.cam3&&c.cam3.on))});c.camK3=(S.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));c.cam3Own=1}
-   else{delete c.cam3Own}
-   req();paint()};
+  const clipB=q("#c3clip");if(clipB)clipB.onclick=()=>{S.camMode="clip";req();paint();toast("كاميرا 3D بقت للكليب المحدد")};
+  const projB=q("#c3proj");if(projB)projB.onclick=()=>{const c=(typeof sel==="function")?sel():null;
+   if(!c||c.type==="audio"){toast("اختار كليب الأول");return}
+   S.cam3=Object.assign(def(),c.cam3||{},{});S.camK3=(c.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));
+   S.camMode="project";delete c.cam3Own;req();paint();toast("كاميرا 3D بقت للمشروع كله")};
   P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(i.dataset.c3==="d"?2:0)}});
   q("#c3e").onchange=e=>{ease=e.target.value};q("#c3k").onclick=kfAdd;q("#c3d").onclick=kfDel;
   q("#c3c").onclick=()=>{const c=ownClip();if(c){c.camK3=[]}else{S.camK3=[]}req();paint()};q("#c3o").onclick=orbit360;

@@ -103,14 +103,15 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
     القرار لكل كليب لوحده — مش بيتأثر بالكليب المحدد */
  const c3=window.CAM3&&!(opt&&opt.no3d)?act.filter(c=>{
   if(!(c.p&&c.p.d3)||c.type==="audio"||c.type==="fx"||!visTrack3(c.track))return false;
-  if(c.cam3Own&&c.cam3)return !!c.cam3.on;
+  if(c.cam3&&(c.cam3Own||(S.camMode||"clip")==="clip"))return !!c.cam3.on;
   return !!(S.cam3&&S.cam3.on);
  }):[];
  // camera shake
  const visTrack=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
  let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"&&visTrack(c.track)){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
  ctx.save();ctx.translate(sx,sy);if(sx||sy){ctx.translate(w/2,h/2);ctx.scale(1.03,1.03);ctx.translate(-w/2,-h/2)}
- if(window.CAM&&S.camK&&S.camK.length){const cm=CAM.at(t);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
+ /* كاميرا المشروع بتتطبق على الكادر كله في وضع «المشروع» بس. في وضع «لكل كليب» كل كليب بيتحرك بكاميرته لوحده */
+ if(window.CAM&&S.camK&&S.camK.length&&(S.camMode||(((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length))?"project":"clip"))==="project"){const cm=CAM.at(t,S.camK);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
  const anySolo=S.tracks.some(t=>t.solo);
  for(let ti=S.tracks.length-1;ti>=0;ti--){const tr=S.tracks[ti];
   if(opt&&opt.onlyTrack&&tr.id!==opt.onlyTrack)continue;
@@ -131,7 +132,8 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  ctx.restore();
  if(c3.length){
   /* الكليب اللي عليه كاميرا خاصة بيترسم لوحده بكاميرته، والباقي بكاميرا المشروع */
-  const own=c3.filter(c=>c.cam3Own&&c.cam3),glob=c3.filter(c=>!(c.cam3Own&&c.cam3));
+  const isOwn=c=>(c.cam3Own||(S.camMode||"clip")==="clip")&&c.cam3;
+  const own=c3.filter(isOwn),glob=c3.filter(c=>!isOwn(c));
   const _ovr=window.__CAM3OVR;
   try{
    if(glob.length){window.__CAM3OVR={cam:(S.cam3||CAM3.def()),k:S.camK3||[]};
@@ -1375,13 +1377,20 @@ function durMenu(x,y,L){const cur=(L[0]&&L[0].dur)||S.defDur||5;
  cm.style.display="block";cm.style.left=Math.max(6,Math.min(x,innerWidth-250))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8,innerHeight-220))+"px";
  cm.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{$("#dv").value=b.dataset.v});
  $("#dok").onclick=()=>{const v=Math.max(.1,+$("#dv").value||cur);if($("#ddef").checked){S.defDur=v}snap();L.forEach(k=>k.dur=v);fitDur(L);buildTL();insp();req();hideCM();toast("المدة "+v+" ثانية"+(L.length>1?" لكل "+L.length+" عناصر":""))}}
-function copyProps(){const c=sel();if(!c)return;const P=c.p||{};S.prop={size:{sc:P.sc??1,size:P.size??null,w:P.w??null,h:P.h??null},pos:{x:P.x??.5,y:P.y??.5},dur:c.dur,from:label(c)};
- toast("نسخت الخصائص: الحجم والموضع والمدة")}
+function copyProps(){const c=sel();if(!c)return;const P=c.p||{};
+ const cp=o=>o?JSON.parse(JSON.stringify(o)):null;
+ S.prop={size:{sc:P.sc??1,size:P.size??null,w:P.w??null,h:P.h??null},pos:{x:P.x??.5,y:P.y??.5},dur:c.dur,from:label(c),
+  cam:cp(c.cam),camK:cp(c.camK),cam3:cp(c.cam3),camK3:cp(c.camK3),hasCam:!!((c.camK&&c.camK.length)||(c.cam3&&c.cam3.on))};
+ toast("نسخت الخصائص: الحجم والموضع والمدة"+(S.prop.hasCam?" + كاميرا الكليب":""))}
 function pasteProps(what,all){const pr=S.prop;if(!pr)return toast("مفيش خصائص منسوخة");const T=all?S.clips.slice():mselList();if(!T.length)return;snap();
  T.forEach(c=>{c.p=c.p||{};
   if(what==="all"||what==="size"){if(pr.size.sc!=null)c.p.sc=pr.size.sc;if(pr.size.size!=null&&c.type==="text")c.p.size=pr.size.size;if(pr.size.w!=null&&c.type==="shape"){c.p.w=pr.size.w;c.p.h=pr.size.h}}
   if(what==="all"||what==="pos"){if(boxy(c)){c.p.x=pr.pos.x;c.p.y=pr.pos.y}}
-  if(what==="all"||what==="dur")c.dur=Math.max(.1,pr.dur)});
+  if(what==="all"||what==="dur")c.dur=Math.max(.1,pr.dur);
+  /* الكاميرا بتتنسخ نسخة مستقلة: تعديل الكليب الأصلي بعد كده ما بيأثرش على اللي اتنقلت له */
+  if(what==="all"&&pr.hasCam){c.camK=(pr.camK||[]).map(k=>Object.assign({},k));
+   if(pr.cam)c.cam=Object.assign({},pr.cam);
+   if(pr.cam3){c.cam3=Object.assign({},pr.cam3);c.camK3=(pr.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}))}}});
  fitDur(T);buildTL();insp();req();toast((what==="all"?"الحجم والموضع والمدة":what==="size"?"الحجم":what==="pos"?"الموضع":"المدة")+" اتطبقت على "+T.length+" عنصر")}
 function spd(c,k){snap();const old=c.p.speed||1,n=clamp(old*k,.25,8);c.p.speed=n;c.dur=Math.max(.1,c.dur*old/n);buildTL();insp();req();toast("السرعة "+n+"x")}
 function pasteClip(){if(!clipboard)return;const n=JSON.parse(JSON.stringify({...clipboard,_src:undefined}));const src=clipboard._src;n.el=src.el;n.buf=src.buf;n.start=S.t;n.track=S.tracks.find(t=>t.id===src.track)?src.track:n.track;
@@ -1456,7 +1465,7 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,mediaName:c.name})),cardTray:S.cardTray||[]});
+const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,mediaName:c.name})),cardTray:S.cardTray||[]});
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
 function forceAutosave(){try{if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
 function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
@@ -1467,7 +1476,7 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
 window.askBanner=askBanner;
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
  askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟ (الميديا لازم تتستورد تاني بنفس الاسم)").then(ok=>{if(!ok)return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.tracks=j.tracks;S.clips=j.clips;S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+ S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
