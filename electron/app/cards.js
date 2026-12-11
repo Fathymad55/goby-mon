@@ -9,6 +9,15 @@
  const n=(v,d)=>{v=+v;return isFinite(v)?v:d};
  const cl=(v,a,b)=>v<a?a:(v>b?b:v);
 
+ /* كانفس قياس واحد للنص: الكود كان بيعمل كانفس جديد كل فريم لمجرد قياس النص
+    وبيرميه بعد كده (ده كان سبب توليد مئات الكانفسات في التصغير والتصدير) */
+ let _mcv=null,_mctx=null;
+ function mctxOf(d){
+  if(d&&d.__mctx)return d.__mctx;
+  if(!_mctx&&typeof document!=="undefined"){_mcv=document.createElement("canvas");_mcv.width=8;_mcv.height=8;_mctx=_mcv.getContext("2d")}
+  return _mctx
+ }
+
  /* ---------- ملاءمة النص العربي تلقائيًا: تصغير ثم لف ---------- */
  function wrap(ctx,text,maxW){
   const words=String(text||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean);
@@ -147,7 +156,7 @@
   /* لو مفيش صورة: اللوح بيتقلّص على قد النص (أو يفضل مقاسه لو النص طويل) */
   if(!hasImg&&(ttl||sbb)&&d.fit!==0){
    const iw0=bw-pad*2;
-   const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   const mctx=mctxOf(d);
    if(mctx){
     const fam0=(window.FONTS&&FONTS[0])||"sans-serif";
     const b1=fitBlock(mctx,ttl||" ",iw0,iw0*.9,iw0*.15,fam0,800,3);
@@ -232,7 +241,7 @@
    const txt=String(d.tag||"").trim();if(!txt)return 0;
    const fam=(window.FONTS&&FONTS[0])||"sans-serif";
    const fs2=Math.max(10,Math.min(bw*.075,bw*.062));
-   const mctx2=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   const mctx2=mctxOf(d);
    let tw=bw*.3;
    if(mctx2){mctx2.font="800 "+fs2+"px "+fam;tw=mctx2.measureText(txt).width+fs2*1.1}
    const th=fs2*1.75;
@@ -261,7 +270,7 @@
     ctx.fillStyle=gr;ctx.fillRect(rx+pad,ry+pad+ih2-scH,iw2,scH);ctx.restore();
     const tw=iw2-pad*.7, tx3=rx+pad+pad*.35;
     const famM=(window.FONTS&&FONTS[0])||"sans-serif";
-    const mctx=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+    const mctx=mctxOf(d);
     const bottomY=ry+pad+ih2-pad*.45;
     let ttlH=scH*.46, subH=scH*.26, gap2=scH*.06;
     if(mctx){
@@ -283,7 +292,7 @@
     drawCover(ctx,el,rx+pad,ry+pad,iw2,ih3,P.posx,P.posy,rad,P);
     drawTag(rx+pad,ry+pad);
     const ty0=ry+pad+ih3+pad*.55, room2=Math.max(pad*2,ih2-ih3-pad*1.1);
-    const mctxU=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+    const mctxU=mctxOf(d);
     tsBlock(ctx,mctxU,ttl,sbb,{x:rx+pad,y:ty0,w:iw2,h:room2},
      {tFs:d.big?iw2*.34:iw2*.125,sFs:d.big?iw2*.07:iw2*.058,family:(window.FONTS&&FONTS[0])||"sans-serif",
       col:d.ink||"#151515",anchor:"center",pad:pad,level:level});
@@ -318,7 +327,7 @@
    const chipH=d.tag?drawTag(rx+pad,ry+pad)+pad*.35:0;
    const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH);
    const al=d.align||"top";
-   const mctxN=(d.__mctx||(typeof document!=="undefined"?document.createElement("canvas").getContext("2d"):null));
+   const mctxN=mctxOf(d);
    tsBlock(ctx,mctxN,title,sub,{x:rx+pad,y:innerY,w:iw2,h:innerH},
     {tFs:d.big?iw2*.34:iw2*.15,sFs:iw2*.075,family:(window.FONTS&&FONTS[0])||"sans-serif",
      col:d.ink||"#151515",subAlpha:.72,anchor:al==="center"?"center":(al==="bottom"?"bottom":"top"),pad:pad,level:level});

@@ -2102,7 +2102,10 @@ async function expRun(X){
   X.ve.encode(fr,{keyFrame:kf});fr.close();
   while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
   if(X.err)throw X.err;
-  if(i%6===0){expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);await new Promise(r=>setTimeout(r,0))}
+  if(i%6===0)expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);
+  /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
+     والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
+  await new Promise(r=>setTimeout(r,0))
  }
  await X.ve.flush();
  b.textContent="تجهيز الصوت…";const ab=X.acodec?await renderAudioOffline(X.ED,X.SR,t0):null;

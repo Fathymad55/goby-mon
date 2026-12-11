@@ -392,6 +392,12 @@
    return buf;
   }catch(e){return null}
  }
+ /* كانفسات مؤقتة بتتعاد بدل ما نعمل واحد جديد كل فريم */
+ const _scr={};
+ function scr(key,w2,h2){let c=_scr[key];if(!c)c=_scr[key]=document.createElement("canvas");
+  w2=Math.max(2,Math.round(w2));h2=Math.max(2,Math.round(h2));
+  if(c.width!==w2||c.height!==h2){c.width=w2;c.height=h2}
+  return c}
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
@@ -627,7 +633,7 @@
      g2.lineTo(x2+r2,y2+h2);g2.quadraticCurveTo(x2,y2+h2,x2,y2+h2-r2);
      g2.lineTo(x2,y2+r2);g2.quadraticCurveTo(x2,y2,x2+r2,y2);g2.closePath()};
     /* كانفس خاص بالتفريدة — offCanvas مشترك ومستخدم للكارت نفسه، فلو استخدمناه هنا بنمسح الكارت */
-    const fl=document.createElement("canvas");fl.width=w;fl.height=h;
+    const fl=scr("fold",w,h);
     const fg=fl.getContext("2d");
     fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,w,h);
     fg.drawImage(src,0,0,w,Math.round(cY),0,0,w,Math.round(cY));
@@ -644,8 +650,7 @@
     const thA=Math.PI*ua, chA=Math.cos(thA), hb=Math.abs(chA)*halfH;
     if(hb>0.5){
      const dx=CW*0.035*Math.abs(chA)*0.5;
-     const tfl=document.createElement("canvas");
-     tfl.width=Math.max(2,Math.round(CW));tfl.height=Math.max(2,Math.round(hb));
+     const tfl=scr("foldTop",CW,hb);
      const tg=tfl.getContext("2d");
      if(chA>0)backOf(tg,tfl.width,tfl.height,false);
      else tg.drawImage(src,X0,Math.round(cY),CW,Math.round(halfH),0,0,tfl.width,tfl.height);
@@ -680,14 +685,13 @@
     /* النص اليمين بيلف حوالين خط طيّة رأسي: من الشمال (مطوي) لحد اليمين (مفرود) */
     if(ub>0){
      const thB=Math.PI*ub, chB=Math.cos(thB), wb=Math.abs(chB)*halfW;
-     const fr2=document.createElement("canvas");fr2.width=w;fr2.height=h;
+     const fr2=scr("foldR",w,h);
      const rg2=fr2.getContext("2d");
      rg2.setTransform(1,0,0,1,0,0);rg2.clearRect(0,0,w,h);
      rg2.drawImage(fl,0,0);
      rg2.clearRect(cX-1,Y0-2,Math.ceil(halfW)+3,CH+4);
      if(wb>0.5){
-      const tfr=document.createElement("canvas");
-      tfr.width=Math.max(2,Math.round(wb));tfr.height=Math.max(2,Math.round(CH));
+      const tfr=scr("foldRT",wb,CH);
       const trg=tfr.getContext("2d");
       if(chB>0)backOf(trg,tfr.width,tfr.height,true);
       else trg.drawImage(fl,Math.round(cX),Y0,Math.round(halfW),CH,0,0,tfr.width,tfr.height);
@@ -730,8 +734,9 @@
     const pr=1-ti/iron;
     const amp=Math.max(2.0,h*0.006)*pr*pr;
     const bands=30, bh2=Math.ceil(h/bands);
-    const ou=document.createElement("canvas");ou.width=w;ou.height=h;
+    const ou=scr("iron",w,h);
     const og2=ou.getContext("2d");
+    og2.setTransform(1,0,0,1,0,0);og2.clearRect(0,0,w,h);
     for(let i2=0;i2<bands;i2++){
      const yy=i2*bh2, hh=Math.min(bh2,h-yy);
      if(hh<=0)break;
