@@ -16714,8 +16714,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 400,
-    "rate": 166.67
+    "count": 700,
+    "rate": 291.67
    },
    "lifetime": [
     0.7,
@@ -16723,7 +16723,7 @@
    ],
    "size": {
     "range": [
-     0.015028,
+     0.02,
      0.03
     ],
     "endScale": 1.0
@@ -16779,7 +16779,7 @@
     "noise": false,
     "softness": 0.7
    },
-   "trail": 3,
+   "trail": 4,
    "flicker": false,
    "duration": 2.4,
    "loop": true,
@@ -17094,7 +17094,7 @@
    },
    "spawn": {
     "mode": "burst",
-    "count": 130,
+    "count": 320,
     "rate": 0
    },
    "lifetime": [
@@ -17103,7 +17103,7 @@
    ],
    "size": {
     "range": [
-     0.013333,
+     0.02,
      0.03
     ],
     "endScale": 1.0
@@ -17159,7 +17159,7 @@
     "noise": false,
     "softness": 0.7
    },
-   "trail": 3,
+   "trail": 4,
    "flicker": false,
    "duration": 1.6,
    "loop": false,
@@ -17379,8 +17379,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 43,
-    "rate": 14.33
+    "count": 140,
+    "rate": 46.67
    },
    "lifetime": [
     1.6,
@@ -17388,10 +17388,10 @@
    ],
    "size": {
     "range": [
-     0.017095,
+     0.022,
      0.03
     ],
-    "endScale": 6.0
+    "endScale": 6.5
    },
    "speed": [
     0.02,
@@ -17434,7 +17434,7 @@
     }
    ],
    "opacity": {
-    "start": 0.9,
+    "start": 1.0,
     "fadeInPct": 0.08,
     "fadeOutCurve": 1.0
    },
@@ -17474,8 +17474,8 @@
    },
    "spawn": {
     "mode": "continuous",
-    "count": 97,
-    "rate": 32.33
+    "count": 240,
+    "rate": 80.0
    },
    "lifetime": [
     1.4,
@@ -17483,10 +17483,10 @@
    ],
    "size": {
     "range": [
-     0.013871,
+     0.02,
      0.03
     ],
-    "endScale": 4.0
+    "endScale": 4.5
    },
    "speed": [
     0.02,
@@ -17529,7 +17529,7 @@
     }
    ],
    "opacity": {
-    "start": 0.85,
+    "start": 1.0,
     "fadeInPct": 0.08,
     "fadeOutCurve": 1.0
    },
