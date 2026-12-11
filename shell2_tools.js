@@ -9,6 +9,10 @@
   var FALLBACK = { 'toolman.js': 'dist/toolman.js' };
 
   /* tool id -> the rail category it belongs to in the new shell */
+  /* محرّكات الأدوات اللي بتتحمّل مع ملف الأداة: st-world.js بيرسم بـ window.WORLD
+     اللي جاي من world.js، ولو مش موجود بيرجع من غير ما يرسم حاجة (شاشة فاضية) */
+  var EXTRA = { world: ['world.js'] };
+
   var CATS = {
     anno: ['card', 'st-card', 'stickman', 'templates', 'charts', 'datanews', 'datacmp', 'datachips', 'social', 'socialsim', 'map', 'geo'],
     anim: ['motion', 'carousel3d', 'objects3d'],
@@ -178,14 +182,35 @@
     });
   }
 
+  /* محرّكات إضافية للأداة، بترتيب: لازم تكون موجودة قبل ما الأداة ترسم */
+  function preloadExtras(id) {
+    var list = EXTRA[id] || [];
+    if (!list.length) return Promise.resolve(true);
+    return list.reduce(function (p, f) {
+      return p.then(function () {
+        return new Promise(function (res) {
+          var s = document.createElement('script');
+          s.src = new URL(f, location.href).href;
+          s.onload = function () { res(true); };
+          s.onerror = function () { say('مش قادر أحمّل محرّك الأداة: ' + f); res(false); };
+          document.head.appendChild(s);
+        });
+      });
+    }, Promise.resolve(true));
+  }
+
   function open(id) {
     return load().then(function (ok) {
       if (!ok) { say('مش قادر أحمّل محرك الأدوات'); return false; }
-      if (!window.STU.el) { try { STU.open(); } catch (e) { say(String(e.message || e)); return false; } }
+      /* لو الاستوديو اتقفل قبل كده (بعد «إضافة إلى Timeline» مثلاً) لازم يتفتح تاني،
+         مش بس أول مرة، وإلا الضغط على الأداة في الشريط ما بيعملش حاجة */
+      var stEl = document.getElementById('studio');
+      var stVis = stEl && getComputedStyle(stEl).display !== 'none' && stEl.getBoundingClientRect().width > 10;
+      if (!window.STU.el || !stVis) { try { STU.open(); } catch (e) { say(String(e.message || e)); return false; } }
       mount();
       window.SHTOOLS.last = id;
       try { var pn = document.getElementById('panel'); if (pn && window.matchMedia('(max-width:820px)').matches) pn.classList.remove('open'); } catch (e) {}
-      return preload(id).then(function () { return after(id); });
+      return preloadExtras(id).then(function () { return preload(id); }).then(function () { return after(id); });
     });
   }
 
