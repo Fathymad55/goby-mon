@@ -19,11 +19,16 @@ const CAM3=(()=>{
  const KS=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c)return c.camK3||(c.camK3=[]);return S.camK3||(S.camK3=[])};
  let ease="ease";
  const EZ=k=>((typeof EASE!=="undefined"&&EASE[k])||[0,u=>u])[1];
- function at(t){const b=st(),k=KS();const o={};for(const p in PR)o[p]=b[p];if(!k.length)return o;
+ /* كل قيمة كاميرا لازم تبقى رقم. مشروع محفوظ من نسخة قديمة (أو كاميرا ناقصة خاصية)
+    كانت بتخلّي القيمة undefined، فالمصفوفة تطلع NaN والكادر يبقى أسود بالكامل.
+    هنا أي قيمة ناقصة أو مش رقم بترجع لقيمتها الافتراضية. */
+ const DEF0=def();
+ const san=(src,out)=>{out=out||{};for(const p in PR){const v=src?src[p]:undefined;out[p]=(v==null||!isFinite(+v))?DEF0[p]:+v}return out};
+ function at(t){const b=st(),k=KS();const o=san(b);if(!k.length)return o;
   const s=k.slice().sort((a,c)=>a.t-c.t);
-  if(t<=s[0].t)return Object.assign(o,s[0].v);const L=s[s.length-1];if(t>=L.t)return Object.assign(o,L.v);
-  for(let i=0;i<s.length-1;i++){const a=s[i],c=s[i+1];if(t>=a.t&&t<=c.t){const u=EZ(a.e)((t-a.t)/Math.max(1e-6,c.t-a.t));for(const p in PR)o[p]=a.v[p]+(c.v[p]-a.v[p])*u;return o}}
-  return Object.assign(o,L.v)}
+  if(t<=s[0].t)return san(s[0].v,o);const L=s[s.length-1];if(t>=L.t)return san(L.v,o);
+  for(let i=0;i<s.length-1;i++){const a=s[i],c=s[i+1];if(t>=a.t&&t<=c.t){const u=EZ(a.e)((t-a.t)/Math.max(1e-6,c.t-a.t));const va=san(a.v),vb=san(c.v);for(const p in PR)o[p]=va[p]+(vb[p]-va[p])*u;return o}}
+  return san(L.v,o)}
  const on=()=>{const o=OVR();if(o)return !!(o.cam&&o.cam.on);const c=ownClip();return !!((c&&c.cam3&&c.cam3.on)||(S.cam3&&S.cam3.on))};
  // ---- رياضيات ----
  const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
@@ -116,12 +121,14 @@ const CAM3=(()=>{
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(MBA,0,0,cw,ch);ctx.restore();return true}
  // ---- تحكم ----
  /* الكاميرا مالهاش تأثير غير على طبقات معلّمة 3D. لو مفيش ولا طبقة 3D، بنحوّل الطبقات المرئية (ميديا/نص/عناصر) لـ3D بعمق 0 عشان أي إعداد يبان فورًا. */
- function ensure3D(){try{
-  const vis=S.clips.filter(c=>c.type==="media"||c.type==="text"||c.type==="shape");
-  if(!vis.length||vis.some(c=>c.p&&c.p.d3))return;
+ function ensure3D(quiet){try{
+  /* كل طبقة لسه مالهاش قرار 3D بتتعلّم 3D — مش بنقف عند أول طبقة معلّمة،
+     وإلا أي فيديو يتضاف بعد ما الكاميرا اتشغّلت يفضل بره الكاميرا */
+  const vis=S.clips.filter(c=>(c.type==="media"||c.type==="text"||c.type==="shape")&&!(c.p&&c.p.d3!==undefined));
+  if(!vis.length)return;
   try{snap()}catch(e){}
   vis.forEach(c=>{c.p=c.p||{};c.p.d3=true;if(c.p.z3===undefined)c.p.z3=0});
-  try{toast("حوّلت "+vis.length+" طبقة لـ3D عشان الكاميرا تأثّر عليها")}catch(e){}
+  if(!quiet)try{toast("حوّلت "+vis.length+" طبقة لـ3D عشان الكاميرا تأثّر عليها")}catch(e){}
  }catch(e){}}
  function setVal(k,v){ensure3D();const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
   if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;
@@ -286,6 +293,6 @@ const CAM3=(()=>{
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D}
 })();
 window.CAM3=CAM3;
