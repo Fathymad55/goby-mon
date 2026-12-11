@@ -52,6 +52,8 @@
  async function openRec(rec,noBackup){
   if(!noBackup&&S.clips.length)await backup("قبل فتح «"+rec.name+"»");
   const j=JSON.parse(rec.json),miss=[],med=[];
+  /* المشاريع القديمة كانت بتحفظ كاش الخلفية جوه الملف، وبيرجع كائن فاضي بيكسر الفريم */
+  (j.clips||[]).forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});
   for(const r of rec.media||[]){let m=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)try{m=await mkMedia(r,e.blob)}catch(x){}}
    if(m)med.push(m);else miss.push(r.name)}
   S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
