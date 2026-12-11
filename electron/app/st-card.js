@@ -567,43 +567,117 @@
     const u=Math.max(0,Math.min(1,tt/unf));
     const eo=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),2.2);
     const ua=eo(u/0.55), ub=eo((u-0.38)/0.42), uc=Math.max(0,Math.min(1,(u-0.72)/0.28));
-    /* الطيّة على نص الكادر: الكارت في النص، فالطيّة بتقع في نصه، وما بنحتاجش نعرف مستطيله بالظبط */
-    const rx=0,ry=0,rw=w,rh=h;
-    const cY=h*0.5, cX=w*0.5;
+    /* الطيّة بتقع على مستطيل الكارت نفسه (CARDS.lastRect) مش على نص الكادر،
+       عشان خط الطيّة والظل يفضلوا جوه حدود الورق. */
+    const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
+    let brx,bry,brw,brh;
+    if(fr0&&fr0.w>8&&fr0.h>8){brx=fr0.x;bry=fr0.y;brw=fr0.w;brh=fr0.h}
+    else{brw=Math.min(w,h)*0.62;brh=brw*1.28;brx=(w-brw)*0.5;bry=(h-brh)*0.5}
+    const pd2=Math.max(2,Math.min(brw,brh)*0.03);
+    const X0=Math.max(0,Math.floor(brx-pd2)), X1=Math.min(w,Math.ceil(brx+brw+pd2));
+    const Y0=Math.max(0,Math.floor(bry-pd2)), Y1=Math.min(h,Math.ceil(bry+brh+pd2));
+    const CW=Math.max(4,X1-X0), CH=Math.max(4,Y1-Y0);
+    const cX=X0+CW*0.5, cY=Y0+CH*0.5, halfH=CH*0.5, halfW=CW*0.5;
+    const PANEL=(c&&c.card&&c.card.panel&&c.card.panel.indexOf("rgba(0,0,0,0)")<0)?c.card.panel:"#efe6d2";
+    const rrPath=(g2,x2,y2,w2,h2,r2)=>{r2=Math.max(0,Math.min(r2,Math.min(w2,h2)*0.5));
+     g2.moveTo(x2+r2,y2);g2.lineTo(x2+w2-r2,y2);g2.quadraticCurveTo(x2+w2,y2,x2+w2,y2+r2);
+     g2.lineTo(x2+w2,y2+h2-r2);g2.quadraticCurveTo(x2+w2,y2+h2,x2+w2-r2,y2+h2);
+     g2.lineTo(x2+r2,y2+h2);g2.quadraticCurveTo(x2,y2+h2,x2,y2+h2-r2);
+     g2.lineTo(x2,y2+r2);g2.quadraticCurveTo(x2,y2,x2+r2,y2);g2.closePath()};
     /* كانفس خاص بالتفريدة — offCanvas مشترك ومستخدم للكارت نفسه، فلو استخدمناه هنا بنمسح الكارت */
     const fl=document.createElement("canvas");fl.width=w;fl.height=h;
     const fg=fl.getContext("2d");
     fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,w,h);
     fg.drawImage(src,0,0,w,Math.round(cY),0,0,w,Math.round(cY));
-    const hb=(h-cY)*ua;
+    /* ورقة ظهر الكارت: النص اللي بيتشال بيورّي ضهر الورق مش صورة معكوسة */
+    const backOf=(tg2,w2,h2,vert)=>{
+     tg2.setTransform(1,0,0,1,0,0);tg2.clearRect(0,0,w2,h2);
+     tg2.fillStyle=PANEL;tg2.fillRect(0,0,w2,h2);
+     if(timg&&timg.width){try{tg2.globalAlpha=.18;tg2.drawImage(timg,0,0,w2,h2);tg2.globalAlpha=1}catch(e){}}
+     const gr=vert?tg2.createLinearGradient(0,0,w2,0):tg2.createLinearGradient(0,0,0,h2);
+     gr.addColorStop(0,"rgba(0,0,0,.09)");gr.addColorStop(.30,"rgba(255,255,255,.06)");gr.addColorStop(1,"rgba(255,255,255,.16)");
+     tg2.fillStyle=gr;tg2.fillRect(0,0,w2,h2);
+    };
+    /* النص السفلي بيلف حوالين خط طيّة أفقي: من فوق (مطوي على وش الكارت) لحد تحت (مفرود) */
+    const thA=Math.PI*ua, chA=Math.cos(thA), hb=Math.abs(chA)*halfH;
     if(hb>0.5){
-     const sq=0.025*(1-ua);
-     const dx=w*sq*0.5;
-     fg.drawImage(src,0,cY,w,h-cY,dx,cY,w-dx*2,hb);
-     const sg2=fg.createLinearGradient(0,cY,0,cY+Math.min(hb,h*0.12));
-     sg2.addColorStop(0,"rgba(0,0,0,"+(0.42*(1-ua)).toFixed(3)+")");
+     const dx=CW*0.035*Math.abs(chA)*0.5;
+     const tfl=document.createElement("canvas");
+     tfl.width=Math.max(2,Math.round(CW));tfl.height=Math.max(2,Math.round(hb));
+     const tg=tfl.getContext("2d");
+     if(chA>0)backOf(tg,tfl.width,tfl.height,false);
+     else tg.drawImage(src,X0,Math.round(cY),CW,Math.round(halfH),0,0,tfl.width,tfl.height);
+     tg.globalCompositeOperation="source-atop";
+     tg.fillStyle="rgba(0,0,0,"+(0.13*Math.abs(Math.sin(thA))).toFixed(3)+")";
+     tg.fillRect(0,0,tfl.width,tfl.height);
+     tg.globalCompositeOperation="source-over";
+     fg.save();
+     fg.beginPath();rrPath(fg,brx,bry,brw,brh,Math.min(brw,brh)*0.03);fg.clip();
+     fg.translate(0,cY);
+     if(chA>0)fg.scale(1,-1);
+     fg.drawImage(tfl,X0+dx,0,CW-dx*2,hb);
+     fg.restore();
+     /* حرف الورق عند نهاية النص المطوي */
+     const eY=chA>0?cY-hb:cY+hb;
+     fg.save();fg.beginPath();rrPath(fg,brx,bry,brw,brh,Math.min(brw,brh)*0.03);fg.clip();
+     fg.fillStyle="rgba(255,255,255,"+(0.18*Math.abs(Math.sin(thA))+0.05).toFixed(3)+")";
+     fg.fillRect(brx,eY-1,brw,1.6);
+     fg.fillStyle="rgba(0,0,0,"+(0.20*Math.abs(Math.sin(thA))+0.06).toFixed(3)+")";
+     fg.fillRect(brx,eY+0.6,brw,1.4);
+     fg.restore();
+     /* ظل الطيّة ولمعة الحرف — مقصوصين على عرض الورق */
+     const band=Math.max(3,Math.min(halfH*0.14,hb*0.3));
+     const sg2=fg.createLinearGradient(0,cY-band,0,cY+band);
+     sg2.addColorStop(0,"rgba(0,0,0,0)");
+     sg2.addColorStop(.45,"rgba(0,0,0,"+(0.46*Math.abs(Math.sin(thA))).toFixed(3)+")");
+     sg2.addColorStop(.55,"rgba(255,255,255,"+(0.07*Math.abs(Math.sin(thA))).toFixed(3)+")");
      sg2.addColorStop(1,"rgba(0,0,0,0)");
-     fg.fillStyle=sg2;fg.fillRect(rx,cY,rw,Math.min(hb,h*0.12));
-     fg.fillStyle="rgba(255,255,255,"+(0.30*(1-ua)).toFixed(3)+")";fg.fillRect(rx,cY-1.5,rw,2);
+     fg.save();fg.beginPath();fg.rect(X0+dx,cY-band,CW-dx*2,band*2);fg.clip();
+     fg.fillStyle=sg2;fg.fillRect(X0+dx,cY-band,CW-dx*2,band*2);fg.restore();
     }
+    /* النص اليمين بيلف حوالين خط طيّة رأسي: من الشمال (مطوي) لحد اليمين (مفرود) */
     if(ub>0){
+     const thB=Math.PI*ub, chB=Math.cos(thB), wb=Math.abs(chB)*halfW;
      const fr2=document.createElement("canvas");fr2.width=w;fr2.height=h;
      const rg2=fr2.getContext("2d");
      rg2.setTransform(1,0,0,1,0,0);rg2.clearRect(0,0,w,h);
-     rg2.drawImage(fl,0,0,Math.round(cX),h,0,0,Math.round(cX),h);
-     const wb=(w-cX)*ub;
+     rg2.drawImage(fl,0,0);
+     rg2.clearRect(cX-1,Y0-2,Math.ceil(halfW)+3,CH+4);
      if(wb>0.5){
-      rg2.drawImage(fl,cX,0,w-cX,h,cX,ry,wb,rh);
-      const vg=rg2.createLinearGradient(cX,0,cX+Math.min(wb,w*0.1),0);
-      vg.addColorStop(0,"rgba(0,0,0,"+(0.30*(1-ub)).toFixed(3)+")");vg.addColorStop(1,"rgba(0,0,0,0)");
-      rg2.fillStyle=vg;rg2.fillRect(cX,ry,Math.min(wb,w*0.1),rh);
+      const tfr=document.createElement("canvas");
+      tfr.width=Math.max(2,Math.round(wb));tfr.height=Math.max(2,Math.round(CH));
+      const trg=tfr.getContext("2d");
+      if(chB>0)backOf(trg,tfr.width,tfr.height,true);
+      else trg.drawImage(fl,Math.round(cX),Y0,Math.round(halfW),CH,0,0,tfr.width,tfr.height);
+      trg.globalCompositeOperation="source-atop";
+      trg.fillStyle="rgba(0,0,0,"+(0.12*Math.abs(Math.sin(thB))).toFixed(3)+")";
+      trg.fillRect(0,0,tfr.width,tfr.height);
+      trg.globalCompositeOperation="source-over";
+      rg2.save();
+      rg2.beginPath();rrPath(rg2,brx,bry,brw,brh,Math.min(brw,brh)*0.03);rg2.clip();
+      if(chB>0){rg2.translate(cX,0);rg2.scale(-1,1);rg2.drawImage(tfr,0,Y0,wb,CH)}
+      else rg2.drawImage(tfr,cX,Y0,wb,CH);
+      rg2.restore();
+      const eX=chB>0?cX-wb:cX+wb;
+      rg2.save();rg2.beginPath();rrPath(rg2,brx,bry,brw,brh,Math.min(brw,brh)*0.03);rg2.clip();
+      rg2.fillStyle="rgba(255,255,255,"+(0.16*Math.abs(Math.sin(thB))+0.05).toFixed(3)+")";
+      rg2.fillRect(eX-1,bry,1.6,brh);
+      rg2.fillStyle="rgba(0,0,0,"+(0.18*Math.abs(Math.sin(thB))+0.06).toFixed(3)+")";
+      rg2.fillRect(eX+0.6,bry,1.4,brh);
+      rg2.restore();
+      const b2=Math.max(3,Math.min(halfW*0.14,wb*0.34));
+      const vg=rg2.createLinearGradient(cX-b2,0,cX+b2,0);
+      vg.addColorStop(0,"rgba(0,0,0,0)");
+      vg.addColorStop(.45,"rgba(0,0,0,"+(0.44*Math.abs(Math.sin(thB))).toFixed(3)+")");
+      vg.addColorStop(.55,"rgba(255,255,255,"+(0.06*Math.abs(Math.sin(thB))).toFixed(3)+")");
+      vg.addColorStop(1,"rgba(0,0,0,0)");
+      rg2.save();rg2.beginPath();rg2.rect(cX-b2,Y0,b2*2,CH);rg2.clip();
+      rg2.fillStyle=vg;rg2.fillRect(cX-b2,Y0,b2*2,CH);rg2.restore();
      }
      fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,w,h);fg.drawImage(fr2,0,0);
     }
     const wob=uc<1?(1-uc)*Math.sin(u*Math.PI*9)*h*0.006:0;
     g.drawImage(fl,0,wob);
-   }else if(needsOff){
-    g.drawImage(src,0,0);
    }else if(needsOff){
     g.drawImage(src,0,0);
    }
