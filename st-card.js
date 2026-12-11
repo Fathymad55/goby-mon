@@ -562,32 +562,48 @@
     if(skDraw)skDraw();
    }
    if(unf>0&&tt<unf){
-    let u=Math.min(1,tt/unf);u=1-Math.pow(1-u,2.4);
-    const N=48,expo=1+2.6*Math.pow(1-u,1.3);
-    for(let k=0;k<N;k++){
-     const y0=h*k/N,y1=h*(k+1)/N;
-     const sy0=h*u*Math.pow(k/N,expo),sy1=h*u*Math.pow((k+1)/N,expo);
-     const dh=Math.max(.6,sy1-sy0);
-     const t0=k/N;
-     const squeeze=0.055*(1-u)*Math.pow(t0,1.4);
-     const dx=w*squeeze*0.5;
-     g.drawImage(src,0,y0,w,y1-y0,dx,sy0,w-2*dx,dh+0.6);
+    /* تفريدة على مرحلتين: الكارت بيبدأ مطوي، النص السفلي بيتفرد حوالين خط الطيّة الأفقي،
+       وبعده النص اليمين حوالين خط طيّة رأسي، وبعدها رجّة ورق خفيفة بتستقر. الظل عند الطيّة بيخف مع الفتح. */
+    const u=Math.max(0,Math.min(1,tt/unf));
+    const eo=x=>1-Math.pow(1-Math.max(0,Math.min(1,x)),2.2);
+    const ua=eo(u/0.55), ub=eo((u-0.38)/0.42), uc=Math.max(0,Math.min(1,(u-0.72)/0.28));
+    /* الطيّة على نص الكادر: الكارت في النص، فالطيّة بتقع في نصه، وما بنحتاجش نعرف مستطيله بالظبط */
+    const rx=0,ry=0,rw=w,rh=h;
+    const cY=h*0.5, cX=w*0.5;
+    /* كانفس خاص بالتفريدة — offCanvas مشترك ومستخدم للكارت نفسه، فلو استخدمناه هنا بنمسح الكارت */
+    const fl=document.createElement("canvas");fl.width=w;fl.height=h;
+    const fg=fl.getContext("2d");
+    fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,w,h);
+    fg.drawImage(src,0,0,w,Math.round(cY),0,0,w,Math.round(cY));
+    const hb=(h-cY)*ua;
+    if(hb>0.5){
+     const sq=0.025*(1-ua);
+     const dx=w*sq*0.5;
+     fg.drawImage(src,0,cY,w,h-cY,dx,cY,w-dx*2,hb);
+     const sg2=fg.createLinearGradient(0,cY,0,cY+Math.min(hb,h*0.12));
+     sg2.addColorStop(0,"rgba(0,0,0,"+(0.42*(1-ua)).toFixed(3)+")");
+     sg2.addColorStop(1,"rgba(0,0,0,0)");
+     fg.fillStyle=sg2;fg.fillRect(rx,cY,rw,Math.min(hb,h*0.12));
+     fg.fillStyle="rgba(255,255,255,"+(0.30*(1-ua)).toFixed(3)+")";fg.fillRect(rx,cY-1.5,rw,2);
     }
-    const hh=h*u;
-    /* عرض الكارت الفعلي عند خط الطيّة — عشان الظل واللمعة ما يمتدوش على الكادر كله */
-    let x0=0,x1=w;
-    try{
-     const rowY=Math.max(0,Math.min(h-1,Math.round(hh-3)));
-     const dd=src.getContext("2d").getImageData(0,rowY,w,1).data;
-     let a=-1,b=-1;
-     for(let x=0;x<w;x++){if(dd[x*4+3]>70){if(a<0)a=x;b=x}}
-     if(a>=0&&b>a){x0=a;x1=b}
-    }catch(e){}
-    const cw=Math.max(1,x1-x0);
-    const sg=g.createLinearGradient(0,Math.max(0,hh-h*.1),0,hh);
-    sg.addColorStop(0,"rgba(0,0,0,0)");sg.addColorStop(.75,"rgba(0,0,0,"+(0.34*(1-u)).toFixed(3)+")");sg.addColorStop(1,"rgba(0,0,0,"+(0.5*(1-u)).toFixed(3)+")");
-    g.save();g.fillStyle=sg;g.fillRect(x0,Math.max(0,hh-h*.1),cw,Math.min(h*.1,hh));g.restore();
-    g.save();g.fillStyle="rgba(255,255,255,"+(0.34*(1-u)).toFixed(3)+")";g.fillRect(x0,Math.max(0,hh-2),cw,2);g.restore();
+    if(ub>0){
+     const fr2=document.createElement("canvas");fr2.width=w;fr2.height=h;
+     const rg2=fr2.getContext("2d");
+     rg2.setTransform(1,0,0,1,0,0);rg2.clearRect(0,0,w,h);
+     rg2.drawImage(fl,0,0,Math.round(cX),h,0,0,Math.round(cX),h);
+     const wb=(w-cX)*ub;
+     if(wb>0.5){
+      rg2.drawImage(fl,cX,0,w-cX,h,cX,ry,wb,rh);
+      const vg=rg2.createLinearGradient(cX,0,cX+Math.min(wb,w*0.1),0);
+      vg.addColorStop(0,"rgba(0,0,0,"+(0.30*(1-ub)).toFixed(3)+")");vg.addColorStop(1,"rgba(0,0,0,0)");
+      rg2.fillStyle=vg;rg2.fillRect(cX,ry,Math.min(wb,w*0.1),rh);
+     }
+     fg.setTransform(1,0,0,1,0,0);fg.clearRect(0,0,w,h);fg.drawImage(fr2,0,0);
+    }
+    const wob=uc<1?(1-uc)*Math.sin(u*Math.PI*9)*h*0.006:0;
+    g.drawImage(fl,0,wob);
+   }else if(needsOff){
+    g.drawImage(src,0,0);
    }else if(needsOff){
     g.drawImage(src,0,0);
    }
