@@ -16999,7 +16999,7 @@
    },
    "spawn": {
     "mode": "burst",
-    "count": 70,
+    "count": 380,
     "rate": 0
    },
    "lifetime": [
@@ -17008,7 +17008,7 @@
    ],
    "size": {
     "range": [
-     0.012857,
+     0.02,
      0.03
     ],
     "endScale": 1.0
@@ -17064,7 +17064,7 @@
     "noise": false,
     "softness": 0.7
    },
-   "trail": 3,
+   "trail": 4,
    "flicker": false,
    "duration": 1.2,
    "loop": false,
