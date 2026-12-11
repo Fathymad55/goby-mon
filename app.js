@@ -59,8 +59,12 @@ function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if
  /* إضافة عنصر واحد بتبني فورًا زي الأول؛ لكن إضافة كتير في نفس اللحظة (استيراد/لصق) بتتبني مرة واحدة
     في آخر الطابور بدل ما تعيد بناء التايم لاين لكل عنصر */
  if(!_tlB){_tlB=1;tlTouch([c.track]);buildTL();Promise.resolve().then(function(){_tlB=0;if(_tlBq){_tlBq=0;try{buildTL()}catch(e){}}})}else{_tlBq=1;window.__TLPATCH=null}
- req();insp();return c}
+ req();inspSoon();return c}
 let _tlB=0,_tlBq=0;
+/* لوحة الخصائص بتتبني بعد ما التايم لاين يرسم — بناؤها بيفرض layout على الصفحة كلها
+   وكان بيأخّر أول فريم بعد إضافة العنصر. إضافة كتير في نفس اللحظة بتتجمع في مرة واحدة. */
+let _inspS=0;
+function inspSoon(){if(_inspS)return;_inspS=1;requestAnimationFrame(function(){_inspS=0;try{insp()}catch(e){}})}
 const sel=()=>clipById(S.sel);
 function clipById(v){return (S.clips||[]).find(c=>String(c.id)===String(v))}
 function isSel(c){return !!c&&(c.id===S.sel||(S.msel||[]).includes(c.id))}
