@@ -2910,8 +2910,8 @@ function loadStickDemo(){
 (function(){
   var st=document.createElement('style');st.id='layoutNew';
   st.textContent=[
-    'html #app{grid-template-rows:44px minmax(160px,1fr) minmax(260px,42vh)!important;grid-template-columns:300px 1fr 260px!important;grid-template-areas:"top top top" "insp prev lib" "tl tl tl"!important}',
-    'html[dir=ltr] #app{grid-template-columns:76px 1fr 250px!important;grid-template-areas:"top top top" "lib prev insp" "tl tl tl"!important}',
+    /* الشكل المكتبي بس فوق ٨٢٠px — تحته الموبايل بيحكم بـ ds.js/uilayout.js، وكانت القاعدة دي بتغلبها بـ !important */
+    '@media(min-width:821px){html #app{grid-template-rows:44px minmax(160px,1fr) minmax(260px,42vh)!important;grid-template-columns:300px 1fr 260px!important;grid-template-areas:"top top top" "insp prev lib" "tl tl tl"!important}html[dir=ltr] #app{grid-template-columns:76px 1fr 250px!important;grid-template-areas:"top top top" "lib prev insp" "tl tl tl"!important}}',
     'html[dir=rtl] #tl #names{order:2!important;border-inline-start:2px solid #2b3a55!important;border-inline-end:0!important}',
     'html[dir=ltr] #tl #names{order:0!important}',
     'html #lib #grid{position:static!important;display:grid!important;width:auto!important;height:auto!important;top:auto!important;bottom:auto!important;inset:auto!important;border:0!important;border-radius:0!important;box-shadow:none!important;z-index:auto!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:min-content!important;gap:6px!important;padding:6px!important;overflow:auto!important;flex:1 1 auto!important;min-height:0!important}',
@@ -2923,7 +2923,7 @@ function loadStickDemo(){
     'html #tl{overflow:hidden!important}',
     'html #tlwrap{min-height:0!important;overflow:hidden!important}',
     'html #scroll{min-height:0!important}',
-    'html #app{padding-bottom:48px!important;box-sizing:border-box!important}',
+    '@media(min-width:821px){html #app{padding-bottom:48px!important;box-sizing:border-box!important}}',
     'html[dir=rtl] #ruler .tick.rt{border-left:0!important;border-right:1px solid var(--mu)!important;padding-left:0!important;padding-right:3px!important;transform:translateX(-100%)}',
     'html #lib #tabs{display:flex!important;flex-wrap:wrap!important;gap:4px!important;padding:6px!important;overflow:auto!important;max-height:38%!important}'
   ].join('\n');
