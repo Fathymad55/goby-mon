@@ -2036,7 +2036,7 @@ async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHo
    throw new Error("مش قادر يحفظ الملف على الجهاز ("+m+") — جرّب اسم تاني أو مجلد تاني")}
  }
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}}
-async function pickVpCodec(w,h,fps){for(const c of ["vp09.00.10.08","vp09.00.31.08","vp8"]){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:8e6,framerate:fps});if(s.supported)return c}catch(e){}}return null}
+async function pickVpCodec(w,h,fps){for(const c of ["vp09.00.10.08","vp09.00.31.08","vp8"]){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:8e6,framerate:fps});if(s.supported){VCHW=false;VCHWN="مشفّر برمجي (VP9)";window.__ENCINFO={codec:c,hw:"software",hwName:VCHWN,tries:[c+":ok"]};try{console.log("[enc] VP9",c,VCHWN)}catch(e){};return c}}catch(e){}}return null}
 const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
  hevc:["hvc1.1.6.L123.B0","hvc1.1.6.L120.B0","hvc1.1.6.L93.B0","hev1.1.6.L93.B0"],
  av1:["av01.0.09M.08","av01.0.08M.08","av01.0.05M.08","av01.0.04M.08"]};
@@ -2044,11 +2044,36 @@ const VC_NAMES={avc:"H.264",hevc:"H.265/HEVC",av1:"AV1"};
 let VCHW=false,VCHWN="";
 /* ترتيب مسار الترميز بيتحدد من تاب «الأداء» في الإعدادات: تلقائي / أقصى عتاد / برمجي فقط */
 function hwOrder(){try{var m=(window.PERF&&window.PERF.gpuMode)?window.PERF.gpuMode():"auto";if(m==="max")return["prefer-hardware"];if(m==="off")return["prefer-software","no-preference"]}catch(e){}return["prefer-hardware","no-preference"]}
+/* فحص حقيقي للمشفّر: isConfigSupported ممكن يقول «مدعوم» والهاردوير يفشل وقت الترميز،
+ فبنجرّب فريم واحد فعلي قبل ما نعتمد عليه، ولو فشل بننزل على المسار البرمجي. */
+async function probeEnc(codec,W,H,fps,bitrate,hw){
+ try{
+  var ok=0,fail=null;
+  var ve=new VideoEncoder({output:function(){ok=1},error:function(e){fail=e}});
+  ve.configure({codec:codec,width:W,height:H,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
+  var cv=document.createElement("canvas");cv.width=W;cv.height=H;
+  var cx=cv.getContext("2d");cx.fillStyle="#000";cx.fillRect(0,0,W,H);
+  var vf=new VideoFrame(cv,{timestamp:0});
+  ve.encode(vf,{keyFrame:true});vf.close();
+  await ve.flush();
+  try{ve.close()}catch(e){}
+  return !!ok&&!fail;
+ }catch(e){return false}
+}
 async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_CODECS.avc;
+ var tries=[];
  for(const hw of hwOrder())for(const c of L){try{
   const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
-  if(s.supported){VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";return c}}catch(e){}}
- VCHW=false;VCHWN="مشفّر برمجي";return null}
+  if(!s.supported){tries.push(c+"/"+hw+":unsupported");continue}
+  if(hw==="prefer-hardware"){const pr=await probeEnc(c,w,h,fps,bitrate||8e6,hw);tries.push(c+"/"+hw+(pr?":ok":":probe-failed"));if(!pr)continue}
+  else tries.push(c+"/"+hw+":ok");
+  VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";
+  window.__ENCINFO={kind:kind,codec:c,hw:hw,hwName:VCHWN,tries:tries};
+  try{console.log("[enc]",(VC_NAMES[kind]||kind),c,hw,"=>",VCHWN,"|",tries.join(" , "))}catch(e){}
+  return c}catch(e){tries.push(c+"/"+hw+":err")}}
+ VCHW=false;VCHWN="مشفّر برمجي";window.__ENCINFO={kind:kind,codec:null,hw:"none",hwName:VCHWN,tries:tries};
+ try{console.log("[enc] no encoder for",kind,"|",tries.join(" , "))}catch(e){}
+ return null}
 async function pickCodec(w,h,fps){return pickCodecKind("avc",w,h,fps)}
 async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src))||(c.type==="audio"&&!c.buf&&!c.synth&&(c.file||c.src)));
  for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();const _dec=await ac().decodeAudioData(buf);if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec}catch(e){c.noAud=true}}
@@ -2104,6 +2129,8 @@ async function expStart(norm){
  const vc=isW?"vp9":(norm.vc||"avc");
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
+ /* نقول للمستخدم بصراحة إيه اللي بيترمّز بيه، مش بس بعد ما التصدير يخلص */
+ try{expProg("الترميز: "+(VCHWN||"—"))}catch(e){}
  const SR=48000;let acodec=null;
  /* نستنى كل أدوات الاستوديو تخلص تجهيزها (تتبع الوش مثلاً) قبل أول فريم، عشان التصدير ميطبعش شاشة انتظار */
  try{const b0=$("#bExp");if(b0)b0.textContent="تجهيز الأدوات…"}catch(e){}
@@ -2154,7 +2181,7 @@ async function expRun(X){
   X.ve.encode(fr,{keyFrame:kf});fr.close();
   while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
   if(X.err)throw X.err;
-  if(i%6===0)expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H);
+  if(i%6===0)expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H+(VCHWN?" • "+VCHWN:""));
   /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
   await new Promise(r=>setTimeout(r,0))
