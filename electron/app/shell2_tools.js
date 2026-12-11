@@ -60,11 +60,44 @@
     /* on a phone the preview keeps its strip at the top of the stage and the tool
        editor takes the space under it, so the result stays visible while editing */
     if (mob) {
+      /* على الموبايل الشاشة مش كفاية لمعاينة + محرر + تايم لاين مع بعض:
+         الأداة بتاخد المسرح كله والتايم لاين بيتخبى لحد ما تتقفل */
+      document.body.classList.add('toolfocus');
+      var tlv = document.getElementById('tl');
+      /* mount() بتتنادى أكتر من مرة، فبنحفظ الحالة الأصلية مرة واحدة بس
+         وإلا التايم لاين يفضل مخفي بعد القفل */
+      if (tlv) { if (tlv.dataset.shdisp === undefined) tlv.dataset.shdisp = tlv.style.display || ''; tlv.style.setProperty('display', 'none', 'important'); }
+      var appv = document.getElementById('app');
+      if (appv) { if (appv.dataset.shrows === undefined) appv.dataset.shrows = appv.style.gridTemplateRows || ''; appv.style.setProperty('grid-template-rows', 'auto auto minmax(0,1fr) 0px', 'important'); }
+      /* المعاينة بتفضل فوق (هي اللي بترسم المشهد صح) والتايم لاين بيتخبى،
+         فالمحرر بياخد الطول اللي فضل من المسرح */
       var wrap = document.getElementById('canvaswrap');
       if (wrap) {
         var wr = wrap.getBoundingClientRect();
         var top = wr.bottom + 4;
-        r = { left: r.left, top: top, width: r.width, height: Math.max(180, r.bottom - top) };
+        r = { left: r.left, top: top, width: r.width, height: Math.max(240, r.bottom - top) };
+      }
+      /* زرار رجوع للتايم لاين: على الموبايل التايم لاين بيتخبى والأداة بتاخد مكانه،
+         فلازم يبقى فيه طريقة واضحة ترجّعه */
+      if (!document.getElementById('shTlBack')) {
+        var bk = document.createElement('button');
+        bk.id = 'shTlBack';
+        bk.textContent = '\u25be التايم لاين';
+        bk.style.cssText = 'position:fixed;z-index:40;left:8px;bottom:10px;height:32px;padding:0 12px;border-radius:16px;border:1px solid #3a3e46;background:#1d1f24;color:#e8eaf0;font:700 12px Cairo,sans-serif;box-shadow:0 6px 18px #000a';
+        bk.onclick = function () { close(); };
+        document.body.appendChild(bk);
+      }
+      /* الأداة بتتقفل من أكتر من مكان (زرار رجوع جوه المحرر، Esc، أو الأداة نفسها)
+         فبنراقب حالة المحرر ونرجّع التايم لاين أول ما يتقفل بأي طريقة */
+      if (!window.__shWatch) {
+        window.__shWatch = setInterval(function () {
+          var el = document.getElementById('studio');
+          var rr = el ? el.getBoundingClientRect() : null;
+          var vis = el && getComputedStyle(el).display !== 'none' && rr.width > 10 && rr.height > 10;
+          var stillOpen = el && el.classList.contains('inshell') && vis;
+          if (stillOpen) return;
+          clearInterval(window.__shWatch); window.__shWatch = null; unfocus();
+        }, 400);
       }
     } else {
       /* desktop: the preview keeps a 320px column on the leading edge and the tool
@@ -171,7 +204,20 @@
       return true;
   }
 
+  function unfocus() {
+    try { var bk = document.getElementById('shTlBack'); if (bk) bk.remove(); } catch (e) {}
+    try { document.body.classList.remove('toolfocus'); } catch (e) {}
+    try {
+      var tlv = document.getElementById('tl');
+      if (tlv && tlv.dataset.shdisp !== undefined) { tlv.style.removeProperty('display'); if (tlv.dataset.shdisp) tlv.style.display = tlv.dataset.shdisp; delete tlv.dataset.shdisp; }
+      var appv = document.getElementById('app');
+      if (appv && appv.dataset.shrows !== undefined) { appv.style.removeProperty('grid-template-rows'); if (appv.dataset.shrows) appv.style.gridTemplateRows = appv.dataset.shrows; delete appv.dataset.shrows; }
+    } catch (e) {}
+    try { if (window.__shWatch) { clearInterval(window.__shWatch); window.__shWatch = null; } } catch (e) {}
+  }
+
   function close() {
+    unfocus();
     var stg = document.getElementById('stage');
     if (stg) stg.classList.remove('toolopen');
     var el = document.getElementById('studio');
