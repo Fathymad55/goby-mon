@@ -85,7 +85,9 @@
  function mount(){
   const top=document.getElementById("top");if(!top||document.getElementById("bTTS"))return;
   const b=document.createElement("button");b.id="bTTS";b.title="صوت من نص (محلي)";b.textContent="صوت من نص";
-  const ref=document.getElementById("bQ")||document.getElementById("bSet");top.insertBefore(b,ref||null);b.onclick=open;
+  const ref0=document.getElementById("bQ")||document.getElementById("bSet");
+  const ref=(ref0&&ref0.parentNode===top)?ref0:null;   /* على الموبايل الأزرار دي بتتنقل جوه قايمة، فمش شرط تكون ابن مباشر للشريط */
+  top.insertBefore(b,ref);b.onclick=open;
  }
  window.TTSUI={open,health,gen};
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();

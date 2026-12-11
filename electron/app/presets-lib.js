@@ -232,8 +232,9 @@
   if(!top||document.getElementById("bPLIB"))return;
   var b=document.createElement("button");
   b.id="bPLIB";b.title="مكتبة البريستس (انتقالات، دخولات، خروجات، تحريك، ألوان)";b.textContent="المكتبة";
-  var ref=document.getElementById("bTTS")||document.getElementById("bQ")||document.getElementById("bSet");
-  top.insertBefore(b,ref||null);
+  var ref0=document.getElementById("bTTS")||document.getElementById("bQ")||document.getElementById("bSet");
+  var ref=(ref0&&ref0.parentNode===top)?ref0:null;   /* على الموبايل ممكن تكون جوه قايمة مش ابن مباشر للشريط */
+  top.insertBefore(b,ref);
   b.onclick=function(){open("trans")};
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
