@@ -2213,6 +2213,9 @@ async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");
  toast("تم تصدير M4A ("+ED.toFixed(1)+" ث، "+Math.round(blob.size/1024)+"KB)");return true
 }
 function expDialog(){
+ /* محرك ffmpeg (32 م.ب) بيتحمّل في الخلفية أول ما تفتح نافذة التصدير،
+    عشان تحويل الصوت لـ AAC ما يدفعش تمن التحميل ده وسط التصدير */
+ try{if(window.FFIMP&&FFIMP.load)FFIMP.load().catch(function(){})}catch(e){}
  if(EXPUI&&EXPUI.el&&!EXPUI.el.classList.contains("hide")){EXPUI.el.classList.add("hide");return}
  if(!EXPUI){
   const el=document.createElement("div");
