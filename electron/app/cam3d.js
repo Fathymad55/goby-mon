@@ -13,8 +13,7 @@ const CAM3=(()=>{
  const ownClip=()=>{try{
   const c=(typeof sel==="function")?sel():null;
   if(!c||c.type==="audio")return null;
-  if(clipMode())return c;
-  return c.cam3Own?c:null;
+  return c;
  }catch(e){return null}};
  const st=()=>{const o=OVR();if(o)return o.cam;const c=ownClip();if(c)return c.cam3||(c.cam3=def());return S.cam3||(S.cam3=def())};
  const KS=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c)return c.camK3||(c.camK3=[]);return S.camK3||(S.camK3=[])};

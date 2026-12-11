@@ -3,7 +3,9 @@ const CAM=(()=>{
  /* وضع الكاميرا: «لكل كليب» افتراضيًا، و«للمشروع» للمشاريع القديمة اللي فيها كيفريمات كاميرا.
     التعديل بيروح للكليب المحدد، والقرار وقت الرسم مابيعتمدش على التحديد (عشان ما يتسرّبش). */
  const clipMode=()=>{try{const m=S.camMode;if(m)return m==="clip";return !((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length))}catch(e){return true}};
- const tgt=()=>{if(!clipMode())return null;try{const c=(typeof sel==="function")?sel():null;return (c&&c.type!=="audio")?c:null}catch(e){return null}};
+ /* التعديل بيروح للكليب المحدد في كل الأوضاع — حتى في مشروع قديم فيه كاميرا للمشروع،
+    عشان تعديل كليب ما يغيّرش كاميرا المشروع من غير ما تطلب ده صريح. من غير تحديد = كاميرا المشروع. */
+ const tgt=()=>{try{const c=(typeof sel==="function")?sel():null;return (c&&c.type!=="audio")?c:null}catch(e){return null}};
  const K=()=>{const c=tgt();if(c)return c.camK||(c.camK=[]);return S.camK||(S.camK=[])};
  const cur=()=>{const c=tgt();if(c)return c.cam||(c.cam={x:S.w/2,y:S.h/2,z:1,rot:0});return S.cam||(S.cam={x:S.w/2,y:S.h/2,z:1,rot:0})};
  const ease=u=>u*u*(3-2*u);

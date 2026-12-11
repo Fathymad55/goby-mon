@@ -110,8 +110,9 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
  const visTrack=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
  let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"&&visTrack(c.track)){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
  ctx.save();ctx.translate(sx,sy);if(sx||sy){ctx.translate(w/2,h/2);ctx.scale(1.03,1.03);ctx.translate(-w/2,-h/2)}
- /* كاميرا المشروع بتتطبق على الكادر كله في وضع «المشروع» بس. في وضع «لكل كليب» كل كليب بيتحرك بكاميرته لوحده */
- if(window.CAM&&S.camK&&S.camK.length&&(S.camMode||(((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length))?"project":"clip"))==="project"){const cm=CAM.at(t,S.camK);if(cm){ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y)}}
+ /* الكاميرا بتتقرر لكل كليب لوحده جوّه drawClip (كاميرا الكليب، أو كاميرا المشروع في وضع «المشروع»).
+    مش بنعمل تحويل على الكادر كله، عشان ما يتضاعفش على كليب عنده كاميرته. */
+ const projCam=(window.CAM&&S.camK&&S.camK.length&&(S.camMode||(((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length))?"project":"clip"))==="project")?CAM.at(t,S.camK):null;
  const anySolo=S.tracks.some(t=>t.solo);
  for(let ti=S.tracks.length-1;ti>=0;ti--){const tr=S.tracks[ti];
   if(opt&&opt.onlyTrack&&tr.id!==opt.onlyTrack)continue;
@@ -142,9 +143,11 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
     const ok=CAM3.render(ctx,[c],t,w,h);if(!ok)drawClipMB(ctx,c,t,w,h)}
   }finally{window.__CAM3OVR=_ovr}
  }
+ if(projCam){const kx=w/(S.w||w),ky=h/(S.h||h);ctx.save();ctx.translate(w/2,h/2);ctx.scale(projCam.z,projCam.z);ctx.rotate(-(projCam.rot||0));ctx.translate(-projCam.x*kx,-projCam.y*ky)}
  for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;
   if(c.kind==="libfx"&&window.STFX){libFx(ctx,c,t);continue}
   const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
+ if(projCam)ctx.restore();
 }
 
 /* كليب مؤثر من المكتبة المشتركة: بياخد الصورة اللي اترسمت لحد دلوقتي ويطبق عليها
@@ -1495,7 +1498,7 @@ function kfBase(c,k){const P=c.p||{};if(k.indexOf("st.")===0){const sp=(c.st&&c.
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
  for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const f=(EASE[p[2]]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
 function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}
-function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(c.kf[k]||[]).forEach(a=>ts.add(+a[0].toFixed(2)));return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
+function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(Array.isArray(c.kf[k])?c.kf[k]:[]).forEach(a=>{if(Array.isArray(a)&&a.length>1&&isFinite(+a[0]))ts.add(+a[0].toFixed(2))});return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
 let kfEase="ease",kfClip=null;
 function kfToggle(c,k){const lt=S.t-c.start;if(lt<0||lt>c.dur)return toast("حط المؤشر داخل العنصر");snap();c.kf??={};const a=c.kf[k]??=[];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0){a.splice(i,1);if(!a.length)delete c.kf[k]}else{a.push([lt,kfVal(c,k,lt),kfEase]);a.sort((p,q)=>p[0]-q[0])}if(c.kf&&!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req()}
 function kfSet(c,k,v){const lt=S.t-c.start;if(k.indexOf("st.")===0&&!(c.kf&&c.kf[k]&&c.kf[k].length)){c.st&&c.st.params&&(c.st.params[k.slice(3)]=v);return}if(c.kf&&c.kf[k]&&c.kf[k].length){snap();const a=c.kf[k];const i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}buildTL()}else{if(k==="rot")c.p.rot=v;else c.p[k]=v}req()}

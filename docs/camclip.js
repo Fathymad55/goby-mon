@@ -9,12 +9,17 @@
  const orig=window.drawClip;
  window.drawClip=function(ctx,c,t,w,h,sub){
   const mode=S.camMode||(((S.camK&&S.camK.length)||(S.camK3&&S.camK3.length))?"project":"clip");
-  const useClip=(mode==="clip")&&c&&c.camK&&c.camK.length;
-  if(!useClip)return orig.apply(this,arguments);
-  const cm=CAM.at(t,c.camK);
+  /* كاميرا الكليب لو عنده واحدة؛ وإلا كاميرا المشروع في وضع «المشروع» بس.
+     كده تعديل كليب ما بيغيّرش كاميرا المشروع، وكاميرا المشروع القديمة بتفضل شغالة على باقي الكليبات. */
+  const k=(c&&c.camK&&c.camK.length)?c.camK:((mode==="project")?(S.camK||[]):null);
+  if(!k||!k.length)return orig.apply(this,arguments);
+  const cm=CAM.at(t,k);
   if(!cm)return orig.apply(this,arguments);
   ctx.save();
-  ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x,-cm.y);
+  /* إحداثيات الكاميرا متسجلة بمقاس المشروع، والرسم ممكن يكون بمقاس أصغر (معاينة/تصدير)،
+     فبنحوّلها لمقاس الرسم — من غير كده الكليب يطلع برة الكادر وتبقى الشاشة سوداء. */
+  const kx=w/((S&&S.w)||w), ky=h/((S&&S.h)||h);
+  ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x*kx,-cm.y*ky);
   try{return orig.apply(this,arguments)}finally{ctx.restore()}
   };
  }

@@ -30,7 +30,13 @@
   const eye=(o,i,a,b)=>({c:mid(P(o),P(i)),w:Math.hypot(P(o).x-P(i).x,P(o).y-P(i).y),up:P(a),lo:P(b)});
   const eyeL=eye(33,133,159,145),eyeR=eye(362,263,386,374);
   /* لون الجلد من الخد القريب من العين */
-  const sk=(()=>{try{const g=cut.cv.getContext("2d"),p=P(50),d=g.getImageData(clamp(Math.round(p.x),0,w-1),clamp(Math.round(p.y),0,h-1),4,4).data;let r=0,gg=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2]}const n=d.length/4;return "rgb("+Math.round(r/n)+","+Math.round(gg/n)+","+Math.round(b/n)+")"}catch(e){return "#c58c6a"}})();
+  const skRGB=(()=>{try{const g=cut.cv.getContext("2d"),p=P(50),d=g.getImageData(clamp(Math.round(p.x),0,w-1),clamp(Math.round(p.y),0,h-1),4,4).data;let r=0,gg=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];gg+=d[i+1];b+=d[i+2]}const n=d.length/4;return [r/n,gg/n,b/n]}catch(e){return [197,140,106]}})();
+  const sk="rgb("+Math.round(skRGB[0])+","+Math.round(skRGB[1])+","+Math.round(skRGB[2])+")";
+  /* حدود التجويف من نقاط الشفايف نفسها: من الشفة العليا الداخلية لحد أطرف نقطة في الشفة السفلية.
+     كده التجويف ما يطلعش فوق الشنب ولا ينزل على الدقن، مهما كانت قوة الفتح. */
+  const lipTop=Math.min.apply(null,upIn.map(q=>q.y));
+  const lipBot=P(17).y-mw*.02;
+  const maxH=Math.max(mw*.09,Math.min((lipBot-lipTop)*1.15,mw*.40));
   const PADB=Math.ceil(fh*.16);
   const lipDark=(()=>{try{const g=cut.cv.getContext("2d"),p=P(14),d=g.getImageData(clamp(Math.round(p.x),0,w-1),clamp(Math.round(p.y+mw*.03),0,h-1),2,2).data;return [d[0],d[1],d[2]]}catch(e){return [120,60,60]}})();
   function render(g,x,y,sc,p){
@@ -49,18 +55,23 @@
    /* تجويف الفم: شفة علوية داخلية ثابتة، سفلية متزاحة بقيمة jaw */
    if(o>.03){
     const sh=jaw*1.35,cx=(cL.x+cR.x)/2;
-    const up=upIn.map(q=>({x:q.x,y:q.y})),lo=loIn.map(q=>({x:q.x,y:q.y+sh*sm(clamp(1-Math.abs(q.x-cx)/(mw/2),0,1))}));
+    let up=upIn.map(q=>({x:q.x,y:q.y})),lo=loIn.map(q=>({x:q.x,y:q.y+sh*sm(clamp(1-Math.abs(q.x-cx)/(mw/2),0,1))}));
+    /* قصّ التجويف على مقاس الفم الحقيقي: ما يعديش حدود الشفايف المقاسة من البكسل */
+    if(maxH!=null){
+     const tp=Math.min.apply(null,up.map(q=>q.y)),hNat=Math.max.apply(null,lo.map(q=>q.y))-tp;
+     if(hNat>maxH){const k=maxH/hNat;lo=lo.map(q=>({x:q.x,y:tp+(q.y-tp)*k}))}
+    }
     t.save();t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));for(let i=lo.length-1;i>=0;i--)t.lineTo(lo[i].x,lo[i].y);t.closePath();t.clip();
     const top=Math.min(...up.map(q=>q.y)),bot=Math.max(...lo.map(q=>q.y));
     const gr=t.createLinearGradient(0,top,0,bot);gr.addColorStop(0,"#3a1216");gr.addColorStop(1,"#12060a");t.fillStyle=gr;t.fillRect(cL.x-mw*.1,top-2,mw*1.2,bot-top+4);
     /* أسنان فوق: شريط بيتبع تقويس الشفة العليا */
-    const th=Math.min((bot-top)*.30,mw*.085);
+    const th=Math.min((bot-top)*.22,mw*.062);
     t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));
     for(let i=up.length-1;i>=0;i--)t.lineTo(up[i].x,up[i].y+th);t.closePath();
-    t.fillStyle="#e6dfd0";t.fill();
+    t.fillStyle="#d9d2c2";t.fill();
     t.beginPath();up.forEach((q,i)=>i?t.lineTo(q.x,q.y):t.moveTo(q.x,q.y));
     for(let i=up.length-1;i>=0;i--)t.lineTo(up[i].x,up[i].y+th*.35);t.closePath();
-    t.fillStyle="rgba(255,252,246,.55)";t.fill();
+    t.fillStyle="rgba(255,252,246,.35)";t.fill();
     t.strokeStyle="rgba(60,25,25,.30)";t.lineWidth=Math.max(1,mw*.02);t.beginPath();
     up.forEach((q,i)=>i?t.lineTo(q.x,q.y+th):t.moveTo(q.x,q.y+th));t.stroke();
     /* لسان */
@@ -88,7 +99,7 @@
    }
    g.drawImage(tmp,0,0);g.restore();
   }
-  return {render,w,h,pad:PADB,box:cut.box,anchors:{cL,cR,lipC,chin,eyeL,eyeR,mw,fh}};
+  return {render,w,h,pad:PADB,box:cut.box,lipTop:lipTop,lipBot:lipBot,maxH:maxH,anchors:{cL,cR,lipC,chin,eyeL,eyeR,mw,fh}};
  }
  FACE.puppet=puppet;FACE.envelope=envelope;
 })();
