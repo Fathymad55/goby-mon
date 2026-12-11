@@ -54,6 +54,16 @@ html[dir=ltr] #app{grid-template-columns:76px 1fr 250px;grid-template-areas:"top
 #cm,#grid,#pf,#insp,#audMix{max-height:calc(100dvh - 16px);max-width:calc(100vw - 12px);box-sizing:border-box}
 #cm{overflow-y:auto}
 #tlbar input[type=range]{width:140px}
+#tlbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;overflow:auto}
+#tlbar .tlCoreBtn{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:9px;border:1px solid var(--ln);background:#1c1d22;font-weight:700}
+#tlbar .tlCoreBtn:hover{background:#26282e;border-color:#3a3d45}
+#tlbar .tlCoreBtn .tlb{display:inline!important;font-size:12px!important;font-weight:800;white-space:nowrap}
+#tlbar .tlCoreBtn .bdg{display:inline;margin:0;font-size:10px;padding:1px 6px;border-radius:999px;background:#2f323a;color:#c9ccd4;font-style:normal}
+#tlbar #bText{order:5}
+#tlbar #tlMore{padding:5px 9px;border-radius:9px;border:1px solid var(--ln);background:#1c1d22;min-width:30px}
+#tlbar .tlHide{display:none!important}
+#tlbar .tlCoreBtn+#tlMore{border-inline-start:1px solid var(--ln);margin-inline-start:4px;padding-inline-start:9px}
+
 #libEmpty{display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:22px 12px;text-align:center}
 #grid:empty+#libEmpty{display:flex}
 #libEmpty .le-t{font-weight:800;font-size:14px}

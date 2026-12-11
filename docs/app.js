@@ -813,7 +813,43 @@ try{
  if(_bt)_bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
  const _tm=document.getElementById("tlMore"),_tr=document.getElementById("tlRest");
  if(_tm&&_tr)_tm.onclick=()=>{const h=_tr.classList.toggle("hide");_tm.setAttribute("aria-expanded",h?"false":"true")};
- const _li=document.getElementById("leImp");
+ /* شريط التايم لاين: الأربعة الأساسية الأول وبالاسم، والباقي مطوي ورا «⋯».
+   مفيش أي عنصر بيتحرك في الـDOM — الترتيب بـCSS والطي كلاس على الأزرار بس،
+   عشان الموديولات اللي بتضيف أزرارها جنب زر موجود تفضل شغالة. */
+try{
+ const bar=document.getElementById("tlbar");
+ if(bar){
+  let bt=document.getElementById("bText");
+  if(!bt){bt=document.createElement("button");bt.id="bText";bt.textContent="نص";bt.title="إضافة نص عند المؤشر";bar.appendChild(bt)}
+  bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
+  if(!bt.classList.contains("ib")){bt.classList.add("ib");const sp=document.createElement("span");sp.className="tlb";sp.textContent="نص";bt.textContent="";bt.appendChild(sp)}
+  const CORE=["bAddV","bAddA","bSplit","bSnapT","bText"];
+  const VIEW=["bZo","bZi","bFit","bKeys"];
+  CORE.forEach((id,i)=>{const b=document.getElementById(id);if(b){b.style.order=String(i+1);b.classList.add("tlCoreBtn")}});
+  let more=document.getElementById("tlMore");
+  if(!more){more=document.createElement("button");more.id="tlMore";more.textContent="⋯";more.title="بقية أدوات التايم لاين";bar.appendChild(more)}
+  more.style.order="6";
+  VIEW.forEach(id=>{const b=document.getElementById(id);if(b)b.style.order="30"});
+  const z=document.getElementById("zoom");if(z)z.style.order="31";
+  const cnt=document.getElementById("cnt");if(cnt)cnt.style.order="32";
+  const sp2=bar.querySelector("span[style*='flex:1']");if(sp2)sp2.style.order="20";
+  let collapsed=true;
+  const apply=()=>{
+   [...bar.children].forEach(el=>{
+    if(el.tagName!=="BUTTON")return;
+    if(CORE.includes(el.id)||VIEW.includes(el.id)||el.id==="tlMore")return;
+    el.classList.toggle("tlHide",collapsed);
+    el.style.order=String(10+(+el.dataset.ord||0));
+   });
+   more.textContent=collapsed?"⋯":"‹";
+   more.setAttribute("aria-expanded",collapsed?"false":"true");
+  };
+  more.onclick=()=>{collapsed=!collapsed;apply()};
+  apply();
+  bar.addEventListener("click",e=>{if(e.target&&e.target.tagName==="BUTTON")setTimeout(apply,0)});
+ }
+}catch(e){}
+const _li=document.getElementById("leImp");
  if(_li)_li.onclick=()=>{const f=document.getElementById("file");if(f)f.click()};
  const _lc=document.getElementById("leCard");
  if(_lc)_lc.onclick=()=>{try{const tl=STC.get("card");STCLIP.addToTimeline({tool:"card",params:tl.defaults(),dur:6})}catch(e){toast("الكارت مش جاهز لسه")}};
