@@ -516,7 +516,22 @@
     const og=src.getContext("2d");
     og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
     try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
-    if(paper>0||timg)try{paperTexture(og,w,h,timg?Math.max(.35,paper):paper,p.paperKind,!!timg,(unf>0&&tt<unf)?(1-tt/unf):0)}catch(e){}
+    if(paper>0||timg)try{
+     /* الخامة بتترسم على مساحة الكارت وظله بس، مش على الكادر كله — نفس البكسلات، مساحة أقل بكتر.
+        برّه الكارت مفيش بكسلات، والـsource-atop مش بيلوّن غير اللي متلوّن. */
+     const pamt=timg?Math.max(.35,paper):paper;
+     const ptm=(unf>0&&tt<unf)?(1-tt/unf):0;
+     const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
+     if(fr0&&fr0.w>8&&fr0.h>8){
+      const pd3=Math.max(10,Math.round(Math.min(fr0.w,fr0.h)*0.08));
+      const x0=Math.max(0,Math.floor(fr0.x-pd3)), y0=Math.max(0,Math.floor(fr0.y-pd3));
+      const x1=Math.min(w,Math.ceil(fr0.x+fr0.w+pd3));
+      const y1=Math.min(h,Math.ceil(fr0.y+fr0.h*1.02+pd3+Math.max(24,fr0.h*0.12)));
+      og.save();og.beginPath();og.rect(x0,y0,Math.max(2,x1-x0),Math.max(2,y1-y0));og.clip();
+      paperTexture(og,w,h,pamt,p.paperKind,!!timg,ptm);
+      og.restore();
+     }else paperTexture(og,w,h,pamt,p.paperKind,!!timg,ptm);
+    }catch(e){}
    }else{
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
    }

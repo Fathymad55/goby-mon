@@ -123,6 +123,25 @@
   }
  };
  /* ---------- رسم اللوح المعلّق ---------- */
+ /* ظل الأرض تحت الكارت: كان بيتعمل كل فريم بفلتر blur على الكانفس،
+    والكروم بيراستر الفلتر على مساحة الكانفس كلها مش على الشكل نفسه، فكان بياكل ~٢٥ مجم من كل فريم.
+    بقى صورة واحدة متخزّنة بنفس المقاس والنعومة، وبتترسم كل فريم بـ drawImage. */
+ const _gsh={},_gshQ=[];
+ function groundShadow(rx,ry,blur,alpha){
+  const key=Math.round(rx)+"|"+Math.round(ry)+"|"+Math.round(blur*10)+"|"+alpha.toFixed(3);
+  const hit=_gsh[key];if(hit)return hit;
+  const pad=Math.ceil(blur*2.4)+2;
+  const cw=Math.max(4,Math.ceil(rx*2)+pad*2), ch=Math.max(4,Math.ceil(ry*2)+pad*2);
+  const cv=document.createElement("canvas");cv.width=cw;cv.height=ch;
+  const g2=cv.getContext("2d");
+  g2.filter="blur("+blur+"px)";
+  g2.fillStyle="rgba(0,0,0,"+alpha.toFixed(4)+")";
+  g2.beginPath();g2.ellipse(cw/2,ch/2,rx,ry,0,0,TAU);g2.fill();
+  const e={cv:cv,pad:pad};
+  _gsh[key]=e;_gshQ.push(key);
+  if(_gshQ.length>6){try{delete _gsh[_gshQ.shift()]}catch(_){}}
+  return e;
+ }
  function drawBoard(ctx,c,t,w,h){
   const FACE=(typeof window!=="undefined")&&window.__CARDFACE;
   const P=c.p||{},d=Object.assign({},DEFS.board.def,c.card||{},P.card||{});
@@ -175,8 +194,10 @@
   const cx=ax+Math.sin(ang)*hangLen, cy=ay+Math.cos(ang)*hangLen;  /* مركز اللوح */
   ctx.save();
   if(d.shadow&&!FACE){
-   ctx.save();ctx.globalAlpha=.34*d.shadow;ctx.filter="blur("+Math.max(2,w*.012)+"px)";ctx.fillStyle="#000";
-   ctx.beginPath();ctx.ellipse(cx+Math.sin(ang)*bh*.3,cy+bh*1.02,bw*.42,bh*.055,0,0,TAU);ctx.fill();ctx.restore();
+   const gs=groundShadow(bw*.42,bh*.055,Math.max(2,w*.012),.34*d.shadow);
+   ctx.save();
+   ctx.drawImage(gs.cv,cx+Math.sin(ang)*bh*.3-gs.cv.width/2,cy+bh*1.02-gs.cv.height/2);
+   ctx.restore();
   }
   /* التعليق */
   const rx=cx-bw/2, ry=cy, rad=n(d.rad,.028)*w;
