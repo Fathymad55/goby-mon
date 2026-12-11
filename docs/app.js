@@ -99,7 +99,13 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
    const r=glRun(g.i,GCV[0],GCV[1],g.p,W,H);if(r){ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(r,0,0,ctx.canvas.width,ctx.canvas.height);ctx.setTransform(scale,0,0,scale,0,0);return}}}
  ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);
  const act=S.clips.filter(c=>t>=c.start&&t<c.start+c.dur&&!(opt&&opt.skip===c)&&!(opt&&opt.onlyTrack&&c.track!==opt.onlyTrack));
- const c3=window.CAM3&&CAM3.on()&&!(opt&&opt.no3d)?act.filter(c=>c.p&&c.p.d3&&c.type!=="audio"&&c.type!=="fx"&&visTrack3(c.track)):[];
+ /* الطبقة تترسم بالكاميرا 3D لو عليها d3، وكاميرتها الخاصة شغالة أو كاميرا المشروع شغالة.
+    القرار لكل كليب لوحده — مش بيتأثر بالكليب المحدد */
+ const c3=window.CAM3&&!(opt&&opt.no3d)?act.filter(c=>{
+  if(!(c.p&&c.p.d3)||c.type==="audio"||c.type==="fx"||!visTrack3(c.track))return false;
+  if(c.cam3Own&&c.cam3)return !!c.cam3.on;
+  return !!(S.cam3&&S.cam3.on);
+ }):[];
  // camera shake
  const visTrack=id=>{const tr=S.tracks.find(t=>t.id===id);return !!(tr&&!tr.hid&&(!S.tracks.some(x=>x.solo)||tr.solo))};
  let sx=0,sy=0;for(const c of act)if(c.type==="fx"&&c.kind==="shake"&&visTrack(c.track)){const k=(c.p.amt||1)*w*.006;sx+=(rnd(Math.floor(t*30))-.5)*2*k;sy+=(rnd(Math.floor(t*30)+99)-.5)*2*k}
@@ -123,7 +129,17 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.globalAlpha=Math.max(0,Math.min(1,op));ctx.globalCompositeOperation=BLMODES[bl]||"source-over";
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
- if(c3.length){const ok=CAM3.render(ctx,c3,t,w,h);if(!ok)for(const c of c3)drawClipMB(ctx,c,t,w,h)}
+ if(c3.length){
+  /* الكليب اللي عليه كاميرا خاصة بيترسم لوحده بكاميرته، والباقي بكاميرا المشروع */
+  const own=c3.filter(c=>c.cam3Own&&c.cam3),glob=c3.filter(c=>!(c.cam3Own&&c.cam3));
+  const _ovr=window.__CAM3OVR;
+  try{
+   if(glob.length){window.__CAM3OVR={cam:(S.cam3||CAM3.def()),k:S.camK3||[]};
+    const ok=CAM3.render(ctx,glob,t,w,h);if(!ok)for(const c of glob)drawClipMB(ctx,c,t,w,h)}
+   for(const c of own){window.__CAM3OVR={cam:c.cam3,k:c.camK3||[]};
+    const ok=CAM3.render(ctx,[c],t,w,h);if(!ok)drawClipMB(ctx,c,t,w,h)}
+  }finally{window.__CAM3OVR=_ovr}
+ }
  for(const c of act){if(c.type!=="fx"||c.kind==="shake")continue;if(!visTrack(c.track))continue;
   if(c.kind==="libfx"&&window.STFX){libFx(ctx,c,t);continue}
   const o=OVER[c.kind];if(o)o[1](ctx,w,h,t,PAL[c.pal||0],(t-c.start)/c.dur)}
