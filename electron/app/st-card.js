@@ -404,7 +404,7 @@
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
   defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
-   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,snd:1,paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
+   img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,snd:1,style:"clean",paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
    const a=(p&&p.aspect)||"16:9";
    if(a==="free"){
@@ -488,6 +488,7 @@
    driveVideo(p,Math.max(0,t||0));
    const c=clipFromParams(p,t);
    c.dur=(o&&o.dur)||p.dur||6;
+   try{c.card.style=p.style||"clean"}catch(e){}
    try{const SH=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");if(SH&&(p.tpl||"board")==="board"){c.card.panel="rgba(0,0,0,0)"}}
    catch(e){}
    try{const PK=p.paperKind||"aged";const PCOL={cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[PK];
@@ -824,6 +825,8 @@
      <button type="button" data-v="kraft" class="${p.paperKind==="kraft"?"on":""}">بني كرافت</button>
      <button type="button" data-v="old" class="${p.paperKind==="old"?"on":""}">عتيق غامق</button>
     </div>
+    <label class="ds-lab" style="margin-top:8px">ستايل الكارت</label>
+    <select class="ds-in" id="cdStyle">${((window.CARDS&&window.CARDS.styles)||[["clean","نضيف"]]).map(([v,l])=>`<option value="${v}" ${((p.style||"clean")===v)?"selected":""}>${l}</option>`).join("")}</select>
     <label class="ds-lab" style="margin-top:6px">قوة الخامة</label>
     <input type="range" id="cdPaper" min="0" max="1" step="0.05" value="${p.paper==null?0.45:p.paper}" style="width:100%">
     <label class="ds-lab" style="margin-top:8px">محاذاة النص جوه اللوح</label>
@@ -1019,6 +1022,7 @@
    const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
     el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
    bind("#cdT","title");bind("#cdS","sub");bind("#cdC","cap");
+  {const sEl=host.querySelector("#cdStyle");if(sEl)sEl.onchange=()=>ctx.set({style:sEl.value},true)}
   bind("#cdUnf","unf",1);const sndEl=host.querySelector("#cdSnd");if(sndEl)sndEl.onchange=()=>ctx.set({snd:sndEl.checked?1:0},true);bind("#cdPaper","paper",1);
   const shp=host.querySelector("#cdShape");
   if(shp)shp.onclick=function(e){const b=e.target.closest("button[data-v]");if(!b)return;ctx.set({shape:b.dataset.v,torn:b.dataset.v==="torn"?1:0},true);shp.querySelectorAll("button").forEach(function(x){x.classList.toggle("on",x===b)})};
