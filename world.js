@@ -83,7 +83,7 @@
   const horizon=h*cl((p.horizon||0.50)+Math.tan(pitch)*0.42-camY*0.010,0.06,0.94);
   const sNear=1/ZNEAR, sFar=1/zFar;
   const curve=n(p.curve,0);
-  return function proj(z){
+  const fn=function proj(z){
    const zz=Math.max(0.4,z+camZ);
    const s=1/zz;
    const qq=cl((s-sFar)/(sNear-sFar),0,1);
@@ -99,6 +99,11 @@
    const scale=w*(0.02+0.30*Math.pow(qq,1.05))*fovK;
    return {q:qq,y,xc,halfW,scale,z,yaw};
   };
+  /* عمق نسبة للكاميرا: سطح الطريق لازم يفضل من الكاميرا للبعيد مهما مشت */
+  fn.camZ=camZ;
+  fn.camW=-camZ;   /* مكان الكاميرا في العالم */
+  fn.rel=function(d){return fn(d-camZ)};
+  return fn;
  }
 
  /* ---------------- الطريق والأرض ---------------- */
@@ -215,8 +220,8 @@
   /* الطريق */
   const nseg=28;
   ctx.beginPath();
-  for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW,pr.y)}
-  for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW,pr.y)}
+  for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW,pr.y)}
+  for(let i=nseg;i>=0;i--){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW,pr.y)}
   ctx.closePath();
   const rg=ctx.createLinearGradient(0,hz,0,h);
   rg.addColorStop(0,rgb(mix([74,78,84],[104,108,112],sky.light)));
@@ -228,8 +233,8 @@
   for(let k=1;k<=3;k++){
    const kk=k/4;
    ctx.beginPath();
-   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4),pr.y)}
-   for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4-0.06),pr.y)}
+   for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4),pr.y)}
+   for(let i=nseg;i>=0;i--){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*(1-kk*0.4-0.06),pr.y)}
    ctx.closePath();ctx.fill();
   }
   ctx.restore();
@@ -242,15 +247,15 @@
    wg.addColorStop(1,"rgba(210,225,245,"+(0.10*wet).toFixed(3)+")");
    ctx.save();ctx.globalCompositeOperation="lighter";ctx.fillStyle=wg;
    ctx.beginPath();
-   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*.9,pr.y)}
-   for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW*.9,pr.y)}
+   for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc-pr.halfW*.9,pr.y)}
+   for(let i=nseg;i>=0;i--){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+pr.halfW*.9,pr.y)}
    ctx.closePath();ctx.fill();ctx.restore();
   }
   /* حواف الطريق */
   ctx.lineWidth=Math.max(1.2,w*0.004);ctx.strokeStyle=rgba([240,242,238],.55);
   for(const side of [-1,1]){
    ctx.beginPath();
-   for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*0.94,pr.y)}
+   for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*0.94,pr.y)}
    ctx.stroke();
   }
   /* رصيف على الجنبين */
@@ -261,25 +266,29 @@
    ctx.fillStyle=pg;
    for(const side of [-1,1]){
     ctx.beginPath();
-    for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.03,pr.y)}
-    for(let i=nseg;i>=0;i--){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.62,pr.y)}
+    for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.03,pr.y)}
+    for(let i=nseg;i>=0;i--){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.62,pr.y)}
     ctx.closePath();ctx.fill();
    }
    /* حد الرصيف */
    ctx.strokeStyle=rgba([220,220,212],.45);ctx.lineWidth=Math.max(1,w*0.0035);
    for(const side of [-1,1]){
     ctx.beginPath();
-    for(let i=0;i<=nseg;i++){const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.03,pr.y)}
+    for(let i=0;i<=nseg;i++){const pr=proj.rel(lerp(ZNEAR,proj.__zFar||200,i/nseg));ctx.lineTo(pr.xc+side*pr.halfW*1.03,pr.y)}
     ctx.stroke();
    }
   }
-  /* خط المنتصف المتقطع */
+  /* خط المنتصف المتقطع — على شبكة مطلقة فالخط بيفضل موجود مهما مشت الكاميرا */
   ctx.strokeStyle=rgba([250,246,225],.85);
-  for(let i=0;i<nseg;i++){
-   if(i%2)continue;
-   const pr=proj(lerp(ZNEAR,proj.__zFar||200,i/nseg)),pr2=proj(lerp(ZNEAR,proj.__zFar||200,(i+1)/nseg));
-   ctx.lineWidth=Math.max(1,pr.scale*0.055);
-   ctx.beginPath();ctx.moveTo(pr.xc,pr.y);ctx.lineTo(pr2.xc,pr2.y);ctx.stroke();
+  {
+   const camB=proj.camW||0, Lf=proj.__zFar||200, dSp=7, dLen=3.6;
+   let dz=Math.ceil((camB+ZNEAR)/dSp)*dSp;
+   for(let z=dz;z<camB+Lf;z+=dSp){
+    const pr=proj(z),pr2=proj(z+dLen);
+    if(!pr||!pr2)continue;
+    ctx.lineWidth=Math.max(1,pr.scale*0.055);
+    ctx.beginPath();ctx.moveTo(pr.xc,pr.y);ctx.lineTo(pr2.xc,pr2.y);ctx.stroke();
+   }
   }
   /* عواميد نور على الجنب */
   if(n(p.lamps,1)>0.5){
@@ -287,7 +296,9 @@
    const lN=Math.max(0,Math.round(n(p.lampsN,7))), lSp=Math.max(6,n(p.lampsSpacing,26));
    const lDir=cl(n(p.lampsDir,0),0,360)*Math.PI/180;
    let li2=0;
-   for(let z=18;z<L&&li2<lN;z+=lSp,li2++){
+   const camL=proj.camW||0;
+   let lz0=Math.ceil((camL+18)/lSp)*lSp;
+   for(let z=lz0;z<camL+L&&li2<lN;z+=lSp,li2++){
     for(const side of [-1,1]){
      const pr=proj(z);
      const poleH=pr.scale*2.4;
@@ -313,7 +324,10 @@
    const tN=Math.max(0,Math.round(n(p.treesN,14))), tSp=Math.max(4,n(p.treesSpacing,11));
    const tDir=cl(n(p.treesDir,0),0,360)*Math.PI/180, tDepth=cl(n(p.treesDepth,1),0,2);
    let ti=0;
-   for(let z=14;z<L&&ti<tN;z+=tSp,ti++){
+   const camT=proj.camW||0;
+   let tz0=Math.ceil((camT+14)/tSp)*tSp;
+   for(let z=tz0;z<camT+L&&ti<tN;z+=tSp,ti++){
+    const r=rnd(4242+Math.round(z/tSp)*7919);
     for(const side of [-1,1]){
      if(r()<0.35+0.30*Math.abs(Math.sin(tDir))*tDepth)continue;
      const zz=z+r()*6*tDepth;
@@ -396,7 +410,11 @@
   }
   /* علامات عبور المشاة */
   if(n(p.pedCross,.35)>0.02){
-   for(const cz of CROSS_Z){
+   const camC=proj.camW||0, perC=76, Lc=proj.__zFar||200;
+   for(const cz0 of CROSS_Z){
+    const kk=Math.ceil((camC+ZNEAR+2-cz0)/perC);
+    const cz=cz0+kk*perC;
+    if(cz>camC+Lc)continue;
     const a=proj(cz), b=proj(cz+2.1);
     if(a.q<0.02)continue;
     ctx.fillStyle="rgba(238,238,226,.40)";
@@ -446,11 +464,13 @@
   const s=car.v0*(slow-(0.16/car.w)*Math.cos(car.w*t+car.ph)-(0.05/(2.3*car.w))*Math.cos(2.3*car.w*t));
   return car.z0+car.dir*s;   /* البعيدة بتزيد بعد، والجاية بتقرّب */
  }
+ let W_CAMW=0;   /* مكان الكاميرا في العالم — بيتظبط كل فريم */
  function wrapZ(z,far){
-  /* إعادة تدوير على الطريق */
+  /* إعادة تدوير على الطريق، حوالين الكاميرا: العربيات والناس بيفضلوا في المشهد مهما مشت */
   const span=far-3;
-  let u=((z-3)%span+span)%span;
-  return 3+u;
+  const base=W_CAMW;
+  let u=((z-base-3)%span+span)%span;
+  return base+3+u;
  }
  function rr(ctx,x,y,w,h,r){
  ctx.beginPath();
@@ -1989,6 +2009,7 @@ function trainSet(p,i){
   const sky=skyColors(hour), sun=sunPos(hour);
   const proj=projector(P,w,h);
   proj.__zFar=q.far;
+  W_CAMW=proj.camW||0;
   ctx.save();ctx.clearRect(0,0,w,h);
 
   /* سما */
@@ -2198,8 +2219,10 @@ function trainSet(p,i){
   for(const it of actors){
    if(it.skip)continue;
    if(it.bd)it.z=it.bd.z;
+   it.z=wrapZ(it.z,q.far);   /* نعيد تدوير الجسم حوالين الكاميرا قبل الرسم */
    const pr=proj(it.z);
-   if(pr.q<0.012||pr.q>1.02)continue;
+   /* قصّ قريب: أي جسم بيعدّي الكاميرا بيتشال بدل ما يتكبّر ويغطّي الكادر */
+   if(pr.q<0.012||pr.q>0.93)continue;
    it.pr=pr;live.push(it);
   }
   live.sort((a,b)=>b.z-a.z);
