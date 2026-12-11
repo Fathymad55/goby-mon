@@ -681,6 +681,23 @@
    }else if(needsOff){
     g.drawImage(src,0,0);
    }
+   /* كي الورق: بعد ما الكارت يتفرد بيرتاح على الورق بموجة صغيرة بتخف لحد ما يستقر */
+   const iron=(p.iron==null?0.45:Math.max(0,Math.min(1.5,+p.iron||0)));
+   const ti=(tt-unf);
+   if(iron>0&&unf>0&&ti>0&&ti<iron){
+    const pr=1-ti/iron;
+    const amp=Math.max(2.0,h*0.006)*pr*pr;
+    const bands=30, bh2=Math.ceil(h/bands);
+    const ou=document.createElement("canvas");ou.width=w;ou.height=h;
+    const og2=ou.getContext("2d");
+    for(let i2=0;i2<bands;i2++){
+     const yy=i2*bh2, hh=Math.min(bh2,h-yy);
+     if(hh<=0)break;
+     const off=Math.sin(i2*0.85+ti*20)*amp;
+     og2.drawImage(cv,0,yy,w,hh,off,yy,w,hh);
+    }
+    g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h);g.drawImage(ou,0,0);
+   }
   },
   /* أصوات الكارت: بتتحسب من نفس فيزياء الحركة اللي cards.js بيرسم بيها،
      فالضربة بتقع على الحركة نفسها مش على ساعة الحيط. */
