@@ -54,6 +54,17 @@ html[dir=ltr] #app{grid-template-columns:76px 1fr 250px;grid-template-areas:"top
 #cm,#grid,#pf,#insp,#audMix{max-height:calc(100dvh - 16px);max-width:calc(100vw - 12px);box-sizing:border-box}
 #cm{overflow-y:auto}
 #tlbar input[type=range]{width:140px}
+#libEmpty{display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:22px 12px;text-align:center}
+#grid:empty+#libEmpty{display:flex}
+#libEmpty .le-t{font-weight:800;font-size:14px}
+#libEmpty .le-s{color:var(--mu);font-size:12px}
+#libEmpty .le-b{padding:8px 12px;border-radius:10px;border:1px solid var(--ln);background:#232428;color:#e8eaf0;cursor:pointer;width:100%;font-size:13px}
+#libEmpty .le-b:hover{background:#2b2d33}
+.inspSec{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 6px;padding:0 0 6px;border-bottom:1px solid var(--ln)}
+.inspSec .inspSecT{font-size:11px;font-weight:800;letter-spacing:.2px;color:var(--mu)}
+.inspSec .inspSecK{font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:#2b2d33;color:#c2c5cd}
+#insp h3.inspName{margin:0 0 8px;font-size:15px;font-weight:800}
+
 #tlwrap{flex:1;display:flex;min-height:0}
 #names{width:206px;flex:none;background:var(--p1);border-right:1px solid var(--ln);padding-top:26px}
 #names div{height:36px;position:relative;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mu);border-bottom:1px solid #34363c}
@@ -271,7 +282,7 @@ html #grid .it{min-height:0}
   <button id="bInsp">خصائص</button>
   <select id="fpsSel" title="معدل الإطارات" style="width:auto"><option>20</option><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select><button id="bFonts">مجلدات الخطوط</button><button id="bNewShell" title="الواجهة الجديدة (تجريبي) — المحرر الحالي شغال زي ما هو" onclick="location.href='shell2.html'">الواجهة الجديدة</button><button id="bCred" title="المصادر والتراخيص">المصادر</button><button id="bSet" title="الإعدادات (Ctrl+,)">الإعدادات</button><button id="bExp2" title="تصدير مباشر (بالوقت الحقيقي)" style="display:none">مباشر</button><button class="pri" id="bExp">تصدير فيديو</button>
  </div>
- <div id="lib"><div id="tabs"></div><div id="grid"></div></div>
+ <div id="lib"><div id="tabs"></div><div id="grid"></div><div id="libEmpty"><div class="le-t">المكتبة فاضية</div><div class="le-s">ابدأ بحاجة من الاتنين دول</div><button id="leImp" class="le-b">استيراد ميديا</button><button id="leCard" class="le-b">+ كارت ورقي</button></div></div>
  <div id="prev"><div id="stage"><div id="pf"></div><canvas id="cv"></canvas></div>
   <div id="ctl"><button id="bStart"></button><button id="bBack">−1s</button><button id="play" class="pri">▶</button><button id="bFwd">+1s</button><span class="tc" id="tc">00:00.00</span><button id="bLoop">تكرار: لا</button><button id="bFull"></button><span style="flex:1"></span><span id="fps" style="color:var(--mu);font-size:11px"></span></div></div>
  <div id="insp"></div>
