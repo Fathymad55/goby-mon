@@ -1545,6 +1545,16 @@ function stAudioPrep(){for(const c of (S.clips||[])){
 }}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
 setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
+/* تحميل مسبق لمحرك ffmpeg (32 م.ب) في وقت الفراغ: لو المستخدم صدّر قبل كده،
+   أو لو الشبكة مش مقنّنة. لو أول مرة وعلى شبكة موبايل، بنستنى لما يفتح التصدير. */
+try{setTimeout(function(){try{
+ const warm=localStorage.getItem("montage_ffmpeg_warm")==="1";
+ const cn=navigator.connection||{};
+ const metered=!!cn.saveData||/(^|-)2g|(^|-)3g/.test(String(cn.effectiveType||""));
+ if(!warm&&metered)return;
+ const go=function(){try{if(window.FFIMP&&FFIMP.load)FFIMP.load().catch(function(){})}catch(e){}};
+ if(window.requestIdleCallback)requestIdleCallback(go,{timeout:8000});else setTimeout(go,4000);
+}catch(e){}},2500)}catch(e){}
 
 // ===== keyframes =====
 const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",.05,4,.01,1],rot:["دوران Z °",-720,720,1,0],op:["الشفافية",0,1,.01,1],rx:["دوران X °",-180,180,1,0],ry:["دوران Y °",-180,180,1,0],z3:["عمق Z (3D)",-2000,2000,1,0],
@@ -2216,6 +2226,7 @@ function expDialog(){
  /* محرك ffmpeg (32 م.ب) بيتحمّل في الخلفية أول ما تفتح نافذة التصدير،
     عشان تحويل الصوت لـ AAC ما يدفعش تمن التحميل ده وسط التصدير */
  try{if(window.FFIMP&&FFIMP.load)FFIMP.load().catch(function(){})}catch(e){}
+ try{localStorage.setItem("montage_ffmpeg_warm","1")}catch(e){}
  if(EXPUI&&EXPUI.el&&!EXPUI.el.classList.contains("hide")){EXPUI.el.classList.add("hide");return}
  if(!EXPUI){
   const el=document.createElement("div");
@@ -2237,6 +2248,7 @@ function expDialog(){
    <label class="ds-chk"><input type="checkbox" id="exRange"><span>تصدير جزء فقط (من - إلى بالثواني)</span></label>
    <div class="ds-row"><input id="exT0" class="ds-in" type="number" step="0.1" min="0" value="0" disabled><input id="exT1" class="ds-in" type="number" step="0.1" min="0" disabled></div>
    <div id="exInfo" class="ds-note" style="background:#0006;border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-m);padding:8px;white-space:pre-wrap"></div>
+   <p class="ds-note" style="margin:6px 0 0">أول تصدير بيحمّل محرك ffmpeg (حوالي 32 ميجا) مرة واحدة بس — بعد كده بيتحفظ على الجهاز ومش بيتحمّل تاني.</p>
    <div class="ds-row" style="align-items:flex-start"><div id="exDev" class="ds-note" style="margin:0;flex:2"></div><button type="button" id="exDevGo" class="ds-btn gh" style="flex:0 0 auto;padding:6px 9px;font-size:11.5px">طبّق المقترح</button></div>
    <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exPause" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏸ إيقاف</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
