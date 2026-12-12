@@ -1,4 +1,24 @@
-/* afxworker.js — معالجة العينات (بوابة/تطبيع/مونو/اتساع/تلاشي/قص صمت/DC) بره الـmain thread */
+/* afxworker.js — معالجة العينات (بوابة/تطبيع/مونو/اتساع/ليمتر/تلاشي/قص صمت/DC) بره الـmain thread */
+/* ليمتر ذروة حقيقي — نفس المعادلة اللي في audiofx.js بالظبط (اختبار التطابق بيقيس الاتنين) */
+function fxLimit(chans,n,sr,amount){
+ const th=Math.pow(10,-3*Math.max(.05,Math.min(1,amount))/20);
+ const ch=chans.length,look=Math.max(1,Math.floor(sr*.003)),rel=Math.exp(-1/(sr*.08));
+ const req=new Float32Array(n);
+ for(let i=0;i<n;i++){let p=0;for(let c=0;c<ch;c++){const a=Math.abs(chans[c][i]);if(a>p)p=a}
+  req[i]=p>th?th/p:1}
+ const m=new Float32Array(n),dq=new Int32Array(n+1);let h=0,t=0;
+ for(let i=n-1;i>=0;i--){
+  if(h===t){h=0;t=0}
+  while(h<t&&dq[h]>i+look)h++;
+  while(t>h&&req[dq[t-1]]>=req[i])t--;
+  dq[t++]=i;m[i]=req[dq[h]];
+ }
+ let g=1;
+ for(let i=0;i<n;i++){
+  if(m[i]<g)g=m[i];else g=rel*g+(1-rel)*m[i];
+  for(let c=0;c<ch;c++)chans[c][i]*=g;
+ }
+}
 function fxDspChans(chans,len,sr,fx){
  const ch=chans.length,n=len;
  if(fx.dc){for(let c=0;c<ch;c++){const d=chans[c];let px=0,py=0;const R=.995;
@@ -12,6 +32,7 @@ function fxDspChans(chans,len,sr,fx){
   for(let c=2;c<ch;c++){const d=chans[c],s=chans[0];for(let i=0;i<n;i++)d[i]=s[i]}}
  if(ch>1&&Math.abs(fx.width-1)>1e-3){const w=Math.max(0,Math.min(2,fx.width)),L=chans[0],R=chans[1];
   for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,s=(L[i]-R[i])*.5*w;L[i]=m+s;R[i]=m-s}}
+ if(fx.lim>0)fxLimit(chans,n,sr,fx.lim);
  if(fx.fin>0){const k=Math.max(1,Math.floor(sr*fx.fin));
   for(let c=0;c<ch;c++){const d=chans[c];for(let i=0;i<k&&i<n;i++)d[i]*=i/k}}
  if(fx.fout>0){const k=Math.max(1,Math.floor(sr*fx.fout));
