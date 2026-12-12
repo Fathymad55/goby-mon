@@ -38,8 +38,10 @@
   const dur=Math.max(.2,p.dur||3);
   const isBurst=(b.spawn&&b.spawn.mode==="burst");
   const loopOn=(p.loop==null)?!isBurst:!!p.loop;
-  const lt=loopOn?(t%dur):t;
-  if(!loopOn&&t>dur)return;
+  /* التيارات المستمرة (مطر/دخان/شرر) بتمشي على الزمن المطلق: كل جزئية بتعيد تدوير
+     دورة حياتها لوحدها جوه المحرك، فمفيش قطع ولا قفزة عند حدود المدة */
+  const lt=isBurst?(loopOn?(t%dur):t):t;
+  if(isBurst&&!loopOn&&t>dur)return;
   const clip={p:{pre:b,live:live(p)},dur:dur};
   try{window.P2D.draw(ctx,clip,lt,cv.width,cv.height)}catch(e){}
  }

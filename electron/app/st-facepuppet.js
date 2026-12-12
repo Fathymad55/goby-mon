@@ -2,7 +2,7 @@
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */
 (function(){
  const ID="facepuppet";
- const DEF={w:1280,h:720,src:'',vsrc:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820'};
+ const DEF={w:1280,h:720,src:'',vsrc:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820',inplace:0};
  let key='',rig=null,rigBusy=null,rigErr='';
  let akey='',env=null,envFps=30,aBusy=null,aErr='';
  let vkey='',vtrack=null,vrig=null,vbusy=null,verr='',vprog=0;
@@ -25,6 +25,7 @@
    if(!d||!d.L||!d.L.length)throw new Error('مفيش وش واضح في الصورة');
    const cut=FACE.cutout(im,d.L);
    rig=FACE.puppet(im,d.L,cut);
+   try{rig.im=im}catch(e){}
    return rig;
   })();
   rigBusy=rigBusy.catch(function(e){rigErr=String((e&&e.message)||e);rigBusy=null;throw e});
@@ -106,6 +107,22 @@
    ox+=((tr.nx||.5)-(rf.nx||.5))*W;
    oy+=((tr.ny||.5)-(rf.ny||.5))*H;
    rot=(tr.roll||0)-(rf.roll||0);
+  }
+  /* وضع «في مكانه»: بنرسم الصورة الأصلية نفسها، وبناخد من الدمية الفم بس —
+     فمافيش راس مكرّرة ولا قص بيضاوي، والتعديل على نفس الوش في نفس مكانه. */
+  if(p&&p.inplace&&r.im&&!p.vsrc){
+   const bx=r.box.x,by=r.box.y,iw=r.im.naturalWidth,ih=r.im.naturalHeight;
+   g.drawImage(r.im,ox-bx*k,oy-by*k,iw*k,ih*k);
+   const oc=document.createElement('canvas');oc.width=W;oc.height=H;
+   const og=oc.getContext('2d');
+   r.render(og,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:0,blinkR:0,mouthSize:(p&&p.mouthSize)||1});
+   const A=r.anchors||{},cx0=(A.cL?A.cL.x:0),cx1=(A.cR?A.cR.x:0),mwA=Math.abs(cx1-cx0)||r.w*0.2;
+   const mx0=Math.max(0,Math.floor(ox+(Math.min(cx0,cx1)-mwA*0.35)*k));
+   const mx1=Math.min(W,Math.ceil(ox+(Math.max(cx0,cx1)+mwA*0.35)*k));
+   const my0=Math.max(0,Math.floor(oy+(r.lipTop-(r.maxH||mwA*0.4))*k));
+   const my1=Math.min(H,Math.ceil(oy+(r.lipBot+(r.maxH||mwA*0.4))*k));
+   if(mx1>mx0&&my1>my0)g.drawImage(oc,mx0,my0,mx1-mx0,my1-my0,mx0,my0,mx1-mx0,my1-my0);
+   return;
   }
   if(rot){
    g.save();g.translate(W/2,H/2);g.rotate(rot);g.translate(-W/2,-H/2);

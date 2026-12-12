@@ -11,14 +11,24 @@
  function blendOf(b){return b==="add"?"lighter":b==="screen"?"screen":b==="overlay"?"overlay":"source-over"}
 
  /* يحسب جزئية واحدة عند زمنها tao — كل حاجة مشتقة من الـseed فمفيش حالة محفوظة */
- function particle(pre,i,t,w,h){
+ function particle(pre,i,t,w,h,n){
   var sp=pre.spawn||{},rate=sp.rate||30,mode=sp.mode||"continuous";
-  var birth=mode==="burst"?0:(i/Math.max(1e-3,rate));
-  if(birth>(pre.duration||2)+0.001)return null;
   var r=rng((pre.seed||1)*7919+i*104729);
   var lf=pre.lifetime||[1,1],life=lerp(lf[0],lf[1],r());
-  var tao=t-birth;
-  if(tao<0||tao>life)return null;
+  var tao;
+  if(mode!=="burst"&&pre.stream!==false){
+   /* تيار مستمر: كل جزئية بتتولد في نافذة دورة حياتها وبتعيد تدوير نفسها —
+      فمفيش إعادة تشغيل جماعية للكل، يعني مفيش قفزة في المشهد مهما طالت المدة */
+   var nn=Math.max(1,Math.round(n||pre.spawn&&pre.spawn.count||40));
+   var birthS=(i%nn)/nn*life;
+   tao=t-birthS;
+   tao=((tao%life)+life)%life;
+  }else{
+   var birth=mode==="burst"?0:(i/Math.max(1e-3,rate));
+   if(birth>(pre.duration||2)+0.001)return null;
+   tao=t-birth;
+   if(tao<0||tao>life)return null;
+  }
   var f=tao/life;
   var spd=pre.speed||[0.3,0.3],v0=lerp(spd[0],spd[1],r());
   var dir=((pre.direction||0)+(r()-0.5)*(pre.spread||0))*Math.PI/180;
@@ -73,7 +83,8 @@
   pre=applyLive(pre,live);
   var n=Math.min(3000,Math.max(1,Math.round(pre.spawn&&pre.spawn.count||40)));
   var dur=pre.duration||c.dur||2;
-  if(pre.loop!==false&&lt>dur)lt=lt%dur;
+  var _cont=!((pre.spawn&&pre.spawn.mode)==="burst");
+  if(pre.loop!==false&&lt>dur&&!_cont)lt=lt%dur;
   ctx.save();ctx.globalCompositeOperation=blendOf(pre.blend);
   /* وميض + موجة صدمة (الانفجارات): كانوا في البريسِتات من غير تنفيذ */
   try{
@@ -91,7 +102,7 @@
   var mb=pre.motionBlur||{samples:1,shutter:0},sam=Math.max(1,Math.min(6,mb.samples||1)),sh=(mb.shutter||0)/60;
   for(var i=0;i<n;i++){
    for(var j=0;j<sam;j++){
-    var pt=particle(pre,i,lt-j*sh,w,h);
+    var pt=particle(pre,i,lt-j*sh,w,h,n);
     if(!pt)continue;
     if(j)pt.a*=0.45;
     sprite(ctx,pt,pre);

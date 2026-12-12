@@ -70,7 +70,7 @@ function imgAt(d,t){if(!d)return null;
   return 2*Math.PI*sp*t+(p.angle0||0)*Math.PI/180}
  function render(cv,p,t){
   const x=cv.getContext("2d"),W=cv.width,H=cv.height;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
-  x.fillStyle=p.bg;x.fillRect(0,0,W,H);
+  if(!(p.alphaBg||p.bg==="none"||p.bg==="transparent")){x.fillStyle=p.bg;x.fillRect(0,0,W,H);}
   const pos=layout(p.shape,Math.max(1,Math.min(80,p.count|0)),p.radius),a=angleAt(p,t);
   const tx=(p.tilt||0)*Math.PI/180+(p.spin?Math.sin(t*.35)*.12:0);
   const ca=Math.cos(a),sa=Math.sin(a),cx=Math.cos(tx),sx=Math.sin(tx);

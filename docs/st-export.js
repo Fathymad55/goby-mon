@@ -13,7 +13,7 @@
  const FRAMES={auto:null,reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
  const LIST=[["auto","تلقائي"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
  const GREEN="#00B140";
- const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card","toon2d"]);
+ const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card","toon2d","carousel3d"]);
 
  function sizeFor(tool,p,frame){
   if(frame&&FRAMES[frame])return {w:FRAMES[frame].w,h:FRAMES[frame].h};
@@ -28,7 +28,7 @@
   if("fmt" in q)q.fmt=H>W*1.2?"story":W>H*1.2?"cover":"post";
   if(mode==="alpha"||mode==="chroma"){
    if("bgOn" in q)q.bgOn=0;
-   if(tool.id==="motion")q.alphaBg=1;
+   if(tool.id==="motion"||tool.id==="carousel3d")q.alphaBg=1;
    if(tool.id==="objects3d"||tool.id==="char3d")q.transparentBg=1;
   }
   return q;
