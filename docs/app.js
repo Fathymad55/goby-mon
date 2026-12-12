@@ -1359,7 +1359,7 @@ function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio
  :addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}});
  revealClip(c);return c}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
- while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
+ while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
  const fs=Array.from(e.target.files||[]);const toTL=window.__importToTimeline;window.__importToTimeline=false;
  if(!fs.length)return;
@@ -2946,7 +2946,7 @@ function qBuildUI(g){
   body:`<label class="ds-lab">السورة</label><select id="qSur" class="ds-in"></select>
   <div class="ds-row"><div><label class="ds-lab">من آية</label><input type="number" id="qFrom" class="ds-in" min="1" value="1"></div>
   <div><label class="ds-lab">لآية</label><input type="number" id="qTo" class="ds-in" min="1" value="1"></div></div>
-  <label class="ds-lab">القارئ (اختيار مبدئي — مفيش تلاوة صوتية متحمّلة، النص بس)</label><select id="qRec" class="ds-in">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
+  <label class="ds-lab">القارئ (بيتسجل مع أداة القرآن)</label><select id="qRec" class="ds-in">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
   <label class="ds-lab">لون النص</label><select id="qPal" class="ds-in">${QPAL.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("")}</select>
   <label class="ds-lab">حركة النص</label><select id="qAni" class="ds-in">${QANI.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join("")}</select>
   <div class="ds-row"><div><label class="ds-lab">حجم الخط</label><input type="number" id="qSize" class="ds-in" value="84" min="20" max="240"></div>
