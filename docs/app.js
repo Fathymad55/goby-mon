@@ -1329,6 +1329,16 @@ async function importFiles(files){let n=0;const bad=[];for(const f of files){con
   else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
    if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f});n++}
+   else if(window.FFIMP&&FFIMP.transcodeAlpha&&/\.(mov|mkv|avi|webm)$/i.test(f.name)){
+    /* الملف مش بيتفك في المتصفح (زي ProRes) — بنحوّله مع الحفاظ على الشفافية بدل MP4 بيفقدها */
+    try{toast("تحويل "+f.name+" بألفا ...");const ua=await FFIMP.transcodeAlpha(f);
+     const va=document.createElement("video");va.src=ua;va.playsInline=true;va.preload="auto";va.loop=true;
+     const okA=await new Promise(r=>{va.onloadeddata=()=>r(true);va.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
+     if(okA&&va.videoWidth>0){S.media.push({name:f.name,kind:"video",el:va,dur:va.duration||5,alpha:true});n++}
+     else if(NTR()){const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.playsInline=true;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}
+     else bad.push(f.name)
+    }catch(e){bad.push(f.name)}
+   }
    else if(NTR()){toast("تحويل "+f.name+" ...");const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.playsInline=true;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}
    else bad.push(f.name)}
   else if(f.type.startsWith("audio/")||/^(mp3|wav|ogg|m4a)$/.test(ext)){const b=await ac().decodeAudioData(await f.arrayBuffer());S.media.push({name:f.name,kind:"audio",buf:b,dur:b.duration});n++}
