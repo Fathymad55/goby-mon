@@ -288,6 +288,31 @@ html #grid,html #lib #grid{width:min(var(--libw),90vw)!important}
 html #grid.fxbig .it canvas,html #grid.fxbig .it .ph{aspect-ratio:4/5;max-height:230px;min-height:120px}
 html #grid .it{min-height:0}
 </style>
+<style id="muiCss">
+#muiBar{display:none;position:fixed;left:0;right:0;bottom:0;height:62px;z-index:41;background:#12141a;border-top:1px solid #2b2d33;padding:6px;gap:6px}
+#muiBar .mui-b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:15px;background:#1f2330;color:#fff;border:1px solid #ffffff1a;font:800 12px/1.1 Cairo,system-ui,sans-serif;padding:4px 2px;min-width:0}
+#muiBar .mui-b i{font-style:normal;font-size:19px;line-height:1}
+#muiBar .mui-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#muiBar .mui-b:active{background:#2b3247}
+body.mui #tl{padding-bottom:66px}
+body.mui #tlbar{display:none!important}
+body.mui #mvTog{display:none!important}
+body.mui #bNew3D{display:none!important}
+body.mui #mobbar{display:none!important}
+body.mui #asst{display:none!important}
+body.mui.mui-asst-on #asst{display:flex!important}
+#muiSheet{position:fixed;inset:0;z-index:200;background:#0d0f14;display:none;flex-direction:column}
+#muiSheet.on{display:flex}
+#muiSheet .mui-hd{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #262a36;background:#12141a}
+#muiSheet .mui-body{flex:1;overflow:auto;padding:14px 14px 96px;display:flex;flex-direction:column;gap:16px}
+#muiSheet .mui-sec>h4{margin:0 0 8px;font-size:12px;color:#93a3c4;font-weight:800}
+#muiSheet .mui-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#muiSheet .mui-cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+#muiSheet .mui-cap{text-align:center;font-size:12px;color:#8b93a7;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#muiSheet .mui-cell>button,#muiSheet .mui-cell>select,#muiSheet .mui-jump{display:flex!important;align-items:center!important;justify-content:center!important;position:static!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;z-index:auto!important;height:auto!important;min-height:54px;width:100%;font-size:15px!important;font-weight:800;border-radius:14px;padding:10px 12px!important;background:#1c2030!important;color:#fff!important;border:1px solid #ffffff1f!important;box-shadow:none!important;white-space:normal;line-height:1.25}
+#muiSheet .mui-cell>input[type=range]{width:100%;min-height:34px}
+#muiSheet .mui-cell>button:active,#muiSheet .mui-jump:active{background:#2b3247!important}
+</style>
 </head><body>
 <button id="mvTog">الخصائص</button>
 <div id="sbub"></div>
@@ -527,4 +552,5 @@ addEventListener("load",_mobFix);setTimeout(_mobFix,600);setTimeout(_mobFix,2000
 <script src="afxui.js"></script>
 <script src="audit.js"></script>
 <script src="numwheel.js"></script>
+<script src="mobileui.js"></script>
 </body></html>
