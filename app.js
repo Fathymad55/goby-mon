@@ -1319,7 +1319,7 @@ window.addEventListener("drop",async e=>{
  else toast("الصورة دي مش مسموح تسحبها من الموقع — نزّلها على الجهاز واسحبها");
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
-lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;S.t=_c.start}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{_t.fn&&_t.fn()}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
+lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{_t.fn&&_t.fn()}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
  /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
  const st=Math.max(0,(tlRTL()?(r.width-_px):_px)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
@@ -2946,7 +2946,7 @@ function qBuildUI(g){
   body:`<label class="ds-lab">السورة</label><select id="qSur" class="ds-in"></select>
   <div class="ds-row"><div><label class="ds-lab">من آية</label><input type="number" id="qFrom" class="ds-in" min="1" value="1"></div>
   <div><label class="ds-lab">لآية</label><input type="number" id="qTo" class="ds-in" min="1" value="1"></div></div>
-  <label class="ds-lab">القارئ (الصوت في الستيدج الجاي)</label><select id="qRec" class="ds-in">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
+  <label class="ds-lab">القارئ (اختيار مبدئي — مفيش تلاوة صوتية متحمّلة، النص بس)</label><select id="qRec" class="ds-in">${QREC.map((r,i)=>`<option value="${i}">${r.n} — ${r.st}</option>`).join("")}</select>
   <label class="ds-lab">لون النص</label><select id="qPal" class="ds-in">${QPAL.map((p,i)=>`<option value="${i}">${p[0]}</option>`).join("")}</select>
   <label class="ds-lab">حركة النص</label><select id="qAni" class="ds-in">${QANI.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join("")}</select>
   <div class="ds-row"><div><label class="ds-lab">حجم الخط</label><input type="number" id="qSize" class="ds-in" value="84" min="20" max="240"></div>
@@ -2971,7 +2971,9 @@ function qBuildUI(g){
     c.trIn="fade";c.trOut="fade";c.trD=.4;made.push(c);t+=dur;
    }
    if(box.querySelector("#qCred").checked){
-    const credit="نص القرآن: Tanzil Project — CC BY 3.0 · التلاوة: "+rec.n+" ("+rec.st+") · Quran Foundation";
+    /* مفيش صوت تلاوة متحمّل في الأداة دي، فالكارت بيذكر المصدر المستخدم فعلًا بس —
+       ممنوع ندّعي قارئ أو مصدر صوت مش موجود. */
+    const credit="نص القرآن: Tanzil Project — CC BY 3.0";
     addClip({type:"text",track:"text",text:credit,start:t,dur:Math.max(4,dur),p:{size:34,col:"#ffffff",y:.9,anim:"fadeUp"}},false);
    }
    S.dur=Math.max(S.dur,Math.ceil(t+dur+1));S.sel=made[0]?made[0].id:null;buildTL();insp();req();
