@@ -28,5 +28,99 @@
    const d=await f.readFile(out);
    return URL.createObjectURL(new Blob([d.buffer],{type:"video/mp4"}))
   }finally{f.off("progress",prog);for(const n of [inn,out])await f.deleteFile(n).catch(()=>{})}}
- window.FFIMP={load,transcode,version:"ffmpeg.wasm core 0.12.10 / wrapper 0.12.15"};
+ /* تحويل بيحافظ على قناة الشفافية. ffmpeg.wasm مش قادر يفك ProRes 4444 كامل في مرة واحدة
+    (memory access out of bounds)، فبنقطّع الملف لجزء-جزء، نحوّل كل جزء VP9 بألفا،
+    وبعدين نلزق الأجزاء بـconcat مع -c copy. النتيجة WebM بقناة yuva420p المتصفح بيفكها. */
+ async function transcodeAlpha(file,opt){
+  opt=opt||{};
+  const msg=m=>{try{toast(m)}catch(e){}};
+  const f=await load(msg);
+  const ext=(file.name.split(".").pop()||"mov").toLowerCase().replace(/[^a-z0-9]/g,"")||"mov";
+  const inn="in_"+Date.now()+"."+ext;
+  const CH=+(opt.chunk||0.75);
+  const parts=[];
+  const logs=[];
+  const onLog=e=>{if(logs.length<200)logs.push(e.message)};
+  f.on("log",onLog);
+  const prog=({progress})=>{if(progress>0&&progress<=1)msg("تحويل بألفا "+file.name+" … "+Math.round(progress*100)+"%")};
+  f.on("progress",prog);
+  try{
+   await f.writeFile(inn,new Uint8Array(await file.arrayBuffer()));
+   logs.length=0;
+   await f.exec(["-i",inn]).catch(()=>{});
+   let dur=0;
+   for(const line of logs){const m=/Duration: (\d+):(\d+):(\d+\.\d+)/.exec(line);if(m){dur=(+m[1])*3600+(+m[2])*60+(+m[3]);break}}
+   if(!dur)throw new Error("مقدرتش أقرا مدة الملف");
+   const mw=opt.maxW||1280;
+   const vf="scale='min("+mw+",iw)':-2:flags=bicubic,format=yuva420p";
+   const n=Math.max(1,Math.ceil(dur/CH));
+   for(let i=0;i<n;i++){
+    const t0=(i*CH).toFixed(3),name="p"+i+".webm";
+    const rc=await f.exec(["-ss",t0,"-t",String(CH),"-i",inn,"-vf",vf,"-c:v","libvpx-vp9","-b:v","0","-crf",String(opt.crf||32),"-row-mt","1","-an","-y",name]);
+    if(rc===0)parts.push(name);
+    else{try{await f.deleteFile(name)}catch(e){}}
+   }
+   if(!parts.length)throw new Error("مفيش جزء اتحوّل");
+   let out=parts[0];
+   if(parts.length>1){
+    await f.writeFile("list.txt",new TextEncoder().encode(parts.map(x=>"file '"+x+"'").join("\n")));
+    const rcC=await f.exec(["-f","concat","-safe","0","-i","list.txt","-c","copy","-y","out.webm"]);
+    if(rcC===0)out="out.webm";
+   }
+   const d=await f.readFile(out);
+   return URL.createObjectURL(new Blob([d.buffer],{type:"video/webm"}));
+  }finally{
+   f.off("log",onLog);f.off("progress",prog);
+   for(const n2 of [inn,"list.txt","out.webm",...parts])await f.deleteFile(n2).catch(()=>{})
+  }
+ }
+ /* استخراج تسلسل PNG بألفا من ملف ProRes/MOV. ترميز VP9 ألفا جوه ffmpeg.wasm بيضرب
+    (memory access out of bounds) حتى على ٣٦٠ بكسل، لكن فك ProRes وكتابة PNG شغالين،
+    فده المسار اللي بيحافظ على الشفافية فعلًا. بيرجع {frames:[objectURL...],fps,dur,w,h}. */
+ async function extractAlphaFrames(file,opt){
+  opt=opt||{};
+  const msg=m=>{try{toast(m)}catch(e){}};
+  const f=await load(msg);
+  const ext=(file.name.split(".").pop()||"mov").toLowerCase().replace(/[^a-z0-9]/g,"")||"mov";
+  const inn="fa_"+Date.now()+"."+ext;
+  const logs=[];
+  const onLog=e=>{if(logs.length<400)logs.push(e.message)};
+  f.on("log",onLog);
+  try{
+   await f.writeFile(inn,new Uint8Array(await file.arrayBuffer()));
+   logs.length=0;
+   await f.exec(["-i",inn]).catch(()=>{});
+   let dur=0,fps=30,w=0,h=0;
+   for(const line of logs){
+    let m=/Duration: (\d+):(\d+):(\d+\.\d+)/.exec(line);if(m&&!dur)dur=(+m[1])*3600+(+m[2])*60+(+m[3]);
+    m=/(\d+)x(\d+)[,\s]/.exec(line);if(m&&!w){w=+m[1];h=+m[2]}
+    m=/([\d.]+) fps/.exec(line);if(m&&fps===30)fps=Math.max(1,Math.round(+m[1]));
+   }
+   if(!dur)throw new Error("مقدرتش أقرا مدة الملف");
+   const maxW=opt.maxW||1280;
+   const nMax=opt.maxFrames||Math.min(900,Math.ceil(dur*fps));
+   const out=[];
+   const CH=opt.chunk||1.0;                       /* ثانية-ثانية عشان الذاكرة */
+   for(let t0=0;t0<dur&&out.length<nMax;t0+=CH){
+    logs.length=0;
+    const rc=await f.exec(["-ss",t0.toFixed(3),"-t",String(CH),"-i",inn,"-vsync","0",
+      "-vf","scale='min("+maxW+",iw)':-2:flags=bicubic","-y","fr%04d.png"]);
+    if(rc!==0)continue;
+    let names=[];
+    try{names=(await f.listDir("/")).filter(x=>/^fr\d{4}\.png$/.test(x.name)).map(x=>x.name).sort()}catch(e){}
+    for(const nm of names){
+     if(out.length>=nMax)break;
+     try{const d=await f.readFile(nm);out.push(URL.createObjectURL(new Blob([d.buffer],{type:"image/png"})))}catch(e){}
+     try{await f.deleteFile(nm)}catch(e){}
+    }
+   }
+   if(!out.length)throw new Error("مفيش فريمات اتطلعت");
+   return {frames:out,fps:Math.min(60,Math.max(1,fps)),dur:out.length/Math.min(60,Math.max(1,fps)),w:w,h:h};
+  }finally{
+   f.off("log",onLog);
+   try{const L=await f.listDir("/");for(const e of L){if(/^fr\d{4}\.png$/.test(e.name))await f.deleteFile(e.name).catch(()=>{})}}catch(e){}
+   await f.deleteFile(inn).catch(()=>{})
+  }
+ }
+ window.FFIMP={load,transcode,transcodeAlpha,extractAlphaFrames,version:"ffmpeg.wasm core 0.12.10 / wrapper 0.12.15"};
 })();

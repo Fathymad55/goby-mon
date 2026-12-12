@@ -232,7 +232,9 @@ function drawClip(ctx,c,t,w,h,dt){
  else if(c.type==="card"&&window.CARDS)CARDS.draw(ctx,c,t,w,h,px,py);
  else if(c.type==="wb")drawWB(ctx,c,lt,w,h,px,py,P);
  else if(c.type==="seq"&&window.NEST){NEST.paint(ctx,c,t,w,h,P,lt)}
- else if(c.type==="media"){const el=(window.PXY&&PXY.use(c))||c.el;if(el&&(el.videoWidth||el.naturalWidth||el.width)){
+ else if(c.type==="media"){const el=(window.PXY&&PXY.use(c))||c.el;
+   if(c.seq&&c.seq.length&&el&&el.getContext){const _i=Math.max(0,Math.min(c.seq.length-1,Math.floor(Math.max(0,ltr)*(c.fps||30))));const _im=c.seq[_i];if(_im&&_im.complete){const _g=el.getContext("2d");_g.clearRect(0,0,el.width,el.height);try{_g.drawImage(_im,0,0,el.width,el.height)}catch(e){}}}
+   if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(el.tagName==="VIDEO"){syncVideo(el,c,ltr)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((ltr*fp)%Math.max(1,fr-1),true)}catch(e){}}
    const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;const k=(P.fit==="width"?w/iw:(P.fit==="contain"?Math.min:Math.max)(w/iw,h/ih))*(1+(P.kb?.1*lt/c.dur:0));
    const GG=window.GRADE&&window.GRADE.has(c.g)?c.g:null;
@@ -1329,15 +1331,22 @@ async function importFiles(files){let n=0;const bad=[];for(const f of files){con
   else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
    if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f});n++}
-   else if(window.FFIMP&&FFIMP.transcodeAlpha&&/\.(mov|mkv|avi|webm)$/i.test(f.name)){
+   else if(window.FFIMP&&FFIMP.extractAlphaFrames&&/\.(mov|mkv|avi)$/i.test(f.name)){
     /* الملف مش بيتفك في المتصفح (زي ProRes) — بنحوّله مع الحفاظ على الشفافية بدل MP4 بيفقدها */
-    try{toast("تحويل "+f.name+" بألفا ...");const ua=await FFIMP.transcodeAlpha(f);
-     const va=document.createElement("video");va.src=ua;va.playsInline=true;va.preload="auto";va.loop=true;
-     const okA=await new Promise(r=>{va.onloadeddata=()=>r(true);va.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
-     if(okA&&va.videoWidth>0){S.media.push({name:f.name,kind:"video",el:va,dur:va.duration||5,alpha:true});n++}
+    try{
+     toast("استخراج الفريمات بألفا من "+f.name+" ...");
+     const seq=await FFIMP.extractAlphaFrames(f,{maxW:1280});
+     if(seq&&seq.frames&&seq.frames.length>1){
+      const imgs=[];for(const u of seq.frames){const im=new Image();im.src=u;imgs.push(im)}
+      await new Promise(r=>{let k=0;const tick=()=>{if(++k>=imgs.length||k>400)r();else setTimeout(tick,10)};tick()});
+      const cv=document.createElement("canvas");cv.width=imgs[0].naturalWidth||seq.w||640;cv.height=imgs[0].naturalHeight||seq.h||360;
+      const cg=cv.getContext("2d");cg.drawImage(imgs[0],0,0,cv.width,cv.height);
+      S.media.push({name:f.name,kind:"video",el:cv,seq:imgs,fps:seq.fps||30,dur:seq.dur||imgs.length/30,alpha:true});n++;
+      toast("اتحوّل بألفا: "+imgs.length+" فريم");
+     }
      else if(NTR()){const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.playsInline=true;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}
      else bad.push(f.name)
-    }catch(e){bad.push(f.name)}
+    }catch(e){try{toast("فشل التحويل بألفا: "+String(e&&e.message||e).slice(0,60))}catch(_){}bad.push(f.name)}
    }
    else if(NTR()){toast("تحويل "+f.name+" ...");const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.playsInline=true;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}
    else bad.push(f.name)}
