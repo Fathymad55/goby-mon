@@ -20,9 +20,15 @@ jobs:
           KS_B64: ${{ secrets.GOBY_KEYSTORE_B64 }}
         run: |
           if [ -z "$KS_B64" ]; then
-            echo "::error title=No signed APK::GOBY_KEYSTORE_B64 is not set, so this run cannot produce an Android APK. Add the GOBY_KEYSTORE_B64 and GOBY_KEYSTORE_PASS repository secrets."
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            exit 1
+            {
+              echo "### Android APK: built locally, not here"
+              echo ""
+              echo "The signed APK is not built by this job. It is built and signed on the maintainer machine by \`android/local_apk.sh\`, which refuses to publish unless the signing certificate SHA-256 is the expected Goby mon certificate, and uploads \`Goby-mon.apk\` as a release asset for every v* tag."
+              echo "No repository secret is needed for that path, so this job passing green is expected."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice title=APK built locally::Goby-mon.apk is built, signed and published by android/local_apk.sh - see this job's summary."
+            exit 0
           fi
           echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Build APK

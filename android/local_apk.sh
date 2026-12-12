@@ -84,6 +84,14 @@ echo "toolchain: $BT | $AJAR | $JDK"
 mkdir -p "$HOME/keys"
 [ -f "$HOME/keys/goby-mon.jks" ] || { echo "missing ~/keys/goby-mon.jks" >&2; exit 2; }
 [ -f "$HOME/keys/goby-mon.pass" ] || { echo "missing ~/keys/goby-mon.pass" >&2; exit 2; }
+# the keystore itself must be the shipped one: check before spending a build on it
+KSFP="$("$JDK/bin/keytool" -list -v -keystore "$HOME/keys/goby-mon.jks" -storepass "$(cat "$HOME/keys/goby-mon.pass")" 2>/dev/null | grep -m1 'SHA256:' | awk '{print $2}' || true)"
+KSHEX="$(printf '%s' "$KSFP" | tr -d ':' | tr 'A-F' 'a-f')"
+if [ "$KSHEX" != "$EXPECTED_SHA256" ]; then
+  echo "KEYSTORE MISMATCH: keystore certificate is '$KSFP', expected $EXPECTED_DISPLAY - refusing to build or publish" >&2
+  exit 5
+fi
+echo "keystore certificate ok: $KSFP"
 git -C "$ROOT" fetch -q origin "+refs/tags/$TAG:refs/tags/$TAG" 2>/dev/null || true
 # build from a throwaway worktree at the tag, so the main checkout is never touched
 WT="${TMPDIR:-/tmp}/goby-apk-build"
