@@ -30,12 +30,26 @@ api() { curl -sS "${auth[@]}" "$@"; }
 
 # 1. which tag
 if [ -z "$TAG" ]; then
-  TAG="$(api "$API/releases?per_page=1" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["tag_name"] if d else "")')"
+  # newest v* tag; the release object itself appears a few minutes later
+  TAG="$(api "$API/tags?per_page=100" | python3 -c 'import sys,json,re
+vs=[t["name"] for t in json.load(sys.stdin) if re.match(r"^v[0-9]+[.][0-9]+[.][0-9]+$", t["name"])]
+vs.sort(key=lambda v:[int(x) for x in v[1:].split(".")])
+print(vs[-1] if vs else "")')"
 fi
 [ -n "$TAG" ] || { echo "no release found"; exit 0; }
-REL_JSON="$(api "$API/releases/tags/$TAG")"
-REL_ID="$(printf '%s' "$REL_JSON" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("id",""))')"
-[ -n "$REL_ID" ] || { echo "release $TAG not found"; exit 2; }
+# the Windows job creates the release a few minutes after the tag is pushed: wait for it
+REL_ID=""; REL_JSON=""
+for i in $(seq 1 30); do
+  REL_JSON="$(api "$API/releases/tags/$TAG")"
+  REL_ID="$(printf '%s' "$REL_JSON" | python3 -c 'import sys,json
+try:
+  d=json.load(sys.stdin); print(d.get("id",""))
+except Exception: print("")')"
+  [ -n "$REL_ID" ] && break
+  echo "release $TAG not there yet ($i/30) - waiting 30s"
+  sleep 30
+done
+[ -n "$REL_ID" ] || { echo "release $TAG never appeared"; exit 2; }
 HAVE="$(printf '%s' "$REL_JSON" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(1 if any(a["name"]=="'"$ASSET"'" for a in d.get("assets",[])) else 0)')"
 echo "tag $TAG (release $REL_ID) asset $ASSET present=$HAVE"
 if [ "$HAVE" = "1" ] && [ "$FORCE" = "0" ] && [ "$ASSET" = "Goby-mon.apk" ]; then
