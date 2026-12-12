@@ -863,11 +863,16 @@ function imgAt(src,t){if(!src)return null;
    <div class="ds-note" id="ssExSt">مقاس المشهد الحالي: ${sizeOf(p).w}×${sizeOf(p).h}</div>
    ${p.kind==="search"?search:p.kind==="feed"?feedUi:p.kind==="comments"?comUi:p.kind==="call"?callUi:post}
    <p class="ds-note">الرسم بالكود بالكامل، من غير شعارات المنصات. العدّاد والكتابة بيتحكموا بالوقت فالمعاينة والتصدير متطابقين.</p>`;
-  const sg=(id,key)=>{const s=h.querySelector(id);if(s)s.onclick=e=>{const b=e.target.closest("button");if(!b)return;ctx.set({[key]:b.dataset.v},true)}};
+  /* أي زرار بيغيّر حالة (نوع/منصة/مقاس/اتجاه/عدّاد/توثيق/وضع) لازم يعيد بناء اللوحة،
+     وإلا اللي بيتغير في المعاينة بس واللوحة تفضل على حقول النوع القديم وأسماء الأزرار القديمة. */
+  const sg=(id,key)=>{const s=h.querySelector(id);if(s)s.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+   if(String(ctx.get()[key])===String(b.dataset.v))return;
+   ctx.set({[key]:b.dataset.v},true);ui(h,ctx)}};
   sg("#ssK","kind");sg("#ssP","platform");sg("#ssFr","frame");
   {const kEl=h.querySelector("#ssK");if(kEl){const base=kEl.onclick;kEl.onclick=e=>{if(base)base(e);const b=e.target.closest("button");
-   if(b&&b.dataset.v==="search")ctx.set({dur:Math.max(6,defDur({kind:"search",query:p.query,cps:p.cps,t0:p.t0}))},true)}}}
-  h.querySelector("#ssDir").onclick=()=>ctx.set({dir:p.dir==="ltr"?"rtl":"ltr"},true);
+   if(b&&b.dataset.v==="search"){const d=Math.max(6,defDur({kind:"search",query:p.query,cps:p.cps,t0:p.t0}));
+    ctx.set({dur:d},true);const de=document.querySelector("#stDur");if(de)de.value=String(d);if(window.STU)STU.dur=d}}}}
+  h.querySelector("#ssDir").onclick=()=>{ctx.set({dir:p.dir==="ltr"?"rtl":"ltr"},true);ui(h,ctx)};
   h.querySelectorAll("[data-t]").forEach(i=>i.oninput=()=>ctx.set({[i.dataset.t]:i.value}));
   h.querySelectorAll("[data-n]").forEach(i=>i.oninput=()=>{const k=i.dataset.n,v=+i.value;const c=(S.clips||[]).find(x=>x.id===S.sel);if(k==="scroll"&&c&&c.st&&c.st.tool==="socialsim"&&c.kf&&c.kf["st.scroll"]&&c.kf["st.scroll"].length){try{kfSet(c,"st.scroll",v);req()}catch(e){}}else ctx.set({[k]:v})});
   const stE=h.querySelector("#ssExSt"),exE=h.querySelector("#ssEx"),pgE=h.querySelector("#ssPng");
@@ -883,8 +888,8 @@ function imgAt(src,t){if(!src)return null;
    busy(true,"بيطلع صورة "+T.w+"×"+T.h+"…");
    try{const r=await ssExportPng(p,fr);busy(false,r?("تمت الصورة "+r.W+"×"+r.H):"الصورة ماطلعتش")}catch(e){busy(false,"فشل: "+String(e&&e.message||e).slice(0,120))}};
   const f=(id,fn)=>{const e=h.querySelector(id);if(e)e.onclick=fn};
-  f("#ssA",()=>ctx.set({reactAnim:p.reactAnim?0:1},true));f("#ssV",()=>ctx.set({verified:p.verified?0:1},true));f("#ssD",()=>ctx.set({dark:p.dark?0:1},true));
-  f("#ssMx",()=>ctx.set({media:""},true));
+  f("#ssA",()=>{ctx.set({reactAnim:p.reactAnim?0:1},true);ui(h,ctx)});f("#ssV",()=>{ctx.set({verified:p.verified?0:1},true);ui(h,ctx)});f("#ssD",()=>{ctx.set({dark:p.dark?0:1},true);ui(h,ctx)});
+  f("#ssMx",()=>{ctx.set({media:""},true);ui(h,ctx)});
   const sgE=h.querySelector("#ssSg");if(sgE)sgE.oninput=()=>ctx.set({sugg:sgE.value.split("\n").map(s=>s.trim()).filter(Boolean)});
   const rsE=h.querySelector("#ssRs");if(rsE)rsE.oninput=()=>ctx.set({results:rsE.value.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(a=>a[0]).map(a=>({title:a[0],url:a[1]||"",desc:a[2]||""}))});
   const fdE=h.querySelector("#ssFd");if(fdE)fdE.oninput=()=>ctx.set({feed:fdE.value.split("\n").map(l=>l.split("|").map(q=>q.trim())).filter(a=>a[0]).map(a=>({name:a[0],text:a[1]||"",likes:+a[2]||0,comments:+a[3]||0,shares:+a[4]||0}))});
