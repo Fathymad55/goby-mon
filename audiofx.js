@@ -44,13 +44,11 @@ function fxRender(buf,fx){
    const mid=oc.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=1;mid.gain.value=d.mid||0;put(mid);
    const hi=oc.createBiquadFilter();hi.type="highshelf";hi.frequency.value=4500;hi.gain.value=d.high||0;put(hi);
   }
-  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(400,Math.min(20000,d.lp));f.Q.value=.7;put(f)}
+  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(20,Math.min(20000,d.lp));f.Q.value=.7;put(f)}
   if(d.deess>0){const f=oc.createBiquadFilter();f.type="highshelf";f.frequency.value=6200;f.gain.value=-d.deess*14;put(f)}
   if(d.drive>0){const ws=oc.createWaveShaper();ws.curve=fxCurve(d.drive);ws.oversample="2x";put(ws)}
   if(d.comp>0){const cp=oc.createDynamicsCompressor();
    cp.threshold.value=-10-d.comp*30;cp.ratio.value=1+d.comp*11;cp.knee.value=12;cp.attack.value=.006;cp.release.value=.2;put(cp)}
-  if(d.lim>0){const lm=oc.createDynamicsCompressor();
-   lm.threshold.value=-3;lm.ratio.value=20;lm.knee.value=0;lm.attack.value=.002;lm.release.value=.12;put(lm)}
   if(d.echo>0){const dry=oc.createGain();dry.gain.value=1;node.connect(dry);
    const dl=oc.createDelay(2);dl.delayTime.value=.22;
    const fb=oc.createGain();fb.gain.value=.18+d.echo*.5;
@@ -73,7 +71,7 @@ function fxRender(buf,fx){
   oc.startRendering().then(async b=>{
    try{
     const f=fxNorm(fx);
-    const needSample=(f.dc||f.gate||f.norm||f.mono||Math.abs(f.width-1)>1e-3||f.fin||f.fout||f.trim);
+    const needSample=(f.dc||f.gate||f.norm||f.mono||Math.abs(f.width-1)>1e-3||f.lim||f.fin||f.fout||f.trim);
     if(!needSample){res(b);return}
     const w=afxWorker();
     if(!w){res(fxDsp(b,f));return}
@@ -95,7 +93,29 @@ function fxRender(buf,fx){
  }catch(e){rej(e)}});
 }
 
-/* ---- ٢) معالجة على العينات: Gate، Normalize، Width، Mono، DC، Fades، Trim ---- */
+/* ---- ٢) معالجة على العينات: Gate، Normalize، Width، Mono، DC، Limiter، Fades، Trim ---- */
+/* ليمتر ذروة حقيقي: السقف = -٣dBFS × قيمة الليمتر. بيحسب احتياج كل عيّنة من أعلى قيمة
+   في القناتين، بياخد أقل احتياج في نافذة lookahead عشان يفتح ويقفل بنعومة، وبعدين بيطبّق
+   مكسب نازل فورًا وطالع ببطء — فالذروة الخارجة مضمونة تحت السقف، مش تقدير بالـRMS. */
+function fxLimit(chans,n,sr,amount){
+ const th=Math.pow(10,-3*Math.max(.05,Math.min(1,amount))/20);
+ const ch=chans.length,look=Math.max(1,Math.floor(sr*.003)),rel=Math.exp(-1/(sr*.08));
+ const req=new Float32Array(n);
+ for(let i=0;i<n;i++){let p=0;for(let c=0;c<ch;c++){const a=Math.abs(chans[c][i]);if(a>p)p=a}
+  req[i]=p>th?th/p:1}
+ const m=new Float32Array(n),dq=new Int32Array(n+1);let h=0,t=0;
+ for(let i=n-1;i>=0;i--){
+  if(h===t){h=0;t=0}
+  while(h<t&&dq[h]>i+look)h++;
+  while(t>h&&req[dq[t-1]]>=req[i])t--;
+  dq[t++]=i;m[i]=req[dq[h]];
+ }
+ let g=1;
+ for(let i=0;i<n;i++){
+  if(m[i]<g)g=m[i];else g=rel*g+(1-rel)*m[i];
+  for(let c=0;c<ch;c++)chans[c][i]*=g;
+ }
+}
 function fxDsp(b,fx){
  const ch=b.numberOfChannels,n=b.length;
  const data=[];for(let c=0;c<ch;c++)data.push(b.getChannelData(c));
@@ -116,6 +136,8 @@ function fxDsp(b,fx){
  if(ch>1&&Math.abs(fx.width-1)>1e-3){const w=Math.max(0,Math.min(2,fx.width));
   const L=data[0],R=data[1];
   for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,s=(L[i]-R[i])*.5*w;L[i]=m+s;R[i]=m-s}}
+ // Limiter (آخر مرحلة قبل الفيدات: بيضمن إن الذروة المصدَّرة تحت السقف)
+ if(fx.lim>0)fxLimit(data,n,b.sampleRate,fx.lim);
  // Fades
  if(fx.fin>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fin));
   for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[i]*=i/k}}
