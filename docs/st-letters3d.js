@@ -4,44 +4,53 @@
 (function(){
  try{
   if(!window.STC)return;
+  /* boundary trace: follows the pixel-edge crack graph so every loop is closed and
+     unambiguous (the old marching-squares segment linker mis-paired saddles and
+     shredded glyphs into wedges). Clockwise in screen space, holes come out too. */
   function loopsFromAlpha(alpha,W,H,thr){
-   const get=function(x,y){return (x<0||y<0||x>=W||y>=H)?0:(alpha[(y*W+x)*4+3]>thr?1:0)};
-   const segs=[];
-   for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){
-    const a=get(x,y),b=get(x+1,y),c=get(x+1,y+1),d=get(x,y+1);
-    const code=(a<<3)|(b<<2)|(c<<1)|d;
-    if(code===0||code===15)continue;
-    const T=[x+.5,y],R=[x+1,y+.5],B=[x+.5,y+1],L=[x,y+.5];
-    const add=function(p,q){segs.push([p[0],p[1],q[0],q[1]])};
-    switch(code){
-     case 1:case 14:add(L,B);break;
-     case 2:case 13:add(B,R);break;
-     case 3:case 12:add(L,R);break;
-     case 4:case 11:add(T,R);break;
-     case 6:case 9:add(T,B);break;
-     case 7:case 8:add(L,T);break;
-     case 5:add(L,T);add(B,R);break;
-     case 10:add(T,R);add(L,B);break;
-    }
+   const f=function(x,y){return (x<0||y<0||x>=W||y>=H)?0:(alpha[(y*W+x)*4+3]>thr?1:0)};
+   const edges=new Map();
+   const push=function(x0,y0,x1,y1){const k=x0+"_"+y0;let a=edges.get(k);if(!a){a=[];edges.set(k,a)}a.push([x1,y1])};
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(!f(x,y))continue;
+    if(!f(x,y-1))push(x,y,x+1,y);
+    if(!f(x+1,y))push(x+1,y,x+1,y+1);
+    if(!f(x,y+1))push(x+1,y+1,x,y+1);
+    if(!f(x-1,y))push(x,y+1,x,y);
    }
-   const key=function(x,y){return Math.round(x*2)+"_"+Math.round(y*2)};
-   const map=new Map();
-   segs.forEach(function(s,i){const k=key(s[0],s[1]);if(!map.has(k))map.set(k,[]);map.get(k).push(i)});
-   const used=new Array(segs.length).fill(0);
+   const used=new Map();
+   const isUsed=function(a,b){const s=used.get(a);return !!(s&&s.has(b))};
+   const mark=function(a,b){let s=used.get(a);if(!s){s=new Set();used.set(a,s)}s.add(b)};
+   const dirIdx=function(dx,dy){return dx>0?0:(dy>0?1:(dx<0?2:3))};
+   const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
    const loops=[];
-   for(let i=0;i<segs.length;i++){
-    if(used[i])continue;
-    const loop=[];let cur=i;let guard=0;
-    while(cur!=null&&!used[cur]&&guard++<300000){
-     used[cur]=1;
-     const s=segs[cur];
-     loop.push([s[0],s[1]]);
-     const cand=map.get(key(s[2],s[3]))||[];
-     let nxt=null;
-     for(let j=0;j<cand.length;j++){if(!used[cand[j]]){nxt=cand[j];break}}
-     cur=nxt;
+   const starts=Array.from(edges.keys());
+   for(let si=0;si<starts.length;si++){
+    const k0=starts[si];
+    const outs=edges.get(k0)||[];
+    for(let oi=0;oi<outs.length;oi++){
+     const first=outs[oi];
+     const a0=k0, b0=first[0]+"_"+first[1];
+     if(isUsed(a0,b0))continue;
+     const loop=[];let ca=a0,cb=b0,guard=0;
+     while(cb&&!isUsed(ca,cb)&&guard++<200000){
+      mark(ca,cb);
+      const parts=ca.split("_");loop.push([+parts[0],+parts[1]]);
+      const pa=cb.split("_");const bx=+pa[0],by=+pa[1];
+      const pb=ca.split("_");const dx=bx-(+pb[0]),dy=by-(+pb[1]);
+      const d=dirIdx(dx,dy);
+      const cands=edges.get(cb)||[];
+      let nxt=null;
+      const order=[(d+1)%4,d,(d+3)%4,(d+2)%4];
+      for(let t=0;t<order.length&&!nxt;t++){
+       const dir=DIRS[order[t]],nx=bx+dir[0],ny=by+dir[1],nk=nx+"_"+ny;
+       if(cands.some(function(c){return c[0]===nx&&c[1]===ny})&&!isUsed(cb,nk))nxt=nk;
+      }
+      if(!nxt)break;
+      ca=cb;cb=nxt;
+     }
+     if(loop.length>12)loops.push(loop);
     }
-    if(loop.length>7)loops.push(loop);
    }
    return loops;
   }
@@ -97,8 +106,8 @@
    const k=p.mat||"gold";
    if(!window.THREE)return null;
    if(!THREE.MeshStandardMaterial)return new THREE.MeshBasicMaterial({color:0xd9b25a});
-   if(k==="gold")return new THREE.MeshStandardMaterial({color:0xd7b25c,metalness:1,roughness:.26});
-   if(k==="chrome")return new THREE.MeshStandardMaterial({color:0xe9eff6,metalness:1,roughness:.09});
+   if(k==="gold")return new THREE.MeshStandardMaterial({color:0xe8c46a,metalness:.55,roughness:.28,emissive:new THREE.Color(0x3a2600),emissiveIntensity:.55});
+   if(k==="chrome")return new THREE.MeshStandardMaterial({color:0xdfe8f2,metalness:.6,roughness:.16,emissive:new THREE.Color(0x1a2430),emissiveIntensity:.5});
    if(k==="glass")return new THREE.MeshStandardMaterial({color:0xbfe6ff,metalness:.15,roughness:.06,transparent:true,opacity:.58});
    if(k==="neon")return new THREE.MeshStandardMaterial({color:0x081c22,emissive:new THREE.Color(p.neon||"#39e6ff"),emissiveIntensity:1.7,roughness:.35,metalness:.1});
    return new THREE.MeshStandardMaterial({color:0xf2efe6,metalness:.04,roughness:.92});
@@ -111,7 +120,9 @@
     const R=new THREE.WebGLRenderer({antialias:true,alpha:true,canvas:cv,preserveDrawingBuffer:true});
     R.setPixelRatio(1);
     E={R:R,cv:cv,S:new THREE.Scene(),cam:new THREE.PerspectiveCamera(42,1,.1,600),grp:new THREE.Group(),cache:{key:""}};
-    E.S.add(new THREE.AmbientLight(0xffffff,.6));
+    E.S.add(new THREE.AmbientLight(0xffffff,.75));
+    try{E.S.add(new THREE.HemisphereLight(0xffffff,0x223344,.85))}catch(e){}
+    const p1=new THREE.PointLight(0xffffff,.9,120);p1.position.set(-4,3,9);E.S.add(p1);
     const d1=new THREE.DirectionalLight(0xffffff,1.25);d1.position.set(3,5,7);E.S.add(d1);
     const d2=new THREE.DirectionalLight(0x9bbcff,.6);d2.position.set(-6,-2,-4);E.S.add(d2);
     const d3=new THREE.DirectionalLight(0xffd9a8,.5);d3.position.set(0,-5,4);E.S.add(d3);
@@ -134,13 +145,22 @@
    let n=0;
    shapes.forEach(function(sh){
     let g;try{g=new THREE.ExtrudeGeometry(sh,opt)}catch(e){return}
-    g.center();g.computeBoundingBox();
+    g.computeBoundingBox();
     const mesh=new THREE.Mesh(g,mat);
     mesh.userData.c=g.boundingBox.getCenter(new THREE.Vector3()).clone();
     mesh.userData.idx=n++;
     grp.add(mesh);
    });
-   grp.userData.h=target;
+   /* توسيط الكلمة كلها مرة واحدة — مش كل حرف لوحده (ده كان بيجمع الحروف فوق بعض) */
+   let size=new THREE.Vector3(target,target*.4,dep);
+   if(n){
+    const box=new THREE.Box3().setFromObject(grp);
+    const ctr=box.getCenter(new THREE.Vector3());
+    grp.children.forEach(function(k){k.position.sub(ctr)});
+    box.setFromObject(grp);box.getSize(size);
+   }
+   grp.userData.h=Math.max(size.x,size.y);
+   grp.userData.box={x:size.x,y:size.y,z:size.z};
    grp.userData.count=n;
    return n;
   }
@@ -189,8 +209,12 @@
       k.rotation.set(tt*(.4+ph*.5),tt*(.5+ph*.3),0);
      });
     }
-    const hgt=en.grp.userData.h||3.6;
-    en.cam.position.set(0,0,Math.max(6.5,hgt*2.9));
+    const bx=en.grp.userData.box||{x:en.grp.userData.h||3.6,y:1,z:1};
+    const fov=42*Math.PI/180,asp=en.cam.aspect||1;
+    const needY=(bx.y/2)/Math.tan(fov/2);
+    const needX=(bx.x/2)/Math.tan(fov/2)/Math.max(.2,asp);
+    const dist=Math.max(needY,needX,bx.z*1.2)*1.16+2;
+    en.cam.position.set(0,0,dist);
     en.cam.lookAt(0,0,0);
     en.R.render(en.S,en.cam);
     ctx.drawImage(en.cv,0,0,cv.width,cv.height);
