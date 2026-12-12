@@ -733,6 +733,22 @@ function movePH(){
 function followPH(){const x=tX(S.t),l=sc.scrollLeft,w=sc.clientWidth;
  if(tlRTL()){if(x<l+60)sc.scrollLeft=Math.max(0,x-60);else if(x>l+w-60)sc.scrollLeft=Math.max(0,x-w+60)}
  else{if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}}
+/* بعد إضافة عنصر: ورّيه — التمرير الرأسي على مساره والأفقي على مكانه، عشان الكليب الجديد مييجيش بره الشاشة */
+function revealClip(c){
+ if(!c)return;
+ const run=()=>{try{
+  const lane=lanes.querySelector('.lane[data-id="'+c.track+'"]');
+  if(lane){
+   const lr=lane.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+   const dy=(lr.top+lr.height/2)-(sr.top+sr.height/2);
+   if(Math.abs(dy)>4){sc.scrollTop=Math.max(0,sc.scrollTop+dy);const nm=$("#names");if(nm)nm.scrollTop=sc.scrollTop}
+  }
+  const z=S.zoom||1,x=cL(c),w=Math.max(14,c.dur*z),l=sc.scrollLeft,vw=sc.clientWidth;
+  if(vw&&(x<l+16||x+w>l+vw-16))sc.scrollLeft=Math.max(0,x-(vw-w)/2);
+  movePH();
+ }catch(e){}};
+ try{requestAnimationFrame(function(){requestAnimationFrame(run)})}catch(e){run()}
+}
 // scrub on ruler
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek(xT(e.clientX-r.left))}
 $("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
@@ -1236,7 +1252,7 @@ async function dropToTimeline(files,x,y,atTime){
  let lane=null;try{const el=document.elementFromPoint(x,y);lane=el&&el.closest?el.closest(".lane"):null}catch(e){}
  const r=inner.getBoundingClientRect();
  const st0=(atTime!=null&&isFinite(atTime))?Math.max(0,+atTime):Math.max(0,(x-r.left)/S.zoom);
- let at=st0,n=0;
+ let at=st0,n=0,last=null;
  for(const m of added){
   const isA=m.kind==="audio";
   let tr=lane?S.tracks.find(t=>t.id===+lane.dataset.id):null;
@@ -1251,9 +1267,10 @@ async function dropToTimeline(files,x,y,atTime){
   }
   const base=isA?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}
                  :{type:"media",el:m.el,file:m.file,name:m.name,dur, p:{fit:"cover",kb:m.kind==="image",vol:1}};
-  base.start=s;base.track=tr.id;addClip(base);n++;
+  base.start=s;base.track=tr.id;last=addClip(base);n++;
   at=s+dur;
  }
+ if(last)revealClip(last);
  if(n)toast(n===1?"الملف اتحط على التايم لاين":(n+" ملفات اتحطت على التايم لاين"));
 }
 lanes.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}dropOverlay(true)}});
@@ -1289,8 +1306,9 @@ async function importFiles(files){let n=0;const bad=[];for(const f of files){con
   else if(NTR()){const u2=await NTR()(f);if(u2){const v2=document.createElement("video");v2.src=u2;v2.preload="auto";await new Promise(r=>{v2.onloadeddata=r;v2.onerror=r});S.media.push({name:f.name,kind:"video",el:v2,dur:v2.duration||5});n++}else bad.push(f.name)}else bad.push(f.name)}catch(e){bad.push(f.name)}}
  if(bad.length)stNote("ملفات مش مدعومة على الجهاز ده ("+bad.length+"):\n"+bad.slice(0,8).join("\n")+"\nحوّلها إلى MP4 (H.264) أو MP3/WAV. نسخة ويندوز بتحول أغلب الصيغ تلقائيا.");
  toast("تم استيراد "+n+" ملف");tab="media";buildTabs();buildGrid()}
-function useMedia(m){if(m.kind==="audio")addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}});
- else addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}})}
+function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}})
+ :addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}});
+ revealClip(c);return c}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
@@ -2854,7 +2872,7 @@ function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
    const zi=$("#zoom");if(zi)zi.value=S.zoom;zwinRender()};
   const up=()=>{w.removeEventListener("pointermove",mv);w.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}
- sc.addEventListener("scroll",()=>{zwinRender()});
+ sc.addEventListener("scroll",()=>{const nm=$("#names");if(nm&&Math.abs(nm.scrollTop-sc.scrollTop)>0.5)nm.scrollTop=sc.scrollTop;zwinRender()});
  addEventListener("resize",()=>zwinRender());}
 function vidPeaks(c){
  if(c._pk!==undefined)return c._pk;if(c._pking)return null;c._pking=1;
