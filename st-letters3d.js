@@ -4,44 +4,53 @@
 (function(){
  try{
   if(!window.STC)return;
+  /* boundary trace: follows the pixel-edge crack graph so every loop is closed and
+     unambiguous (the old marching-squares segment linker mis-paired saddles and
+     shredded glyphs into wedges). Clockwise in screen space, holes come out too. */
   function loopsFromAlpha(alpha,W,H,thr){
-   const get=function(x,y){return (x<0||y<0||x>=W||y>=H)?0:(alpha[(y*W+x)*4+3]>thr?1:0)};
-   const segs=[];
-   for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){
-    const a=get(x,y),b=get(x+1,y),c=get(x+1,y+1),d=get(x,y+1);
-    const code=(a<<3)|(b<<2)|(c<<1)|d;
-    if(code===0||code===15)continue;
-    const T=[x+.5,y],R=[x+1,y+.5],B=[x+.5,y+1],L=[x,y+.5];
-    const add=function(p,q){segs.push([p[0],p[1],q[0],q[1]])};
-    switch(code){
-     case 1:case 14:add(L,B);break;
-     case 2:case 13:add(B,R);break;
-     case 3:case 12:add(L,R);break;
-     case 4:case 11:add(T,R);break;
-     case 6:case 9:add(T,B);break;
-     case 7:case 8:add(L,T);break;
-     case 5:add(L,T);add(B,R);break;
-     case 10:add(T,R);add(L,B);break;
-    }
+   const f=function(x,y){return (x<0||y<0||x>=W||y>=H)?0:(alpha[(y*W+x)*4+3]>thr?1:0)};
+   const edges=new Map();
+   const push=function(x0,y0,x1,y1){const k=x0+"_"+y0;let a=edges.get(k);if(!a){a=[];edges.set(k,a)}a.push([x1,y1])};
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    if(!f(x,y))continue;
+    if(!f(x,y-1))push(x,y,x+1,y);
+    if(!f(x+1,y))push(x+1,y,x+1,y+1);
+    if(!f(x,y+1))push(x+1,y+1,x,y+1);
+    if(!f(x-1,y))push(x,y+1,x,y);
    }
-   const key=function(x,y){return Math.round(x*2)+"_"+Math.round(y*2)};
-   const map=new Map();
-   segs.forEach(function(s,i){const k=key(s[0],s[1]);if(!map.has(k))map.set(k,[]);map.get(k).push(i)});
-   const used=new Array(segs.length).fill(0);
+   const used=new Map();
+   const isUsed=function(a,b){const s=used.get(a);return !!(s&&s.has(b))};
+   const mark=function(a,b){let s=used.get(a);if(!s){s=new Set();used.set(a,s)}s.add(b)};
+   const dirIdx=function(dx,dy){return dx>0?0:(dy>0?1:(dx<0?2:3))};
+   const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];
    const loops=[];
-   for(let i=0;i<segs.length;i++){
-    if(used[i])continue;
-    const loop=[];let cur=i;let guard=0;
-    while(cur!=null&&!used[cur]&&guard++<300000){
-     used[cur]=1;
-     const s=segs[cur];
-     loop.push([s[0],s[1]]);
-     const cand=map.get(key(s[2],s[3]))||[];
-     let nxt=null;
-     for(let j=0;j<cand.length;j++){if(!used[cand[j]]){nxt=cand[j];break}}
-     cur=nxt;
+   const starts=Array.from(edges.keys());
+   for(let si=0;si<starts.length;si++){
+    const k0=starts[si];
+    const outs=edges.get(k0)||[];
+    for(let oi=0;oi<outs.length;oi++){
+     const first=outs[oi];
+     const a0=k0, b0=first[0]+"_"+first[1];
+     if(isUsed(a0,b0))continue;
+     const loop=[];let ca=a0,cb=b0,guard=0;
+     while(cb&&!isUsed(ca,cb)&&guard++<200000){
+      mark(ca,cb);
+      const parts=ca.split("_");loop.push([+parts[0],+parts[1]]);
+      const pa=cb.split("_");const bx=+pa[0],by=+pa[1];
+      const pb=ca.split("_");const dx=bx-(+pb[0]),dy=by-(+pb[1]);
+      const d=dirIdx(dx,dy);
+      const cands=edges.get(cb)||[];
+      let nxt=null;
+      const order=[(d+1)%4,d,(d+3)%4,(d+2)%4];
+      for(let t=0;t<order.length&&!nxt;t++){
+       const dir=DIRS[order[t]],nx=bx+dir[0],ny=by+dir[1],nk=nx+"_"+ny;
+       if(cands.some(function(c){return c[0]===nx&&c[1]===ny})&&!isUsed(cb,nk))nxt=nk;
+      }
+      if(!nxt)break;
+      ca=cb;cb=nxt;
+     }
+     if(loop.length>12)loops.push(loop);
     }
-    if(loop.length>7)loops.push(loop);
    }
    return loops;
   }
