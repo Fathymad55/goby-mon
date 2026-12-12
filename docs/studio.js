@@ -184,8 +184,19 @@ STU.paintGrid=function(){
  const favs=new Set(STC.favs()),rec=STC.recent();
  const rk=id=>{const i=rec.indexOf(id);return i<0?99:i};
  list=list.map((t,i)=>({t,i})).sort((a,b)=>((favs.has(b.t.id)?1:0)-(favs.has(a.t.id)?1:0))||(rk(a.t.id)-rk(b.t.id))||(a.i-b.i)).map(o=>o.t);
- el.querySelector("#stGrid").innerHTML=
-  (list.length?list.map(t=>stCard(t)).join(""):`<p class="ds-note" style="grid-column:1/-1">مفيش أداة بالاسم ده.</p>`);
+ const _g=el.querySelector("#stGrid");
+ if(!list.length){_g.innerHTML=`<p class="ds-note" style="grid-column:1/-1">مفيش أداة بالاسم ده.</p>`;return}
+ /* الكروت بتتبني على دفعات (~١٠ في الفريم) بدل ما الـ٣٦ كارت يتبنوا في تاسك واحد */
+ const _tok=(STU._paintTok=(STU._paintTok||0)+1);
+ _g.innerHTML="";
+ let _i=0;
+ const _step=function(){
+  if(_tok!==STU._paintTok)return;
+  const part=list.slice(_i,_i+10);_i+=10;
+  if(part.length)_g.insertAdjacentHTML("beforeend",part.map(function(t){return stCard(t)}).join(""));
+  if(_i<list.length)(window.requestAnimationFrame||function(f){setTimeout(f,16)})(_step);
+ };
+ _step();
 };
 
 function stFixBar(){

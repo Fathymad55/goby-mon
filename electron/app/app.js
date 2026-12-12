@@ -64,7 +64,7 @@ let _tlB=0,_tlBq=0;
 /* لوحة الخصائص بتتبني بعد ما التايم لاين يرسم — بناؤها بيفرض layout على الصفحة كلها
    وكان بيأخّر أول فريم بعد إضافة العنصر. إضافة كتير في نفس اللحظة بتتجمع في مرة واحدة. */
 let _inspS=0;
-function inspSoon(){if(_inspS)return;_inspS=1;requestAnimationFrame(function(){_inspS=0;try{insp()}catch(e){}})}
+function inspSoon(){if(_inspS)return;_inspS=1;const run=function(){_inspS=0;try{insp()}catch(e){}};if(window.requestIdleCallback)requestIdleCallback(run,{timeout:220});else requestAnimationFrame(run)}
 const sel=()=>clipById(S.sel);
 function clipById(v){return (S.clips||[]).find(c=>String(c.id)===String(v))}
 function isSel(c){return !!c&&(c.id===S.sel||(S.msel||[]).includes(c.id))}
@@ -506,12 +506,31 @@ for(let qi=0;qi<_srt.length-1;qi++){const A=_srt[qi],B=_srt[qi+1];const os=B.sta
 }
 /* ---- buildTL تزايدي: لو اتغيّر مسار واحد بس بنعيد بناء المسار ده لوحده ---- */
 let _tlFullSig="";
+function scheduleRefit(){if(window.__REFIT_P)return;window.__REFIT_P=1;
+ /* إعادة ضبط الزوم بعد الإضافة: تحريك الموجود بس (بدون إعادة بناء الـDOM) */
+ const run=function(){window.__REFIT_P=0;
+  try{
+   if(S.fitTL!==false)S.zoom=fitZoomTL();
+   const zi=document.getElementById("zoom");if(zi)zi.value=S.zoom;
+   const W=S.fitTL!==false?Math.max(160,sc.clientWidth):Math.max(sc.clientWidth,(S.dur+4)*S.zoom);
+   inner.style.width=W+"px";
+   document.querySelectorAll("#lanes .clip").forEach(function(d){var c=clipById(d.dataset.id);if(!c)return;
+    d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px"});
+   document.querySelectorAll("#lanes .ovl").forEach(function(o){o.remove()});
+   const ru=document.getElementById("ruler");
+   if(ru){let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;const _rt=tlRTL();
+    for(let t=0;t<=S.dur+4;t+=step)rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(t)}px">${fmtS(t)}</div>`;
+    ru.innerHTML=rh;ru.style.width=W+"px"}
+   _tlFullSig=tlStructSig();movePH();try{zwinRender()}catch(e){}
+  }catch(e){try{buildTL()}catch(_){}}
+ };
+ if(window.requestIdleCallback)requestIdleCallback(run,{timeout:250});else setTimeout(run,120)}
 function tlStructSig(){try{return S.zoom+"|"+inner.style.width+"|"+S.tracks.map(t=>t.id+(t.hid?"h":"")+(t.lock?"l":"")+(t.solo?"s":"")).join(",")+"|"+S.tracks.length}catch(e){return "?"}}
 function tlTouch(ids){try{window.__TLPATCH=(window.__TLPATCH||[]).concat((ids||[]).filter(x=>x!=null))}catch(e){}}
 function tlPatch(ids){
  if(!ids||!ids.length)return false;
  /* وضع «ملء العرض» مش مشكلة طالما الزوم المحسوب هو نفسه — لو اتغيّر مدة المشروع لازم rebuild كامل */
- if(S.fitTL!==false){const z=fitZoomTL();if(Math.abs(z-(+S.zoom||0))>0.01)return false}
+ if(S.fitTL!==false&&!window.__TLPATCH_FORCE){const z=fitZoomTL();if(Math.abs(z-(+S.zoom||0))>0.01)return false}
  if(tlStructSig()!==_tlFullSig)return false;
  const seen={};
  for(const id of ids){
@@ -526,7 +545,12 @@ function tlPatch(ids){
  return true;
 }
 function buildTL(){
- if(window.__TLPATCH){const _p=window.__TLPATCH;window.__TLPATCH=null;try{if(tlPatch(_p))return}catch(e){}}
+ if(window.__TLPATCH){const _p=window.__TLPATCH;window.__TLPATCH=null;
+  try{
+   const _zFit=(S.fitTL!==false)?fitZoomTL():null;
+   if(_zFit!==null&&Math.abs(_zFit-(+S.zoom||0))>0.01){window.__TLPATCH_FORCE=1;try{if(tlPatch(_p)){scheduleRefit();return}}finally{window.__TLPATCH_FORCE=0}}
+   else if(tlPatch(_p))return;
+  }catch(e){window.__TLPATCH_FORCE=0}}
  if(TLDRAG){TLPEND=1;return}
  if(S.fitTL!==false){S.zoom=fitZoomTL();const zi=document.getElementById("zoom");if(zi)zi.value=S.zoom}
  const W=S.fitTL!==false?Math.max(160,sc.clientWidth):Math.max(sc.clientWidth,(S.dur+4)*S.zoom);inner.style.width=W+"px";
