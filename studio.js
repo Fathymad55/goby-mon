@@ -126,6 +126,7 @@ function stShell(){
       <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
       <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
       <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="تراكب بشفافية حقيقية (ProRes 4444 MOV أو تسلسل PNG)">ألفا</button>
+      <button id="stExQ" class="ds-btn" style="flex:none;min-width:64px" title="ألفا سريع: MOV qtrle — تصدير أسرع ~٢.٤ مرة، الملف أكبر ~١.٥ مرة">ألفا سريع</button>
       <button id="stExC" class="ds-btn" style="flex:none;min-width:104px" title="تصدير مفرغ: الكارت على خلفية خضرا موحّدة (#00B140) — نزّله على التايم لاين وشغّل عليه الكروما كي عشان يطلع بخلفية شفافة">تصدير مفرغ</button>
       <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
       <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
@@ -153,7 +154,7 @@ function stShell(){
  $("#stAdd").onclick=()=>STU.addToTimeline();
  if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
   const stt=$("#stExSt");
-  const run=async(fn)=>{const bs=["#stExV","#stExA","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
+  const run=async(fn)=>{const bs=["#stExV","#stExA","#stExQ","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
    try{if(STU.tool&&STU.tool.sounds){await STU.sndLoad();STU.sndSync()}}catch(e){}
    try{const r=await fn(q=>{if(stt)stt.textContent="بيصدّر… "+Math.round(q*100)+"%"});
     if(stt){const au=r&&r.W?((r.audioState==="aac"||r.audioState==="pcm")?" + صوت":(r.audio?" (الصوت اتصدّر لوحده — المتصفح مش بيشفّر AAC)":" من غير صوت")):"";
@@ -164,9 +165,10 @@ function stShell(){
   const P=()=>Object.assign({},STU.params,{dur:STU.dur});
   $("#stExV").onclick=()=>run(q=>STEXPORT.exportVideo(STU.tool,P(),fr.value,q));
   $("#stExA").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"alpha",q));
+  const qb=$("#stExQ");if(qb)qb.onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"qtrle",q));
   $("#stExC").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"chroma",q));
   $("#stExK").onclick=()=>run(q=>STEXPORT.exportCamtasia(STU.tool,P(),fr.value,q));
- }else{["#stFr","#stExV","#stExA","#stExC","#stExK"].forEach(s=>{const b=$(s);if(b)b.style.display="none"})}
+ }else{["#stFr","#stExV","#stExA","#stExQ","#stExC","#stExK"].forEach(s=>{const b=$(s);if(b)b.style.display="none"})}
  $("#stSaveP").onclick=()=>STU.saveProject();
  $("#stSearch").oninput=()=>STU.paintGrid();
  el.querySelector("#stCat").onclick=e=>{const b=e.target.closest("button");if(!b)return;STU.cat=b.dataset.c;STU.paintGrid()};

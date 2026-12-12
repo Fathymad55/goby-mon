@@ -26,7 +26,7 @@
   if("w" in q||"h" in q){q.w=W;q.h=H}
   if("aspect" in q)q.aspect=W>H*1.2?"16:9":H>W*1.2?"9:16":"1:1";
   if("fmt" in q)q.fmt=H>W*1.2?"story":W>H*1.2?"cover":"post";
-  if(mode==="alpha"||mode==="chroma"){
+  if(mode==="alpha"||mode==="qtrle"||mode==="chroma"){
    if("bgOn" in q)q.bgOn=0;
    if(tool.id==="motion"||tool.id==="carousel3d")q.alphaBg=1;
    if(tool.id==="objects3d"||tool.id==="char3d")q.transparentBg=1;
@@ -233,7 +233,7 @@ function pngBytes(cv){
   return bytes;
  }
  /* تراكب ألفا: ProRes 4444 (أو qtrle) عبر ffmpeg.wasm، ولو فشل تسلسل PNG lossless */
- async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf,skipFF,tmo){
+ async function encodeAlpha(tool,q,W,H,fps,total,dur,onProg,audioBuf,skipFF,tmo,preferQtrle){
   const cache={};
   const framePng=async i=>{if(tool.primeOne)try{await tool.primeOne(q,i/fps)}catch(e){}return pngBytes(renderFrame(tool,q,dur,i/fps,W,H,"alpha",cache))};
   /* مسار ffmpeg كله محدد بمهلة واحدة: بعض أدوات الـ3D بتعلّق الترميز (ProRes) من غير أي خطأ،
@@ -254,8 +254,13 @@ function pngBytes(cv){
      const rc=await F.exec(ins.concat(args,tail));
      if(rc!==0)return null;
      try{const d=await F.readFile(o);return d&&d.length?d:null}catch(e){return null}};
-    let bytes=await tryC(["-c:v","prores_ks","-profile:v","4444","-pix_fmt","yuva444p10le"]),codec="prores4444";
-    if(!bytes){bytes=await tryC(["-c:v","qtrle","-pix_fmt","argb"]);codec="qtrle"}
+    /* qtrle أسرع ~٢.٤ مرة من ProRes 4444 في ffmpeg.wasm (اتقاس: 353 مللي مقابل 843 مللي
+       لـ١٥ فريم 720×720) والملف أكبر ~١.٥ مرة. لو المستخدم طلب «سريع» بنقدّمه. */
+    const tryProres=()=>tryC(["-c:v","prores_ks","-profile:v","4444","-pix_fmt","yuva444p10le"]);
+    const tryQtrle=()=>tryC(["-c:v","qtrle","-pix_fmt","argb"]);
+    let bytes=null,codec="";
+    if(preferQtrle){bytes=await tryQtrle();codec="qtrle";if(!bytes){bytes=await tryProres();codec="prores4444"}}
+    else{bytes=await tryProres();codec="prores4444";if(!bytes){bytes=await tryQtrle();codec="qtrle"}}
     return bytes?{bytes,codec,haveAudio}:null;
    }finally{
     try{const L=await F.listDir(dir);for(const e of L){try{await F.deleteFile(dir+"/"+e.name)}catch(x){}}}catch(e){}
@@ -290,14 +295,14 @@ function pngBytes(cv){
   if(!OVERLAY.has(tool.id))throw new Error("الأداة دي مشهد كامل — استخدم تصدير MP4");
   const S0=sizeFor(tool,p,frame),W=S0.w-S0.w%2,H=S0.h-S0.h%2;
   const dur=Math.min(60,Math.max(.5,+(p&&p.dur)||5)),fps=30,total=Math.max(1,Math.round(dur*fps));
-  if(mode==="alpha"){
+  if(mode==="alpha"||mode==="qtrle"){
    const q=patched(p,tool,W,H,"alpha");
    let abA=null;try{if(window.SND&&SND.exportBuffer&&SND.ev&&SND.ev.length)abA=await SND.exportBuffer(dur)}catch(e){}
    /* أدوات الـ3D: ترميز ffmpeg بيعمل بلوك على الـmain thread (اتأكد بالقياس)، فبنمشي
       على تسلسل PNG بشفافية كاملة على طول — بيرجع في ثواني ومضمون. */
    /* char3d: ffmpeg بيعلّق في الترميز حتى بعد إصلاح pngBytes (اتقاس: 26 ثانية لحد المهلة)
       فبيمشي على تسلسل PNG بشفافية كاملة على طول — بيرجع في 7.4 ثانية. objects3d بيرجع ProRes عادي. */
-   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,false);
+   const r=await encodeAlpha(tool,q,W,H,fps,total,dur,onProg,abA,false,null,mode==="qtrle");
    await deliverBlob(r.blob,r.ext);
    return {W,H,ext:r.ext,codec:r.codec,bytes:r.blob.size,audio:!!r.audio,audioState:r.audio?"pcm":null};
   }
