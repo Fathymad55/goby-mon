@@ -741,7 +741,7 @@ function revealClip(c){
   if(lane){
    const lr=lane.getBoundingClientRect(),sr=sc.getBoundingClientRect();
    const dy=(lr.top+lr.height/2)-(sr.top+sr.height/2);
-   if(Math.abs(dy)>4){sc.scrollTop=Math.max(0,sc.scrollTop+dy);const nm=$("#names");if(nm)nm.scrollTop=sc.scrollTop}
+   if(Math.abs(dy)>4)sc.scrollTop=Math.max(0,sc.scrollTop+dy)
   }
   const z=S.zoom||1,x=cL(c),w=Math.max(14,c.dur*z),l=sc.scrollLeft,vw=sc.clientWidth;
   if(vw&&(x<l+16||x+w>l+vw-16))sc.scrollLeft=Math.max(0,x-(vw-w)/2);
@@ -2872,7 +2872,7 @@ function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
    const zi=$("#zoom");if(zi)zi.value=S.zoom;zwinRender()};
   const up=()=>{w.removeEventListener("pointermove",mv);w.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}
- sc.addEventListener("scroll",()=>{const nm=$("#names");if(nm&&Math.abs(nm.scrollTop-sc.scrollTop)>0.5)nm.scrollTop=sc.scrollTop;zwinRender()});
+ sc.addEventListener("scroll",()=>{zwinRender()});
  addEventListener("resize",()=>zwinRender());}
 function vidPeaks(c){
  if(c._pk!==undefined)return c._pk;if(c._pking)return null;c._pking=1;
