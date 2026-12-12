@@ -14,7 +14,7 @@
  /* التايم لاين والخصائص: أزرار موجودة بالـid */
  var TL_IDS=['bAddV','bAddA','bSplit','bTL','bTR','bRip','bDup','bDel','bSnapT','bZo','bZi','bFit','bKeys','zoom'];
  /* الشريط العلوي: كل الأزرار اللي فيه ما عدا الشعار وزر الواجهة الجديدة */
- var TOP_KEEP={brand:1,bNewShell:1};
+ var TOP_KEEP={brand:1};
 
  function moveIn(el){
   if(!el||el.dataset.muiHome)return false;
@@ -136,6 +136,31 @@
  function openSheet(){buildSheet();fill();sheet.classList.add('on');document.body.classList.add('mui-sheet-open')}
  function closeSheet(){if(sheet)sheet.classList.remove('on');document.body.classList.remove('mui-sheet-open')}
 
+ function syncPP(){
+  var pp=document.querySelector('#muiTransport .mui-tr-pp');if(!pp)return;
+  var playing=false;try{playing=!!S.playing}catch(e){}
+  var st=playing?'1':'0';if(pp.dataset.on===st)return;
+  pp.dataset.on=st;
+  pp.innerHTML=ico(playing?'pause':'play',30)+'<span>'+(playing?'إيقاف':'تشغيل')+'</span>';
+ }
+
+ function buildTransport(){
+  if(document.getElementById('muiTransport'))return;
+  var prev=document.getElementById('prev');if(!prev)return;
+  var row=mk('div','mui-tr');row.id='muiTransport';
+  var back=mk('button','mui-tr-b');
+  back.innerHTML=ico('first',24)+'<span>البداية</span>';
+  back.onclick=function(){var b=document.getElementById('bStart');if(b)b.click();syncPP()};
+  var pp=mk('button','mui-tr-pp');
+  pp.innerHTML=ico('play',30)+'<span>تشغيل</span>';
+  pp.onclick=function(){var b=document.getElementById('play');if(b)b.click();setTimeout(syncPP,60)};
+  row.appendChild(pp);row.appendChild(back);
+  var ctl=document.getElementById('ctl');
+  if(ctl)prev.insertBefore(row,ctl);else prev.appendChild(row);
+  try{setInterval(syncPP,250)}catch(e){}
+  syncPP();
+ }
+
  function buildBar(){
   if(bar)return bar;
   bar=mk('div');bar.id='muiBar';
@@ -159,6 +184,7 @@
   if(!built){buildBar();buildSheet();built=1}
   document.body.classList.add('mui');
   bar.style.display='flex';
+  buildTransport();
   /* نلمّ الشريط العلوي والزراير العائمة على طول، مش لما الدرج يتفتح بس */
   fill();
   setTimeout(function(){if(MQ&&MQ.matches)fill()},1800);
