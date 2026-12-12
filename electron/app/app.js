@@ -1131,7 +1131,12 @@ function item(label,th,fn){const d=document.createElement("div");d.className="it
   try{localStorage.setItem("goby.libfav",JSON.stringify(Array.from(LIBFAV)))}catch(_){}
   if(window.refreshLib)window.refreshLib();toast(LIBFAV.has(key)?"اتضاف للمفضلة":"اتشال من المفضلة")};
  d.appendChild(st);
- d.onclick=fn;return d}
+ d.onclick=fn;
+ /* كل بلاطة في المكتبة بقت تتسحب: بنخزّن نفس اللي الكليك بيعمله ونشغّله وقت الإفلات */
+ d.draggable=true;
+ d.ondragstart=function(e){window.__TILEDRAG={fn:fn,label:label,tab:tab};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{dropOverlay(true,"اسيب العنصر على الكليب")}catch(_){}};
+ d.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
+ return d}
 
 // ===== hub المؤثرات: مجموعات =====
 const MBLP=[["بدون",0],["خفيف",.25],["متوسط",.55],["قوي",1]];
@@ -1252,7 +1257,7 @@ function dtFiles(dt){
  if(!out.length&&dt.items){try{for(const it of dt.items){if(it&&it.kind==="file"){const f=it.getAsFile();if(f)out.push(f)}}}catch(e){}}
  return out;
 }
-function dragHasPayload(e){const dt=e.dataTransfer;if(!dt)return false;if(hasFiles(dt))return true;try{if(dt.types)for(const t of dt.types)if(t==="text/uri-list"||t==="text/html")return true}catch(_){}return false}
+function dragHasPayload(e){if(window.__TILEDRAG)return true;const dt=e.dataTransfer;if(!dt)return false;if(hasFiles(dt))return true;try{if(dt.types)for(const t of dt.types)if(t==="text/uri-list"||t==="text/html")return true}catch(_){}return false}
 async function fileFromDragUrl(dt){
  try{
   let u="";try{u=dt.getData("text/uri-list")||""}catch(e){}
@@ -1302,6 +1307,7 @@ window.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();
 window.addEventListener("dragleave",e=>{if(e.relatedTarget||e.clientX<=0||e.clientY<=0)dropOverlay(false)});
 window.addEventListener("dragend",()=>dropOverlay(false));
 window.addEventListener("drop",async e=>{
+ if(window.__TILEDRAG){if(!(e.target&&e.target.closest&&e.target.closest("#lanes,.lane,#tl,.lanes"))){window.__TILEDRAG=null;dropOverlay(false);return}}
  const dt=e.dataTransfer;if(!dragHasPayload(e)){dropOverlay(false);return}
  e.preventDefault();dropOverlay(false);
  if(e.target&&e.target.closest&&e.target.closest("#lanes,.lane,#tl,.lanes"))return; /* التايم لاين بيعالجها بنفسه */
@@ -1311,7 +1317,7 @@ window.addEventListener("drop",async e=>{
  else toast("الصورة دي مش مسموح تسحبها من الموقع — نزّلها على الجهاز واسحبها");
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
-lanes.addEventListener("drop",e=>{e.preventDefault();if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
+lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;S.t=_c.start}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{_t.fn&&_t.fn()}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
  /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
  const st=Math.max(0,(tlRTL()?(r.width-_px):_px)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
