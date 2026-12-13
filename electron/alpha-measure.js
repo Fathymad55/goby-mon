@@ -108,6 +108,8 @@ app.whenReady().then(async () => {
           try{ if(window.STU&&STU.openTool) STU.openTool(id); }catch(e){}
           for(let i=0;i<40;i++){ if(STC.get&&STC.get(id)) break; await new Promise(r=>setTimeout(r,250)); }
         }
+        /* لازم نفتح الاستوديو نفسه الأول (STU.open بيبني الهيكل)، بعدها نفتح الأداة جواه */
+        try{ if(window.STU&&STU.open&&!STU.open_) STU.open(); }catch(e){}
         for(let i=0;i<120;i++){
           if(window.STU&&STU.cv&&STU.tool&&STU.tool.id===id) break;
           try{ if(window.STU&&STU.openTool&&!(STU.tool&&STU.tool.id===id)) STU.openTool(id); }catch(e){}
