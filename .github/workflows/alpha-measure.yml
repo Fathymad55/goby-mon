@@ -27,6 +27,10 @@ jobs:
       - name: Install electron deps
         working-directory: electron
         run: npm install
+      - name: Probe app boot inside Electron
+        continue-on-error: true
+        working-directory: electron
+        run: npx electron alpha-probe.js
       - name: Measure alpha export inside the Electron app
         working-directory: electron
         run: npx electron alpha-measure.js
