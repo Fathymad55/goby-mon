@@ -2,7 +2,10 @@
    بيشغّل التطبيق المبني في electron/app، بيصدّر كل أداة تراكب من نفس مسار المستخدم
    (STEXPORT.exportOverlay) ويسيب الملف على القرص، وبعدها بيقيس بـffprobe:
    البايتات، قناة الألفا (pix_fmt/codec)، وPSNR بين الفريم قبل الترميز والفريم المفكوك.
-   الاستخدام: npx electron alpha-measure.js   (بيكتب alpha-measure/measures.json ويطبع MEASURE {...} لكل أداة) */
+   ملاحظة مقاسة: ترميز ffmpeg.wasm بيعمل بلوك على الـmain thread في بعض أدوات الـ3D،
+   فالمراقبة هنا في العملية الرئيسية (مش في الصفحة) — لو الأداة عدّت المهلة بتتسجل
+   كـtimeout ونعيد تحميل الصفحة ونكمل، عشان القياس ما يعلّقش.
+   الاستخدام: npx electron alpha-measure.js */
 const { app, BrowserWindow, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -10,10 +13,12 @@ const cp = require('child_process');
 
 const OUT = process.env.GOBY_OUT || path.join(__dirname, 'alpha-measure');
 fs.mkdirSync(OUT, { recursive: true });
-const TOOLS = (process.env.GOBY_TOOLS || 'carousel3d,card,motion,datachips,datacmp,objects3d,char3d,toon2d').split(',');
+const TOOLS = (process.env.GOBY_TOOLS || 'carousel3d,card,motion,datachips,datacmp,toon2d,objects3d,char3d').split(',');
 const FRAME = process.env.GOBY_FRAME || 'reels';
-const DUR = process.env.GOBY_DUR || '0.5';
+const DUR = process.env.GOBY_DUR || '0.4';
+const TOOL_TIMEOUT = +(process.env.GOBY_TOOL_TIMEOUT_MS || 100000);
 
+const log = o => console.log('MEASURE ' + JSON.stringify(o));
 function sh(cmd, args) {
   try { return cp.execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
   catch (e) { return ((e.stdout || '') + (e.stderr || '')).trim(); }
@@ -26,17 +31,16 @@ function ffprobe(file) {
     return {
       codec: v.codec_name || null, pix_fmt: v.pix_fmt || null, profile: v.profile || null,
       w: v.width || null, h: v.height || null, frames: +(v.nb_frames || 0) || null,
-      has_alpha_side_data: !!(v.side_data_list || []).some(s => /alpha/i.test(JSON.stringify(s))),
       duration: +(j.format && j.format.duration) || null,
       bytes_on_disk: +(j.format && j.format.size) || null
     };
-  } catch (e) { return { ffprobe_error: txt.slice(0, 400) }; }
+  } catch (e) { return { ffprobe_error: txt.slice(0, 300) }; }
 }
 function psnr(a, b) {
   const txt = sh('ffmpeg', ['-hide_banner', '-nostats', '-i', a, '-i', b, '-lavfi',
     '[0:v]format=rgba,format=gbrp[a];[1:v]format=rgba,format=gbrp[b];[a][b]psnr', '-f', 'null', '-']);
   const m = txt.match(/average:([0-9.]+|inf)/i);
-  return m ? m[1] : ('err:' + txt.slice(-200));
+  return m ? m[1] : ('err:' + txt.slice(-160));
 }
 
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
@@ -52,73 +56,94 @@ app.whenReady().then(async () => {
     item.once('done', (ev, state) => { const f = waitDone; waitDone = null; if (f) f({ state, file: p }); });
   });
 
-  const indexFile = path.join(__dirname, 'app', 'index.html');
-  await win.loadFile(indexFile);
-  // استنى سجل الأدوات
-  for (let i = 0; i < 120; i++) {
-    const ok = await win.webContents.executeJavaScript('!!(window.STC&&window.STEXPORT&&STC.get("card"))').catch(() => false);
-    if (ok) break;
-    await new Promise(r => setTimeout(r, 500));
-  }
-  const boot = await win.webContents.executeJavaScript(`({stc:!!window.STC, exp:!!window.STEXPORT, ver:(window.APPVER||null),
-    overlay:window.STEXPORT?Array.from(STEXPORT.OVERLAY):[], chrome:navigator.userAgent})`).catch(e => ({ err: String(e) }));
+  const ready = async () => {
+    for (let i = 0; i < 120; i++) {
+      const ok = await win.webContents.executeJavaScript('!!(window.STC&&window.STEXPORT&&STC.get("card"))').catch(() => false);
+      if (ok) return true;
+      await new Promise(r => setTimeout(r, 500));
+    }
+    return false;
+  };
+  const boot = async () => win.webContents.executeJavaScript(`({stc:!!window.STC, exp:!!window.STEXPORT,
+    overlay:window.STEXPORT?Array.from(STEXPORT.OVERLAY):[], ua:navigator.userAgent, chrome:process?undefined:undefined})`).catch(e => ({ err: String(e) }));
+
+  await win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  const ok = await ready();
+  const bootInfo = await boot();
+  bootInfo.ready = ok; bootInfo.electron = process.versions.electron; bootInfo.chrome = process.versions.chrome;
+  console.log('BOOT ' + JSON.stringify(bootInfo));
 
   for (const id of TOOLS) {
     const rec = { id: id };
+    console.log('STEP start ' + id);
     try {
-      // 1) الفريم قبل الترميز، بمقاس التصدير نفسه (نفس دالة التصدير)
-      const pre = await win.webContents.executeJavaScript(`(async()=>{
-        const tool=STC.get(${JSON.stringify(id)}); if(!tool) return {err:'no tool'};
-        const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:${JSON.stringify(FRAME)}});
-        const S=STEXPORT.sizeFor(tool,p,${JSON.stringify(FRAME)});
-        const W=S.w-S.w%2,H=S.h-S.h%2;
-        const q=STEXPORT.patched(p,tool,W,H,'alpha');
-        const cache={};
-        if(tool.primeOne){try{await tool.primeOne(q,0)}catch(e){}}
-        const cv=STEXPORT.renderFrame(tool,q,${DUR},0,W,H,'alpha',cache);
-        const pv=STEXPORT.renderFrame(tool,q,${DUR},0,540,960,'alpha',{});
-        return {W:W,H:H,png:cv.toDataURL('image/png'),preview:pv.toDataURL('image/png')};
-      })()`).catch(e => ({ err: String(e) }));
-      if (pre && pre.err) { rec.pre_error = pre.err; }
+      // 1) الفريم قبل الترميز + فريم المعاينة (نفس دوال المسار)
+      const pre = await Promise.race([
+        win.webContents.executeJavaScript(`(async()=>{
+          const tool=STC.get(${JSON.stringify(id)}); if(!tool) return {err:'no tool'};
+          const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:${JSON.stringify(FRAME)}});
+          const S=STEXPORT.sizeFor(tool,p,${JSON.stringify(FRAME)});
+          const W=S.w-S.w%2,H=S.h-S.h%2;
+          const q=STEXPORT.patched(p,tool,W,H,'alpha');
+          const cache={};
+          if(tool.primeOne){try{await tool.primeOne(q,0)}catch(e){}}
+          const cv=STEXPORT.renderFrame(tool,q,${DUR},0,W,H,'alpha',cache);
+          const pv=STEXPORT.renderFrame(tool,q,${DUR},0,540,960,'alpha',{});
+          return {W:W,H:H,png:cv.toDataURL('image/png'),preview:pv.toDataURL('image/png')};
+        })()`).catch(e => ({ err: String(e) })),
+        new Promise(r => setTimeout(() => r({ err: 'pre-timeout' }), TOOL_TIMEOUT))
+      ]);
+      if (pre && pre.err) rec.pre_error = pre.err;
       if (pre && pre.png) {
         rec.W = pre.W; rec.H = pre.H;
         fs.writeFileSync(path.join(OUT, id + '-pre.png'), Buffer.from(pre.png.split(',')[1], 'base64'));
         fs.writeFileSync(path.join(OUT, id + '-preview540.png'), Buffer.from(pre.preview.split(',')[1], 'base64'));
       }
 
-      // 2) تصدير الألفا من مسار المستخدم
+      // 2) التصدير نفسه — مراقبة في العملية الرئيسية
       const dl = new Promise(res => { waitDone = res; });
-      const exp = await win.webContents.executeJavaScript(`(async()=>{
+      const expP = win.webContents.executeJavaScript(`(async()=>{
         const tool=STC.get(${JSON.stringify(id)});
         const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:${JSON.stringify(FRAME)}});
         const t0=performance.now();
         const r=await STEXPORT.exportOverlay(tool,p,${JSON.stringify(FRAME)},'qtrle',()=>{});
         return {ms:Math.round(performance.now()-t0), r:r};
       })()`).catch(e => ({ err: String(e) }));
+      const exp = await Promise.race([expP, new Promise(r => setTimeout(() => r({ timeout: true }), TOOL_TIMEOUT))]);
       rec.export = exp;
-      const got = await Promise.race([dl, new Promise(r => setTimeout(() => r({ state: 'timeout' }), 240000))]);
-      rec.download = got.state;
-      if (got.file && fs.existsSync(got.file)) {
-        rec.file = path.basename(got.file);
-        rec.bytes = fs.statSync(got.file).size;
-        rec.probe = ffprobe(got.file);
-        if (/\.mov$/i.test(got.file)) {
-          const f0 = path.join(OUT, id + '-frame0.png');
-          sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', got.file, '-vf', 'select=eq(n\\,0)', '-vframes', '1', f0]);
-          const f540 = path.join(OUT, id + '-frame0-540.png');
-          sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', f0, '-vf', 'scale=540:960:flags=area', f540]);
-          if (fs.existsSync(f0)) {
-            rec.psnr_encode = psnr(path.join(OUT, id + '-pre.png'), f0);
-            if (fs.existsSync(f540)) rec.psnr_preview = psnr(path.join(OUT, id + '-preview540.png'), f540);
+      if (exp && exp.timeout) {
+        rec.timeout = true;
+        console.log('STEP timeout ' + id + ' — renderer blocked, reloading');
+      } else {
+        const got = await Promise.race([dl, new Promise(r => setTimeout(() => r({ state: 'no-download' }), 60000))]);
+        rec.download = got.state;
+        if (got.file && fs.existsSync(got.file)) {
+          rec.file = path.basename(got.file);
+          rec.bytes = fs.statSync(got.file).size;
+          rec.probe = ffprobe(got.file);
+          if (/\.mov$/i.test(got.file)) {
+            const f0 = path.join(OUT, id + '-frame0.png');
+            sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', got.file, '-vf', 'select=eq(n\\,0)', '-vframes', '1', f0]);
+            const f540 = path.join(OUT, id + '-frame0-540.png');
+            sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', f0, '-vf', 'scale=540:960:flags=area', f540]);
+            if (fs.existsSync(f0)) {
+              rec.psnr_encode = psnr(path.join(OUT, id + '-pre.png'), f0);
+              if (fs.existsSync(f540)) rec.psnr_preview = psnr(path.join(OUT, id + '-preview540.png'), f540);
+            }
           }
         }
       }
     } catch (e) { rec.error = String(e && e.message || e); }
     results.push(rec);
-    console.log('MEASURE ' + JSON.stringify(rec));
+    log(rec);
+    // لو الصفحة اتخنقت، نرجّعها لحالتها قبل الأداة اللي بعدها
+    try {
+      const alive = await Promise.race([win.webContents.executeJavaScript('1+1').catch(() => 0), new Promise(r => setTimeout(() => r(0), 8000))]);
+      if (alive !== 2) { win.webContents.reload(); await ready(); console.log('STEP reloaded after ' + id); }
+    } catch (e) { try { win.webContents.reload(); await ready(); } catch (x) {} }
   }
 
-  fs.writeFileSync(path.join(OUT, 'measures.json'), JSON.stringify({ boot: boot, frame: FRAME, dur: DUR, tools: results }, null, 2));
-  console.log('BOOT ' + JSON.stringify(boot));
+  fs.writeFileSync(path.join(OUT, 'measures.json'), JSON.stringify({ boot: bootInfo, frame: FRAME, dur: DUR, tools: results }, null, 2));
+  console.log('DONE ' + results.length);
   app.exit(0);
 }).catch(e => { console.log('MEASURE_ERR ' + (e && e.message)); app.exit(1); });
