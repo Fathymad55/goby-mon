@@ -348,7 +348,8 @@
    ctx.save();ctx.fillStyle=d.ink||"#151515";
    const title=ttl,sub=sbb;
    const chipH=d.tag?drawTag(rx+pad,ry+pad)+pad*.35:0;
-   const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH);
+   const capInside=(FACE&&d.cap)?Math.max(h*.055,capH*0.92):0;
+   const innerY=ry+pad+chipH, innerH=Math.max(pad*2,ih2-chipH-capInside);
    const al=d.align||"top";
    const mctxN=mctxOf(d);
    tsBlock(ctx,mctxN,title,sub,{x:rx+pad,y:innerY,w:iw2,h:innerH},
