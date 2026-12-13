@@ -1126,6 +1126,23 @@
     panel:q.panel||"#f4f1ea",ink:q.ink||"#151515",
     m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,
     style:q.style||"clean",paper:q.paper,paperKind:q.paperKind,torn:q.torn,shape:q.shape,unf:0};
+   /* نفس ترتيب الورق والحبر اللي المشغّل بيمشيه (st-card.js render):
+      من غير كده الوش المصدَّر بيطلع بورق فاتح بينما التطبيق بيعرضه غامق (سبورة/مخطط/جلد…) */
+   try{
+    const SH0=(q.shape&&q.shape!=="clean")?q.shape:(q.torn?"torn":"");
+    const PK0=q.paperKind||"aged";
+    const PC0={cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},
+               kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[PK0];
+    if(PC0){card.panel=SH0?"rgba(0,0,0,0)":PC0.panel;card.ink=PC0.ink}
+    const fp0=STY_PAPER_FOR(q.style||"clean");
+    if(fp0){
+     const PC1=fp0.kind?{cream:{panel:"#f7f1e4",ink:"#2b2317"},beige:{panel:"#e8d6b8",ink:"#241a10"},
+               kraft:{panel:"#bb8b56",ink:"#20160d"},old:{panel:"#96754b",ink:"#1a1208"}}[fp0.kind]:null;
+     if(PC1){card.panel=SH0?"rgba(0,0,0,0)":PC1.panel;card.ink=PC1.ink}
+     if(fp0.panel){card.panel=fp0.panel;card.noTex=1}
+     if(fp0.ink)card.ink=fp0.ink;
+    }
+   }catch(e){}
    const c={start:0,dur:+q.dur||6,el:null,card:card,p:{x:.5,posx:+q.posx||.5,posy:+q.posy||.5}};
    const f=face(c,t||0,cv.width,cv.height);
    const g=cv.getContext("2d");g.clearRect(0,0,cv.width,cv.height);g.drawImage(f.cv,0,0);
