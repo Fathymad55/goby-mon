@@ -914,6 +914,14 @@ function insp(){
 }
 
 function _inspBuild(){const el=$("#insp"),c=sel();
+ /* على الموبايل لوحة الخصائص درج مقفول: بنّاؤها (٨٠ كنترول، ~١٠٠ كيلو HTML) شغل ضايع
+    طول ما هي مقفولة، وكان بيأخّر أول فريم بعد إضافة أي عنصر. تتبني أول ما تفتح. */
+ if(el&&el.clientWidth===0&&el.clientHeight===0){
+  window.__inspDirty=1;
+  try{if(!window.__inspObs){window.__inspObs=1;new MutationObserver(()=>{
+   const e2=$("#insp");if(window.__inspDirty&&e2&&(e2.clientWidth>0||e2.clientHeight>0)){window.__inspDirty=0;try{insp()}catch(_){}}})
+   .observe(el,{attributes:true,attributeFilter:["class","style"]})}}catch(_){}
+  return}
  if((S.msel||[]).length>1){const L=mselList();const types=[...new Set(L.map(x=>label(x).slice(0,14)))].slice(0,3).join(" · ");
   el.innerHTML=`<h3>${L.length} عناصر محددة</h3><div style="color:var(--mu);font-size:11px;margin-bottom:6px">${types}</div><label>المدة لكل واحد (ثانية)</label><input type="number" id="mdur" step=".1" min=".1" value="${L[0].dur.toFixed(1)}"><label>إزاحة البداية (+/- ثانية للكل)</label><input type="number" id="moff" step=".1" value="0"><div class="row" style="margin-top:8px"><button id="mcopy" style="padding:6px">نسخ الخصائص</button><button id="mpaste" style="padding:6px" ${S.prop?"":"disabled"}>لصق الخصائص</button></div><button id="mall" style="width:100%;margin-top:6px;padding:6px" ${S.prop?"":"disabled"}>تطبيق الخصائص على كل العناصر</button><p style="color:var(--mu);line-height:1.7;font-size:12px">Ctrl+كليك أو Shift+كليك يضيف/يشيل عنصر من التحديد. الخصائص = الحجم + الموضع + المدة. كليك يمين على أي عنصر في التحديد يفتح كل الأوامر.</p>`;
   $("#mdur").onchange=e=>{const v=Math.max(.1,+e.target.value);snap();L.forEach(k=>k.dur=v);fitDur(L);buildTL();insp();req()};
