@@ -16,7 +16,7 @@
   var CATS = {
     anno: ['card', 'st-card', 'stickman', 'templates', 'charts', 'datanews', 'datacmp', 'datachips', 'social', 'socialsim', 'map', 'geo'],
     anim: ['motion', 'carousel3d', 'objects3d'],
-    more: ['char3d', 'rig2d', 'world', 'scenes', 'fig3d']
+    more: ['char3d', 'rig2d', 'world', 'scenes', 'fig3d', 'cpp3d']
   };
 
   function load() {
@@ -267,7 +267,8 @@
     ['map', ['خرائط', 'Maps']],
     ['carousel3d', ['كاروسيل 3D', '3D carousel']],
     ['char3d', ['شخصيات 3D', '3D characters']],
-    ['world', ['مشاهد', 'Scenes']]
+    ['world', ['مشاهد', 'Scenes']],
+    ['cpp3d', ['مكتبة cpp-3d', 'cpp-3d library']]
   ];
 
   window.SHTOOLS = { open: open, close: close, load: load, mount: mount, cats: CATS, list: STATIC, preload: preload };
