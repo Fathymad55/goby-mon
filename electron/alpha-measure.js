@@ -108,7 +108,13 @@ app.whenReady().then(async () => {
           try{ if(window.STU&&STU.openTool) STU.openTool(id); }catch(e){}
           for(let i=0;i<40;i++){ if(STC.get&&STC.get(id)) break; await new Promise(r=>setTimeout(r,250)); }
         }
-        return {has:!!(STC.get&&STC.get(id)), tools:Object.keys(STC.tools||{}).length};
+        for(let i=0;i<120;i++){
+          if(window.STU&&STU.cv&&STU.tool&&STU.tool.id===id) break;
+          try{ if(window.STU&&STU.openTool&&!(STU.tool&&STU.tool.id===id)) STU.openTool(id); }catch(e){}
+          await new Promise(r=>setTimeout(r,250));
+        }
+        return {has:!!(STC.get&&STC.get(id)), opened:!!(window.STU&&STU.cv&&STU.tool&&STU.tool.id===id),
+                tools:Object.keys(STC.tools||{}).length};
       })()`).catch(e => ({ err: String(e).slice(0, 160) }));
       rec.open = opened;
       console.log('OPEN ' + id + ' ' + JSON.stringify(opened));
