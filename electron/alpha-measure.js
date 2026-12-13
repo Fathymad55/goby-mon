@@ -17,6 +17,7 @@ const TOOLS = (process.env.GOBY_TOOLS || 'carousel3d,card,motion,datachips,datac
 const FRAME = process.env.GOBY_FRAME || 'reels';
 const DUR = process.env.GOBY_DUR || '0.4';
 const TOOL_TIMEOUT = +(process.env.GOBY_TOOL_TIMEOUT_MS || 100000);
+const MODE = process.env.GOBY_MODE || 'qtrle';   /* qtrle = alpha-fast, alpha = ProRes 4444 */
 
 const log = o => console.log('MEASURE ' + JSON.stringify(o));
 function sh(cmd, args) {
@@ -141,7 +142,7 @@ app.whenReady().then(async () => {
         const tool=STC.get(${JSON.stringify(id)});
         const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:${JSON.stringify(FRAME)}});
         const t0=performance.now();
-        const r=await STEXPORT.exportOverlay(tool,p,${JSON.stringify(FRAME)},'qtrle',()=>{});
+        const r=await STEXPORT.exportOverlay(tool,p,${JSON.stringify(FRAME)},${JSON.stringify(MODE)},()=>{});
         return {ms:Math.round(performance.now()-t0), r:r};
       })()`).catch(e => ({ err: String(e) }));
       const exp = await Promise.race([expP, new Promise(r => setTimeout(() => r({ timeout: true }), TOOL_TIMEOUT))]);

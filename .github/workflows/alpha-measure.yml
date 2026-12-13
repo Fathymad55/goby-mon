@@ -31,8 +31,25 @@ jobs:
         continue-on-error: true
         working-directory: electron
         run: npx electron alpha-probe.js
-      - name: Measure alpha export inside the Electron app
+      - name: Measure alpha export inside the Electron app (qtrle, 1080x1920)
         working-directory: electron
+        run: npx electron alpha-measure.js
+      - name: Measure ProRes 4444 alpha (2 tools)
+        continue-on-error: true
+        working-directory: electron
+        env:
+          GOBY_MODE: alpha
+          GOBY_TOOLS: carousel3d,card
+          GOBY_OUT: alpha-measure-prores
+        run: npx electron alpha-measure.js
+      - name: Measure 4K vertical (2 tools)
+        continue-on-error: true
+        working-directory: electron
+        env:
+          GOBY_FRAME: reels4k
+          GOBY_TOOLS: carousel3d,card
+          GOBY_DUR: '0.3'
+          GOBY_OUT: alpha-measure-4k
         run: npx electron alpha-measure.js
       - name: Summary
         if: always()
