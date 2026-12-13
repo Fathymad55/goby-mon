@@ -171,6 +171,7 @@ app.whenReady().then(async () => {
       }
       // 3) نفس المقاس: تصدير حقيقي 540×960 ومقارنته بالمعاينة 540×960 (مفيش تصغير في النص)
       if (pre && pre.preview) {
+        let s0 = null;
         try {
           await win.webContents.executeJavaScript(`(window.__amName='small', STEXPORT.FRAMES.small={w:540,h:960}, true)`);
           const dl2 = new Promise(res => { waitDone = res; });
@@ -188,7 +189,7 @@ app.whenReady().then(async () => {
           if (got2.file && fs.existsSync(got2.file)) {
             rec.small.bytes = fs.statSync(got2.file).size;
             rec.small.probe = ffprobe(got2.file);
-            const s0 = path.join(OUT, id + '-small-frame0.png');
+            s0 = path.join(OUT, id + '-small-frame0.png');
             sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', got2.file, '-vf', 'select=eq(n\\,0)', '-vframes', '1', s0]);
             if (fs.existsSync(s0)) rec.psnr_preview_samesize = psnr(path.join(OUT, id + '-preview540.png'), s0);
           }
