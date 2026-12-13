@@ -114,6 +114,19 @@
   ALL.push({id:g.id+"-"+i,group:g.id,groupName:g.name,label:it.label,params:it.p});
  }));
 
+
+ /* تصحيحات مقاسة على فريمات مصدّرة: أسطر بتطلع برة الورق أو تباينها ضعيف */
+ const PATCH={
+  "هدف — كارت سريع":{ink:"#151515"},
+  "ألياف كربون — تقنية":{sub:""},
+  "سعر الدولار":{sub:""},
+  "خبر محلي — ورق أبيض":{sub:"التحويلة من فيصل"},
+  "مقارنة — جدول بسيط":{sub:"7 شهور بنفس التكلفة"},
+  "جدول — مركز":{sub:"26 نقطة في 10 ماتشات"},
+  "جلد مخيط — قرار":{sub:"على 27.25%"},
+  "سعر — صورة":{sub:""}
+ };
+ ALL.forEach(x=>{const q=PATCH[x.label];if(q)Object.assign(x.params,q)});
  window.CARDPRESETS={groups:GROUPS,all:ALL,
   byGroup(id){return ALL.filter(x=>x.group===id)},
   count(){return ALL.length}};
