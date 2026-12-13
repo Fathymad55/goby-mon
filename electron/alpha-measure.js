@@ -113,6 +113,19 @@ app.whenReady().then(async () => {
       rec.open = opened;
       console.log('OPEN ' + id + ' ' + JSON.stringify(opened));
 
+      // 0.5) استنى تسخين المعاينة (STU.paintNow بيسخّن الأداة مرة واحدة) قبل ما نقيس فريم المعاينة
+      const warmed = await win.webContents.executeJavaScript(`(async()=>{
+        const id=${JSON.stringify(id)};
+        for(let i=0;i<120;i++){
+          if(window.STU&&STU.__warmDone===id) return {warm:true,i:i};
+          try{ if(window.STU&&STU.paint) STU.paint(); }catch(e){}
+          await new Promise(r=>setTimeout(r,250));
+        }
+        return {warm:false,done:(window.STU?STU.__warmDone:null)};
+      })()`).catch(e => ({ err: String(e).slice(0, 160) }));
+      rec.warm = warmed;
+      console.log('WARM ' + id + ' ' + JSON.stringify(warmed));
+
       // 1) الفريم قبل الترميز + فريم المعاينة (نفس دوال المسار)
       const pre = await Promise.race([
         win.webContents.executeJavaScript(`(async()=>{

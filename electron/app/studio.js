@@ -469,6 +469,18 @@ function stuSizeCv(st){
 STU.paintNow=function(){
  if(!this.cv||!this.tool)return;
  const cv=this.cv;
+ /* تسخين الأداة مرة واحدة قبل أول رسم:
+    char3d بيرندر أول فريم مختلف عن الفريم اللي بيتصدّر لحد ما الموديل يجهز
+    (اتقاس: PSNR 16.34 على نفس المقاس 540×960، وبعد التسخين inf). */
+ try{
+  const id=this.tool.id;
+  if(this.tool.primeOne&&this.__warmId!==id&&!this.__warming){
+   this.__warming=id;
+   const self=this,W=cv.width,H=cv.height;
+   Promise.resolve(this.tool.primeOne(Object.assign({},this.params,{w:W,h:H}),this.t||0))
+    .catch(()=>{}).then(()=>{self.__warming=null;self.__warmId=id;self.__warmDone=id;try{self.paintNow()}catch(e){}});
+  }
+ }catch(e){}
  try{this.tool.render(cv,this.params,this.t,{dur:this.dur})}catch(e){console.error("studio render",e)}
  const tm=this.el.querySelector("#stTime");if(tm)tm.textContent=this.t.toFixed(2)+" / "+(this.dur||0).toFixed(2);
  const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
