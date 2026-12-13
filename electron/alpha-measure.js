@@ -118,7 +118,7 @@ app.whenReady().then(async () => {
         const id=${JSON.stringify(id)};
         for(let i=0;i<120;i++){
           if(window.STU&&STU.__warmDone===id) return {warm:true,i:i};
-          try{ if(window.STU&&STU.paint) STU.paint(); }catch(e){}
+          try{ if(window.STU&&STU.paintNow) STU.paintNow(); else if(window.STU&&STU.paint) STU.paint(); }catch(e){}
           await new Promise(r=>setTimeout(r,250));
         }
         return {warm:false,done:(window.STU?STU.__warmDone:null)};
