@@ -16,9 +16,12 @@ jobs:
           node-version: '20'
       - name: Build web bundle (dist + electron/app)
         run: python build.py
-      - name: ffmpeg available?
+      - name: Install ffmpeg
         shell: pwsh
         run: |
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg -y --no-progress
+          }
           ffprobe -version | Select-Object -First 1
           ffmpeg -version | Select-Object -First 1
       - name: Install electron deps
