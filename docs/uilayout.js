@@ -140,7 +140,7 @@
   st.textContent="#app{direction:ltr!important;grid-template-columns:210px minmax(0,1fr) 250px!important}"+
    "#app>*{direction:rtl}"+
    "#lib{width:auto!important;min-width:0!important}"+
-   "@media (max-width:820px){#app{grid-template-columns:minmax(0,1fr) 104px!important}}";
+   "@media (max-width:820px){#app{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:\x22top\x22 \x22prev\x22 \x22main\x22!important}}";
   document.head.appendChild(st);
  }
 
