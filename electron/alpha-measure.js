@@ -72,7 +72,9 @@ app.whenReady().then(async () => {
     for (let i = 0; i < 120; i++) {
       const probe = await win.webContents.executeJavaScript(`({rs:document.readyState,
         stc:typeof window.STC, exp:typeof window.STEXPORT, card:(window.STC&&window.STC.get)?!!STC.get('card'):null,
-        n:(window.STC&&STC.list)?STC.list().length:null})`).catch(e => ({ err: String(e).slice(0, 160) }));
+        n:(window.STC&&STC.list)?STC.list().length:null,
+        tools:(window.STC&&STC.tools)?Object.keys(STC.tools).length:null,
+        order:(window.STC&&STC.order)?STC.order.length:null})`).catch(e => ({ err: String(e).slice(0, 160) }));
       if (i < 4 || i % 10 === 0) console.log('READY' + i + ' ' + JSON.stringify(probe));
       if (probe && probe.card) return true;
       await new Promise(r => setTimeout(r, 500));
@@ -93,6 +95,18 @@ app.whenReady().then(async () => {
     const rec = { id: id };
     console.log('STEP start ' + id);
     try {
+      // 0) الأدوات بتتسجل لما الاستوديو يفتحها — بنفتحها بنفس مسار الواجهة
+      const opened = await win.webContents.executeJavaScript(`(async()=>{
+        const id=${JSON.stringify(id)};
+        if(!(window.STC&&STC.get&&STC.get(id))){
+          try{ if(window.STU&&STU.openTool) STU.openTool(id); }catch(e){}
+          for(let i=0;i<40;i++){ if(STC.get&&STC.get(id)) break; await new Promise(r=>setTimeout(r,250)); }
+        }
+        return {has:!!(STC.get&&STC.get(id)), tools:Object.keys(STC.tools||{}).length};
+      })()`).catch(e => ({ err: String(e).slice(0, 160) }));
+      rec.open = opened;
+      console.log('OPEN ' + id + ' ' + JSON.stringify(opened));
+
       // 1) الفريم قبل الترميز + فريم المعاينة (نفس دوال المسار)
       const pre = await Promise.race([
         win.webContents.executeJavaScript(`(async()=>{
