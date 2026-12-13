@@ -6,7 +6,7 @@
    فالمراقبة هنا في العملية الرئيسية (مش في الصفحة) — لو الأداة عدّت المهلة بتتسجل
    كـtimeout ونعيد تحميل الصفحة ونكمل، عشان القياس ما يعلّقش.
    الاستخدام: npx electron alpha-measure.js */
-const { app, BrowserWindow, session } = require('electron');
+const { app, BrowserWindow, session, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const cp = require('child_process');
@@ -48,7 +48,19 @@ app.commandLine.appendSwitch('disable-dev-shm-usage');
 
 app.whenReady().then(async () => {
   const results = [];
-  const win = new BrowserWindow({ show: false, width: 1000, height: 1400, webPreferences: { nodeIntegration: false, contextIsolation: true } });
+  ipcMain.handle('am-save', async (ev, name, buf) => {
+    const f = path.join(OUT, path.basename(String(name)));
+    fs.writeFileSync(f, Buffer.from(buf));
+    const w = waitDone; waitDone = null; if (w) w({ state: 'ipc', file: f });
+    return f;
+  });
+  const win = new BrowserWindow({ show: false, width: 1000, height: 1400,
+    webPreferences: { preload: path.join(__dirname, 'alpha-measure-preload.js'), nodeIntegration: false, contextIsolation: true } });
+  win.webContents.on('console-message', (e, level, msg, line, src) => {
+    if (level >= 2) console.log('CONSOLE ' + level + ' ' + String(msg).slice(0, 300) + ' @' + String(src || '').slice(-40) + ':' + line);
+  });
+  win.webContents.on('did-fail-load', (e, code, desc, url) => console.log('FAILLOAD ' + code + ' ' + desc + ' ' + url));
+  win.webContents.on('render-process-gone', (e, d) => console.log('GONE ' + JSON.stringify(d)));
   let waitDone = null;
   session.defaultSession.on('will-download', (e, item) => {
     const p = path.join(OUT, item.getFilename());
@@ -69,6 +81,7 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(__dirname, 'app', 'index.html'));
   const ok = await ready();
+  await win.webContents.executeJavaScript(`(window.__testHook=async(b,ext)=>{const buf=await b.arrayBuffer();await window.__amSave('blob.'+ext,buf);return 'blob.'+ext;}, true)`).catch(e => console.log('HOOK_ERR ' + e.message));
   const bootInfo = await boot();
   bootInfo.ready = ok; bootInfo.electron = process.versions.electron; bootInfo.chrome = process.versions.chrome;
   console.log('BOOT ' + JSON.stringify(bootInfo));
