@@ -34,23 +34,6 @@ jobs:
       - name: Measure alpha export inside the Electron app (qtrle, 1080x1920)
         working-directory: electron
         run: npx electron alpha-measure.js
-      - name: Measure ProRes 4444 alpha (2 tools)
-        continue-on-error: true
-        working-directory: electron
-        env:
-          GOBY_MODE: alpha
-          GOBY_TOOLS: carousel3d,card
-          GOBY_OUT: alpha-measure-prores
-        run: npx electron alpha-measure.js
-      - name: Measure 4K vertical (2 tools)
-        continue-on-error: true
-        working-directory: electron
-        env:
-          GOBY_FRAME: reels4k
-          GOBY_TOOLS: carousel3d,card
-          GOBY_DUR: '0.3'
-          GOBY_OUT: alpha-measure-4k
-        run: npx electron alpha-measure.js
       - name: Summary
         if: always()
         shell: pwsh
@@ -59,11 +42,11 @@ jobs:
             $j = Get-Content electron/alpha-measure/measures.json -Raw | ConvertFrom-Json
             "### alpha export on windows-latest (electron $($j.boot.chrome))" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             "" | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            "| tool | ext | bytes | codec | pix_fmt | frames | ms | PSNR pre-encode | PSNR preview |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            "|---|---|---|---|---|---|---|---|---|" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "| tool | ext | bytes | codec | pix_fmt | frames | ms | PSNR pre-encode | PSNR preview (downscaled) | PSNR preview (same size) |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "|---|---|---|---|---|---|---|---|---|---|" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             foreach ($t in $j.tools) {
               $p = $t.probe
-              "| $($t.id) | $($t.export.r.ext) | $($t.bytes) | $($p.codec) | $($p.pix_fmt) | $($p.frames) | $($t.export.ms) | $($t.psnr_encode) | $($t.psnr_preview) |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+              "| $($t.id) | $($t.export.r.ext) | $($t.bytes) | $($p.codec) | $($p.pix_fmt) | $($p.frames) | $($t.export.ms) | $($t.psnr_encode) | $($t.psnr_preview) | $($t.psnr_preview_samesize) |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             }
           } else { "measures.json not produced" | Out-File -Append $env:GITHUB_STEP_SUMMARY }
       - uses: actions/upload-artifact@v4

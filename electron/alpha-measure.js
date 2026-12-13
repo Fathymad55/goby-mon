@@ -92,7 +92,7 @@ app.whenReady().then(async () => {
 
   await win.loadFile(path.join(__dirname, 'app', 'index.html'));
   const ok = await ready();
-  await win.webContents.executeJavaScript(`(window.__testHook=async(b,ext)=>{const buf=await b.arrayBuffer();await window.__amSave('blob.'+ext,buf);return 'blob.'+ext;}, true)`).catch(e => console.log('HOOK_ERR ' + e.message));
+  await win.webContents.executeJavaScript(`(window.__testHook=async(b,ext)=>{const buf=await b.arrayBuffer();await window.__amSave((window.__amName||'blob')+'.'+ext,buf);return (window.__amName||'blob')+'.'+ext;}, true)`).catch(e => console.log('HOOK_ERR ' + e.message));
   const bootInfo = await boot();
   bootInfo.ready = ok; bootInfo.electron = process.versions.electron; bootInfo.chrome = process.versions.chrome;
   console.log('BOOT ' + JSON.stringify(bootInfo));
@@ -168,6 +168,32 @@ app.whenReady().then(async () => {
             }
           }
         }
+      }
+      // 3) نفس المقاس: تصدير حقيقي 540×960 ومقارنته بالمعاينة 540×960 (مفيش تصغير في النص)
+      if (pre && pre.preview) {
+        try {
+          await win.webContents.executeJavaScript(`(window.__amName='small', STEXPORT.FRAMES.small={w:540,h:960}, true)`);
+          const dl2 = new Promise(res => { waitDone = res; });
+          const exp2 = await Promise.race([
+            win.webContents.executeJavaScript(`(async()=>{
+              const tool=STC.get(${JSON.stringify(id)});
+              const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:'small'});
+              const r=await STEXPORT.exportOverlay(tool,p,'small','qtrle',()=>{});
+              return {ext:r.ext,codec:r.codec,bytes:r.bytes};
+            })()`).catch(e => ({ err: String(e).slice(0, 160) })),
+            new Promise(r => setTimeout(() => r({ timeout: true }), TOOL_TIMEOUT))
+          ]);
+          const got2 = await Promise.race([dl2, new Promise(r => setTimeout(() => r({ state: 'no-download' }), 60000))]);
+          rec.small = { export: exp2, download: got2.state };
+          if (got2.file && fs.existsSync(got2.file)) {
+            rec.small.bytes = fs.statSync(got2.file).size;
+            rec.small.probe = ffprobe(got2.file);
+            const s0 = path.join(OUT, id + '-small-frame0.png');
+            sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', got2.file, '-vf', 'select=eq(n\\,0)', '-vframes', '1', s0]);
+            if (fs.existsSync(s0)) rec.psnr_preview_samesize = psnr(path.join(OUT, id + '-preview540.png'), s0);
+          }
+          await win.webContents.executeJavaScript(`(window.__amName='', true)`).catch(() => {});
+        } catch (e) { rec.small_error = String(e && e.message || e); }
       }
     } catch (e) { rec.error = String(e && e.message || e); }
     results.push(rec);
