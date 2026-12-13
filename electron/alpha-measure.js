@@ -70,8 +70,11 @@ app.whenReady().then(async () => {
 
   const ready = async () => {
     for (let i = 0; i < 120; i++) {
-      const ok = await win.webContents.executeJavaScript('!!(window.STC&&window.STEXPORT&&STC.get("card"))').catch(() => false);
-      if (ok) return true;
+      const probe = await win.webContents.executeJavaScript(`({rs:document.readyState,
+        stc:typeof window.STC, exp:typeof window.STEXPORT, card:(window.STC&&window.STC.get)?!!STC.get('card'):null,
+        n:(window.STC&&STC.list)?STC.list().length:null})`).catch(e => ({ err: String(e).slice(0, 160) }));
+      if (i < 4 || i % 10 === 0) console.log('READY' + i + ' ' + JSON.stringify(probe));
+      if (probe && probe.card) return true;
       await new Promise(r => setTimeout(r, 500));
     }
     return false;
