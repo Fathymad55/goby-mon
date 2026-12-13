@@ -37,10 +37,15 @@ function ffprobe(file) {
   } catch (e) { return { ffprobe_error: txt.slice(0, 300) }; }
 }
 function psnr(a, b) {
-  const txt = sh('ffmpeg', ['-hide_banner', '-nostats', '-i', a, '-i', b, '-lavfi',
-    '[0:v]format=rgba,format=gbrp[a];[1:v]format=rgba,format=gbrp[b];[a][b]psnr', '-f', 'null', '-']);
+  /* ffmpeg بيكتب أرقام PSNR على stderr، حتى لما بينجح — لازم نقرا الاتنين */
+  const r = cp.spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', a, '-i', b, '-lavfi',
+    '[0:v]format=rgba,format=gbrp[a];[1:v]format=rgba,format=gbrp[b];[a][b]psnr', '-f', 'null', '-'],
+    { encoding: 'utf8' });
+  const txt = String((r.stdout || '') + (r.stderr || ''));
   const m = txt.match(/average:([0-9.]+|inf)/i);
-  return m ? m[1] : ('err:' + txt.slice(-160));
+  if (m) return m[1];
+  const e = txt.split('\n').filter(l => /error|invalid|no such|unable/i.test(l)).slice(-1)[0];
+  return 'err:' + (e || txt.slice(-160));
 }
 
 app.commandLine.appendSwitch('enable-unsafe-swiftshader');
