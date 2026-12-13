@@ -478,7 +478,19 @@ STU.paintNow=function(){
    this.__warming=id;
    const self=this,W=cv.width,H=cv.height;
    Promise.resolve(this.tool.primeOne(Object.assign({},this.params,{w:W,h:H}),this.t||0))
-    .catch(()=>{}).then(()=>{self.__warming=null;self.__warmId=id;self.__warmDone=id;try{self.paintNow()}catch(e){}});
+    .catch(()=>{}).then(()=>{
+     self.__warming=null;self.__warmId=id;
+     /* لو الموديل لسه بيحمّل: نعيد الرسم لحد ما يبقى جاهز، وبعدها نعلّم التسخين كامل */
+     let n=0;
+     const fin=()=>{self.__warmDone=id;try{self.paintNow()}catch(e){}};
+     const tick=()=>{
+      let ready=true;try{ready=self.tool&&self.tool.isReady?self.tool.isReady():true}catch(e){ready=true}
+      try{self.paintNow()}catch(e){}
+      if(ready||n++>240)return fin();
+      setTimeout(tick,250);
+     };
+     tick();
+    });
   }
  }catch(e){}
  try{this.tool.render(cv,this.params,this.t,{dur:this.dur})}catch(e){console.error("studio render",e)}

@@ -34,7 +34,7 @@ jobs:
       - name: Measure alpha export inside the Electron app (qtrle, 1080x1920)
         working-directory: electron
         env:
-          GOBY_TOOLS: ${{ vars.ALPHA_TOOLS || 'carousel3d,card,motion,datachips,datacmp,toon2d,objects3d,char3d' }}
+          GOBY_TOOLS: ${{ vars.ALPHA_TOOLS || 'char3d' }}
         run: npx electron alpha-measure.js
       - name: Summary
         if: always()

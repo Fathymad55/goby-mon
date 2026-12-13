@@ -143,14 +143,19 @@ app.whenReady().then(async () => {
           const cache={};
           if(tool.primeOne){try{await tool.primeOne(q,0)}catch(e){}}
           const cv=STEXPORT.renderFrame(tool,q,${DUR},0,W,H,'alpha',cache);
-          const pv=STEXPORT.renderFrame(tool,q,${DUR},0,540,960,'alpha',{});
-          return {W:W,H:H,png:cv.toDataURL('image/png'),preview:pv.toDataURL('image/png')};
+          /* نفس اللي المعاينة بقت بتعمله بعد الإصلاح: تسخين + استنى الجاهزية + رسم */
+          const qs=STEXPORT.patched(p,tool,540,960,'alpha');
+          if(tool.primeOne){try{await tool.primeOne(Object.assign({},p,{w:540,h:960}),0)}catch(e){}}
+          let n=0,ready=true;
+          do{ ready=(tool.isReady?tool.isReady():true); if(!ready) await new Promise(r=>setTimeout(r,250)); }while(!ready&&n++<240);
+          const pv=STEXPORT.renderFrame(tool,qs,${DUR},0,540,960,'alpha',{});
+          return {W:W,H:H,ready:ready,waited:n,png:cv.toDataURL('image/png'),preview:pv.toDataURL('image/png')};
         })()`).catch(e => ({ err: String(e) })),
         new Promise(r => setTimeout(() => r({ err: 'pre-timeout' }), TOOL_TIMEOUT))
       ]);
       if (pre && pre.err) rec.pre_error = pre.err;
       if (pre && pre.png) {
-        rec.W = pre.W; rec.H = pre.H;
+        rec.W = pre.W; rec.H = pre.H; rec.preview_ready = pre.ready; rec.preview_waited = pre.waited;
         fs.writeFileSync(path.join(OUT, id + '-pre.png'), Buffer.from(pre.png.split(',')[1], 'base64'));
         fs.writeFileSync(path.join(OUT, id + '-preview540.png'), Buffer.from(pre.preview.split(',')[1], 'base64'));
       }

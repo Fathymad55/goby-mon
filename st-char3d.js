@@ -200,6 +200,8 @@
   defaults:()=>Object.assign({},DEF),
   size:p=>({w:p.w,h:p.h}),
   primeOne:async(p,t)=>{const c=document.createElement("canvas");c.width=p.w;c.height=p.h;for(let i=0;i<80;i++){render(c,p,t||0);if(GRP&&GRP.userData&&GRP.userData.ready)return;await new Promise(r=>setTimeout(r,250))}},
+  /* جاهزية المجسم: المعاينة لازم ترسم الفريم الحقيقي بعد ما الموديل يجهز، مش قبله */
+  isReady:()=>!!(GRP&&GRP.userData&&GRP.userData.ready),
   render,ui,lib:"THREE",libSrc:"vendor/three/three.min.js",
   destroy(){try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}R=null;S=null;GRP=null;MX=null;SIG=""}
  });
