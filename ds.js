@@ -295,7 +295,17 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
   const b=document.createElement("button");b.id="bDS";b.className="ib";b.dataset.tip="نظام التصميم: ألوان وحواف وأيقونات مركزية";b.dataset.sc="";
   b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4a4 4 0 0 0 0-8h-5z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg>';
   b.onclick=()=>DS.open();
-  const exp=document.getElementById("bExp");if(exp&&exp.parentNode)exp.parentNode.insertBefore(b,exp);else top.appendChild(b)}
+  const exp=document.getElementById("bExp");if(exp&&exp.parentNode)exp.parentNode.insertBefore(b,exp);else top.appendChild(b);
+  /* لو الحاوية اللي فيها زرار التصدير مقفولة العرض، الزرار بيبقى مش باين — ننقله للبار العلوي نفسه */
+  const fix=()=>{try{
+   const r=b.getBoundingClientRect();
+   if(!r.width||!r.height){
+    const bar=document.querySelector("#top")||document.body;
+    bar.appendChild(b);
+   }
+   b.style.flex="0 0 auto";
+  }catch(e){}};
+  fix();setTimeout(fix,0);setTimeout(fix,600);setTimeout(fix,2000)}
 };
 DS.load();DS.apply();
 function dsDock(){DS.dock()}
