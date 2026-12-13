@@ -192,6 +192,22 @@ app.whenReady().then(async () => {
             sh('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'error', '-i', got2.file, '-vf', 'select=eq(n\\,0)', '-vframes', '1', s0]);
             if (fs.existsSync(s0)) rec.psnr_preview_samesize = psnr(path.join(OUT, id + '-preview540.png'), s0);
           }
+          // نفس المقاس تاني، بس بعد التصدير — عشان نفصل فرق الرندر عن ترتيب الحالة
+          try {
+            const after = await win.webContents.executeJavaScript(`(async()=>{
+              const tool=STC.get(${JSON.stringify(id)});
+              const p=Object.assign({},tool.defaults?tool.defaults():{}, {dur:${DUR}, frame:'small'});
+              const q=STEXPORT.patched(p,tool,540,960,'alpha');
+              if(tool.primeOne){try{await tool.primeOne(q,0)}catch(e){}}
+              const cv=STEXPORT.renderFrame(tool,q,${DUR},0,540,960,'alpha',{});
+              return cv.toDataURL('image/png');
+            })()`).catch(e => null);
+            if (after) {
+              const pa = path.join(OUT, id + '-preview540-after.png');
+              fs.writeFileSync(pa, Buffer.from(after.split(',')[1], 'base64'));
+              if (fs.existsSync(s0)) rec.psnr_preview_samesize_after = psnr(pa, s0);
+            }
+          } catch (e) { rec.after_error = String(e && e.message || e); }
           await win.webContents.executeJavaScript(`(window.__amName='', true)`).catch(() => {});
         } catch (e) { rec.small_error = String(e && e.message || e); }
       }
