@@ -12,76 +12,76 @@
 
  const GROUPS=[
   {id:"news",name:"عاجل وأخبار",items:[
-   {label:"عاجل — صورة وعنوان تحتها",p:P({lay:"under",tag:"عاجل",title:"انقطاع الكهرباء عن 3 مناطق في الجيزة",sub:"الشركة: الصيانة خلصت والساعة 8 بالليل",cap:"متابعة ميدانية"})},
-   {label:"عاجل — عنوان فوق الصورة",p:P({lay:"over",tag:"عاجل",panel:"#f4f1ea",title:"القبض على المتهم الثالث في واقعة المخزن",sub:"النيابة أمرت بحبسه 4 أيام على ذمة التحقيق"})},
-   {label:"خبر — كارت نص بس",p:P({lay:"auto",title:"مجلس الوزراء يوافق على لائحة جديدة للإيجار",sub:"بتتطبق من أول الشهر الجاي على العقود الجديدة",align:"center",angle0:12})},
-   {label:"خبر — كابشن أسود",p:P({lay:"under",title:"افتتاح محور جديد يربط 6 أكتوبر بالدائري",sub:"بيقلل المسافة 12 كيلومتر",cap:"تصوير: محمد سالم"})},
-   {label:"خبر محلي — ورق أبيض",p:P({lay:"under",panel:"#ffffff",ink:"#101010",title:"إغلاق طريق الهرم جزئيًا لمدة أسبوع",sub:"التحويلة من شارع الملك فيصل",angle0:6})},
-   {label:"عاجل — خلفية غامقة",p:P({lay:"over",panel:"#1f2430",ink:"#f4f1ea",tag:"عاجل",tagCol:"#ff5252",title:"رفع حالة الطوارئ في المحافظات الساحلية",sub:"متوقع أمطار غزيرة من بكرة الصبح"})}
+   {label:"عاجل — صورة وعنوان تحتها",p:P({paper:0,style:"clean",lay:"under",tag:"عاجل",title:"انقطاع الكهرباء عن 3 مناطق في الجيزة",sub:"الشركة: الصيانة خلصت والساعة 8 بالليل",cap:"متابعة ميدانية"})},
+   {label:"عاجل — عنوان فوق الصورة",p:P({paper:0,style:"tape",lay:"over",tag:"عاجل",panel:"#f4f1ea",title:"القبض على المتهم الثالث في واقعة المخزن",sub:"النيابة أمرت بحبسه 4 أيام على ذمة التحقيق"})},
+   {label:"خبر — كارت نص بس",p:P({paper:0,style:"pin",lay:"auto",title:"مجلس الوزراء يوافق على لائحة جديدة للإيجار",sub:"بتتطبق من أول الشهر الجاي على العقود الجديدة",align:"center",angle0:12})},
+   {label:"خبر — كابشن أسود",p:P({paper:0,style:"clip",lay:"under",title:"افتتاح محور جديد يربط 6 أكتوبر بالدائري",sub:"بيقلل المسافة 12 كيلومتر",cap:"تصوير: محمد سالم"})},
+   {label:"خبر محلي — ورق أبيض",p:P({paper:0,style:"frame",lay:"under",panel:"#ffffff",ink:"#101010",title:"إغلاق طريق الهرم جزئيًا لمدة أسبوع",sub:"التحويلة من شارع الملك فيصل",angle0:6})},
+   {label:"عاجل — خلفية غامقة",p:P({paper:0,style:"mat",lay:"over",panel:"#1f2430",ink:"#f4f1ea",tag:"عاجل",tagCol:"#ff5252",title:"رفع حالة الطوارئ في المحافظات الساحلية",sub:"متوقع أمطار غزيرة من بكرة الصبح"})}
   ]},
   {id:"numbers",name:"أرقام وإحصاءات",items:[
-   {label:"رقم كبير — نسبة",p:P({lay:"auto",big:1,title:"38%",sub:"زيادة في أسعار الشحن خلال 6 شهور",align:"center",angle0:10})},
-   {label:"رقم كبير — مبلغ",p:P({lay:"auto",big:1,title:"2.4 مليار",sub:"قيمة الصادرات الزراعية الربع الأول",align:"center",angle0:14,panel:"#ffffff"})},
-   {label:"رقم كبير — عدد",p:P({lay:"auto",big:1,title:"1.2 مليون",sub:"مشترك جديد في خدمات الإنترنت",align:"center",angle0:18})},
-   {label:"إحصائية — صورة ورقم",p:P({lay:"under",big:1,title:"17%",sub:"نسبة البطالة في الربع الأخير",cap:"المصدر: الجهاز المركزي للتعبئة"})},
-   {label:"رقم على خلفية غامقة",p:P({lay:"auto",big:1,panel:"#12161f",ink:"#f5f0e6",title:"9.7",sub:"مليار جنيه استثمارات جديدة",align:"center",angle0:0})},
-   {label:"مؤشر — تغيّر",p:P({lay:"auto",big:1,title:"+4.3%",sub:"مؤشر البورصة الرئيسي خلال الأسبوع",align:"center",angle0:8,panel:"#eef7ee",ink:"#146c2e"})}
+   {label:"رقم كبير — نسبة",p:P({paper:0,style:"ruled",lay:"auto",big:1,title:"38%",sub:"زيادة في أسعار الشحن خلال 6 شهور",align:"center",angle0:10})},
+   {label:"رقم كبير — مبلغ",p:P({paper:0,style:"scallop",lay:"auto",big:1,title:"2.4 مليار",sub:"قيمة الصادرات الزراعية الربع الأول",align:"center",angle0:14,panel:"#ffffff"})},
+   {label:"رقم كبير — عدد",p:P({paper:0,style:"sticker",lay:"auto",big:1,title:"1.2 مليون",sub:"مشترك جديد في خدمات الإنترنت",align:"center",angle0:18})},
+   {label:"إحصائية — صورة ورقم",p:P({paper:0,style:"twine",lay:"under",big:1,title:"17%",sub:"نسبة البطالة في الربع الأخير",cap:"المصدر: الجهاز المركزي للتعبئة"})},
+   {label:"رقم على خلفية غامقة",p:P({paper:0,style:"ribbon",lay:"auto",big:1,panel:"#12161f",ink:"#f5f0e6",title:"9.7",sub:"مليار جنيه استثمارات جديدة",align:"center",angle0:0})},
+   {label:"مؤشر — تغيّر",p:P({paper:0,style:"peg",lay:"auto",big:1,title:"+4.3%",sub:"مؤشر البورصة الرئيسي خلال الأسبوع",align:"center",angle0:8,panel:"#eef7ee",ink:"#146c2e"})}
   ]},
   {id:"quotes",name:"تصريحات",items:[
-   {label:"تصريح — نص كبير",p:P({lay:"auto",title:"«مش هنسمح بأي تلاعب في الأسعار»",sub:"وزير التموين في مؤتمر صحفي",align:"center",angle0:6})},
-   {label:"تصريح — مع صورة",p:P({lay:"under",title:"«المشروع هيفتح أبوابه قبل الصيف»",sub:"محافظ الجيزة خلال جولة تفقدية",cap:"تصوير: إسلام فتحي"})},
-   {label:"تصريح — عنوان فوق الصورة",p:P({lay:"over",title:"«الرقم اللي اتقال مش دقيق»",sub:"متحدث الوزارة يوضح تفاصيل القرار"})},
-   {label:"تصريح قصير",p:P({lay:"auto",title:"«محتاجين وقت»",sub:"مدير المستشفى عن أزمة الأسرّة",align:"center",angle0:0,panel:"#fff8e1"})},
-   {label:"تصريح — ورق كريمي",p:P({lay:"auto",panel:"#f3e9d2",title:"«التعليم مش هيبقى زي الأول»",sub:"نائب الوزير في لقاء تلفزيوني",align:"center",angle0:20})},
-   {label:"تصريح — خلفية غامقة",p:P({lay:"auto",panel:"#1b1b1b",ink:"#f6f2e8",title:"«الملف ده مش هيتقفل النهاردة»",sub:"مصدر قضائي لـ«جوبي مون»",align:"center",angle0:14})}
+   {label:"تصريح — نص كبير",p:P({paper:0,style:"sleeve",lay:"auto",title:"«مش هنسمح بأي تلاعب في الأسعار»",sub:"وزير التموين في مؤتمر صحفي",align:"center",angle0:6})},
+   {label:"تصريح — مع صورة",p:P({paper:0,style:"spiral",lay:"under",title:"«المشروع هيفتح أبوابه قبل الصيف»",sub:"محافظ الجيزة خلال جولة تفقدية",cap:"تصوير: إسلام فتحي"})},
+   {label:"تصريح — عنوان فوق الصورة",p:P({paper:0,style:"brass",lay:"over",title:"«الرقم اللي اتقال مش دقيق»",sub:"متحدث الوزارة يوضح تفاصيل القرار"})},
+   {label:"تصريح قصير",p:P({paper:0,style:"stack",lay:"auto",title:"«محتاجين وقت»",sub:"مدير المستشفى عن أزمة الأسرّة",align:"center",angle0:0,panel:"#fff8e1"})},
+   {label:"تصريح — ورق كريمي",p:P({paper:0,style:"hazard",lay:"auto",panel:"#f3e9d2",title:"«التعليم مش هيبقى زي الأول»",sub:"نائب الوزير في لقاء تلفزيوني",align:"center",angle0:20})},
+   {label:"تصريح — خلفية غامقة",p:P({paper:0,style:"crumple",lay:"auto",panel:"#1b1b1b",ink:"#f6f2e8",title:"«الملف ده مش هيتقفل النهاردة»",sub:"مصدر قضائي لـ«جوبي مون»",align:"center",angle0:14})}
   ]},
   {id:"compare",name:"مقارنات",items:[
-   {label:"قبل وبعد — صورة ونص",p:P({lay:"under",title:"قبل: 45 جنيه",sub:"بعد: 62 جنيه للكيلو",cap:"مقارنة أسعار سوق العبور"})},
-   {label:"مقارنة رقمين",p:P({lay:"auto",big:1,title:"2023 ← 2024",sub:"من 12 ألف لـ 19 ألف جنيه",align:"center",angle0:10})},
-   {label:"الفرق بين العرضين",p:P({lay:"auto",title:"الفرق بين العرضين",sub:"الفرق 40% في السعر النهائي",align:"center",angle0:8})},
-   {label:"مقارنة — جدول بسيط",p:P({lay:"auto",title:"الأول: 3 شهور",sub:"التاني: 7 شهور — نفس التكلفة",align:"center",angle0:6})},
-   {label:"مقارنة — ورق أبيض",p:P({lay:"auto",panel:"#ffffff",title:"قبل القرار: 1200 جنيه",sub:"بعد القرار: 1650 جنيه",align:"center",angle0:16})},
-   {label:"مقارنة — صورة فوق",p:P({lay:"under",title:"سعر السنة اللي فاتت",sub:"وسعر النهاردة — نفس الصنف",cap:"المصدر: بيانات السوق"})}
+   {label:"قبل وبعد — صورة ونص",p:P({paper:0,style:"sticky",lay:"under",title:"قبل: 45 جنيه",sub:"بعد: 62 جنيه للكيلو",cap:"مقارنة أسعار سوق العبور"})},
+   {label:"مقارنة رقمين",p:P({paper:0,style:"zigzag",lay:"auto",big:1,title:"2023 ← 2024",sub:"من 12 ألف لـ 19 ألف جنيه",align:"center",angle0:10})},
+   {label:"الفرق بين العرضين",p:P({paper:0,style:"measure",lay:"auto",title:"الفرق بين العرضين",sub:"الفرق 40% في السعر النهائي",align:"center",angle0:8})},
+   {label:"مقارنة — جدول بسيط",p:P({paper:0,style:"notebook",lay:"auto",title:"الأول: 3 شهور",sub:"التاني: 7 شهور — نفس التكلفة",align:"center",angle0:6})},
+   {label:"مقارنة — ورق أبيض",p:P({paper:0,style:"chalktray",lay:"auto",panel:"#ffffff",title:"قبل القرار: 1200 جنيه",sub:"بعد القرار: 1650 جنيه",align:"center",angle0:16})},
+   {label:"مقارنة — صورة فوق",p:P({paper:0,style:"folder",lay:"under",title:"سعر السنة اللي فاتت",sub:"وسعر النهاردة — نفس الصنف",cap:"المصدر: بيانات السوق"})}
   ]},
   {id:"recap",name:"إيه اللي حصل",items:[
-   {label:"ملخص — 3 نقاط",p:P({lay:"auto",title:"إيه اللي حصل النهاردة",sub:"1) وقفة في المحطة\n2) تأخير 40 دقيقة\n3) تحويل المسار",align:"top",angle0:8})},
-   {label:"تسلسل زمني",p:P({lay:"auto",title:"من 6 الصبح لـ 9 بالليل",sub:"بداية الأزمة — قرار الإغلاق — عودة التشغيل",align:"center",angle0:12})},
-   {label:"ملخص — مع صورة",p:P({lay:"under",title:"خمس ساعات من التوقف",sub:"السبب: عطل في خط الضغط",cap:"ملخص الواقعة"})},
-   {label:"ملخص — نقاط مرقمة",p:P({lay:"auto",panel:"#ffffff",title:"الخلاصة في 3 سطور",sub:"السبب — المتضررين — اللي جاي",align:"center",angle0:18})},
-   {label:"ملخص — خلفية غامقة",p:P({lay:"auto",panel:"#151a22",ink:"#efe9dd",title:"إيه اللي حصل في الجلسة",sub:"الشاهد الأول — المستندات — التأجيل",align:"center",angle0:0})},
-   {label:"ملخص — عنوان فوق الصورة",p:P({lay:"over",title:"قصة يوم واحد",sub:"من الاعتقال لحد الإفراج"})}
+   {label:"ملخص — 3 نقاط",p:P({paper:0,style:"canvas",lay:"auto",title:"إيه اللي حصل النهاردة",sub:"1) وقفة في المحطة\n2) تأخير 40 دقيقة\n3) تحويل المسار",align:"top",angle0:8})},
+   {label:"تسلسل زمني",p:P({paper:0,style:"clipboard",lay:"auto",title:"من 6 الصبح لـ 9 بالليل",sub:"بداية الأزمة — قرار الإغلاق — عودة التشغيل",align:"center",angle0:12})},
+   {label:"ملخص — مع صورة",p:P({paper:0,style:"mosaic",lay:"under",title:"خمس ساعات من التوقف",sub:"السبب: عطل في خط الضغط",cap:"ملخص الواقعة"})},
+   {label:"ملخص — نقاط مرقمة",p:P({paper:0,style:"gridgraph",lay:"auto",panel:"#ffffff",title:"الخلاصة في 3 سطور",sub:"السبب — المتضررين — اللي جاي",align:"center",angle0:18})},
+   {label:"ملخص — خلفية غامقة",p:P({paper:0,style:"perforated",lay:"auto",panel:"#151a22",ink:"#efe9dd",title:"إيه اللي حصل في الجلسة",sub:"الشاهد الأول — المستندات — التأجيل",align:"center",angle0:0})},
+   {label:"ملخص — عنوان فوق الصورة",p:P({paper:0,style:"metal",lay:"over",title:"قصة يوم واحد",sub:"من الاعتقال لحد الإفراج"})}
   ]},
   {id:"warn",name:"تحذيرات وتصحيحات",items:[
-   {label:"تحذير — ورق أصفر",p:P({lay:"auto",panel:"#fff4d6",ink:"#5a3d00",tag:"تحذير",tagCol:"#b26a00",title:"بلاش مية الصنبور في المناطق دي",sub:"حتى إشعار تاني من الشركة",align:"center",angle0:8})},
-   {label:"تصحيح — أحمر",p:P({lay:"auto",panel:"#fdecec",ink:"#7a1414",tag:"تصحيح",tagCol:"#c62828",title:"الرقم اللي نشرناه كان غلط",sub:"الصحيح 24 مش 42 — بنعتذر",align:"center",angle0:14})},
-   {label:"تحذير — صورة",p:P({lay:"under",tag:"تحذير",tagCol:"#b26a00",title:"إخلاء 12 وحدة سكنية",sub:"بعد تصدع في واجهة العمارة",cap:"الدفاع المدني"})},
-   {label:"تصحيح — خلفية غامقة",p:P({lay:"auto",panel:"#2a1212",ink:"#ffe9e9",tag:"تصحيح",tagCol:"#ff6b6b",title:"الخبر ده مش صحيح",sub:"المصدر نفى اللي اتداول",align:"center",angle0:0})},
-   {label:"تحذير — رقم كبير",p:P({lay:"auto",big:1,panel:"#fff4d6",ink:"#5a3d00",title:"40°",sub:"درجة الحرارة المتوقعة بكرة",align:"center",angle0:10})},
-   {label:"تحذير — مرور",p:P({lay:"auto",title:"إغلاق كوبري الجلاء 3 أيام",sub:"استخدم محور صفط اللبن",align:"center",angle0:20})}
+   {label:"تحذير — ورق أصفر",p:P({paper:0,style:"wax",lay:"auto",panel:"#fff4d6",ink:"#5a3d00",tag:"تحذير",tagCol:"#b26a00",title:"بلاش مية الصنبور في المناطق دي",sub:"حتى إشعار تاني من الشركة",align:"center",angle0:8})},
+   {label:"تصحيح — أحمر",p:P({paper:0,style:"ticket",lay:"auto",panel:"#fdecec",ink:"#7a1414",tag:"تصحيح",tagCol:"#c62828",title:"الرقم اللي نشرناه كان غلط",sub:"الصحيح 24 مش 42 — بنعتذر",align:"center",angle0:14})},
+   {label:"تحذير — صورة",p:P({paper:0,style:"cork",lay:"under",tag:"تحذير",tagCol:"#b26a00",title:"إخلاء 12 وحدة سكنية",sub:"بعد تصدع في واجهة العمارة",cap:"الدفاع المدني"})},
+   {label:"تصحيح — خلفية غامقة",p:P({paper:0,style:"chalk",lay:"auto",panel:"#2a1212",ink:"#ffe9e9",tag:"تصحيح",tagCol:"#ff6b6b",title:"الخبر ده مش صحيح",sub:"المصدر نفى اللي اتداول",align:"center",angle0:0})},
+   {label:"تحذير — رقم كبير",p:P({paper:0,style:"wood",lay:"auto",big:1,panel:"#fff4d6",ink:"#5a3d00",title:"40°",sub:"درجة الحرارة المتوقعة بكرة",align:"center",angle0:10})},
+   {label:"تحذير — مرور",p:P({paper:0,style:"badge",lay:"auto",title:"إغلاق كوبري الجلاء 3 أيام",sub:"استخدم محور صفط اللبن",align:"center",angle0:20})}
   ]},
   {id:"sports",name:"رياضة",items:[
-   {label:"نتيجة مباراة",p:P({lay:"auto",big:1,title:"2 - 1",sub:"الأهلي × الزمالك — الدوري المصري",align:"center",angle0:10})},
-   {label:"نتيجة — صورة",p:P({lay:"under",big:1,title:"3 - 0",sub:"فوز خارج الأرض",cap:"الجولة 14"})},
-   {label:"هدف — كارت سريع",p:P({lay:"auto",panel:"#101820",ink:"#f2f2f2",title:"هدف في الدقيقة 89",sub:"من ضربة جزاء",align:"center",angle0:0})},
-   {label:"جدول — مركز",p:P({lay:"auto",title:"الأهلي في المركز الأول",sub:"26 نقطة من 10 ماتشات",align:"center",angle0:16})},
-   {label:"إصابة — خبر",p:P({lay:"auto",panel:"#fff1f1",ink:"#7a1414",title:"غياب 6 أسابيع",sub:"إصابة في أربطة الركبة",align:"center",angle0:6})},
-   {label:"مباراة — عنوان فوق الصورة",p:P({lay:"over",title:"الليلة 8 بالليل",sub:"الاستاد الدولي — بطولة أفريقيا"})}
+   {label:"نتيجة مباراة",p:P({paper:0,style:"stamp",lay:"auto",big:1,title:"2 - 1",sub:"الأهلي × الزمالك — الدوري المصري",align:"center",angle0:10})},
+   {label:"نتيجة — صورة",p:P({paper:0,style:"glass",lay:"under",big:1,title:"3 - 0",sub:"فوز خارج الأرض",cap:"الجولة 14"})},
+   {label:"هدف — كارت سريع",p:P({paper:0,style:"tv",lay:"auto",panel:"#101820",ink:"#f2f2f2",title:"هدف في الدقيقة 89",sub:"من ضربة جزاء",align:"center",angle0:0})},
+   {label:"جدول — مركز",p:P({paper:0,style:"leather",lay:"auto",title:"الأهلي في المركز الأول",sub:"26 نقطة من 10 ماتشات",align:"center",angle0:16})},
+   {label:"إصابة — خبر",p:P({paper:0,style:"holo",lay:"auto",panel:"#fff1f1",ink:"#7a1414",title:"غياب 6 أسابيع",sub:"إصابة في أربطة الركبة",align:"center",angle0:6})},
+   {label:"مباراة — عنوان فوق الصورة",p:P({paper:0,style:"receipt",lay:"over",title:"الليلة 8 بالليل",sub:"الاستاد الدولي — بطولة أفريقيا"})}
   ]},
   {id:"econ",name:"اقتصاد",items:[
-   {label:"سعر — صورة",p:P({lay:"under",big:1,title:"62 جنيه",sub:"سعر كيلو اللحمة البلدى",cap:"سوق العبور النهاردة"})},
-   {label:"تغيّر — أحمر",p:P({lay:"auto",big:1,panel:"#fdecec",ink:"#7a1414",title:"-8%",sub:"تراجع مؤشر العقارات",align:"center",angle0:8})},
-   {label:"تغيّر — أخضر",p:P({lay:"auto",big:1,panel:"#eef7ee",ink:"#146c2e",title:"+12%",sub:"نمو الصادرات غير البترولية",align:"center",angle0:12})},
-   {label:"سعر الدولار",p:P({lay:"auto",big:1,title:"48.20",sub:"سعر الدولار في البنوك النهاردة",align:"center",angle0:0,panel:"#ffffff"})},
-   {label:"قرار اقتصادي",p:P({lay:"auto",title:"البنك المركزي يثبّت الفائدة",sub:"على 27.25% للعائد الأساسي",align:"center",angle0:18})},
-   {label:"اقتصاد — عنوان فوق الصورة",p:P({lay:"over",title:"رفع أسعار الوقود الليلة",sub:"القرار يسري من 12 بالليل"})}
+   {label:"سعر — صورة",p:P({paper:0,style:"neon",lay:"under",big:1,title:"62 جنيه",sub:"سعر كيلو اللحمة البلدى",cap:"سوق العبور النهاردة"})},
+   {label:"تغيّر — أحمر",p:P({paper:0,style:"kraft",lay:"auto",big:1,panel:"#fdecec",ink:"#7a1414",title:"-8%",sub:"تراجع مؤشر العقارات",align:"center",angle0:8})},
+   {label:"تغيّر — أخضر",p:P({paper:0,style:"blueprint",lay:"auto",big:1,panel:"#eef7ee",ink:"#146c2e",title:"+12%",sub:"نمو الصادرات غير البترولية",align:"center",angle0:12})},
+   {label:"سعر الدولار",p:P({paper:0,style:"carbon",lay:"auto",big:1,title:"48.20",sub:"سعر الدولار في البنوك النهاردة",align:"center",angle0:0,panel:"#ffffff"})},
+   {label:"قرار اقتصادي",p:P({paper:0,style:"postcard",lay:"auto",title:"البنك المركزي يثبّت الفائدة",sub:"على 27.25% للعائد الأساسي",align:"center",angle0:18})},
+   {label:"اقتصاد — عنوان فوق الصورة",p:P({paper:0,style:"marble",lay:"over",title:"رفع أسعار الوقود الليلة",sub:"القرار يسري من 12 بالليل"})}
   ]},
   {id:"neutral",name:"محايدة لأي حاجة",items:[
-   {label:"كارت أبيض بسيط",p:P({lay:"auto",panel:"#ffffff",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:10})},
-   {label:"كارت ورق كريمي",p:P({lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:18})},
-   {label:"صورة بس",p:P({lay:"auto",cap:"كابشن الصورة"})},
-   {label:"صورة وعنوان تحتها",p:P({lay:"under",title:"عنوان تحت الصورة",sub:"سطر توضيحي",cap:"مصدر الصورة"})},
-   {label:"عنوان فوق الصورة",p:P({lay:"over",title:"عنوان على الصورة",sub:"سطر توضيحي"})},
-   {label:"كارت نص بس",p:P({lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"top",angle0:6})}
+   {label:"كارت أبيض بسيط",p:P({paper:0,style:"goldfoil",lay:"auto",panel:"#ffffff",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:10})},
+   {label:"كارت ورق كريمي",p:P({paper:0,style:"denim",lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"center",angle0:18})},
+   {label:"صورة بس",p:P({paper:0,style:"clean",lay:"auto",cap:"كابشن الصورة"})},
+   {label:"صورة وعنوان تحتها",p:P({paper:0,style:"tape",lay:"under",title:"عنوان تحت الصورة",sub:"سطر توضيحي",cap:"مصدر الصورة"})},
+   {label:"عنوان فوق الصورة",p:P({paper:0,style:"pin",lay:"over",title:"عنوان على الصورة",sub:"سطر توضيحي"})},
+   {label:"كارت نص بس",p:P({paper:0,style:"clip",lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"top",angle0:6})}
   ]},
   {id:"extra",name:"ستايلات إضافية",items:[
    {label:"سبورة وطباشير — عنوان",p:P({paper:0,style:"chalk",lay:"auto",title:"الحصة بكرة الصبح الساعة 8",sub:"ممنوع التأخير",align:"center",angle0:10})},
