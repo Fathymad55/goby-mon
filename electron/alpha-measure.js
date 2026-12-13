@@ -149,7 +149,10 @@ app.whenReady().then(async () => {
           let n=0,ready=true;
           do{ ready=(tool.isReady?tool.isReady():true); if(!ready) await new Promise(r=>setTimeout(r,250)); }while(!ready&&n++<240);
           const pv=STEXPORT.renderFrame(tool,qs,${DUR},0,540,960,'alpha',{});
-          return {W:W,H:H,ready:ready,waited:n,png:cv.toDataURL('image/png'),preview:pv.toDataURL('image/png')};
+          const pv2=STEXPORT.renderFrame(tool,qs,${DUR},0,540,960,'alpha',{});
+          const pv3=STEXPORT.renderFrame(tool,qs,${DUR},0,540,960,'alpha',{});
+          return {W:W,H:H,ready:ready,waited:n,png:cv.toDataURL('image/png'),
+                  preview:pv.toDataURL('image/png'),preview2:pv2.toDataURL('image/png'),preview3:pv3.toDataURL('image/png')};
         })()`).catch(e => ({ err: String(e) })),
         new Promise(r => setTimeout(() => r({ err: 'pre-timeout' }), TOOL_TIMEOUT))
       ]);
@@ -158,6 +161,8 @@ app.whenReady().then(async () => {
         rec.W = pre.W; rec.H = pre.H; rec.preview_ready = pre.ready; rec.preview_waited = pre.waited;
         fs.writeFileSync(path.join(OUT, id + '-pre.png'), Buffer.from(pre.png.split(',')[1], 'base64'));
         fs.writeFileSync(path.join(OUT, id + '-preview540.png'), Buffer.from(pre.preview.split(',')[1], 'base64'));
+        if (pre.preview2) fs.writeFileSync(path.join(OUT, id + '-preview540-2.png'), Buffer.from(pre.preview2.split(',')[1], 'base64'));
+        if (pre.preview3) fs.writeFileSync(path.join(OUT, id + '-preview540-3.png'), Buffer.from(pre.preview3.split(',')[1], 'base64'));
       }
 
       // 2) التصدير نفسه — مراقبة في العملية الرئيسية
