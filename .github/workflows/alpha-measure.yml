@@ -1,0 +1,52 @@
+name: alpha-measure-windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ["electron/alpha-measure.js", ".github/workflows/alpha-measure.yml"]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build web bundle (dist + electron/app)
+        run: python build.py
+      - name: ffmpeg available?
+        shell: pwsh
+        run: |
+          ffprobe -version | Select-Object -First 1
+          ffmpeg -version | Select-Object -First 1
+      - name: Install electron deps
+        working-directory: electron
+        run: npm install
+      - name: Measure alpha export inside the Electron app
+        working-directory: electron
+        run: npx electron alpha-measure.js
+      - name: Summary
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path electron/alpha-measure/measures.json) {
+            $j = Get-Content electron/alpha-measure/measures.json -Raw | ConvertFrom-Json
+            "### alpha export on windows-latest (electron $($j.boot.chrome))" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "| tool | ext | bytes | codec | pix_fmt | frames | ms | PSNR pre-encode | PSNR preview |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            "|---|---|---|---|---|---|---|---|---|" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            foreach ($t in $j.tools) {
+              $p = $t.probe
+              "| $($t.id) | $($t.export.r.ext) | $($t.bytes) | $($p.codec) | $($p.pix_fmt) | $($p.frames) | $($t.export.ms) | $($t.psnr_encode) | $($t.psnr_preview) |" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            }
+          } else { "measures.json not produced" | Out-File -Append $env:GITHUB_STEP_SUMMARY }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alpha-measure-windows
+          path: |
+            electron/alpha-measure/measures.json
+            electron/alpha-measure/*.png
+          if-no-files-found: warn
