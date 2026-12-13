@@ -82,6 +82,29 @@
    {label:"صورة وعنوان تحتها",p:P({lay:"under",title:"عنوان تحت الصورة",sub:"سطر توضيحي",cap:"مصدر الصورة"})},
    {label:"عنوان فوق الصورة",p:P({lay:"over",title:"عنوان على الصورة",sub:"سطر توضيحي"})},
    {label:"كارت نص بس",p:P({lay:"auto",title:"عنوان الكارت",sub:"سطر توضيحي قصير",align:"top",angle0:6})}
+  ]},
+  {id:"extra",name:"ستايلات إضافية",items:[
+   {label:"سبورة وطباشير — عنوان",p:P({paper:0,style:"chalk",lay:"auto",title:"الحصة بكرة الصبح الساعة 8",sub:"ممنوع التأخير",align:"center",angle0:10})},
+   {label:"نيون — رقم مضيء",p:P({paper:0,style:"neon",lay:"auto",big:1,title:"24 ساعة",sub:"خدمة العملاء شغالة على مدار اليوم",align:"center",angle0:0})},
+   {label:"لوح زجاج — عنوان",p:P({paper:0,style:"glass",lay:"auto",title:"الافتتاح الرسمي الخميس الجاي",sub:"الدعوة للجمهور من 5 العصر",align:"center",angle0:12})},
+   {label:"لوح خشب — خبر محلي",p:P({paper:0,style:"wood",lay:"auto",title:"ورشة النجارة في الحارة بتفتح أبوابها للشباب",sub:"تدريب مجاني 3 أيام",align:"top",angle0:14})},
+   {label:"جينز — كارت شبابي",p:P({paper:0,style:"denim",lay:"auto",title:"مهرجان الموسيقى في الساحل",sub:"تذاكر من 300 جنيه",align:"center",angle0:8})},
+   {label:"ورق ذهبي — جائزة",p:P({paper:0,style:"goldfoil",lay:"auto",big:1,title:"الأول",sub:"فريق الجامعة في مسابقة الروبوت",align:"center",angle0:10})},
+   {label:"رخام — تصريح",p:P({paper:0,style:"marble",lay:"auto",title:"«المشروع هيتسلم قبل آخر السنة»",sub:"وزير النقل في مؤتمر صحفي",align:"center",angle0:16})},
+   {label:"ألياف كربون — تقنية",p:P({paper:0,style:"carbon",lay:"auto",big:1,title:"120 ميجا",sub:"سرعة الإنترنت الجديدة في المحافظة",align:"center",angle0:6})},
+   {label:"مخطط هندسي — مشروع",p:P({paper:0,style:"blueprint",lay:"auto",title:"محور جديد يربط 6 أكتوبر بالدائري",sub:"بيقلل المسافة 12 كيلومتر",align:"center",angle0:4})},
+   {label:"جلد مخيط — قرار",p:P({paper:0,style:"leather",lay:"auto",title:"البنك المركزي يثبّت الفائدة",sub:"على 27.25% للعائد الأساسي",align:"center",angle0:12})},
+   {label:"كرافت مخيّط — إعلان",p:P({paper:0,style:"kraft",lay:"auto",title:"سوق الجمعة بيتفتح بكرة الصبح",sub:"من 7 لـ2 في ميدان الحي",align:"center",angle0:18})},
+   {label:"لوح معدن — تحذير",p:P({paper:0,style:"metal",lay:"auto",tag:"تحذير",tagCol:"#e65100",title:"أمطار غزيرة على السواحل من بكرة",sub:"الأرصاد نصحت بتأجيل الرحلات البحرية",align:"center",angle0:8})},
+   {label:"لوح فلين — إعلانات",p:P({paper:0,style:"cork",lay:"auto",title:"مدرسة الحي بتقبل تسجيل KG",sub:"التقديم لحد آخر الشهر",align:"top",angle0:14})},
+   {label:"هولوجرام — إحصائية",p:P({paper:0,style:"holo",lay:"auto",big:1,title:"62%",sub:"من الشباب بيدفعوا أونلاين في 2026",align:"center",angle0:10})},
+   {label:"برواز تلفزيون — خبر",p:P({paper:0,style:"tv",lay:"auto",title:"قرار عاجل: تعطيل الدراسة بكرة",sub:"بسبب حالة الطقس",align:"center",angle0:0})},
+   {label:"فاتورة — أرقام",p:P({paper:0,style:"receipt",lay:"auto",big:1,title:"48.20",sub:"سعر الدولار في البنك الأهلي النهاردة",align:"center",angle0:2})},
+   {label:"بطاقة بريدية — صورة",p:P({paper:0,style:"postcard",lay:"under",title:"كورنيش الإسكندرية بعد التطوير",sub:"افتتاح المرحلة الأولى الأسبوع الجاي",cap:"تصوير: فريق التحرير",angle0:6})},
+   {label:"بج بحبل — إنجاز",p:P({paper:0,style:"badge",lay:"auto",title:"المركز الأول للفريق",sub:"في مسابقة البرمجة على مستوى الجمهورية",align:"center",angle0:12})},
+   {label:"ختم بريدي — تصحيح",p:P({paper:0,style:"stamp",lay:"auto",tag:"تصحيح",tagCol:"#1a237e",title:"تصحيح لما نشرناه أمس عن أسعار البنزين",sub:"السعر الرسمي 13.75 جنيه مش 14.25",align:"center",angle0:10})},
+   {label:"ختم شمع — قرار رسمي",p:P({paper:0,style:"wax",lay:"auto",title:"قرار جمهوري بتعديل لائحة الإيجار",sub:"يسري على العقود الجديدة",align:"center",angle0:8})},
+   {label:"تذكرة مثقبة — فعالية",p:P({paper:0,style:"ticket",lay:"auto",title:"حفل الجمعة في دار الأوبرا",sub:"التذاكر نفدت والانتظار من 6 المسا",align:"center",angle0:6})}
   ]}
  ];
 
