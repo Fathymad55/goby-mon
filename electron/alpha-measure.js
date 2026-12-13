@@ -60,7 +60,7 @@ app.whenReady().then(async () => {
     const w = waitDone; waitDone = null; if (w) w({ state: 'ipc', file: f });
     return f;
   });
-  const win = new BrowserWindow({ show: false, width: 1000, height: 1400,
+  const win = new BrowserWindow({ show: true, width: 1280, height: 1500,
     webPreferences: { preload: path.join(__dirname, 'alpha-measure-preload.js'), nodeIntegration: false, contextIsolation: true } });
   win.webContents.on('console-message', (e, level, msg, line, src) => {
     if (level >= 2) console.log('CONSOLE ' + level + ' ' + String(msg).slice(0, 300) + ' @' + String(src || '').slice(-40) + ':' + line);
@@ -131,6 +131,28 @@ app.whenReady().then(async () => {
       })()`).catch(e => ({ err: String(e).slice(0, 160) }));
       rec.warm = warmed;
       console.log('WARM ' + id + ' ' + JSON.stringify(warmed));
+
+      // 0.7) معاينة الاستوديو الحقيقية (canvas اللي المستخدم شايفه) مقابل نفس دالة التصدير بنفس المقاس
+      try {
+        const pvReal = await win.webContents.executeJavaScript(`(async()=>{
+          const id=${JSON.stringify(id)};
+          for(let i=0;i<120;i++){ if(window.STU&&STU.cv&&STU.tool&&STU.tool.id===id&&STU.__warmDone===id) break;
+            try{ if(window.STU&&STU.paintNow) STU.paintNow(); }catch(e){} await new Promise(r=>setTimeout(r,250)); }
+          if(!(window.STU&&STU.cv&&STU.tool&&STU.tool.id===id)) return {err:'studio not open', tool:(window.STU&&STU.tool&&STU.tool.id)||null};
+          const cv=STU.cv, W=cv.width, H=cv.height;
+          const q=STEXPORT.patched(Object.assign({},STU.params,{dur:${DUR}}),STU.tool,W,H,'alpha');
+          const exp=STEXPORT.renderFrame(STU.tool,q,${DUR},STU.t||0,W,H,'alpha',{});
+          return {W:W,H:H,studio:cv.toDataURL('image/png'),exportrender:exp.toDataURL('image/png'),warmDone:STU.__warmDone||null};
+        })()`).catch(e => ({ err: String(e).slice(0, 160) }));
+        rec.studio_vs_render = { W: pvReal && pvReal.W, H: pvReal && pvReal.H, err: pvReal && pvReal.err, warmDone: pvReal && pvReal.warmDone };
+        if (pvReal && pvReal.studio) {
+          const f1 = path.join(OUT, id + '-studio.png'), f2 = path.join(OUT, id + '-studiosize-exportrender.png');
+          fs.writeFileSync(f1, Buffer.from(pvReal.studio.split(',')[1], 'base64'));
+          fs.writeFileSync(f2, Buffer.from(pvReal.exportrender.split(',')[1], 'base64'));
+          rec.psnr_studio_vs_export = psnr(f1, f2);
+        }
+        console.log('STUDIO ' + id + ' ' + JSON.stringify(rec.studio_vs_render));
+      } catch (e) { rec.studio_error = String(e && e.message || e); }
 
       // 1) الفريم قبل الترميز + فريم المعاينة (نفس دوال المسار)
       const pre = await Promise.race([
