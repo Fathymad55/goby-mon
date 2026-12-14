@@ -3285,6 +3285,8 @@ function qBuildUI(g){
   <div id="qMsg" class="ds-note" style="min-height:16px"></div>`});
  g.appendChild(box);
  const sur=box.querySelector("#qSur"),from=box.querySelector("#qFrom"),to=box.querySelector("#qTo"),msg=box.querySelector("#qMsg");
+ /* النص بقى بيتحمّل عند الطلب (1.35MB)، فبنقول للمستخدم إنه بيتحمّل بدل قائمة فاضية */
+ msg.textContent="بيتحمّل نص القرآن…";
  loadQuranText().then(q=>{
   sur.innerHTML=q.s.map((s,i)=>`<option value="${i}">${i+1}. ${s.n.replace(/^سُورَةُ\s*/,"")} — ${s.e}</option>`).join("");
   const upd=()=>{const n=q.s[+sur.value].a.length;to.max=n;from.max=n;if(+to.value>n)to.value=n;msg.textContent="عدد آيات السورة: "+n};
