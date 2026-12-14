@@ -252,7 +252,11 @@ function chroma(x,w,h,col,tol,soft){const d=x.getImageData(0,0,w,h),a=d.data,kr=
 function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.kf&&c.kf.vol?kfVal(c,"vol",lt):(c.p.vol??1))*fadeG(c,lt));
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
- if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-want)>.03&&!v.seeking)v.currentTime=want}}
+ if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();
+  if(Math.abs(v.currentTime-want)>.03&&!v.seeking){v.currentTime=want;
+   /* بعد ما الـseek يخلص اطلب رسمة تانية: قبل كده المعاينة كانت تفضل واقفة على الفريم القديم */
+   if(!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}
+  else if(v.seeking&&!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}}
 
 const RTLRE=/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/,LTRRE=/[A-Za-z\u00C0-\u024F]/;
 function capDir(s){if(RTLRE.test(s))return"rtl";if(LTRRE.test(s))return"ltr";return null}
