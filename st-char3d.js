@@ -49,13 +49,24 @@
 
  function place(p){
   if(!GRP)return;
-  const box=new THREE.Box3(),v=new THREE.Vector3();
-  GRP.traverse(o=>{if(o.isBone||o.isSkinnedMesh){o.getWorldPosition(v);box.expandByPoint(v)}});
+  const box=new THREE.Box3(),v=new THREE.Vector3();let any=false;
+  /* حدود الجسم من هندسة المجسم نفسها مش من أصول العظام بس:
+     أصل الـSkinnedMesh غالبًا عند القدمين، فكان الكادر بيتمركز على النص والراس بتخرج. */
+  GRP.traverse(o=>{
+   if(o.isBone){o.getWorldPosition(v);box.expandByPoint(v);any=true}
+   if((o.isSkinnedMesh||o.isMesh)&&o.geometry){
+    try{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+     const gb=o.geometry.boundingBox;
+     if(gb){const bb=gb.clone().applyMatrix4(o.matrixWorld);box.union(bb);any=true}
+    }catch(e){}
+   }
+  });
+  if(!any)return;
   const size=new THREE.Vector3();box.getSize(size);
   const ctr=new THREE.Vector3();box.getCenter(ctr);
-  const d=Math.max(size.y,.6)*(p.dist||2.5);
+  const d=Math.max(size.y,.6)*(p.dist||2.5)*1.12;   /* هامش فوق الراس وتحت القدم (التموضع الرأسي لسه محتاج ظبط) */
   const yaw=(p.spin||0)*Math.PI/180;
-  CAM.position.set(Math.sin(yaw)*d,ctr.y+d*.05,Math.cos(yaw)*d);
+  CAM.position.set(Math.sin(yaw)*d,ctr.y,Math.cos(yaw)*d);
   CAM.lookAt(ctr.x,ctr.y+(p.ty||0),ctr.z);
 }
 
