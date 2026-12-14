@@ -540,6 +540,11 @@ STU.saveProject=function(){
 STU.addToTimeline=function(){
  if(!this.tool)return;
  if(this.tool.id==="quran"&&!window.QURAN){if(typeof toast==="function")toast("نص القرآن لسه بيتحمّل — استنى ثانية وجرّب تاني");return}
+ if(this.tool.id==="cpp3d"){
+  /* مكتبة cpp-3d أداة تأثيرات على عنصر موجود، مش كليب في التايم لاين */
+  if(typeof toast==="function")toast("مكتبة cpp-3d بتتطبّق على العنصر المحدد كتأثير — التوصيل لسه مش جاهز، مش هتحط كليب في المشروع");
+  return;
+ }
  if(this.tool.id==="papermorph"){
   /* Papermorph أداة استيراد: الزرار بيفتح اختيار الفيديو + الترجمة وينفّذ الاستيراد، مش بيحط كليب في المشروع */
   const v=document.getElementById("pmV"),s=document.getElementById("pmS"),go=document.getElementById("pmGo");
