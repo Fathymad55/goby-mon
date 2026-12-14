@@ -2352,7 +2352,19 @@ async function fastExport0(o){
  if(EXPSESS&&!EXPSESS.done){try{EXPSESS.ve.close()}catch(e){}}
  EXPSESS=null;EXPPAUSED=null;
  try{await EXPS.clear()}catch(e){}
- EXPSESS=await expStart(norm);if(!EXPSESS)return false;
+ /* حارس: لو التهيئة (expStart) واقفة من غير أي تقدّم، نطلع رسالة واضحة بدل وقفة ساكتة */
+ const __st0=performance.now();
+ const __wd=setTimeout(()=>{try{
+   if(performance.now()-__st0<18000)return;
+   const b=document.getElementById("exSt");
+   if(b)b.textContent="التصدير واقف في التهيئة من أكتر من ١٨ ثانية — مفيش تقدّم. اضغط «إلغاء» وجرب: تصدير أقصر، أو استبدال الفيديو بملف أصغر، أو إعادة تحميل الصفحة.";
+   try{toast("التصدير واقف في التهيئة — شوف رسالة نافذة التصدير")}catch(e){}
+   window.__EXPSTALL=1;
+ }catch(e){}},18000);
+ let __ses=null;
+ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)}
+ if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير ما قدرش يبدأ (تهيئة طويلة) — اتلغى. جرّب مشروع أقصر أو ملف أصغر.";throw new Error("export start timeout")}
+ EXPSESS=__ses;if(!EXPSESS)return false;
  return await expRun(EXPSESS);
 }
 async function expStart(norm){
