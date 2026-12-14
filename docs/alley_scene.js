@@ -27,9 +27,12 @@
   const regLib=function(){try{const L=window.SBLIB||(window.SBLIB={BGS:{}});
     if(!L.BGS)L.BGS={};
     if(!L.BGS.alley_egy)L.BGS.alley_egy=[NAME,draw]}catch(e){}};
-  /* بلاطة الخلفية في شبكة المكتبة: بنتأكد إنها موجودة بعد أي بناء للشبكة.
-     (شبكة الخلفيات نفسها بتتوقف عند أول ٣ أنواع لأسباب مشكلة تانية، فبدل
-     ما نستنى إصلاحها بنضيف بلاطتنا بنفس استدعاء item/thumb/addClip.) */
+  /* المكتبة الجديدة (lib.js) بتبني فهرسها من BG وقت organize، فبنطلب منها
+     تعيد بناء الفهرس بعد ما نسجّل الخلفية عشان تبان في «خلفيات» مع باقي
+     الأنواع (المكتبة بتعرض ٤٨ عنصر ووراها زر «عرض المزيد»). */
+  /* فهرس المكتبة (lib.js) بيتعمل قبل ما نسجّل، ومسجّل فيه ٤٨ عنصر بس للخلفيات.
+     فبنعيد بناء الفهرس، وكمان بنتأكد إن بلاطتنا موجودة في الشبكة بعد أي رندر
+     (بنفس استدعاء item/thumb/addClip اللي المكتبة بتستخدمه). */
   const ensureTile=function(){
    try{
     if(typeof tab==="undefined"||tab!=="bg")return;
@@ -41,14 +44,11 @@
     if(el)g.appendChild(el);
    }catch(e){}
   };
-  const regAll=function(){regLib();try{if(typeof buildGrid==="function")buildGrid()}catch(e){}ensureTile()};
-  /* أي إعادة بناء للشبكة بعد كده بتمر من هنا */
-  try{
-   if(typeof buildGrid==="function"){
-    const _bg=window.buildGrid;
-    window.buildGrid=function(){_bg.apply(null,arguments);ensureTile()};
-   }
-  }catch(e){}
+  const regAll=function(){
+   regLib();
+   try{if(window.LIB&&typeof LIB.organize==="function")LIB.organize()}catch(e){}
+   ensureTile();
+  };
   regAll();
   window.addEventListener("load",regAll);
   setTimeout(regAll,1500);
