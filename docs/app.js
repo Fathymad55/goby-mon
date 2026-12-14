@@ -35,8 +35,13 @@ function toast(m){const t=$("#toast");t.textContent=m;t.style.display="block";cl
 function stNote(m,ms){try{const t=$("#toast");if(!t)throw 0;t.textContent=String(m==null?"":m);t.style.display="block";clearTimeout(stNote.i);stNote.i=setTimeout(()=>t.style.display="none",ms||3600)}catch(e){try{console.warn(m)}catch(x){}}}
 const KN={media:"فيديو",audio:"صوت",text:"نص",shape:"عناصر",bg:"خلفية",fx:"مؤثرات"};
 function newTrack(k,after){const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};
- let i=S.tracks.map(t=>t.k).lastIndexOf(k);if(i<0)i=k==="audio"?S.tracks.length-1:0;
- if(k==="media")S.tracks.splice(i,0,tr);else if(k==="audio")S.tracks.splice(i+1,0,tr);else S.tracks.splice(i+1,0,tr);return tr}
+ let i=S.tracks.map(t=>t.k).lastIndexOf(k);
+ if(i>=0){if(k==="media")S.tracks.splice(i,0,tr);else S.tracks.splice(i+1,0,tr);return tr}
+ if(k==="audio"){S.tracks.push(tr);return tr}
+ const OV=["fx","text","shape"];let lastOv=-1;S.tracks.forEach((t,ix)=>{if(OV.indexOf(t.k)>=0)lastOv=ix});
+ S.tracks.splice(lastOv+1,0,tr);
+ if(lastOv>=0){try{toast("المسار الجديد اتحط تحت مسارات النص — اسحبه فوق لو عايزه يغطيها")}catch(e){}}
+ return tr}
 function kindOfTrack(id){const t=S.tracks.find(x=>x.id===id);return t?t.k:null}
 function noOverlap(trackId,c){return !S.clips.some(o=>o!==c&&o.track===trackId&&o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6)}
 function placeFree(c,prefId){const k=kindOfTrack(prefId)||kindOfTrack(c.track)||"media";
@@ -1260,7 +1265,7 @@ var VFX_F=[[ 'warm','دافئ','sepia(.35) saturate(1.35)'],['cool','بارد','
  ['blurL','ضبابي قوي','blur(4px)'],['invert','سالب','invert(1)'],['neon','نيون','saturate(2.6) hue-rotate(285deg) contrast(1.2)'],
  ['gold','ذهبي','sepia(.5) saturate(2.2) hue-rotate(-12deg) brightness(1.1)'],['teal','تيل','hue-rotate(150deg) saturate(1.5)'],
  ['rose','وردي','hue-rotate(-30deg) saturate(1.5)'],['dream','حالم','blur(1px) brightness(1.15) saturate(1.3)'],
- ['noir','نوار','grayscale(1) contrast(1.6) brightness(.9)'],['pastel','باستيل','saturate(.55) brightness(1.2)'],
+ ['noir','نوار','grayscale(1) contrast(1.32) brightness(1.12)'],['pastel','باستيل','saturate(.55) brightness(1.2)'],
  ['punch','قوي','contrast(1.5) saturate(1.6)'],['hueA','ألوان 1','hue-rotate(60deg)'],['hueB','ألوان 2','hue-rotate(140deg)'],['hueC','ألوان 3','hue-rotate(250deg)']];
 var VFX_GLOW=[['neon','نيون','f'],['gold','ذهبي','f'],['dream','حالم','f'],['cine','سينمائي','f'],['bright','ساطع','f'],['vivid','حيوي','f'],['rose','وردي','f'],['teal','تيل','f'],
  ['lightLeak','تسريب ضوء','t'],['warmGlow','وهج دافئ','t'],['flash','فلاش','t'],['filmBurn','حرق فيلم','t'],['lumaWipe','مسح ضوئي','t'],['radialWipe','مسح دائري','t'],['dipW','تلاشي للأبيض','t'],['gl:burn','GL burn','t'],['gl:fadecolor','GL fadecolor','t'],['gl:undulatingBurnOut','GL undulating','t']];

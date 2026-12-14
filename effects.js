@@ -46,7 +46,7 @@ const FILT={
  dark:["غامق","brightness(.6) contrast(1.2)"],bright:["ساطع","brightness(1.3) contrast(1.05)"],blurS:["ضبابي خفيف","blur(3px)"],blurL:["ضبابي قوي","blur(10px)"],
  invert:["سالب","invert(1)"],neon:["نيون","saturate(2.2) contrast(1.3) brightness(1.1)"],gold:["ذهبي","sepia(.8) saturate(2) hue-rotate(-18deg)"],
  teal:["تيل","hue-rotate(150deg) saturate(1.4)"],rose:["وردي","hue-rotate(300deg) saturate(1.3)"],dream:["حالم","blur(1.5px) brightness(1.15) saturate(1.3)"],
- noir:["نوار","grayscale(1) contrast(1.6) brightness(.8)"],pastel:["باستيل","saturate(.7) brightness(1.2)"],punch:["قوي","contrast(1.4) saturate(1.4)"],
+ noir:["نوار","grayscale(1) contrast(1.32) brightness(1.14)"],pastel:["باستيل","saturate(.7) brightness(1.2)"],punch:["قوي","contrast(1.4) saturate(1.4)"],
  hueA:["ألوان 1","hue-rotate(60deg)"],hueB:["ألوان 2","hue-rotate(120deg)"],hueC:["ألوان 3","hue-rotate(210deg)"],
 };
 // ---------- Text animations. return {a,tx,ty,s,rot,blur,chars}
