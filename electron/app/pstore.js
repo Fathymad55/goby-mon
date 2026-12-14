@@ -121,6 +121,7 @@
     ونسترجع الأحدث، مش الأول اللي يلاقيه. */
  async function autoTs(){try{await migrate()}catch(e){}try{const r=await get("projects",AUTO());return (r&&+r.ts)||0}catch(e){return 0}}
  async function restoreAutoIDB(){try{await migrate()}catch(e){}const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
+  if((+r.ts||0)>=(window.__gobySessionStart||0))return false;
   askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
   return true}
  // ---- جلب ميديا بالاسم من مخزن المشاريع (للمسار الاحتياطي للحفظ التلقائي) ----

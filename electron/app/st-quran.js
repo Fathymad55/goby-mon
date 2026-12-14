@@ -336,6 +336,11 @@
    } catch (e) { if (st) st.textContent = "فشل التحميل: " + String(e.message || e); }
    ld.disabled = false;
   };
+  /* النص نفسه (1.35MB) بيتحمّل هنا؛ من غيره القائمة تفضل «بنحمّل النص…» والكليب بيتضاف بلا آيات */
+  if (!book()) {
+   loadBook().then(() => { ui(h, ctx); })
+    .catch(() => { if (st) st.textContent = "تعذر تحميل نص القرآن — محتاج اتصال بالإنترنت مرة واحدة"; });
+  }
   /* أول ما تفتح الأداة: نحمّل التلاوة لو الكاش فاضي، عشان التوقيت يبقى حقيقي */
   if (book() && listOf(p).some(it => !cached(p.rec, it.s, it.a))) {
    ensureAudio(p, (a, b) => { if (st && document.body.contains(st)) st.textContent = "بحمّل التلاوة… " + a + " من " + b; })

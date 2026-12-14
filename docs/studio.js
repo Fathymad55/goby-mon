@@ -539,6 +539,7 @@ STU.saveProject=function(){
 };
 STU.addToTimeline=function(){
  if(!this.tool)return;
+ if(this.tool.id==="quran"&&!window.QURAN){if(typeof toast==="function")toast("نص القرآن لسه بيتحمّل — استنى ثانية وجرّب تاني");return}
  const p={tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};
  const c=STCLIP.addToTimeline(p);
  if(!c){if(typeof toast==="function")toast("مش قادر أضيف — التايم لاين مش جاهز");return}
