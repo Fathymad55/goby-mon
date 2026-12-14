@@ -1693,6 +1693,12 @@ function updateBannerEx(text,btnText,onClick,spinner){
 
 /* رقم النسخة ظاهر جنب اسم المشروع — بيتقرأ من version.json وقت التشغيل،
    فالمستخدم يقدر يعرف النسخة اللي شغالة من غير ما يفتح خصائص الملف. */
+/* كاميرا 3D (مدار 360° + كيفريمات): الكود واللوحة كانوا موجودين بس مفيش زرار
+   بيفتحهم، فالميزة كانت مستخبية. الزرار ده في الشريط العلوي بيفتح اللوحة. */
+window.openCam3=function(){try{
+ if(!window.CAM3){try{toast("كاميرا 3D لسه بتحمّل، جرّب تاني")}catch(e){};return}
+ CAM3.paint();
+}catch(e){try{toast("كاميرا 3D مش متاحة: "+((e&&e.message)||e))}catch(_){}}};
 (function verTag(){try{
  const el=document.getElementById("verTag");if(!el)return;
  const set=v=>{const t=String(v||"").trim();if(/^\d+(\.\d+)+$/.test(t)){el.textContent="v"+t;el.title="نسخة البرنامج: "+t}};
@@ -2909,7 +2915,13 @@ function camPreset(c,id){const P=CAMPRESET[id];if(!P)return null;
 }
 {const _ic=insp;insp=function(){_ic();const c=sel();if(!c||!["media","bg","shape","text","studio"].includes(c.type))return;const el=$("#insp");if(!el||el.querySelector("#camB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="camB" style="margin-top:10px"><h3>⌾ كاميرا المشهد</h3><div class="tb">${Object.keys(CAMPRESET).map(k=>`<button data-cam="${k}">${CAMPRESET[k][0]}</button>`).join("")}</div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">البريسِت بيحط كي فريمين (بداية ونهاية العنصر) وبيتظبط على طوله. تقدر تعدّل أي قيمة بعد كده من كي فريمات.</p></div>`);
- el.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>camPreset(c,b.dataset.cam))}}
+ el.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>camPreset(c,b.dataset.cam));
+ /* كاميرا 3D الحقيقية (مدار 360°) كان ليها لوحة وكود شغالين بس مفيش زرار بيفتحها،
+    فالمستخدم مكانش يقدر يوصلها. الزرار ده بيفتح اللوحة اللي فيها المدار والكيفريمات. */
+ el.insertAdjacentHTML("beforeend",`<div class="tcard" style="margin-top:10px"><h3>⌾ كاميرا 3D (مدار 360°)</h3><div class="tb"><button id="cam3Open">افتح كاميرا 3D</button><button id="cam3Orbit">مدار 360° جاهز</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بتلف حوالي الطبقات اللي عليها 3D بعمق حقيقي، وكل إعداد ليه كيفريم وتخفيف.</p></div>`);
+ const c3o=el.querySelector("#cam3Open");if(c3o)c3o.onclick=()=>{try{CAM3.paint();toast("كاميرا 3D: فعّل «تفعيل» وبعدها «مدار 360° كامل»")}catch(e){toast("كاميرا 3D مش متاحة: "+(e&&e.message||e))}};
+ const c3r=el.querySelector("#cam3Orbit");if(c3r)c3r.onclick=()=>{try{CAM3.ensure3D&&CAM3.ensure3D();const st=CAM3.state();st.on=true;CAM3.orbit360();req()}catch(e){toast("مدار 360 فشل: "+(e&&e.message||e))}};
+}}
 
 
 // ===== blend modes + blur amount =====

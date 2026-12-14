@@ -53,10 +53,10 @@ const CAM3=(()=>{
   try{const c=document.createElement("canvas"),gl=c.getContext("webgl",{premultipliedAlpha:true,alpha:true,antialias:true,preserveDrawingBuffer:false});if(!gl)return null;
    const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
    const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,"attribute vec2 p;uniform mat4 m;varying vec2 uv;void main(){uv=vec2(p.x+.5,.5-p.y);gl_Position=m*vec4(p,0.,1.);}"));
-   gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 uv;uniform sampler2D t;uniform float a;void main(){vec4 c=texture2D(t,uv)*a;if(c.a<.003)discard;gl_FragColor=c;}"));
+   gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 uv;uniform sampler2D t;uniform float a;uniform float fl;void main(){vec2 q=uv;if(fl>0.5)q.x=1.0-q.x;vec4 c=texture2D(t,q)*a;if(c.a<.003)discard;gl_FragColor=c;}"));
    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error("link");
    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);
-   G={c,gl,p,b,m:gl.getUniformLocation(p,"m"),a:gl.getUniformLocation(p,"a"),tex:[],lay:[],loc:gl.getAttribLocation(p,"p")}}catch(e){console.error("cam3d gl",e);G=null}
+   G={c,gl,p,b,m:gl.getUniformLocation(p,"m"),a:gl.getUniformLocation(p,"a"),fl:gl.getUniformLocation(p,"fl"),tex:[],lay:[],loc:gl.getAttribLocation(p,"p")}}catch(e){console.error("cam3d gl",e);G=null}
   return G}
  const frag=(c,t)=>c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p;
  function strip(c){const k=c.kf?Object.assign({},c.kf):null;if(k){delete k.rx;delete k.ry;delete k.z3}const p=Object.assign({},c.p,{rx:0,ry:0});return Object.assign({},c,{p,kf:k&&Object.keys(k).length?k:null})}
@@ -101,6 +101,11 @@ const CAM3=(()=>{
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,lc);
    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   /* لو الطبقة ظهرها للكاميرا (مدار أكتر من 90°) بنعكس الإحداثي الأفقي في الشيدر،
+      فالنص يتقري صح من الضهر بدل ما يطلع مقلوب — ده اللي بيحصل في مدار 360°. */
+   {const M=it.M;const nx=M[8],ny=M[9],nz=M[10],cx=M[12],cy=M[13],cz=M[14];
+    const E=vp.E||[0,0,0];const facing=nx*(E[0]-cx)+ny*(E[1]-cy)+nz*(E[2]-cz);
+    gl.uniform1f(g.fl,facing<0?1:0)}
    gl.uniformMatrix4fv(g.m,false,mul(vp.VP,it.M));gl.uniform1f(g.a,it.op);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
   return g.c}
  /* موشن بلور كاميرا (اختياري): بيتحسب من سرعة الكاميرا نفسها على مدى الغالق،
