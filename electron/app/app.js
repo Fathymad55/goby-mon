@@ -1691,6 +1691,14 @@ function updateBannerEx(text,btnText,onClick,spinner){
   }catch(e){}
 })();
 
+/* رقم النسخة ظاهر جنب اسم المشروع — بيتقرأ من version.json وقت التشغيل،
+   فالمستخدم يقدر يعرف النسخة اللي شغالة من غير ما يفتح خصائص الملف. */
+(function verTag(){try{
+ const el=document.getElementById("verTag");if(!el)return;
+ const set=v=>{const t=String(v||"").trim();if(/^\d+(\.\d+)+$/.test(t)){el.textContent="v"+t;el.title="نسخة البرنامج: "+t}};
+ set(window.BUILD_VERSION);
+ fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(v=>set(v&&v.version)).catch(()=>{});
+}catch(e){}})();
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
   const localV=(window.BUILD_VERSION||VERSION||'0');
   const cmp=(a,b)=>{const A=String(a).split('.').map(Number),B=String(b).split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
@@ -1698,7 +1706,8 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.
   if(newer&&/^https?:$/.test(location.protocol)){
    try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch(e){}
    updateBanner(v.version)
-  }else if(manual)toast("أنت على آخر نسخة "+localV)}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
+  }else if(manual)toast("أنت على آخر نسخة "+localV);
+  try{const el=document.getElementById("verTag");if(el&&localV)el.textContent="v"+localV}catch(e){}}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
 if("serviceWorker"in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 setInterval(()=>checkUpdate(false),600000);
 // ================= INIT =================
