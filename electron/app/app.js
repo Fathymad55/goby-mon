@@ -3500,3 +3500,52 @@ function loadStickDemo(){
   },true);
  }catch(e){}
 })();
+
+/* ===== شريط تشغيل واضح تحت المعاينة: أزرار كبيرة، تشغيل/إيقاف، أول المشروع، إطار للخلف/للأمام، الزمن، تكرار ===== */
+(function(){
+ try{
+  var st=document.createElement('style');st.id='pbarX';
+  st.textContent=[
+   '#ctl{padding:6px 10px!important;min-height:52px!important;flex-wrap:nowrap!important;gap:8px!important}',
+   '#ctl #tp{position:static!important;left:auto!important;right:auto!important;top:auto!important;transform:none!important;display:flex!important;align-items:center!important;gap:6px!important;order:-2!important;flex:0 0 auto!important;z-index:auto!important}',
+   '#ctl #pvScrub{flex:1 1 auto!important;width:auto!important;min-width:70px!important;order:2!important}',
+   '#ctl #nw-box{order:3!important;flex:0 0 auto!important}',
+   '#ctl #tp button{min-width:42px!important;height:38px!important;font-size:15px!important;border-radius:11px!important;padding:0 9px!important;background:#1f2129!important;border:1px solid #33363f!important;color:#e6e8ee!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}',
+   '#ctl #tp #play{min-width:50px!important;height:42px!important;font-size:19px!important;background:linear-gradient(180deg,#2ea8ff,#1b7fe0)!important;border-color:#1b7fe0!important;color:#fff!important}',
+   '#ctl #tp #bLoop2{min-width:0!important;padding:0 9px!important;font-size:11px!important;font-weight:800!important;white-space:nowrap!important;letter-spacing:0}',
+   '#ctl #tp #bLoop2 .tlb{display:inline!important;font-size:inherit!important;font-weight:inherit!important;white-space:nowrap!important}',
+   '#ctl .tc{order:-1!important;font-size:12.5px!important;min-width:112px!important;flex:0 0 auto!important}',
+   '@media(max-width:560px){#ctl{flex-wrap:wrap!important;row-gap:6px!important}#ctl #tp button{min-width:44px!important;height:44px!important;font-size:16px!important}#ctl #tp #play{min-width:54px!important;height:48px!important;font-size:21px!important}#ctl #tp #bLoop2{min-width:0!important;padding:0 7px!important;font-size:10.5px!important}#ctl .tc{min-width:0!important;font-size:11.5px!important}}'
+  ].join("");
+  document.head.appendChild(st);
+  var tp=document.getElementById('tp');
+  if(tp){tp.style.setProperty('position','static','important');tp.style.setProperty('left','auto','important');tp.style.setProperty('transform','none','important');}
+  var bs=document.getElementById('bStart');if(bs){bs.title='أول المشروع (Home)';bs.onclick=function(e){e.preventDefault();seek(0)}}
+  var bb=document.getElementById('bBack');if(bb){bb.textContent='◀|';bb.title='إطار للخلف (←)';bb.onclick=function(e){e.preventDefault();seek(S.t-1/FPS())}}
+  var bf=document.getElementById('bFwd');if(bf){bf.textContent='|▶';bf.title='إطار للأمام (→)';bf.onclick=function(e){e.preventDefault();seek(S.t+1/FPS())}}
+  var LOOPKEY='montage_loop';
+  function paintLoop(){var b=document.getElementById('bLoop2');if(!b)return;
+   b.innerHTML='<span class="tlb" style="display:inline">'+(S.loop?'تكرار: نعم':'تكرار: لا')+'</span>';b.style.setProperty('white-space','nowrap','important');
+   b.style.setProperty('background',S.loop?'#1f6f4a':'#1f2129','important');
+   b.style.setProperty('border-color',S.loop?'#2f9e6b':'#33363f','important');
+   b.style.setProperty('color',S.loop?'#d7ffe9':'#e6e8ee','important');}
+  try{var lv=localStorage.getItem(LOOPKEY);S.loop=(lv===null)?true:(lv==='1')}catch(e){S.loop=true}
+  if(tp&&!document.getElementById('bLoop2')){
+   var lb=document.createElement('button');lb.id='bLoop2';lb.type='button';
+   lb.onclick=function(e){e.preventDefault();S.loop=!S.loop;try{localStorage.setItem(LOOPKEY,S.loop?'1':'0')}catch(_){}paintLoop();toast('التكرار: '+(S.loop?'شغال — بيرجع من أول المشروع':'مقفول'))};
+   tp.appendChild(lb);
+  }
+  paintLoop();setTimeout(paintLoop,800);
+  addEventListener('keydown',function(e){
+   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+   if(e.code==='Home'){e.preventDefault();seek(0)}
+   else if(e.code==='End'){e.preventDefault();seek(S.dur)}
+  });
+  setInterval(function(){
+   var b=document.getElementById('play');
+   if(b&&window.ICON){var w=S.playing?'pause':'play';if(b.dataset.ic!==w){b.dataset.ic=w;b.innerHTML=ICON(w,24)}}
+   var l=document.getElementById('bLoop2');
+   if(l&&((l.textContent||'').indexOf('نعم')>0)!==!!S.loop)paintLoop();
+  },250);
+ }catch(e){try{console.warn('pbar',e)}catch(_){}}
+})();
