@@ -379,7 +379,19 @@ function renderNow(){
  if(_n-_tcT>90){_tcT=_n;$("#tc").textContent=fmt(S.t)+" / "+fmt(S.dur);movePH()}
 }
 function fmt(t){const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,"0")+":"+s.toFixed(2).padStart(5,"0")}
-function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}if(actx.state==="suspended")actx.resume();return actx}
+/* سياق صوت واحد للبرنامج كله. مش بنعمل resume قبل ما المستخدم يلمس الصفحة:
+   كروم بيعتبره محاولة تشغيل من غير إيماءة فيطبع تحذير كل مرة، والفايدة صفر
+   لأن المتصفح مش هيشغّل الصوت برضه. أول لمسة بتفتح الصوت مرة واحدة. */
+let _acGesture=false;
+function _acArm(){if(_acGesture)return;_acGesture=true;
+ const go=()=>{try{if(actx&&actx.state==="suspended")actx.resume()}catch(e){}
+  window.removeEventListener("pointerdown",go,true);window.removeEventListener("keydown",go,true)};
+ window.addEventListener("pointerdown",go,true);window.addEventListener("keydown",go,true)}
+function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}
+ if(actx.state==="suspended"){
+  let ua=true;try{ua=!!(navigator.userActivation&&navigator.userActivation.hasBeenActive)}catch(e){}
+  if(ua){try{actx.resume()}catch(e){}}else _acArm()}
+ return actx}
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
 function bufferOf(c){if(c.buf){if(c.p.rev){if(!c.rb)c.rb=revBuf(c.buf);return c.rb}return c.buf}const a=ac();if(c.synth){const d=synth(c.synth,a.sampleRate),b=a.createBuffer(1,d.length,a.sampleRate);b.copyToChannel(d,0);return c.buf=b}return null}
 function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio"&&!(c.type==="studio"&&c._abuf))continue;const b=c.type==="audio"?bufferOf(c):c._abuf;if(!b)continue;const end=c.start+c.dur;if(end<=S.t)continue;
@@ -2763,7 +2775,7 @@ function expDialog(){
   el.querySelector("#exGo").onclick=async()=>{
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
    if(!window.__exSaveHandle&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
-    try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){try{console.warn("savePicker",e)}catch(_){}}
+    try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){/* إلغاء المستخدم لمربع الحفظ مش خطأ — من غير تحذير في الكونسول */if(!(e&&e.name==="AbortError")){try{console.warn("savePicker",e)}catch(_){}}}
    }
    EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
