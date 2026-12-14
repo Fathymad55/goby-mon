@@ -48,11 +48,14 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   }
  }
 
- function place(p){
-  if(!GRP)return;
+ /* حدود الجسم: بتتحسب مرة واحدة لكل مجسم عند التحميل (وضع bind) وبتتخزن،
+    لأن حسابها من العظام كل فريم كان بيغيّر المسافة مع كل حركة: نفس الكليب كان
+    بيطلع 77% في معاينة الأداة و42% في التايم لاين حسب اللحظة اللي اتقاست فيها. */
+ function bodyBox(){
+  if(!GRP)return null;
+  if(GRP.userData.__box)return GRP.userData.__box;
+  GRP.updateMatrixWorld(true);
   const box=new THREE.Box3(),v=new THREE.Vector3();let any=false;
-  /* حدود الجسم من هندسة المجسم نفسها مش من أصول العظام بس:
-     أصل الـSkinnedMesh غالبًا عند القدمين، فكان الكادر بيتمركز على النص والراس بتخرج. */
   GRP.traverse(o=>{
    if(o.isBone){o.getWorldPosition(v);box.expandByPoint(v);any=true}
    if((o.isSkinnedMesh||o.isMesh)&&o.geometry){
@@ -62,14 +65,21 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
     }catch(e){}
    }
   });
-  if(!any)return;
+  if(!any)return null;
   const size=new THREE.Vector3();box.getSize(size);
   const ctr=new THREE.Vector3();box.getCenter(ctr);
-  const d=Math.max(size.y,.6)*(p.dist||2.5)*1.12;   /* هامش فوق الراس وتحت القدم (التموضع الرأسي لسه محتاج ظبط) */
+  const o={y:size.y,cx:ctr.x,cy:ctr.y,cz:ctr.z};
+  GRP.userData.__box=o;
+  return o;
+ }
+ function place(p){
+  if(!GRP)return;
+  const bb=bodyBox();if(!bb)return;
+  const d=Math.max(bb.y,.6)*(p.dist||2.5)*1.12;   /* هامش فوق الراس وتحت القدم (التموضع الرأسي لسه محتاج ظبط) */
   const yaw=(p.spin||0)*Math.PI/180;
-  CAM.position.set(Math.sin(yaw)*d,ctr.y,Math.cos(yaw)*d);
-  CAM.lookAt(ctr.x,ctr.y+(p.ty||0),ctr.z);
-}
+  CAM.position.set(Math.sin(yaw)*d,bb.cy,Math.cos(yaw)*d);
+  CAM.lookAt(bb.cx,bb.cy+(p.ty||0),bb.cz);
+ }
 
  function attachModel(gl){
   try{GRP.children.slice().forEach(function(o){if(o.userData&&o.userData.__mdl)GRP.remove(o)})}catch(e){}
@@ -210,7 +220,13 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",
   help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
   defaults:()=>Object.assign({},DEF),
-  size:p=>({w:p.w,h:p.h}),
+  /* كانفس الأداة بياخد نسبة المشروع: كان مربع دايمًا، فالكليب في كادر عريض
+     بيتركّب بشكل مختلف والجسم بيطلع أصغر من 9:16. */
+  size:p=>{
+   const PJ=(function(){try{return (typeof S!=="undefined"&&S)?S:null}catch(e){return null}})();
+   if(PJ&&PJ.w&&PJ.h)return {w:Math.max(2,Math.round(PJ.w)),h:Math.max(2,Math.round(PJ.h))};
+   return {w:p.w||1080,h:p.h||1080};
+  },
   primeOne:async(p,t)=>{const c=document.createElement("canvas");c.width=p.w;c.height=p.h;for(let i=0;i<80;i++){render(c,p,t||0);if(GRP&&GRP.userData&&GRP.userData.ready)return;await new Promise(r=>setTimeout(r,250))}},
   /* جاهزية المجسم: المعاينة لازم ترسم الفريم الحقيقي بعد ما الموديل يجهز، مش قبله */
   isReady:()=>!!(GRP&&GRP.userData&&GRP.userData.ready),
