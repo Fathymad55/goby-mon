@@ -1824,8 +1824,6 @@ async function pickFontFolder(){
  if(window.showDirectoryPicker){try{const h=await showDirectoryPicker({mode:"read"});await ffAdd(h)}catch(e){}return}
  $("#fontdir").click()}
 $("#fontdir").onchange=async e=>{let n=0;for(const f of e.target.files){if(/\.(ttf|otf|woff2?)$/i.test(f.name)){try{const fam=f.name.replace(/\.\w+$/,"");const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);n++}catch(e){}}}toast("خطوط للجلسة دي: "+n+" (المتصفح ده مش بيحفظ الفولدر)");insp()};
-async function restoreFonts(){try{if(!window.indexedDB||!window.showDirectoryPicker)return;const all=await fdAll();let need=0;for(const [k,h] of all){if(!k.startsWith("fonts:"))continue;if((await h.queryPermission({mode:"read"}))==="granted")await loadFontsFromHandle(h);else need++}if(need){window.__fontsNeed=all;toast("دوس على 'خطوط' لتفعيل فولدرات الخطوط المحفوظة")}}catch(e){}}
-async function reGrant(){const all=window.__fontsNeed||[];for(const [k,h] of all){try{if((await h.requestPermission({mode:"read"}))==="granted")await loadFontsFromHandle(h)}catch(e){}}window.__fontsNeed=null;insp()}
 ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
