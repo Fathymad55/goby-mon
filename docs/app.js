@@ -2815,6 +2815,17 @@ function expDialog(){
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
+   /* تحذير مرة واحدة قبل التصدير: كليب نص لسه على النص الافتراضي أو فاضي */
+   if(!window.__exPlaceholderOk){
+    const bad=(S.clips||[]).filter(c=>c.type==="text"&&(!String(c.text||"").trim()||String(c.text||"").trim()==="اكتب نصك هنا"));
+    if(bad.length){
+     const names=bad.slice(0,3).map(c=>"نص #"+((S.clips.indexOf(c))+1)+" عند "+(+c.start||0).toFixed(1)+"ث ("+(String(c.text||"").trim()||"فاضي")+")").join("، ");
+     const more=bad.length>3?(" و"+(bad.length-3)+" كمان"):"";
+     const ok=await askBanner("فيه "+bad.length+" كليب نص لسه على النص الافتراضي أو فاضي: "+names+more+" — تكمّل التصدير كده؟","كمّل التصدير","رجوع");
+     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى — عدّل كليب النص الأول"}catch(_){}return}
+     window.__exPlaceholderOk=true;setTimeout(function(){window.__exPlaceholderOk=false},1500);
+    }
+   }
    if(!window.__exSaveHandle&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
     try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){/* إلغاء المستخدم لمربع الحفظ مش خطأ — من غير تحذير في الكونسول */if(!(e&&e.name==="AbortError")){try{console.warn("savePicker",e)}catch(_){}}}
    }
