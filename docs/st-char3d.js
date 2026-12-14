@@ -11,7 +11,8 @@
   woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
   teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"}
  };
- const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.5,ty:0,bg:"#20232c",ground:1,label:""};
+ /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:""};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
 
