@@ -286,6 +286,14 @@ button{transition:filter .12s,transform .12s,box-shadow .12s}button:active{trans
  #tlbar{max-height:none}
 }
 
+@media(max-width:430px){
+ /* على الموبايل شريط التايم لاين كان بياخد 197px (أربع صفوف) والكادر بيفضل صغير.
+    بنسيب الأساسي بس: مسار فيديو، مسار صوت، قص، حذف، والزوم. */
+ #tlbar #bTL,#tlbar #bTR,#tlbar #bRip,#tlbar #bDup,#tlbar #bSnapT,#tlbar #bFit,#tlbar #bZo,#tlbar #bZi{display:none!important}
+ #tlbar{gap:5px!important;padding:4px 6px!important;max-height:none}
+ #tlbar button{padding:4px 9px!important;font-size:12px!important}
+ #tlbar #zoom{flex:1;min-width:90px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <style>
