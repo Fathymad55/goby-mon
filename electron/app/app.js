@@ -2331,10 +2331,35 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
   s.connect(g);if(c.p.pan){const _p=oc.createStereoPanner();_p.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_p);_p.connect(master)}else g.connect(master);s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
- if(!any)return null;
+ if(!any){try{oc.close()}catch(_){}return null}
  const out=await oc.startRendering();
  if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
+ try{oc.close()}catch(_){}
  return out}
+/* الكتابة على القرص بالتدريج: بدل ما الملف كله يتجمع في الرام، mp4-muxer بيكتب
+   على ملف مؤقت في تخزين المتصفح (OPFS) وبعدين بنسلّمه كـFile من القرص —
+   ده اللي بيمنع الـOOM في المشاريع الطويلة. لو OPFS مش متاح بنرجع للطريقة القديمة. */
+async function exDiskTarget(ext){
+ try{
+  if(window.__exSaveHandle&&window.__exSaveHandle.createWritable&&window.Mp4Muxer&&Mp4Muxer.FileSystemWritableFileStreamTarget){
+   const fws=await window.__exSaveHandle.createWritable();
+   const cnt={n:0};
+   const ts=new TransformStream({transform(ch,ctrl){try{cnt.n+=(ch&&ch.byteLength)||0}catch(_){};ctrl.enqueue(ch)}});
+   const pipe=ts.readable.pipeTo(fws);
+   return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ts.writable),name:window.__exSaveHandle.name,direct:true,
+     done:async()=>{try{await ts.writable.close()}catch(_){};try{await pipe}catch(_){};const f=await window.__exSaveHandle.getFile();return f}};
+  }
+  if(!(navigator.storage&&navigator.storage.getDirectory))return null;
+  if(!(window.Mp4Muxer&&Mp4Muxer.FileSystemWritableFileStreamTarget))return null;
+  const root=await navigator.storage.getDirectory();
+  try{for await(const [nm,h] of root.entries()){if(/^goby-exp-/.test(nm)){try{await root.removeEntry(nm)}catch(_){}}}}catch(_){}
+  const nm="goby-exp-"+Date.now()+"."+ext;
+  const fh=await root.getFileHandle(nm,{create:true});
+  const ws=await fh.createWritable();
+  return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ws),name:nm,
+    done:async()=>{await ws.close();const f=await fh.getFile();return f}};
+ }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
+}
 async function fastExport(o){window.__EXPORTING=1;try{return await fastExport0(o)}finally{window.__EXPORTING=0;req()}}
 let EXPSESS=null,EXPPAUSED=null;
 function expHasPaused(){return !!(EXPPAUSED||(EXPSESS&&EXPSESS.paused&&!EXPSESS.done))}
@@ -2475,14 +2500,31 @@ async function expRun(X){
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
   await new Promise(r=>setTimeout(r,0))
  }
- await X.ve.flush();
- b.textContent="تجهيز الصوت…";const ab=X.acodec?await renderAudioOffline(X.ED,X.SR,t0):null;
- if(ab){const ae=new AudioEncoder({output:(ch,m)=>X.muxer.addAudioChunk(ch,m),error:e=>X.err=e});ae.configure({codec:X.acodec[0],sampleRate:X.SR,numberOfChannels:2,bitrate:128000});
-  const CH=4800,L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;
-  for(let o=0;o<ab.length;o+=CH){const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);const ad=new AudioData({format:"f32-planar",sampleRate:X.SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/X.SR*1e6),data:d});ae.encode(ad);ad.close();if((o/CH)%50===0)await new Promise(r=>setTimeout(r,0))}
+ expStage("video-flush:start");await X.ve.flush();expStage("video-flush:done");
+ b.textContent="تجهيز الصوت…";
+ if(X.acodec){const ae=new AudioEncoder({output:(ch,m)=>X.muxer.addAudioChunk(ch,m),error:e=>X.err=e});
+  ae.configure({codec:X.acodec[0],sampleRate:X.SR,numberOfChannels:2,bitrate:128000});
+  /* صوت متدفق: بنرسم ونرمّز نوافذ ٢٠ ثانية ونحررها على طول، بدل ما نبني بافر المشروع كله في الرام */
+  const WIN=20,CH=4800;let aDone=0;
+  for(let w=0;w<X.ED-0.001;w+=WIN){
+   const len=Math.min(WIN,X.ED-w);
+   const ab=await renderAudioOffline(len,X.SR,t0+w);
+   const L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;
+   for(let o=0;o<ab.length;o+=CH){
+    const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);
+    d.set(L.subarray(o,o+n),0);d.set(R.subarray(o,o+n),n);
+    const ad=new AudioData({format:"f32-planar",sampleRate:X.SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round((w*X.SR+o)/X.SR*1e6),data:d});
+    ae.encode(ad);ad.close();
+    while(ae.encodeQueueSize>16)await new Promise(r=>setTimeout(r,2));
+   }
+   aDone+=len;expStage("audio "+Math.round(aDone)+"/"+Math.round(X.ED));expProg("صوت "+Math.round(aDone)+" / "+Math.round(X.ED)+" ث");
+   await new Promise(r=>setTimeout(r,0));
+  }
   await ae.flush()}
- X.muxer.finalize();
- let blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ expStage("finalize:start");X.muxer.finalize();expStage("finalize:done");
+ let blob=null;
+ if(X.dsk){try{expStage("disk:done:start");blob=await X.dsk.done();expStage("disk:done:end");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
+ if(!blob)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
  if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0&&window.REMUX&&window.REMUX.aacFix){
   try{b.textContent="تحويل الصوت لـ AAC…";expProg("المتصفح مش بيدعم ترميز AAC — بنحوّل الصوت بمحرك ffmpeg المدمج عشان الملف يتبعت على واتساب…");
    const fx=await window.REMUX.aacFix(blob);
@@ -2490,7 +2532,8 @@ async function expRun(X){
   }catch(e){try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
- await deliverBlob(blob,X.isW?"webm":"mp4");expBarSet(1);S.t=0;req();
+ if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}else{await deliverBlob(blob,X.isW?"webm":"mp4")}
+ expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
  window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
@@ -2511,8 +2554,9 @@ async function expResume(){
  if(!(rec.i>0)||rec.i>=total)return false;
  if(!st.mv)return false;
  pause();
- const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:st.mv,...(st.ma?{audio:st.ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:st.mv,...(st.ma?{audio:st.ma}:{}),fastStart:"in-memory"});
- const X={norm:{mul:st.mul,container:isW?"webm":"mp4",vc:st.vc||"avc",t0,t1},mul:st.mul,fps,W,H,t0,t1,ED:t1-t0,total,SR,isW,codec,acodec,muxer,i:rec.i,TD:0,err:null,t00:performance.now(),paused:false,done:false,resumed:true,bitrate:st.bitrate,mv:st.mv,ma:st.ma,forceKey:true};
+ const dsk0=(!isW)?await exDiskTarget("mp4"):null;
+ const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:st.mv,...(st.ma?{audio:st.ma}:{})}):new Mp4Muxer.Muxer({target:(dsk0?dsk0.target:new Mp4Muxer.ArrayBufferTarget()),video:st.mv,...(st.ma?{audio:st.ma}:{}),fastStart:"in-memory"});
+ const X={norm:{mul:st.mul,container:isW?"webm":"mp4",vc:st.vc||"avc",t0,t1},mul:st.mul,fps,W,H,t0,t1,ED:t1-t0,total,SR,isW,codec,acodec,muxer,i:rec.i,TD:0,err:null,t00:performance.now(),paused:false,done:false,resumed:true,bitrate:st.bitrate,mv:st.mv,ma:st.ma,forceKey:true,dsk:dsk0};
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate:st.bitrate||6e6,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
@@ -2542,6 +2586,7 @@ if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
 // ================= EXPORT PANEL (frame-stepped) =================
 let EXPUI=null;
 function expProg(t){if(EXPUI&&EXPUI.st){EXPUI.st.textContent=t}else{const b=$("#bExp");if(b)b.textContent=t}}
+function expStage(n){try{localStorage.setItem("goby.expstage",n+" @"+Date.now());window.__stage=n}catch(_){}}
 function expBarSet(p){try{const w=document.getElementById("exPW"),b=document.getElementById("exPB");if(!w||!b)return;if(p==null){w.style.display="none";b.style.width="0%";return}w.style.display="";b.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+"%"}catch(e){}}
 function expFmtT(sec){sec=Math.max(0,Math.round(sec));if(sec<60)return sec+" ث";const m=Math.floor(sec/60),r=sec%60;if(m<60)return m+" د"+(r?" "+r+" ث":"");const h=Math.floor(m/60);return h+" س "+(m%60)+" د"}
 function expEta(done,total,t00){const el=Math.max(.001,(performance.now()-t00)/1000),rate=el/Math.max(1,done),per=rate*1000;
@@ -2712,6 +2757,9 @@ function expDialog(){
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
+   if(!window.__exSaveHandle&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
+    try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){try{console.warn("savePicker",e)}catch(_){}}
+   }
    EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
