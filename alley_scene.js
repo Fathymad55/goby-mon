@@ -46,6 +46,10 @@
   };
   const regAll=function(){
    regLib();
+   /* المكتبة بتفهرس العناصر من الشبكة نفسها وقت organize، والشبكة كانت
+      اتبنت قبل ما ملفات المشاهد تسجّل بقية أنواع الخلفيات (كان الفهرس بيوقف
+      عند ٤٨ عنصر). فبنعيد بناء الشبكة دلوقتي وبعدها نفهرس. */
+   try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
    try{if(window.LIB&&typeof LIB.organize==="function")LIB.organize()}catch(e){}
    ensureTile();
   };
