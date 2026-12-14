@@ -1514,9 +1514,26 @@ async function slowExport(){if(!window.MediaRecorder)return toast("المتصف�
  const stream=ec.captureStream(FPS());dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
  const mime=["video/mp4;codecs=avc1","video/webm;codecs=vp9,opus","video/webm"].find(m=>MediaRecorder.isTypeSupported(m));
  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),ch=[];rec.ondataavailable=e=>ch.push(e.data);
- const done=new Promise(r=>rec.onstop=r);S.t=0;S.playing=true;tStart=0;t0=performance.now();startAudio(dest);rec.start(500);
+ const done=new Promise(r=>rec.onstop=r);S.t=0;S.playing=false;
+ /* قبل ما نسجل: قفل كل فيديو على زمن البداية واستنى الـseek يخلص، عشان أول فريم ما يبقاش فاضي */
+ const primeSeek=async()=>{const ps=[];for(const c of S.clips){if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
+   const lt=S.t-c.start;if(lt<0||lt>c.dur)continue;const want=(c.p.in||0)+lt*(c.p.speed||1);
+   try{c.el.pause()}catch(e){}
+   if(Math.abs(c.el.currentTime-want)>0.02){ps.push(new Promise(r=>{const h=()=>{c.el.removeEventListener("seeked",h);r()};c.el.addEventListener("seeked",h);setTimeout(r,900)}));try{c.el.currentTime=want}catch(e){}}}
+   return Promise.all(ps)};
+ await primeSeek();tStart=0;t0=performance.now();startAudio(dest);rec.start(500);
+ /* التصدير بيقفل كل فيديو على الزمن الصح بدل ما يسيبه شغال: قبل كده كان الفيديو بيكمل تشغيل لوحده
+    فالإطار المصدَّر ما كانش بيطابق لحظة التايم لاين (الاوفرلاي صح والفيديو مزحوط زمنيًا). */
+ const expSeek=()=>{let ready=true;for(const c of S.clips){if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
+  const lt=S.t-c.start;if(lt<0||lt>c.dur)continue;const want=(c.p.in||0)+lt*(c.p.speed||1);
+  if(c.el.paused===false)try{c.el.pause()}catch(e){}
+  if(c.el.seeking||Math.abs(c.el.currentTime-want)>0.05){ready=false;if(Math.abs(c.el.currentTime-want)>0.05)try{c.el.currentTime=want}catch(e){}}}
+  return ready};
  try{if(window.STCLIP)STCLIP.pq=1}catch(e){}
- const b=$("#bExp");let lf=-1;const step=()=>{const raw=(performance.now()-t0)/1000;if(raw>=S.dur){rec.stop();return}const fr=Math.floor(raw*FPS());if(fr===lf){requestAnimationFrame(step);return}lf=fr;S.t=fr/FPS();draw(ex,S.t,S.w,S.h,1);b.textContent="تصدير "+Math.round(S.t/S.dur*100)+"%";requestAnimationFrame(step)};step();await done;
+ const b=$("#bExp");let lf=-1;const step=()=>{const raw=(performance.now()-t0)/1000;if(raw>=S.dur){rec.stop();return}const fr=Math.floor(raw*FPS());if(fr===lf){requestAnimationFrame(step);return}lf=fr;S.t=fr/FPS();
+  const ready=expSeek();if(!ready&&performance.now()-(window.__expLastDraw||0)<260){requestAnimationFrame(step);return}
+  window.__expLastDraw=performance.now();
+  draw(ex,S.t,S.w,S.h,1);b.textContent="تصدير "+Math.round(S.t/S.dur*100)+"%";requestAnimationFrame(step)};step();await done;
  S.playing=false;stopAudio();b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),ext=mime.includes("mp4")?"mp4":"webm";
  if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}S.t=0;req();toast("تم التصدير")}
