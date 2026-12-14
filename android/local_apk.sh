@@ -149,7 +149,8 @@ for d in ("docs", "dist"):
         json.dump(meta, open(os.path.join(t, "android.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 print("metadata:", meta["apkVersion"], meta["bytes"], meta["sha256"][:12])
 PY
-git -C "$ROOT" add docs/android.json 2>/dev/null || true
+cp "$ROOT/docs/android.json" "$ROOT/dist/android.json" 2>/dev/null || true
+git -C "$ROOT" add docs/android.json dist/android.json 2>/dev/null || true
 if ! git -C "$ROOT" diff --cached --quiet; then
   git -C "$ROOT" -c user.name="goby-signer" -c user.email="signer@localhost" commit -q -m "android: signed $TAG APK published ($BYTES bytes, sha256 ${SHA:0:12})"
   git -C "$ROOT" push "https://x-access-token:$TOKEN@github.com/$REPO" main >/dev/null 2>&1 && echo "metadata pushed"
