@@ -86,20 +86,31 @@
   const n=Math.max(1,Math.min(240,Math.round(dur*fps)));
   const w=await wkBoot();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-  const masks=new Array(n);let i=0;
+  const masks=new Array(n);let i=0,bad=0;
   for(;i<n;i++){
    if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
    await seekTo(v,Math.min(dur-0.001,i/fps));
-   g.drawImage(v,0,0,W,H);
-   const bmp=await createImageBitmap(cv);
-   const m=await new Promise(function(res,rej){
-    const on=function(e){const d=e.data||{};if(d.t==='mask'&&d.i===i){w.removeEventListener('message',on);res(d)}else if(d.t==='err'){w.removeEventListener('message',on);rej(new Error(d.m))}};
-    w.addEventListener('message',on);w.postMessage({t:'frame',i:i,bmp:bmp},[bmp]);
-   });
-   masks[i]=m.m?new Uint8Array(m.m):null;
+   /* الفريم اللي بعد السيك ممكن يترسم فاضي (الفيديو لسه بيفكّ ترميز)، والموديل
+      بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
+      لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
+   let m=null;
+   for(let att=0;att<4;att++){
+    g.drawImage(v,0,0,W,H);
+    const bmp=await createImageBitmap(cv);
+    m=await new Promise(function(res,rej){
+     const on=function(e){const d=e.data||{};if(d.t==='mask'&&d.i===i){w.removeEventListener('message',on);res(d)}else if(d.t==='err'){w.removeEventListener('message',on);rej(new Error(d.m))}};
+     w.addEventListener('message',on);w.postMessage({t:'frame',i:i,bmp:bmp},[bmp]);
+    });
+    const arr=m&&m.m?new Uint8Array(m.m):null;
+    let nz=0;if(arr)for(let k=0;k<arr.length;k+=7){if(arr[k]>8)nz++}
+    if(arr&&nz*7>arr.length*0.01){masks[i]=arr;break}
+    masks[i]=arr||null;
+    await new Promise(function(r){setTimeout(r,120)});
+   }
+   if(!masks[i]||masks[i].every(function(x){return x<=8}))bad++;
    if(onProg)onProg((i+1)/n);
   }
-  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n};
+  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad};
   return vMeta;
  }
  function maskCanvas(arr,w,h,strength){
@@ -280,7 +291,13 @@
     const t0=performance.now();
     try{
      await buildVideoMasks(v,(f)=>{pf.style.width=Math.round(f*100)+'%';st.textContent='بيشيل الخلفية… '+Math.round(f*100)+'%'},()=>vCancel);
-     st.textContent='تم — '+vMeta.n+' فريم في '+((performance.now()-t0)/1000).toFixed(1)+' ث';
+     if(vMeta.bad&&vMeta.bad>Math.max(1,Math.floor(vMeta.n*0.3))){
+      /* بلاغ صادق: لو أغلب الفريمات رجعت ماسك فاضي، ده فشل مش نجاح */
+      st.textContent='فشل: '+vMeta.bad+' من '+vMeta.n+' فريم مفيش فيهم شخص اتعرّف عليه — جرّب فيديو فيه شخص واحد واضح قصاد الكاميرا';
+      st.style.color='#ff9a9a';vMasks=null;vMeta=null;
+     }else{
+      st.textContent='تم — '+vMeta.n+' فريم في '+((performance.now()-t0)/1000).toFixed(1)+' ث'+(vMeta.bad?(' (فيه '+vMeta.bad+' فريم مش واضح)'):'');
+     }
     }catch(e){
      const m=String((e&&e.message)||e);
      st.textContent=(m.indexOf('__CANCEL__')>=0)?'اتلغى — '+Math.round(performance.now()-t0)+'ms':'فشل: '+m;
