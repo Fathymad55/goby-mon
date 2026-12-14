@@ -2364,6 +2364,9 @@ async function expStart(norm){
   if(c0.type!=="studio"||!c0.st||!c0.st.tool)continue;
   try{const t3=(window.STC&&STC.get)?STC.get(c0.st.tool):null;if(t3&&typeof t3.primeOne==="function")await t3.primeOne(c0.st.params||{},0)}catch(e){}
  }
+ /* لازم نفك صوت الفيديو قبل ما نقرر إن فيه صوت: قبل كده الشرط كان بيسأل عن c.abuf
+    وهو لسه ما اتفكش، فالنتيجة كانت دايماً «مفيش صوت» والمسار السريع بيطلع من غير صوت. */
+ try{await ensureClipAudio()}catch(e){}
  const hasAudio=S.clips.some(c=>{
   if(c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute))return true;
   if(c.type==="studio"&&c.st&&c.st.tool){try{const t2=(window.STC&&STC.get)?STC.get(c.st.tool):null;return !!(t2&&typeof t2.audioTrack==="function")}catch(e){return false}}
