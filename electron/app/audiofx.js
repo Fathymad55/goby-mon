@@ -55,17 +55,17 @@ function fxRender(buf,fx){
    const wet=oc.createGain();wet.gain.value=d.echo*.55;
    node.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);
    const mix=oc.createGain();dry.connect(mix);wet.connect(mix);node=mix}
+  /* صدى حقيقي: ConvolverNode بيفتح بـimpulse بيتبني من fxImpulse (ضجيج
+     بيتلاشى أُسّيًا). قبل كده كان شبكة تأخير (٣ تأخيرات + تغذية راجعة) —
+     بتدّي تكرار مسموع مش صدى. القوة بتطول الذيل وبترفع المبلول. */
   if(d.rev>0){const w=Math.min(1,d.rev);
-   const dry=oc.createGain();dry.gain.value=1-w*.5;
-   const wet=oc.createGain();wet.gain.value=w*.6;
-   const pre=oc.createDelay(1);pre.delayTime.value=.03;
-   const d1=oc.createDelay(1);d1.delayTime.value=.11;
-   const d2=oc.createDelay(1);d2.delayTime.value=.19;
-   const fb=oc.createGain();fb.gain.value=.42+w*.25;
-   const lp=oc.createBiquadFilter();lp.type="lowpass";lp.frequency.value=3200;
+   const dry=oc.createGain();dry.gain.value=1-w*.35;
+   const wet=oc.createGain();wet.gain.value=w*1.8;
+   const pre=oc.createDelay(1);pre.delayTime.value=.02;
+   const cv=oc.createConvolver();cv.normalize=true;
+   cv.buffer=fxImpulse(oc,.55+w*1.8);
    node.connect(dry);dry.connect(oc.destination);
-   node.connect(pre);pre.connect(d1);d1.connect(d2);d2.connect(lp);lp.connect(fb);fb.connect(d1);
-   lp.connect(wet);wet.connect(oc.destination);
+   node.connect(pre);pre.connect(cv);cv.connect(wet);wet.connect(oc.destination);
   }else{node.connect(oc.destination)}
   src.start(0);
   oc.startRendering().then(async b=>{
