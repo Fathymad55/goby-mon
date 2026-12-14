@@ -57,7 +57,12 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
-function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
+function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;
+ /* لو المسار اللي وقع عليه العنصر مشغول في نفس اللحظة، بنحطه على أول مسار
+    فاضي من نفس النوع (وبنعمل مسار جديد لو كله مشغول) بدل ما يتكدس فوق غيره
+    ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
+ try{if(!noOverlap(c.track,c)){const _pf=placeFree(c,c.track);if(_pf&&_pf.id!=null)c.track=_pf.id}}catch(e){}
+ c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
  if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur+1);if(sel)S.sel=c.id;
  /* الكاميرا 3D شغالة؟ الطبقة الجديدة تدخل المشهد فوراً بدل ما تفضل مسطّحة */
  try{if(window.CAM3&&S.cam3&&S.cam3.on&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
