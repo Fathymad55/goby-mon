@@ -479,6 +479,9 @@
     function placeTop() {
       var t = document.getElementById('top');
       var b = t ? Math.round(t.getBoundingClientRect().bottom) : 46;
+      /* شريط مساحات العمل تحت الشريط العلوي — المساعد يقف تحته مش فوقه */
+      var w = document.getElementById('wstabs');
+      if (w && w.getBoundingClientRect().height > 0) b = Math.round(w.getBoundingClientRect().bottom);
       el.style.setProperty('--asstTop', (b + 2) + 'px');
     }
     var bA = document.getElementById('bAsst');
