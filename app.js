@@ -2249,10 +2249,11 @@ function expFail(e){
   "رام: "+(navigator.deviceMemory||"?")+"جيجا"].join("\n");
  expLog("export",msg);
  try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");
-  EXPUI.st.textContent="فشل ✖";EXPUI.el.classList.remove("hide")}}catch(_){}
+  expBarSet(null);EXPUI.st.textContent="فشل ✖";EXPUI.el.classList.remove("hide")}}catch(_){}
  try{console.error("[EXPORT]",msg)}catch(_){}
  return det}
 async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHook(blob,ext);
+ if(window.__exSaveHandle){const h=window.__exSaveHandle;try{const w=await h.createWritable();await w.write(blob);await w.close();window.__lastFileName=h.name;try{window.__lastBlobURL=URL.createObjectURL(blob)}catch(_){}toast("اتحفظ: "+h.name);return}catch(e){try{console.warn("saveHandle",e)}catch(_){}toast("مقدرتش أكتب في المكان اللي اخترته — الملف هينزل في التنزيلات")}}
  if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
  else if(window.montageNative&&window.montageNative.saveBlob){
   const nm=autoName(ext);
@@ -2261,7 +2262,7 @@ async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHo
   }catch(e){const m=String((e&&e.message)||e);expLog("save",m);
    throw new Error("مش قادر يحفظ الملف على الجهاز ("+m+") — جرّب اسم تاني أو مجلد تاني")}
  }
- else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}}
+ else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;const _nm=(typeof autoName==="function"?autoName(ext):("video."+ext));l.download=_nm;l.click();window.__lastFileName=_nm;window.__lastBlobURL=u}}
 async function pickVpCodec(w,h,fps){for(const c of ["vp09.00.10.08","vp09.00.31.08","vp8"]){try{const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:8e6,framerate:fps});if(s.supported){VCHW=false;VCHWN="مشفّر برمجي (VP9)";window.__ENCINFO={codec:c,hw:"software",hwName:VCHWN,tries:[c+":ok"]};try{console.log("[enc] VP9",c,VCHWN)}catch(e){};return c}}catch(e){}}return null}
 const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
  hevc:["hvc1.1.6.L123.B0","hvc1.1.6.L120.B0","hvc1.1.6.L93.B0","hev1.1.6.L93.B0"],
@@ -2437,12 +2438,13 @@ async function mbPrep(){
 }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
- X.paused=false;window.__EXPPAUSE=false;
+ X.paused=false;window.__EXPPAUSE=false;window.__EXPCANCEL=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
   if(X.__li!==X.i){X.__li=X.i;X.__lt=__now}
   else if(__now-(X.__lt||__now)>45000)throw new Error("التصدير واقف من غير تقدّم عند فريم "+(X.i+1)+" من "+total+" — غالبًا الذاكرة أو الترميز على الجهاز ده. جرّب تقليل جودة التصدير أو مدة أقصر");
+  if(window.__EXPCANCEL){window.__EXPCANCEL=false;try{await X.ve.flush()}catch(e){};try{X.ve.close()}catch(e){};X.done=true;expBarSet(null);expProg("اتلغى التصدير — مفيش ملف اتحفظ");return}
   if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
    try{await X.ve.flush()}catch(e){}
    try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}
@@ -2467,7 +2469,8 @@ async function expRun(X){
   X.ve.encode(fr,{keyFrame:kf});fr.close();
   while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
   if(X.err)throw X.err;
-  if(i%6===0)expProg("فريم "+(i+1)+" / "+total+" • "+fps+" fps • "+W+"×"+H+(VCHWN?" • "+VCHWN:""));
+  if(i%3===0||i===total-1){const e2=expEta(i+1,total,X.t00);expBarSet((i+1)/total);
+   expProg("فريم "+(i+1)+" / "+total+" • "+Math.round((i+1)/total*100)+"% • فاضل ≈ "+expFmtT(e2.left)+" • "+Math.round(e2.per)+" مللي/فريم")}
   /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
   await new Promise(r=>setTimeout(r,0))
@@ -2487,7 +2490,7 @@ async function expRun(X){
   }catch(e){try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
- await deliverBlob(blob,X.isW?"webm":"mp4");S.t=0;req();
+ await deliverBlob(blob,X.isW?"webm":"mp4");expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
  window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
@@ -2539,12 +2542,17 @@ if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
 // ================= EXPORT PANEL (frame-stepped) =================
 let EXPUI=null;
 function expProg(t){if(EXPUI&&EXPUI.st){EXPUI.st.textContent=t}else{const b=$("#bExp");if(b)b.textContent=t}}
+function expBarSet(p){try{const w=document.getElementById("exPW"),b=document.getElementById("exPB");if(!w||!b)return;if(p==null){w.style.display="none";b.style.width="0%";return}w.style.display="";b.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+"%"}catch(e){}}
+function expFmtT(sec){sec=Math.max(0,Math.round(sec));if(sec<60)return sec+" ث";const m=Math.floor(sec/60),r=sec%60;if(m<60)return m+" د"+(r?" "+r+" ث":"");const h=Math.floor(m/60);return h+" س "+(m%60)+" د"}
+function expEta(done,total,t00){const el=Math.max(.001,(performance.now()-t00)/1000),rate=el/Math.max(1,done),per=rate*1000;
+ window.__EXRATE=window.__EXRATE?(window.__EXRATE*.7+per*.3):per;try{window.__EXRATE_RES=S.w*S.h}catch(e){}
+ return {left:rate*(total-done),per:per}}
 function expSummary(kind,d){
  const expTxt=(d.dur*d.fps).toFixed(0);
  let s=d.frames?("خلص: "+kind+" • "+d.frames+" فريم • "+d.fps+" fps • "+d.W+"×"+d.H+" • "+d.dur.toFixed(2)+" ث • "+Math.round(d.bytes/1024)+"KB • الوقت "+(d.secs||0).toFixed(1)+" ث\nالمتوقع = "+d.dur.toFixed(2)+" × "+d.fps+" = "+expTxt+" فريم — المحسوب فعليًا: "+d.frames):("خلص: "+kind+" • "+d.dur.toFixed(2)+" ث • "+Math.round(d.bytes/1024)+"KB • 48kHz استيريو 16-bit");
  if(d.sc)s+="\nفحص الناتج: "+d.sc;
  if(EXPUI&&EXPUI.sum){EXPUI.sum.textContent=s;EXPUI.sum.style.display="block";EXPUI.st.textContent="تم ✔"}
- window.__lastExportSummary=s;
+ window.__lastExportSummary=s;try{const dn=document.getElementById("exDone");if(dn)dn.style.display="flex"}catch(e){}
 }
 async function exportWav(){
  pause();expProg("تجهيز الصوت…");const SR=48000;const ab=await renderAudioOffline(S.dur,SR);
@@ -2618,8 +2626,12 @@ function expDialog(){
    <div id="exInfo" class="ds-note" style="background:#0006;border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-m);padding:8px;white-space:pre-wrap"></div>
    <p class="ds-note" style="margin:6px 0 0">أول تصدير بيحمّل محرك ffmpeg (حوالي 32 ميجا) مرة واحدة بس — بعد كده بيتحفظ على الجهاز ومش بيتحمّل تاني.</p>
    <div class="ds-row" style="align-items:flex-start"><div id="exDev" class="ds-note" style="margin:0;flex:2"></div><button type="button" id="exDevGo" class="ds-btn gh" style="flex:0 0 auto;padding:6px 9px;font-size:11.5px">طبّق المقترح</button></div>
-   <div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exPause" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏸ إيقاف</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
+      <div id="exFile" class="ds-note" style="margin:6px 0 0;background:#0006;border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-m);padding:8px;white-space:pre-wrap;line-height:1.7"></div>
+   <div class="ds-row" style="margin-top:6px"><button type="button" id="exPick" class="ds-btn gh" style="flex:0 0 auto;padding:6px 9px;font-size:11.5px">اختار مكان الحفظ</button><div id="exPath" class="ds-note" style="margin:0;flex:2"></div></div>
+<div class="ds-row" style="margin-top:10px"><button type="button" id="exGo" class="ds-btn pri">ابدأ التصدير</button><button type="button" id="exPause" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏸ إيقاف</button><button type="button" id="exStop" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">⏹ إلغاء</button><button type="button" id="exX" class="ds-btn gh" style="flex:0 0 auto;min-width:92px">إغلاق</button></div>
+   <div id="exPW" style="display:none;margin-top:10px;height:10px;border-radius:6px;background:#0008;border:1px solid var(--ds-cardLn);overflow:hidden"><div id="exPB" style="height:100%;width:0%;background:linear-gradient(90deg,#22bbdd,#5fd97a);transition:width .12s linear"></div></div>
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
+   <div id="exDone" style="display:none;margin-top:8px;gap:6px"><button type="button" id="exOpen" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">افتح الملف</button><button type="button" id="exWhere" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">أين الملف؟</button><button type="button" id="exAgain" class="ds-btn pri" style="flex:1;padding:6px 8px;font-size:11.5px">إعادة التصدير</button></div>
    <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
    <div id="exErr" class="hide" style="margin-top:8px;padding:9px;border-radius:var(--ds-r-m);background:#3a1016;border:1px solid #7a2634;color:#ffd9de;font-size:11.5px;line-height:1.65">
      <div style="font-weight:700;margin-bottom:4px">سبب الفشل (التفاصيل كاملة تحت)</div>
@@ -2664,11 +2676,27 @@ function expDialog(){
  el.querySelector("#exErrLog").onclick=()=>{let a=[];try{a=JSON.parse(localStorage.getItem("goby.errlog")||"[]")}catch(e){}
   stNote(a.length?("آخر "+a.length+" خطأ:\n\n"+a.map(x=>x.t.slice(11,19)+" — "+x.msg).join("\n")):"مفيش أخطاء مسجلة")};
   el.querySelector("#exX").onclick=()=>{el.classList.add("hide")};
+  const exExt=()=>{const k=el.querySelector("#exKind").value;return k==="mp4"?"mp4":k};
+  const paintFile=()=>{const f=document.getElementById("exFile");if(!f)return;const ext=exExt();
+   const nm=(window.__exSaveHandle&&window.__exSaveHandle.name)||(typeof autoName==="function"?autoName(ext):("goby."+ext));
+   f.textContent="الملف: "+nm+"\nمكان الحفظ: "+(window.__exSaveHandle?("المكان اللي اخترته — "+window.__exSaveHandle.name):"مجلد التنزيلات (Downloads)");
+   const pth=document.getElementById("exPath");if(pth)pth.textContent=window.__exSaveHandle?"":"تقدر تختار مكان تاني قبل البدء";};
+  paintFile();
+  el.querySelector("#exPick").onclick=async()=>{const ext=exExt();
+   if(!window.showSaveFilePicker){toast("المتصفح ده مش بيدعم اختيار مكان — الملف هينزل في التنزيلات");return}
+   try{const h=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});window.__exSaveHandle=h;paintFile();toast("هيتحفظ: "+h.name)}catch(e){}};
+  el.querySelector("#exStop").onclick=()=>{if(window.__EXPORTING){window.__EXPCANCEL=true;EXPUI.st.textContent="بيلغي…"}else toast("مفيش تصدير شغال دلوقتي")};
+  el.querySelector("#exOpen").onclick=()=>{const u=window.__lastBlobURL;if(u){window.open(u,"_blank")}else toast("مفيش ملف من تصدير في الجلسة دي")};
+  el.querySelector("#exWhere").onclick=()=>{toast(window.__exSaveHandle?("المكان: "+window.__exSaveHandle.name):("المكان: مجلد التنزيلات — الملف: "+(window.__lastFileName||"—")))};
+  el.querySelector("#exAgain").onclick=()=>{const dn=document.getElementById("exDone");if(dn)dn.style.display="none";const sm=document.getElementById("exSum");if(sm)sm.style.display="none";el.querySelector("#exGo").click()};
   el.querySelector("#exPause").onclick=()=>{if(window.__EXPORTING){window.__EXPPAUSE=true;EXPUI.st.textContent="بيوقف بعد الفريم الحالي…"}else toast("مفيش تصدير شغال دلوقتي")};
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
   const info=()=>{try{if(el.__probe)el.__probe()}catch(e){}const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
    const vcTxt=(k==="mp4"||k==="mkv")?(" • ترميز "+(VC_NAMES[S.vcodec||"avc"]||"H.264")):(k==="mov"?" • ترميز H.264":(k==="webm"?" • ترميز VP9":""));
-  EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+vcTxt+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}};
+  EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+vcTxt+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}
+   try{const _b=(window.__EXRATE?window.__EXRATE*Math.max(.25,(S.w*S.h)/Math.max(1,window.__EXRATE_RES||S.w*S.h)):(window.MB?65:208));
+    EXPUI.info.textContent+="\nالوقت المتوقع ≈ "+expFmtT(_b*tot/1000)+" • ~"+Math.round(_b)+" مللي/فريم (بيتحدّث من المعدل الحقيقي أثناء التصدير)";}catch(e){}
+   try{if(typeof paintFile==="function")paintFile()}catch(e){}};
   const rOn=()=>{const on=el.querySelector("#exRange").checked;el.querySelector("#exT0").disabled=!on;el.querySelector("#exT1").disabled=!on;info()};
   el.querySelector("#exRange").onchange=rOn;el.querySelector("#exT0").oninput=info;el.querySelector("#exT1").oninput=info;
   el.querySelector("#exT1").value=(S.dur||0).toFixed(2);
