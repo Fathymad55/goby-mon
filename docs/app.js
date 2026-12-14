@@ -3744,8 +3744,12 @@ function loadStickDemo(){
      if(total+b.size>CAP){manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:false});continue}
      total+=b.size;manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:true,mime:b.type||""});
      files.push({name:m.name,data:await b64(b)})}
-    var proj={app:"goby-mon",format:"gobyproj",v:1,savedAt:new Date().toISOString(),
+    var proj={app:"goby-mon",format:"gobyproj",v:2,savedAt:new Date().toISOString(),
       w:S.w,h:S.h,dur:S.dur,fps:FPS(),master:S.master,
+      /* كاميرا المشروع 3D ومفاتيحها: من غيرهم المشروع بيتفتح من غير الكاميرا */
+      cam3:S.cam3?Object.assign({},S.cam3):null,
+      camK3:(S.camK3||[]).map(function(k){return {t:k.t,v:Object.assign({},k.v),e:k.e||"ease",pos:k.pos||null,target:k.target||null}}),
+      camMode:S.camMode||null,
       clips:S.clips.map(cleanClip),media:manifest,files:files};
     var blob=new Blob([JSON.stringify(proj)],{type:"application/json"});
     var u=URL.createObjectURL(blob),a=document.createElement("a");
@@ -3761,6 +3765,12 @@ function loadStickDemo(){
     pause();
     S.clips=[];S.media=[];S.sel=null;S.msel=[];
     S.w=proj.w||S.w;S.h=proj.h||S.h;S.dur=proj.dur||12;try{if(proj.fps)localStorage.montage_fps=proj.fps}catch(e){}
+    /* رجّع كاميرا 3D ومفاتيحها زي ما اتحفظوا */
+    try{ S.cam3=proj.cam3?Object.assign({},proj.cam3):null;
+      S.camK3=(proj.camK3||[]).map(function(k){return {t:+k.t,v:Object.assign({},k.v||{}),e:k.e||"ease",pos:k.pos||null,target:k.target||null}});
+      S.camMode=proj.camMode||null;
+      if(window.CAM3&&CAM3.paint)setTimeout(function(){try{CAM3.paint()}catch(e){}},60);
+    }catch(e){}
     var byName={};
     for(var i=0;i<(proj.files||[]).length;i++){
      var f=proj.files[i],man=(proj.media||[])[i]||{};
