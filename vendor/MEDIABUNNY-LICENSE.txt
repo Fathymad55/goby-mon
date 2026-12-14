@@ -1,0 +1,4 @@
+mediabunny (https://github.com/Vanilagy/mediabunny) - version 1.66.7
+Licensed under the Mozilla Public License 2.0 (MPL-2.0).
+The library is bundled unmodified as vendor/mediabunny.min.mjs.
+Full license text: https://www.mozilla.org/en-US/MPL/2.0/
