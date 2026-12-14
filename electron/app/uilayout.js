@@ -104,8 +104,9 @@
    if(!hasFiles(e))return;
    if(e.target.closest&&e.target.closest("#lanes"))return;   // التايم لاين بيعالج اللي عليه بنفسه
    e.preventDefault();e.stopPropagation();
-   const fs=[...(e.dataTransfer.files||[])];
-   if(fs.length&&typeof importFiles==="function")importFiles(fs);
+   /* الاستيراد نفسه في app.js (dropToTimeline) — هنا بنمنع المتصفح بس من فتح الملف،
+      عشان الملف مايتضافش مرتين في المكتبة */
+   e.dataTransfer&&(e.dataTransfer.dropEffect="copy");
   },true);
  }
 
