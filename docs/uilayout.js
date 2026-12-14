@@ -365,3 +365,20 @@
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
  setTimeout(boot,1200);
 })();
+
+/* mobile: keep the timeline toolbar and the transport row on one scrollable line,
+   so the preview keeps a real height instead of collapsing to a sliver */
+(function(){
+  function apply(){
+    var m=(window.innerWidth||0)<=820;
+    ["tlbar","ctl"].forEach(function(id){
+      var e=document.getElementById(id); if(!e)return;
+      if(m){e.style.flexWrap="nowrap";e.style.overflowX="auto";e.style.overflowY="hidden";}
+      else{e.style.flexWrap="";e.style.overflowX="";e.style.overflowY="";}
+    });
+    var st=document.getElementById("stage"); if(st) st.style.minHeight=m?"0":"";
+  }
+  apply();
+  window.addEventListener("resize",apply);
+  [300,1200,2600,4000,6000].forEach(function(ms){setTimeout(apply,ms);});
+})();
