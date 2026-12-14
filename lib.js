@@ -280,7 +280,10 @@ LIB.organize=function(){
  var km=keyMap(t),items=[];
  Array.prototype.slice.call(g.children).forEach(function(el){
   if(!el.classList||!el.classList.contains("it"))return;
-  var sp=el.lastElementChild;
+  /* الاسم في بلاطة المكتبة جوه <span>، وآخر عنصر في البلاطة هو زر النجمة.
+     الكود كان بياخد آخر عنصر فكان بيفهرس كل البلاطات باسم "★"، وبالتالي
+     البحث والتصنيفات والمفضلة كانوا كلهم على نفس المفتاح. */
+  var sp=el.querySelector("span")||el.lastElementChild;
   var label=sp&&sp.textContent?String(sp.textContent).trim():"";
   var key=km[label]||label;
   items.push({el:el,label:label,key:key,cat:catOf(t,key),t:norm(label+" "+key)});

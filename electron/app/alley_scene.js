@@ -49,8 +49,10 @@
    /* المكتبة بتفهرس العناصر من الشبكة نفسها وقت organize، والشبكة كانت
       اتبنت قبل ما ملفات المشاهد تسجّل بقية أنواع الخلفيات (كان الفهرس بيوقف
       عند ٤٨ عنصر). فبنعيد بناء الشبكة دلوقتي وبعدها نفهرس. */
+   /* buildGrid نفسه ملفوف في lib.js عشان يعمل organize بعده، فمش بننادي
+      organize تاني — النداء التاني بيفهرس الشبكة المرسومة (٤٨ عنصر) وبيمسح
+      الفهرس الكامل. */
    try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
-   try{if(window.LIB&&typeof LIB.organize==="function")LIB.organize()}catch(e){}
    ensureTile();
   };
   regAll();
