@@ -1,9 +1,9 @@
 {
-  "apkVersion": "0.99.345",
-  "versionCode": 99345,
-  "url": "https://github.com/Fathymad55/goby-mon/releases/download/v0.99.345/Goby-mon.apk",
+  "apkVersion": "0.99.348",
+  "versionCode": 99348,
+  "url": "https://github.com/Fathymad55/goby-mon/releases/download/v0.99.348/Goby-mon.apk",
   "stable": "https://github.com/Fathymad55/goby-mon/releases/latest/download/Goby-mon.apk",
-  "sha256": "d5a736983f0a7260cd4310cedc6563e222ab06a6ee498dda8a7d91f84f6b3992",
-  "bytes": 307424521,
-  "built": "2026-12-14T16:16:48Z"
+  "sha256": "1e6c062fdf1156668ea80dbf61fe3c7d6167d02346e87fe0104e4c4469f0b295",
+  "bytes": 307424721,
+  "built": "2026-12-14T17:03:49Z"
 }

@@ -3853,6 +3853,8 @@ function loadStickDemo(){
      c.id=++S.uid;S.clips.push(c);
     }
     try{if(window.CA&&CA.checkProject)CA.checkProject()}catch(e){}
+    /* مشروع فيه خلفية الحارة: موديولها بيتحمّل قبل الرندر */
+    try{if(window.MODneedForProject)MODneedForProject(S.clips)}catch(e){}
     try{sizeCanvas()}catch(e){}
     buildTL();insp();req();try{layerThumbs()}catch(e){}
     toast("المشروع اتفتح: "+S.clips.length+" عنصر"+(proj.files&&proj.files.length<((proj.media||[]).length)?" — فيه ملفات ميديا محتاجة استيراد يدوي":""));
