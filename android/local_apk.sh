@@ -114,14 +114,19 @@ SHA="$(sha256sum "$APK" | cut -d' ' -f1)"; BYTES="$(stat -c%s "$APK")"
 echo "signed ok: $BYTES bytes sha256 $SHA cert $EXPECTED_DISPLAY"
 
 # 5. publish as a release asset
-curl -sS -X POST "${auth[@]}" -H "Content-Type: application/vnd.android.package-archive" \
-  --data-binary "@$APK" "https://uploads.github.com/repos/$REPO/releases/$REL_ID/assets?name=$ASSET" \
-  -o /tmp/local_apk_upload.json
-python3 - <<PY
-import json
-d=json.load(open("/tmp/local_apk_upload.json"))
-print("uploaded:", d.get("name"), d.get("size"), d.get("state"), d.get("browser_download_url") or d.get("message"))
-PY
+UP_OK=0
+for try in 1 2; do
+  curl -sS -X POST "${auth[@]}" -H "Content-Type: application/vnd.android.package-archive" \
+    --data-binary "@$APK" "https://uploads.github.com/repos/$REPO/releases/$REL_ID/assets?name=$ASSET" \
+    -o /tmp/local_apk_upload.json || true
+  if python3 "$ROOT/android/apk_upload_check.py" "$BYTES"; then UP_OK=1; break; fi
+  echo "upload attempt $try failed, retrying" >&2
+  sleep 5
+done
+if [ "$UP_OK" != "1" ]; then
+  echo "UPLOAD FAILED: asset not published - keeping the previous android.json" >&2
+  exit 5
+fi
 
 # 6. publish the update metadata the app reads
 git -C "$ROOT" checkout -q main 2>/dev/null || true
