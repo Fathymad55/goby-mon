@@ -1150,7 +1150,18 @@ function buildTabs(){
 const BGcount=()=>Object.keys(BG).length*PAL.length;
 const TXT=[];{const styles=[["عنوان كبير",{size:120,col:"#fff"}],["عنوان بوب",{size:110,anim:"pop",col:"#fff",stroke:"#000"}],["نيون",{size:100,col:"#fff",glow:"#6c8cff",anim:"blurIn"}],["كبسولة",{size:70,col:"#fff",pill:"#6c8cffcc",anim:"fadeUp"}],["كتابة",{size:70,anim:"type"}],["سفلي",{size:56,col:"#fff",pill:"#000a",anim:"slideR",y:.85}]];
  const cols=["#ffffff","#ffd166","#ff7ab6","#7dd3fc","#86efac"];styles.forEach(s=>cols.forEach(c=>TXT.push([s[0],{...s[1],col:s[1].pill||s[1].glow?s[1].col:c,glow:s[1].glow&&(c==="#ffffff"?s[1].glow:c)}])))}
-function thumb(drawFn){const k=document.createElement("canvas");k.width=k.height=96;try{drawFn(k.getContext("2d"),96)}catch(e){}return k}
+/* رسم مصغّرات المكتبة: كان بيحصل كله في نفس اللحظة اللي بتتبني فيها الشبكة،
+   وتبويب المؤثرات فيه مئات البلاطات فكان بيجمّد الواجهة ~٢ ثانية. دلوقتي
+   الرسم بيتأجل لدفعات صغيرة بعد ما الشبكة تظهر، فالتبويب يفتح فورًا
+   والمصغّرات تكمّل في الخلفية. */
+let _thumbQ=null,_thumbTimer=0;
+function _thumbFlush(){_thumbTimer=0;if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
+ const t0=performance.now();
+ while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();try{it[1](it[0].getContext("2d"),96)}catch(e){}}
+ if(_thumbQ.length)_thumbTimer=setTimeout(_thumbFlush,0);else _thumbQ=null}
+function thumb(drawFn){const k=document.createElement("canvas");k.width=k.height=96;
+ if(_thumbQ){_thumbQ.push([k,drawFn]);if(!_thumbTimer)_thumbTimer=setTimeout(_thumbFlush,0);return k}
+ try{drawFn(k.getContext("2d"),96)}catch(e){}return k}
 const LIBFAV=new Set((function(){try{return JSON.parse(localStorage.getItem("goby.libfav")||"[]")}catch(e){return []}})());
 let FAVON=false;
 const ITB={bg:"V",media:"V",text:"T",shape:"S",sfx:"A",trans:"TR",filt:"FX",fx:"FX",wb:"WB",mg:"MG",quran:"Q"};
@@ -1353,6 +1364,8 @@ function vfxGrid(add){
     e.innerHTML='<div style="padding:10px;color:var(--mu);font-size:12px">مفيش مؤثرات في التصنيف ده</div>';g.appendChild(e)}
 }
 function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
+ /* المصغّرات بتتجمّع وتترسم بعد البناء بدل ما تجمّد التبويب */
+ _thumbQ=[];
  const bar=document.createElement("div");bar.className="libBar";
  bar.innerHTML='<button class="libTab'+(FAVON?"":" on")+'" data-f="0">الكل</button><button class="libTab'+(FAVON?" on":"")+'" data-f="1">\u2605 المفضلة</button><span class="libCnt"></span>';
  setTimeout(function(){
@@ -1373,6 +1386,8 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),()=>{const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return toast("اختار عنصر الأول");c.trIn=k;insp();req();S.t=c.start;seek(c.start);if(!S.playing)play()})}
  if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");c.filt=k;insp();req()})}
  if(tab==="wb"){wbPanel(add,g)}
+ /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
+ try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
  if(tab==="mg"){mgPanel(add,g)}
  if(tab==="fx"){fxHub(add,g);try{window.fxPackGrid&&fxPackGrid(add,g)}catch(e){}}
  if(tab==="sfx"){for(const _s of (window.SFX||[]))add(_s.ar+" · تسجيل حقيقي",thumb((x,sz)=>{x.fillStyle="#101a2e";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 15px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("♪",sz/2,sz/2-7);x.font="700 8px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText(_s.licence||"CC0",sz/2,sz/2+13)}),()=>addSfx(_s));
