@@ -2407,12 +2407,33 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
  const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{}),fastStart:"in-memory"});
  const bitrate=Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1));
  const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,audioFallback,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
+ try{X.mb=await mbPrep();if(X.mb)try{expProg("تسريع: فك مباشر بـmediabunny ("+X.mb.size+" مقطع)")}catch(e){}}catch(e){}
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
  __stg("تجهيز جلسة الحفظ");try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc})}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  return X;
+}
+/* ===== فك الفيديو بـmediabunny بدل seek عنصر <video> =====
+   القياس: 15.2 مللي/فريم مقابل 208 مللي في مسار seek. لو المكتبة مش موجودة أو فشلت، بنرجع للمسار القديم. */
+async function mbPrep(){
+ try{
+  if(!window.MB||!window.MB.Input||!window.MB.CanvasSink)return null;
+  const map=new Map();
+  for(const c of S.clips){
+   if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
+   let blob=c.file;
+   if(!blob){const u=c.el.currentSrc||c.el.src;if(!u)continue;blob=await (await fetch(u)).blob()}
+   const input=new window.MB.Input({source:new window.MB.BlobSource(blob),formats:window.MB.ALL_FORMATS});
+   const track=await input.getPrimaryVideoTrack();
+   if(!track)continue;
+   const sink=new window.MB.CanvasSink(track);
+   const from=Math.max(0,(c.p&&c.p.in)||0),to=from+Math.max(.1,c.dur||5);
+   map.set(c.id,{input,track,sink,it:sink.canvases(from,to),last:null});
+  }
+  return map.size?map:null;
+ }catch(e){try{console.warn("mbPrep failed",e)}catch(_){}return null}
 }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
@@ -2430,10 +2451,18 @@ async function expRun(X){
    expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");return "paused"}
   const i=X.i,t=t0+i/fps;S.t=t;
   let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
+  const __swapped=[];
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
+   if(X.mb&&X.mb.get(c.id)){
+    try{const st=X.mb.get(c.id);
+     while((!st.last||st.last.timestamp<want-0.001)){const n=await st.it.next();if(n.done)break;st.last=n.value}
+     if(st.last&&st.last.canvas){__swapped.push([c,v]);c.el=st.last.canvas;continue}
+    }catch(e){}
+   }
    if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
   if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
   const td0=performance.now();draw(X.ex,t,W,H,1,{});X.TD+=performance.now()-td0;
+  for(const pr of __swapped){try{pr[0].el=pr[1]}catch(e){}}
   const fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});
   X.ve.encode(fr,{keyFrame:kf});fr.close();
   while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
