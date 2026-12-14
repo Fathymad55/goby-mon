@@ -96,7 +96,15 @@ const BG={
 // ---------- Shapes (soft 3D "clay" look)
 const SHAPES={circle:"دائرة",rect:"مستطيل",pill:"كبسولة",star:"نجمة",ring:"حلقة",line:"خط",tri:"مثلث",heart:"قلب"};
 const COLS=["#6c8cff","#ff7ab6","#34d399","#fbbf24","#f87171","#a78bfa","#22d3ee","#ffffff"];
+/* لون مش سليم في مشروع قديم أو ملف متعدَّل كان بيرمي استثناء جوه الرسم
+   (addColorStop بيفشل) فالطبقة كلها كانت بتختفي. بنستبدله بلون افتراضي
+   بدل ما نرمي. */
+const COLRE=/^(#[0-9a-f]{3,8}|rgba?\(|hsla?\(|transparent$|[a-z]{3,20}$)/i;
+const COLTEST=document.createElement("canvas").getContext("2d");
+function colOK(v){if(typeof v!=="string")return false;const s=v.trim();if(!s)return false;
+ if(!COLRE.test(s))return false;try{COLTEST.fillStyle="#010203";COLTEST.fillStyle=s;return true}catch(e){return false}}
 function drawShape(c,k,x,y,w,h,col,soft){
+ if(!colOK(col))col="#6c8cff";
  c.save();c.translate(x,y);
  if(soft){c.shadowColor="#0007";c.shadowBlur=Math.min(w,h)*.25;c.shadowOffsetY=Math.min(w,h)*.08}
  const g=c.createLinearGradient(-w/2,-h/2,w/2,h/2);g.addColorStop(0,"#ffffffcc");g.addColorStop(.35,col);g.addColorStop(1,"#00000055");
