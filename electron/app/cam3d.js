@@ -42,10 +42,10 @@ const CAM3=(()=>{
   const n=d0*.04,fa=d0*40,t=1/Math.tan(cm.fov*R/2),a=w/h;
   const P=new Float32Array([t/a,0,0,0, 0,t,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0]);
   return{VP:mul(P,V),V,E}}
- function model(w,h,z,rx,ry){const cx=Math.cos(rx*R),sx=Math.sin(rx*R),cy=Math.cos(ry*R),sy=Math.sin(ry*R);
+ function model(w,h,z,rx,ry,tx,ty){const cx=Math.cos(rx*R),sx=Math.sin(rx*R),cy=Math.cos(ry*R),sy=Math.sin(ry*R);
   // M = T(z) * Ry * Rx * S(w,h)
   const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1],Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
-  const Sc=[w,0,0,0, 0,h,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,z,1];
+  const Sc=[w,0,0,0, 0,h,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, +(tx||0),+(ty||0),z,1];
   return mul(new Float32Array(Tm),mul(new Float32Array(Ry),mul(new Float32Array(Rx),new Float32Array(Sc))))}
  // ---- WebGL ----
  let G=null,tried=false;
@@ -79,9 +79,11 @@ const CAM3=(()=>{
    const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
    const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
-   let M=model(w,h,z,P.rx||0,P.ry||0);
-   if(proj&&Math.abs(z)>1){const r0=scrW(model(w,h,0,P.rx||0,P.ry||0)),r1=scrW(M);
-    if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k,h*k,z,P.rx||0,P.ry||0)}}
+   /* مقاس وموضع كل طبقة في العالم: sc3 (مقاس) وx3/y3 (إزاحة أفقية/رأسية بوحدات الكادر) */
+   const sc3=(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3, x3=+(P.x3||0), y3=+(P.y3||0);
+   let M=model(w*sc3,h*sc3,z,P.rx||0,P.ry||0,x3,y3);
+   if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
+    if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}
    const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(g.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
