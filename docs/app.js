@@ -3735,7 +3735,7 @@ function loadStickDemo(){
    try{ if(m.file instanceof Blob) return m.file; }catch(e){}
    try{ var u=(m.el&&(m.el.currentSrc||m.el.src))||""; if(!u) return null; var r=await fetch(u); if(!r.ok) return null; return await r.blob(); }catch(e){ return null }
   }
-  function cleanClip(c){var o={};for(var k in c){if(k==="el"||k==="file"||k==="buf"||k==="abuf"||k==="rb"||k==="th"||k==="lot"||k==="seq"||k==="mediaName")continue;if(typeof c[k]==="function")continue;o[k]=c[k]}return o}
+  function cleanClip(c){var o={};for(var k in c){if(k==="el"||k==="file"||k==="buf"||k==="abuf"||k==="rb"||k==="th"||k==="lot"||k==="seq")continue;if(typeof c[k]==="function")continue;o[k]=c[k]}return o}
   async function saveProj(){
    try{
     var files=[],total=0,manifest=[];
@@ -3744,6 +3744,15 @@ function loadStickDemo(){
      if(total+b.size>CAP){manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:false});continue}
      total+=b.size;manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:true,mime:b.type||""});
      files.push({name:m.name,data:await b64(b)})}
+    /* كل كليب ميديا لازم يطلع من الملف مربوط باسم ميديته. الكليبات اللي بتتعمل
+       برمجيًا (سكربتات/قوالب) مبيبقى عندها name، فالربط كان بيضيع والصور
+       كانت بتفتح فاضية. هنا بنربط عن طريق عنصر الميديا نفسه قبل الحفظ. */
+    var elName=new Map();
+    for(var mi=0;mi<S.media.length;mi++){var mm=S.media[mi];if(mm&&mm.el)elName.set(mm.el,mm.name)}
+    for(var ci=0;ci<S.clips.length;ci++){var cc=S.clips[ci];
+     if((cc.type==="media"||cc.type==="audio")&&!cc.mediaName){
+      var nm2=cc.name||elName.get(cc.el);
+      if(nm2)cc.mediaName=nm2}}
     var proj={app:"goby-mon",format:"gobyproj",v:2,savedAt:new Date().toISOString(),
       w:S.w,h:S.h,dur:S.dur,fps:FPS(),master:S.master,
       cam3:S.cam3?Object.assign({},S.cam3):null,
@@ -3782,11 +3791,17 @@ function loadStickDemo(){
      var rec={name:man.name,kind:kind,dur:man.dur,el:el,file:new File([blob],man.name||"media",{type:blob.type})};
      S.media.push(rec);byName[man.name]=rec;
     }
+    /* احتياطي للملفات القديمة اللي اتخزنت من غير ربط: بنوزّع الميديا
+       المستوردة على كليبات الميديا بالترتيب بدل ما تفتح فاضية. */
+    var unlinked=[];
+    for(var ui=0;ui<S.media.length;ui++)unlinked.push(S.media[ui]);
     for(var k=0;k<proj.clips.length;k++){
      var c=proj.clips[k];
      if(c.type==="media"||c.type==="audio"){
       var nm=c.mediaName||c.name,m2=byName[nm];
-      if(m2){c.el=m2.el;c.file=m2.file;c.mediaName=m2.name}
+      if(!m2){for(var uj=0;uj<unlinked.length;uj++){var cand=unlinked[uj];
+        if(!cand._used&&(c.type==="audio")===(cand.kind==="audio")){m2=cand;break}}}
+      if(m2){c.el=m2.el;c.file=m2.file;c.mediaName=m2.name;m2._used=true;delete byName[m2.name]}
      }
      c.id=++S.uid;S.clips.push(c);
     }
