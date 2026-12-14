@@ -62,7 +62,7 @@ function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if
     ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
  try{if(!noOverlap(c.track,c)){const _pf=placeFree(c,c.track);if(_pf&&_pf.id!=null)c.track=_pf.id}}catch(e){}
  c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
- if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur+1);if(sel)S.sel=c.id;
+ if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);if(sel)S.sel=c.id;
  /* الكاميرا 3D شغالة؟ الطبقة الجديدة تدخل المشهد فوراً بدل ما تفضل مسطّحة */
  try{if(window.CAM3&&S.cam3&&S.cam3.on&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
  /* إضافة عنصر واحد بتبني فورًا زي الأول؛ لكن إضافة كتير في نفس اللحظة (استيراد/لصق) بتتبني مرة واحدة
@@ -840,7 +840,7 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=()=>{TLDRAG=0;TLPEND=0;el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);window.removeEventListener("pointerup",up);
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
-  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur-1){S.dur=Math.ceil(c.start+c.dur+1)}buildTL();insp();req()};
+  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req()};
  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);window.addEventListener("pointerup",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
@@ -854,7 +854,7 @@ function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.du
 function trimTo(side){const c=sel();if(!c)return;if(S.t<=c.start||S.t>=c.start+c.dur)return toast("حط المؤشر داخل العنصر");snap();
  if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req()}
 function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
- for(const c of L){const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);made.push(n.id);S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur+1))}
+ for(const c of L){const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);made.push(n.id);S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur))}
  S.msel=made;S.sel=made[0];buildTL();req();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
@@ -1740,7 +1740,7 @@ function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.s
   var b=document.createElement("button");b.className="cmIb";b.title=a[1];b.innerHTML=ICON(a[0],18);b.onclick=function(){hideCM();a[2]()};irow.appendChild(b)});
  cm.insertBefore(irow,cm.firstChild);
  cm.style.display="flex";cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8))+"px"}
-function fitDur(L){const end=Math.max(...L.map(k=>k.start+k.dur));if(isFinite(end)&&end>S.dur-1)S.dur=Math.ceil(end+1)}
+function fitDur(L){const end=Math.max(...L.map(k=>k.start+k.dur));if(isFinite(end)&&end>S.dur)S.dur=Math.ceil(end)}
 function durMenu(x,y,L){const cur=(L[0]&&L[0].dur)||S.defDur||5;
  cm.innerHTML=`<div style="padding:10px;width:220px;color:#fff">مدة ${L.length>1?L.length+" عناصر":"العنصر"} (ثانية)<input type="number" id="dv" min=".1" step=".1" value="${cur.toFixed(1)}" style="width:100%;margin:6px 0"><div style="display:flex;gap:4px;flex-wrap:wrap">${[1,2,3,5,8,10].map(v=>`<button data-v="${v}" style="flex:1;padding:4px 0">${v}s</button>`).join("")}</div><button id="dok" style="width:100%;margin-top:8px;padding:6px">تطبيق</button><label style="display:block;margin-top:8px;font-size:11px;color:#bbb"><input type="checkbox" id="ddef" style="width:auto"> خليها الافتراضية للعناصر الجديدة</label></div>`;
  cm.style.display="block";cm.style.left=Math.max(6,Math.min(x,innerWidth-250))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8,innerHeight-220))+"px";
@@ -3332,7 +3332,7 @@ function qBuildUI(g){
     const credit="نص القرآن: Tanzil Project — CC BY 3.0";
     addClip({type:"text",track:"text",text:credit,start:t,dur:Math.max(4,dur),p:{size:34,col:"#ffffff",y:.9,anim:"fadeUp"}},false);
    }
-   S.dur=Math.max(S.dur,Math.ceil(t+dur+1));S.sel=made[0]?made[0].id:null;buildTL();insp();req();
+   S.dur=Math.max(S.dur,Math.ceil(t+dur));S.sel=made[0]?made[0].id:null;buildTL();insp();req();
    msg.textContent="اتضاف "+made.length+" آية من سورة "+q.s[i].n.replace(/^سُورَةُ\s*/,"");
   };
  }).catch(e=>{msg.textContent=e.message});
