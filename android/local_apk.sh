@@ -111,6 +111,8 @@ if [ "$GOT" != "$EXPECTED_SHA256" ]; then
   echo "SIGNATURE MISMATCH: got $GOT expected $EXPECTED_SHA256 - not publishing" >&2; exit 4
 fi
 SHA="$(sha256sum "$APK" | cut -d' ' -f1)"; BYTES="$(stat -c%s "$APK")"
+mkdir -p /tmp/keep-apk && cp "$APK" "/tmp/keep-apk/Goby-mon-$TAG.apk" && echo "kept /tmp/keep-apk/Goby-mon-$TAG.apk"
+if [ "${SKIP_UPLOAD:-0}" = "1" ]; then echo "SKIP_UPLOAD: $TAG $BYTES $SHA"; exit 0; fi
 echo "signed ok: $BYTES bytes sha256 $SHA cert $EXPECTED_DISPLAY"
 
 # 5. publish as a release asset

@@ -2301,8 +2301,16 @@ async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_C
  try{console.log("[enc] no encoder for",kind,"|",tries.join(" , "))}catch(e){}
  return null}
 async function pickCodec(w,h,fps){return pickCodecKind("avc",w,h,fps)}
-async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src))||(c.type==="audio"&&!c.buf&&!c.synth&&(c.file||c.src)));
- for(const c of pend){try{const f=c.file||null;const buf=f?await f.arrayBuffer():await (await fetch(c.src)).arrayBuffer();const _dec=await ac().decodeAudioData(buf);if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec}catch(e){c.noAud=true}}
+/* كاش لصوت المصدر: قبل كده كل كليب كان بيفك صوت الملف من أول وجديد، فمشروع فيه ٣ مقاطع
+   من نفس فيديو 1080p طويل كان بيفك ٣ نسخ من نفس الـAudioBuffer في الذاكرة (مئات الميجا) → كراش التصدير. */
+window.__audCache=window.__audCache||new Map();
+function _audKey(c){try{if(c.file&&c.file.name)return "f:"+c.file.name+":"+c.file.size;const u=(c.el&&(c.el.currentSrc||c.el.src))||c.src||"";return "u:"+u}catch(e){return "x:"+c.id}}
+async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src||c.el))||(c.type==="audio"&&!c.buf&&!c.synth&&(c.file||c.src)));
+ for(const c of pend){try{
+   const key=_audKey(c);let _dec=window.__audCache.get(key);
+   if(!_dec){const f=c.file||null;const raw=f?await f.arrayBuffer():await (await fetch((c.el&&(c.el.currentSrc||c.el.src))||c.src)).arrayBuffer();_dec=await ac().decodeAudioData(raw);window.__audCache.set(key,_dec)}
+   if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec
+  }catch(e){c.noAud=true}}
  return pend.length}
 async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAudio()}catch(e){}
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
@@ -3586,4 +3594,80 @@ function loadStickDemo(){
    if(l&&((l.textContent||'').indexOf('نعم')>0)!==!!S.loop)paintLoop();
   },250);
  }catch(e){try{console.warn('pbar',e)}catch(_){}}
+})();
+
+/* ===== حفظ المشروع كملف .gobyproj وفتحه تاني من الواجهة ===== */
+(function(){
+ try{
+  var CAP=80*1024*1024; /* أقصى حجم لملفات الميديا اللي بتتحفظ جوه المشروع */
+  function b64(blob){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1]||"")};fr.onerror=rej;fr.readAsDataURL(blob)})}
+  async function blobOf(m){
+   try{ if(m.file instanceof Blob) return m.file; }catch(e){}
+   try{ var u=(m.el&&(m.el.currentSrc||m.el.src))||""; if(!u) return null; var r=await fetch(u); if(!r.ok) return null; return await r.blob(); }catch(e){ return null }
+  }
+  function cleanClip(c){var o={};for(var k in c){if(k==="el"||k==="file"||k==="buf"||k==="abuf"||k==="rb"||k==="th"||k==="lot"||k==="seq"||k==="mediaName")continue;if(typeof c[k]==="function")continue;o[k]=c[k]}return o}
+  async function saveProj(){
+   try{
+    var files=[],total=0,manifest=[];
+    for(var i=0;i<S.media.length;i++){var m=S.media[i];var b=await blobOf(m);
+     if(!b){manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:false});continue}
+     if(total+b.size>CAP){manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:false});continue}
+     total+=b.size;manifest.push({name:m.name,kind:m.kind,dur:m.dur,embedded:true,mime:b.type||""});
+     files.push({name:m.name,data:await b64(b)})}
+    var proj={app:"goby-mon",format:"gobyproj",v:1,savedAt:new Date().toISOString(),
+      w:S.w,h:S.h,dur:S.dur,fps:FPS(),master:S.master,
+      clips:S.clips.map(cleanClip),media:manifest,files:files};
+    var blob=new Blob([JSON.stringify(proj)],{type:"application/json"});
+    var u=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=u;a.download="project-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".gobyproj";a.click();
+    setTimeout(function(){try{URL.revokeObjectURL(u)}catch(e){}},4000);
+    toast("المشروع اتحفظ كملف ("+Math.round(blob.size/1024)+" كيلوبايت)");
+   }catch(e){toast("حفظ المشروع فشل: "+(e&&e.message||e))}
+  }
+  async function openProj(file){
+   try{
+    var proj=JSON.parse(await file.text());
+    if(proj.format!=="gobyproj")return toast("الملف ده مش مشروع Goby mon");
+    pause();
+    S.clips=[];S.media=[];S.sel=null;S.msel=[];
+    S.w=proj.w||S.w;S.h=proj.h||S.h;S.dur=proj.dur||12;try{if(proj.fps)localStorage.montage_fps=proj.fps}catch(e){}
+    var byName={};
+    for(var i=0;i<(proj.files||[]).length;i++){
+     var f=proj.files[i],man=(proj.media||[])[i]||{};
+     var bin=atob(f.data),len=bin.length,u8=new Uint8Array(len);
+     for(var j=0;j<len;j++)u8[j]=bin.charCodeAt(j);
+     var blob=new Blob([u8],{type:man.mime||"application/octet-stream"});
+     var url=URL.createObjectURL(blob),kind=man.kind||"video",el;
+     if(kind==="image"){el=new Image();el.src=url;await el.decode().catch(function(){});}
+     else{el=document.createElement(kind==="audio"?"audio":"video");el.src=url;el.preload="auto";el.playsInline=true;
+      await new Promise(function(r){el.onloadeddata=r;el.onerror=r;setTimeout(r,4000)})}
+     var rec={name:man.name,kind:kind,dur:man.dur,el:el,file:new File([blob],man.name||"media",{type:blob.type})};
+     S.media.push(rec);byName[man.name]=rec;
+    }
+    for(var k=0;k<proj.clips.length;k++){
+     var c=proj.clips[k];
+     if(c.type==="media"||c.type==="audio"){
+      var nm=c.mediaName||c.name,m2=byName[nm];
+      if(m2){c.el=m2.el;c.file=m2.file;c.mediaName=m2.name}
+     }
+     c.id=++S.uid;S.clips.push(c);
+    }
+    try{sizeCanvas()}catch(e){}
+    buildTL();insp();req();try{layerThumbs()}catch(e){}
+    toast("المشروع اتفتح: "+S.clips.length+" عنصر"+(proj.files&&proj.files.length<((proj.media||[]).length)?" — فيه ملفات ميديا محتاجة استيراد يدوي":""));
+   }catch(e){toast("فتح المشروع فشل: "+(e&&e.message||e))}
+  }
+  var top=document.getElementById("top");
+  if(top){
+   var bs=document.createElement("button");bs.id="bSaveProj";bs.textContent="حفظ المشروع";bs.title="حفظ المشروع كملف .gobyproj يفتح تاني في البرنامج";
+   bs.style.cssText="flex:0 0 auto;font-weight:800;padding:4px 10px;border-radius:8px;border:1px solid #fff3;color:#fff;background:#1f6f4a";
+   bs.onclick=saveProj;
+   var bo=document.createElement("button");bo.id="bOpenProj";bo.textContent="فتح مشروع";bo.title="فتح ملف .gobyproj";
+   bo.style.cssText="flex:0 0 auto;font-weight:800;padding:4px 10px;border-radius:8px;border:1px solid #fff3;color:#fff;background:#2a4f8f";
+   var inp=document.createElement("input");inp.type="file";inp.accept=".gobyproj,application/json";inp.style.display="none";
+   inp.onchange=function(){if(inp.files&&inp.files[0])openProj(inp.files[0]);inp.value=""};
+   bo.onclick=function(){inp.click()};
+   top.insertBefore(bo,top.firstChild);top.insertBefore(bs,top.firstChild);document.body.appendChild(inp);
+  }
+ }catch(e){try{console.warn("projfile",e)}catch(_){}}
 })();
