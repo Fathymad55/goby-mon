@@ -1131,7 +1131,7 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
 const TABS=[["tmpl","قوالب"],["vfx","مؤثرات VFX"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 /* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
-const TGROUPS=[["مونتاج",["media","bg","trans"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","fx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx"]],["أدوات",["mg","quran","wb"]]];
+const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["mg","quran","wb"]]];
 let tOpen=null;
 function buildTabs(){
  const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
