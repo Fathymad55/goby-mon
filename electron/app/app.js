@@ -1103,10 +1103,10 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  }
 }
 // ================= LIBRARY =================
-const TABS=[["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
+const TABS=[["tmpl","قوالب"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 /* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
-const TGROUPS=[["مونتاج",["media","bg","trans"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","fx","flags","icons"]],["صوت",["sfx"]],["أدوات",["mg","quran","wb"]]];
+const TGROUPS=[["مونتاج",["media","bg","trans"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","fx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx"]],["أدوات",["mg","quran","wb"]]];
 let tOpen=null;
 function buildTabs(){
  const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
@@ -1217,6 +1217,36 @@ async function addSfx(s,at,level){try{const ab=await (await fetch(s.file)).array
  if(c){c.src=s.file;c.sfx=s.id;c.licence=s.licence;c.author=s.author}
  try{toast("المؤثر «"+s.ar+"» اتحط على التايم لاين — تسجيل حقيقي "+(s.licence||"")+" · "+(s.author||""))}catch(e){}
  return c}catch(e){try{toast("مقدرتش أحمّل المؤثر")}catch(_){}return null}}
+/* ===== قوالب: تدرجات + قوالب نص + لوحة ألوان سريعة ===== */
+function tmplGrid(add){
+ const PALETTES=(typeof PAL!=="undefined")?PAL:[["#7c5cff","#4f8cff","#14172b"]];
+ const CHIPS=[["BL","#4f8cff"],["OR","#ff9f45"],["GN","#3ddc97"],["PU","#a78bfa"],["RD","#ff5e62"],["YL","#ffd166"],["TL","#22d3ee"],["WH","#ffffff"]];
+ const dur=Math.max(S.defDur||5,5);
+ const g=document.getElementById("grid");
+ const head=t=>{const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.pointerEvents="none";
+  d.innerHTML='<div style="padding:6px 4px;color:var(--mu);font:700 11px/1 inherit">'+t+'</div>';g.appendChild(d)};
+ const swatch=(stops)=>{const k=document.createElement("canvas");k.width=k.height=96;const x=k.getContext("2d");
+  const gr=x.createLinearGradient(0,0,96,96);stops.forEach((c,i)=>gr.addColorStop(i/(stops.length-1),c));
+  x.fillStyle=gr;x.fillRect(0,0,96,96);x.strokeStyle="#ffffff33";x.lineWidth=2;x.strokeRect(1,1,94,94);return k};
+ head("تدرجات · P = ناعم");
+ PALETTES.slice(0,8).forEach((pp,i)=>add("P"+(i+1),swatch([pp[0],pp[1],pp[2]]),()=>addClip({type:"bg",track:"bg",kind:"grad",pal:i%PALETTES.length,dur,p:{}})));
+ head("تدرجات · M = معدني");
+ PALETTES.slice(0,8).forEach((pp,i)=>add("M"+(i+1),swatch([pp[2],pp[0],"#ffffff",pp[1]]),()=>addClip({type:"bg",track:"bg",kind:"gradm",pal:i%PALETTES.length,dur,p:{}})));
+ head("قوالب نص");
+ const TS=(typeof TXT!=="undefined")?TXT:[];
+ const seen={},picks=[];
+ for(const tt of TS){if(seen[tt[0]])continue;seen[tt[0]]=1;picks.push(tt);if(picks.length>=6)break}
+ picks.forEach((tt,i)=>add("T"+(i+1)+" · "+tt[0],thumb((x,s)=>{x.fillStyle="#1a1d29";x.fillRect(0,0,s,s);
+  x.fillStyle=tt[1].col||"#fff";x.font="800 20px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("نص",s/2,s/2)}),
+  ()=>addClip({type:"text",track:"text",text:"نص جديد",dur,p:Object.assign({},tt[1])})));
+ head("لوحة ألوان سريعة (بتلوّن العنصر المحدد)");
+ CHIPS.forEach((ch)=>add(ch[0],thumb((x,s)=>{x.fillStyle=ch[1];x.fillRect(0,0,s,s);x.fillStyle="#0008";x.font="700 16px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(ch[0],s/2,s/2)}),
+  ()=>{const cc=(typeof sel==="function")?sel():null;
+   if(!cc){toast("اختار عنصر الأول عشان اللون يتطبّق عليه");return}
+   try{snap()}catch(e){}
+   if(cc.type==="text"||cc.type==="shape")cc.p.col=ch[1]; else cc.p.tint=ch[1];
+   buildTL();insp();req();toast("اللون اتطبّق: "+ch[0])}));
+}
 function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
  const bar=document.createElement("div");bar.className="libBar";
  bar.innerHTML='<button class="libTab'+(FAVON?"":" on")+'" data-f="0">الكل</button><button class="libTab'+(FAVON?" on":"")+'" data-f="1">\u2605 المفضلة</button><span class="libCnt"></span>';
@@ -1229,6 +1259,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  window.refreshLib=function(){const G=document.getElementById("grid");if(!G)return;G.querySelectorAll(".it").forEach(function(d){if(FAVON&&d.dataset.fav!=="1"){d.dataset.libhid="1";d.style.display="none"}else if(d.dataset.libhid==="1"){delete d.dataset.libhid;d.style.display=""}});const n=[].filter.call(G.querySelectorAll(".it"),function(d){return d.style.display!=="none"}).length;const c=G.querySelector(".libCnt");if(c)c.textContent=n+" عنصر"};
  bar.querySelectorAll(".libTab").forEach(function(b){b.onclick=function(){FAVON=b.dataset.f==="1";bar.querySelectorAll(".libTab").forEach(function(x){x.classList.toggle("on",x===b)});window.refreshLib()}});
  const add=(...a)=>g.appendChild(item(...a));
+ if(tab==="tmpl"){tmplGrid(add)}
  if(tab==="bg"){for(const _p of (window.PLATES||[]))add(_p.ar,thumb((x,sz)=>{x.fillStyle="#0d1a2b";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("بيئة",sz/2,sz/2-8);x.font="700 8px Cairo,sans-serif";x.fillStyle="#7fa8c9";x.fillText("بلاطة",sz/2,sz/2+12)}),()=>addPlate(_p));
   for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
  if(tab==="text"){TXT.forEach(([n,p],i)=>add(n,thumb((x,s)=>{x.fillStyle="#222";x.fillRect(0,0,s,s);x.font="800 26px "+(p.font?`"${p.font}"`:"Cairo")+",sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle=p.col||"#fff";if(p.pill){x.fillStyle=p.pill;x.beginPath();x.roundRect(8,34,80,28,14);x.fill();x.fillStyle="#fff"}if(p.glow){x.shadowColor=p.glow;x.shadowBlur=10}x.fillText(p.en?"Aa":"نص",s/2,s/2)}),()=>addClip({type:"text",track:"text",text:p.en?"Your text":"اكتب نصك هنا",p:{...p},dur:S.defDur||5})))}

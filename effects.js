@@ -67,6 +67,9 @@ const TANIM={
 function lin(ctx,w,h,pal,ang=.9){const g=ctx.createLinearGradient(0,0,w*Math.cos(ang),h*Math.sin(ang)+h*.2);g.addColorStop(0,pal[2]);g.addColorStop(1,pal[2]);return g}
 function blob(ctx,x,y,r,c,a=1){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c+(a<1?Math.round(a*255).toString(16).padStart(2,"0"):""));g.addColorStop(1,c+"00");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
 const BG={
+ grad:["تدرج خطي",(c,w,h,t,p)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,p[0]);g.addColorStop(.5,p[1]);g.addColorStop(1,p[2]);c.fillStyle=g;c.fillRect(0,0,w,h)}],
+ gradr:["تدرج شعاعي",(c,w,h,t,p)=>{const g=c.createRadialGradient(w*.5,h*.45,0,w*.5,h*.45,Math.max(w,h)*.75);g.addColorStop(0,p[1]);g.addColorStop(.55,p[0]);g.addColorStop(1,p[2]);c.fillStyle=g;c.fillRect(0,0,w,h)}],
+ gradm:["تدرج معدني",(c,w,h,t,p)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,p[2]);g.addColorStop(.35,p[0]);g.addColorStop(.5,"#ffffff");g.addColorStop(.65,p[0]);g.addColorStop(1,p[2]);c.fillStyle=g;c.fillRect(0,0,w,h)}],
  blobs:["بقع ناعمة",(c,w,h,t,p)=>{c.fillStyle=p[2];c.fillRect(0,0,w,h);const m=Math.max(w,h);
    for(let i=0;i<5;i++){blob(c,w*(.5+.4*Math.sin(t*.5+i*1.7)),h*(.5+.4*Math.cos(t*.4+i*2.3)),m*.45,i%2?p[0]:p[1],.85)}}],
  aurora:["شفق",(c,w,h,t,p)=>{c.fillStyle=p[2];c.fillRect(0,0,w,h);c.globalCompositeOperation="lighter";
