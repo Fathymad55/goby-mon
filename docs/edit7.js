@@ -81,7 +81,7 @@
   d.style.cssText="position:fixed;inset:auto 8px 8px 8px;z-index:120;background:#121a2e;border:1px solid #ffffff26;border-radius:14px;padding:10px;direction:rtl;color:#e8eefc;font:700 12px Cairo,system-ui;box-shadow:0 -10px 40px #000b;max-height:70vh;overflow:auto";
   const row=(html)=>{const r=document.createElement("div");r.style.cssText="display:flex;align-items:center;gap:8px;margin:7px 0";r.innerHTML=html;d.appendChild(r);return r};
   const h=document.createElement("div");h.style.cssText="display:flex;align-items:center;gap:8px;margin-bottom:6px";
-  h.innerHTML='<b style="flex:1">أدوات صوت — '+(c.name||"كليب")+'</b>';
+  h.innerHTML='<b style="flex:1">أدوات صوت — '+escT(c.name||"كليب")+'</b>';
   const x=document.createElement("button");x.textContent="✕";x.style.cssText="width:26px;height:26px;border-radius:8px;border:1px solid #ffffff2a;background:#0006;color:#cfd6ff";x.onclick=()=>d.remove();
   h.appendChild(x);d.appendChild(h);
   const st=document.createElement("div");st.style.cssText="color:#8fa0c8;font-size:11px;line-height:1.7;margin-bottom:4px";d.appendChild(st);

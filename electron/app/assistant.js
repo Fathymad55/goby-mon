@@ -5,6 +5,8 @@
   if (window.ASST) return;
   var ar = true;
   function pick(a, b) { return ar ? a : b; }
+  /* أي نص جاي من مشروع/كليب بيتكتب في HTML لازم يتعمله escape */
+  function aesc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var el = null, logEl = null, inp = null, micEl = null, pend = null;
 
   function say(text, kind, quiet) {
@@ -75,7 +77,7 @@
         pend = { kind: 'delete', ids: [hit.id] };
         var bar = document.createElement('div');
         bar.className = 'aconf';
-        bar.innerHTML = '<span>' + pick('أحذف «' + (hit.name || q) + '»؟', 'Delete it?') + '</span><button data-y="1">' + pick('أيوه', 'Yes') + '</button><button data-n="1">' + pick('لأ', 'No') + '</button>';
+        bar.innerHTML = '<span>' + pick('أحذف «' + aesc(hit.name || q) + '»؟', 'Delete it?') + '</span><button data-y="1">' + pick('أيوه', 'Yes') + '</button><button data-n="1">' + pick('لأ', 'No') + '</button>';
         logEl.appendChild(bar); logEl.scrollTop = logEl.scrollHeight;
         bar.addEventListener('click', function (e) {
           var b = e.target.closest('button'); if (!b) return;

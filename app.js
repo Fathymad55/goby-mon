@@ -517,7 +517,7 @@ S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("d
  const _k=clipSrcKey(c);let _rep=false;
  if(_k&&c.type==="media"){if(_seenSrc[_k])_rep=true;_seenSrc[_k]=(_seenSrc[_k]||0)+1}
  d.className="clip "+clipClass(c)+(_rep?" rep":"")+(isSel(c)?" sel":"");d.dataset.id=c.id;
- d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${label(c)}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+(["text","shape","media","bg"].includes(c.type)?`<b class="fxb" data-id="${c.id}" title="مؤثرات الكليب">${fxIcoHTML()}</b>`:"")+clipBadges(c);ln.appendChild(d);
+ d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px";d.style.height=(tlH(S.tracks.find(t=>t.id===c.track))-6)+"px";d.innerHTML=`<i class="h l" title="اسحب لقص البداية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i><span class="cl">${escT(label(c))}</span>${kfMarks(c)}<i class="h r" title="اسحب لقص النهاية — في وضع إعادة التوقيت السحب بيغيّر السرعة"></i>`+(["text","shape","media","bg"].includes(c.type)?`<b class="fxb" data-id="${c.id}" title="مؤثرات الكليب">${fxIcoHTML()}</b>`:"")+clipBadges(c);ln.appendChild(d);
  if(c.type==="audio"&&!c.buf&&c.synth){try{c.buf=bufferOf(c)}catch(e){}}
  if(c.type==="audio"&&!c.buf&&!c.synth&&!c._dec&&(c.file||c.src)){c._dec=1;try{ensureClipAudio().then(()=>{c._dec=0;setTimeout(()=>{document.querySelectorAll("#lanes .clip").forEach(el2=>{const cc=clipById(el2.dataset.id);if(cc&&cc.type==="audio"&&cc.buf){const o2=el2.querySelector("canvas.cv");if(o2)o2.remove();paintClip(el2,cc)}})},80)}).catch(()=>{c._dec=0})}catch(e){c._dec=0}}
  if(_fxBg){const _fb=d.querySelector(".fxb");if(_fb){_fb.style.backgroundImage=_fxBg;_fb.style.backgroundSize="contain";_fb.style.backgroundPosition="center";_fb.style.backgroundRepeat="no-repeat"}}
@@ -1404,7 +1404,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
 function binPreview(m){const pv=$("#binpv");pv.innerHTML="";const box=document.createElement("div");box.style.padding="6px";
  if(m.kind==="image"){const i=new Image();i.src=m.el.src;i.style.cssText="width:100%;border-radius:6px";box.appendChild(i)}
  else if(m.kind==="video"){const v=document.createElement("video");v.src=m.el.src;v.controls=true;v.style.cssText="width:100%;border-radius:6px";box.appendChild(v)}
- else{box.innerHTML=`<div>♪ ${m.name} (${m.dur.toFixed(1)}s)</div>`;const b=document.createElement("button");b.textContent="سماع";b.onclick=()=>{const a=ac(),s=a.createBufferSource();s.buffer=m.buf;s.connect(a.destination);s.start()};box.appendChild(b)}
+ else{box.innerHTML=`<div>♪ ${escT(m.name)} (${m.dur.toFixed(1)}s)</div>`;const b=document.createElement("button");b.textContent="سماع";b.onclick=()=>{const a=ac(),s=a.createBufferSource();s.buffer=m.buf;s.connect(a.destination);s.start()};box.appendChild(b)}
  const ad=document.createElement("button");ad.className="pri";ad.style.marginTop="6px";ad.textContent="إضافة للتايم لاين";ad.onclick=()=>useMedia(m);box.appendChild(ad);pv.appendChild(box)}
 
 /* ===== سحب وإفلات حقيقي: من الديسكتوب أو من تاب المتصفح على التايم لاين ===== */
@@ -2029,7 +2029,7 @@ function pfBuild(){const el=$("#pf");if(!el.classList.contains("on"))return;cons
   let th;if(m.th instanceof HTMLElement){th=m.th.cloneNode?document.createElement("canvas"):null;th.width=th.height=96;th.getContext("2d").drawImage(m.th,0,0)}
   else if(m.kind==="video"){const t=THC.get(m.el);th=document.createElement("canvas");th.width=th.height=96;if(t&&t.a[0])th.getContext("2d").drawImage(t.a[0],0,0,96,96*9/16*1.0+30);else{thumbs(m.el)}}
   else{th=document.createElement("div");th.className="pi";th.textContent=m.kind==="audio"?"♪":"▶"}
-  d.appendChild(th);d.insertAdjacentHTML("beforeend",`<span title="${m.name}">${m.name}</span>${used[m.name]?`<b>${used[m.name]}×</b>`:""}`);d.onclick=()=>{useMedia(m);pfBuild();if(localStorage.montage_pin!=="1"&&matchMedia("(max-width:820px)").matches)el.classList.remove("on")};el.appendChild(d)});
+  d.appendChild(th);d.insertAdjacentHTML("beforeend",`<span title="${escT(m.name)}">${escT(m.name)}</span>${used[m.name]?`<b>${escT(String(used[m.name]))}×</b>`:""}`);d.onclick=()=>{useMedia(m);pfBuild();if(localStorage.montage_pin!=="1"&&matchMedia("(max-width:820px)").matches)el.classList.remove("on")};el.appendChild(d)});
  if(fonts.size)el.insertAdjacentHTML("beforeend",`<h4 style="margin-top:8px">الخطوط المستخدمة</h4><div style="font-size:11px;color:var(--mu)">${[...fonts].join("، ")}</div>`)}
 $("#bPF").onclick=()=>{$("#pf").classList.toggle("on");if(!$("#pf").classList.contains("on"))localStorage.montage_pin="0";pfBuild()};if(localStorage.montage_pin==="1"){$("#pf").classList.add("on");setTimeout(pfBuild,300)}
 {const _b=buildTL;buildTL=function(){_b();pfBuild()}}
@@ -3848,6 +3848,7 @@ function loadStickDemo(){
      }
      c.id=++S.uid;S.clips.push(c);
     }
+    try{if(window.CA&&CA.checkProject)CA.checkProject()}catch(e){}
     try{sizeCanvas()}catch(e){}
     buildTL();insp();req();try{layerThumbs()}catch(e){}
     toast("المشروع اتفتح: "+S.clips.length+" عنصر"+(proj.files&&proj.files.length<((proj.media||[]).length)?" — فيه ملفات ميديا محتاجة استيراد يدوي":""));

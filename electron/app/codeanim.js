@@ -11,6 +11,36 @@
  const cache=new Map(); /* كود → دالة مترجمة */
 
  function compile(code){return new Function("t","dur","w","h","p",'"use strict";\n'+code)}
+
+ /* ===== ثقة الكود =====
+    الكود اللي بيتكتب في المحرر هنا بيتوثّق تلقائيًا (المستخدم كتبه بنفسه).
+    الكود اللي بييجي مع ملف مشروع (مشروع حد تاني) مش بيتنفّذ غير لما المستخدم
+    يوافق عليه مرة واحدة، وبعد كده بنحفظ بصمته (hash) فمش بيسأل تاني.
+    من غير البوابة دي، فتح ملف مشروع كان بيشغّل أي كود JavaScript جواه. */
+ const TRUST_KEY="goby.caTrust";
+ function caHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)+"."+s.length}
+ function caList(){try{return JSON.parse(localStorage.getItem(TRUST_KEY)||"[]")||[]}catch(e){return []}}
+ function caTrusted(code){try{return caList().indexOf(caHash(code))>=0}catch(e){return false}}
+ function caTrust(code){try{const a=caList(),h=caHash(code);if(a.indexOf(h)<0){a.push(h);if(a.length>300)a=a.slice(-300);localStorage.setItem(TRUST_KEY,JSON.stringify(a))}cache.delete(code)}catch(e){}}
+
+ /* بوابة على فتح المشروع: لو فيه كود مش موثوق، بنسأل قبل ما يتنفّذ */
+ function caCheckProject(){
+  const SC=window.S||window.__S; /* app.js بيعرّف S كـ let، فمش على window — __S هو نفس المرجع */
+  const bad=((SC&&SC.clips)||[]).filter(c=>c.ca&&c.ca.code&&c.ca.on&&!caTrusted(c.ca.code));
+  if(!bad.length)return 0;
+  const old=document.getElementById("caGate");if(old)old.remove();
+  const bar=document.createElement("div");bar.id="caGate";
+  bar.style.cssText="position:fixed;inset:auto 12px 12px 12px;z-index:9999;background:#1a1d26;border:1px solid #f0a33c88;border-radius:12px;padding:10px 12px;direction:rtl;color:#e6e8ee;font:600 12.5px/1.7 Cairo,system-ui;box-shadow:0 10px 40px #000b;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+  const sp=document.createElement("span");sp.style.flex="1";
+  sp.textContent="المشروع ده فيه كود حركة ("+bad.length+" عنصر) بيتشغّل جوه البرنامج. شغّله بس لو المشروع من مصدر تثق فيه.";
+  const b1=document.createElement("button");b1.className="ds-btn pri";b1.textContent="شغّل الكود";
+  b1.onclick=function(){bad.forEach(c=>caTrust(c.ca.code));bar.remove();try{req()}catch(e){}};
+  const b2=document.createElement("button");b2.className="ds-btn";b2.textContent="من غير كود";
+  b2.onclick=function(){bad.forEach(c=>{c.ca.on=false});bar.remove();try{buildTL()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}};
+  bar.appendChild(sp);bar.appendChild(b1);bar.appendChild(b2);document.body.appendChild(bar);
+  return bad.length;
+ }
+ window.CA={trust:caTrust,trusted:caTrusted,hash:caHash,checkProject:caCheckProject};
  /* مصدر الكود الشغّال على الكليب: معاينة مؤقتة (window.__caPrev) أو الكود المحفوظ */
  function srcOf(c){
   const pv=window.__caPrev;
@@ -21,12 +51,17 @@
  function fnFor(code){
   if(cache.size>60)cache.clear();
   let r=cache.get(code);
-  if(!r){r={fn:null,err:""};try{r.fn=compile(code)}catch(e){r.err="خطأ في الكود: "+((e&&e.message)||e)}cache.set(code,r)}
+  if(!r){
+   if(!caTrusted(code))r={fn:null,err:"",blocked:true}; /* كود من ملف مشروع — مستني موافقة المستخدم */
+   else{r={fn:null,err:""};try{r.fn=compile(code)}catch(e){r.err="خطأ في الكود: "+((e&&e.message)||e)}}
+   cache.set(code,r)
+  }
   return r;
  }
  function xf(c,src,t,w,h){
   const r=fnFor(src.code);
   if(!r.fn){
+   if(r.blocked)return null;
    if(!src.tmp&&c.ca&&c.ca.err!==r.err){c.ca.err=r.err;try{req()}catch(_e){}}
    return null;
   }
@@ -260,13 +295,14 @@
    const msg=(s,ok)=>{const m=el.querySelector("#caMsg");if(m){m.textContent=s||"";m.style.color=ok?"var(--ds-ok,#4ec98a)":"var(--ds-warn,#f0a33c)"}};
    if(P.err)msg(P.err,false);else if(P.code)msg("الكود متطبق وشغال.",true);
    const code=()=>el.querySelector("#caCode").value;
-   const commit=(c2,on)=>{let cc=c;if(!cc)return;const prev=cc.ca?Object.assign({},cc.ca):null;cc.ca={on:on==null?(prev&&prev.on?true:false):on,code:c2};if(cc.ca.err)delete cc.ca.err;try{snap()}catch(e){}try{buildTL()}catch(e){}req()};
+   const commit=(c2,on)=>{let cc=c;if(!cc)return;if(c2)caTrust(c2);const prev=cc.ca?Object.assign({},cc.ca):null;cc.ca={on:on==null?(prev&&prev.on?true:false):on,code:c2};if(cc.ca.err)delete cc.ca.err;try{snap()}catch(e){}try{buildTL()}catch(e){}req()};
    el.querySelector("#caPrev").onclick=()=>{
     const src=code();
     if(!src){msg("اكتب كود الأول أو حوّل أمر بالعربي.",false);return}
     try{new Function("t","dur","w","h","p",'"use strict";\n'+src)}
     catch(e){msg("الكود فيه خطأ: "+((e&&e.message)||e),false);return}
     if(!/return\s+/.test(src)){msg("الكود مفيش فيه return — لازم يرجّع {dx, dy, scale, rot, alpha}.",false);return}
+    caTrust(src);
     window.__caPrev={id:c.id,code:src};
     try{S.t=c.start}catch(e){}
     try{play()}catch(e){}

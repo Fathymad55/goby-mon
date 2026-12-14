@@ -35,7 +35,7 @@
    b.dataset.mk=m.id; b.title=m.name+" · "+m.t.toFixed(2)+"ث";
    const px=m.t*z;
    b.style.cssText="position:absolute;top:2px;left:"+(px<52?"2px":"-1px")+";transform:"+(px<52?"none":"translateX(-50%)")+";pointer-events:auto;display:flex;align-items:center;gap:3px;padding:2px 5px;height:20px;border-radius:6px;border:1px solid "+m.c+"aa;background:"+m.c+"22;color:"+m.c+";font:700 10px/1 Cairo,system-ui,sans-serif;cursor:pointer;white-space:nowrap";
-   b.innerHTML=FLAG+"<span>"+m.name.replace(/[<>&]/g,"")+"</span>";
+   b.innerHTML=FLAG+"<span>"+escT(m.name)+"</span>";
    b.onclick=ev=>{ev.stopPropagation();try{seek(m.t)}catch(e){S.t=m.t};};
    b.oncontextmenu=ev=>{ev.preventDefault();ev.stopPropagation();menu(ev.clientX,ev.clientY,m)};
    w.appendChild(ln); w.appendChild(b); L.appendChild(w);
