@@ -1525,7 +1525,21 @@ async function slowExport(){if(!window.MediaRecorder)return toast("المتصف�
    try{c.el.pause()}catch(e){}
    if(Math.abs(c.el.currentTime-want)>0.02){ps.push(new Promise(r=>{const h=()=>{c.el.removeEventListener("seeked",h);r()};c.el.addEventListener("seeked",h);setTimeout(r,900)}));try{c.el.currentTime=want}catch(e){}}}
    return Promise.all(ps)};
- await primeSeek();tStart=0;t0=performance.now();startAudio(dest);rec.start(500);
+ await primeSeek();tStart=0;t0=performance.now();startAudio(dest);
+ /* صوت الفيديو نفسه: قبل كده كان بيتسجل من كليبات الصوت المنفصلة بس، فالفيديو بصوته كان يطلع بدون صوته.
+    بنشغّل نسخة صوتية من نفس الملف على الـdestination (عنصر الفيديو مقفول على الفريمات فمش بينفع ناخد منه صوت). */
+ const expAud=[];
+ try{for(const c of S.clips){if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO"||c.p.mute)continue;
+   const src0=c.el.currentSrc||c.el.src;if(!src0)continue;
+   try{const au=document.createElement("audio");au.src=src0;au.preload="auto";au.crossOrigin="anonymous";
+     const node=a.createMediaElementSource(au);const gg=a.createGain();
+     gg.gain.value=clamp((c.p.vol??1)*(c.p.gain??1));node.connect(gg);gg.connect(dest);gg.connect(a.destination);
+     c.el.muted=true;c.__wasMuted=false;expAud.push({au,start:Math.max(0,c.start),in:(c.p.in||0),dur:c.dur});}catch(e){}
+ }}catch(e){}
+ expAud.forEach(o=>{try{const delay=Math.max(0,o.start)*1000;
+   if(delay)setTimeout(()=>{try{o.au.currentTime=o.in;o.au.play().catch(()=>{})}catch(e){}},delay);
+   else{o.au.currentTime=o.in;o.au.play().catch(()=>{})}}catch(e){}});
+ rec.start(500);
  /* التصدير بيقفل كل فيديو على الزمن الصح بدل ما يسيبه شغال: قبل كده كان الفيديو بيكمل تشغيل لوحده
     فالإطار المصدَّر ما كانش بيطابق لحظة التايم لاين (الاوفرلاي صح والفيديو مزحوط زمنيًا). */
  const expSeek=()=>{let ready=true;for(const c of S.clips){if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
@@ -1538,7 +1552,7 @@ async function slowExport(){if(!window.MediaRecorder)return toast("المتصف�
   const ready=expSeek();if(!ready&&performance.now()-(window.__expLastDraw||0)<260){requestAnimationFrame(step);return}
   window.__expLastDraw=performance.now();
   draw(ex,S.t,S.w,S.h,1);b.textContent="تصدير "+Math.round(S.t/S.dur*100)+"%";requestAnimationFrame(step)};step();await done;
- S.playing=false;stopAudio();b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),ext=mime.includes("mp4")?"mp4":"webm";
+ S.playing=false;stopAudio();try{expAud.forEach(o=>{try{o.au.pause()}catch(e){}});for(const c of S.clips){if(c.type==="media"&&c.el&&c.el.tagName==="VIDEO"&&c.__wasMuted===false)c.el.muted=!!c.p.mute}}catch(e){}b.textContent="تصدير فيديو";const blob=new Blob(ch,{type:mime.split(";")[0]}),ext=mime.includes("mp4")?"mp4":"webm";
  if(window.AndroidApp){const nm="montage-"+Date.now()+"."+ext;if(AndroidApp.beginSave(nm,blob.type)){const CH=3*1024*512;for(let o=0;o<blob.size;o+=CH){const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(",")[1]);fr.readAsDataURL(blob.slice(o,o+CH))});AndroidApp.appendChunk(b64)}toast("اتحفظ: "+AndroidApp.finishSave())}}
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}S.t=0;req();toast("تم التصدير")}
 // ================= DEMO PROJECT =================
