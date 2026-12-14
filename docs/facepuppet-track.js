@@ -37,10 +37,22 @@
   video.pause();
   const n=Math.max(1,Math.min(900,Math.round(dur*fps)));
   const S=[];
+  /* الفريم اللي بعد السيك ممكن يترسم لسه اللي قبله (الفيديو لسه بيفكّ ترميز)،
+     فكل العينات بتطلع نفس الرقم والوش «بيتتبّع» وهو واقف. بنرسم لحد ما البصمة
+     تتغيّر فعلًا قبل ما نشتغل على الفريم. */
+  let prevSig=-1,prevT=-9;
+  const sigOf=()=>{const d=g.getImageData(0,0,W,H).data;let s=0;for(let k=0;k<d.length;k+=997)s=(s+d[k])%1000003;return s};
   for(let i=0;i<n;i++){
    const t=Math.min(dur-0.001,i/fps);
    await seek(video,t);
-   g.drawImage(video,0,0,W,H);
+   let sig=-1;
+   for(let att=0;att<6;att++){
+    g.drawImage(video,0,0,W,H);
+    sig=sigOf();
+    if(sig!==prevSig||t<=prevT+0.02)break;
+    await new Promise(function(r){setTimeout(r,70)});
+   }
+   prevSig=sig;prevT=t;
    let d=null;
    try{d=await FACE.detect(cv)}catch(e){}
    if(d&&d.L&&d.L.length){

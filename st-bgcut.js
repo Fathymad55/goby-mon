@@ -94,7 +94,8 @@
       بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
       لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
    let m=null;
-   for(let att=0;att<4;att++){
+   const _noRetry=/norety/.test(location.search);
+   for(let att=0;att<(_noRetry?1:4);att++){
     g.drawImage(v,0,0,W,H);
     const bmp=await createImageBitmap(cv);
     m=await new Promise(function(res,rej){
