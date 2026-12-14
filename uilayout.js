@@ -173,14 +173,14 @@
   $("#mlDir").onclick=()=>{const d=$("#dir");if(d)d.click()};
   let sig="";
   const io=("IntersectionObserver" in window)?new IntersectionObserver(es=>{es.forEach(en=>{if(!en.isIntersecting)return;const el=en.target;io.unobserve(el);
-    const mm=(window.S&&S.media)||[];const it=mm[+el.dataset.i];
+    const mm=((window.__S||window.S)&&(window.__S||window.S).media)||[];const it=mm[+el.dataset.i];
     if(!it){el.textContent="";return}
     if(!(it.th&&it.th.tagName==="CANVAS")){el.textContent=it.kind==="audio"?"\u266a":"\u25b6";return}
     const c=document.createElement("canvas");c.width=c.height=96;const g2=c.getContext("2d");
     try{g2.drawImage(it.th,0,0,96,96)}catch(e){g2.fillStyle="#1b1e24";g2.fillRect(0,0,96,96)}
     if(el.parentNode)el.parentNode.replaceChild(c,el);})},{root:null,rootMargin:"140px",threshold:0}):null;
   const paint=()=>{
-   const media=(window.S&&S.media)||[];
+   const media=((window.__S||window.S)&&(window.__S||window.S).media)||[];
    const ns=media.map(m=>m.name).join("|");
    $("#mlN").textContent=String(media.length);
    if(ns===sig)return;sig=ns;
@@ -201,6 +201,8 @@
    if(!media.length){const e=document.createElement("div");e.style.cssText="grid-column:1/-1;font-size:10.5px;line-height:1.6;color:#6f747d;padding:10px 4px";e.textContent="لسه فاضية — استورد صور أو صوت أو فيديو.";g.appendChild(e)}
   };
   paint();
+  /* العدّاد لازم يتحدث أول ما حد يستورد ملف، مش بس لما اللوحة تفتح وتقفل */
+  try{window.MLPAINT=paint}catch(e){}
   const kick=()=>setTimeout(paint,350);
   document.addEventListener("change",e=>{const t=e.target;if(t&&(t.id==="file"||t.id==="dir"))kick()},true);
   ["drop","dragover"].forEach(ev=>document.addEventListener(ev,()=>kick(),true));

@@ -1529,6 +1529,8 @@ function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+)
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
  const fs=Array.from(e.target.files||[]);const toTL=window.__importToTimeline;window.__importToTimeline=false;
+ /* بعد أي استيراد: عدّاد «مكتبة الوسائط» يتحدث من نفس مصدر البلاطات */
+ try{setTimeout(function(){if(window.MLPAINT)MLPAINT()},300);setTimeout(function(){if(window.MLPAINT)MLPAINT()},1500)}catch(_){}
  if(!fs.length)return;
  if(toTL){const ln=document.querySelector('#lanes .lane[data-k="media"]')||document.querySelector('#lanes .lane');
   const r=ln?ln.getBoundingClientRect():{left:0,top:0,height:20};
@@ -1701,7 +1703,7 @@ try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;wind
 demo();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 addEventListener("resize",()=>{buildTL()});
-window.__S=S;window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
+window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. موديولات كتير (st-card، studio، alley_scene) بتقراه من window.S فكانت بتاخد قيم افتراضية بدل قيم المشروع. */try{window.S=S}catch(e){}window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get("t"))seek(+h.get("t"));if(h.get("sel")){const c=S.clips.filter(x=>x.type===h.get("sel"))[0];c&&(S.sel=c.id,buildTL(),insp())}if(h.get("tab")){tab=h.get("tab");buildTabs();buildGrid()}}
 
 // ================= CONTEXT MENU =================
@@ -3202,8 +3204,11 @@ function connInit(){
    const r=await fetch(u+"?ping="+Date.now(),{method:"GET",cache:"no-store",signal:c.signal,mode:u.startsWith("http")&&location.protocol==="file:"?"no-cors":"cors"});
    clearTimeout(t);if(r.ok||r.type==="opaque"){paint(true,true);return}
   }catch(e){}}
-  paint(false,true)}
+  /* فشل الفحص مش معناه «غير متصل»: لو المتصفح شايف نفسه متصل بنعرض حالة محايدة بدل الأحمر */
+  if(!navigator.onLine){paint(false,true);return}
+  paint(false,false);}
  paint(false,false);probe();
+ setTimeout(probe,4000);setTimeout(probe,12000);
  addEventListener("online",()=>{paint(false,false);probe()});
  addEventListener("offline",()=>paint(false,true));
  setInterval(probe,30000);
