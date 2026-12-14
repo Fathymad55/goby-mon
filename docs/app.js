@@ -3758,7 +3758,8 @@ function loadStickDemo(){
       cam3:S.cam3?Object.assign({},S.cam3):null,
       camK3:(S.camK3||[]).map(function(k){return {t:k.t,v:Object.assign({},k.v),e:k.e||"ease",pos:k.pos||null,target:k.target||null}}),
       camMode:S.camMode||null,
-      clips:S.clips.map(cleanClip),media:manifest,files:files};
+      tracks:(S.tracks||[]).map(function(t){var o={};for(var k in t){if(typeof t[k]!=="function")o[k]=t[k]}return o}),
+      tid:S.tid,clips:S.clips.map(cleanClip),media:manifest,files:files};
     var blob=new Blob([JSON.stringify(proj)],{type:"application/json"});
     var u=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=u;a.download="project-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".gobyproj";a.click();
@@ -3777,6 +3778,19 @@ function loadStickDemo(){
       S.camK3=(proj.camK3||[]).map(function(k){return {t:+k.t,v:Object.assign({},k.v||{}),e:k.e||"ease",pos:k.pos||null,target:k.target||null}});
       S.camMode=proj.camMode||null;
       if(window.CAM3&&CAM3.paint)setTimeout(function(){try{CAM3.paint()}catch(e){}},60);
+    }catch(e){}
+    /* المسارات (الترتيب والظهور والشفافية) كانت مش بتتحفظ خالص، فالمشروع
+       يفتح بكليبات على مسارات مش موجودة ومحدش بيرسمها. بنسترجعها، وبنعمل
+       أي مسار ناقص بيشاور عليه كليب. */
+    try{
+     if(proj.tracks&&proj.tracks.length){S.tracks=proj.tracks.map(function(t){var o={};for(var k in t)o[k]=t[k];return o})}
+     S.tracks=S.tracks||[];
+     var tmax=0;S.tracks.forEach(function(t){if(+t.id>tmax)tmax=+t.id});
+     (proj.clips||[]).forEach(function(c){if(+c.track>tmax)tmax=+c.track});
+     for(var ti2=1;ti2<=tmax;ti2++){
+      if(!S.tracks.some(function(t){return +t.id===ti2}))S.tracks.push({id:ti2,name:"مسار "+ti2})}
+     S.tracks.sort(function(a,b){return (+a.id)-(+b.id)});
+     S.tid=tmax||S.tid;
     }catch(e){}
     var byName={};
     for(var i=0;i<(proj.files||[]).length;i++){
