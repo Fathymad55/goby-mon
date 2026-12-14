@@ -540,6 +540,15 @@ STU.saveProject=function(){
 STU.addToTimeline=function(){
  if(!this.tool)return;
  if(this.tool.id==="quran"&&!window.QURAN){if(typeof toast==="function")toast("نص القرآن لسه بيتحمّل — استنى ثانية وجرّب تاني");return}
+ if(this.tool.id==="papermorph"){
+  /* Papermorph أداة استيراد: الزرار بيفتح اختيار الفيديو + الترجمة وينفّذ الاستيراد، مش بيحط كليب في المشروع */
+  const v=document.getElementById("pmV"),s=document.getElementById("pmS"),go=document.getElementById("pmGo");
+  const say=m=>{if(typeof toast==="function")toast(m)};
+  if(!v||!s||!go)return say("لوحة Papermorph مش جاهزة");
+  if(!(v.files&&v.files.length)){v.click();return say("اختار فيديو المشهد (MP4) الأول")}
+  if(!(s.files&&s.files.length)){s.click();return say("اختار ملف الترجمة (SRT)")}
+  go.click();return;
+ }
  const p={tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};
  const c=STCLIP.addToTimeline(p);
  if(!c){if(typeof toast==="function")toast("مش قادر أضيف — التايم لاين مش جاهز");return}
