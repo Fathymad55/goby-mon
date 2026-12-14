@@ -27,11 +27,30 @@
   const regLib=function(){try{const L=window.SBLIB||(window.SBLIB={BGS:{}});
     if(!L.BGS)L.BGS={};
     if(!L.BGS.alley_egy)L.BGS.alley_egy=[NAME,draw]}catch(e){}};
-  /* شبكة المكتبة بتتبني قبل ما الملف ده يشتغل، فبنعيد بناءها بعد التسجيل
-     عشان الخلفية تبان في القائمة من غير ما المستخدم يعمل حاجة. */
-  const regAll=function(){regLib();try{if(typeof buildGrid==="function"&&document.getElementById("grid"))buildGrid()}catch(e){}};
+  /* بلاطة الخلفية في شبكة المكتبة: بنتأكد إنها موجودة بعد أي بناء للشبكة.
+     (شبكة الخلفيات نفسها بتتوقف عند أول ٣ أنواع لأسباب مشكلة تانية، فبدل
+     ما نستنى إصلاحها بنضيف بلاطتنا بنفس استدعاء item/thumb/addClip.) */
+  const ensureTile=function(){
+   try{
+    if(typeof tab==="undefined"||tab!=="bg")return;
+    const g=document.getElementById("grid");if(!g)return;
+    if([].some.call(g.querySelectorAll(".it"),function(d){return (d.textContent||"").indexOf(NAME)>=0}))return;
+    if(typeof item!=="function"||typeof thumb!=="function"||typeof addClip!=="function")return;
+    const el=item(NAME+" "+(window.PALN?PALN[0]:""),thumb(function(x,s){draw(x,s,s,1.5)}),function(){
+      try{addClip({type:"bg",track:"bg",kind:"alley_egy",pal:0,dur:Math.max(S.defDur||5,S.dur-S.t)})}catch(e){}});
+    if(el)g.appendChild(el);
+   }catch(e){}
+  };
+  const regAll=function(){regLib();try{if(typeof buildGrid==="function")buildGrid()}catch(e){}ensureTile()};
+  /* أي إعادة بناء للشبكة بعد كده بتمر من هنا */
+  try{
+   if(typeof buildGrid==="function"){
+    const _bg=window.buildGrid;
+    window.buildGrid=function(){_bg.apply(null,arguments);ensureTile()};
+   }
+  }catch(e){}
   regAll();
   window.addEventListener("load",regAll);
-  setTimeout(regAll,1200);
+  setTimeout(regAll,1500);
  }catch(e){}
 })();
