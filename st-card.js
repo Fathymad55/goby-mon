@@ -402,7 +402,12 @@
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
   help:"الكارت بيترسم بنفس الكود في المعاينة والتصدير. الصورة بتتقصّ من غير تشويه، والنص العربي بيتصغّر ويلفّ لوحده جوه مساحته. الحركة كلها من الوقت مباشرة، فالتصدير بيطلع نفس الفريم اللي شفته.",
-  defaults(){return {tpl:"board",m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,aspect:"16:9",ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
+  defaults(){
+   /* الكارت بيترسم على كانفس بمقاسه هو؛ لو خدناه من مقاس المشروع (رأسي/عريض)
+      يبقى الكارت بيغطي الكادر بدل ما يطلع مربع صغير في النص */
+   const PJ=(function(){try{return (typeof S!=="undefined"&&S)?S:null}catch(e){return null}})();
+   const asp=PJ&&PJ.w&&PJ.h?(PJ.h>PJ.w*1.2?"9:16":(Math.abs(PJ.w-PJ.h)<PJ.w*.12?"1:1":"16:9")):"16:9";
+   return {tpl:"board",aspect:asp,m3d:0,rotY:0,rotSpd:.6,rotDir:1,yaw0:0,tiltX:0,rollK:1,swAmp:1,swSpd:1,swDamp:.5,chainFlex:.6,ar:1.6,texts:[],title:"",sub:"",cap:"",align:"top",lay:"auto",scale:1,split:.62,scrim:.46,big:0,tag:"",tagCol:"#c62828",
    hang:"none",len:.42,angle0:24,damp:.11,idle:.35,lock:0,shadow:1,
    img:"",posx:.5,posy:.5,panel:"#f4f1ea",ink:"#151515",dur:6,mLoop:1,mRep:0,mEdge:.3,unf:0.8,snd:1,style:"clean",paper:.45,paperKind:"beige",torn:0,shape:"clean"}},
   size(p){
