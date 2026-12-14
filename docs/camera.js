@@ -68,4 +68,6 @@ const CAM=(()=>{
  return {at,cur,kfAdd,kfDel,reset,setMode,ui,mount,copyTo,applyProject,useClip,clipMode,isMode:()=>mode};
 })();
 window.CAM=CAM;
-setTimeout(()=>CAM.mount(),500);
+/* mount بيلزمه S (بيقرأ مقاس الفريم). لو app.js لسه ما اشتغلش (بيتحمّل defer)
+   كان بيرمي ReferenceError: S is not defined — فبنعيد المحاولة بهدوء. */
+setTimeout(function(){try{CAM.mount()}catch(e){setTimeout(function(){try{CAM.mount()}catch(_){}} ,1200)}},500);

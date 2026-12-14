@@ -117,6 +117,9 @@
  const AUTO=()=>"auto:"+profId();
  let autoBusy=false;
  async function autoSave(){if(autoBusy||!S.clips.length||!profId())return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
+ /* بصمة وقت الحفظ التلقائي في IndexedDB — عشان نقارنها بحفظ localStorage
+    ونسترجع الأحدث، مش الأول اللي يلاقيه. */
+ async function autoTs(){try{await migrate()}catch(e){}try{const r=await get("projects",AUTO());return (r&&+r.ts)||0}catch(e){return 0}}
  async function restoreAutoIDB(){try{await migrate()}catch(e){}const r=await get("projects",AUTO());if(!r||!(r.clips>0))return false;
   askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(r.ts).toLocaleString("ar-EG")+"، "+r.clips+" عنصر). استرجعه مع الملفات؟").then(ok=>{if(ok)openRec(r,true).catch(e=>toast(e.message))});
   return true}
@@ -181,6 +184,6 @@
  migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
+ window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();

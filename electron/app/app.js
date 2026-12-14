@@ -355,6 +355,9 @@ function pqSet(v,manual){
 }
 window.pqSet=pqSet;window.pqManual=pqManual;
 let _rSig="",_tcT=0,_lo=null,_loC=null;
+/* رسمة إجبارية بعد الاسترجاع: renderNow بتتخطى الرسم لو البصمة ما اتغيرتش،
+   فالمعاينة كانت تفضل سودا لحد ما تدوس تشغيل. */
+window.forcePaint=function(){try{_rSig="";renderNow()}catch(e){}};
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
  const _sc=sel();
@@ -1831,7 +1834,12 @@ const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
 function forceAutosave(){try{if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
 function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
-setInterval(autosave,30000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
+/* الحفظ التلقائي كان كل ٣٠ ثانية + قبل الإغلاق، والـbeforeunload مش مضمون
+   (خصوصًا مع reload أو إغلاق التاب). النتيجة إن آخر نص دقيقة من الشغل بيضيع.
+   بقى فيه فحص كل ثانيتين: أي تعديل (S.dirty) بيتحفظ خلال ثانيتين، والـ٣٠ ثانية
+   فضلت كشبكة أمان. */
+setInterval(autosave,30000);
+setInterval(function(){try{if(S.dirty&&S.clips.length)autosave()}catch(e){}},2000);addEventListener("beforeunload",autosave);document.addEventListener("visibilitychange",()=>{if(document.hidden)autosave()});
 function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createElement("div");d.style.cssText="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9500;background:#1b1d23;color:#eee;border:1px solid #444;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;max-width:92vw;direction:rtl;font-size:13px";
  const t=document.createElement("span");t.textContent=msg;const a=document.createElement("button"),b=document.createElement("button");a.textContent=yes||"استرجاع";b.textContent=no||"تجاهل";a.className=b.className="ds-btn";
  const fin=v=>{clearTimeout(tm);d.remove();res(v)};a.onclick=()=>fin(true);b.onclick=()=>fin(false);const tm=setTimeout(()=>fin(false),30000);d.append(t,a,b);document.body.appendChild(d)})}
@@ -1842,7 +1850,7 @@ function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
-  toast("تم استرجاع المشروع")})}catch(e){}}
+  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("تم استرجاع المشروع")})}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});stAudioPrep();req()}
 /* أصوات أدوات الاستوديو في المعاينة: بنجيبها مرة واحدة وبنحطها على الكليب
    عشان التشغيل يجدها جاهزة (التصدير بيعمل نفس الحاجة لوحده) */
@@ -1855,7 +1863,17 @@ function stAudioPrep(){for(const c of (S.clips||[])){
  try{Promise.resolve(tl2.audioTrack(c.st.params||{})).then(b=>{c._abuf=b||null}).catch(()=>{})}catch(e){}
 }}
 const _imp=importFiles;importFiles=async function(f){await _imp(f);relink()};
-setTimeout(async()=>{try{if(window.PS&&await PS.restoreAutoIDB())return}catch(e){}restoreAuto()},600);
+/* كان بيسترجع حفظ IndexedDB على طول ويسيب حفظ localStorage، فلو التعديل الأخير
+   اتحفظ في localStorage بس (أسرع)، الاسترجاع كان بيرجّع نسخة أقدم ويضيّع الشغل.
+   بقى بنقارن وقت الاتنين ونسترجع الأحدث. */
+/* فتح مشروع من المخزن كمان لازم يرسم فريم فورًا بدل ما المعاينة تفضل سودا */
+try{if(window.PS&&PS.openRec){const _or=PS.openRec;PS.openRec=async function(){const r=await _or.apply(this,arguments);try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);return r}}}catch(e){}
+setTimeout(async()=>{
+ let idbTs=0;try{if(window.PS&&PS.autoTs)idbTs=await PS.autoTs()}catch(e){}
+ let lsTs=0;try{const j=JSON.parse(localStorage.getItem(AK)||"null");lsTs=(j&&+j.ts)||0}catch(e){}
+ if(idbTs&&idbTs>=lsTs){try{if(await PS.restoreAutoIDB())return}catch(e){}}
+ restoreAuto();
+},600);
 /* تحميل مسبق لمحرك ffmpeg (32 م.ب) في وقت الفراغ: لو المستخدم صدّر قبل كده،
    أو لو الشبكة مش مقنّنة. لو أول مرة وعلى شبكة موبايل، بنستنى لما يفتح التصدير. */
 try{setTimeout(function(){try{
@@ -2365,10 +2383,10 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
   if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
   s.connect(g);if(c.p.pan){const _p=oc.createStereoPanner();_p.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_p);_p.connect(master)}else g.connect(master);s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
- if(!any){try{oc.close()}catch(_){}return null}
+ if(!any){try{oc.close().catch(function(){})}catch(_){}return null}
  const out=await oc.startRendering();
  if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
- try{oc.close()}catch(_){}
+ try{oc.close().catch(function(){})}catch(_){}
  return out}
 /* الكتابة على القرص بالتدريج: بدل ما الملف كله يتجمع في الرام، mp4-muxer بيكتب
    على ملف مؤقت في تخزين المتصفح (OPFS) وبعدين بنسلّمه كـFile من القرص —
@@ -3213,7 +3231,7 @@ function hideLabels(){
   if(TIPS[id]){b.dataset.tip=TIPS[id][0];b.dataset.sc=TIPS[id][1]||""}
   else if(b.dataset.t&&TIPS_TAB[b.dataset.t]){b.dataset.tip=TIPS_TAB[b.dataset.t];b.dataset.sc=""}
   else{const lbl=(b.dataset.tip||b.textContent||"").trim();if(lbl){b.dataset.tip=lbl;b.dataset.sc=""}}
-  const al=b.dataset.tip+(b.dataset.sc?" ("+b.dataset.sc+")":"");b.setAttribute("aria-label",al);if(!b.title)b.title=al;
+  const _tip=(b.dataset.tip||b.title||b.textContent||"").trim();const al=(_tip||"زر")+(b.dataset.sc?" ("+b.dataset.sc+")":"");b.setAttribute("aria-label",al);if(!b.title)b.title=al;
   [...b.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.trim()){const sp=document.createElement("span");sp.className="tlb";sp.textContent=n.textContent;n.replaceWith(sp)}});
   b.classList.add("ib")})}
 function chromeSet(id,text,badge){const b=document.getElementById(id);if(!b)return;
