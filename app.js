@@ -2248,7 +2248,7 @@ function expFail(e){
   "المقاطع: "+((S.clips||[]).length),"أنوية: "+(navigator.hardwareConcurrency||"?"),
   "رام: "+(navigator.deviceMemory||"?")+"جيجا"].join("\n");
  expLog("export",msg);
- try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");EXPUI.err.style.display="block";
   expBarSet(null);EXPUI.st.textContent="فشل ✖";EXPUI.el.classList.remove("hide")}}catch(_){}
  try{console.error("[EXPORT]",msg)}catch(_){}
  return det}
@@ -2633,7 +2633,7 @@ function expDialog(){
    <div id="exSt" style="margin-top:8px;color:var(--ds-ok);font-size:12px;min-height:16px"></div>
    <div id="exDone" style="display:none;margin-top:8px;gap:6px"><button type="button" id="exOpen" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">افتح الملف</button><button type="button" id="exWhere" class="ds-btn gh" style="flex:1;padding:6px 8px;font-size:11.5px">أين الملف؟</button><button type="button" id="exAgain" class="ds-btn pri" style="flex:1;padding:6px 8px;font-size:11.5px">إعادة التصدير</button></div>
    <div id="exSum" style="display:none;margin-top:8px;padding:8px;border-radius:var(--ds-r-m);background:#0b2a1c;color:#b9f5d6;font-size:11.5px;white-space:pre-wrap;line-height:1.6"></div>
-   <div id="exErr" class="hide" style="margin-top:8px;padding:9px;border-radius:var(--ds-r-m);background:#3a1016;border:1px solid #7a2634;color:#ffd9de;font-size:11.5px;line-height:1.65">
+   <div id="exErr" class="hide" style="display:none;margin-top:8px;padding:9px;border-radius:var(--ds-r-m);background:#3a1016;border:1px solid #7a2634;color:#ffd9de;font-size:11.5px;line-height:1.65">
      <div style="font-weight:700;margin-bottom:4px">سبب الفشل (التفاصيل كاملة تحت)</div>
      <div id="exErrTxt" style="white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:11px;max-height:150px;overflow:auto"></div>
      <div style="display:flex;gap:6px;margin-top:8px">
@@ -2712,7 +2712,7 @@ function expDialog(){
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
-   EXPUI.sum.style.display="none";try{EXPUI.err&&EXPUI.err.classList.add("hide")}catch(_){}EXPUI.st.textContent="بيبدأ…";
+   EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
     if(k==="wav"){await exportWav()}

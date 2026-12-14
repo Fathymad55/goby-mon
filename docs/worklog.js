@@ -44,11 +44,8 @@
   pan.appendChild(d);
  }
  /* شريط تقدم الرندر: بياخد نفس نص التقدم ويضاف عليه الساعات والدقايق */
- function wrapProg(){
-  if(!window.expProg||window.expProg.__wl)return;
-  const _ep=window.expProg;
-  const f=function(t){try{if(typeof t==="string"&&t.indexOf("ساعات العمل")<0)t=t+"  •  "+shortLine()}catch(e){}return _ep.apply(this,arguments)};
-  f.__wl=1;window.expProg=f;
+ function wrapProg(){ /* مبقاش يلزق عدّاد الساعات في سطر التقدم — العداد ليه شريحة لوحده في اللوحة */
+  if(!window.expProg||window.expProg.__wl)return;window.expProg.__wl=1;
  }
  setInterval(()=>{try{attach();wrapProg()}catch(e){}},1500);
  window.WORKLOG={get:()=>({total:D.total,proj:Object.assign({},D.proj)}),fmt,line,shortLine,flush,attach,wrapProg,idleSecs:IDLE_S,active,lastInputAt:()=>lastInput};
