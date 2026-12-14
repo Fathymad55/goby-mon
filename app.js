@@ -2345,24 +2345,28 @@ async function fastExport0(o){
  /* فيه تصدير متوقف محفوظ بنفس الإعدادات؟ نكمّل من نفس الفريم */
  if(EXPPAUSED&&expSameNorm(EXPPAUSED.norm,norm)){try{if(await EXPS.has()){EXPPAUSED=null;return await expResume()}}catch(e){}}
  /* بعد إعادة تحميل الصفحة مفيش جلسة في الرام: نشوف المحفوظ على الجهاز */
- if(!EXPPAUSED){try{const rec=await EXPS.load();
+if(!EXPPAUSED){try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: قراءة جلسة تصدير محفوظة";window.__EXPSTAGE="EXPS.load";
+  const rec=await Promise.race([EXPS.load(),new Promise(r=>setTimeout(()=>r(null),6000))]);
   if(rec&&rec.params&&rec.i>0&&rec.i<rec.params.total){
    const pn={mul:rec.params.mul,container:rec.params.isW?"webm":"mp4",vc:rec.params.vc||"avc",t0:rec.params.t0,t1:rec.params.t1};
    if(expSameNorm(pn,norm))return await expResume()}}catch(e){}}
  if(EXPSESS&&!EXPSESS.done){try{EXPSESS.ve.close()}catch(e){}}
  EXPSESS=null;EXPPAUSED=null;
- try{await EXPS.clear()}catch(e){}
+try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: تفريغ جلسة قديمة";window.__EXPSTAGE="EXPS.clear";
+  await Promise.race([EXPS.clear(),new Promise(r=>setTimeout(r,6000))])}catch(e){}
  /* حارس: لو التهيئة (expStart) واقفة من غير أي تقدّم، نطلع رسالة واضحة بدل وقفة ساكتة */
  const __st0=performance.now();
  const __wd=setTimeout(()=>{try{
    if(performance.now()-__st0<18000)return;
    const b=document.getElementById("exSt");
+   /* لو فيه سؤال مفتوح قبل التصدير (زي «آخر المشروع فاضي») التصدير مستني إجابتك — مش واقف */
+   if(document.getElementById("egB0")){if(b)b.textContent="التصدير مستني إجابتك على سؤال قبل البدء — اختار من النافذة اللي فوق";return}
    if(b)b.textContent="التصدير واقف في التهيئة من أكتر من ١٨ ثانية — مفيش تقدّم. اضغط «إلغاء» وجرب: تصدير أقصر، أو استبدال الفيديو بملف أصغر، أو إعادة تحميل الصفحة.";
    try{toast("التصدير واقف في التهيئة — شوف رسالة نافذة التصدير")}catch(e){}
    window.__EXPSTALL=1;
  }catch(e){}},18000);
  let __ses=null;
- try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)}
+try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)} console.log('[EXP] after expStart');
  if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير ما قدرش يبدأ (تهيئة طويلة) — اتلغى. جرّب مشروع أقصر أو ملف أصغر.";throw new Error("export start timeout")}
  EXPSESS=__ses;if(!EXPSESS)return false;
  return await expRun(EXPSESS);
@@ -2373,11 +2377,15 @@ async function expStart(norm){
  const total=Math.max(1,Math.floor(ED*fps));pause();
  const isW=norm.container==="webm";
  const vc=isW?"vp9":(norm.vc||"avc");
+ /* مراحل التهيئة بتتكتب في نافذة التصدير: عشان لما يحصل تعليق نعرف المرحلة بالاسم مش بالتخمين */
+ const __stg=(s)=>{try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: "+s;window.__EXPSTAGE=s}catch(e){}};
+ __stg("اختيار المشفّر");
+try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فحص دعم الترميز على الجهاز";window.__EXPSTAGE="فحص دعم الترميز"}catch(e){}
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
  /* نقول للمستخدم بصراحة إيه اللي بيترمّز بيه، مش بس بعد ما التصدير يخلص */
  try{expProg("الترميز: "+(VCHWN||"—"))}catch(e){}
- const SR=48000;let acodec=null;
+ __stg("اختيار ترميز الصوت");const SR=48000;let acodec=null;
  /* نستنى كل أدوات الاستوديو تخلص تجهيزها (تتبع الوش مثلاً) قبل أول فريم، عشان التصدير ميطبعش شاشة انتظار */
  try{const b0=$("#bExp");if(b0)b0.textContent="تجهيز الأدوات…"}catch(e){}
  for(const c0 of S.clips){
@@ -2386,7 +2394,7 @@ async function expStart(norm){
  }
  /* لازم نفك صوت الفيديو قبل ما نقرر إن فيه صوت: قبل كده الشرط كان بيسأل عن c.abuf
     وهو لسه ما اتفكش، فالنتيجة كانت دايماً «مفيش صوت» والمسار السريع بيطلع من غير صوت. */
- try{await ensureClipAudio()}catch(e){}
+ __stg("فك صوت المصادر");try{await ensureClipAudio()}catch(e){}
  const hasAudio=S.clips.some(c=>{
   if(c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute))return true;
   if(c.type==="studio"&&c.st&&c.st.tool){try{const t2=(window.STC&&STC.get)?STC.get(c.st.tool):null;return !!(t2&&typeof t2.audioTrack==="function")}catch(e){return false}}
@@ -2402,7 +2410,7 @@ async function expStart(norm){
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
- try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc})}catch(e){}
+ __stg("تجهيز جلسة الحفظ");try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc})}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  return X;
 }

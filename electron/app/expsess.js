@@ -10,11 +10,17 @@ window.EXPS=(function(){
  function db(){
   if(dbp)return dbp;
   dbp=new Promise((res,rej)=>{
-   let r;try{r=indexedDB.open(DB,VER)}catch(e){rej(e);return}
+   /* لو فتح التخزين علّق (تاب تاني ماسك القاعدة أو القاعدة في حالة سيئة) ما نعلّقش التصدير كله:
+      بعد ٣ ثواني بنفشل وبنكمّل من غير استكمال — التصدير أهم من الحفظ المؤقت. */
+   let done=false;
+   const tm=setTimeout(()=>{if(!done){done=true;try{dbp=null}catch(e){};rej(new Error("idb open timeout"))}},3000);
+   const ok=v=>{if(done)return;done=true;clearTimeout(tm);res(v)};
+   const bad=e=>{if(done)return;done=true;clearTimeout(tm);rej(e)};
+   let r;try{r=indexedDB.open(DB,VER)}catch(e){bad(e);return}
    r.onupgradeneeded=()=>{const d=r.result;
     if(!d.objectStoreNames.contains(M))d.createObjectStore(M,{keyPath:"id"});
     if(!d.objectStoreNames.contains(C))d.createObjectStore(C,{keyPath:"k"})};
-   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error("db blocked"));
+   r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error);r.onblocked=()=>bad(new Error("db blocked"));
   });
   return dbp;
  }
