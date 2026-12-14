@@ -2479,6 +2479,8 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
    القياس: 15.2 مللي/فريم مقابل 208 مللي في مسار seek. لو المكتبة مش موجودة أو فشلت، بنرجع للمسار القديم. */
 async function mbPrep(){
  try{
+  /* mediabunny 765KB — بنحمّله هنا أول ما نصدّر فعلاً، مش مع إقلاع البرنامج */
+  if(!window.MB&&window.MBload){try{await window.MBload()}catch(e){}}
   if(!window.MB||!window.MB.Input||!window.MB.CanvasSink)return null;
   const map=new Map();
   for(const c of S.clips){
