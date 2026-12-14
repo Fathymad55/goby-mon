@@ -2454,7 +2454,10 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
  return await expRun(EXPSESS);
 }
 async function expStart(norm){
- const mul=norm.mul,fps=Math.max(1,Math.round(FPS()*mul/100)),W=S.w-S.w%2,H=S.h-S.h%2;
+ /* النسبة بتقلّل الأبعاد مش الفريمات: كانت بتضرب الـfps فتصدير 50% يطلع 15 fps بدل 30
+    وبنفس المقاس 1080×1920. دلوقتي الأبعاد بتتقلّل والـfps يفضل زي المشروع. */
+ const mul=Math.max(10,Math.min(100,+norm.mul||100)),fps=Math.max(1,Math.round(FPS())),
+       W=Math.max(2,Math.round(S.w*mul/100)&~1),H=Math.max(2,Math.round(S.h*mul/100)&~1);
  const t0=Math.max(0,Math.min(norm.t0,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,norm.t1)),ED=t1-t0;
  const total=Math.max(1,Math.floor(ED*fps));pause();
  const isW=norm.container==="webm";
@@ -2810,7 +2813,7 @@ function expDialog(){
    else if(cores>=4&&mem>=4){mul=(S.dur>180?75:100);why=S.dur>180?"مدة طويلة على جهاز متوسط — 75%":"جهاز متوسط"}
    else {mul=50;why="موارد محدودة — 50% أوضح من فشل التصدير"};
    EXPUI.devMul=mul;
-   EXPUI.dev.textContent="جهازك: "+cores+" نواة • ~"+mem+" جيجا رام • تسريع: "+(fast?"مدعوم":"غير مدعوم")+"\nالمقترح: "+mul+"% من الفريمات ("+Math.max(1,Math.round(FPS()*mul/100))+" fps) — "+why;})();
+   EXPUI.dev.textContent="جهازك: "+cores+" نواة • ~"+mem+" جيجا رام • تسريع: "+(fast?"مدعوم":"غير مدعوم")+"\nالمقترح: "+mul+"% من الأبعاد (الفريمات بتفضل زي المشروع) ("+Math.max(1,Math.round(FPS()*mul/100))+" fps) — "+why;})();
   el.querySelector("#exDevGo").onclick=()=>{el.querySelector("#exMul").value=String(EXPUI.devMul);info()};
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
