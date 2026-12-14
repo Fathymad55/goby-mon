@@ -24,5 +24,8 @@
   try{if(window.__char3dWarmBuild){window.__char3dWarmBuild();window.__char3dWarmed=1}}catch(e){}
   window.__prewarmDone=1;
  }
- setTimeout(()=>idle(()=>{try{run()}catch(e){}},6000),2500);
+ /* مش بنسخّن على شبكة موبايل مقنّنة أو لما المستخدم موفّر بيانات: 7 ميجا مجسمات مش مستاهلة
+    تتحمّل قبل ما يحتاجها — نفس سياسة ffmpeg في app.js. التسخين بيحصل أول ما يفتح الشخصيات. */
+ function metered(){try{const c=navigator.connection||{};return !!c.saveData||/(^|-)2g|(^|-)3g/.test(String(c.effectiveType||''))}catch(e){return false}}
+ setTimeout(()=>{if(metered())return;idle(()=>{try{run()}catch(e){}},6000)},2500);
 })();
