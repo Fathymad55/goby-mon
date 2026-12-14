@@ -270,7 +270,10 @@ STU.openTool=function(id){
  const ctx={set:(patch,rebuild)=>{Object.assign(this.params,patch||{});
    if(rebuild&&this.tool&&this.tool.rebuild)try{this.tool.rebuild(this.params)}catch(e){}
    if(this.tool&&this.tool.sounds)try{this.sndSync();this.sndPaint&&this.sndPaint()}catch(e){}
-   this.saveDraft();this.paint()},
+   this.saveDraft();this.paint();
+   /* معاينة المشروع (#cv) مش بتترسم تاني لما باراميتر الأداة يتغير، لأن توقيع الرسم
+      مابيشملش st.params. من غير ده، مقابض الأداة بتبان ميتة في الكادر. */
+   try{if(window.forcePaint)forcePaint()}catch(e){}},
   get:()=>this.params,rerender:()=>this.paint()};
  if(t.overlay)try{t.overlay(pv,cv,ctx)}catch(e){}
  if(t.ui)try{t.ui(host,ctx)}catch(e){host.innerHTML=`<p class="ds-note">خطأ في بناء الإعدادات: ${stEsc(e.message)}</p>`}

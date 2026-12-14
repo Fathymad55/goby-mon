@@ -365,7 +365,10 @@ function renderNow(){
  /* حالة كاميرا 3D جزء من البصمة: قبل كده تعديل أي إعداد كاميرا ما كانش بيلغي إعادة الرسم
     فالمعاينة ما كانتش بتتغير (اتقاس على 8 إعدادات: كلها false). */
  let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify(CAM3.state()):""}catch(e){}
- const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig;
+ /* بصمة الكليبات الظاهرة وقت المؤشر: تغيير باراميتر (نص، لون، مسافة، مدة…) كان
+    ما بيلغيش إعادة الرسم، فمقابض الأدوات بتبان ميتة في الكادر. */
+ let _clipSig="";try{const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}catch(e){}
+ const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  _rSig=sig;
  if(S.playing){
