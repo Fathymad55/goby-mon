@@ -38,13 +38,15 @@ function fxRender(buf,fx){
   let node=src;
   const put=(n)=>{node.connect(n);node=n;return n};
   if(d.gain){const g=oc.createGain();g.gain.value=Math.pow(10,d.gain/20);put(g)}
-  if(d.hp>0){const f=oc.createBiquadFilter();f.type="highpass";f.frequency.value=Math.max(20,d.hp);f.Q.value=.7;put(f)}
+  /* Q هنا بالديسيبل في Web Audio: 0 dB = Butterworth من غير أي رنين.
+    كان .7 dB فبيدّي رفعة صغيرة عند تردد القطع، ودي اللي كانت بتخلي RMS يعلى بدل ما ينزل. */
+  if(d.hp>0){const f=oc.createBiquadFilter();f.type="highpass";f.frequency.value=Math.max(20,d.hp);f.Q.value=0;put(f)}
   if(d.low||d.mid||d.high){
    const lo=oc.createBiquadFilter();lo.type="lowshelf";lo.frequency.value=200;lo.gain.value=d.low||0;put(lo);
    const mid=oc.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=1;mid.gain.value=d.mid||0;put(mid);
    const hi=oc.createBiquadFilter();hi.type="highshelf";hi.frequency.value=4500;hi.gain.value=d.high||0;put(hi);
   }
-  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(20,Math.min(20000,d.lp));f.Q.value=.7;put(f)}
+  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(20,Math.min(20000,d.lp));f.Q.value=0;put(f)}
   if(d.deess>0){const f=oc.createBiquadFilter();f.type="highshelf";f.frequency.value=6200;f.gain.value=-d.deess*14;put(f)}
   if(d.drive>0){const ws=oc.createWaveShaper();ws.curve=fxCurve(d.drive);ws.oversample="2x";put(ws)}
   if(d.comp>0){const cp=oc.createDynamicsCompressor();
