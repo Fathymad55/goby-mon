@@ -212,7 +212,7 @@ function drawClip(ctx,c,t,w,h,dt){
  if(o.circ!==null){ctx.beginPath();ctx.arc(cxm,cym,Math.hypot(w,h)*o.circ,0,7);ctx.clip()}
  if(c.type==="media"||c.type==="bg"){if(P.x!==undefined)o.tx+=(P.x-.5)*w;if(P.y!==undefined)o.ty+=(P.y-.5)*h}
  const crx=Math.cos((P.rx||0)*Math.PI/180),cry=Math.cos((P.ry||0)*Math.PI/180);
- ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(P.sw||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(P.sh||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
+ ctx.translate(cxm+o.tx,cym+o.ty);ctx.rotate(o.rot+(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1));ctx.transform(1,Math.sin((P.ry||0)*Math.PI/180)*.18,Math.sin((P.rx||0)*Math.PI/180)*.18,1,0,0);ctx.scale(o.s*o.sx*(P.sc||1)*(P.stx||1)*(Math.abs(cry)<.02?.02:cry),o.s*o.sy*(P.sc||1)*(P.sty||1)*(Math.abs(crx)<.02?.02:crx));ctx.translate(-cxm,-cym);
  if(c.type==="media"&&window.__cropEdit!==c.id&&(P.kx0||P.ky0||P.kx1<1||P.ky1<1)){const x0=(P.kx0||0)*w,y0=(P.ky0||0)*h;ctx.beginPath();ctx.rect(x0,y0,(P.kx1??1)*w-x0,(P.ky1??1)*h-y0);ctx.clip()}
  if(c.type==="bg"){
   /* كاش لكل كليب في المساحة المحلية، والنسخ جوّه نفس تحويل الكليب —
@@ -2102,7 +2102,7 @@ function gbox(c){const P=curP(c),w=S.w,h=S.h;let bw,bh,x,y;
  else if(c.type==="studio"){const ar=(c.st&&c.st.w&&c.st.h)?(c.st.h/c.st.w):(h/w);bw=(P.w??1)*w;bh=bw*ar;x=(P.x??.5)*w;y=(P.y??.5)*h}
  else if(c.type==="card"||c.type==="wb"||c.type==="seq"){bw=(P.w??.8)*w;bh=bw*((c.type==="card")?1.35:0.7);x=(P.x??.5)*w;y=(P.y??.5)*h}
  else return null;
- const sc=P.sc||1,sw=sc*(P.sw||1),sh=sc*(P.sh||1),rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);return{x,y,w:bw*sw,h:bh*sh,rot,sc,sw,sh,bw,bh}}
+ const sc=P.sc||1,sw=sc*(P.stx||1),sh=sc*(P.sty||1),rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);return{x,y,w:bw*sw,h:bh*sh,rot,sc,sw,sh,bw,bh}}
 function toLocal(b,px,py){const dx=px-b.x,dy=py-b.y,c=Math.cos(-b.rot),s=Math.sin(-b.rot);return[dx*c-dy*s,dx*s+dy*c]}
 function toWorld(b,lx,ly){const c=Math.cos(b.rot),s=Math.sin(b.rot);return[b.x+lx*c-ly*s,b.y+lx*s+ly*c]}
 function kcss(){const r=cv.getBoundingClientRect();return S.w/r.width}
@@ -2110,7 +2110,7 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  cx.save();cx.setTransform(S.q,0,0,S.q,0,0);cx.lineWidth=2*k;cx.strokeStyle="#7c9cff";cx.setLineDash([8*k,5*k]);cx.shadowColor="#000a";cx.shadowBlur=6*k;
  const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke();cx.setLineDash([]);
  const hd=(p,col)=>{cx.beginPath();cx.arc(p[0],p[1],11*k,0,7);cx.fillStyle=col;cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2.5*k;cx.stroke()};
- const rp=toWorld(b,0,-b.h/2-42*k),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
+ const rp=toWorld(b,0,rotOff(b,k)),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
  hd(pts[2],"#4f8cff");hd(rp,"#ffd166");
  const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);hd(rm,"#6ee7b7");hd(bm,"#93c5fd");
  const lx=b.x,ly=b.y+b.h/2+26*k;
@@ -2130,6 +2130,9 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  addEventListener("pointerup",()=>{if(window.__pvDrag){window.__pvDrag=false;try{req()}catch(e){}}});
  addEventListener("pointercancel",()=>{window.__pvDrag=false;window.__pvHover=false});}
 function setProp(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){const a=c.kf[k],i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}}else c.p[k]=v}
+/* مقبض التدوير فوق الصندوق بـ42 بكسل — لو العنصر قريب من حد الكادر العلوي
+   المقبض كان بيطلع بره المعاينة ومش بيتقبض عليه. بنقصّه لجوه بـ14 بكسل. */
+ function rotOff(b,k){return Math.max(14*k,-b.h/2-42*k)}
 function hitClip(x,y){const order=[];S.tracks.forEach(t=>S.clips.filter(c=>c.track===t.id).forEach(c=>order.push(c)));
  for(const c of order){if(!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)continue;const b=gbox(c);if(!b)continue;const[lx,ly]=toLocal(b,x,y);if(Math.abs(lx)<=b.w/2&&Math.abs(ly)<=b.h/2)return c}return null}
 cv.style.touchAction="none";
@@ -2148,17 +2151,20 @@ cv.style.touchAction="none";
  }
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
-  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,-b.h/2-42*k);const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
+  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,rotOff(b,k));const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
    if(Math.hypot(x-sp[0],y-sp[1])<22*k)mode="s";else if(Math.hypot(x-rp[0],y-rp[1])<22*k)mode="r";
    else if(Math.hypot(x-rm[0],y-rm[1])<22*k)mode="sw";else if(Math.hypot(x-bm[0],y-bm[1])<22*k)mode="sh"}}
   if(!mode){const h=hitClip(x,y);if(!h)return;if(!c||c.id!==h.id){selFast(h.id)}c=h;mode="m"}
-  snap();const b=gbox(c),P=curP(c);drag={c,mode,x0:x,y0:y,px:P.x??.5,py:P.y??.5,sc:P.sc||1,sw:P.sw||1,sh:P.sh||1,rot:b.rot,d0:Math.hypot(x-b.x,y-b.y)||1,b,id:e.pointerId};cv.setPointerCapture(e.pointerId);e.preventDefault()});
+  snap();const b=gbox(c),P=curP(c);drag={c,mode,x0:x,y0:y,px:P.x??.5,py:P.y??.5,sc:P.sc||1,sw:P.stx||1,sh:P.sty||1,rot:b.rot,d0:Math.hypot(x-b.x,y-b.y)||1,b,id:e.pointerId};cv.setPointerCapture(e.pointerId);e.preventDefault()});
  cv.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=pt(e),d=drag,c=d.c;
   if(Math.hypot(x-d.x0,y-d.y0)>6*kcss())window.__dragged=true;if(!window.__dragged)return;
   if(d.mode==="m"){setProp(c,"x",d.px+(x-d.x0)/S.w);setProp(c,"y",d.py+(y-d.y0)/S.h)}
   else if(d.mode==="s"){setProp(c,"sc",clamp(d.sc*Math.hypot(x-d.b.x,y-d.b.y)/d.d0,.1,8))}
-  else if(d.mode==="sw"){const dx=Math.max(1,Math.abs(d.x0-d.b.x));setProp(c,"sw",clamp(d.sw*Math.abs(x-d.b.x)/dx,.05,8))}
-  else if(d.mode==="sh"){const dy=Math.max(1,Math.abs(d.y0-d.b.y));setProp(c,"sh",clamp(d.sh*Math.abs(y-d.b.y)/dy,.05,8))}
+  /* مقابض العرض/الارتفاع بتغيّر التمدد (stx/sty) — مش سُمك الحد.
+     قبل كده كانوا بيكتبوا في p.sw/p.sh اللي هما سُمك الحد للنص، فسحب
+     المقبض كان بيغيّر الحد الخارجي بدل ما يمدّد العنصر. */
+  else if(d.mode==="sw"){const dx=Math.max(1,Math.abs(d.x0-d.b.x));setProp(c,"stx",clamp(d.sw*Math.abs(x-d.b.x)/dx,.05,8))}
+  else if(d.mode==="sh"){const dy=Math.max(1,Math.abs(d.y0-d.b.y));setProp(c,"sty",clamp(d.sh*Math.abs(y-d.b.y)/dy,.05,8))}
   else{let a=Math.atan2(y-d.b.y,x-d.b.x)+Math.PI/2;setProp(c,"rot",c.kf&&c.kf.rot?a*180/Math.PI:a)}
   req()});
  const end=e=>{if(!drag)return;const d=drag;drag=null;if(window.__dragged){buildTL();insp();setTimeout(()=>window.__dragged=false,50)}};
