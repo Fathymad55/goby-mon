@@ -2360,7 +2360,7 @@ function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{cons
 fadeDecor();
 
 // ===== auto-cut: silence removal for audio clips (in-house, no library) =====
-function silenceMap(c,thrDb,minSil){const b=bufferOf(c);if(!b)return null;const d=b.getChannelData(0),sr=b.sampleRate,win=Math.round(sr*.02),n=Math.floor(d.length/win),thr=Math.pow(10,thrDb/20),loud=new Uint8Array(n);
+function silenceMap(c,thrDb,minSil){const b=bufferOf(c)||(c&&c._abuf0)||null;if(!b)return null;const d=b.getChannelData(0),sr=b.sampleRate,win=Math.round(sr*.02),n=Math.floor(d.length/win),thr=Math.pow(10,thrDb/20),loud=new Uint8Array(n);
  for(let i=0;i<n;i++){let s=0;for(let j=0;j<win;j+=4){const v=d[i*win+j];s+=v*v}loud[i]=Math.sqrt(s/(win/4))>thr?1:0}
  const segs=[];let i=0;while(i<n){if(loud[i]){let j=i;let gap=0,last=i;while(j<n){if(loud[j]){last=j;gap=0}else{gap++;if(gap*.02>=minSil)break}j++}segs.push([i*.02,(last+1)*.02]);i=last+1+gap}else i++}
  return segs}
@@ -2369,24 +2369,23 @@ function autoSilenceOne(c,thrDb,minSil,pad){const sp=c.p.speed||1;if(sp!==1)retu
  if(!keep.length)return null;const saved=c.dur-keep.reduce((x,[s,e])=>x+e-s,0);if(saved<.05)return null;
  let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
  S.clips=S.clips.filter(x=>x!==c).concat(out);return {cuts:keep.length,saved,first:out[0],kept:cur-out[0].start}}
-function autoSilence(c,thrDb,minSil,padMs,all){const pad=Math.max(0,(padMs==null?80:+padMs)/1000);
+async function ensureMediaAudio(c){if(!c||c.type!=="media")return null;if(c._abuf0)return c._abuf0;if(c._abuf0===null)return null;
+ const src=c.src||(c.el&&(c.el.currentSrc||c.el.src));if(!src){c._abuf0=null;return null}
+ try{const ab=await (await fetch(src)).arrayBuffer();const b=await ac().decodeAudioData(ab);c._abuf0=b;return b}catch(e){c._abuf0=null;return null}}
+async function autoSilence(c,thrDb,minSil,padMs,all){const pad=Math.max(0,(padMs==null?80:+padMs)/1000);
+ if(!all&&c&&c.type==="media"&&!c._abuf0)await ensureMediaAudio(c);
  if((c.p&&c.p.speed||1)!==1&&!all)return toast("قص الصمت للصوت بسرعة 1x بس حاليا");
  if(!all&&!silenceMap(c,thrDb,minSil))return toast("الصوت لسه بيتحمل");
  snap();
- let targets=all?((S.clips||[]).filter(x=>x.type==="audio"||(x.type==="media"&&(x.abuf||x._abuf0)))):[c];
+ let targets=all?((S.clips||[]).filter(x=>x.type==="audio"||(x.type==="media"&&(x.abuf||x._abuf0||x.src)))):[c];
+ if(all){for(const t of targets.slice()){if(t.type==="media"&&!t._abuf0)await ensureMediaAudio(t)}}
+ targets=targets.filter(t=>t.type==="audio"||(t._abuf0||t.abuf));
  let cuts=0,saved=0,first=null,used=0;
  for(const t of targets.slice()){const r=autoSilenceOne(t,thrDb,minSil,pad);if(r){cuts+=r.cuts;saved+=r.saved;used++;first=first||r.first}}
  if(!used)return toast("مفيش صمت أطول من "+minSil+" ثانية");
  if(first)S.sel=first.id;
  buildTL();insp();req();
  toast("اتقص "+(all?(used+" كليب، "):"")+cuts+" مقطع، اتشال "+saved.toFixed(1)+" ثانية صمت")}
-function acWanted(c){return !!c&&(c.type==="audio"||(c.type==="media"&&(c.abuf||c._abuf0)))}
-function acPanel(el,c){if(!el||el.querySelector("#acut"))return;
- el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>${IG('scissors',14)} قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div><div><label>هامش قبل/بعد (مللي ث)</label><input type="number" id="acPad" value="80" step="10" min="0" max="2000"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><button id="acAll" style="width:100%;margin-top:6px;border-radius:14px">قص الصمت للتايم لاين كله</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
- $("#acGo").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value,+$("#acPad").value,false);
- $("#acAll").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value,+$("#acPad").value,true)}
-{const _i=insp;insp=function(){_i();try{const c=sel();const el=$("#insp");if(el&&acWanted(c))acPanel(el,c)}catch(e){}};try{window.insp=insp}catch(e){}}
-try{const _acHost=document.getElementById("insp");if(_acHost)new MutationObserver(function(){try{const c=sel();const el=document.getElementById("insp");if(el&&acWanted(c))acPanel(el,c)}catch(e){}}).observe(_acHost,{childList:true,subtree:true})}catch(e){}
 
 // ===== font folders manager (read in place, per-folder on/off, separate from bundled) =====
 const FON=()=>{try{return JSON.parse(localStorage.montage_fon||"{}")}catch(e){return{}}};
