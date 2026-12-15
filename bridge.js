@@ -12,7 +12,7 @@
   function ls(k, v) {
     try { if (v === undefined) return localStorage.getItem(k) || ''; if (v === null || v === '') localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return ''; }
   }
-  function cfg() { var k = ls(K_KEY), f = ls(K_ON); return { url: ls(K_URL) || RELAY, key: k, on: (f === '1') || (!!k && f !== '0') }; }
+  function cfg() { var k = ls(K_KEY), f = ls(K_ON); return { url: ls(K_URL) || RELAY, key: k, on: f === '1' }; }
   function save(c) {
     if (c.url !== undefined) ls(K_URL, c.url);
     if (c.key !== undefined) ls(K_KEY, c.key);
@@ -135,7 +135,13 @@
     if (!c.key) { st.phase = 'nokey'; paint(); return; }
     if (!window.createRelay) { st.phase = 'noclient'; paint(); return; }
     st.phase = 'waiting'; paint();
-    relay = window.createRelay({ url: c.url, key: c.key, onCommand: onCommand, getState: function () { return snapshot(); }, pollMs: 5000, heartbeatMs: 600000 });
+    relay = window.createRelay({ url: c.url, key: c.key, onCommand: onCommand, getState: function () { return snapshot(); }, pollMs: 5000, heartbeatMs: 600000,
+      onError: function (err) {
+        var m = String((err && err.message) || err);
+        st.lastErr = m;
+        st.phase = / (401|403) /.test(m) ? 'badkey' : 'offline';
+        paint();
+      } });
   }
   function paint() {
     var el = document.getElementById('brstate');
@@ -146,14 +152,16 @@
       : st.phase === 'nokey' ? ('الجسر: مش متصل — المفتاح ناقص. الصقه في الخانة اللي فوق مرة واحدة وبيتحفظ على الجهاز بس' + ver)
         : st.phase === 'noclient' ? ('الجسر: مش قادر يبدأ — عميل الجسر مش متحمّل' + ver)
           : st.phase === 'connected' ? ('الجسر: متصل' + ver + ' — آخر تبادل ' + t + ' · ' + st.ran + ' أمر')
-            : ('الجسر: مستني الاتصال' + ver);
+            : st.phase === 'badkey' ? ('الجسر: المفتاح مرفوض من الريلّاي — اتأكد من المفتاح (أو امسحه من الخانة اللي فوق)' + ver)
+              : st.phase === 'offline' ? ('الجسر: الشبكة مش رادة — بيحاول تاني كل نص دقيقة' + ver)
+                : ('الجسر: مستني الاتصال' + ver);
     el.dataset.phase = st.phase;
     var btn = document.getElementById('asstRelayOn');
     if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
   }
   try { fetch('version.json').then(function (r) { return r.json(); }).then(function (v) { if (v && v.version) window.BUILD_VERSION = v.version; }).catch(function () {}); } catch (e) {}
   window.ASSTBRIDGE = {
-    clearQueue: function () { try { return relay ? relay.clear() : Promise.resolve(0); } catch (e) { return Promise.resolve(0); } },
+    clearQueue: function () { try { return relay ? relay.clear().catch(function () { return -1; }) : Promise.resolve(0); } catch (e) { return Promise.resolve(0); } },
     cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
     keyValue: function () { return ls(K_KEY) || ''; },
     save: save, paint: paint, state: function () { return Object.assign({}, st); }, snapshot: snapshot,
