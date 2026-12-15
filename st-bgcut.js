@@ -12,22 +12,58 @@
  let vEl=null,vKey='',vMasks=null,vMeta=null,wk=null,wkReady=null,vCancel=false;
  const MASK_W=256,MASK_FPS=6;
 
+
+ // Only repair a hole when its pixels do not look like the visible background.
+ // Keep a conservative fallback for large regions on varied backgrounds.
+ function repairHoles(mask,rgba,W,H){
+  const seen=new Uint8Array(mask.length),q=new Int32Array(mask.length),bins=new Uint32Array(4096);
+  let tail=0,head=0;
+  const add=k=>{if(!seen[k]&&mask[k]<128){seen[k]=1;q[tail++]=k}};
+  const grow=k=>{const x=k%W;if(x)add(k-1);if(x<W-1)add(k+1);if(k>=W)add(k-W);if(k<mask.length-W)add(k+W)};
+  for(let x=0;x<W;x++){add(x);add((H-1)*W+x)}
+  for(let y=0;y<H;y++){add(y*W);add(y*W+W-1)}
+  while(head<tail)grow(q[head++]);
+  const minCount=Math.max(4,Math.floor(tail/1800));
+  for(let j=0;j<tail;j+=3){const k=q[j];if(mask[k]>16)continue;const p=k*4;
+   bins[((rgba[p]>>4)<<8)|((rgba[p+1]>>4)<<4)|(rgba[p+2]>>4)]++}
+  function looksLikeBg(k){
+   const p=k*4,r=rgba[p]>>4,g=rgba[p+1]>>4,b=rgba[p+2]>>4;
+   for(let rr=Math.max(0,r-1);rr<=Math.min(15,r+1);rr++)
+    for(let gg=Math.max(0,g-1);gg<=Math.min(15,g+1);gg++)
+     for(let bb=Math.max(0,b-1);bb<=Math.min(15,b+1);bb++)if(bins[(rr<<8)|(gg<<4)|bb]>=minCount)return true;
+   return false;
+  }
+  let changed=0;
+  for(let k=0;k<mask.length;k++){
+   if(seen[k]||mask[k]>=128)continue;
+   head=tail=0;add(k);while(head<tail)grow(q[head++]);
+   if(tail>mask.length*.005)continue;
+   let matches=0;for(let j=0;j<tail;j++)if(looksLikeBg(q[j]))matches++;
+   if(matches*10>=tail*7)continue;
+   for(let j=0;j<tail;j++)mask[q[j]]=255;
+   changed+=tail;
+  }
+  return changed;
+ }
+
  function wkBoot(){
   if(wkReady)return wkReady;
   wkReady=(async()=>{
    const txt=await (await fetch(new URL(MP_DIR+'vision_bundle.mjs',base()).href)).text();
    const code=`
     self.importScripts=function(u){try{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();(0,eval)(x.responseText)}catch(e){self.postMessage({t:'err',where:'imp',m:String(e&&e.message||e)})}};
+    ${repairHoles.toString()}
     let seg=null;
     self.onmessage=async(e)=>{const d=e.data||{};
      if(d.t==='init'){try{const b=URL.createObjectURL(new Blob([d.txt],{type:'text/javascript'}));const mod=await import(b);
       const fs=await mod.FilesetResolver.forVisionTasks(d.wasm);
       seg=await mod.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:d.model,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
       self.postMessage({t:'ready'})}catch(err){self.postMessage({t:'err',where:'init',m:String((err&&err.message)||err)})}return}
-     if(d.t==='frame'){try{const oc=new OffscreenCanvas(d.bmp.width,d.bmp.height);oc.getContext('2d').drawImage(d.bmp,0,0);
+     if(d.t==='frame'){try{const oc=new OffscreenCanvas(d.bmp.width,d.bmp.height);const g=oc.getContext('2d',{willReadFrequently:!!d.fill});g.drawImage(d.bmp,0,0);d.bmp.close();
       const r=seg.segment(oc);const c=r.confidenceMasks&&r.confidenceMasks[0];const a=c?c.getAsFloat32Array():null;
       let cp=null;if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
-      self.postMessage({t:'mask',i:d.i,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
+      const changed=d.fill&&cp&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
+      self.postMessage({t:'mask',i:d.i,changed,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
    const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    wk=new Worker(u,{type:'module'});
@@ -39,7 +75,8 @@
  }
  function videoFor(src){
   if(vKey===src&&vEl)return vEl;
-  vKey=src;vMasks=null;vMeta=null;
+  if(vEl)vEl.pause();
+  vKey=src;vMasks=null;vMeta=null;vSnapKey=-1;vSnap=null;
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.loop=true;v.preload='auto';v.src=src;
   vEl=v;try{v.play().catch(function(){})}catch(e){}
   return v;
@@ -51,8 +88,8 @@
   if(vAudioKey===src&&vAudio)return trimAudio(vAudio,dur);
   const r=await fetch(src);const ab=await r.arrayBuffer();
   const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();
-  const buf=await new Promise(function(res,rej){ac.decodeAudioData(ab,res,rej)});
-  try{ac.close()}catch(e){}
+  let buf=null;
+  try{buf=await ac.decodeAudioData(ab)}catch(e){return null}finally{try{await ac.close()}catch(e){}}
   if(!buf||!buf.length)return null;
   vAudioKey=src;vAudio=buf;
   return trimAudio(buf,dur);
@@ -73,23 +110,6 @@
    try{v.addEventListener('seeked',fin);v.currentTime=t}catch(e){return fin()}
    tm=setTimeout(fin,2500)});
  }
- /* بعد السيك، حدث 'seeked' بيقول إن الوقت اتغير — مش إن الفريم الجديد اترسم.
-    requestVideoFrameCallback بيضمن إن الفريم اللي هنرسمه هو فريم الوقت الجديد،
-    وده اللي بيمنع إزاحة الماسك عن الفريم (كان الماسك بيتحسب على الفريم اللي قبله). */
- function frameReady(v){
-  return new Promise(function(res){
-   let done=false;const fin=function(){if(done)return;done=true;res()};
-   try{
-    if(typeof v.requestVideoFrameCallback==="function"){
-     /* اتنين كول باك ورا بعض: الأول ممكن يكون الفريم القديم اللي كان معروض،
-        والتاني بيضمن إن فريم الوقت الجديد اترسم فعلًا قبل ما نرسمه في الكانفس. */
-     v.requestVideoFrameCallback(function(){v.requestVideoFrameCallback(function(){fin()});setTimeout(fin,400)});
-     setTimeout(fin,900);
-    }
-    else setTimeout(fin,160);
-   }catch(e){setTimeout(fin,160)}
-  });
- }
  function maskAt(t){
   if(!vMasks||!vMeta||!vMasks.length)return null;
   const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
@@ -101,31 +121,47 @@
     كان بيبان منه شريط خلفية فاتح حوالين الجسم (هالة شبح). */
  /* لقطة الفيديو عند لحظة الماسك بالظبط. المعاينة بترسم من اللقطة مش من
     عنصر الفيديو اللي بيلعب، فالفريم والماسك دايمًا من نفس اللحظة. */
- let vSnap=null,vSnapKey=-1,vSnapBusy=false;
+ let vSnap=null,vSnapKey=-1,vSnapJob=null;
  function maskIndex(t){
   if(!vMasks||!vMeta||!vMasks.length)return -1;
   return Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
  }
- function ensureSnap(v,i){
-  if(vSnapKey===i||vSnapBusy)return;
-  vSnapBusy=true;
-  const mt=i/((vMeta&&vMeta.fps)||6);
-  seekTo(v,Math.min((v.duration||1)-0.001,mt)).then(function(){
-   try{
-    if(!vSnap)vSnap=document.createElement('canvas');
-    const w=v.videoWidth||0,h=v.videoHeight||0;
-    if(w&&h){vSnap.width=w;vSnap.height=h;vSnap.getContext('2d').drawImage(v,0,0,w,h);vSnapKey=i}
-   }catch(e){}
-   vSnapBusy=false;
-   try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}
-  },function(){vSnapBusy=false});
- }
- function maskTime(t){
-  if(!vMasks||!vMeta||!vMasks.length||!vMeta.fps)return Math.max(0,t);
-  const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
-  return i/vMeta.fps;
+ async function ensureSnap(v,i,prime){
+  if(i<0||v!==vEl||vSnapKey===i)return;
+  if(vSnapJob){
+   if(!prime)return;
+   await vSnapJob;
+   if(v!==vEl||vSnapKey===i)return;
+   return ensureSnap(v,i,true);
+  }
+  const mt=Math.min((v.duration||1)-0.001,i/(vMeta?.fps||6));
+  vSnapJob=(async()=>{
+   v.pause();await seekTo(v,mt);
+   if(v!==vEl||v.seeking||v.readyState<2||Math.abs(v.currentTime-mt)>.03)return;
+   if(!vSnap)vSnap=document.createElement('canvas');
+   const w=v.videoWidth,h=v.videoHeight;
+   if(vSnap.width!==w)vSnap.width=w;if(vSnap.height!==h)vSnap.height=h;
+   vSnap.getContext('2d').drawImage(v,0,0,w,h);vSnapKey=i;
+  })();
+  try{await vSnapJob}catch(e){}finally{vSnapJob=null}
+  if(!prime&&v===vEl)try{window.STC?.refresh(ID)}catch(e){}
  }
  async function buildVideoMasks(v,onProg,shouldStop){
+  // Use a separate, paused decoder. Preview and export may seek the visible video.
+  const decoder=document.createElement('video');
+  decoder.muted=true;decoder.playsInline=true;decoder.preload='auto';
+  try{
+   await new Promise(function(resolve,reject){
+    const clean=()=>{clearTimeout(timer);decoder.onloadeddata=null;decoder.onerror=null};
+    const timer=setTimeout(()=>{clean();reject(new Error('مهلة تحميل فيديو الماسك انتهت'))},10000);
+    decoder.onloadeddata=()=>{clean();resolve()};
+    decoder.onerror=()=>{clean();reject(new Error('مقدرتش أحمّل فيديو الماسك'))};
+    decoder.src=v.currentSrc||v.src;
+   });
+   return await sampleMasks(decoder,onProg,shouldStop);
+  }finally{decoder.removeAttribute('src');decoder.load()}
+ }
+ async function sampleMasks(v,onProg,shouldStop){
   const dur=isFinite(v.duration)?v.duration:0;if(!dur)throw new Error('مدة الفيديو لسه مش معروفة');
   const W=Math.min(MASK_W,Math.max(64,v.videoWidth||MASK_W));
   const H=Math.max(2,Math.round(W*((v.videoHeight||9)/(v.videoWidth||16))));
@@ -136,64 +172,33 @@
   try{v.pause()}catch(e){}
   const w=await wkBoot();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-  const masks=new Array(n);let i=0,bad=0;
+  const masks=new Array(n);let i=0,bad=0,filled=0;
+  const doFill=fillOn;
   for(;i<n;i++){
    if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
    const want=Math.min(dur-0.001,i/fps);
-   await seekTo(v,want); await frameReady(v);
-   if(Math.abs(v.currentTime-want)>0.03){ try{v.pause()}catch(e){} await seekTo(v,want); await frameReady(v); }
+   await seekTo(v,want);
+   if(v.seeking||v.readyState<2||Math.abs(v.currentTime-want)>0.03)throw new Error("فريم الفيديو مش جاهز");
    /* الفريم اللي بعد السيك ممكن يترسم فاضي (الفيديو لسه بيفكّ ترميز)، والموديل
       بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
       لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
    let m=null;
     for(let att=0;att<4;att++){
     g.drawImage(v,0,0,W,H);
-    /* تشخيص: لو حد حط __bgcDump بنحفظ الصورة اللي الموديل شافها بالظبط */
-    try{
-     if(window.__bgcDump&&i===window.__bgcDump.i){window.__bgcDump.png=cv.toDataURL('image/png');window.__bgcDump.t=v.currentTime}
-     if(window.__bgcDumpAll){window.__bgcDumpAll[i]={png:cv.toDataURL('image/png'),t:v.currentTime}}
-    }catch(e){}
     const bmp=await createImageBitmap(cv);
     m=await new Promise(function(res,rej){
      const on=function(e){const d=e.data||{};if(d.t==='mask'&&d.i===i){w.removeEventListener('message',on);res(d)}else if(d.t==='err'){w.removeEventListener('message',on);rej(new Error(d.m))}};
-     w.addEventListener('message',on);w.postMessage({t:'frame',i:i,bmp:bmp},[bmp]);
+     w.addEventListener('message',on);w.postMessage({t:'frame',i:i,bmp:bmp,fill:doFill},[bmp]);
     });
     const arr=m&&m.m?new Uint8Array(m.m):null;
     let nz=0;if(arr)for(let k=0;k<arr.length;k+=7){if(arr[k]>8)nz++}
-    if(arr&&nz*7>arr.length*0.01){masks[i]=arr;break}
+    if(arr&&nz*7>arr.length*0.01){masks[i]=arr;if(m.changed)filled++;break}
     masks[i]=arr||null;
     await new Promise(function(r){setTimeout(r,120)});
    }
    if(!masks[i]||masks[i].every(function(x){return x<=8}))bad++;
    if(onProg)onProg((i+1)/n);
   }
-  /* سدّ الفجوات اللي جوه الشخص: أي منطقة شفافة مش موصولة بحرف الكادر
-     يبقى دي فجوة جوه الجسم (الموديل سابها)، بنملّيها. المناطق الموصولة
-     بالحرف هي الخلفية الحقيقية فبتفضل زي ما هي — فالحدود مش بتكبر
-     حتى لو الشخص بيتحرك. */
-  let filled=0;
-  if(fillOn) try{
-   for(let i=0;i<masks.length;i++){
-    const m=masks[i];if(!m)continue;
-    const seen=new Uint8Array(W*H);const q=[];
-    for(let x=0;x<W;x++){q.push(x);q.push((H-1)*W+x)}
-    for(let y=0;y<H;y++){q.push(y*W);q.push(y*W+W-1)}
-    while(q.length){
-     const k=q.pop();
-     if(seen[k])continue;
-     if(m[k]>=128)continue;
-     seen[k]=1;
-     const x=k%W;
-     if(x>0)q.push(k-1);
-     if(x<W-1)q.push(k+1);
-     if(k>=W)q.push(k-W);
-     if(k<(H-1)*W)q.push(k+W);
-    }
-    let ch=0;
-    for(let k=0;k<m.length;k++){if(!seen[k]&&m[k]<128){m[k]=255;ch++}}
-    if(ch>Math.max(4,m.length*0.0005))filled++;
-   }
-  }catch(e){}
   vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad,filled:filled};
   return vMeta;
  }
@@ -414,16 +419,11 @@
   draw(cv,srcImg,p,!!p.matte,ma);
  }
  /* التصدير بينادي دي قبل كل فريم وبيستنى، فالفيديو بيبقى واقف على الفريم الصح قبل الرسم */
- function primeOne(q,t){
-  const src=q&&q.vsrc;if(!src)return Promise.resolve();
-  const v=videoFor(src);if(!v||!isFinite(v.duration)||!v.duration)return Promise.resolve();
-  /* التصدير بيعتمد على دي: لو الماسك مش محسوب (جلسة جديدة أو مشروع محفوظ) بنحسبه هنا مرة واحدة قبل أول فريم
-     بدل ما نصدّر فيديو من غير إزالة خلفية في صمت */
-  if(!vMasks){
-   if(!vKey)vKey=src;
-   return buildVideoMasks(v).then(function(){return seekTo(v,Math.max(0,Math.min(v.duration-0.001,maskTime(t))))});
-  }
-  return seekTo(v,Math.max(0,Math.min(v.duration-0.001,maskTime(t))));
+ async function primeOne(q,t){
+  const src=q&&q.vsrc;if(!src)return;
+  const v=videoFor(src);if(!v||!isFinite(v.duration)||!v.duration)return;
+  if(!vMasks)await buildVideoMasks(v);
+  await ensureSnap(v,maskIndex(t),true);
  }
 
  function ui(host,ctx){
