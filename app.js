@@ -791,9 +791,15 @@ function movePH(){
  e.style.transform="translateX("+x+"px)";
  e.dataset.x=String(x);e.dataset.t=String(Math.round(S.t*1000)/1000);
 }
-function followPH(){const x=tX(S.t),l=sc.scrollLeft,w=sc.clientWidth;
- if(tlRTL()){if(x<l+60)sc.scrollLeft=Math.max(0,x-60);else if(x>l+w-60)sc.scrollLeft=Math.max(0,x-w+60)}
- else{if(x>l+w-40)sc.scrollLeft=x-60;else if(x<l)sc.scrollLeft=Math.max(0,x-60)}}
+// scrollLeft is negative in an RTL scroller, but tX/cL are measured from
+// the physical left edge of the timeline. Keep UI calculations in that space.
+function tlViewLeft(next){
+ const max=Math.max(0,sc.scrollWidth-sc.clientWidth),rtl=getComputedStyle(sc).direction==="rtl";
+ if(next===undefined)return clamp(sc.scrollLeft+(rtl?max:0),0,max);
+ sc.scrollLeft=clamp(next,0,max)-(rtl?max:0);
+}
+function followPH(){const x=tX(S.t),l=tlViewLeft(),w=sc.clientWidth;
+ if(x<l+45)tlViewLeft(x-45);else if(x>l+w-55)tlViewLeft(x-w+55)}
 /* بعد إضافة عنصر: ورّيه — التمرير الرأسي على مساره والأفقي على مكانه، عشان الكليب الجديد مييجيش بره الشاشة */
 function revealClip(c){
  if(!c)return;
@@ -804,8 +810,8 @@ function revealClip(c){
    const dy=(lr.top+lr.height/2)-(sr.top+sr.height/2);
    if(Math.abs(dy)>4)sc.scrollTop=Math.max(0,sc.scrollTop+dy)
   }
-  const z=S.zoom||1,x=cL(c),w=Math.max(14,c.dur*z),l=sc.scrollLeft,vw=sc.clientWidth;
-  if(vw&&(x<l+16||x+w>l+vw-16))sc.scrollLeft=Math.max(0,x-(vw-w)/2);
+  const z=S.zoom||1,x=cL(c),w=Math.max(14,c.dur*z),l=tlViewLeft(),vw=sc.clientWidth;
+  if(vw&&(x<l+16||x+w>l+vw-16))tlViewLeft(x-(vw-w)/2);
   movePH();
  }catch(e){}};
  try{requestAnimationFrame(function(){requestAnimationFrame(run)})}catch(e){run()}
@@ -849,7 +855,7 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req()};
  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
-$("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();sc.scrollLeft=Math.max(0,tX(c)-sc.clientWidth/2)};
+$("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
  const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
@@ -866,7 +872,7 @@ function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
-$("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.fitTL=false;S.zoom=clamp(z,1,300);$("#zoom").value=S.zoom;buildTL();sc.scrollLeft=Math.max(0,c*S.zoom-sc.clientWidth/2)};
+$("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audio");$("#bRip").onclick=ripple;$("#bTL").onclick=()=>trimTo("l");$("#bTR").onclick=()=>trimTo("r");const setZ=z=>{const c=S.t;S.fitTL=false;S.zoom=clamp(z,1,300);$("#zoom").value=S.zoom;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
 $("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>{S.fitTL=true;buildTL();sc.scrollLeft=0;const zi=$("#zoom");if(zi)zi.value=S.zoom};
 $("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
 $("#bKeys").onclick=()=>{
