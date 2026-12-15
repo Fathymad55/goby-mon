@@ -185,10 +185,11 @@ function libFx(ctx,c,t){
  }catch(e){}
 }
 try{window.addLibFxClip=function(fx,start,dur,track){
- const vt=(S.tracks||[]).find(x=>x.k!=="audio")||(S.tracks||[])[0];if(!vt)return null;
- const c={id:(typeof uid==="function"?uid():"fx"+Math.random().toString(36).slice(2,8)),type:"fx",kind:"libfx",
-  track:track||vt.id,start:start==null?0:+start,dur:dur==null?+S.dur||6:+dur,p:{fx:fx||[{type:"fog",op:.6}]}};
- S.clips.push(c);try{buildTL()}catch(e){}try{req()}catch(e){}return c};
+ const t=S.tracks.find(t=>t.id===track&&t.k==="fx"&&!t.lock&&!t.hid)||S.tracks.find(t=>t.k==="fx"&&!t.lock&&!t.hid);
+ if(!t&&S.tracks.some(t=>t.k==="fx"))return null;
+ return addClip({type:"fx",kind:"libfx",track:t?.id??"fx",start:start==null?0:+start,
+  dur:dur==null?+S.dur||6:+dur,p:{fx:fx||[{type:"fog",op:.6}]}},false);
+ };
 }catch(e){}
 
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,rects:null,circ:null};
@@ -762,7 +763,7 @@ function studioLabel(c){
   return (t&&t.name)||"";
  }catch(e){return ""}
 }
-function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="studio"?(studioLabel(c)||c.name||"استوديو"):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?OVER[c.kind][0]:c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
+function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="studio"?(studioLabel(c)||c.name||"استوديو"):c.type==="bg"?"خلفية "+BG[c.kind][0]:c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?(c.kind==="libfx"?(window.STFX?.LIST.find(([id])=>id===c.p?.fx?.[0]?.type)?.[1]||"مؤثر"):OVER[c.kind]?.[0]||"مؤثر"):c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
 /* الخيط: عنصر واحد دايم في الـDOM، بيتحرك بـtransform بس (مفيش reflow)، ولو أي إعادة
    بناء أو تعديل شاله بيرجع يتزرع تاني — عشان ما يختفيش أبداً وهو شغال على صورة. */
 let PH_EL=null;
@@ -1241,8 +1242,8 @@ function fxHub(add,g){
       const out=document.createElement("canvas");out.width=sz;out.height=sz;const og=out.getContext("2d");
       STFX.apply(og,STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{})),tmp,sz,sz,1,false);
       x.clearRect(0,0,sz,sz);x.drawImage(out,0,0)}catch(e){}
-  }),()=>{const fx=[STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{}))];
-    const c=addLibFxClip(fx,S.t,Math.max(1,(S.dur||6)-S.t));
+  }),(drop)=>{const fx=[STFX.norm(Object.assign({type:k},STFX.DEFAULTS[k]||{}))];
+    const c=addLibFxClip(fx,S.t,Math.max(1,(S.dur||6)-S.t),drop?.track);
     try{toast(c?"مؤثر «"+n+"» اتضاف على التايم لاين":"مفيش مسار متاح")}catch(e){}})
  }
  const note=document.createElement("div");note.style.cssText="grid-column:1/-1;margin:10px 2px;padding:8px 10px;border-radius:10px;background:#ffffff0d;color:var(--mu);font-size:11px;line-height:1.7";
@@ -1526,7 +1527,7 @@ window.addEventListener("drop",async e=>{
  else toast("الصورة دي مش مسموح تسحبها من الموقع — نزّلها على الجهاز واسحبها");
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
-lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{_t.fn&&_t.fn()}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
+lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{const _lane=e.target?.closest?.(".lane");_t.fn&&_t.fn({track:_lane?+_lane.dataset.id:undefined})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
  /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
  const st=Math.max(0,(tlRTL()?(r.width-_px):_px)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
