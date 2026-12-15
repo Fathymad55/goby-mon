@@ -82,6 +82,27 @@
     على نفس اللحظة بالظبط. قبل كده كنا بنسيك الفيديو على وقت المؤشر والماسك
     على أقرب فريم ليه — فرق لحد ٨٣ مللي، والشخص بيمشي فيهم مسافة، فالفيديو
     كان بيبان منه شريط خلفية فاتح حوالين الجسم (هالة شبح). */
+ /* لقطة الفيديو عند لحظة الماسك بالظبط. المعاينة بترسم من اللقطة مش من
+    عنصر الفيديو اللي بيلعب، فالفريم والماسك دايمًا من نفس اللحظة. */
+ let vSnap=null,vSnapKey=-1,vSnapBusy=false;
+ function maskIndex(t){
+  if(!vMasks||!vMeta||!vMasks.length)return -1;
+  return Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
+ }
+ function ensureSnap(v,i){
+  if(vSnapKey===i||vSnapBusy)return;
+  vSnapBusy=true;
+  const mt=i/((vMeta&&vMeta.fps)||6);
+  seekTo(v,Math.min((v.duration||1)-0.001,mt)).then(function(){
+   try{
+    if(!vSnap)vSnap=document.createElement('canvas');
+    const w=v.videoWidth||0,h=v.videoHeight||0;
+    if(w&&h){vSnap.width=w;vSnap.height=h;vSnap.getContext('2d').drawImage(v,0,0,w,h);vSnapKey=i}
+   }catch(e){}
+   vSnapBusy=false;
+   try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}
+  },function(){vSnapBusy=false});
+ }
  function maskTime(t){
   if(!vMasks||!vMeta||!vMasks.length||!vMeta.fps)return Math.max(0,t);
   const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
@@ -350,22 +371,20 @@
  function load(src){ return new Promise(function(res,rej){ const im=new Image(); im.onload=function(){ imgCache.src=src; imgCache.img=im; res(im); }; im.onerror=function(){ rej(new Error('image_load_failed')); }; im.src=src; }); }
  function render(cv,p,t,opts){
   const v=(p&&p.vsrc)?videoFor(p.vsrc):null;
-  const srcImg=(v&&drawable(v))?v:((p&&p.__img)||currentImg(p));
-  const ma=(v&&vMasks)?maskAt(t):null;
-  draw(cv,srcImg,p,!!p.matte,ma);
-  /* المعاينة: الفيديو بيلعب حر، فالفريم اللي بيترسم مش بالضرورة فريم الماسك.
-     بنوقّفه على وقت الماسك وبنطلب رسمة تانية بعد ما يتوقف. */
-  if(v&&vMasks&&!p.__seeking){
-   const mt=maskTime(t);
-   if(Math.abs((v.currentTime||0)-mt)>0.02){
-    p.__seeking=1;
-    try{v.pause()}catch(e){}
-    seekTo(v,mt).then(function(){
-     p.__seeking=0;
-     try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}
-    },function(){p.__seeking=0});
+  let srcImg=(v&&drawable(v))?v:((p&&p.__img)||currentImg(p));
+  let ma=(v&&vMasks)?maskAt(t):null;
+  if(v&&vMasks){
+   const i=maskIndex(t);
+   if(vSnapKey!==i)ensureSnap(v,i);
+   if(vSnap&&vSnap.width>1){
+    srcImg=vSnap;
+    /* اللقطة اللي في الإيد هي اللي بنرسم ماسكها — لو اللقطة الجديدة لسه
+       بتتحضّر بنفضل على الزوج القديم (فريم + ماسكه) بدل ما نخلط فريم
+       بماسك لحظة تانية، وده اللي كان بيسيّب رقعة خلفية على الحافة. */
+    if(vSnapKey>=0&&vSnapKey!==i)ma=maskAt(vSnapKey/((vMeta&&vMeta.fps)||6));
    }
   }
+  draw(cv,srcImg,p,!!p.matte,ma);
  }
  /* التصدير بينادي دي قبل كل فريم وبيستنى، فالفيديو بيبقى واقف على الفريم الصح قبل الرسم */
  function primeOne(q,t){
