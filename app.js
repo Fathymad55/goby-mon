@@ -1417,7 +1417,7 @@ function sfxPreview(s){
  try{const a=ac();try{a.resume()}catch(_){}fetch(s.file).then(r=>r.arrayBuffer()).then(ab=>a.decodeAudioData(ab)).then(buf=>{
   if(window.__sfxPrev){try{window.__sfxPrev.stop()}catch(_){}}
   const src=a.createBufferSource(),gn=a.createGain();src.buffer=normBuf(buf,0.9);gn.gain.value=.9;src.connect(gn);gn.connect(a.destination);src.start();window.__sfxPrev=src;
- }).catch(()=>toast("مقدرتش أشغّل المؤثر"))}catch(e){toast("مقدرتش أشغّل المؤثر")}
+ }).catch(e=>{window.__sfxErr=String(e&&e.message||e);toast("مقدرتش أشغّل المؤثر")})}catch(e){window.__sfxErr=String(e&&e.message||e);toast("مقدرتش أشغّل المؤثر")}
 }
 function sfxPanel(g){
  const hdr=t=>{const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.pointerEvents="none";
@@ -2104,6 +2104,16 @@ function pfBuild(){const el=$("#pf");if(!el.classList.contains("on"))return;cons
   else{th=document.createElement("div");th.className="pi";th.textContent=m.kind==="audio"?"♪":"▶"}
   d.appendChild(th);d.insertAdjacentHTML("beforeend",`<span title="${escT(m.name)}">${escT(m.name)}</span>${used[m.name]?`<b>${escT(String(used[m.name]))}×</b>`:""}`);d.onclick=()=>{useMedia(m);pfBuild();if(localStorage.montage_pin!=="1"&&matchMedia("(max-width:820px)").matches)el.classList.remove("on")};el.appendChild(d)});
  if(fonts.size)el.insertAdjacentHTML("beforeend",`<h4 style="margin-top:8px">الخطوط المستخدمة</h4><div style="font-size:11px;color:var(--mu)">${[...fonts].join("، ")}</div>`)}
+/* مشروع جديد فاضي: كان مفيش طريق في الواجهة تبدأ منه مشروع نضيف غير ما تمسح كليب كليب */
+$("#bNew").onclick=()=>{
+ if(!confirm("مشروع جديد فاضي؟ التايم لاين هيتمسح — المشروع الحالي محفوظ في النسخة التلقائية."))return;
+ try{pause()}catch(e){}
+ S.clips=[];S.media=[];S.sel=null;S.msel=[];S.t=0;S.dur=12;S.defDur=5;
+ S.tracks=[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}];S.tid=7;
+ try{buildTL()}catch(e){}try{buildGrid()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}try{seek(0)}catch(e){}
+ try{tlTouch&&tlTouch(["fx","text","shape","media","bg","audio"])}catch(e){}
+ try{toast("مشروع جديد فاضي — التايم لاين نضيف")}catch(e){}
+};
 $("#bPF").onclick=()=>{$("#pf").classList.toggle("on");if(!$("#pf").classList.contains("on"))localStorage.montage_pin="0";pfBuild()};if(localStorage.montage_pin==="1"){$("#pf").classList.add("on");setTimeout(pfBuild,300)}
 {const _b=buildTL;buildTL=function(){_b();pfBuild()}}
 {const _g=buildGrid;buildGrid=function(){_g();pfBuild()}}
