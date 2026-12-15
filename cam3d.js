@@ -290,7 +290,7 @@ const CAM3=(()=>{
    const dur=Math.max(6,+S.dur||6);
    const vt=S.tracks.find(t=>t.k!=="audio")||S.tracks[0];
    const tid=vt&&vt.id;
-   if(!S.clips.some(c=>c.type==="bg"))S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"bg",track:tid,start:0,dur:dur,p:{col:"#0b1020",col2:"#1a2440",grad:1}});
+   if(!S.clips.some(c=>c.type==="bg"))S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"bg",track:tid,start:0,dur:dur,kind:"grad",pal:0,p:{}});
    S.clips.push({id:(typeof uid==="function"?uid():nid()),type:"text",track:tid,start:0,dur:dur,
     p:{txt:"نص 3D",size:170,col:"#ffffff",x:.5,y:.5,d3:true,z3:-150}});
   }catch(e){try{console.error("start3D clips",e)}catch(_){}}
