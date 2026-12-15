@@ -31,7 +31,7 @@ function stShell(){
  #studio .sth .sp{flex:1}
  #studio .stb{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
  #studio .stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
- #studio .stc{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--ds-r-xl);
+ #studio .stc{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--ds-r-xl);cursor:pointer;
    background:linear-gradient(160deg,var(--ds-card1),var(--ds-card2));border:1px solid var(--ds-cardLn);
    box-shadow:0 12px 26px #000a,inset 0 1px 0 #ffffff22}
  #studio .stc-ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:22px;
@@ -174,7 +174,9 @@ function stShell(){
  el.querySelector("#stCat").onclick=e=>{const b=e.target.closest("button");if(!b)return;STU.cat=b.dataset.c;STU.paintGrid()};
  el.querySelector("#stGrid").onclick=e=>{
   const f=e.target.closest("[data-fav]");if(f){const id=f.dataset.fav;STC.setFav(id,!STC.isFav(id));STU.paintGrid();return}
-  const o=e.target.closest("[data-open]");if(o)STU.openTool(o.dataset.open)};
+  const o=e.target.closest("[data-open]");if(o){STU.openTool(o.dataset.open);return}
+  /* الكارت كله بيفتح الأداة، مش زرار «افتح» بس */
+  const card=e.target.closest(".stc[data-id]");if(card)STU.openTool(card.dataset.id)};
  STU.el=el;return el};
 
 STU.paintGrid=function(){
@@ -214,7 +216,10 @@ STU.close=function(){this.stop();if(!this.el)return;this.el.classList.remove("on
 STU.back=function(){this.stop();
  const _id=this.tool&&this.tool.id;
  if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}
- if(_id){try{STCLIP.free(_id)}catch(e){} try{STC.drop(_id)}catch(e){}}
+ /* الكاش التقيل بيتفك، بس الأداة تفضل مسجّلة: لو شيلناها من السجل، السكربت بيتحمّل تاني
+    وهو بيرجع من أوله (if(window.ST...) return) فمش بيتسجل، والنتيجة إن الأداة نفسها مش بتفتح
+    تاني بعد «رجوع» في نفس الجلسة. */
+ if(_id){try{STCLIP.free(_id)}catch(e){}}
  this.tool=null;this.el.querySelector("#stEd").classList.remove("on");this.el.classList.remove("hidedash");this.paintGrid()};
 
 STU.ensureLib=function(t){
