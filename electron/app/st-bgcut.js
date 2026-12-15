@@ -73,6 +73,23 @@
    try{v.addEventListener('seeked',fin);v.currentTime=t}catch(e){return fin()}
    tm=setTimeout(fin,2500)});
  }
+ /* بعد السيك، حدث 'seeked' بيقول إن الوقت اتغير — مش إن الفريم الجديد اترسم.
+    requestVideoFrameCallback بيضمن إن الفريم اللي هنرسمه هو فريم الوقت الجديد،
+    وده اللي بيمنع إزاحة الماسك عن الفريم (كان الماسك بيتحسب على الفريم اللي قبله). */
+ function frameReady(v){
+  return new Promise(function(res){
+   let done=false;const fin=function(){if(done)return;done=true;res()};
+   try{
+    if(typeof v.requestVideoFrameCallback==="function"){
+     /* اتنين كول باك ورا بعض: الأول ممكن يكون الفريم القديم اللي كان معروض،
+        والتاني بيضمن إن فريم الوقت الجديد اترسم فعلًا قبل ما نرسمه في الكانفس. */
+     v.requestVideoFrameCallback(function(){v.requestVideoFrameCallback(function(){fin()});setTimeout(fin,400)});
+     setTimeout(fin,900);
+    }
+    else setTimeout(fin,160);
+   }catch(e){setTimeout(fin,160)}
+  });
+ }
  function maskAt(t){
   if(!vMasks||!vMeta||!vMasks.length)return null;
   const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
@@ -120,6 +137,7 @@
   for(;i<n;i++){
    if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
    await seekTo(v,Math.min(dur-0.001,i/fps));
+   await frameReady(v);
    /* الفريم اللي بعد السيك ممكن يترسم فاضي (الفيديو لسه بيفكّ ترميز)، والموديل
       بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
       لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
