@@ -92,7 +92,7 @@
   tip.textContent='بيتتبّع… 0%';document.body.appendChild(tip);
   let r=null;
   try{
-   r=await OTRK.track(tv,vbox,{fps:6,width:320,onProgress:function(f){tip.textContent='بيتتبّع… '+Math.round(f*100)+'%'}});
+   r=await OTRK.track(tv,vbox,{fps:8,width:320,onProgress:function(f){tip.textContent='بيتتبّع… '+Math.round(f*100)+'%'}});
   }catch(e){tip.remove();try{tv.remove()}catch(_){}return toast('التتبّع فشل: '+((e&&e.message)||e))}
   tip.remove();try{tv.remove()}catch(_){}
   const sp=c.p.speed||1,inT=c.p.in||0;
