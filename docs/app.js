@@ -1431,9 +1431,12 @@ function sfxPanel(g){
   x.font="700 9px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText((s.dur?s.dur.toFixed(2):"")+"ث · CC0",48,64);
   d.appendChild(k);
   const bd=document.createElement("i");bd.className="itb";bd.textContent=ITB.sfx||"A";d.appendChild(bd);
-  const pv=document.createElement("b");pv.className="sfxpv";pv.textContent="▶";pv.title="سمع المؤثر";
-  pv.style.cssText="position:absolute;left:4px;bottom:4px;font:700 11px/1 inherit;background:#0b1220cc;color:#7be0ff;border-radius:6px;padding:2px 6px;cursor:pointer";
-  pv.onclick=function(e){e.stopPropagation();sfxPreview(s)};d.appendChild(pv);
+  const lab=document.createElement("div");lab.textContent=s.ar;
+  lab.style.cssText="padding:2px 4px 0;font-size:10.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  d.appendChild(lab);
+  const pv=document.createElement("button");pv.className="sfxpv";pv.textContent="▶ سمع";pv.title="سمع المؤثر قبل ما تحطه";
+  pv.style.cssText="margin:2px 4px 5px;padding:2px 8px;border-radius:6px;border:1px solid #ffffff2b;background:#0b1220;color:#7be0ff;font:700 10.5px/1.5 inherit;cursor:pointer";
+  pv.onclick=function(e){e.stopPropagation();e.preventDefault();sfxPreview(s)};d.appendChild(pv);
   d.onclick=function(){addSfx(s)};
   d.ondragstart=function(e){window.__TILEDRAG={fn:function(){addSfx(s)},label:s.ar,tab:"sfx"};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{dropOverlay(true,"اسيب المؤثر على مسار الصوت")}catch(_){}};
   d.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
