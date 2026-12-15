@@ -7,16 +7,18 @@
  const ID='cpp3d';
  const DEF={ w:1080, h:1350, cols:6, ink:'#d8a94a', bg:'#0b0d11', label:1, family:'print', dur:6, amt:1 };
 
- function sheet(g, params, W, H){
-  const p=Object.assign({},DEF,params||{});
+ function sheetPrep(p,W,H){
   const fx=p.family==='optics'?window.CPP3D2:window.CPP3D;
-  g.save();
-  g.fillStyle=p.bg; g.fillRect(0,0,W,H);
-  if(!fx){ g.fillStyle='#fff'; g.font='28px Cairo,sans-serif'; g.fillText('cpp3d-fx.js مش محمّل',40,80); g.restore(); return; }
-  const list=fx.presets, cols=Math.max(2,Math.min(10,p.cols|0));
-  const rows=Math.ceil(list.length/cols);
+  const list=(fx&&fx.presets)||[];
+  const cols=Math.max(2,Math.min(10,p.cols|0));
+  const rows=Math.max(1,Math.ceil(list.length/cols));
   const footer=p.label?Math.round(H*.083):0;
-  const cw=W/cols, chh=(H-footer)/rows;
+  return {fx:fx,list:list,cols:cols,rows:rows,footer:footer,cw:W/cols,chh:(H-footer)/rows};
+ }
+ /* خلايا الشيت من from لـto — بتتقسم على دفعات عشان فتح الأداة ما يعلّقش الواجهة */
+ function sheetCells(g,p,W,H,st,from,to){
+  const fx=st.fx,list=st.list,cols=st.cols,cw=st.cw,chh=st.chh;
+  if(!fx){ g.fillStyle='#fff'; g.font='28px Cairo,sans-serif'; g.fillText('cpp3d-fx.js مش محمّل',40,80); return; }
   const cell=document.createElement('canvas');
   cell.width=Math.max(2,Math.round(cw)); cell.height=Math.max(2,Math.round(chh));
   const cg=cell.getContext('2d');
@@ -28,7 +30,9 @@
   dg.fillStyle='#12151c'; dg.beginPath(); dg.arc(cell.width*0.42,cell.height*0.5,cell.height*0.30,0,Math.PI*2); dg.fill();
   dg.fillStyle='#e8ecf3'; dg.font=Math.round(cell.height*0.42)+'px Cairo,sans-serif';
   dg.textAlign='center'; dg.textBaseline='middle'; dg.fillText('ن',cell.width*0.5,cell.height*0.52);
-  list.forEach(function(pr,i){
+  const end=Math.min(to,list.length);
+  for(let i=from;i<end;i++){
+    const pr=list[i];
     const x=(i%cols)*cw, y=Math.floor(i/cols)*chh;
     cg.clearRect(0,0,cell.width,cell.height);
     try{ fx.apply(cg, fx.defaults(pr.id), demo, cell.width, cell.height, 0, false); }
@@ -40,29 +44,70 @@
       g.fillStyle=p.ink; g.font=Math.max(6,Math.round(bar*.68))+'px Cairo,sans-serif'; g.textAlign='left'; g.textBaseline='middle';
       g.fillText('#'+pr.n,x+3,y+chh-bar/2);
     }
-  });
-  if(p.label){
-    const scale=W/1080;
-    g.fillStyle=p.ink;g.font='700 '+Math.max(12,Math.round(38*scale))+'px Cairo,sans-serif';g.textAlign='right';
-    g.fillText(list.length+(p.family==='optics'?' ستايل بصريات وخامات':' ستايل طباعة وجرافيك'),W-16*scale,H-footer*.6,W-32*scale);
-    g.fillStyle='#8b96a6';g.font=Math.max(9,Math.round(22*scale))+'px Cairo,sans-serif';
-    g.fillText('المعرض المرجعي الكامل: ٦٣٠ ستايل',W-16*scale,H-footer*.22,W-32*scale);
   }
+ }
+ function sheetFooter(g,p,W,H,st){
+  if(!p.label) return;
+  const scale=W/1080, footer=st.footer;
+  g.fillStyle=p.ink;g.font='700 '+Math.max(12,Math.round(38*scale))+'px Cairo,sans-serif';g.textAlign='right';
+  g.fillText(st.list.length+(p.family==='optics'?' ستايل بصريات وخامات':' ستايل طباعة وجرافيك'),W-16*scale,H-footer*.6,W-32*scale);
+  g.fillStyle='#8b96a6';g.font=Math.max(9,Math.round(22*scale))+'px Cairo,sans-serif';
+  g.fillText('المعرض المرجعي الكامل: ٦٣٠ ستايل',W-16*scale,H-footer*.22,W-32*scale);
+ }
+ function sheet(g, params, W, H){
+  const p=Object.assign({},DEF,params||{});
+  g.save();
+  g.fillStyle=p.bg; g.fillRect(0,0,W,H);
+  const st=sheetPrep(p,W,H);
+  if(!st.fx){ g.fillStyle='#fff'; g.font='28px Cairo,sans-serif'; g.fillText('cpp3d-fx.js مش محمّل',40,80); g.restore(); return; }
+  sheetCells(g,p,W,H,st,0,st.list.length);
+  sheetFooter(g,p,W,H,st);
   g.restore();
  }
 
- const sheets=new Map();
+ const sheets=new Map(), builds=new Map();
  function paintSheet(cv,params){
   const p=Object.assign({},DEF,params||{}),W=cv.width,H=cv.height;
   const fx=p.family==='optics'?window.CPP3D2:window.CPP3D;
-  const key=JSON.stringify([W,H,p.family,p.cols,p.bg,p.ink,p.label,fx?.presets.length]);
-  let sheetCv=sheets.get(key);
-  if(!sheetCv){
-   sheetCv=document.createElement('canvas');sheetCv.width=W;sheetCv.height=H;
-   sheet(sheetCv.getContext('2d'),p,W,H);
-   sheets.set(key,sheetCv);if(sheets.size>2)sheets.delete(sheets.keys().next().value);
+  const key=JSON.stringify([W,H,p.family,p.cols,p.bg,p.ink,p.label,fx&&fx.presets?fx.presets.length:0]);
+  const hit=sheets.get(key);
+  const g=cv.getContext('2d');
+  if(hit){ g.clearRect(0,0,W,H); g.drawImage(hit,0,0); return; }
+  /* كانفس المعاينة الحيّ بس هو اللي بيترسم على دفعات؛ التصدير وكليبات التايم لاين
+     بيفضلوا يرنّدوا مرة واحدة كاملة عشان ما يتصدّرش شيت نصّه فاضي */
+  let live=false;
+  try{ const pv=document.getElementById('stPv'); live=!!(pv&&pv.contains(cv)); }catch(e){}
+  if(!live){
+   const sc=document.createElement('canvas');sc.width=W;sc.height=H;
+   sheet(sc.getContext('2d'),p,W,H);
+   sheets.set(key,sc);if(sheets.size>2)sheets.delete(sheets.keys().next().value);
+   g.clearRect(0,0,W,H); g.drawImage(sc,0,0);
+   return;
   }
-  const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(sheetCv,0,0);
+  let b=builds.get(key);
+  if(!b){
+   const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
+   const sg=sc.getContext('2d');
+   sg.fillStyle=p.bg; sg.fillRect(0,0,W,H);
+   b={cv:sc,i:0,st:sheetPrep(p,W,H)};
+   builds.set(key,b);
+   const step=function(){
+    if(builds.get(key)!==b) return;
+    const CH=4;
+    try{ sheetCells(b.cv.getContext('2d'),p,W,H,b.st,b.i,Math.min(b.st.list.length,b.i+CH)); }catch(e){}
+    b.i=Math.min(b.st.list.length,b.i+CH);
+    try{ const gg=cv.getContext('2d'); gg.clearRect(0,0,W,H); gg.drawImage(b.cv,0,0); }catch(e){}
+    if(b.i>=b.st.list.length){
+     try{ sheetFooter(b.cv.getContext('2d'),p,W,H,b.st); }catch(e){}
+     sheets.set(key,b.cv); if(sheets.size>2)sheets.delete(sheets.keys().next().value);
+     builds.delete(key);
+     return;
+    }
+    (window.requestAnimationFrame||function(f){setTimeout(f,16)})(step);
+   };
+   (window.requestAnimationFrame||function(f){setTimeout(f,16)})(step);
+  }
+  g.clearRect(0,0,W,H); g.drawImage(b.cv,0,0);
  }
  /* تطبيق ستايل بضغطة على الشيت: كل خلية في الشيت = ستايل، والضغطة بتحوّلها لكليب تأثير */
  let lastFxClip=null;
