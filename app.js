@@ -2887,9 +2887,14 @@ function expDialog(){
    try{const _b=(window.__EXRATE?window.__EXRATE*Math.max(.25,(S.w*S.h)/Math.max(1,window.__EXRATE_RES||S.w*S.h)):(window.MB?65:208));
     EXPUI.info.textContent+="\nالوقت المتوقع ≈ "+expFmtT(_b*tot/1000)+" • ~"+Math.round(_b)+" مللي/فريم (بيتحدّث من المعدل الحقيقي أثناء التصدير)";}catch(e){}
    try{if(typeof paintFile==="function")paintFile()}catch(e){}};
-  const rOn=()=>{const on=el.querySelector("#exRange").checked;el.querySelector("#exT0").disabled=!on;el.querySelector("#exT1").disabled=!on;info()};
-  el.querySelector("#exRange").onchange=rOn;el.querySelector("#exT0").oninput=info;el.querySelector("#exT1").oninput=info;
-  el.querySelector("#exT1").value=(S.dur||0).toFixed(2);
+  const exStart=el.querySelector("#exT0"),exEnd=el.querySelector("#exT1");
+  const bounds=()=>{const dur=Math.max(0,+S.dur||0);
+   exStart.max=String(Math.max(0,Math.min(dur,Number(exEnd.value)||dur)-.1));
+   exEnd.min=String(Math.min(dur,Math.max(0,Number(exStart.value)||0)+.1));exEnd.max=String(dur);
+   info()};
+  const rOn=()=>{const on=el.querySelector("#exRange").checked;exStart.disabled=!on;exEnd.disabled=!on;bounds()};
+  el.querySelector("#exRange").onchange=rOn;exStart.oninput=exEnd.oninput=bounds;
+  exEnd.value=(S.dur||0).toFixed(2);bounds();
   (()=>{const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4,fast=!!(FASTOK&&!window.__noFast);
    let mul=100,why="";
    if(!fast){mul=50;why="من غير تسريع WebCodecs — الأفضل 50%"}
