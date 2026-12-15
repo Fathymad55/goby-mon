@@ -2360,18 +2360,32 @@ function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{cons
 fadeDecor();
 
 // ===== auto-cut: silence removal for audio clips (in-house, no library) =====
-function silenceMap(c,thrDb,minSil){const b=bufferOf(c);if(!b)return null;const d=b.getChannelData(0),sr=b.sampleRate,win=Math.round(sr*.02),n=Math.floor(d.length/win),thr=Math.pow(10,thrDb/20),loud=new Uint8Array(n);
+function silenceMap(c,thrDb,minSil){const b=bufferOf(c)||(c&&c._abuf0)||null;if(!b)return null;const d=b.getChannelData(0),sr=b.sampleRate,win=Math.round(sr*.02),n=Math.floor(d.length/win),thr=Math.pow(10,thrDb/20),loud=new Uint8Array(n);
  for(let i=0;i<n;i++){let s=0;for(let j=0;j<win;j+=4){const v=d[i*win+j];s+=v*v}loud[i]=Math.sqrt(s/(win/4))>thr?1:0}
  const segs=[];let i=0;while(i<n){if(loud[i]){let j=i;let gap=0,last=i;while(j<n){if(loud[j]){last=j;gap=0}else{gap++;if(gap*.02>=minSil)break}j++}segs.push([i*.02,(last+1)*.02]);i=last+1+gap}else i++}
  return segs}
-function autoSilence(c,thrDb,minSil){const sp=c.p.speed||1;if(sp!==1)return toast("قص الصمت للصوت بسرعة 1x بس حاليا");const segs=silenceMap(c,thrDb,minSil);if(!segs)return toast("الصوت لسه بيتحمل");
- const inOff=c.p.in||0,pad=.08,keep=segs.map(([s,e])=>[Math.max(0,s-pad),Math.min(c.dur+inOff,e+pad)]).filter(([s,e])=>e>inOff&&s<inOff+c.dur).map(([s,e])=>[Math.max(s,inOff),Math.min(e,inOff+c.dur)]);
- if(!keep.length)return toast("كله صمت تحت الحد ده");const saved=c.dur-keep.reduce((x,[s,e])=>x+e-s,0);if(saved<.05)return toast("مفيش صمت أطول من "+minSil+" ثانية");
- snap();let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
- S.clips=S.clips.filter(x=>x!==c).concat(out);S.sel=out[0].id;buildTL();insp();req();toast("اتقص "+keep.length+" مقطع، اتشال "+saved.toFixed(1)+" ثانية صمت")}
-{const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="audio")return;const el=$("#insp");if(el.querySelector("#acut"))return;
- el.insertAdjacentHTML("beforeend",`<div class="tcard" id="acut" style="margin-top:10px"><h3>${IG('scissors',14)} قص الصمت تلقائي</h3><div class="row"><div><label>حد الصمت (dB)</label><input type="number" id="acDb" value="-40" min="-70" max="-15"></div><div><label>أقل مدة صمت (ث)</label><input type="number" id="acMs" value="0.4" step="0.1" min="0.1"></div></div><button class="pri" id="acGo" style="width:100%;margin-top:8px;border-radius:14px">قص الصمت</button><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:6px 0 0">بيحلل الصوت (RMS كل 20ms)، يشيل أي صمت أطول من المدة، ويسيب 80ms حواف، ويلم المقاطع ورا بعض. المقاطع بتفضل مستقلة وتقدر تعدلها.</p></div>`);
- $("#acGo").onclick=()=>autoSilence(c,+$("#acDb").value,+$("#acMs").value)}}
+function autoSilenceOne(c,thrDb,minSil,pad){const sp=c.p.speed||1;if(sp!==1)return null;const segs=silenceMap(c,thrDb,minSil);if(!segs)return null;
+ const inOff=c.p.in||0,keep=segs.map(([s,e])=>[Math.max(0,s-pad),Math.min(c.dur+inOff,e+pad)]).filter(([s,e])=>e>inOff&&s<inOff+c.dur).map(([s,e])=>[Math.max(s,inOff),Math.min(e,inOff+c.dur)]);
+ if(!keep.length)return null;const saved=c.dur-keep.reduce((x,[s,e])=>x+e-s,0);if(saved<.05)return null;
+ let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
+ S.clips=S.clips.filter(x=>x!==c).concat(out);return {cuts:keep.length,saved,first:out[0],kept:cur-out[0].start}}
+async function ensureMediaAudio(c){if(!c||c.type!=="media")return null;if(c._abuf0)return c._abuf0;if(c._abuf0===null)return null;
+ const src=c.src||(c.el&&(c.el.currentSrc||c.el.src));if(!src){c._abuf0=null;return null}
+ try{const ab=await (await fetch(src)).arrayBuffer();const b=await ac().decodeAudioData(ab);c._abuf0=b;return b}catch(e){c._abuf0=null;return null}}
+async function autoSilence(c,thrDb,minSil,padMs,all){const pad=Math.max(0,(padMs==null?80:+padMs)/1000);
+ if(!all&&c&&c.type==="media"&&!c._abuf0)await ensureMediaAudio(c);
+ if((c.p&&c.p.speed||1)!==1&&!all)return toast("قص الصمت للصوت بسرعة 1x بس حاليا");
+ if(!all&&!silenceMap(c,thrDb,minSil))return toast("الصوت لسه بيتحمل");
+ snap();
+ let targets=all?((S.clips||[]).filter(x=>x.type==="audio"||(x.type==="media"&&(x.abuf||x._abuf0||x.src)))):[c];
+ if(all){for(const t of targets.slice()){if(t.type==="media"&&!t._abuf0)await ensureMediaAudio(t)}}
+ targets=targets.filter(t=>t.type==="audio"||(t._abuf0||t.abuf));
+ let cuts=0,saved=0,first=null,used=0;
+ for(const t of targets.slice()){const r=autoSilenceOne(t,thrDb,minSil,pad);if(r){cuts+=r.cuts;saved+=r.saved;used++;first=first||r.first}}
+ if(!used)return toast("مفيش صمت أطول من "+minSil+" ثانية");
+ if(first)S.sel=first.id;
+ buildTL();insp();req();
+ toast("اتقص "+(all?(used+" كليب، "):"")+cuts+" مقطع، اتشال "+saved.toFixed(1)+" ثانية صمت")}
 
 // ===== font folders manager (read in place, per-folder on/off, separate from bundled) =====
 const FON=()=>{try{return JSON.parse(localStorage.montage_fon||"{}")}catch(e){return{}}};
@@ -3072,7 +3086,7 @@ async function sicRender(slug,style){const [title,hex]=SIC[slug];const t=await (
   sicRender(slug,sicStyle).then(k=>{k.style.cssText="height:70px;width:70px";ph.appendChild(k)}).catch(()=>{ph.textContent="⚠"})})}}
 
 // ===== simple background removal for still images (corner-colour flood fill; works on plain backgrounds only) =====
-async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast("متاح للصور بس");const W=el.naturalWidth||el.width,H=el.naturalHeight||el.height,sc=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*sc),h=Math.round(H*sc);
+async function bgCut(c,tol){const el=c.el;if(!el||!(c.kind==="image"||el.tagName==="IMG"))return toast("متاح للصور بس");const W=el.naturalWidth||el.width,H=el.naturalHeight||el.height,sc=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*sc),h=Math.round(H*sc);
  const k=document.createElement("canvas");k.width=w;k.height=h;const g=k.getContext("2d",{willReadFrequently:true});g.drawImage(el,0,0,w,h);const id=g.getImageData(0,0,w,h),d=id.data;
  const px=(x,y)=>(y*w+x)*4;const cs=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>d.slice(px(x,y),px(x,y)+3));
  const seen=new Uint8Array(w*h),st=[];const near=(i)=>cs.some(r=>Math.hypot(d[i]-r[0],d[i+1]-r[1],d[i+2]-r[2])<=tol);
@@ -3083,9 +3097,12 @@ async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast(
  // soften edge by 1px
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!seen[p]&&(seen[p-1]||seen[p+1]||seen[p-w]||seen[p+w]))d[p*4+3]=150}
  g.putImageData(id,0,0);const im=new Image();im.src=k.toDataURL("image/png");await im.decode();snap();c.el=im;c.p.cut=1;req();toast(`اتشال ${Math.round(cut*100/(w*h))}% من الصورة كخلفية`);return cut/(w*h)}
-{const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||c.kind!=="image")return;const el=$("#insp");if(el.querySelector("#bcB"))return;
+function bcBuild(){const c=sel();if(!c||c.type!=="media"||!(c.kind==="image"||(c.el&&c.el.tagName==="IMG")))return;const el=$("#insp");if(el.querySelector("#bcB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>${IG('scissors',14)} شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
- $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}}
+ $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}
+ const _i3=insp;
+ window.insp=function(){_i3();try{bcBuild()}catch(e){}};
+ try{const _bh=document.getElementById("insp");if(_bh)new MutationObserver(function(){try{bcBuild()}catch(e){}}).observe(_bh,{childList:true,subtree:true})}catch(e){}
 
 // ===== in-editor voice-over via the user's OWN Gemini key (key stays in this browser's localStorage; never in the repo) =====
 const GV=[["Charon","Informative"],["Zephyr","Bright"],["Puck","Upbeat"],["Kore","Firm"],["Fenrir","Excitable"],["Leda","Youthful"],["Orus","Firm"],["Aoede","Breezy"],["Callirrhoe","Easy-going"],["Autonoe","Bright"],["Enceladus","Breathy"],["Iapetus","Clear"],["Umbriel","Easy-going"],["Algieba","Smooth"],["Despina","Smooth"],["Erinome","Clear"],["Algenib","Gravelly"],["Rasalgethi","Informative"],["Laomedeia","Upbeat"],["Achernar","Soft"],["Alnilam","Firm"],["Schedar","Even"],["Gacrux","Mature"],["Pulcherrima","Forward"],["Achird","Friendly"],["Zubenelgenubi","Casual"],["Vindemiatrix","Gentle"],["Sadachbia","Lively"],["Sadaltager","Knowledgeable"],["Sulafat","Warm"]];
