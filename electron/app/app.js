@@ -1255,8 +1255,8 @@ async function addPlate(p){try{const im=new Image();im.src=p.file;await im.decod
  if(c){c.plate=p.id;c.licence=p.licence;c.plateSource=p.source}
  try{toast("البيئة «"+p.ar+"» اتحطت على التايم لاين")}catch(e){}
  return c}catch(e){try{toast("مقدرتش أحمّل البلاطة")}catch(_){}return null}}
-async function addSfx(s,at,level){try{const ab=await (await fetch(s.file)).arrayBuffer();const buf=await ac().decodeAudioData(ab);
- const c=addClip({type:"audio",track:"audio",buf,name:s.ar,start:(at==null?S.t:Math.max(0,at)),dur:buf.duration,p:{vol:(level==null?0.35:Math.max(0,Math.min(1,level)))}});
+async function addSfx(s,at,level){try{const ab=await (await fetch(s.file)).arrayBuffer();const buf=normBuf(await ac().decodeAudioData(ab),0.9);
+ const c=addClip({type:"audio",track:"audio",buf,name:s.ar,start:(at==null?S.t:Math.max(0,at)),dur:buf.duration,p:{vol:(level==null?0.55:Math.max(0,Math.min(1,level)))}});
  if(c){c.src=s.file;c.sfx=s.id;c.licence=s.licence;c.author=s.author}
  try{toast("المؤثر «"+s.ar+"» اتحط على التايم لاين — تسجيل حقيقي "+(s.licence||"")+" · "+(s.author||""))}catch(e){}
  return c}catch(e){try{toast("مقدرتش أحمّل المؤثر")}catch(_){}return null}}
@@ -1401,12 +1401,45 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
  if(tab==="mg"){mgPanel(add,g)}
  if(tab==="fx"){fxHub(add,g);try{window.fxPackGrid&&fxPackGrid(add,g)}catch(e){}}
- if(tab==="sfx"){for(const _s of (window.SFX||[]))add(_s.ar+" · تسجيل حقيقي",thumb((x,sz)=>{x.fillStyle="#101a2e";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 15px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("♪",sz/2,sz/2-7);x.font="700 8px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText(_s.licence||"CC0",sz/2,sz/2+13)}),()=>addSfx(_s));
+ if(tab==="sfx"){sfxPanel(g);
   for(const k in SOUNDS)add(SOUNDS[k]+" · مولّد",thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#8fa8ff");gr.addColorStop(1,"#4f8cff");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
  if(tab==="quran"){qBuildUI(g)}
  if(tab==="media"){const imp=document.createElement("div");imp.className="it";imp.style.gridColumn="1/-1";imp.innerHTML=`<div style="padding:10px;display:flex;gap:6px"><button id="bi" style="flex:1">+ ملفات</button><button id="bd" style="flex:1">+ فولدر (مؤثراتك)</button></div>`;g.appendChild(imp);$("#bi").onclick=()=>$("#file").click();$("#bd").onclick=()=>$("#dir").click();
   const pv=document.createElement("div");pv.className="it";pv.style.gridColumn="1/-1";pv.id="binpv";pv.innerHTML=`<div style="padding:8px;color:var(--mu)">اختار ملف عشان تشوفه هنا، وبعدين اسحبه للتايم لاين أو دوس "إضافة".</div>`;g.appendChild(pv);
   S.media.forEach((m,i)=>{const it=item(m.name,m.th||(m.kind==="audio"?"♪":"▶"),()=>binPreview(m));it.draggable=true;it.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));g.appendChild(it)})}
+}
+/* ===== لوحة المؤثرات الصوتية: تسجيلات حقيقية CC0، تسمعها قبل ما تحطها ===== */
+/* كل تسجيل بيتظبط على نفس مستوى الذروة عشان المؤثرات تبان بنفس الصوت */
+function normBuf(b,target){try{let pk=0;for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++){const a=d[i]<0?-d[i]:d[i];if(a>pk)pk=a}}
+ if(pk>1e-4){const g=(target||0.9)/pk;if(g>0.02&&g<50){for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]*=g}}}
+ return b}catch(e){return b}}
+function sfxPreview(s){
+ try{const a=ac();try{a.resume()}catch(_){}fetch(s.file).then(r=>r.arrayBuffer()).then(ab=>a.decodeAudioData(ab)).then(buf=>{
+  if(window.__sfxPrev){try{window.__sfxPrev.stop()}catch(_){}}
+  const src=a.createBufferSource(),gn=a.createGain();src.buffer=normBuf(buf,0.9);gn.gain.value=.9;src.connect(gn);gn.connect(a.destination);src.start();window.__sfxPrev=src;
+ }).catch(()=>toast("مقدرتش أشغّل المؤثر"))}catch(e){toast("مقدرتش أشغّل المؤثر")}
+}
+function sfxPanel(g){
+ const hdr=t=>{const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.pointerEvents="none";
+  d.innerHTML='<div style="padding:6px 4px;color:var(--mu);font:700 11px/1 inherit">'+t+'</div>';g.appendChild(d)};
+ hdr("تسجيلات حقيقية · CC0 — دوس ▶ تسمع، أو اسحب على مسار الصوت");
+ (window.SFX||[]).forEach(function(s){
+  const d=document.createElement("div");d.className="it";d.draggable=true;d.dataset.sfx=s.id;
+  d.title=s.ar+"\n"+(s.use||"")+"\n"+(s.licence||"")+" · "+(s.author||"")+"\n"+s.src;
+  const k=document.createElement("canvas");k.width=k.height=96;const x=k.getContext("2d");
+  x.fillStyle="#101a2e";x.fillRect(0,0,96,96);x.fillStyle="#39d0ff";x.font="700 26px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("♪",48,40);
+  x.font="700 9px Cairo,sans-serif";x.fillStyle="#8fb6d6";x.fillText((s.dur?s.dur.toFixed(2):"")+"ث · CC0",48,64);
+  d.appendChild(k);
+  const bd=document.createElement("i");bd.className="itb";bd.textContent=ITB.sfx||"A";d.appendChild(bd);
+  const pv=document.createElement("b");pv.className="sfxpv";pv.textContent="▶";pv.title="سمع المؤثر";
+  pv.style.cssText="position:absolute;left:4px;bottom:4px;font:700 11px/1 inherit;background:#0b1220cc;color:#7be0ff;border-radius:6px;padding:2px 6px;cursor:pointer";
+  pv.onclick=function(e){e.stopPropagation();sfxPreview(s)};d.appendChild(pv);
+  d.onclick=function(){addSfx(s)};
+  d.ondragstart=function(e){window.__TILEDRAG={fn:function(){addSfx(s)},label:s.ar,tab:"sfx"};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{dropOverlay(true,"اسيب المؤثر على مسار الصوت")}catch(_){}};
+  d.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
+  g.appendChild(d);
+ });
+ hdr("مولّد داخلي (مش تسجيل حقيقي)");
 }
 function binPreview(m){const pv=$("#binpv");pv.innerHTML="";const box=document.createElement("div");box.style.padding="6px";
  if(m.kind==="image"){const i=new Image();i.src=m.el.src;i.style.cssText="width:100%;border-radius:6px";box.appendChild(i)}
