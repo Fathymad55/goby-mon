@@ -110,7 +110,34 @@
    if(!masks[i]||masks[i].every(function(x){return x<=8}))bad++;
    if(onProg)onProg((i+1)/n);
   }
-  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad};
+  /* سدّ الفجوات اللي جوه الشخص: أي منطقة شفافة مش موصولة بحرف الكادر
+     يبقى دي فجوة جوه الجسم (الموديل سابها)، بنملّيها. المناطق الموصولة
+     بالحرف هي الخلفية الحقيقية فبتفضل زي ما هي — فالحدود مش بتكبر
+     حتى لو الشخص بيتحرك. */
+  let filled=0;
+  try{
+   for(let i=0;i<masks.length;i++){
+    const m=masks[i];if(!m)continue;
+    const seen=new Uint8Array(W*H);const q=[];
+    for(let x=0;x<W;x++){q.push(x);q.push((H-1)*W+x)}
+    for(let y=0;y<H;y++){q.push(y*W);q.push(y*W+W-1)}
+    while(q.length){
+     const k=q.pop();
+     if(seen[k])continue;
+     if(m[k]>=128)continue;
+     seen[k]=1;
+     const x=k%W;
+     if(x>0)q.push(k-1);
+     if(x<W-1)q.push(k+1);
+     if(k>=W)q.push(k-W);
+     if(k<(H-1)*W)q.push(k+W);
+    }
+    let ch=0;
+    for(let k=0;k<m.length;k++){if(!seen[k]&&m[k]<128){m[k]=255;ch++}}
+    if(ch>Math.max(4,m.length*0.0005))filled++;
+   }
+  }catch(e){}
+  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad,filled:filled};
   return vMeta;
  }
  /* تقليم الحافة: بنقشّر الماسك بكسل أو اتنين من برّه قبل التكبير،
@@ -142,7 +169,8 @@
    const wt=av[i]/255;
    num[p]=d[j]*wt;num[p+1]=d[j+1]*wt;num[p+2]=d[j+2]*wt;den[i]=wt;
   }
-  const r=Math.max(3,Math.round(mw/40));
+  /* بلور ضيّق: لما يكون واسع بيسحب لون الخلفية جوه تقدير لون الشخص، والهالة ترجع */
+  const r=Math.max(2,Math.round(mw/160));
   const blur1=function(src,ch){
    const tmp=new Float32Array(src.length),out=new Float32Array(src.length);
    for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
@@ -394,7 +422,7 @@
       st.textContent='فشل: '+vMeta.bad+' من '+vMeta.n+' فريم مفيش فيهم شخص اتعرّف عليه — جرّب فيديو فيه شخص واحد واضح قصاد الكاميرا';
       st.style.color='#ff9a9a';vMasks=null;vMeta=null;
      }else{
-      st.textContent='تم — '+vMeta.n+' فريم في '+((performance.now()-t0)/1000).toFixed(1)+' ث'+(vMeta.bad?(' (فيه '+vMeta.bad+' فريم مش واضح)'):'');
+      st.textContent='تم — '+vMeta.n+' فريم في '+((performance.now()-t0)/1000).toFixed(1)+' ث'+(vMeta.bad?(' (فيه '+vMeta.bad+' فريم مش واضح)'):'')+(vMeta.filled?(' — اتسدّت فجوة في '+vMeta.filled+' فريم'):'');
      }
     }catch(e){
      const m=String((e&&e.message)||e);
