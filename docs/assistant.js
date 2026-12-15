@@ -549,6 +549,7 @@
         var rk = el.querySelector('#asstRelayKey');
         var rn = el.querySelector('#brstate');
         function paintRelay() {
+          try { if (ASSTBRIDGE.paint) return ASSTBRIDGE.paint(); } catch (e) {}
           var c = ASSTBRIDGE.cfg();
           rn.textContent = !c.on ? pick('الجسر: مقفول', 'Bridge: off') : (!c.keySet ? pick('الجسر: محتاج المفتاح', 'Bridge: needs the key') : pick('الجسر: مستني', 'Bridge: waiting'));
           el.querySelector('#asstRelayOn').textContent = c.on ? pick('إيقاف', 'Off') : pick('تشغيل', 'On');
@@ -561,7 +562,7 @@
           say(pick('اتحفظ مفتاح الجسر على جهازك — مش هيتبعت في أي لوج', 'Bridge key saved on this machine'), 'ok');
         });
         el.querySelector('#asstRelayClr') && el.querySelector('#asstRelayClr').addEventListener('click', function () {
-          try { ASSTBRIDGE.clearQueue().then(function (n) { say(pick('اتمسح ' + n + ' أمر من الطابور', 'Cleared ' + n + ' command(s)'), 'ok'); }); } catch (e) {}
+          try { ASSTBRIDGE.clearQueue().then(function (n) { say(n < 0 ? pick('مش قادر أمسح الطابور — المفتاح مرفوض أو الشبكة واقفة', 'Could not clear the queue - key rejected or offline') : pick('اتمسح ' + n + ' أمر من الطابور', 'Cleared ' + n + ' command(s)'), n < 0 ? 'warn' : 'ok'); }, function () { say(pick('مش قادر أمسح الطابور', 'Could not clear the queue'), 'warn'); }); } catch (e) {}
         });
         el.querySelector('#asstRelayOn').addEventListener('click', function () {
           var c = ASSTBRIDGE.cfg();

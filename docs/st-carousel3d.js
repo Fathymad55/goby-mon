@@ -74,7 +74,11 @@ function imgAt(d,t){if(!d)return null;
   const pos=layout(p.shape,Math.max(1,Math.min(80,p.count|0)),p.radius),a=angleAt(p,t);
   const tx=(p.tilt||0)*Math.PI/180+(p.spin?Math.sin(t*.35)*.12:0);
   const ca=Math.cos(a),sa=Math.sin(a),cx=Math.cos(tx),sx=Math.sin(tx);
-  const f=(H/2)/Math.tan((p.fov||45)*Math.PI/360),cz=p.camZ||6.4;
+  const tanF=Math.tan((p.fov||45)*Math.PI/360);
+  const f=(H/2)/tanF;
+  /* لو الكادر طويل (بورتريه) الحلقة بتطلع بره الحدود، فبنبعد الكاميرا لحد ما تدخل */
+  const fitZ=((p.radius||1)*1.18)/(tanF*Math.min(1,W/H));
+  const cz=Math.max(p.camZ||6.4,fitZ);
   const items=[];
   pos.forEach((q,i)=>{let X=q[0],Y=q[1],Z=q[2],u,v,w;
    if(p.axis==="x"){v=Y*ca-Z*sa;w=Y*sa+Z*ca;u=X;X=u;Y=v;Z=w}
@@ -137,7 +141,8 @@ function imgAt(d,t){if(!d)return null;
      <div><label class="ds-lab">لون 2</label><input type="color" data-c="c2" value="${p.c2}"></div>
      <div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div>
    </div>
-   <p class="ds-note">المعاينة رسم 2D بمنظور حقيقي (شغّالة على أي موبايل). زر «إضافة إلى Timeline» بيحط العنصر في المونتاج.</p>`;
+   <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="cAlpha" ${p.alphaBg?"checked":""}><span>خلفية شفافة (تتراكب على الفيديو اللي تحتها)</span></label>
+   <p class="ds-note">المعاينة رسم 2D بمنظور حقيقي (شغّالة على أي موبايل). زر «إضافة إلى Timeline» بيحط العنصر في المونتاج. لو شيلت علامة «خلفية شفافة» العنصر هيغطي اللي تحته بلون الخلفية.</p>`;
   const msg=m=>{h.querySelector("#cMsg").textContent=m};
   const segOn=(id,fn)=>{const s=h.querySelector("#"+id);s.onclick=e=>{const b=e.target.closest("button");if(!b)return;[...s.children].forEach(x=>x.classList.toggle("on",x===b));fn(b.dataset.v)}};
   segOn("cShape",v=>ctx.set({shape:v}));segOn("cDir",v=>ctx.set({dir:+v}));segOn("cAxis",v=>ctx.set({axis:v}));segOn("cEase",v=>ctx.set({ease:v}));
@@ -147,6 +152,7 @@ function imgAt(d,t){if(!d)return null;
   h.querySelectorAll("input[type=color]").forEach(c=>{c.oninput=()=>ctx.set({[c.dataset.c]:c.value})});
   h.querySelector("#cText").oninput=e=>ctx.set({text:e.target.value});
   h.querySelector("#cPause").onchange=e=>ctx.set({paused:e.target.checked?1:0});
+  const ca0=h.querySelector("#cAlpha"); if(ca0)ca0.onchange=()=>ctx.set({alphaBg:ca0.checked?1:0});
   if(window.TMEDIA&&window.__TMUI!==0)try{
    const mEl=()=>{const sl=ctx.get().slots||[];if(!sl.length)return null;const s0=sl[0];return s0.k==="i"?imgAt(s0.d,STU.t):null};
    TMEDIA.ui(h,ctx,{title:"صور وفيديوهات العناصر",media:mEl});

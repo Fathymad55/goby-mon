@@ -4,7 +4,7 @@
 const DEFAULT_POLL_MS = 5000;      // ask for commands every 5s
 const DEFAULT_HEARTBEAT_MS = 600000; // report state even if nothing changed, every 10 min
 
-function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, heartbeatMs = DEFAULT_HEARTBEAT_MS }) {
+function createRelay({ url, key, onCommand, getState, onError, pollMs = DEFAULT_POLL_MS, heartbeatMs = DEFAULT_HEARTBEAT_MS }) {
   if (!url || !key) throw new Error('relay: url and key are required');
   const base = url.replace(/\/+$/, '');
   const PAGE_ID = (function () {
@@ -82,8 +82,11 @@ function createRelay({ url, key, onCommand, getState, pollMs = DEFAULT_POLL_MS, 
         await postState(await getState(), []);
       }
     } catch (err) {
-      console.error('relay: poll failed', err.message);
-      delay = Math.min(pollMs * 6, 30000); // back off when offline, keep trying
+      const msg = String((err && err.message) || err);
+      console.error('relay: poll failed', msg);
+      if (typeof onError === 'function') { try { onError(err); } catch (e) {} }
+      // a rejected key will not fix itself: slow right down, but keep trying
+      delay = / (401|403) /.test(msg) ? 30000 : Math.min(pollMs * 6, 30000);
     }
     if (!stopped) timer = setTimeout(tick, delay);
   }

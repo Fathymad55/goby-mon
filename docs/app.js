@@ -177,7 +177,24 @@ function libFx(ctx,c,t){
   for(const f of fx){
    const d=document.createElement("canvas");d.width=W;d.height=H;
    const dg=d.getContext("2d");
-   try{STFX.apply(dg,STFX.norm(f),src,W,H,t||0,f&&f.layer==="under")}catch(e){continue}
+   try{
+    if(f&&f.type==="cpp3d"&&(window.CPP3D||window.CPP3D2)){
+     const mod=f.family==="optics"?window.CPP3D2:window.CPP3D;
+     const def=(mod&&mod.defaults)?mod.defaults(f.id):null;
+     if(def&&mod.apply){
+      /* إعدادات الكليب بتغلب الافتراضي: القوة والشفافية والدمج */
+      for(const k of ["amount","op","blend","scale","ink","accent"]) if(f[k]!=null) def[k]=f[k];
+      const amt=(f.amount==null)?1:Math.max(0,Math.min(1,+f.amount));
+      if(amt<1){
+       /* قوة الستايل: الستايل بيتخلط مع الأصل بنسبة القوة */
+       const tmp=document.createElement("canvas");tmp.width=W;tmp.height=H;
+       const tg=tmp.getContext("2d");
+       mod.apply(tg,def,src,W,H,t||0,false);
+       dg.drawImage(src,0,0);dg.globalAlpha=amt;dg.drawImage(tmp,0,0);dg.globalAlpha=1;
+      }else mod.apply(dg,def,src,W,H,t||0,false);
+     }else dg.drawImage(src,0,0);
+    }else STFX.apply(dg,STFX.norm(f),src,W,H,t||0,f&&f.layer==="under")
+   }catch(e){continue}
    src=d;
   }
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
@@ -784,7 +801,7 @@ function studioLabel(c){
   return (t&&t.name)||"";
  }catch(e){return ""}
 }
-function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="studio"?(studioLabel(c)||c.name||"استوديو"):c.type==="bg"?"خلفية "+(BG[c.kind]?BG[c.kind][0]:"مخصص"):c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?(c.kind==="libfx"?(window.STFX?.LIST.find(([id])=>id===c.p?.fx?.[0]?.type)?.[1]||"مؤثر"):OVER[c.kind]?.[0]||"مؤثر"):c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
+function label(c){return c.type==="text"?((c.text||(c.p&&c.p.txt)||"").slice(0,24)):c.type==="studio"?(studioLabel(c)||c.name||"استوديو"):c.type==="bg"?"خلفية "+(BG[c.kind]?BG[c.kind][0]:"مخصص"):c.type==="code"?"رسم: "+(c.name||c.gen||""):c.type==="shape"?SHAPES[c.kind]:c.type==="fx"?(c.kind==="libfx"?(c.name||window.STFX?.LIST.find(([id])=>id===c.p?.fx?.[0]?.type)?.[1]||"مؤثر"):OVER[c.kind]?.[0]||"مؤثر"):c.type==="audio"?"♪ "+(c.name||(SOUNDS&&SOUNDS[c.synth])||"صوت"):c.name||"ميديا"}
 /* الخيط: عنصر واحد دايم في الـDOM، بيتحرك بـtransform بس (مفيش reflow)، ولو أي إعادة
    بناء أو تعديل شاله بيرجع يتزرع تاني — عشان ما يختفيش أبداً وهو شغال على صورة. */
 let PH_EL=null;
