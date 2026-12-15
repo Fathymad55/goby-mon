@@ -699,11 +699,25 @@ function waveDraw(g,w,H,pk){if(!pk||!pk.length)return;const hh=Math.max(6,H-4),y
  for(let x=0;x<w;x+=bw+1){const i=Math.min(pk.length-1,Math.floor(x/w*pk.length)),v=Math.max(.04,Math.min(1,pk[i]*1.25));const h2=v*hh;g.fillRect(x,y0+(hh-h2)/2,bw,h2)}
  g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=1;g.beginPath();g.moveTo(0,H/2);g.lineTo(w,H/2);g.stroke();
  g.restore()}
-const PKC=new WeakMap(),THC=new WeakMap();let tlTimer;
+const PKC=new WeakMap(),THC=new WeakMap();
 function peaks(buf){let p=PKC.get(buf);if(p)return p;const d=buf.getChannelData(0),n=600,b=Math.max(1,Math.floor(d.length/n));p=new Float32Array(n);for(let i=0;i<n;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<d.length;j+=Math.max(1,b>>5))m=Math.max(m,Math.abs(d[j]));p[i]=m}PKC.set(buf,p);return p}
-function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(el,t);const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=el.src;const N=14;let i=0;
- const step=()=>{if(i>=N||!isFinite(v.duration)){t.done=true;clearTimeout(tlTimer);tlTimer=setTimeout(buildTL,150);return}v.currentTime=Math.min(v.duration-.05,v.duration*(i+.5)/N)};
- v.onloadedmetadata=step;v.onseeked=()=>{const c=document.createElement("canvas");c.width=96;c.height=54;try{c.getContext("2d").drawImage(v,0,0,96,54)}catch(e){}t.a.push(c);i++;if(i%4===0){clearTimeout(tlTimer);tlTimer=setTimeout(buildTL,200)}step()};v.onerror=()=>{t.done=true};return t}
+function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(el,t);
+ const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=el.src;const N=14;let i=0,refreshId=0;
+ const refresh=()=>{refreshId=0;
+  if(TLDRAG){refreshId=setTimeout(refresh,120);return}
+  const ids=new Set(S.clips.filter(c=>c.type==="media"&&c.el===el).map(c=>c.id));if(!ids.size)return;
+  for(const node of lanes.querySelectorAll('.clip.t-video')){
+   if(!ids.has(+node.dataset.id))continue;
+   const c=clipById(node.dataset.id);if(!c)continue;
+   if(c._pc?.parentNode===node)c._pc.remove();c._pcSig="";paintClip(node,c);
+  }
+ };
+ const queue=()=>{if(!refreshId)refreshId=setTimeout(refresh,100)};
+ const step=()=>{if(i>=N||!isFinite(v.duration)){t.done=true;queue();return}v.currentTime=Math.min(Math.max(0,v.duration-.05),v.duration*(i+.5)/N)};
+ v.onloadedmetadata=step;v.onseeked=()=>{const c=document.createElement("canvas");c.width=96;c.height=54;
+  try{c.getContext("2d").drawImage(v,0,0,96,54)}catch(e){}t.a.push(c);i++;if(i===1||i%4===0)queue();step()};
+ v.onerror=()=>{t.done=true};return t;
+}
 const IMGTH=new WeakMap();
 function imgThumb(el){
  let t=IMGTH.get(el);
@@ -721,8 +735,9 @@ function thPaintNow(){
  THQrun=false;
  while(THQ.length){
   const job=THQ.shift();
-  const node=job.d, cc=clipById(job.id);
-  if(node&&node.isConnected&&cc&&cc._pcQ){cc._pcQ=0;try{paintClipNow(node,cc)}catch(e){}}
+  const cc=clipById(job.id);
+  if(cc&&cc._pcQ){cc._pcQ=0;const node=job.d?.isConnected?job.d:lanes.querySelector('.clip[data-id="'+job.id+'"]');
+   if(node)try{paintClipNow(node,cc)}catch(e){}}
   if(performance.now()-(job.t0||0)>24)break;
  }
  if(THQ.length){THQrun=true;setTimeout(thPaintNow,24)}
@@ -1870,7 +1885,7 @@ let _ic=0;function ICON(n,sz=22){const g=GL[n]||GL.plus,c=GC[n]||["#a5b4fc","#4f
 const IM={bFl:"full",mvTog:"media",bFloat:"full",bPF:"media",bFonts:"text",bCred:"q",bExp2:"exp",bUndo:"undo",bRedo:"redo",bAspect:"aspect",bQ:"mushaf",bInsp:"props",bExp:"exp",bStart:"first",bBack:"slow",bFwd:"fast",bLoop:"loop",bFull:"full",bAddV:"vid",bAddA:"aud",bTL:"split",bTR:"split",bRip:"rip",bSplit:"split",bDup:"dup",bDel:"del",bSnapT:"mag",bZo:"minus",bZi:"plus",bFit:"fit",bKeys:"keys"};
 function decorate(){for(const id in IM){const b=document.getElementById(id);if(b&&!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",ICON(IM[id],id==="bExp"?20:22));b.classList.add("ib")}}
  const p=$("#play");if(p&&!p.dataset.d){p.dataset.d=1;p.innerHTML=ICON("play",30);p.classList.remove("pri")}
- document.querySelectorAll("#tabs button:not(.tgrp)").forEach(b=>{if(!b.querySelector(".ic")){b.insertAdjacentHTML("afterbegin",(window.IG?IG:ICON)(({bg:"palette",text:"scroll",shape:"cube",trans:"link",filt:"snow",fx:"sparkle",sfx:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"})[b.dataset.t]||"plus",18));b.classList.add("ib")}});
+ document.querySelectorAll("#tabs button:not(.tgrp)").forEach(b=>{if(!b.querySelector(":scope > svg.ic, :scope > svg.ig")){b.insertAdjacentHTML("afterbegin",(window.IG?IG:ICON)(({bg:"palette",text:"scroll",shape:"cube",trans:"link",filt:"snow",fx:"sparkle",sfx:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"})[b.dataset.t]||"plus",18));b.classList.add("ib")}});
  }
 const _bt=buildTabs,_bl=buildTL;buildTabs=function(){_bt();decorate()};buildTL=function(){_bl();decorate()};
 const _play=play,_pause=pause;play=function(){_play();$("#play").innerHTML=ICON("pause",30)};pause=function(){_pause();$("#play").innerHTML=ICON("play",30)};
