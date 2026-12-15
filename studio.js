@@ -397,7 +397,8 @@ STU.openTool=function(id){
  }
  this.t=0;this.paint();
  if(t.init)try{t.init(this.params)}catch(e){}
- this.play();
+ // Heavy tools render a ready frame first instead of competing with their controls.
+ if(STU_HEAVY[t.id]||t.id==="cpp3d")this.stop();else this.play();
 };
 
 /* ---------- صوت الأدوات: نفس الجدول بيغذّي المعاينة والتصدير ---------- */
