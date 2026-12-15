@@ -131,19 +131,28 @@
   const H=Math.max(2,Math.round(W*((v.videoHeight||9)/(v.videoWidth||16))));
   const fps=Math.max(2,Math.min(MASK_FPS,Math.floor(240/Math.max(.5,dur))||2));
   const n=Math.max(1,Math.min(240,Math.round(dur*fps)));
+  /* الفيديو لازم يكون واقف: لو بيلعب، السيك بيتم بس التشغيل بيكمّل، والفريم اللي
+     بيترسم للموديل بيبقى متأخر عن وقت العيّنة — فالماسك بيطلع مزحول عن الفريم. */
+  try{v.pause()}catch(e){}
   const w=await wkBoot();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const masks=new Array(n);let i=0,bad=0;
   for(;i<n;i++){
    if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
-   await seekTo(v,Math.min(dur-0.001,i/fps));
-   await frameReady(v);
+   const want=Math.min(dur-0.001,i/fps);
+   await seekTo(v,want); await frameReady(v);
+   if(Math.abs(v.currentTime-want)>0.03){ try{v.pause()}catch(e){} await seekTo(v,want); await frameReady(v); }
    /* الفريم اللي بعد السيك ممكن يترسم فاضي (الفيديو لسه بيفكّ ترميز)، والموديل
       بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
       لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
    let m=null;
     for(let att=0;att<4;att++){
     g.drawImage(v,0,0,W,H);
+    /* تشخيص: لو حد حط __bgcDump بنحفظ الصورة اللي الموديل شافها بالظبط */
+    try{
+     if(window.__bgcDump&&i===window.__bgcDump.i){window.__bgcDump.png=cv.toDataURL('image/png');window.__bgcDump.t=v.currentTime}
+     if(window.__bgcDumpAll){window.__bgcDumpAll[i]={png:cv.toDataURL('image/png'),t:v.currentTime}}
+    }catch(e){}
     const bmp=await createImageBitmap(cv);
     m=await new Promise(function(res,rej){
      const on=function(e){const d=e.data||{};if(d.t==='mask'&&d.i===i){w.removeEventListener('message',on);res(d)}else if(d.t==='err'){w.removeEventListener('message',on);rej(new Error(d.m))}};
