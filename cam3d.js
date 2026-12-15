@@ -143,7 +143,9 @@ const CAM3=(()=>{
   req()}
  function kfAdd(){const cur=at(S.t),ks=KS(),i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);const o={t:+(S.t||0).toFixed(3),v:Object.assign({},cur),e:ease};if(i>=0)ks[i]=o;else ks.push(o);ks.sort((a,c)=>a.t-c.t);req();paint();toast("كيفريم كاميرا 3D عند "+S.t.toFixed(2)+" ث")}
  function kfDel(){const ks=KS();let bi=-1,bd=9;ks.forEach((a,i)=>{const d=Math.abs(a.t-S.t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>.35)return toast("مفيش كيفريم 3D قريب من المؤشر");ks.splice(bi,1);req();paint()}
- function orbit360(){const b=st();b.on=true;const base=at(S.t);
+ function orbit360(){const b=st();b.on=true;
+  /* من غير كده الطبقات مش معلّمة 3D، والفلتر في draw() بيتخطاها فالكاميرا تتسجل من غير أثر */
+  ensure3D();const base=at(S.t);
   const kf=[{t:0,v:Object.assign({},base,{az:0}),e:"lin"},{t:+(S.dur).toFixed(3),v:Object.assign({},base,{az:360}),e:"lin"}];
   const c=ownClip();if(c){c.camK3=kf}else{S.camK3=kf}
   req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية")}
