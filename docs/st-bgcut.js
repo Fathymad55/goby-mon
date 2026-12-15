@@ -78,6 +78,15 @@
   const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
   return vMasks[i]||null;
  }
+ /* وقت الماسك نفسه: الماسك محسوب ٦ مرات في الثانية، فلازم الفيديو يتوقف
+    على نفس اللحظة بالظبط. قبل كده كنا بنسيك الفيديو على وقت المؤشر والماسك
+    على أقرب فريم ليه — فرق لحد ٨٣ مللي، والشخص بيمشي فيهم مسافة، فالفيديو
+    كان بيبان منه شريط خلفية فاتح حوالين الجسم (هالة شبح). */
+ function maskTime(t){
+  if(!vMasks||!vMeta||!vMasks.length||!vMeta.fps)return Math.max(0,t);
+  const i=Math.max(0,Math.min(vMasks.length-1,Math.round(Math.max(0,t)*vMeta.fps)));
+  return i/vMeta.fps;
+ }
  async function buildVideoMasks(v,onProg,shouldStop){
   const dur=isFinite(v.duration)?v.duration:0;if(!dur)throw new Error('مدة الفيديو لسه مش معروفة');
   const W=Math.min(MASK_W,Math.max(64,v.videoWidth||MASK_W));
@@ -344,6 +353,19 @@
   const srcImg=(v&&drawable(v))?v:((p&&p.__img)||currentImg(p));
   const ma=(v&&vMasks)?maskAt(t):null;
   draw(cv,srcImg,p,!!p.matte,ma);
+  /* المعاينة: الفيديو بيلعب حر، فالفريم اللي بيترسم مش بالضرورة فريم الماسك.
+     بنوقّفه على وقت الماسك وبنطلب رسمة تانية بعد ما يتوقف. */
+  if(v&&vMasks&&!p.__seeking){
+   const mt=maskTime(t);
+   if(Math.abs((v.currentTime||0)-mt)>0.02){
+    p.__seeking=1;
+    try{v.pause()}catch(e){}
+    seekTo(v,mt).then(function(){
+     p.__seeking=0;
+     try{if(window.STC&&STC.refresh)STC.refresh(ID)}catch(e){}
+    },function(){p.__seeking=0});
+   }
+  }
  }
  /* التصدير بينادي دي قبل كل فريم وبيستنى، فالفيديو بيبقى واقف على الفريم الصح قبل الرسم */
  function primeOne(q,t){
@@ -353,9 +375,9 @@
      بدل ما نصدّر فيديو من غير إزالة خلفية في صمت */
   if(!vMasks){
    if(!vKey)vKey=src;
-   return buildVideoMasks(v).then(function(){return seekTo(v,Math.max(0,Math.min(v.duration-0.001,t)))});
+   return buildVideoMasks(v).then(function(){return seekTo(v,Math.max(0,Math.min(v.duration-0.001,maskTime(t))))});
   }
-  return seekTo(v,Math.max(0,Math.min(v.duration-0.001,t)));
+  return seekTo(v,Math.max(0,Math.min(v.duration-0.001,maskTime(t))));
  }
 
  function ui(host,ctx){
