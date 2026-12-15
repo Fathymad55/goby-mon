@@ -38,8 +38,10 @@
    if(seen[k]||mask[k]>=128)continue;
    head=tail=0;add(k);while(head<tail)grow(q[head++]);
    if(tail>mask.length*.005)continue;
+   // A real opening can contain a majority of mixed edge pixels when narrow.
+   // A visible patch of exterior colour is sufficient evidence to preserve it.
    let matches=0;for(let j=0;j<tail;j++)if(looksLikeBg(q[j]))matches++;
-   if(matches*10>=tail*7)continue;
+   if(matches>=Math.min(4,Math.max(1,Math.ceil(tail*.20))))continue;
    for(let j=0;j<tail;j++)mask[q[j]]=255;
    changed+=tail;
   }
