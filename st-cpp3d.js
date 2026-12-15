@@ -5,7 +5,7 @@
 (function(){
  if(window.STCPP3D) return;
  const ID='cpp3d';
- const DEF={ w:1080, h:1350, cols:6, ink:'#d8a94a', bg:'#0b0d11', label:1, family:'print', dur:6 };
+ const DEF={ w:1080, h:1350, cols:6, ink:'#d8a94a', bg:'#0b0d11', label:1, family:'print', dur:6, amt:1 };
 
  function sheet(g, params, W, H){
   const p=Object.assign({},DEF,params||{});
@@ -65,14 +65,16 @@
   const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(sheetCv,0,0);
  }
  /* تطبيق ستايل بضغطة على الشيت: كل خلية في الشيت = ستايل، والضغطة بتحوّلها لكليب تأثير */
- function applyStyleById(id,family){
+ let lastFxClip=null;
+ function applyStyleById(id,family,amt){
   try{
    const c=(typeof sel==='function')?sel():null;
    if(!window.addLibFxClip)return null;
    const start=c?c.start:(S.t||0);
    const dur=c?c.dur:Math.max(1,(S.dur||6)-(S.t||0));
-   const clip=addLibFxClip([{type:'cpp3d',id:id,family:family||'print'}],start,dur);
-   if(clip){try{clip.name='cpp-3d #'+id;buildTL();insp();req()}catch(e){}}
+   const a=(amt==null)?1:Math.max(0,Math.min(1,+amt));
+   const clip=addLibFxClip([{type:'cpp3d',id:id,family:family||'print',amount:a}],start,dur);
+   if(clip){lastFxClip=clip;try{clip.name='cpp-3d #'+id;buildTL();insp();req()}catch(e){}}
    if(typeof toast==='function')toast(clip?('اتطبّق ستايل cpp-3d #'+id+(c?' على الكليب المحدد':' على التايم لاين')):'مفيش مسار مؤثرات فاضي');
    return clip;
   }catch(e){return null}
@@ -96,7 +98,7 @@
     const col=Math.floor(x/cw),row=Math.floor(y/chh);
     if(row<0||row>=rows)return;
     const pr=fx.presets[row*cols+col];if(!pr)return;
-    applyStyleById(pr.id,q.family);
+    applyStyleById(pr.id,q.family,q.amt==null?1:q.amt);
    }catch(err){}
   });
  }
@@ -109,10 +111,26 @@
   ui:function(host,ctx){
    const p=ctx.get()||DEF;
    host.innerHTML='<label class="ds-lab" for="cppFamily">مجموعة المعاينة</label><select id="cppFamily" class="ds-in"><option value="print">طباعة وجرافيك (٩٦)</option><option value="optics">بصريات وخامات (٢٠٥)</option></select>'+
+    '<label class="ds-lab" for="cppAmt">قوة الستايل <b id="cppAmtV"></b></label><input id="cppAmt" class="ds-in" type="range" min="0.05" max="1" step="0.05" value="'+(p.amt==null?1:p.amt)+'">'+
     '<label class="ds-lab" for="cppCols">الأعمدة</label><input id="cppCols" class="ds-in" type="number" min="2" max="10" value="6">'+
-    '<p class="ds-note">دوس على أي ستايل في الشيت وهيتحط كتأثير على الكليب المحدد (أو على التايم لاين). المعرض المرجعي بيعرض كل الـ٦٣٠.</p>'+
+    '<p class="ds-note">دوس على أي ستايل في الشيت وهيتحط كتأثير على الكليب المحدد (أو على التايم لاين). سلايدر القوة بيحدد قوة الستايل الجديد، ولو كليب cpp-3d محدد بيتعدل معاه فورًا. المعرض المرجعي بيعرض كل الـ٦٣٠.</p>'+
     '<a href="assets/cpp3d/index.html" target="_blank" rel="noopener" class="ds-btn">افتح المعرض المرجعي</a>';
-   const family=host.querySelector('#cppFamily'),cols=host.querySelector('#cppCols');family.value=p.family||'print';cols.value=p.cols||6;
+   const family=host.querySelector('#cppFamily'),cols=host.querySelector('#cppCols'),amtEl=host.querySelector('#cppAmt'),amtV=host.querySelector('#cppAmtV');family.value=p.family||'print';cols.value=p.cols||6;
+   function paintAmt(){amtV.textContent=' '+Math.round((+amtEl.value)*100)+'%';}
+   paintAmt();
+   amtEl.oninput=function(){
+    const v=Math.max(.05,Math.min(1,+amtEl.value||1));
+    paintAmt();ctx.set({amt:v});
+    try{
+     const cands=[];
+     try{ if(typeof sel==='function')cands.push(sel()); }catch(e){}
+     if(lastFxClip&&(S.clips||[]).indexOf(lastFxClip)>=0)cands.push(lastFxClip);
+     for(const c of cands){
+      const fx=c&&c.p&&c.p.fx;
+      if(fx&&fx.length&&fx[0].type==='cpp3d'){fx[0].amount=v;if(typeof req==='function')req();break;}
+     }
+    }catch(e){}
+   };
    family.onchange=()=>ctx.set({family:family.value,cols:family.value==='optics'?10:6},true);
    cols.onchange=()=>ctx.set({cols:Math.max(2,Math.min(10,+cols.value||6))});
    bindSheetClicks();

@@ -181,7 +181,18 @@ function libFx(ctx,c,t){
     if(f&&f.type==="cpp3d"&&(window.CPP3D||window.CPP3D2)){
      const mod=f.family==="optics"?window.CPP3D2:window.CPP3D;
      const def=(mod&&mod.defaults)?mod.defaults(f.id):null;
-     if(def&&mod.apply)mod.apply(dg,def,src,W,H,t||0,false);else dg.drawImage(src,0,0);
+     if(def&&mod.apply){
+      /* إعدادات الكليب بتغلب الافتراضي: القوة والشفافية والدمج */
+      for(const k of ["amount","op","blend","scale","ink","accent"]) if(f[k]!=null) def[k]=f[k];
+      const amt=(f.amount==null)?1:Math.max(0,Math.min(1,+f.amount));
+      if(amt<1){
+       /* قوة الستايل: الستايل بيتخلط مع الأصل بنسبة القوة */
+       const tmp=document.createElement("canvas");tmp.width=W;tmp.height=H;
+       const tg=tmp.getContext("2d");
+       mod.apply(tg,def,src,W,H,t||0,false);
+       dg.drawImage(src,0,0);dg.globalAlpha=amt;dg.drawImage(tmp,0,0);dg.globalAlpha=1;
+      }else mod.apply(dg,def,src,W,H,t||0,false);
+     }else dg.drawImage(src,0,0);
     }else STFX.apply(dg,STFX.norm(f),src,W,H,t||0,f&&f.layer==="under")
    }catch(e){continue}
    src=d;
