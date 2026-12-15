@@ -145,7 +145,7 @@
      بالحرف هي الخلفية الحقيقية فبتفضل زي ما هي — فالحدود مش بتكبر
      حتى لو الشخص بيتحرك. */
   let filled=0;
-  try{
+  if(fillOn) try{
    for(let i=0;i<masks.length;i++){
     const m=masks[i];if(!m)continue;
     const seen=new Uint8Array(W*H);const q=[];
@@ -488,5 +488,6 @@
    render:render, primeOne:primeOne, ui:ui, audioTrack:audioTrack, destroy(){}
   });
  }
- window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}}};
+ var fillOn=true;
+ window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}},setFill:function(v){fillOn=!!v;return fillOn},getFill:function(){return fillOn}};
 })();
