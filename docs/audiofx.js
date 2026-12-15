@@ -38,13 +38,15 @@ function fxRender(buf,fx){
   let node=src;
   const put=(n)=>{node.connect(n);node=n;return n};
   if(d.gain){const g=oc.createGain();g.gain.value=Math.pow(10,d.gain/20);put(g)}
-  if(d.hp>0){const f=oc.createBiquadFilter();f.type="highpass";f.frequency.value=Math.max(20,d.hp);f.Q.value=.7;put(f)}
+  /* Q هنا بالديسيبل في Web Audio: 0 dB = Butterworth من غير أي رنين.
+    كان .7 dB فبيدّي رفعة صغيرة عند تردد القطع، ودي اللي كانت بتخلي RMS يعلى بدل ما ينزل. */
+  if(d.hp>0){const f=oc.createBiquadFilter();f.type="highpass";f.frequency.value=Math.max(20,d.hp);f.Q.value=0;put(f)}
   if(d.low||d.mid||d.high){
    const lo=oc.createBiquadFilter();lo.type="lowshelf";lo.frequency.value=200;lo.gain.value=d.low||0;put(lo);
    const mid=oc.createBiquadFilter();mid.type="peaking";mid.frequency.value=1200;mid.Q.value=1;mid.gain.value=d.mid||0;put(mid);
    const hi=oc.createBiquadFilter();hi.type="highshelf";hi.frequency.value=4500;hi.gain.value=d.high||0;put(hi);
   }
-  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(20,Math.min(20000,d.lp));f.Q.value=.7;put(f)}
+  if(d.lp>0){const f=oc.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.max(20,Math.min(20000,d.lp));f.Q.value=0;put(f)}
   if(d.deess>0){const f=oc.createBiquadFilter();f.type="highshelf";f.frequency.value=6200;f.gain.value=-d.deess*14;put(f)}
   if(d.drive>0){const ws=oc.createWaveShaper();ws.curve=fxCurve(d.drive);ws.oversample="2x";put(ws)}
   if(d.comp>0){const cp=oc.createDynamicsCompressor();
@@ -71,8 +73,8 @@ function fxRender(buf,fx){
   oc.startRendering().then(async b=>{
    try{
     const f=fxNorm(fx);
-    const needSample=(f.dc||f.gate||f.norm||f.mono||Math.abs(f.width-1)>1e-3||f.lim||f.fin||f.fout||f.trim);
-    if(!needSample){res(b);return}
+    /* مرحلة الأمان بتحتاج تمر على العينات دايمًا، حتى لو المستخدم مختارش معالج عيّنات */
+    const needSample=true;
     const w=afxWorker();
     if(!w){res(fxDsp(b,f));return}
     /* معالجة العينات في worker: الـmain thread بيفضل مستجيب */
@@ -97,8 +99,8 @@ function fxRender(buf,fx){
 /* ليمتر ذروة حقيقي: السقف = -٣dBFS × قيمة الليمتر. بيحسب احتياج كل عيّنة من أعلى قيمة
    في القناتين، بياخد أقل احتياج في نافذة lookahead عشان يفتح ويقفل بنعومة، وبعدين بيطبّق
    مكسب نازل فورًا وطالع ببطء — فالذروة الخارجة مضمونة تحت السقف، مش تقدير بالـRMS. */
-function fxLimit(chans,n,sr,amount){
- const th=Math.pow(10,-3*Math.max(.05,Math.min(1,amount))/20);
+function fxLimit(chans,n,sr,amount,ceilDb){
+ const th=ceilDb==null?Math.pow(10,-3*Math.max(.05,Math.min(1,amount))/20):Math.pow(10,ceilDb/20);
  const ch=chans.length,look=Math.max(1,Math.floor(sr*.003)),rel=Math.exp(-1/(sr*.08));
  const req=new Float32Array(n);
  for(let i=0;i<n;i++){let p=0;for(let c=0;c<ch;c++){const a=Math.abs(chans[c][i]);if(a>p)p=a}
@@ -115,6 +117,14 @@ function fxLimit(chans,n,sr,amount){
   if(m[i]<g)g=m[i];else g=rel*g+(1-rel)*m[i];
   for(let c=0;c<ch;c++)chans[c][i]*=g;
  }
+}
+/* لو الذروة عدّت السقف، نمرّرها على نفس الليمتر بسقف −0.1 dBFS؛ ولو تحت السقف مفيش أي لمس. */
+function fxSafety(chans,n,sr,ceilDb){
+ const th=Math.pow(10,(ceilDb==null?-0.1:ceilDb)/20);
+ let pk=0;for(let c=0;c<chans.length;c++){const d=chans[c];for(let i=0;i<n;i++){const a=Math.abs(d[i]);if(a>pk)pk=a}}
+ if(pk<=th)return false;
+ fxLimit(chans,n,sr,1,ceilDb==null?-0.1:ceilDb);
+ return true;
 }
 function fxDsp(b,fx){
  const ch=b.numberOfChannels,n=b.length;
@@ -138,6 +148,9 @@ function fxDsp(b,fx){
   for(let i=0;i<n;i++){const m=(L[i]+R[i])*.5,s=(L[i]-R[i])*.5*w;L[i]=m+s;R[i]=m-s}}
  // Limiter (آخر مرحلة قبل الفيدات: بيضمن إن الذروة المصدَّرة تحت السقف)
  if(fx.lim>0)fxLimit(data,n,b.sampleRate,fx.lim);
+ /* مرحلة أمان: من غير ليمتر من المستخدم، أي معالج بيرفع المستوى (تشبّع، EQ، ضغط)
+    مايقدرش يطلّع الملف مقصوص — الذروة الخارجة ≤ −0.1 dBFS. */
+ else fxSafety(data,n,b.sampleRate);
  // Fades
  if(fx.fin>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fin));
   for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[i]*=i/k}}

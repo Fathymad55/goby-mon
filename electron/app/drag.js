@@ -20,7 +20,7 @@
  const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return (m?m+":":"")+s.toFixed(2)+"ث"};
 
  lanes.addEventListener("pointerdown",e=>{
-  if(e.button>0||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  if(TLDRAG||e.button>0||e.ctrlKey||e.metaKey||e.shiftKey)return;
   const el=e.target.closest(".clip");if(!el)return;
   const c=S.clips.find(x=>x.id==+el.dataset.id);if(!c)return;
   const tr0=S.tracks.find(t=>t.id===c.track);if(tr0&&tr0.lock)return; // التحذير في الكود الأصلي
@@ -31,8 +31,11 @@
   else if((S.msel||[]).length>1&&S.msel.includes(c.id))set=S.clips.filter(x=>S.msel.includes(x.id));
   if(!set.length)set=[c];
   e.stopImmediatePropagation();
-  if(set.length>1){setSel(set.map(x=>x.id),c.id)}
-  else{S.msel=[c.id];S.sel=c.id;document.querySelectorAll(".clip.sel").forEach(x=>x.classList.remove("sel"));el.classList.add("sel");insp()}
+  // Keep the actual clip nodes alive while the pointer is down, even while
+  // video thumbnails finish loading. Rebuild only after releasing.
+  TLDRAG=1;S.msel=set.map(x=>x.id);S.sel=c.id;
+  lanes.querySelectorAll('.clip').forEach(x=>x.classList.toggle('sel',S.msel.includes(+x.dataset.id)));
+  inspSoon();
   const els=set.map(x=>{const n=document.querySelector('.clip[data-id="'+x.id+'"]');return {c:x,el:n,s0:x.start,d0:x.dur}});
   let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
   const _rtl=RTLD();
@@ -54,7 +57,7 @@
     let ns=Math.max(0,s0+dt);const a=sn(ns),b=sn(ns+c.dur);
     if(a.p!=null&&(b.p==null||Math.abs(a.v-ns)<=Math.abs(b.v-(ns+c.dur)))){ns=Math.max(0,a.v);guide=a.p}else if(b.p!=null){ns=Math.max(0,b.v-c.dur);guide=b.p}
     const shift=ns-s0;
-    for(const it of els){it.c.start=Math.max(0,it.s0+shift);if(it.el)it.el.style.transform="translateX("+((it.c.start-it.s0)*S.zoom)+"px)"}
+    for(const it of els){it.c.start=Math.max(0,it.s0+shift);if(it.el)it.el.style.transform="translateX("+((it.c.start-it.s0)*S.zoom*(_rtl?-1:1))+"px)"}
    }
    else if(mode==="l"){const a=sn(s0+dt);let ns=clamp(a.v,0,s0+d0-.1);guide=a.p;c.dur=d0-(ns-s0);c.start=ns;if(el){el.style.left=CX(c)+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px"}}
    else{const a=sn(s0+d0+dt);c.dur=Math.max(.1,a.v-c.start);guide=a.p;if(el)el.style.width=Math.max(14,c.dur*S.zoom)+"px"}
@@ -80,17 +83,21 @@
    const q=sc.getBoundingClientRect();let v=0;if(px>q.right-36)v=Math.min(18,(px-(q.right-36))/2+3);else if(px<q.left+36)v=-Math.min(18,((q.left+36)-px)/2+3);
    if(v){sc.scrollLeft+=v;if(!raf)raf=requestAnimationFrame(frame)}
    req()};
-  const mv=ev=>{px=ev.clientX;py=ev.clientY;if(!moved&&Math.hypot(px-x0,py-y0)<4)return;moved=true;
+  const mv=ev=>{if(ev.pointerId!==e.pointerId)return;px=ev.clientX;py=ev.clientY;if(!moved&&Math.hypot(px-x0,py-y0)<4)return;moved=true;
    for(const it of els)if(it.el)it.el.classList.add("dragx");
    if(set.length>1&&el)el.classList.add("gx");
    if(!raf)raf=requestAnimationFrame(frame)};
-  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);cancelAnimationFrame(raf);tip.style.display="none";ln.style.display="none";
+  const up=ev=>{if(ev.pointerId!==e.pointerId)return;
+   window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
+   cancelAnimationFrame(raf);raf=0;
+   if(moved&&ev.type==="pointerup"){px=ev.clientX;py=ev.clientY;frame();cancelAnimationFrame(raf)}
+   TLDRAG=0;TLPEND=0;tip.style.display="none";ln.style.display="none";
    for(const it of els)if(it.el){it.el.classList.remove("dragx");it.el.classList.remove("gx");it.el.style.transform=""}
    if(moved){for(const it of els){if(!noOverlap(it.c.track,it.c)){const r=jumpUp([it.c],it.c.track);
      if(set.length===1)toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}}}
    if(!moved&&c.type==="text")setTimeout(openTextEdit,0);
    for(const it of els)if(it.c.start+it.c.dur>S.dur-1)S.dur=Math.ceil(it.c.start+it.c.dur+1);
    buildTL();insp();req()};
-  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up)},true);
+  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)},true);
  window.DRAGX={};
 })();

@@ -79,10 +79,11 @@
    "@media (max-width:820px){#projbar{gap:3px;margin:0}#pjName{width:74px;font-size:11px}#pjW,#pjH{width:44px;font-size:11px}#pjDur{width:40px;font-size:11px}#pjFps{font-size:11px}.pj-u{display:none}}";
   document.head.appendChild(st);
   const name=$("#pjName"),w=$("#pjW"),h=$("#pjH"),fps=$("#pjFps"),dur=$("#pjDur");
+  const idle=(el,v)=>{const a=document.activeElement;if(a===el||a===el.nextElementSibling&&a?.classList.contains('nw-dial'))return;el.value=String(v)};
   const sync=()=>{try{
-   name.value=(S&&S.name)||"";w.value=(S&&S.w)||1080;h.value=(S&&S.h)||1920;
-   fps.value=String((typeof FPS==="function"?FPS():30));
-   dur.value=Math.round((S&&S.dur)||20);
+   idle(name,(S&&S.name)||"");idle(w,(S&&S.w)||1080);idle(h,(S&&S.h)||1920);
+   idle(fps,typeof FPS==="function"?FPS():30);
+   const v=Math.round((S&&S.dur)||20);idle(dur,v);const pd=$('#pd');if(pd)idle(pd,v);
   }catch(e){}};
   sync();
   name.onchange=()=>{try{S.name=name.value}catch(e){}};
@@ -92,7 +93,7 @@
   }catch(e){}};
   w.onchange=size;h.onchange=size;
   fps.onchange=()=>{try{localStorage.montage_fps=+fps.value;if(window.buildTL)buildTL();if(window.req)req()}catch(e){}};
-  dur.onchange=()=>{try{S.dur=clamp(+dur.value||20,1,3600);if(window.buildTL)buildTL();if(window.req)req()}catch(e){}};
+  dur.onchange=()=>{try{S.dur=clamp(+dur.value||20,1,3600);if(typeof buildTL==="function")buildTL();if(typeof seek==="function")seek(Math.min(S.t,S.dur));if(typeof req==="function")req();sync()}catch(e){}};
   setInterval(sync,3000);
  }
 

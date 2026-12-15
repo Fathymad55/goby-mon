@@ -5,17 +5,18 @@
 (function(){
  if(window.STCPP3D) return;
  const ID='cpp3d';
- const DEF={ w:1080, h:1350, cols:6, ink:'#d8a94a', bg:'#0b0d11', label:1, dur:6 };
+ const DEF={ w:1080, h:1350, cols:6, ink:'#d8a94a', bg:'#0b0d11', label:1, family:'print', dur:6 };
 
  function sheet(g, params, W, H){
   const p=Object.assign({},DEF,params||{});
-  const fx=window.CPP3D;
+  const fx=p.family==='optics'?window.CPP3D2:window.CPP3D;
   g.save();
   g.fillStyle=p.bg; g.fillRect(0,0,W,H);
   if(!fx){ g.fillStyle='#fff'; g.font='28px Cairo,sans-serif'; g.fillText('cpp3d-fx.js مش محمّل',40,80); g.restore(); return; }
   const list=fx.presets, cols=Math.max(2,Math.min(10,p.cols|0));
   const rows=Math.ceil(list.length/cols);
-  const cw=W/cols, chh=(H-(p.label?110:0))/rows;
+  const footer=p.label?Math.round(H*.083):0;
+  const cw=W/cols, chh=(H-footer)/rows;
   const cell=document.createElement('canvas');
   cell.width=Math.max(2,Math.round(cw)); cell.height=Math.max(2,Math.round(chh));
   const cg=cell.getContext('2d');
@@ -34,28 +35,50 @@
     catch(e){ cg.drawImage(demo,0,0); }
     g.drawImage(cell,x,y,cw,chh);
     if(p.label){
-      g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(x,y+chh-20,cw,20);
-      g.fillStyle=p.ink; g.font='11px Cairo,sans-serif'; g.textAlign='left'; g.textBaseline='middle';
-      g.fillText('#'+pr.n, x+4, y+chh-10);
+      const bar=Math.max(7,Math.min(20,Math.round(chh*.35)));
+      g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(x,y+chh-bar,cw,bar);
+      g.fillStyle=p.ink; g.font=Math.max(6,Math.round(bar*.68))+'px Cairo,sans-serif'; g.textAlign='left'; g.textBaseline='middle';
+      g.fillText('#'+pr.n,x+3,y+chh-bar/2);
     }
   });
   if(p.label){
-    g.fillStyle=p.ink; g.font='700 40px Cairo,sans-serif'; g.textAlign='right'; g.textBaseline='middle';
-    g.fillText('٩٦ ستايل طباعة/جرافيك — جاهزة كأدوات', W-32, H-46);
-    g.fillStyle='#8b96a6'; g.font='22px Cairo,sans-serif';
-    g.fillText('المعرض الكامل ٦٣٠: assets/cpp3d/index.html', W-32, H-16);
+    const scale=W/1080;
+    g.fillStyle=p.ink;g.font='700 '+Math.max(12,Math.round(38*scale))+'px Cairo,sans-serif';g.textAlign='right';
+    g.fillText(list.length+(p.family==='optics'?' ستايل بصريات وخامات':' ستايل طباعة وجرافيك'),W-16*scale,H-footer*.6,W-32*scale);
+    g.fillStyle='#8b96a6';g.font=Math.max(9,Math.round(22*scale))+'px Cairo,sans-serif';
+    g.fillText('المعرض المرجعي الكامل: ٦٣٠ ستايل',W-16*scale,H-footer*.22,W-32*scale);
   }
   g.restore();
  }
 
+ const sheets=new Map();
+ function paintSheet(cv,params){
+  const p=Object.assign({},DEF,params||{}),W=cv.width,H=cv.height;
+  const fx=p.family==='optics'?window.CPP3D2:window.CPP3D;
+  const key=JSON.stringify([W,H,p.family,p.cols,p.bg,p.ink,p.label,fx?.presets.length]);
+  let sheetCv=sheets.get(key);
+  if(!sheetCv){
+   sheetCv=document.createElement('canvas');sheetCv.width=W;sheetCv.height=H;
+   sheet(sheetCv.getContext('2d'),p,W,H);
+   sheets.set(key,sheetCv);if(sheets.size>2)sheets.delete(sheets.keys().next().value);
+  }
+  const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(sheetCv,0,0);
+ }
  const TOOL={
   id:ID, name:'مكتبة cpp-3d', cat:'جرافيك', icon:'◆',
-  desc:'٩٦ ستايل طباعة/جرافيك من cpp-3d-styles كتأثيرات جاهزة على أي عنصر، ومعرض الـ٦٣٠ كامل.',
+  desc:'٣٠١ ستايل من cpp-3d-styles كتأثيرات، ومعرض مرجعي للـ٦٣٠ كامل.',
   params:DEF,
   size:function(p){ const q=Object.assign({},DEF,p||{}); return {w:q.w,h:q.h}; },
-  render:function(canvasEl, params, t, st){
-   const g=canvasEl.getContext('2d');
-   sheet(g, Object.assign({},DEF,params||{}), canvasEl.width, canvasEl.height);
+  render:paintSheet,
+  ui:function(host,ctx){
+   const p=ctx.get()||DEF;
+   host.innerHTML='<label class="ds-lab" for="cppFamily">مجموعة المعاينة</label><select id="cppFamily" class="ds-in"><option value="print">طباعة وجرافيك (٩٦)</option><option value="optics">بصريات وخامات (٢٠٥)</option></select>'+
+    '<label class="ds-lab" for="cppCols">الأعمدة</label><input id="cppCols" class="ds-in" type="number" min="2" max="10" value="6">'+
+    '<p class="ds-note">٣٠١ ستايل تقدر تطبّقهم من تبويب المؤثرات. المعرض المرجعي بيعرض كل الـ٦٣٠.</p>'+
+    '<a href="assets/cpp3d/index.html" target="_blank" rel="noopener" class="ds-btn">افتح المعرض المرجعي</a>';
+   const family=host.querySelector('#cppFamily'),cols=host.querySelector('#cppCols');family.value=p.family||'print';cols.value=p.cols||6;
+   family.onchange=()=>ctx.set({family:family.value,cols:family.value==='optics'?10:6},true);
+   cols.onchange=()=>ctx.set({cols:Math.max(2,Math.min(10,+cols.value||6))});
   },
   /* مقياس أداء على جهاز المستخدم: متوسط ms/فريم لكل kernel عند 1080p */
   bench:function(){
