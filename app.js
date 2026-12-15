@@ -3086,7 +3086,7 @@ async function sicRender(slug,style){const [title,hex]=SIC[slug];const t=await (
   sicRender(slug,sicStyle).then(k=>{k.style.cssText="height:70px;width:70px";ph.appendChild(k)}).catch(()=>{ph.textContent="⚠"})})}}
 
 // ===== simple background removal for still images (corner-colour flood fill; works on plain backgrounds only) =====
-async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast("متاح للصور بس");const W=el.naturalWidth||el.width,H=el.naturalHeight||el.height,sc=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*sc),h=Math.round(H*sc);
+async function bgCut(c,tol){const el=c.el;if(!el||!(c.kind==="image"||el.tagName==="IMG"))return toast("متاح للصور بس");const W=el.naturalWidth||el.width,H=el.naturalHeight||el.height,sc=Math.min(1,1600/Math.max(W,H)),w=Math.round(W*sc),h=Math.round(H*sc);
  const k=document.createElement("canvas");k.width=w;k.height=h;const g=k.getContext("2d",{willReadFrequently:true});g.drawImage(el,0,0,w,h);const id=g.getImageData(0,0,w,h),d=id.data;
  const px=(x,y)=>(y*w+x)*4;const cs=[[0,0],[w-1,0],[0,h-1],[w-1,h-1]].map(([x,y])=>d.slice(px(x,y),px(x,y)+3));
  const seen=new Uint8Array(w*h),st=[];const near=(i)=>cs.some(r=>Math.hypot(d[i]-r[0],d[i+1]-r[1],d[i+2]-r[2])<=tol);
@@ -3097,7 +3097,7 @@ async function bgCut(c,tol){const el=c.el;if(!el||c.kind!=="image")return toast(
  // soften edge by 1px
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x;if(!seen[p]&&(seen[p-1]||seen[p+1]||seen[p-w]||seen[p+w]))d[p*4+3]=150}
  g.putImageData(id,0,0);const im=new Image();im.src=k.toDataURL("image/png");await im.decode();snap();c.el=im;c.p.cut=1;req();toast(`اتشال ${Math.round(cut*100/(w*h))}% من الصورة كخلفية`);return cut/(w*h)}
-{const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||c.kind!=="image")return;const el=$("#insp");if(el.querySelector("#bcB"))return;
+{const _i3=insp;insp=function(){_i3();const c=sel();if(!c||c.type!=="media"||!(c.kind==="image"||(c.el&&c.el.tagName==="IMG")))return;const el=$("#insp");if(el.querySelector("#bcB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bcB" style="margin-top:10px"><h3>${IG('scissors',14)} شيل الخلفية (بسيط)</h3><label>الحساسية</label><input type="range" id="bcT" min="8" max="120" value="40"><div class="tb"><button id="bcG">شيل الخلفية</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بيشتغل كويس لو الخلفية لون واحد أو قريب منه (حواف الصورة). مش بيفصل شخص من خلفية معقدة، ده محتاج موديل ذكاء اصطناعي وهييجي في مرحلة لاحقة. يمكنك التراجع بـ Ctrl+Z.</p></div>`);
  $("#bcG").onclick=()=>bgCut(c,+$("#bcT").value)}}
 
