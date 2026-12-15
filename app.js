@@ -2135,12 +2135,21 @@ function hitClip(x,y){const order=[];S.tracks.forEach(t=>S.clips.filter(c=>c.tra
 cv.style.touchAction="none";
 {let drag=null;window.__dragged=false;
  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S.w,(e.clientY-r.top)/r.height*S.h]};
+ /* اختيار سريع: تغيير الاختيار مش محتاج يعيد بناء التايم لاين كله ولا لوحة الخصائص
+    في نفس اللحظة — بنعلّم العنصر المختار بس، ولوحة الخصائص تتحدّث في أول فرصة.
+    قبل كده كل دوسة على المعاينة كانت بتعمل buildTL()+insp() فبتاخد ٢٥٠–١٠٠٠ مللي. */
+ function selFast(id){
+  S.sel=id;
+  try{const els=document.querySelectorAll('.clip');for(let i=0;i<els.length;i++){els[i].classList.toggle('sel',+els[i].dataset.id===id)}}catch(e){}
+  clearTimeout(selFast._t);
+  selFast._t=setTimeout(function(){try{insp()}catch(e){}},0);
+ }
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
   if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,-b.h/2-42*k);const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
    if(Math.hypot(x-sp[0],y-sp[1])<22*k)mode="s";else if(Math.hypot(x-rp[0],y-rp[1])<22*k)mode="r";
    else if(Math.hypot(x-rm[0],y-rm[1])<22*k)mode="sw";else if(Math.hypot(x-bm[0],y-bm[1])<22*k)mode="sh"}}
-  if(!mode){const h=hitClip(x,y);if(!h)return;if(!c||c.id!==h.id){S.sel=h.id;buildTL();insp()}c=h;mode="m"}
+  if(!mode){const h=hitClip(x,y);if(!h)return;if(!c||c.id!==h.id){selFast(h.id)}c=h;mode="m"}
   snap();const b=gbox(c),P=curP(c);drag={c,mode,x0:x,y0:y,px:P.x??.5,py:P.y??.5,sc:P.sc||1,sw:P.sw||1,sh:P.sh||1,rot:b.rot,d0:Math.hypot(x-b.x,y-b.y)||1,b,id:e.pointerId};cv.setPointerCapture(e.pointerId);e.preventDefault()});
  cv.addEventListener("pointermove",e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=pt(e),d=drag,c=d.c;
   if(Math.hypot(x-d.x0,y-d.y0)>6*kcss())window.__dragged=true;if(!window.__dragged)return;
