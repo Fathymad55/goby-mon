@@ -34,6 +34,12 @@ Sourced and in the repo, **not wired yet**: no studio tool fires these as of 0.9
 
 | File | Used for | Licence | Source | Author |
 |---|---|---|---|---|
+| hammer_01.ogg | ضربة شاكوش (0.5 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| hammer_04.ogg | ضربة شاكوش قصيرة (0.26 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| keys_01.ogg | طقطقة كيبورد (0.41 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| door_open_01.ogg | فتح باب (0.43 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| metal_sheet_02.ogg | رنة معدن (0.43 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
+| wood_squeak_02.ogg | صرير خشب (0.39 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
 | chain_rattle_keys_05.ogg | card drop, chain rattle (0.57 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
 | chain_rattle_keys_06.ogg | card drop, longer rattle (0.64 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |
 | swing_creak_01.ogg | swing creak (0.48 s) | CC0 1.0 | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | rubberduck |

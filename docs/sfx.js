@@ -61,7 +61,66 @@
   "author": "bart",
   "use": "سحب / رفع تقيل"
  }
-];
+, {
+  "id": "hammer-hit",
+  "ar": "ضربة شاكوش",
+  "file": "assets/sfx/hammer_01.ogg",
+  "dur": 0.5,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "إمباكت / ضربة عند دخول عنصر"
+ },
+ {
+  "id": "hammer-hit-2",
+  "ar": "ضربة شاكوش قصيرة",
+  "file": "assets/sfx/hammer_04.ogg",
+  "dur": 0.26,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "إمباكت سريع / نقر قوي"
+ },
+ {
+  "id": "keys-tap",
+  "ar": "طقطقة كيبورد",
+  "file": "assets/sfx/keys_01.ogg",
+  "dur": 0.41,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "كتابة / نقر"
+ },
+ {
+  "id": "door-open",
+  "ar": "فتح باب",
+  "file": "assets/sfx/door_open_01.ogg",
+  "dur": 0.43,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "انتقال / كشف"
+ },
+ {
+  "id": "metal-clang",
+  "ar": "رنة معدن",
+  "file": "assets/sfx/metal_sheet_02.ogg",
+  "dur": 0.43,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "إمباكت معدني / تنبيه"
+ },
+ {
+  "id": "wood-squeak",
+  "ar": "صرير خشب",
+  "file": "assets/sfx/wood_squeak_02.ogg",
+  "dur": 0.39,
+  "licence": "CC0 1.0",
+  "src": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+  "author": "rubberduck",
+  "use": "حركة خفيفة / سحب"
+ }];
  window.SFXBY = function(q){ q=String(q||'').trim(); var f=null;
   window.SFX.forEach(function(s){ if(f)return; if(s.id===q||s.ar===q) f=s; });
   if(!f) window.SFX.forEach(function(s){ if(!f&&s.ar.indexOf(q)>=0) f=s; });
