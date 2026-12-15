@@ -2110,7 +2110,7 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  cx.save();cx.setTransform(S.q,0,0,S.q,0,0);cx.lineWidth=2*k;cx.strokeStyle="#7c9cff";cx.setLineDash([8*k,5*k]);cx.shadowColor="#000a";cx.shadowBlur=6*k;
  const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke();cx.setLineDash([]);
  const hd=(p,col)=>{cx.beginPath();cx.arc(p[0],p[1],11*k,0,7);cx.fillStyle=col;cx.fill();cx.strokeStyle="#fff";cx.lineWidth=2.5*k;cx.stroke()};
- const rp=toWorld(b,0,-b.h/2-42*k),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
+ const rp=toWorld(b,0,rotOff(b,k)),tp=toWorld(b,0,-b.h/2);cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#7c9cff";cx.lineWidth=2*k;cx.stroke();
  hd(pts[2],"#4f8cff");hd(rp,"#ffd166");
  const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);hd(rm,"#6ee7b7");hd(bm,"#93c5fd");
  const lx=b.x,ly=b.y+b.h/2+26*k;
@@ -2130,6 +2130,9 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  addEventListener("pointerup",()=>{if(window.__pvDrag){window.__pvDrag=false;try{req()}catch(e){}}});
  addEventListener("pointercancel",()=>{window.__pvDrag=false;window.__pvHover=false});}
 function setProp(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){const a=c.kf[k],i=a.findIndex(x=>Math.abs(x[0]-lt)<.04);if(i>=0)a[i][1]=v;else{a.push([Math.max(0,Math.min(c.dur,lt)),v,kfEase]);a.sort((p,q)=>p[0]-q[0])}}else c.p[k]=v}
+/* مقبض التدوير فوق الصندوق بـ42 بكسل — لو العنصر قريب من حد الكادر العلوي
+   المقبض كان بيطلع بره المعاينة ومش بيتقبض عليه. بنقصّه لجوه بـ14 بكسل. */
+ function rotOff(b,k){return Math.max(14*k,-b.h/2-42*k)}
 function hitClip(x,y){const order=[];S.tracks.forEach(t=>S.clips.filter(c=>c.track===t.id).forEach(c=>order.push(c)));
  for(const c of order){if(!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)continue;const b=gbox(c);if(!b)continue;const[lx,ly]=toLocal(b,x,y);if(Math.abs(lx)<=b.w/2&&Math.abs(ly)<=b.h/2)return c}return null}
 cv.style.touchAction="none";
@@ -2148,7 +2151,7 @@ cv.style.touchAction="none";
  }
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
-  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,-b.h/2-42*k);const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
+  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,rotOff(b,k));const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
    if(Math.hypot(x-sp[0],y-sp[1])<22*k)mode="s";else if(Math.hypot(x-rp[0],y-rp[1])<22*k)mode="r";
    else if(Math.hypot(x-rm[0],y-rm[1])<22*k)mode="sw";else if(Math.hypot(x-bm[0],y-bm[1])<22*k)mode="sh"}}
   if(!mode){const h=hitClip(x,y);if(!h)return;if(!c||c.id!==h.id){selFast(h.id)}c=h;mode="m"}
