@@ -185,9 +185,11 @@ const CAM3=(()=>{
  try{window.DOCK=dockPanel}catch(e){}
 
  // ---- واجهة ----
- let P=null,mouse=false;
+ let P=null,mouse=false,painted="";
+ const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
  function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
-  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%">`;
+  painted=signature(b,cm,ks);
+  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%;max-width:100%"></div>`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
@@ -219,7 +221,7 @@ const CAM3=(()=>{
   const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
   b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
   b3.onclick=()=>start3D();document.body.appendChild(b3);
-  setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement))paint()},500);
+  setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement)&&!P.matches(":hover")&&painted!==signature(st(),at(S.t),KS()))paint()},500);
   /* ---- تحكم كاميرا باللمس: سحب = مدار، إصبعين = زوم، سحب بثلاثة؟ لأ: التحريك من المسارات ---- */
  try{
   if(!document.getElementById("cam3MobCss")){
