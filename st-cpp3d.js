@@ -64,6 +64,42 @@
   }
   const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(sheetCv,0,0);
  }
+ /* تطبيق ستايل بضغطة على الشيت: كل خلية في الشيت = ستايل، والضغطة بتحوّلها لكليب تأثير */
+ function applyStyleById(id,family){
+  try{
+   const c=(typeof sel==='function')?sel():null;
+   if(!window.addLibFxClip)return null;
+   const start=c?c.start:(S.t||0);
+   const dur=c?c.dur:Math.max(1,(S.dur||6)-(S.t||0));
+   const clip=addLibFxClip([{type:'cpp3d',id:id,family:family||'print'}],start,dur);
+   if(clip){try{clip.name='cpp-3d #'+id;buildTL();insp();req()}catch(e){}}
+   if(typeof toast==='function')toast(clip?('اتطبّق ستايل cpp-3d #'+id+(c?' على الكليب المحدد':' على التايم لاين')):'مفيش مسار مؤثرات فاضي');
+   return clip;
+  }catch(e){return null}
+ }
+ function bindSheetClicks(){
+  const pv=document.getElementById('stPv');
+  if(!pv||pv.dataset.cppClick)return;
+  pv.dataset.cppClick='1';
+  pv.addEventListener('click',function(e){
+   try{
+    if(!window.STU||!STU.tool||STU.tool.id!==ID)return;
+    const cv=pv.querySelector('canvas');if(!cv)return;
+    const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
+    const x=(e.clientX-r.left)/r.width*cv.width,y=(e.clientY-r.top)/r.height*cv.height;
+    const q=Object.assign({},DEF,STU.params||{});
+    const fx=q.family==='optics'?window.CPP3D2:window.CPP3D;if(!fx||!fx.presets)return;
+    const cols=Math.max(2,Math.min(10,q.cols|0)),rows=Math.ceil(fx.presets.length/cols);
+    const footer=q.label?Math.round(cv.height*.083):0;
+    const cw=cv.width/cols,chh=(cv.height-footer)/rows;
+    if(chh<=0)return;
+    const col=Math.floor(x/cw),row=Math.floor(y/chh);
+    if(row<0||row>=rows)return;
+    const pr=fx.presets[row*cols+col];if(!pr)return;
+    applyStyleById(pr.id,q.family);
+   }catch(err){}
+  });
+ }
  const TOOL={
   id:ID, name:'مكتبة cpp-3d', cat:'جرافيك', icon:'◆',
   desc:'٣٠١ ستايل من cpp-3d-styles كتأثيرات، ومعرض مرجعي للـ٦٣٠ كامل.',
@@ -74,11 +110,12 @@
    const p=ctx.get()||DEF;
    host.innerHTML='<label class="ds-lab" for="cppFamily">مجموعة المعاينة</label><select id="cppFamily" class="ds-in"><option value="print">طباعة وجرافيك (٩٦)</option><option value="optics">بصريات وخامات (٢٠٥)</option></select>'+
     '<label class="ds-lab" for="cppCols">الأعمدة</label><input id="cppCols" class="ds-in" type="number" min="2" max="10" value="6">'+
-    '<p class="ds-note">٣٠١ ستايل تقدر تطبّقهم من تبويب المؤثرات. المعرض المرجعي بيعرض كل الـ٦٣٠.</p>'+
+    '<p class="ds-note">دوس على أي ستايل في الشيت وهيتحط كتأثير على الكليب المحدد (أو على التايم لاين). المعرض المرجعي بيعرض كل الـ٦٣٠.</p>'+
     '<a href="assets/cpp3d/index.html" target="_blank" rel="noopener" class="ds-btn">افتح المعرض المرجعي</a>';
    const family=host.querySelector('#cppFamily'),cols=host.querySelector('#cppCols');family.value=p.family||'print';cols.value=p.cols||6;
    family.onchange=()=>ctx.set({family:family.value,cols:family.value==='optics'?10:6},true);
    cols.onchange=()=>ctx.set({cols:Math.max(2,Math.min(10,+cols.value||6))});
+   bindSheetClicks();
   },
   /* مقياس أداء على جهاز المستخدم: متوسط ms/فريم لكل kernel عند 1080p */
   bench:function(){
