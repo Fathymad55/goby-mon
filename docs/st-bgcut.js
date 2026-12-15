@@ -5,7 +5,7 @@
  const ID="bgcut";
  const MP_DIR='vendor/mp/';
  const WASM_DIR=MP_DIR+'wasm/';
- const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1,erode:0,bg:'#101820',ready:0};
+ const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1,erode:1,despill:1,bg:'#101820',ready:0};
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';
 
  /* ---- فيديو: ماسك مسبق الحساب في worker (بره الـmain thread) ---- */
@@ -94,8 +94,7 @@
       بيرجّع ماسك أصفار — فالخلفية تاكل الكادر كله. بنعيد الرسم والماسك لحد ٤ مرات
       لحد ما نلاقي ماسك فيه محتوى، وبنعدّ الفريمات اللي فشلت عشان نبلّغ المستخدم. */
    let m=null;
-   const _noRetry=/norety/.test(location.search);
-   for(let att=0;att<(_noRetry?1:4);att++){
+    for(let att=0;att<4;att++){
     g.drawImage(v,0,0,W,H);
     const bmp=await createImageBitmap(cv);
     m=await new Promise(function(res,rej){
@@ -114,16 +113,91 @@
   vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad};
   return vMeta;
  }
- function maskCanvas(arr,w,h,strength){
+ /* تقليم الحافة: بنقشّر الماسك بكسل أو اتنين من برّه قبل التكبير،
+    فالبكسلات المخلوطة (شخص + خلفية فاتحة) بتتشال بدل ما تبان هالة فاتحة. */
+ function refineAlpha(a,w,h,erodePx){
+  const ep=Math.max(0,Math.min(4,Math.round(erodePx||0)));
+  if(!ep)return a;
+  const out=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){
+   const r0=Math.max(0,y-ep),r1=Math.min(h-1,y+ep);
+   for(let x=0;x<w;x++){
+    const c0=Math.max(0,x-ep),c1=Math.min(w-1,x+ep);
+    let mn=255;
+    for(let yy=r0;yy<=r1;yy++){const row=yy*w;for(let xx=c0;xx<=c1;xx++){const v=a[row+xx];if(v<mn){mn=v;if(!mn)break}}if(!mn)break}
+    out[y*w+x]=mn;
+   }
+  }
+  return out;
+ }
+ /* تقدير لون الشخص جوه الحافة: متوسط مرجّح بالعتامة + بلور.
+    بكسلات الحافة النص-شفافة لونها في الأصل خليط (شخص + خلفية)، فبنستبدل
+    لونها بلون الجسم القريب منه بدل ما تبان هالة فاتحة على الخلفية الغامقة. */
+ function fgEstimate(srcImg,mw,mh,av){
+  const c=document.createElement('canvas');c.width=mw;c.height=mh;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(srcImg,0,0,mw,mh);
+  const d=g.getImageData(0,0,mw,mh).data;
+  const num=new Float32Array(mw*mh*3),den=new Float32Array(mw*mh);
+  for(let i=0,p=0,j=0;i<mw*mh;i++,p+=3,j+=4){
+   const wt=av[i]/255;
+   num[p]=d[j]*wt;num[p+1]=d[j+1]*wt;num[p+2]=d[j+2]*wt;den[i]=wt;
+  }
+  const r=Math.max(3,Math.round(mw/40));
+  const blur1=function(src,ch){
+   const tmp=new Float32Array(src.length),out=new Float32Array(src.length);
+   for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    let s=0,n=0;for(let k=-r;k<=r;k++){const xx=x+k;if(xx<0||xx>=mw)continue;s+=src[(y*mw+xx)*ch];n++}
+    tmp[(y*mw+x)*ch]=s/n;
+   }
+   for(let y=0;y<mh;y++)for(let x=0;x<mw;x++){
+    let s=0,n=0;for(let k=-r;k<=r;k++){const yy=y+k;if(yy<0||yy>=mh)continue;s+=tmp[(yy*mw+x)*ch];n++}
+    out[(y*mw+x)*ch]=s/n;
+   }
+   return out;
+  };
+  const bn=blur1(num,3),bd=blur1(den,1);
+  const out=new Uint8ClampedArray(mw*mh*4);
+  for(let i=0,p=0,j=0;i<mw*mh;i++,p+=3,j+=4){
+   const dv=bd[i],k=dv>0.03?1/dv:0;
+   out[j]=bn[p]*k;out[j+1]=bn[p+1]*k;out[j+2]=bn[p+2]*k;out[j+3]=255;
+  }
+  return out;
+ }
+ function alphaOf(cv){
+  const w=cv.width,h=cv.height;
+  const g=cv.getContext('2d',{willReadFrequently:true});
+  const d=g.getImageData(0,0,w,h).data,out=new Uint8Array(w*h);
+  for(let i=0,j=3;i<out.length;i++,j+=4)out[i]=d[j];
+  return out;
+ }
+ /* نستبدل لون بكسلات الحافة بلون الجسم (F) بنسبة ما البكسل شفاف —
+    البكسلات المعتمة تفضل زي ما هي، والنص-شفافة تاخد لون الجسم، فمفيش تسريب. */
+ function despillEdge(layer,fgFull,W,H){
+  const lg=layer.getContext('2d',{willReadFrequently:true});
+  const im=lg.getImageData(0,0,W,H),d=im.data,F=fgFull;
+  for(let i=0;i<d.length;i+=4){
+   const a=d[i+3];
+   if(!a||a>=250)continue;
+   let k=1.6*(1-a/255); if(k>1)k=1;
+   for(let c=0;c<3;c++)d[i+c]=d[i+c]+(F[i+c]-d[i+c])*k;
+  }
+  lg.putImageData(im,0,0);
+ }
+ function maskCanvas(arr,w,h,strength,erodePx){
   const s=Math.max(0.01,Math.min(1,strength==null?0.6:strength));
   const lo=0.5-(s*0.45),hi=0.5+(s*0.45);
   const out=document.createElement('canvas');out.width=w;out.height=h;
   const og=out.getContext('2d');const im=og.createImageData(w,h);
   const u8=(arr instanceof Uint8Array)||(arr.BYTES_PER_ELEMENT===1);
-  for(let i=0,p2=0;i<w*h;i++,p2+=4){
+  const av=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++){
    const raw=u8?arr[i]/255:arr[i];
    let a=(raw-lo)/Math.max(0.001,hi-lo);a=a<0?0:a>1?1:a;
-   im.data[p2]=255;im.data[p2+1]=255;im.data[p2+2]=255;im.data[p2+3]=Math.round(a*255);
+   av[i]=Math.round(a*255);
+  }
+  const rv=refineAlpha(av,w,h,erodePx);
+  for(let i=0,p2=0;i<w*h;i++,p2+=4){
+   im.data[p2]=255;im.data[p2+1]=255;im.data[p2+2]=255;im.data[p2+3]=rv[i];
   }
   og.putImageData(im,0,0);return out;
  }
@@ -159,10 +233,15 @@
   const og=out.getContext('2d'); const im=og.createImageData(mw,mh);
   const s=Math.max(0.01,Math.min(1,strength==null?0.6:strength));
   const lo=0.5-(s*0.45), hi=0.5+(s*0.45);
-  for(let i=0,p=0;i<mw*mh;i++,p+=4){
+  const av=new Uint8Array(mw*mh);
+  for(let i=0;i<mw*mh;i++){
    const v=data?data[i]:0;
    let a=(v-lo)/Math.max(0.001,(hi-lo)); a=a<0?0:(a>1?1:a);
-   im.data[p]=255; im.data[p+1]=255; im.data[p+2]=255; im.data[p+3]=Math.round(a*255);
+   av[i]=Math.round(a*255);
+  }
+  const rv=refineAlpha(av,mw,mh,erode);
+  for(let i=0,p=0;i<mw*mh;i++,p+=4){
+   im.data[p]=255; im.data[p+1]=255; im.data[p+2]=255; im.data[p+3]=rv[i];
   }
   og.putImageData(im,0,0);
   if(res.categoryMask&&res.categoryMask.close)res.categoryMask.close();
@@ -200,7 +279,7 @@
   }
   const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
   sc.getContext('2d').drawImage(srcImg,0,0,W,H);
-  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.w)||W,(vMeta&&vMeta.h)||H,p.strength):maskFor(sc,p.strength,p.feather,p.erode);
+  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.w)||W,(vMeta&&vMeta.h)||H,p.strength,p.erode):maskFor(sc,p.strength,p.feather,p.erode);
   if(matteOnly){
    g.fillStyle='#000'; g.fillRect(0,0,W,H); g.drawImage(mask,0,0,W,H); return;
   }
@@ -208,6 +287,19 @@
   const layer=document.createElement('canvas'); layer.width=W; layer.height=H;
   const lg=layer.getContext('2d'); lg.drawImage(srcImg,0,0,W,H);
   lg.globalCompositeOperation='destination-in'; lg.drawImage(mask,0,0,W,H);
+  /* إزالة الهالة الفاتحة: بنقدّر لون الخلفية حوالين الشخص ونشيله من بكسلات الحافة */
+  if(p.despill!==0){
+   try{
+    const mw=mask.width,mh=mask.height;
+    const bsm=fgEstimate(srcImg,mw,mh,alphaOf(mask));
+    const bc=document.createElement('canvas');bc.width=mw;bc.height=mh;
+    bc.getContext('2d').putImageData(new ImageData(bsm,mw,mh),0,0);
+    const bf=document.createElement('canvas');bf.width=W;bf.height=H;
+    const bgx=bf.getContext('2d',{willReadFrequently:true});
+    bgx.imageSmoothingEnabled=true;bgx.drawImage(bc,0,0,W,H);
+    despillEdge(layer,bgx.getImageData(0,0,W,H).data,W,H);
+   }catch(e){}
+  }
   g.drawImage(layer,0,0);
  }
 
@@ -278,6 +370,11 @@
   const bg=document.createElement('input'); bg.type='color'; bg.value=p.bg||'#101820'; bg.oninput=()=>ctx.set({bg:bg.value});
   bgLab.appendChild(document.createTextNode('خلفية بديلة')); bgLab.appendChild(bg);
   box.appendChild(mkChk('عرض المات','matte'));
+  box.appendChild(mkChk('إزالة الهالة الفاتحة','despill'));
+  {const el=document.createElement('label');el.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
+   const er=document.createElement('input');er.type='range';er.min='0';er.max='3';er.step='1';er.value=String(p.erode==null?1:p.erode);er.style.width='80px';
+   er.oninput=()=>ctx.set({erode:Number(er.value)});
+   el.appendChild(document.createTextNode('تقليم الحافة'));el.appendChild(er);box.appendChild(el);}
   box.appendChild(bgLab);
   adv.appendChild(box); host.appendChild(adv);
 
