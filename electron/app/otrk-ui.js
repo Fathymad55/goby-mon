@@ -6,6 +6,30 @@
  const prevEl=()=>document.getElementById('prev');
  const cvEl=()=>document.getElementById('cv');
 
+ /* أشكال الاستيكر المتتبَّع — بنستخدم أشكال المحرر نفسها (effects.js) */
+ const KIND_KEY='goby.otrk.kind';
+ /* SHAPES معرّفة في effects.js بـconst، يعني مش على window — بنقراها كمعرّف عام */
+ function shapesObj(){try{if(typeof SHAPES!=='undefined')return SHAPES}catch(e){}return (window.SHAPES||{star:'نجمة',circle:'دائرة'})}
+ function kindList(){try{return Object.keys(shapesObj())}catch(e){return ['star']}}
+ function shapeName(k){try{return shapesObj()[k]||k}catch(e){return k}}
+ function kindGet(){try{const k=localStorage.getItem(KIND_KEY);return (k&&kindList().includes(k))?k:'star'}catch(e){return 'star'}}
+ function kindSet(k){try{localStorage.setItem(KIND_KEY,k)}catch(e){}}
+ function kindRow(cur,cb){
+  const wrap=document.createElement('div');
+  wrap.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:6px 0';
+  kindList().forEach(function(k){
+   const b=document.createElement('button');
+   b.type='button';b.title=shapeName(k);
+   b.style.cssText='width:34px;height:34px;padding:0;border-radius:9px;cursor:pointer;background:#15161e;border:2px solid '+(k===cur?'#7c3aed':'#2a3444');
+   const cv=document.createElement('canvas');cv.width=34;cv.height=34;
+   try{drawShape(cv.getContext('2d'),k,17,17,23,23,'#ffd166',true)}catch(e){}
+   b.appendChild(cv);
+   b.onclick=function(){cb(k)};
+   wrap.appendChild(b);
+  });
+  return wrap;
+ }
+
  /* مستطيل الفيديو جوه المشهد (منسوب للمشهد 0..1) — نفس حساب الرسم في app.js
     للميديا: الفيديو بيترسم في النص بمقياس fit×(sc). بنستخدمه في الاتجاهين:
     من المشهد لفريم الفيديو (وقت السحب) ومن فريم الفيديو للمشهد (وقت الكيفريمات). */
@@ -108,7 +132,7 @@
   if(kx.length<2)return toast('التتبّع رجع أقل من عيّمتين — جرّب مستطيل أوضح');
   /* حجم الشكل نص حجم المستطيل اللي اتسحب، عشان يبان استيكر على الجسم مش يغطيه */
   const bw=Math.max(.04,Math.min(.35,vbox.w*mr.w*.5)),bh=Math.max(.04,Math.min(.35,vbox.h*mr.h*.5*S.h/S.w));
-  const n={type:'shape',track:'shape',kind:'star',start:c.start,dur:c.dur,
+  const n={type:'shape',track:'shape',kind:kindGet(),start:c.start,dur:c.dur,
    p:{col:'#ffd166',w:+bw.toFixed(3),h:+bh.toFixed(3),x:kx[0][1],y:ky[0][1],soft:true,float:false},trIn:'none'};
   n.kf={x:kx,y:ky};
   addClip(n,true);
@@ -129,9 +153,15 @@
   wrap.id='otrkBtn';
   wrap.style.cssText='margin:8px 0 10px';
   const b=document.createElement('button');
+  b.id='otrkGo';
   b.textContent='🎯 تتبّع عنصر — اربط شكل بحركة الجسم';
   b.style.cssText='width:100%;padding:11px 10px;border:0;border-radius:10px;background:#7c3aed;color:#fff;font:800 13px CairoSB,sans-serif;cursor:pointer';
   b.onclick=function(){go(c)};
+  const lab=document.createElement('div');
+  lab.textContent='شكل الاستيكر';
+  lab.style.cssText='font:700 11px CairoSB,sans-serif;color:#9fb3c8;margin:8px 0 2px;direction:rtl';
+  wrap.appendChild(lab);
+  wrap.appendChild(kindRow(kindGet(),function(k){kindSet(k);try{insp()}catch(e){}}));
   wrap.appendChild(b);
   const hint=document.createElement('div');
   hint.textContent='اسحب مستطيل حوالين العنصر على الفريم، والبرنامج يتبعه ويحط نجمة بتتحرك معاه.';
@@ -141,11 +171,34 @@
  }
  /* أي إعادة رسم للوحة الخصائص بتمسح الزرار، فالمراقب بيرجّعه بعد كل تحديث —
     وده مستقل عن أي غلاف تاني بيلف insp في باقي الملفات. */
+ /* شكل أي كليب شكل (منهم الاستيكر المتتبَّع) يتغيّر من لوحة الخصائص */
+ function kindPick(){
+  const el=document.getElementById('insp');
+  if(!el)return;
+  let c=null;try{c=(typeof sel==='function')?sel():null}catch(e){}
+  const sig=(c&&c.type==='shape')?(c.id+':'+(c.kind||'')):'';
+  if(el.dataset.otrkKind===sig&&document.getElementById('otrkKind'))return;
+  el.dataset.otrkKind=sig;
+  const old=document.getElementById('otrkKind');
+  if(old)old.remove();
+  if(!sig)return;
+  const box=document.createElement('div');box.id='otrkKind';
+  const lab=document.createElement('div');lab.textContent='الشكل';
+  lab.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;margin:8px 0 2px;direction:rtl';
+  box.appendChild(lab);
+  box.appendChild(kindRow(c.kind||'star',function(k){
+   c.kind=k;kindSet(k);
+   try{buildTL()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}
+   try{toast('الشكل: '+shapeName(k))}catch(e){}
+  }));
+  el.insertBefore(box,el.firstChild);
+ }
+
  function watch(){
   const el=document.getElementById('insp');
   if(!el){setTimeout(watch,400);return}
-  try{new MutationObserver(function(){try{addBtn()}catch(e){}}).observe(el,{childList:true})}catch(e){}
-  try{addBtn()}catch(e){}
+  try{new MutationObserver(function(){try{addBtn()}catch(e){}try{kindPick()}catch(e){}}).observe(el,{childList:true})}catch(e){}
+  try{addBtn()}catch(e){}try{kindPick()}catch(e){}
  }
  watch();
  window.OTRKUI={go:go,mediaRect:mediaRect,pickBox:pickBox};
