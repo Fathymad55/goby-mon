@@ -2142,7 +2142,9 @@ cv.style.touchAction="none";
   S.sel=id;
   try{const els=document.querySelectorAll('.clip');for(let i=0;i<els.length;i++){els[i].classList.toggle('sel',+els[i].dataset.id===id)}}catch(e){}
   clearTimeout(selFast._t);
-  selFast._t=setTimeout(function(){try{insp()}catch(e){}},0);
+  /* لوحة الخصائص أول بناء ليها ~١٠٠ مللي، فبنأجّلها لبعد الرسمة الجاية:
+     الفريم اللي بعد الدوسة بيرسم صندوق التحديد بس، واللوحة تيجي بعده. */
+  requestAnimationFrame(function(){selFast._t=setTimeout(function(){try{insp()}catch(e){}},0)});
  }
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
