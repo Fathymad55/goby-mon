@@ -27,17 +27,21 @@
     try { return window.I18N && I18N.tc ? I18N.tc(t) : (+t).toFixed(2); } catch (e) { return (+t).toFixed(2); }
   }
   function toolByName(q) {
-    var reg = window.TOOLMAN || [], best = null;
+    var reg = window.TOOLMAN || [];
     q = String(q || '').trim();
     if (!q) return null;
-    reg.forEach(function (x) {
-      if (x.id === q || x.name === q) best = best || x;
-    });
-    if (best) return best;
-    reg.forEach(function (x) { if (!best && (x.name.indexOf(q) >= 0 || q.indexOf(x.name) >= 0)) best = x; });
-    if (best) return best;
-    reg.forEach(function (x) { if (!best && x.id.indexOf(q.toLowerCase()) === 0) best = x; });
-    return best;
+    function find(list) {
+      var best = null;
+      list.forEach(function (x) {
+        if (x.id === q || x.name === q) best = best || x;
+      });
+      if (best) return best;
+      list.forEach(function (x) { if (!best && (x.name.indexOf(q) >= 0 || q.indexOf(x.name) >= 0)) best = x; });
+      if (best) return best;
+      list.forEach(function (x) { if (!best && x.id.indexOf(q.toLowerCase()) === 0) best = x; });
+      return best;
+    }
+    return find(reg) || ((window.STC && STC.list) ? find(STC.list()) : null);
   }
 
   /* ---------- the parser: local, instant, no model ---------- */
@@ -63,7 +67,12 @@
         run('tool.open', { id: t.id }); return pick('فتحت: ' + t.name, 'Opened ' + t.name); } },
     { re: /^(?:ضيف|أضف|add)\s+(.+)$/i, run: function (m) { var t = toolByName(m[1]);
         if (!t) return pick('مفيش أداة بالاسم ده: ' + m[1], 'No tool named ' + m[1]);
+        if (t.id === 'cpp3d' || t.id === 'papermorph') return pick('«' + t.name + '» مش كليب في التايم لاين — افتحه من الاستوديو وطبّقه على العنصر', t.name + ' is not a timeline clip - open it in the studio');
         var c = window.TOOLCLIP && TOOLCLIP.add(t.id);
+        if (!c && window.STCLIP && STCLIP.addToTimeline) {
+          var d = {}; try { d = STC.get(t.id).defaults(); } catch (e) {}
+          try { c = STCLIP.addToTimeline({ tool: t.id, params: d, dur: 6 }); } catch (e) {}
+        }
         if (!c) return pick('مش قادر أضيف', 'Could not add');
         return pick('أضفت «' + t.name + '» على المسار ' + c.track + ' عند ' + tc(c.start), 'Added on track ' + c.track); } },
     { re: /^(?:شيل|احذف|امسح|delete)\s*(?:الكليب)?\s*(?:المحدد)?$/i, needsSel: 'delete' },
