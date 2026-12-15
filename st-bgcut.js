@@ -424,7 +424,13 @@
   const pw=document.createElement('div');pw.id='bcProg';pw.style.cssText='display:none;height:8px;border-radius:6px;background:#26303f;overflow:hidden;flex:1 1 100%';
   const pf=document.createElement('div');pf.id='bcProgF';pf.style.cssText='height:100%;width:0;background:#2f7d5b;transition:width .12s linear';pw.appendChild(pf);
   const cb=document.createElement('button');cb.id='bcCancel';cb.textContent='إلغاء';cb.style.cssText='display:none;padding:6px 12px;border-radius:10px;border:1px solid #4a5568;background:#1b2230;color:#ffb3b3;cursor:pointer';
-  bar.appendChild(btn); bar.appendChild(pick); bar.appendChild(file); bar.appendChild(rl); bar.appendChild(rng); bar.appendChild(st); bar.appendChild(pw); bar.appendChild(cb);
+  const fillLbl=document.createElement('label'); fillLbl.id='bcFillWrap';
+  fillLbl.style.cssText='display:inline-flex;align-items:center;gap:6px;font:700 12.5px CairoSB,sans-serif;color:#dfe9ff;background:#1b2230;border:1px solid #4a5568;border-radius:10px;padding:8px 12px;cursor:pointer';
+  const fillCb=document.createElement('input'); fillCb.type='checkbox'; fillCb.id='bcFill'; fillCb.style.cssText='width:16px;height:16px;accent-color:#2f7d5b;cursor:pointer';
+  fillCb.checked=(window.BGCUT&&BGCUT.getFill)?BGCUT.getFill():true;
+  fillCb.onchange=()=>{try{BGCUT.setFill(fillCb.checked)}catch(e){};try{st.textContent=fillCb.checked?'سد الفجوات الداخلية: شغال':'سد الفجوات الداخلية: مقفول'}catch(e){}};
+  fillLbl.appendChild(fillCb); fillLbl.appendChild(document.createTextNode('سد الفجوات الداخلية'));
+  bar.appendChild(btn); bar.appendChild(fillLbl); bar.appendChild(pick); bar.appendChild(file); bar.appendChild(rl); bar.appendChild(rng); bar.appendChild(st); bar.appendChild(pw); bar.appendChild(cb);
   cb.onclick=()=>{vCancel=true;cb.disabled=true;st.textContent='بيلغي…'};
   host.appendChild(bar);
 
