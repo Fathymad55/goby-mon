@@ -81,9 +81,27 @@ window.OTRK=(function(){
     const s=ncc(tmp,tpl,cur,w,0,0,x,y,tpl,tph);
     if(s>best){best=s;bxx=x;byy=y}
    }
+   /* تحسين تحت-بكسلي: بناخد سكور الجيران على كل محور ونعمل قطع مكافئ،
+      فالمكان بيطلع بكسر بكسل بدل ما يتقرّب لأقرب بكسل (ده كان أكبر مصدر خطأ). */
+   let fx=bxx,fy=byy;
+   const sc1=function(x,y){if(x<0||y<0||x+tpl>w||y+tph>h)return null;return ncc(tmp,tpl,cur,w,0,0,x,y,tpl,tph)};
+   if(best>0){
+    const sL=sc1(bxx-1,byy),sR=sc1(bxx+1,byy);
+    if(sL!=null&&sR!=null){const den=(sL-2*best+sR);if(den<-1e-6){let d=0.5*(sL-sR)/den;if(d>1)d=1;if(d<-1)d=-1;fx=bxx+d}}
+    const sU=sc1(bxx,byy-1),sD=sc1(bxx,byy+1);
+    if(sU!=null&&sD!=null){const den=(sU-2*best+sD);if(den<-1e-6){let d=0.5*(sU-sD)/den;if(d>1)d=1;if(d<-1)d=-1;fy=byy+d}}
+   }
    px=bxx;py=byy;
-   out.push({t:t,x:(px+tpl/2)/w,y:(py+tph/2)/h,score:+best.toFixed(3)});
+   out.push({t:t,x:(fx+tpl/2)/w,y:(fy+tph/2)/h,score:+best.toFixed(3)});
    if(opt.onProg)opt.onProg((i+1)/n);
+  }
+  /* لو عيّنتين طلعوا نفس المكان بالظبط يبقى الفيديو مدّاش فريم جديد في السيك
+     (بيبصل)، والعيّنة دي بتخلّي الاستيكر يتهزّ. بنستبدلها بنص المسافة بين
+     اللي قبلها واللي بعدها. */
+  for(let i=1;i<out.length-1;i++){
+   if(Math.abs(out[i].x-out[i-1].x)<1e-6&&Math.abs(out[i].y-out[i-1].y)<1e-6){
+    out[i].x=(out[i-1].x+out[i+1].x)/2;out[i].y=(out[i-1].y+out[i+1].y)/2;out[i].interp=1;
+   }
   }
   const good=out.filter(function(o){return o.score>0.35}).length;
   return {samples:out,good:good,n:out.length,w:w,h:h,dur:dur};
