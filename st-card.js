@@ -398,6 +398,21 @@
   w2=Math.max(2,Math.round(w2));h2=Math.max(2,Math.round(h2));
   if(c.width!==w2||c.height!==h2){c.width=w2;c.height=h2}
   return c}
+ /* ذيل السهم: القالب «سهم ليبل» كان زرار من غير رسم — دلوقتي بيرسم ذيل ورقي تحت الكارت */
+ function arrowTail(g,p,w,h){
+  if((p.tpl||"board")!=="arrow") return;
+  const r=(window.CARDS&&window.CARDS.lastRect)||{x:w*.2,y:h*.2,w:w*.6,h:h*.6};
+  const PK=p.paperKind||"aged";
+  const col={cream:"#f7f1e4",beige:"#e8d6b8",kraft:"#bb8b56",old:"#96754b"}[PK]||"#f4f1ea";
+  const cx=r.x+r.w*.5, by=r.y+r.h-Math.max(1,h*.002);
+  const half=Math.max(6,r.w*.1), tipY=Math.min(h-2, by+r.h*.3);
+  g.save();
+  g.beginPath(); g.moveTo(cx-half,by); g.lineTo(cx+half,by); g.lineTo(cx,tipY); g.closePath();
+  g.fillStyle=col;
+  g.shadowColor="rgba(0,0,0,.35)"; g.shadowBlur=Math.max(4,w*.012); g.shadowOffsetY=Math.max(2,h*.004);
+  g.fill();
+  g.restore();
+ }
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
@@ -521,6 +536,7 @@
     const og=src.getContext("2d");
     og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
     try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+    try{arrowTail(og,p,w,h)}catch(e){}
     if(paper>0||timg)try{
      /* الخامة بتترسم على مساحة الكارت وظله بس، مش على الكادر كله — نفس البكسلات، مساحة أقل بكتر.
         برّه الكارت مفيش بكسلات، والـsource-atop مش بيلوّن غير اللي متلوّن. */
@@ -539,6 +555,7 @@
     }catch(e){}
    }else{
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   try{arrowTail(g,p,w,h)}catch(e){}
    }
    const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
    let skDraw=null;
