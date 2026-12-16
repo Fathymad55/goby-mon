@@ -170,7 +170,9 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   const want=p.act||"walk";
   if(want!==GRP.userData.act&&clips.length){
    GRP.userData.act=want;
-   if(!MX)MX=new THREE.AnimationMixer(gl.scene);
+   /* الميكسر لازم يتبني على المجسم الحالي: لو اتبنى على مجسم قديم، أكشنز المجسم الجديد
+      بتتربط على عظام مش موجودة والمجسم بيفضل واقف مكانه (تاني شخصية في نفس الجلسة) */
+   if(!MX||GRP.userData.mxRoot!==gl.scene){MX=new THREE.AnimationMixer(gl.scene);GRP.userData.mxRoot=gl.scene}
    MX.stopAllAction();
    const ALIAS={walk:["walk","andar","marcha"],run:["run","correr"],idle:["idle","parado","stand"]};
    let clip=null;
