@@ -398,6 +398,21 @@
   w2=Math.max(2,Math.round(w2));h2=Math.max(2,Math.round(h2));
   if(c.width!==w2||c.height!==h2){c.width=w2;c.height=h2}
   return c}
+ /* ذيل السهم: القالب «سهم ليبل» كان زرار من غير رسم — دلوقتي بيرسم ذيل ورقي تحت الكارت */
+ function arrowTail(g,p,w,h){
+  if((p.tpl||"board")!=="arrow") return;
+  const r=(window.CARDS&&window.CARDS.lastRect)||{x:w*.2,y:h*.2,w:w*.6,h:h*.6};
+  const PK=p.paperKind||"aged";
+  const col={cream:"#f7f1e4",beige:"#e8d6b8",kraft:"#bb8b56",old:"#96754b"}[PK]||"#f4f1ea";
+  const cx=r.x+r.w*.5, by=r.y+r.h-Math.max(1,h*.002);
+  const half=Math.max(6,r.w*.1), tipY=Math.min(h-2, by+r.h*.3);
+  g.save();
+  g.beginPath(); g.moveTo(cx-half,by); g.lineTo(cx+half,by); g.lineTo(cx,tipY); g.closePath();
+  g.fillStyle=col;
+  g.shadowColor="rgba(0,0,0,.35)"; g.shadowBlur=Math.max(4,w*.012); g.shadowOffsetY=Math.max(2,h*.004);
+  g.fill();
+  g.restore();
+ }
  const TOOL={
   id:"card",name:"كارت",cat:"كروت",icon:"▣",
   desc:"لوح معلّق أو سهم ليبل: صورة أو نص عربي، وحركة فيزيائية محسوبة بالوقت.",
@@ -521,13 +536,17 @@
     const og=src.getContext("2d");
     og.setTransform(1,0,0,1,0,0);og.clearRect(0,0,w,h);
     try{CARDS.draw(og,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+    try{arrowTail(og,p,w,h)}catch(e){}
     if(paper>0||timg)try{
      /* الخامة بتترسم على مساحة الكارت وظله بس، مش على الكادر كله — نفس البكسلات، مساحة أقل بكتر.
         برّه الكارت مفيش بكسلات، والـsource-atop مش بيلوّن غير اللي متلوّن. */
      const pamt=timg?Math.max(.35,paper):paper;
      const ptm=(unf>0&&tt<unf)?(1-tt/unf):0;
      const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
-     if(fr0&&fr0.w>8&&fr0.h>8){
+     /* مع الأشكال (مقطوع/محروق) الماسك هو اللي بيحدد الشكل، فتقصيص الخامة على مستطيل الكارت
+        كان بيسيب شرايط فاضية وسط الكارت وهو بيتحرك — بنرسم الخامة على الكادر كله وسيب الماسك يقص */
+     const SHX0=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+     if(fr0&&fr0.w>8&&fr0.h>8&&!SHX0){
       const pd3=Math.max(10,Math.round(Math.min(fr0.w,fr0.h)*0.08));
       const x0=Math.max(0,Math.floor(fr0.x-pd3)), y0=Math.max(0,Math.floor(fr0.y-pd3));
       const x1=Math.min(w,Math.ceil(fr0.x+fr0.w+pd3));
@@ -539,6 +558,7 @@
     }catch(e){}
    }else{
     try{CARDS.draw(g,c,tt,w,h,w*.5,h*.5)}catch(e){try{console.error("card render",e)}catch(_){}}
+   try{arrowTail(g,p,w,h)}catch(e){}
    }
    const SHK=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
    let skDraw=null;
@@ -560,7 +580,7 @@
     if(m){
      const sg=src.getContext("2d");
      const withRot=function(fn){sg.save();if(rot){sg.translate(RAX0,RAY0);sg.rotate(rot);sg.translate(-RAX0,-RAY0)}try{fn()}finally{sg.restore()}};
-     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y)};
+     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y);sg.globalCompositeOperation="source-over"};
      withRot(clipMask);
      if(timg&&timg.width){
       const tmp=offShape(w,h),tg=tmp.getContext("2d");
