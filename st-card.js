@@ -543,7 +543,10 @@
      const pamt=timg?Math.max(.35,paper):paper;
      const ptm=(unf>0&&tt<unf)?(1-tt/unf):0;
      const fr0=(window.CARDS&&window.CARDS.lastRect)||null;
-     if(fr0&&fr0.w>8&&fr0.h>8){
+     /* مع الأشكال (مقطوع/محروق) الماسك هو اللي بيحدد الشكل، فتقصيص الخامة على مستطيل الكارت
+        كان بيسيب شرايط فاضية وسط الكارت وهو بيتحرك — بنرسم الخامة على الكادر كله وسيب الماسك يقص */
+     const SHX0=(p.shape&&p.shape!=="clean")?p.shape:(p.torn?"torn":"");
+     if(fr0&&fr0.w>8&&fr0.h>8&&!SHX0){
       const pd3=Math.max(10,Math.round(Math.min(fr0.w,fr0.h)*0.08));
       const x0=Math.max(0,Math.floor(fr0.x-pd3)), y0=Math.max(0,Math.floor(fr0.y-pd3));
       const x1=Math.min(w,Math.ceil(fr0.x+fr0.w+pd3));
@@ -577,7 +580,7 @@
     if(m){
      const sg=src.getContext("2d");
      const withRot=function(fn){sg.save();if(rot){sg.translate(RAX0,RAY0);sg.rotate(rot);sg.translate(-RAX0,-RAY0)}try{fn()}finally{sg.restore()}};
-     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y)};
+     const clipMask=function(){sg.globalCompositeOperation="destination-in";sg.drawImage(m.mask,x,y);sg.globalCompositeOperation="source-over"};
      withRot(clipMask);
      if(timg&&timg.width){
       const tmp=offShape(w,h),tg=tmp.getContext("2d");
