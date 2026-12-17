@@ -1,0 +1,62 @@
+name: apk-guard
+
+# The signed APK is not built by CI: it is built and signed on the maintainer
+# machine by android/local_apk.sh (CI has no keystore secret by design) and
+# uploaded to the release for that tag. That step is manual, so it can be
+# forgotten - this guard shouts if the newest release has no APK or if
+# docs/android.json points at an older version than the newest tag.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Newest release must carry Goby-mon.apk for its own tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys, urllib.request
+
+          def api(path):
+              req = urllib.request.Request("https://api.github.com" + path)
+              req.add_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
+              req.add_header("Accept", "application/vnd.github+json")
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.load(r)
+
+          releases = api("/repos/%s/releases?per_page=20" % os.environ.get("GITHUB_REPOSITORY"))
+          sem = [r for r in releases if re.match(r"^v\d+\.\d+\.\d+$", r.get("tag_name", "")) and not r.get("draft")]
+          if not sem:
+              print("no v* release yet - nothing to check"); sys.exit(0)
+          sem.sort(key=lambda r: [int(x) for x in r["tag_name"][1:].split(".")])
+          newest = sem[-1]
+          tag = newest["tag_name"]
+          names = [a["name"] for a in newest.get("assets", [])]
+          apk = [a for a in newest.get("assets", []) if a["name"] == "Goby-mon.apk"]
+          meta = {}
+          try:
+              meta = json.load(open("docs/android.json", encoding="utf-8"))
+          except Exception:
+              pass
+          ok = bool(apk) and meta.get("apkVersion") == tag.lstrip("v")
+          print("newest release:", tag)
+          print("assets:", ", ".join(names))
+          print("docs/android.json apkVersion:", meta.get("apkVersion"))
+          if not ok:
+              msg = (
+                  "### APK missing for %s\n\n"
+                  "The signed APK is published by `bash android/local_apk.sh --tag %s` on the maintainer "
+                  "machine (CI has no keystore secret). Run it, then re-run this job.\n" % (tag, tag)
+              )
+              print(msg)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                  f.write(msg)
+              sys.exit(1)
+          print("ok: %s carries Goby-mon.apk (%d bytes) and android.json matches" % (tag, apk[0]["size"]))
+          PY
