@@ -359,6 +359,9 @@ function drawText(ctx,c,lt,w,h,px,py){
 // ================= PLAYBACK =================
 let raf=0,need=false,t0=0,tStart=0,actx,adest,srcs=[],fpsN=0,fpsT=performance.now();
 function req(){if(need)return;need=true;requestAnimationFrame(()=>{need=false;renderNow()})}
+/* إعادة رسم قسرية: renderNow بتتخطى الرسم لو البصمة ما اتغيرتش، وده بيسيب الكليب على
+   رسالة «بيحمّل…» لما أداة تخلص تحميل مكتبتها أو مجسمها بعد الرسمة الأولى. */
+window.reqFull=function(){try{_rSig=""}catch(e){};req()};
 function sizeCanvas(){cv.width=Math.round(S.w*S.q);cv.height=Math.round(S.h*S.q);cv.style.aspectRatio=S.w+"/"+S.h}
 /* اختيار جودة المعاينة: بيتحفظ في المتصفح (goby_pq) مع علامة إنه اختيار يدوي (goby_pq_manual)،
    فما بيرجعش لوحده، والمحرك التلقائي ما يقدرش يرفعه فوق اللي اختاره المستخدم. */

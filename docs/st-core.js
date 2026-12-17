@@ -36,9 +36,31 @@ const STC={
 /* ---------- جسر الرسم داخل التايم لاين الرئيسي ---------- */
 const STCLIP={
  cache:new Map(),dbg:{calls:0,off:0,renders:0,err:[]},
+ /* مكتبة الأداة (three.js لأدوات 3D مثلًا) لازم تكون محمّلة قبل الرسم. الأداة لما المكتبة
+    مش موجودة بترسم رسالة «مش محمّل» ويفضل الكليب ناقص — وده اللي كان بيحصل مع أي مشروع
+    محفوظ فيه كليب 3D بيتفتح على طول. بنحمّلها مرة واحدة وبنطلب رسمة تانية بعدها. */
+ libs:{},
+ ensureLib(tool){
+  if(!tool||!tool.libSrc||!tool.lib)return true;
+  try{if(window[tool.lib])return true}catch(e){return true}
+  if(this.libs[tool.libSrc])return false;
+  this.libs[tool.libSrc]=1;
+  try{
+   const s=document.createElement("script");
+   s.src=tool.libSrc;
+   s.onload=()=>{this.libs[tool.libSrc]=0;
+   /* المعاينة بتترسم عند الطلب، فمجرّد تحميل المكتبة مش كفاية: بنطلب رسمة كذا مرة
+      لحد ما الأداة تلاقي مكتبتها وتطلع الكليب بدل رسالة «مش محمّل» */
+   let n=0;const iv=setInterval(()=>{n++;try{if(window.S)window.S.dirty=true;if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){}if(n>7)clearInterval(iv)},450);};
+   s.onerror=()=>{this.libs[tool.libSrc]=0};
+   document.head.appendChild(s);
+  }catch(e){this.libs[tool.libSrc]=0}
+  return false;
+ },
  off(c){
   const tool=STC.get(c.st&&c.st.tool);
   if(!tool||tool.stub){this.need(c.st&&c.st.tool);return null}
+  if(!this.ensureLib(tool))return null;
   let size={w:1080,h:1080};try{size=tool.size?tool.size(c.st.params):size}catch(e){}
   /* دقة رسم الأداة: ١ في التصدير، وأقل منها أثناء التشغيل — الكارت بيتحسب بالحجم الكامل كل فريم
      وهو معروض في كادر أصغر منه بكتير. الرسم نفسه هو نفس الكود، بس على كانفس أصغر. */
@@ -75,7 +97,7 @@ const STCLIP={
  need(id){
   if(!id)return;this._need=this._need||{};
   if(this._need[id])return;this._need[id]=1;
-  if(window.STU&&STU.loadTool)STU.loadTool(id).then(ok=>{this._need[id]=0;if(ok){try{req()}catch(e){}}});
+  if(window.STU&&STU.loadTool)STU.loadTool(id).then(ok=>{this._need[id]=0;if(ok){try{if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){}}});
  },
  free(id){for(const k of [...this.cache.keys()])if(k.startsWith(id+"|"))this.cache.delete(k)},
  addToTimeline(proj){
