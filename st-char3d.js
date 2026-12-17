@@ -8,18 +8,21 @@
  const ID="char3d";
  const TAU_C3=Math.PI*2;
  const MODELS={
-  man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
-  woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
-  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"},
-  lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)"},
-  lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"},
-  shark:{f:"vendor/models/reef_shark.glb",l:"قرش (سباحة)"},
-  shark_lp:{f:"vendor/models/shark_lp.glb",l:"قرش قديم (low-poly)"}
+  man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ",d:2.4},
+  woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة",d:2.4},
+  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق",d:2.4},
+  lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)",d:2.4},
+  lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)",d:2.4},
+  /* القرش الجديد طوله 1.82 م، فمحتاج مسافة كاميرا أطول عشان نفس التأطير */
+  shark:{f:"vendor/models/reef_shark.glb",l:"قرش (سباحة)",d:4.2},
+  shark_lp:{f:"vendor/models/shark_lp.glb",l:"قرش قديم (low-poly)",d:3.2}
  };
+ /* اللي بيسيب مسار في الميه: بيتحرك في الكادر والزعنفة بتتحرك فوق الحركة دي */
+ const SWIM={shark:1,shark_lp:1};
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
  /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
-const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,spd:1,camPan:0,life:0,l2d:"",l2dOn:0,l2dFront:0,l2dSize:1,l2dDepth:1.6,l2dX:0};
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,spd:1,travel:1,camPan:0,life:0,l2d:"",l2dOn:0,l2dFront:0,l2dSize:1,l2dDepth:1.6,l2dX:0};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
  /* طبقة 2D: صورة مسطحة بتتركّب مع المشهد 3D في نفس الكادر (2D + 3D في لقطة واحدة) */
@@ -111,7 +114,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   if(!any)return null;
   const size=new THREE.Vector3();box.getSize(size);
   const ctr=new THREE.Vector3();box.getCenter(ctr);
-  const o={y:size.y,cx:ctr.x,cy:ctr.y,cz:ctr.z};
+  const o={y:size.y,cx:ctr.x,cy:ctr.y,cz:ctr.z,sx:size.x,sy:size.y,sz:size.z};
   GRP.userData.__box=o;
   return o;
  }
@@ -211,7 +214,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   }
   const gl=CACHE[m.f];
   if(GRP.userData.url!==m.f&&gl){
-   attachModel(gl);GRP.userData.url=m.f;
+   attachModel(gl);GRP.userData.url=m.f;GRP.userData.__box=null;
    GRP.userData.clips=gl.animations||[];GRP.userData.act="";
   }
   const clips=GRP.userData.clips||[];
@@ -247,6 +250,38 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    }else setMouth(0);
   }
   place(p);
+  /* حركة القرش في مساره: إزاحة أفقية بنروح ونيجي، وفوقها الزعنفة/الذيل من الكليب.
+     الكاميرا بتتحسب من الصندوق المخزّن (مش من مكان المجسم الحالي) فالمجسم بيعبر الكادر فعلًا. */
+  if(GRP&&MX){
+   const tr=SWIM[p.who]?(p.travel==null?1:+p.travel):0;
+   const bb=GRP.userData.__box;
+   if(tr>0&&bb){
+    const per=Math.max(2.5,((GRP.userData.clip&&GRP.userData.clip.duration)||2)*3);
+    const ph=((Math.max(0,t||0))/per)*Math.PI*2;
+    /* المسافة محسوبة عشان القرش يفضل جوه الكادر وهو بيعبر (مش يخرج من الحواف) */
+    const span=Math.max(.5,(bb.sz||bb.y))*0.8*tr;
+    /* الإزاحة على محور كاميرا العرض (يمين الكادر) مش على محور العالم،
+       وإلا المجسم بيقرب/يبعد عن الكاميرا لما الكاميرا تلف وبيطلع ضخم في اللقطة */
+    const rt=new THREE.Vector3(1,0,0).applyQuaternion(CAM.quaternion);
+    /* سقف الإزاحة محسوب من عرض الكادر عند عمق المجسم، فالمجسم ما يخرجش من الحواف
+       مهما كانت نسبة الكادر أو المسافة */
+    let cap=1e9;
+    try{
+     const ctr=new THREE.Vector3(bb.cx,bb.cy,bb.cz);
+     const depth=Math.max(.5,CAM.position.distanceTo(ctr));
+     const halfW=Math.tan(((CAM.fov||32)*Math.PI/180)/2)*depth*((cv.width||16)/(cv.height||9));
+     const halfL=Math.max(bb.sx||0,bb.sz||0)*.5;
+     cap=Math.max(0,halfW-halfL*1.06);
+    }catch(e){}
+    const off=Math.sin(ph)*Math.min(span/2,cap);
+    GRP.position.x=rt.x*off;
+    GRP.position.z=rt.z*off;
+    GRP.position.y=Math.sin(ph*2)*Math.max(.02,bb.y)*.10*tr;
+    GRP.rotation.y=Math.cos(ph)*0.16*tr;
+   }else if(GRP.position.x||GRP.position.y||GRP.position.z||GRP.rotation.y){
+    GRP.position.x=0;GRP.position.y=0;GRP.position.z=0;GRP.rotation.y=0;
+   }
+  }
   const L=l2dRect(p,cv);
   if(L){
    /* الطبقة 2D بتتركّب على الكادر: خلفية، صورة 2D (لو ورا)، المشهد 3D بخلفية شفافة، صورة 2D (لو قدام) */
@@ -304,10 +339,11 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    <label class="ds-lab">الحركة</label>
    <div class="ds-seg" id="cAct">${["walk","run","idle"].map(k=>`<button data-v="${k}" class="${p.act===k?"on":""}">${k==="walk"?"مشي":k==="run"?"جري":"ثابت"}</button>`).join("")}</div>
    ${rng("spin","زاوية الكاميرا°",-180,180,2)}
-   ${rng("dist","المسافة",1.4,4,.05)}
+   ${rng("dist","المسافة",1.4,6,.05)}
    ${rng("ty","ارتفاع الكادر",-.6,.6,.02)}
    ${rng("t0","بداية الحركة (ث)",0,4,.05)}
    ${rng("spd","سرعة الحركة×",.25,3,.05)}
+   ${rng("travel","حركة في المسار (القرش)",0,1,.05)}
    <label class="ds-lab">نص تحت الشخصية (اختياري)</label>
    <input class="ds-in" id="cLab" value="${String(p.label).replace(/"/g,"&quot;")}">
    <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
@@ -325,7 +361,15 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    <p class="ds-note" id="cTst">${TENV?("الصوت جاهز — "+TDUR.toFixed(1)+" ث"):"حركة البق شغالة على الشخصيتين اللي عليهم «(كلام)» — اختار صوت الأول"}</p>
    <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
   const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
-   [...h.querySelector(id).children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({[k]:b.dataset.v},true)};
+   [...h.querySelector(id).children].forEach(x=>x.classList.toggle("on",x===b));
+   /* كل مجسم له مسافة كاميرا افتراضية بتدّي نفس التأطير */
+   if(k==="who"){const mm=MODELS[b.dataset.v]||{},key=b.dataset.v;
+    if(mm.d){const r=h.querySelector('input[type=range][data-k="dist"]');if(r){r.value=mm.d;const l=h.querySelector('[data-v="dist"]');if(l)l.textContent=mm.d}}
+    /* القرش بيفتح على كليب السباحة السريع، وإلا حركته بتبان ضعيفة */
+    const next={who:key,dist:mm.d||ctx.get().dist};
+    if(SWIM[key]){next.act="run";h.querySelectorAll("#cAct button").forEach(x=>x.classList.toggle("on",x.dataset.v==="run"))}
+    ctx.set(next,true);return}
+   ctx.set({[k]:b.dataset.v},true)};
   seg("#cWho","who");seg("#cAct","act");
   h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{const k=r.dataset.k;
    const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=r.value;ctx.set({[k]:+r.value})});
