@@ -17,7 +17,7 @@
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
  /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
-const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1};
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,camPan:0};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
  /* مظروف الصوت: مصفوفة ٣٠ قيمة في الثانية (٠..١) بتمشي مع زمن الأداة */
@@ -126,6 +126,12 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   GRP.add(gl.scene);
  }
  function render(cv,p,t){
+  /* حركة كاميرا داخل المشهد: دفعة لقدام + لفة بسيطة على طول الكليب، بإيزينج ناعم مش خطي */
+  if(+p.camPan>0){
+   const dur=Math.max(.5,+p.dur||6), tn=Math.max(0,Math.min(1,(t||0)/dur));
+   const e=tn<.5?2*tn*tn:1-Math.pow(-2*tn+2,2)/2;   /* easeInOutQuad */
+   p=Object.assign({},p,{dist:(+p.dist||2.4)*(1+0.30*(+p.camPan)*(1-e)), spin:(+p.spin||0)+14*(+p.camPan)*e});
+  }
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 28px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
   const m=MODELS[p.who]||MODELS.man;
@@ -225,6 +231,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
    <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button><button class="ds-btn" id="cTalk">صوت الكلام</button><input type="file" id="cAud" accept="audio/*" style="display:none"></div>
    ${rng("talkGain","قوة حركة البق",.2,2,.05)}
+   ${rng("camPan","حركة الكاميرا",0,1,.05)}
    <p class="ds-note" id="cTst">${TENV?("الصوت جاهز — "+TDUR.toFixed(1)+" ث"):"حركة البق شغالة على الشخصيتين اللي عليهم «(كلام)» — اختار صوت الأول"}</p>
    <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
   const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
