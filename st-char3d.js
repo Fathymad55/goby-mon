@@ -13,7 +13,8 @@
   teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"},
   lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)"},
   lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"},
-  shark:{f:"vendor/models/shark_lp.glb",l:"قرش (سباحة)"}
+  shark:{f:"vendor/models/shark_lp.glb",l:"قرش (سباحة)"},
+  reef:{f:"vendor/models/reef_shark.glb",l:"قرش الشعاب (جديد)"}
  };
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
