@@ -61,7 +61,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   if(!window.THREE||!THREE.GLTFLoader){
    const s=document.createElement("script");
    s.src="vendor/three/GLTFLoader.js";
-   s.onload=()=>{LOADER=THREE.GLTFLoader?new THREE.GLTFLoader():null;cb()};
+   s.onload=()=>{LOADER=THREE.GLTFLoader?new THREE.GLTFLoader():null;try{if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){};cb()};
    s.onerror=()=>cb();
    document.head.appendChild(s);
    return;
@@ -164,6 +164,8 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
       GRP.userData.clips=gl.animations||[];
       GRP.userData.act="";
       place(p);
+      /* خلص تحميل: نطلب رسمة تانية وإلا الكليب يفضل على نص «بيحمّل…» في التايم لاين */
+      try{if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){}
      },undefined,()=>{LOADING[m.f]=0});
     });
    }
