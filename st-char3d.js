@@ -11,7 +11,8 @@
   woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
   teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"},
   lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)"},
-  lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"}
+  lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"},
+  shark:{f:"vendor/models/shark_lp.glb",l:"قرش (سباحة)"}
  };
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
@@ -174,7 +175,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
       بتتربط على عظام مش موجودة والمجسم بيفضل واقف مكانه (تاني شخصية في نفس الجلسة) */
    if(!MX||GRP.userData.mxRoot!==gl.scene){MX=new THREE.AnimationMixer(gl.scene);GRP.userData.mxRoot=gl.scene}
    MX.stopAllAction();
-   const ALIAS={walk:["walk","andar","marcha"],run:["run","correr"],idle:["idle","parado","stand"]};
+   const ALIAS={walk:["walk","andar","marcha","swim"],run:["run","correr","swim"],idle:["idle","parado","stand","swim"]};
    let clip=null;
    for(const nm of (ALIAS[want]||[want])){clip=clips.find(a=>new RegExp(nm,"i").test(a.name));if(clip)break}
    if(!clip&&want==="idle")clip=clips.find(a=>/walk|andar/i.test(a.name));

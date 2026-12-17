@@ -9,12 +9,51 @@
  const MODELS={
   man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
   woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
-  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"}
+  teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"},
+  lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)"},
+  lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"},
+  shark:{f:"vendor/models/shark_lp.glb",l:"قرش (سباحة)"}
  };
+ /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
+ const TALKERS={lp_man:1,lp_woman:1};
  /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
-const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:""};
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
+ /* مظروف الصوت: مصفوفة ٣٠ قيمة في الثانية (٠..١) بتمشي مع زمن الأداة */
+ let TENV=null,TENVFPS=30,TDUR=0,TNAME="";
+ function mouthMesh(){
+  let m=null;try{GRP.traverse(o=>{if(!m&&o.isMesh&&o.morphTargetDictionary&&o.morphTargetDictionary.boca!=null)m=o})}catch(e){}
+  return m;
+ }
+ function setMouth(v){
+  const m=mouthMesh();if(!m)return 0;
+  const i=m.morphTargetDictionary.boca;
+  if(m.morphTargetInfluences&&m.morphTargetInfluences[i]!=null){m.morphTargetInfluences[i]=Math.max(0,Math.min(1,v));return 1}
+  return 0;
+ }
+ function loadVoice(file){
+  return new Promise(function(res,rej){
+   const fr=new FileReader();
+   fr.onload=function(){
+    let ac=null;
+    try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){rej(new Error("audio"));return}
+    ac.decodeAudioData(fr.result,function(buf){
+     try{ac.close()}catch(e){}
+     const fps=30,ch=buf.getChannelData(0),n=buf.length,step=Math.max(1,Math.floor(buf.sampleRate/fps));
+     const env=[];
+     for(let i=0;i<n;i+=step){let s=0;const e=Math.min(n,i+step);for(let j=i;j<e;j++){const a=ch[j];s+=a*a}env.push(Math.sqrt(s/Math.max(1,e-i)))}
+     let mx=0;for(let i=0;i<env.length;i++)if(env[i]>mx)mx=env[i];
+     if(mx>0)for(let i=0;i<env.length;i++)env[i]=Math.min(1,env[i]/mx);
+     TENV=env;TENVFPS=fps;TDUR=buf.duration;TNAME=(file&&file.name)||"";
+     res({dur:TDUR,frames:env.length});
+    },function(){try{ac.close()}catch(e){};rej(new Error("decode"))});
+   };
+   fr.onerror=function(){rej(new Error("read"))};
+   fr.readAsArrayBuffer(file);
+  });
+ }
+ window.__C3VOICE={load:loadVoice,env:function(){return TENV},dur:function(){return TDUR}};
 
  function ensureLoader(cb){
   if(LOADER)return cb();
@@ -132,10 +171,14 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   const want=p.act||"walk";
   if(want!==GRP.userData.act&&clips.length){
    GRP.userData.act=want;
-   if(!MX)MX=new THREE.AnimationMixer(gl.scene);
+   /* الميكسر لازم يتبني على المجسم الحالي: لو اتبنى على مجسم قديم، أكشنز المجسم الجديد
+      بتتربط على عظام مش موجودة والمجسم بيفضل واقف مكانه (تاني شخصية في نفس الجلسة) */
+   if(!MX||GRP.userData.mxRoot!==gl.scene){MX=new THREE.AnimationMixer(gl.scene);GRP.userData.mxRoot=gl.scene}
    MX.stopAllAction();
-   let clip=clips.find(a=>new RegExp(want,"i").test(a.name));
-   if(!clip&&want==="idle")clip=clips.find(a=>/walk/i.test(a.name));
+   const ALIAS={walk:["walk","andar","marcha","swim"],run:["run","correr","swim"],idle:["idle","parado","stand","swim"]};
+   let clip=null;
+   for(const nm of (ALIAS[want]||[want])){clip=clips.find(a=>new RegExp(nm,"i").test(a.name));if(clip)break}
+   if(!clip&&want==="idle")clip=clips.find(a=>/walk|andar/i.test(a.name));
    if(!clip)clip=clips[0];
    GRP.userData.clip=clip;MX.clipAction(clip).play();
   }
@@ -143,6 +186,17 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    const dur=GRP.userData.clip.duration||1;
    const tt=want==="idle"?(p.t0||0):((p.t0||0)+t)%dur;
    MX.setTime(tt);
+  }
+  /* حركة البق من مظروف الصوت — على الشخصيتين اللي عليهم morph بoca */
+  if(TALKERS[p.who]){
+   /* المظروف بيتخزن في بارامترات الأداة كمان، فالكليب بيفضل بيتكلم بعد ما يتحفظ في المشروع */
+   const EV=(p.env&&p.env.length)?p.env:TENV;
+   const FPS=+p.envFps||TENVFPS;
+   if(EV&&EV.length){
+    const i=Math.max(0,Math.min(EV.length-1,Math.round(Math.max(0,t||0)*FPS)));
+    const g=Math.max(0,Math.min(2,+p.talkGain||1));
+    setMouth((EV[i]||0)*g);
+   }else setMouth(0);
   }
   place(p);
   R.render(S,CAM);
@@ -169,7 +223,9 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    <label class="ds-lab">نص تحت الشخصية (اختياري)</label>
    <input class="ds-in" id="cLab" value="${String(p.label).replace(/"/g,"&quot;")}">
    <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
-   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button></div>
+   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button><button class="ds-btn" id="cTalk">صوت الكلام</button><input type="file" id="cAud" accept="audio/*" style="display:none"></div>
+   ${rng("talkGain","قوة حركة البق",.2,2,.05)}
+   <p class="ds-note" id="cTst">${TENV?("الصوت جاهز — "+TDUR.toFixed(1)+" ث"):"حركة البق شغالة على الشخصيتين اللي عليهم «(كلام)» — اختار صوت الأول"}</p>
    <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
   const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
    [...h.querySelector(id).children].forEach(x=>x.classList.toggle("on",x===b));ctx.set({[k]:b.dataset.v},true)};
@@ -179,6 +235,13 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
   h.querySelector("#cLab").oninput=e=>ctx.set({label:e.target.value});
   h.querySelector("#cGnd").onclick=()=>ctx.set({ground:p.ground?0:1},true);
+  const aud=h.querySelector("#cAud"),tst=h.querySelector("#cTst");
+  h.querySelector("#cTalk").onclick=()=>aud.click();
+  aud.onchange=()=>{const f=aud.files&&aud.files[0];if(!f)return;
+   tst.textContent="بيقرا الصوت…";
+   loadVoice(f).then(r=>{tst.textContent="الصوت جاهز — "+r.dur.toFixed(1)+" ث";
+    const ev=window.__C3VOICE.env();
+    ctx.set({env:ev.map(v=>Math.round(v*1000)/1000),envFps:30},true)}).catch(e=>{tst.textContent="الصوت مش مقروء: "+((e&&e.message)||e)})};
  }
 
  /* تسخين في الخلفية: بنحمّل three.js + GLTFLoader + المجسم الافتراضي بعد فتح التطبيق
@@ -218,7 +281,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
  };
  STC.reg({id:ID,name:"شخصيات 3D",cat:"3D",icon:IG("user",16),
   desc:"مجسمات glTF بهيكل عظمي: وقوف، لفّ، مشي وجري",
-  help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي.",
+  help:"اختار الشخصية والحركة والزاوية. المجسم بيتحمّل مرة واحدة وبيلف ويمشي في زمن حقيقي. الشخصيتين اللي عليهم «(كلام)» بيتحرك بقهم مع أي ملف صوت تختاره.",
   defaults:()=>Object.assign({},DEF),
   /* كانفس الأداة بياخد نسبة المشروع: كان مربع دايمًا، فالكليب في كادر عريض
      بيتركّب بشكل مختلف والجسم بيطلع أصغر من 9:16. */
