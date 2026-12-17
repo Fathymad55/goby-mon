@@ -6,6 +6,7 @@
    ========================================================== */
 (function(){
  const ID="char3d";
+ const TAU_C3=Math.PI*2;
  const MODELS={
   man:{f:"vendor/models/adult_man.glb",l:"راجل بالغ"},
   woman:{f:"vendor/models/woman_slim_cast.glb",l:"ست بالغة"},
@@ -17,7 +18,7 @@
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
  /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
-const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,camPan:0};
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,camPan:0,life:0};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
  /* مظروف الصوت: مصفوفة ٣٠ قيمة في الثانية (٠..١) بتمشي مع زمن الأداة */
@@ -208,6 +209,30 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   R.render(S,CAM);
   ctx.clearRect(0,0,cv.width,cv.height);
   ctx.drawImage(R.domElement,0,0,cv.width,cv.height);
+  /* حياة المشهد: أشعة ضوء بتتحرك + فقاعات طالعة — كله محسوب من الزمن فالمعاينة والتصدير زي بعض */
+  if(+p.life>0){
+   const L=Math.max(0,Math.min(1,+p.life)),W=cv.width,H=cv.height,tt=Math.max(0,t||0);
+   ctx.save();ctx.globalCompositeOperation="lighter";
+   for(let i=0;i<3;i++){
+    const ph=((tt*0.08+i*0.37)%1);
+    const x=W*(0.15+0.7*((i*0.31+ph*0.12)%1));
+    const g=ctx.createLinearGradient(x-W*0.1,0,x+W*0.2,H);
+    g.addColorStop(0,"rgba(150,225,255,"+(0.055*L).toFixed(3)+")");
+    g.addColorStop(1,"rgba(150,225,255,0)");
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x-W*0.06,0);ctx.lineTo(x+W*0.06,0);ctx.lineTo(x+W*0.24,H);ctx.lineTo(x+W*0.09,H);ctx.closePath();ctx.fill();
+   }
+   ctx.restore();
+   const n=Math.round(16*L);
+   for(let i=0;i<n;i++){
+    const seed=i*97.13;
+    const sp=0.05+((seed*7.7)%1)*0.09;
+    const yy=H*(1-(((tt*sp+(seed%1))%1)));
+    const xx=W*(((seed*13.7)%1)+0.02*Math.sin(tt*1.6+i));
+    const r=Math.max(1.5,W*0.004*(0.55+((seed*3.3)%1)));
+    ctx.beginPath();ctx.arc(xx,yy,r,0,TAU_C3);ctx.fillStyle="rgba(205,242,255,"+(0.32*L).toFixed(3)+")";ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,"+(0.22*L).toFixed(3)+")";ctx.lineWidth=Math.max(1,r*0.3);ctx.stroke();
+   }
+  }
   if(p.label){
    ctx.fillStyle="#fff";ctx.font="700 "+Math.round(cv.width*.045)+"px Cairo,Tajawal,sans-serif";
    ctx.textAlign="center";ctx.textBaseline="bottom";ctx.fillText(p.label,cv.width/2,cv.height-cv.height*.04);
@@ -232,6 +257,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="cGnd">ظل أرضي</button><button class="ds-btn" id="cTalk">صوت الكلام</button><input type="file" id="cAud" accept="audio/*" style="display:none"></div>
    ${rng("talkGain","قوة حركة البق",.2,2,.05)}
    ${rng("camPan","حركة الكاميرا",0,1,.05)}
+   ${rng("life","حياة المشهد (ضوء وفقاعات)",0,1,.05)}
    <p class="ds-note" id="cTst">${TENV?("الصوت جاهز — "+TDUR.toFixed(1)+" ث"):"حركة البق شغالة على الشخصيتين اللي عليهم «(كلام)» — اختار صوت الأول"}</p>
    <p class="ds-note">مجسم glTF حقيقي (CC0) بهيكل عظمي وسكينينج وكليب مشي/جري، بيتحرك في زمن حقيقي — مش صورة مسطحة.</p>`;
   const seg=(id,k)=>h.querySelector(id).onclick=e=>{const b=e.target.closest("button");if(!b)return;
