@@ -2,7 +2,7 @@
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */
 (function(){
  const ID="facepuppet";
- const DEF={w:1280,h:720,src:'',vsrc:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820',inplace:1};
+ const DEF={w:1280,h:720,src:'',vsrc:'',asrc:'',mouthSize:1,gain:1,smile:0,blink:1,bg:'#101820',inplace:1,subtle:1};
  let key='',rig=null,rigBusy=null,rigErr='';
  let akey='',env=null,envFps=30,aBusy=null,aErr='';
  let vkey='',vtrack=null,vrig=null,vbusy=null,verr='',vprog=0;
@@ -115,7 +115,7 @@
    g.drawImage(r.im,ox-bx*k,oy-by*k,iw*k,ih*k);
    const oc=document.createElement('canvas');oc.width=W;oc.height=H;
    const og=oc.getContext('2d');
-   r.render(og,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:0,blinkR:0,mouthSize:(p&&p.mouthSize)||1});
+   r.render(og,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:0,blinkR:0,mouthSize:(p&&p.mouthSize)||1,subtle:(p&&p.subtle===0)?0:1});
    const A=r.anchors||{},cx0=(A.cL?A.cL.x:0),cx1=(A.cR?A.cR.x:0),mwA=Math.abs(cx1-cx0)||r.w*0.2;
    const mx0=Math.max(0,Math.floor(ox+(Math.min(cx0,cx1)-mwA*0.35)*k));
    const mx1=Math.min(W,Math.ceil(ox+(Math.max(cx0,cx1)+mwA*0.35)*k));
@@ -143,9 +143,9 @@
   }
   if(rot){
    g.save();g.translate(W/2,H/2);g.rotate(rot);g.translate(-W/2,-H/2);
-   r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1});
+   r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1,subtle:(p&&p.subtle===0)?0:1});
    g.restore();
-  } else r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1});
+  } else r.render(g,ox,oy,k,{open:open,smile:(p&&p.smile)||0,blinkL:bk,blinkR:bk,mouthSize:(p&&p.mouthSize)||1,subtle:(p&&p.subtle===0)?0:1});
  }
  function primeOne(q,t){
   const jobs=[];
@@ -198,10 +198,16 @@
   cb2.onchange=function(){ctx.set({inplace:cb2.checked?1:0});paint();ctx.rerender&&ctx.rerender()};
   chk2.appendChild(cb2);chk2.appendChild(document.createTextNode('في مكانه (الصورة الأصلية، الفم بس بيتحرك)'));
   rows.appendChild(chk2);
+  /* «خفيف»: فتحة صغيرة وظل على الشفة — الشكل المقنع من صورة ساكنة */
+  const chk3=document.createElement('label');chk3.style.cssText='display:flex;gap:6px;align-items:center;font:700 12px CairoSB,sans-serif;color:#dfe9ff';
+  const cb3=document.createElement('input');cb3.type='checkbox';cb3.id='fpSubtle';cb3.checked=(p.subtle!==0);
+  cb3.onchange=function(){ctx.set({subtle:cb3.checked?1:0});paint();ctx.rerender&&ctx.rerender()};
+  chk3.appendChild(cb3);chk3.appendChild(document.createTextNode('حركة خفيفة (فتحة صغيرة + ظل شفة)'));
+  rows.appendChild(chk3);
   wrap.appendChild(rows);
   host.appendChild(wrap);
 
-  function params(){const q=ctx.get()||{};return {src:q.src||'',vsrc:q.vsrc||'',asrc:q.asrc||'',bg:q.bg||'#101820',mouthSize:(q.mouthSize||100)/100,gain:(q.gain||100)/100,smile:(q.smile||0)/100,blink:q.blink}};
+  function params(){const q=ctx.get()||{};return {src:q.src||'',vsrc:q.vsrc||'',asrc:q.asrc||'',bg:q.bg||'#101820',mouthSize:(q.mouthSize||100)/100,gain:(q.gain||100)/100,smile:(q.smile||0)/100,blink:q.blink,subtle:(q.subtle===0)?0:1}};
   function paint(t){ render(pv,params(),t||0); }
   imgIn.onchange=function(){const f=imgIn.files&&imgIn.files[0];if(!f)return;
    const r=new FileReader();r.onload=function(){ctx.set({src:r.result});st.textContent='بيجهّز الوش…';

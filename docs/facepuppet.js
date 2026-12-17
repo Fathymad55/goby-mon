@@ -41,7 +41,10 @@
   const lipDark=(()=>{try{const g=cut.cv.getContext("2d"),p=P(14),d=g.getImageData(clamp(Math.round(p.x),0,w-1),clamp(Math.round(p.y+mw*.03),0,h-1),2,2).data;return [d[0],d[1],d[2]]}catch(e){return [120,60,60]}})();
   function render(g,x,y,sc,p){
    p=p||{};const o=clamp(p.open||0,0,1)*(p.mouthSize||1),sm0=clamp(p.smile||0,-1,1);
-   const jaw=o*fh*.13,ramp=fh*.40,yc=lipC.y;
+   /* الوضع الخفيف (الافتراضي): فتحة صغيرة + ظل على الشفة بدل فتح كامل،
+      لأن صورة ساكنة مفيهاش معلومة عن جوّه الفم، فالفتحة الكبيرة بتبان بقعة. */
+   const sub=(p.subtle===0)?0:1;
+   const jaw=o*(sub?.42:1)*fh*.13,ramp=fh*.40,yc=lipC.y;
    g.save();g.translate(x,y);g.scale(sc,sc);
    const tmp=document.createElement("canvas");tmp.width=w;tmp.height=h+PADB;const t=tmp.getContext("2d");
    /* الجزء العلوي ثابت */
@@ -62,7 +65,8 @@
     const openK=Math.max(0,Math.min(1.2,o));
     const hMax=(maxH!=null?maxH:lipGap*1.15);
     const hMin=lipGap*.22;
-    const hh=Math.max(1.0,hMin+(hMax-hMin)*Math.min(1,openK));
+    let hh=Math.max(1.0,hMin+(hMax-hMin)*Math.min(1,openK));
+    if(sub)hh=Math.min(hh,Math.max(1.2,lipGap*.55));
     const ry=hh/2, cyy=lipTopY+ry, rx=Math.max(2,mw*.44);
     /* التجويف بيترسم على كانفس صغير بحواف مبلورة (blur) بدل قطع ناقص صريح،
        فبيدوب في الشفايف الحقيقية بدل ما يبان فم مرسوم. */
@@ -73,7 +77,8 @@
     const MX=rx+pd, MY=ry+pd;
     const blur=Math.max(1.2,Math.min(rx,ry)*.42);
     const gr=m2.createLinearGradient(0,MY-ry,0,MY+ry);
-    gr.addColorStop(0,"#2a0d12");gr.addColorStop(.5,"#150609");gr.addColorStop(1,"#0c0407");
+    if(sub){gr.addColorStop(0,"rgba(58,26,30,.92)");gr.addColorStop(.55,"rgba(40,16,20,.86)");gr.addColorStop(1,"rgba(28,11,15,.72)");}
+    else{gr.addColorStop(0,"#2a0d12");gr.addColorStop(.5,"#150609");gr.addColorStop(1,"#0c0407");}
     m2.save();m2.filter="blur("+blur+"px)";
     m2.beginPath();m2.ellipse(MX,MY,rx*.94,ry*.94,0,0,Math.PI*2);m2.fillStyle=gr;m2.fill();
     m2.restore();
@@ -84,7 +89,7 @@
     sh2.addColorStop(0,"rgba(0,0,0,.75)");sh2.addColorStop(1,"rgba(0,0,0,0)");
     m2.fillStyle=sh2;m2.fillRect(0,MY-ry,mc.width,ry*1.05);
     /* أسنان علوية رقيقة، بس لما الفم يفتح كفاية */
-    if(openK>.3){
+    if(!sub&&openK>.3){
      const th=ry*(.30+.16*Math.min(1,openK));
      m2.fillStyle="rgba(212,204,188,"+(.45+.30*Math.min(1,openK)).toFixed(2)+")";
      m2.beginPath();
@@ -95,12 +100,28 @@
      m2.closePath();m2.fill();
     }
     /* لسان خفيف لما الفتحة تبقى كبيرة */
-    if(openK>.55){
+    if(!sub&&openK>.55){
      m2.fillStyle="rgba(118,44,54,"+(.30+.22*Math.min(1,openK)).toFixed(2)+")";
      m2.beginPath();m2.ellipse(MX,MY+ry*.62,rx*.44,ry*.34,0,0,Math.PI*2);m2.fill();
     }
     m2.restore();
     t.drawImage(mc,cx-MX,cyy-MY);
+    /* ظل تحت الشفة العليا + لمعة خفيفة على الشفة السفلى: بيدّي إحساس بالحركة
+       بدل ما العين تشوف «فتحة» بس. */
+    if(sub&&o>.03){
+     const shH=Math.max(1.5,mw*.10)*(.4+.6*Math.min(1,o));
+     t.save();
+     t.filter="blur("+Math.max(1,mw*.035).toFixed(1)+"px)";
+     const sg=t.createLinearGradient(0,lipTopY-shH,0,lipTopY+ry*.5);
+     sg.addColorStop(0,"rgba(0,0,0,0)");sg.addColorStop(.65,"rgba(0,0,0,"+(.20+.18*Math.min(1,o)).toFixed(2)+")");sg.addColorStop(1,"rgba(0,0,0,0)");
+     t.fillStyle=sg;t.fillRect(cx-rx*1.15,lipTopY-shH,rx*2.3,shH+ry*.5);
+     t.filter="none";
+     const hg=t.createLinearGradient(0,cyy+ry*.6,0,cyy+ry*2.6);
+     hg.addColorStop(0,"rgba(255,240,230,"+(.10+.10*Math.min(1,o)).toFixed(2)+")");hg.addColorStop(1,"rgba(255,240,230,0)");
+     t.save();t.filter="blur("+Math.max(1,mw*.03).toFixed(1)+"px)";
+     t.fillStyle=hg;t.beginPath();t.ellipse(cx,cyy+ry*1.5,rx*.62,Math.max(1,ry*.9),0,0,7);t.fill();t.restore();
+     t.restore();
+    }
    }
    /* تقويس الشفة: بنزحزح زوايا الفم لفوق/تحت بتشويه خفيف حوالين الزاوية */
    if(Math.abs(sm0)>.02){
