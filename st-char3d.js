@@ -22,7 +22,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
  /* طبقة 2D: صورة مسطحة بتتركّب مع المشهد 3D في نفس الكادر (2D + 3D في لقطة واحدة) */
- let L2D_IMG=null,L2D_URL="",L2D_LOADING="";
+ let L2D_IMG=null,L2D_URL="",L2D_LOADING="",L2D_PENDING=null;
  /* مظروف الصوت: مصفوفة ٣٠ قيمة في الثانية (٠..١) بتمشي مع زمن الأداة */
  let TENV=null,TENVFPS=30,TDUR=0,TNAME="";
  function mouthMesh(){
@@ -129,8 +129,9 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   if(L2D_LOADING!==p.l2d){
    L2D_LOADING=p.l2d;
    const im=new Image();
-   im.onload=function(){L2D_IMG=im;L2D_URL=p.l2d;L2D_LOADING=""};
-   im.onerror=function(){L2D_LOADING="";L2D_URL=p.l2d;L2D_IMG=null};
+   L2D_PENDING=im;   /* لازم نحتفظ بمرجع للصورة وهي بتتحمّل، وإلا الـGC بياخدها قبل ما onload ينطق */
+   im.onload=function(){L2D_PENDING=null;L2D_IMG=im;L2D_URL=p.l2d;L2D_LOADING="";try{if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){}};
+   im.onerror=function(){L2D_PENDING=null;L2D_LOADING="";L2D_URL=p.l2d;L2D_IMG=null};
    im.src=p.l2d;
   }
   return null;
