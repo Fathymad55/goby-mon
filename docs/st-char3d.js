@@ -75,6 +75,21 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   LOADER=new THREE.GLTFLoader();cb();
  }
 
+ /* تكستشر الظل: أبيض في النص وبيتلاشى للأطراف — بيستخدم كخريطة شفافية مع لون أسود */
+ let GTEX=null;
+ function groundTex(){
+  if(GTEX)return GTEX;
+  const c=document.createElement("canvas");c.width=c.height=256;
+  const x=c.getContext("2d");
+  const gr=x.createRadialGradient(128,128,8,128,128,128);
+  gr.addColorStop(0,"rgba(255,255,255,.95)");
+  gr.addColorStop(.45,"rgba(255,255,255,.55)");
+  gr.addColorStop(.78,"rgba(255,255,255,.14)");
+  gr.addColorStop(1,"rgba(255,255,255,0)");
+  x.fillStyle=gr;x.fillRect(0,0,256,256);
+  GTEX=new THREE.CanvasTexture(c);
+  return GTEX;
+ }
  function build(p,VW,VH){
   if(!R){
    const c=document.createElement("canvas");
@@ -89,8 +104,11 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   const f=new THREE.DirectionalLight(0x9fb6ff,.5);f.position.set(3,2,-3);S.add(f);
   GRP=new THREE.Group();S.add(GRP);
   if(p.ground){
-   const g=new THREE.Mesh(new THREE.CircleGeometry(1.2,48),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.28}));
-   g.rotation.x=-Math.PI/2;GRP.add(g);
+   /* ظل أرضي ناعم: قرص بتدرّج شفافية بيتلاشى عند الحواف.
+      القرص الحاد كان بيتشاف من الكاميرا الأفقية كخط أسود عريض بيقطع المجسم. */
+   const g=new THREE.Mesh(new THREE.CircleGeometry(1.2,64),
+     new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.30,map:groundTex(),depthWrite:false}));
+   g.rotation.x=-Math.PI/2;g.renderOrder=-1;GRP.add(g);GRP.userData.gnd=g;
   }
  }
 
@@ -250,6 +268,15 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    }else setMouth(0);
   }
   place(p);
+  /* الأرضية بتتلاشى لما الكاميرا تبقى أفقية: القرص بيتشاف ساعتها من الحرف كخط بيقطع الكادر */
+  if(GRP&&GRP.userData.gnd){
+   const gnd=GRP.userData.gnd;
+   const dy=CAM.position.y-gnd.position.y;
+   const hd=Math.hypot(CAM.position.x-gnd.position.x,CAM.position.z-gnd.position.z);
+   const ang=Math.atan2(dy,Math.max(.001,hd))*180/Math.PI;
+   const k=Math.max(0,Math.min(1,(ang-2)/18));
+   gnd.material.opacity=.30*k; gnd.visible=k>0.02;
+  }
   /* حركة القرش في مساره: إزاحة أفقية بنروح ونيجي، وفوقها الزعنفة/الذيل من الكليب.
      الكاميرا بتتحسب من الصندوق المخزّن (مش من مكان المجسم الحالي) فالمجسم بيعبر الكادر فعلًا. */
   if(GRP&&MX){
