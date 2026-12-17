@@ -13,13 +13,13 @@
   teen:{f:"vendor/models/teen_lite.glb",l:"مراهق"},
   lp_man:{f:"vendor/models/talk_man.glb",l:"راجل (كلام)"},
   lp_woman:{f:"vendor/models/talk_woman.glb",l:"ست (كلام)"},
-  shark:{f:"vendor/models/shark_lp.glb",l:"قرش (سباحة)"},
-  reef:{f:"vendor/models/reef_shark.glb",l:"قرش الشعاب (جديد)"}
+  shark:{f:"vendor/models/reef_shark.glb",l:"قرش (سباحة)"},
+  shark_lp:{f:"vendor/models/shark_lp.glb",l:"قرش قديم (low-poly)"}
  };
  /* الشخصيتين دول عليهم morph target اسمه boca بيفتح البق، فبنحركه من مظروف الصوت */
  const TALKERS={lp_man:1,lp_woman:1};
  /* dist/ty مقيسين: على 9:16 الجسم بياخد 77% من الارتفاع بهامش 11% فوق و13% تحت (كان الراس بتخرج) */
-const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,camPan:0,life:0,l2d:"",l2dOn:0,l2dFront:0,l2dSize:1,l2dDepth:1.6,l2dX:0};
+const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#20232c",ground:1,label:"",talkGain:1,spd:1,camPan:0,life:0,l2d:"",l2dOn:0,l2dFront:0,l2dSize:1,l2dDepth:1.6,l2dX:0};
 
  let R=null,S=null,CAM=null,GRP=null,MX=null,SIG="",CACHE={},LOADER=null,LOADING={};
  /* طبقة 2D: صورة مسطحة بتتركّب مع المشهد 3D في نفس الكادر (2D + 3D في لقطة واحدة) */
@@ -222,7 +222,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
       بتتربط على عظام مش موجودة والمجسم بيفضل واقف مكانه (تاني شخصية في نفس الجلسة) */
    if(!MX||GRP.userData.mxRoot!==gl.scene){MX=new THREE.AnimationMixer(gl.scene);GRP.userData.mxRoot=gl.scene}
    MX.stopAllAction();
-   const ALIAS={walk:["walk","andar","marcha","swim"],run:["run","correr","swim"],idle:["idle","parado","stand","swim"]};
+   const ALIAS={walk:["walk","andar","marcha","swim"],run:["swim_fast","run","correr","swim"],idle:["idle","parado","stand","swim"]};
    let clip=null;
    for(const nm of (ALIAS[want]||[want])){clip=clips.find(a=>new RegExp(nm,"i").test(a.name));if(clip)break}
    if(!clip&&want==="idle")clip=clips.find(a=>/walk|andar/i.test(a.name));
@@ -232,7 +232,8 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
   if(MX&&GRP.userData.clip){
    const dur=GRP.userData.clip.duration||1;
    const tt=want==="idle"?(p.t0||0):((p.t0||0)+t)%dur;
-   MX.setTime(tt);
+   /* سرعة الحركة: بتضاعف زمن الكليب، مفيدة للسباحة البطيئة */
+   MX.setTime(tt*((p.spd==null?1:p.spd)||1));
   }
   /* حركة البق من مظروف الصوت — على الشخصيتين اللي عليهم morph بoca */
   if(TALKERS[p.who]){
@@ -306,6 +307,7 @@ const DEF={w:1080,h:1080,who:"man",act:"walk",t0:0,spin:0,dist:2.4,ty:0.1,bg:"#2
    ${rng("dist","المسافة",1.4,4,.05)}
    ${rng("ty","ارتفاع الكادر",-.6,.6,.02)}
    ${rng("t0","بداية الحركة (ث)",0,4,.05)}
+   ${rng("spd","سرعة الحركة×",.25,3,.05)}
    <label class="ds-lab">نص تحت الشخصية (اختياري)</label>
    <input class="ds-in" id="cLab" value="${String(p.label).replace(/"/g,"&quot;")}">
    <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div></div>
