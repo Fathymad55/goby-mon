@@ -127,7 +127,7 @@ if os.path.isdir(d+"/sound"):
 os.makedirs(o+"/vendor/three",exist_ok=True)
 for _f in os.listdir(d+"/vendor/three"):
     shutil.copyfile(d+"/vendor/three/"+_f,o+"/vendor/three/"+_f)
-for _d in ("three3","models"):
+for _d in ("three3","models","asr"):
     _src=d+"/vendor/"+_d
     if not os.path.isdir(_src): continue
     for _root,_dirs,_fs in os.walk(_src):
