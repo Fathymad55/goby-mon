@@ -55,6 +55,7 @@
   R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
   R.setSize(cv.width,cv.height,false); R.setPixelRatio(1);
   try{if(THREE.ACESFilmicToneMapping){R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.02}}catch(e){}
+  try{R.shadowMap.enabled=!!(p.shadows!==0&&p.shadows!==false);R.shadowMap.type=THREE.PCFSoftShadowMap}catch(e){}
   if(R.outputColorSpace!==undefined&&THREE.SRGBColorSpace)R.outputColorSpace=THREE.SRGBColorSpace;
   S=new THREE.Scene(); S.background=new THREE.Color(p.bg||"#0e141c");
   if(p.room!=="open")S.fog=new THREE.Fog(new THREE.Color(p.bg||"#0e141c"),40,120);
@@ -64,7 +65,7 @@
   const mat=(c,r,m)=>new THREE.MeshStandardMaterial({color:new THREE.Color(c),roughness:r==null?.85:r,metalness:m||0});
   if(p.room!=="open"){
    const fl=new THREE.Mesh(new THREE.PlaneGeometry(W*1.6,D*1.6),mat(p.ground,.95,0));
-   fl.rotation.x=-Math.PI/2; ROOT.add(fl);
+   fl.rotation.x=-Math.PI/2; fl.receiveShadow=true; ROOT.add(fl);
    const wallM=mat(p.wall,.9,0);
    const back=new THREE.Mesh(new THREE.BoxGeometry(W,H,1),wallM); back.position.set(0,H/2,-D/2); ROOT.add(back);
    const left=new THREE.Mesh(new THREE.BoxGeometry(1,H,D),wallM); left.position.set(-W/2,H/2,0); ROOT.add(left);
@@ -86,6 +87,12 @@
   }
   S.add(new THREE.HemisphereLight(0xdfe9ff,0x2a2f36,(+p.amb||.6)));
   const key=new THREE.DirectionalLight(0xfff2e0,Math.max(.05,+p.key||1)); key.position.set(14,22,10); S.add(key);
+  try{
+   key.castShadow=!!(p.shadows!==0&&p.shadows!==false);
+   key.shadow.mapSize.width=key.shadow.mapSize.height=1024;
+   const sc=key.shadow.camera; sc.left=-W*.9; sc.right=W*.9; sc.top=H*1.6; sc.bottom=-H*.6; sc.near=1; sc.far=90; sc.updateProjectionMatrix();
+   key.shadow.bias=-0.0008;
+  }catch(e){}
   const warm=new THREE.PointLight(0xffb066,Math.max(0,+p.warm||0)*1.6,60); warm.position.set(-8,7,4); S.add(warm);
   const cool=new THREE.PointLight(0x88bbff,Math.max(0,+p.warm||0)*.9,50); cool.position.set(9,6,-6); S.add(cool);
   (p.items||[]).forEach(rec=>{
@@ -94,6 +101,7 @@
     obj.position.set(+rec.x||0,0,+rec.z||0);
     obj.rotation.y=+rec.ry||0;
     obj.scale.setScalar((+rec.s||1));
+    try{obj.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})}catch(e){}
     ROOT.add(obj);
    });
   });
