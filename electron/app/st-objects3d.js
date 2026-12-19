@@ -17,23 +17,52 @@
     wireframe:!!p.wire,transparent:true,opacity:.96});
   return new THREE.MeshBasicMaterial({color:new THREE.Color(c)});
  }
-function loadGlbInto(GRP,p){
+const GLBCACHE={}; /* المشهد المحمّل بيتخزن — إعادة البناء بتضيفه فورًا بدل ما يختفي */
+function loadGlbInto(_grp,p){
   const it=(window.MODELS3D||[]).find(m=>m.id===p.model);
   if(!it)return;
   const go=()=>{
    try{
     const L=new THREE.GLTFLoader();
+    if(GLBCACHE[it.id]){ try{ GRP.add(GLBCACHE[it.id]); try{if(window.S)S.dirty=true;if(window.STU&&STU.paintNow)STU.paintNow();if(window.reqFull)window.reqFull();else if(window.req)window.req()}catch(e){} }catch(e){} return }
     L.load(it.file,g=>{
      try{
       const o=g.scene;
-      const sm=it.size_m||[1,1,1];
-      const k=4/Math.max(.001,Math.max(sm[0],sm[1],sm[2]));
-      o.scale.setScalar(k);
-      o.position.y=-(sm[1]*k)/2;
+      /* المقاس الحقيقي من الـbounding box بتاع المجسم نفسه — بيانات size_m في المكتبة
+         مش مضمونة (مجسمات بتتحمل بمقاسات مختلفة تمامًا) وكانت بتخلي المجسم يطلع بره الكادر
+         أو صغير جدًا فيبقى الكادر فاضي. بنوسّطه ونكبّره لمقاس ثابت ٣.٦ وحدة. */
+      try{
+       const box=new THREE.Box3().setFromObject(o);
+       const sz=new THREE.Vector3(); box.getSize(sz);
+       const maxD=Math.max(sz.x,sz.y,sz.z)||1;
+       /* المقاس المناسب بيتحسب من الكادر نفسه (fov + نسبة العرض) — ٣.٦ وحدة كانت
+          بتعدّي الكادر في الريلز الرأسي فالمجسم كان بيطلع مقصوص/بره الشاشة. */
+       let fit=3.6;
+       try{
+        const vExt=2*Math.abs(CAM.position.z||7)*Math.tan((CAM.fov||45)*Math.PI/360);
+        const hExt=vExt*(CAM.aspect||1);
+        fit=.78*Math.min(vExt,hExt);
+       }catch(e){}
+       const k=fit/maxD;
+       o.scale.setScalar(k);
+       const box2=new THREE.Box3().setFromObject(o);
+       const c=new THREE.Vector3(); box2.getCenter(c);
+       o.position.sub(c);
+      }catch(e){
+       const sm=it.size_m||[1,1,1];
+       const k=4/Math.max(.001,Math.max(sm[0],sm[1],sm[2]));
+       o.scale.setScalar(k);o.position.y=-(sm[1]*k)/2;
+      }
       o.traverse(n=>{if(n.isMesh&&n.material){n.material.envMapIntensity=1;if(n.material.metalness!=null)n.material.metalness=Math.min(1,(n.material.metalness||0)+.15*(p.metal||0))}});
-      GRP.add(o);
+      GLBCACHE[it.id]=o;
+      /* بنضيف على المجموعة الحالية وقت ما التحميل يخلص — مش المجموعة اللي كانت موجودة
+         وقت بدء التحميل (لو البناء اتعاد في النص، المجسم كان بيضيع ويطلع فاضي). */
+      (GRP||_grp).add(o);
       /* المجسم بيتحمّل بعد ما الفريم اترسم — من غير طلب رسمة جديدة المعاينة بتفضل فاضية */
-      try{ if(window.S)S.dirty=true; if(window.reqFull)window.reqFull(); else if(window.req)window.req(); }catch(e){}
+      try{ if(window.S)S.dirty=true;
+        if(window.STU&&STU.paintNow)STU.paintNow();
+        if(window.reqFull)window.reqFull(); else if(window.req)window.req();
+      }catch(e){}
      }catch(e){}
     },undefined,()=>{});
    }catch(e){}
@@ -256,6 +285,7 @@ function loadGlbInto(GRP,p){
   h.querySelector("#oWire").onclick=()=>ctx.set({wire:p.wire?0:1},true);
  }
 
+ window.OBJ3DDBG=function(){return {grpChildren:GRP?GRP.children.length:-1, cache:Object.keys(GLBCACHE), hasLoader:!!(window.THREE&&THREE.GLTFLoader), models:(window.MODELS3D||[]).length}};
  STC.reg({id:ID,name:"مكتبة مجسمات 3D",cat:"3D",icon:IG("cube",16),
   desc:"ذرة، DNA، جزيء، ترس، كوكب، درع، صاروخ، هرم، شبكة، خلية، قلب، كرة أرضية، صندوق أدوات",
   help:"اختار المجسم ولفّه بسرعة والإضاءة والخامات. كل مجسم هندسة حقيقية بتلف في 3D.",
