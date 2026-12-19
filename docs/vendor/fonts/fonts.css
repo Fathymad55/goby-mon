@@ -137,3 +137,20 @@
 /* Noto Naskh Arabic — SIL OFL 1.1 */
 @font-face{font-family:'Noto Naskh Arabic SB';font-style:normal;font-weight:400;font-display:swap;src:url(./Naskh-400-arabic.woff2) format('woff2')}
 @font-face{font-family:'Noto Naskh Arabic SB';font-style:normal;font-weight:700;font-display:swap;src:url(./Naskh-700-arabic.woff2) format('woff2')}
+
+/* خطوط الكتابة اليدوية — كلها SIL Open Font License 1.1 */
+@font-face{font-family:'Aref Ruqaa HW';font-style:normal;font-weight:400;font-display:swap;src:url(./ArefRuqaa-400-arabic.woff2) format('woff2')}
+@font-face{font-family:'Aref Ruqaa HW';font-style:normal;font-weight:400;font-display:swap;src:url(./ArefRuqaa-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Aref Ruqaa HW';font-style:normal;font-weight:700;font-display:swap;src:url(./ArefRuqaa-700-arabic.woff2) format('woff2')}
+@font-face{font-family:'Aref Ruqaa HW';font-style:normal;font-weight:700;font-display:swap;src:url(./ArefRuqaa-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Katibeh HW';font-style:normal;font-weight:400;font-display:swap;src:url(./Katibeh-400-arabic.woff2) format('woff2')}
+@font-face{font-family:'Katibeh HW';font-style:normal;font-weight:400;font-display:swap;src:url(./Katibeh-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Lateef HW';font-style:normal;font-weight:400;font-display:swap;src:url(./Lateef-400-arabic.woff2) format('woff2')}
+@font-face{font-family:'Lateef HW';font-style:normal;font-weight:400;font-display:swap;src:url(./Lateef-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Lateef HW';font-style:normal;font-weight:700;font-display:swap;src:url(./Lateef-700-arabic.woff2) format('woff2')}
+@font-face{font-family:'Lateef HW';font-style:normal;font-weight:700;font-display:swap;src:url(./Lateef-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Caveat HW';font-style:normal;font-weight:400;font-display:swap;src:url(./Caveat-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Caveat HW';font-style:normal;font-weight:700;font-display:swap;src:url(./Caveat-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Dancing Script HW';font-style:normal;font-weight:400;font-display:swap;src:url(./DancingScript-400-latin.woff2) format('woff2')}
+@font-face{font-family:'Dancing Script HW';font-style:normal;font-weight:700;font-display:swap;src:url(./DancingScript-700-latin.woff2) format('woff2')}
+@font-face{font-family:'Indie Flower HW';font-style:normal;font-weight:400;font-display:swap;src:url(./IndieFlower-400-latin.woff2) format('woff2')}
