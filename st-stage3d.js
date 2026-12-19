@@ -27,25 +27,37 @@
  }
  function itemDef(id){ return (window.MODELS3D||[]).find(m=>m.id===id) }
  function addModel(rec,cb){
-  if(LOADED[rec.id]){ cb(LOADED[rec.id].clone(true)); return }
-  const it=itemDef(rec.id); if(!it){cb(null);return}
+  window.__STG=window.__STG||{calls:[]}; window.__STG.calls.push('add:'+rec.id);
+  if(LOADED[rec.id]){ window.__STG.calls.push('cache:'+rec.id); cb(LOADED[rec.id].clone(true)); return }
+  const it=itemDef(rec.id); window.__STG.calls.push('def:'+(it?it.file:'MISSING')); if(!it){cb(null);return}
   ensureLoader(ok=>{
-   if(!ok){cb(null);return}
+   if(!ok){try{window.__STGERR='loader script failed'}catch(_){};cb(null);return}
    try{
-    new THREE.GLTFLoader().load(it.file,g=>{
-     const o=g.scene;
-     /* المقاس: بنطبّع أطول ضلع لـ١٠ وحدات، وبعدين مقياس العنصر بيلعب من هناك */
-     const box=new THREE.Box3().setFromObject(o),sz=new THREE.Vector3();box.getSize(sz);
-     const maxD=Math.max(sz.x,sz.y,sz.z)||1;
-     const holder=new THREE.Group();
-     o.scale.setScalar(10/maxD);
-     box.setFromObject(o);box.getSize(sz);
-     o.position.set(-(box.min.x+sz.x/2),-box.min.y,-(box.min.z+sz.z/2));
-     holder.add(o);holder.userData.src=rec.id;
-     LOADED[rec.id]=holder;
-     cb(holder.clone(true));
-     try{ if(window.STU&&STU.paintNow)STU.paintNow(); if(window.reqFull)reqFull(); else if(window.req)req() }catch(e){}
-    },undefined,()=>cb(null));
+    window.__STG.calls.push('start');
+    const _u=new URL(it.file,location.href).href; window.__STG.calls.push('url:'+_u);
+    const xhr=new XMLHttpRequest();
+    xhr.open('GET',_u,true); xhr.responseType='arraybuffer';
+    xhr.onload=()=>{
+     window.__STG.calls.push('xhr:'+xhr.status);
+     if(xhr.status!==200){window.__STGERR='http '+xhr.status;cb(null);return}
+     const buf=xhr.response;
+     new THREE.GLTFLoader().parse(buf,'',g=>{
+      window.__STG.calls.push('parsed');
+      const o=g.scene;
+      const box=new THREE.Box3().setFromObject(o),sz=new THREE.Vector3();box.getSize(sz);
+      const maxD=Math.max(sz.x,sz.y,sz.z)||1;
+      const holder=new THREE.Group();
+      o.scale.setScalar(10/maxD);
+      box.setFromObject(o);box.getSize(sz);
+      o.position.set(-(box.min.x+sz.x/2),-box.min.y,-(box.min.z+sz.z/2));
+      holder.add(o);holder.userData.src=rec.id;
+      LOADED[rec.id]=holder; window.__STG.calls.push('stored');
+      cb(holder.clone(true));
+      try{ if(window.STU&&STU.paintNow)STU.paintNow(); if(window.reqFull)reqFull(); else if(window.req)req() }catch(e){}
+     },err=>{window.__STGERR=String(err&&err.message||err);window.__STG.calls.push('parse-err');cb(null)});
+    };
+    xhr.onerror=()=>{window.__STGERR='xhr error';window.__STG.calls.push('xhr-err');cb(null)};
+    xhr.send();
    }catch(e){cb(null)}
   });
  }
@@ -111,6 +123,7 @@
  function render(cv,p,t){
   if(!window.THREE){const c=cv.getContext("2d");c.fillStyle="#141a2e";c.fillRect(0,0,cv.width,cv.height);
    c.fillStyle="#ff8a8a";c.font="bold 26px Cairo,sans-serif";c.textAlign="center";c.fillText("three.js مش محمّل",cv.width/2,cv.height/2);return}
+  window.__STG=window.__STG||{calls:[]}; window.__STG.calls.push('render items='+((p.items||[]).length));
   const sig=sigOf(p,cv);
   if(sig!==SIG||!S){SIG=sig;try{if(R){R.dispose();if(R.forceContextLoss)R.forceContextLoss()}}catch(e){}build(p,cv)}
   const T=Math.max(0,+t||0), D=Math.max(.5,+p.dur||6), u=Math.min(1,T/D), e=easeIO(u);
