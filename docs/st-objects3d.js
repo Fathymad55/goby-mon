@@ -32,6 +32,8 @@ function loadGlbInto(GRP,p){
       o.position.y=-(sm[1]*k)/2;
       o.traverse(n=>{if(n.isMesh&&n.material){n.material.envMapIntensity=1;if(n.material.metalness!=null)n.material.metalness=Math.min(1,(n.material.metalness||0)+.15*(p.metal||0))}});
       GRP.add(o);
+      /* المجسم بيتحمّل بعد ما الفريم اترسم — من غير طلب رسمة جديدة المعاينة بتفضل فاضية */
+      try{ if(window.S)S.dirty=true; if(window.reqFull)window.reqFull(); else if(window.req)window.req(); }catch(e){}
      }catch(e){}
     },undefined,()=>{});
    }catch(e){}
