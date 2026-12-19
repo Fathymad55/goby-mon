@@ -181,6 +181,10 @@
   if(tt)tt.onchange=()=>ctx.set({camTo:tt.value},true);
   if(tg)tg.onchange=()=>ctx.set({target:tg.value},true);
  }
+ window.STAGE3DDBG=function(){try{
+  const o={kids:ROOT?ROOT.children.length:-1, sig:!!S, loaded:Object.keys(LOADED)};
+  if(ROOT){o.list=ROOT.children.map(c=>{const b=new THREE.Box3().setFromObject(c);const v=new THREE.Vector3();b.getSize(v);return {n:c.children.length,size:[Math.round(v.x),Math.round(v.y),Math.round(v.z)],pos:[Math.round(c.position.x),Math.round(c.position.y),Math.round(c.position.z)]}}) }
+  return o}catch(e){return {err:String(e)}}};
  STC.reg({id:ID,name:"مسرح 3D",cat:"3D",icon:(window.IG?IG("cube",16):null),
   desc:"مشهد 3D حقيقي: هنجر أو أوضة + أي مجسمات من المكتبة + إضاءة + كاميرا بتدخل أو بتلف",
   help:"بتحط مجسمات في مكان واحد (طايرة جوّه هنجر مثلًا) وتظبط الكاميرا تدخل عليهم أو تلف حواليهم. الرندر بيتصدّر زي أي كليب.",
