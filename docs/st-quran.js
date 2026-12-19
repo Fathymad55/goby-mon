@@ -22,13 +22,16 @@
   { f: "Muhammad_Ayyoub_128kbps", n: "محمد أيوب" },
   { f: "Hudhaify_128kbps", n: "علي الحذيفي" }
  ];
- const FONTS = [["AmiriSB", "أميري (نسخ)"], ["Noto Naskh Arabic", "نسخ نوتو"], ["Reem Kufi", "ريم كوفي"], ["Almarai", "المراعي"]];
+ /* خطوط عربية محزومة فعلًا في vendor/fonts (مش أسماء على الفاضي): أميري قرآن للنص العثماني،
+    أميري النسخي، وكايرو/تجوال للنصوص العادية. لو الخط مش موجود المتصفح بيستبدله بخط عشوائي
+    والعلامات بتتبهدل — عشان كده بنحمّل الخط قبل الرسم. */
+ const FONTS = [["Noto Naskh Arabic SB", "نسخ نوتو (الأفضل للنص العثماني)"], ["Cairo", "كايرو"], ["Tajawal", "تجوال"]];
  const BGS = [["night", "ليل ونجوم"], ["mosque", "مسجد"], ["orn", "زخرفة إسلامية"], ["paper", "ورق"], ["grad", "تدرّج هادي"]];
  const PAL = [["ذهبي", "#ffe9a8", "#c99b2e"], ["أبيض", "#ffffff", null], ["زمردي", "#dcffe9", "#2e8b57"], ["سماوي", "#dff3ff", "#2f6fa8"], ["وردي هادي", "#ffe4ef", "#a83a63"]];
  const ANI = [["بدون", ""], ["ظهور متدرج", "fadeUp"], ["بوب", "pop"], ["ضباب", "blurIn"]];
  const FRAMES = { reels: { w: 1080, h: 1920 }, wide: { w: 1920, h: 1080 }, square: { w: 1080, h: 1080 } };
  const DEF = {
-  frame: "reels", sur: 0, from: 1, to: 3, rec: REC[0].f, font: "AmiriSB", size: 92,
+  frame: "reels", sur: 0, from: 1, to: 3, rec: REC[0].f, font: "Noto Naskh Arabic SB", size: 92,
   pal: 0, bg: "night", ani: "fadeUp", credit: 1, dur: 5
  };
  const BASMALA = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
@@ -195,6 +198,15 @@
   if (cur) lines.push(cur);
   return lines;
  }
+ /* الخط لازم يكون محمّل قبل ما نرسم على الكانفس، وإلا أول فريم بيطلع بخط بديل */
+ const loaded = new Set();
+ function q(f){ return '"' + f + '"' }
+ function preloadFont(fam, px) {
+  const k = fam + "|" + px;
+  if (loaded.has(k) || !document.fonts) return;
+  loaded.add(k);
+  try { document.fonts.load("700 " + (px || 64) + "px " + fam).catch(function () { }); } catch (e) { }
+ }
  function render(cv, p, t) {
   const T = size(p);
   if (cv.width !== T.w || cv.height !== T.h) { cv.width = T.w; cv.height = T.h; }
@@ -215,6 +227,7 @@
   const pal = PAL[Math.min(PAL.length - 1, +p.pal || 0)];
   const sizePx = Math.round(Math.max(18, Math.min(240, +p.size || 92)) * (portrait ? W / 1080 : H / 1080) * (portrait ? 1 : .92));
   const fam = (FONTS.find(f => f[0] === p.font) || FONTS[0])[0];
+  preloadFont(fam, sizePx);
 
   /* حركة دخول الآية */
   const dur = durs[idx] || 3, prog = Math.max(0, Math.min(1, local / Math.min(1.1, dur * .6)));
@@ -237,14 +250,14 @@
   const availH = H * (portrait ? .58 : .54);
   let px = sizePx, lines = [];
   for (let guard = 0; guard < 14; guard++) {
-   x.save(); x.direction = "rtl"; x.font = "700 " + px + "px " + fam + ", AmiriSB, serif";
+   x.save(); x.direction = "rtl"; x.font = "700 " + px + "px " + q(fam) + ", serif";
    lines = wrap(x, ayahText(it.s, it.a), maxW); x.restore();
    if (lines.length * px * 1.62 <= availH || px <= 22) break;
    px = Math.max(22, Math.round(px * .9));
   }
   x.save();
   x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
-  x.font = "700 " + px + "px " + fam + ", AmiriSB, serif";
+  x.font = "700 " + px + "px " + q(fam) + ", serif";
   const lh = px * 1.62, blockH = lines.length * lh;
   const cy = portrait ? H * .5 : H * .52;
   x.globalAlpha = alpha;
@@ -270,7 +283,7 @@
   /* البسملة لو أول آية في سورة مش الفاتحة ومش التوبة */
   if (it.a === 1 && p.sur !== 0 && p.sur !== 8) {
    x.save(); x.globalAlpha = .8; x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
-   x.font = "700 " + Math.round(sizePx * .3) + "px " + fam + ", AmiriSB, serif"; x.fillStyle = pal[1];
+   x.font = "700 " + Math.round(sizePx * .3) + "px " + q(fam) + ", serif"; x.fillStyle = pal[1];
    x.fillText(BASMALA, W / 2, topY + sizePx * .85);
    x.restore();
   }
@@ -344,7 +357,9 @@
   /* أول ما تفتح الأداة: نحمّل التلاوة لو الكاش فاضي، عشان التوقيت يبقى حقيقي */
   if (book() && listOf(p).some(it => !cached(p.rec, it.s, it.a))) {
    ensureAudio(p, (a, b) => { if (st && document.body.contains(st)) st.textContent = "بحمّل التلاوة… " + a + " من " + b; })
-    .then(r => { if (r && r.total) setDur(Math.max(2, Math.ceil(r.total))); })
+    .then(r => { if (r && r.total) { setDur(Math.max(2, Math.ceil(r.total)));
+     const s2 = document.querySelector("#qSt");
+     if (s2) s2.textContent = status.error ? status.error : ("جاهز: " + r.list.length + " آية، التلاوة " + r.total.toFixed(1) + " ثانية. المدة " + Math.max(2, Math.ceil(r.total)) + " ث."); } })
     .catch(e => { if (st) st.textContent = "محتاج إنترنت لتحميل التلاوة مرة واحدة: " + String(e.message || e); });
   }
  }
