@@ -17,6 +17,47 @@
   base:{dir:"whisper-base",label:"احتياطي — whisper-base",mb:79,kind:"whisper"}
  };
  let T=null, LOADED={}, ov=null, busy=false, lastSegs=null;
+ /* تصليح الكلمات الملتصقة: الموديل ساعات بيطلع كلمتين ملزوقين («وعشرونالعامل»).
+    بنقسّمهم بكام قاموس كلمات عربي شائع جوّه التطبيق (vendor/asr/ar-words.txt) —
+    تقسيم بس، مفيش تغيير حروف، ولو مفيش تقسيم كل أجزاؤه كلمات معروفة بنسيب الكلمة زي ما هي. */
+ let WORDS=null;
+ const HAR=/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g;
+ function normAr(w){return w.replace(HAR,"").replace(/[أإآٱ]/g,"ا").replace(/[ىي]/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\u0621-\u064A]/g,"")}
+ async function loadWords(){
+  if(WORDS)return WORDS;
+  WORDS=new Map();
+  try{
+   const r=await fetch("vendor/asr/ar-words.txt"); if(!r.ok)return WORDS;
+   const t=await r.text();
+   for(const ln of t.split("\n")){const i=ln.lastIndexOf(" ");if(i<1)continue;const w=ln.slice(0,i).trim(),c=+ln.slice(i+1);if(w&&c>0)WORDS.set(w,c)}
+  }catch(e){}
+  return WORDS;
+ }
+ function splitWord(w,W){
+  /* متحفظ جدًا: كلمة طويلة (١٠ حروف وأكتر) ونقسّمها لجزأين بس،
+     وكل جزء ٣ حروف على الأقل وشائع — عشان منبوظش أسماء علم زي «الفاروس». */
+  if(w.length<10)return null;
+  let best=null;
+  for(let i=3;i<=w.length-3;i++){
+   const a=w.slice(0,i),b=w.slice(i);
+   if(!W.has(a)||!W.has(b))continue;
+   const ca=W.get(a),cb=W.get(b);
+   if(ca<1000||cb<1000)continue;
+   const sc=Math.log(ca)+Math.log(cb);
+   if(!best||sc>best.sc)best={sc,parts:[a,b]};
+  }
+  return best?best.parts:null;
+ }
+ function fixWords(text,W){
+  if(!W||!W.size)return text;
+  return String(text||"").split(/\s+/).map(t=>{
+   const n=normAr(t);
+   if(!n||W.has(n))return t;
+   const parts=splitWord(n,W);
+   return parts?parts.join(" "):t;
+  }).join(" ").trim();
+ }
+
  const $=s=>document.querySelector(s);
  const status=m=>{const e=$("#asrSt");if(e)e.textContent=m};
 
@@ -93,11 +134,14 @@
    const {words,frames}=ctcDecode(out.logits,vocab);
    const frameSec=(audio.length/16000)/frames;
    const segs=group(words,frameSec,42,3.6);
+   const W=await loadWords();
+   segs.forEach(s=>{s.text=fixWords(s.text,W)});
    return {text:segs.map(s=>s.text).join(" "),segments:segs};
   }
   const r=await o.pipe(audio,{language:"ar",task:"transcribe",return_timestamps:true,chunk_length_s:30,stride_length_s:5});
-  const segs=(r.chunks||[]).map(c=>({start:c.timestamp[0]||0,end:(c.timestamp[1]||((c.timestamp[0]||0)+3)),text:(c.text||"").trim()})).filter(s=>s.text);
-  return {text:r.text||segs.map(s=>s.text).join(" "),segments:segs.length?segs:[{start:0,end:Math.min(5,audio.length/16000),text:(r.text||"").trim()}]};
+  const W=await loadWords();
+  const segs=(r.chunks||[]).map(c=>({start:c.timestamp[0]||0,end:(c.timestamp[1]||((c.timestamp[0]||0)+3)),text:fixWords((c.text||"").trim(),W)})).filter(s=>s.text);
+  return {text:fixWords(r.text||segs.map(s=>s.text).join(" "),W),segments:segs.length?segs:[{start:0,end:Math.min(5,audio.length/16000),text:fixWords((r.text||"").trim(),W)}]};
  }
  function srt(segs){
   const ts=v=>{const h=Math.floor(v/3600),m=Math.floor(v%3600/60),s=Math.floor(v%60),ms=Math.round((v-Math.floor(v))*1000);
