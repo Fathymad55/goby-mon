@@ -30,7 +30,10 @@
  const num=v=>Math.abs(v)>=1000?Math.round(v).toLocaleString("en-US"):(Math.round(v*10)/10).toString();
  const unitOf=(d,p)=>(d.u==null||d.u==="def")?(p.suffix||""):d.u==="none"?"":d.u;
  const nf=(v,p,d)=>num(v)+(d?unitOf(d,p):(p.suffix||""));
- function rowsOf(p){return(Array.isArray(p.rows)&&p.rows.length?p.rows.map(r=>({l:String(r.l==null?"":r.l),v:parseFloat(r.v)||0,u:r.u==null?"def":r.u})):parse(p.data).map(r=>({l:r.l,v:r.v,u:"def"})))}
+ /* أي صف جاي من مشروع محفوظ أو من ctx.set ممكن يكون null (صفوف اتشالت/اتحركت)،
+    وكان بيرمي «Cannot read properties of undefined (reading 'l')» ويمنع الرسم كله. */
+ function cleanRows(a){return (Array.isArray(a)?a:[]).filter(r=>r&&typeof r==='object').map(r=>({l:String(r.l==null?'':r.l),v:parseFloat(r.v)||0,u:r.u==null?'def':r.u}))}
+ function rowsOf(p){return(Array.isArray(p.rows)&&p.rows.length?cleanRows(p.rows):cleanRows(parse(p.data)))}
  function prep(p){let R=rowsOf(p);const all=R.slice();
   if(p.sort==="desc")R=R.map((r,i)=>[r,i]).sort((a,b)=>b[0].v-a[0].v||a[1]-b[1]).map(a=>a[0]);
   else if(p.sort==="asc")R=R.map((r,i)=>[r,i]).sort((a,b)=>a[0].v-b[0].v||a[1]-b[1]).map(a=>a[0]);
@@ -223,9 +226,9 @@
   h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
   const bind=(id,k)=>h.querySelector(id).oninput=e=>ctx.set({[k]:e.target.value});
   bind("#chTi","title");bind("#chSu","sub");bind("#chSf","suffix");
-  let rows=(Array.isArray(p.rows)&&p.rows.length?p.rows:parse(p.data).map(r=>({l:r.l,v:r.v,u:"def"}))).map(r=>Object.assign({},r));
+  let rows=(Array.isArray(p.rows)&&p.rows.length?cleanRows(p.rows):cleanRows(parse(p.data))).map(r=>Object.assign({},r));
   const msg=h.querySelector("#chMsg"),box=h.querySelector("#chRows"),UN=[["def","الوحدة العامة"],["%","٪"],["none","بدون"],["ج.م","ج.م"],["كجم","كجم"],["كم","كم"],["مليون","مليون"]];
-  const sync=()=>{ctx.set({rows:rows.map(r=>Object.assign({},r)),data:rows.map(r=>r.l+","+r.v).join("\n")})};
+  const sync=()=>{rows=cleanRows(rows);ctx.set({rows:rows.map(r=>Object.assign({},r)),data:rows.map(r=>r.l+","+r.v).join("\n")})};
   const st="padding:6px;font-size:13px;border-radius:7px;border:1px solid #2b3d54;background:#121c2a;color:#e4eaf2;";
   function draw(){box.innerHTML="";rows.forEach((r,i)=>{const d=document.createElement("div");d.style.cssText="display:flex;gap:4px;align-items:center;margin:4px 0";
    const l=document.createElement("input");l.className="ds-in";l.value=r.l;l.placeholder="الاسم";l.style.cssText=st+"flex:1.6;min-width:0";l.oninput=()=>{r.l=l.value;sync()};
