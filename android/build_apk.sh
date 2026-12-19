@@ -57,6 +57,9 @@ rm -rf "$HERE/assets/web"
 if [ ! -f "$ROOT/docs/index.html" ]; then echo "docs/index.html missing - run: python3 build.py" >&2; exit 2; fi
 cp -r "$ROOT/docs" "$HERE/assets/web"
 rm -f "$HERE/assets/web/android.json"
+# الموديل الكبير للتفريغ (249 ميجا) مش بيتحط في الـAPK — بيخلي التطبيق تقيل؛
+# موجود في نسخة الويب والكمبيوتر لحد ما يتأكد إن الموبايل شايله.
+rm -rf "$HERE/assets/web/vendor/asr/whisper-small"
 rm -rf "$HERE/assets/inject"
 cp -r "$HERE/inject" "$HERE/assets/inject"
 mkdir -p "$HERE/res/drawable-nodpi"

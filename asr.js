@@ -7,13 +7,13 @@
 (function(){
  if(window.ASRUI)return;
  const MODELS={
-  fast:{dir:"ar-w2v2",label:"عربي — wav2vec2 (86 ميجا، أوفلاين)",mb:86,kind:"ctc"}
+  fast:{dir:"ar-w2v2",label:"سريع — wav2vec2 عربي (86 ميجا)",mb:86,kind:"ctc",ram:"~٣٠٠ ميجا"},
+  accurate:{dir:"whisper-small",remote:"Xenova/whisper-small",label:"أدق — whisper-small (249 ميجا · محتاج ~٢ جيجا رام فاضية)",mb:249,kind:"whisper",ram:"~2000"}
  };
  /* موديلات جاهزة في الكود بس مش ظاهرة لحد ما تتجرّب على جهاز حقيقي:
     whisper-base جرّبته هنا ووقع (التاب كراش من الرام)، وwhisper-small محتاج رام أكتر.
     سايبهم هنا عشان لما يتجرّبوا على جهاز فتحي يبقى الربط سطر واحد. */
  const MODELS_HIDDEN={
-  accurate:{dir:"whisper-small",label:"أدق — whisper-small",mb:338,kind:"whisper"},
   base:{dir:"whisper-base",label:"احتياطي — whisper-base",mb:79,kind:"whisper"}
  };
  let T=null, LOADED={}, ov=null, busy=false, lastSegs=null;
@@ -109,18 +109,23 @@
   const L=await lib(), m=MODELS[modelKey]||MODELS_HIDDEN[modelKey];
   if(!LOADED[m.dir]){
    onSt&&onSt("بيحمّل موديل "+m.label+"… (أول مرة بس)");
-   /* «أدق» مش جوّه التطبيق (338 ميجا): لو النت متاح بيتحمّل مرة واحدة ويتكاش،
-      ولو مفيش نت بنقولها صريحة بدل ما نقعد نستنى. */
-   if(modelKey==="accurate"){
-    const local=await fetch("vendor/asr/"+m.dir+"/config.json",{method:"HEAD"}).then(r=>r.ok).catch(()=>false);
-    if(!local){ L.env.allowRemoteModels=true; onSt&&onSt("بينزّل الموديل الأدق أول مرة (338 ميجا)… لازم نت"); }
-   }
    if(m.kind==="ctc"){
     const proc=await L.AutoProcessor.from_pretrained(m.dir);
     const net=await L.AutoModelForCTC.from_pretrained(m.dir,{dtype:"q4"});
     LOADED[m.dir]={proc,net};
    }else{
-    const pipe=await L.pipeline("automatic-speech-recognition",m.dir,{dtype:"q8"});
+    /* الموديل الأدق (249 ميجا) مش جوّه التطبيق: ملفاته أكبر من حد جيت هَب (100 ميجا للملف)،
+       فبينزل أول مرة من Hugging Face ويتكاش في المتصفح — بعدها بيشتغل أوفلاين. */
+    let mid=m.dir;
+    if(modelKey==="accurate"){
+     const local=await fetch("vendor/asr/"+m.dir+"/config.json",{method:"HEAD"}).then(r=>r.ok).catch(()=>false);
+     if(!local&&m.remote){
+      L.env.allowRemoteModels=true; mid=m.remote;
+      onSt&&onSt("بينزّل الموديل الأدق أول مرة ("+m.mb+" ميجا)… لازم نت المرة دي بس");
+     }
+    }
+    const pipe=await L.pipeline("automatic-speech-recognition",mid,{dtype:"q8",
+     progress_callback:(pr)=>{try{if(pr&&pr.status==="progress"&&pr.total)onSt&&onSt("بينزّل الموديل الأدق… "+Math.round(pr.loaded/pr.total*100)+"%")}catch(e){}}});
     LOADED[m.dir]={pipe};
     if(modelKey==="accurate")L.env.allowRemoteModels=false;
    }
