@@ -60,11 +60,26 @@
         return pick('قصّيت عند ' + tc(+m[1]) + (s && s.clips ? ' — الكليبات بقت ' + s.clips : ''), 'Split at ' + tc(+m[1])); } },
     { re: /^(تراجع|رجّع|undo)$/i, run: function () { run('timeline.undo'); return pick('رجّعت خطوة', 'Undone'); } },
     { re: /^(كرر|redo)$/i, run: function () { run('timeline.redo'); return pick('كررت خطوة', 'Redone'); } },
-    { re: /^(احفظ|حفظ|save)(\s+المشروع|\s+project)?$/i, run: function () { var r = run('project.save');
-        return pick('حفظت المشروع — ' + r.clips + ' كليب، ' + r.bytes + ' بايت', 'Saved ' + r.clips + ' clips'); } },
+    { re: /^(احفظ|حفظ|save)(\s+المشروع|\s+project)?$/i, run: function () {
+        var r = null, e1 = null;
+        try { r = run('project.save'); } catch (e) { e1 = String((e && e.message) || e); }
+        if (r) return pick('حفظت المشروع — ' + r.clips + ' كليب، ' + r.bytes + ' بايت', 'Saved ' + r.clips + ' clips');
+        /* المحرّر الأساسي مالوش مسار الحفظ بتاع bus — بنحفظ من زرار «حفظ المشروع» نفسه
+           اللي بينزّل ملف .gobyproj، بدل ما نقول «no_timeline» للمستخدم. */
+        var bs = document.getElementById('bSaveProj');
+        if (bs) { bs.click(); return pick('حفظت المشروع كملف .gobyproj — هينزل في التنزيلات', 'Saved as a .gobyproj file'); }
+        return pick('الحفظ مش متاح هنا (' + (e1 || '') + ')', 'Save not available'); } },
     { re: /^(?:افتح|هات|open)\s+(.+)$/i, run: function (m) { var t = toolByName(m[1]);
         if (!t) return pick('مفيش أداة بالاسم ده: ' + m[1], 'No tool named ' + m[1]);
         run('tool.open', { id: t.id }); return pick('فتحت: ' + t.name, 'Opened ' + t.name); } },
+    { re: /^(?:ضيف|أضف|add)\s+(?:نص|عنوان|text)\s+(.+)$/i, run: function (m) {
+        var txt = String(m[1] || '').trim(); if (!txt) return pick('اكتب النص بعد «ضيف نص»', 'Say the text');
+        if (typeof addClip !== 'function') return pick('مش قادر أضيف نص هنا', 'Cannot add text here');
+        var at = (window.S && S.t) || 0;
+        var c = addClip({ type: 'text', track: 'text', text: txt, dur: 4, start: at,
+          p: { size: 72, col: '#ffffff', x: .5, y: .5, bold: true, anim: 'fadeUp', animD: .3, mv: 'none', d3: 0, shb: .3 } }, true);
+        try { if (typeof buildTL === 'function') buildTL(); if (window.req) req(); } catch (e) {}
+        return pick('أضفت نص «' + txt + '» على مسار النص عند ' + tc(at), 'Added text at ' + tc(at)); } },
     { re: /^(?:ضيف|أضف|add)\s+(.+)$/i, run: function (m) { var t = toolByName(m[1]);
         if (!t) return pick('مفيش أداة بالاسم ده: ' + m[1], 'No tool named ' + m[1]);
         if (t.id === 'cpp3d' || t.id === 'papermorph') return pick('«' + t.name + '» مش كليب في التايم لاين — افتحه من الاستوديو وطبّقه على العنصر', t.name + ' is not a timeline clip - open it in the studio');
