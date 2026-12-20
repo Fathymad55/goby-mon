@@ -95,6 +95,25 @@ BUILD = """(payload) => {
     } catch (e) { log.push({seg: key, textErr: String(e).slice(0, 120)}); }
   });
 
+  // تثبيت التوقيتات: addClip أحيانًا بيزحزح البداية — نعيد ضبطها من الجدول ثم نمنع تراكب كابشنين فوق بعض
+  segs.forEach(sg => {
+    const [, start, dur, text] = sg;
+    const c = S.clips.find(x => x.type === 'text' && x.text === text);
+    if (c) { c.start = start; c.dur = dur; }
+  });
+  {
+    const tc = S.clips.filter(x => x.type === 'text').sort((a, b) => a.start - b.start);
+    for (let i = 1; i < tc.length; i++) {
+      const pv = tc[i - 1], cu = tc[i];
+      const sameY = Math.abs((cu.p.y ?? .78) - (pv.p.y ?? .78)) < 0.02;
+      if (sameY && cu.start < pv.start + pv.dur - 0.01) {
+        const room = cu.start - pv.start;
+        if (room > 0.5) pv.dur = room; else cu.start = pv.start + pv.dur;
+        log.push({fix: 'captionOverlap', at: cu.start, text: (cu.text || '').slice(0, 24)});
+      }
+    }
+  }
+
   // جولة أدوات: كل أداة في الاستوديو تاخد مقطع 3 ثواني مع اسمها — عشان المشروع يغطي كل الإمكانيات
   if (payload.tour) {
     const used = new Set(segs.filter(x => x[5]).map(x => x[5]));
