@@ -2,7 +2,7 @@ var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-ser
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
-const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo Black","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
+const S={w:1920,h:1080,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo Black","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const cv=$("#cv"),cx=cv.getContext("2d");
 let hist=[],redo=[];

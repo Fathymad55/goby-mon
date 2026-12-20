@@ -7,10 +7,10 @@
  if(window.__TOPBARFIT)return; window.__TOPBARFIT=1;
 
  /* ترتيب الأولوية: ١ = يفضل ظاهر أطول وقت. المحمي لا يتحرك أبدًا. */
- const PROTECT=["brand","projbar","bExp","bImgGen","bImgMot","bCap","bSrt","bASR","bRec","bMore","pvZ"];
+ const PROTECT=["brand","projbar","bExp","bImgGen","bImgMot","bDemoTalk","bDemoDoc","bDemoFast","bCap","bSrt","bASR","bRec","bMore","pvZ"];
  const RANK={
   bUndo:1,bRedo:1,bImgGen:1,bImgMot:1,bNew:2,bQ:3,bInsp:4,bPF:5,fpsSel:6,bStudio:7,bMix:7,bLang:8,
-  bAspect:9,bASR:2,bCap:2,bSrt:2,bRec:2,bTTS:9,bPLIB:9,chgBtn:9,bCam:9,bCam3:9,bSet:9,bAsst:9,
+  bAspect:9,bASR:2,bCap:2,bSrt:2,bRec:2,bDemoTalk:1,bDemoDoc:1,bDemoFast:1,bTTS:9,bPLIB:9,chgBtn:9,bCam:9,bCam3:9,bSet:9,bAsst:9,
   bSaveProj:10,bOpenProj:10,bTsc:10,bStkDemo:10,bDS:10,bMG:10,bWB:10,bNewShell:10,
   bCred:10,bFonts:10,bFloat:10,bExp2:10,bSplit:10,bKeys:10
  };
