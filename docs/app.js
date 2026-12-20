@@ -264,7 +264,7 @@ function drawClip(ctx,c,t,w,h,dt){
  else if(c.type==="card"&&window.CARDS)CARDS.draw(ctx,c,t,w,h,px,py);
  else if(c.type==="wb")drawWB(ctx,c,lt,w,h,px,py,P);
  else if(c.type==="seq"&&window.NEST){NEST.paint(ctx,c,t,w,h,P,lt)}
- else if(c.type==="media"){const el=(window.PXY&&PXY.use(c))||c.el;
+ else if(c.type==="media"){const el=(window.IMGCACHE&&IMGCACHE.use(c,w,h))||(window.PXY&&PXY.use(c))||c.el;
    if(c.seq&&c.seq.length&&el&&el.getContext){const _i=Math.max(0,Math.min(c.seq.length-1,Math.floor(Math.max(0,ltr)*(c.fps||30))));const _im=c.seq[_i];if(_im&&_im.complete){const _g=el.getContext("2d");_g.clearRect(0,0,el.width,el.height);try{_g.drawImage(_im,0,0,el.width,el.height)}catch(e){}}}
    if(el&&(el.videoWidth||el.naturalWidth||el.width)){
    if(el.tagName==="VIDEO"){syncVideo(el,c,ltr)}else if(c.lot){const fr=c.lot.totalFrames,fp=c.lot.frameRate||30;try{c.lot.goToAndStop((ltr*fp)%Math.max(1,fr-1),true)}catch(e){}}
