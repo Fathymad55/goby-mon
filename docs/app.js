@@ -1997,6 +1997,7 @@ function fontStack(name){const n=name||DEF_FONT;return '"'+n+'",'+LAT_FALLBACK.m
    وكل سطر فيه عربي ولاتيني مع بعض بيتقسم مقاطع، كل مقطع بخطه، والترتيب البصري من اليمين للشمال. */
 const LAT_STACK='"Cairo","Arial",sans-serif';
 const AR_RE=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const ARL_RE=/[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const LT_RE=/[A-Za-z0-9\u00C0-\u024F]/;
 function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||800);return (P.it?"italic ":"")+w+" "+size+"px "+(lat?LAT_STACK:fontStack(P.font))}
 function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?"":s);
@@ -2005,15 +2006,32 @@ function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?
   if(cl===null){cl=lat;cur+=ch;continue}
   if(lat!==cl){out.push({s:cur,lat:cl});cur=ch;cl=lat}else cur+=ch}
  if(cur)out.push({s:cur,lat:!!cl});return out}
-function mWide(ctx,l,size,P){const r=scriptRuns(l);if(r.length<2){ctx.font=txtFont(P,size,false);return ctx.measureText(l).width}
- let t=0;for(const x of r){ctx.font=txtFont(P,size,x.lat);t+=ctx.measureText(x.s).width}ctx.font=txtFont(P,size,false);return t}
+function mWide(ctx,l,size,P){const a=lineAtoms(l);if(a.length<2){ctx.font=txtFont(P,size,a[0]?a[0].lat:false);return ctx.measureText(l).width}
+ let t=0;for(const x of a){ctx.font=txtFont(P,size,x.lat);t+=ctx.measureText(x.s).width}
+ ctx.font=txtFont(P,size,false);const spW=ctx.measureText(" ").width;
+ for(let i=1;i<a.length;i++)if(a[i].gap)t+=spW;return t}
+/* تقسيم السطر كلمات: كل كلمة بخطها (عربي Hala / لاتيني Cairo)، والمسافات بينها بتتوزّع
+   في الترتيب البصري بعد ما نعكس ترتيب المقاطع للاتجاه العربي. */
+function lineAtoms(l){const out=[];const toks=String(l==null?"":l).split(/(\s+)/);let gap=false;
+ for(const t of toks){if(!t)continue;if(/^\s+$/.test(t)){gap=true;continue}
+  out.push({s:t,lat:!ARL_RE.test(t)&&LT_RE.test(t),gap:gap&&out.length>0,idx:out.length});gap=false}
+ return out}
+function atomsVisual(a){const blocks=[];
+ for(let i=0;i<a.length;i++){const x=a[i];
+  if(x.lat&&i>0&&a[i-1].lat&&blocks.length&&blocks[blocks.length-1].lat)blocks[blocks.length-1].items.push(x);
+  else blocks.push({lat:!!x.lat,items:[x]})}
+ const v=[];for(let i=blocks.length-1;i>=0;i--)for(const it of blocks[i].items)v.push(it);return v}
 function paintLine(ctx,l,ax,y,size,P,mode,dx,dy){
- const r=scriptRuns(l),base=txtFont(P,size,false);
- if(r.length<2){ctx.font=base;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));return}
- let t=0;for(const x of r){ctx.font=txtFont(P,size,x.lat);x.w=ctx.measureText(x.s).width;t+=x.w}
- const left=P.al==="l"?ax:P.al==="r"?ax-t:ax-t/2;let x=left;
- for(let i=r.length-1;i>=0;i--){const p=r[i];ctx.font=txtFont(P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
-  const cx2=x+p.w/2;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,cx2+(dx||0),y+(dy||0));x+=p.w}
+ const a=lineAtoms(l),base=txtFont(P,size,false);
+ if(a.length<2){ctx.font=txtFont(P,size,a[0]?a[0].lat:false);(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));ctx.font=base;return}
+ const v=atomsVisual(a),w={};let total=0;
+ for(const x of a){ctx.font=txtFont(P,size,x.lat);w[x.idx]=ctx.measureText(x.s).width;total+=w[x.idx]}
+ ctx.font=base;const spW=ctx.measureText(" ").width;
+ for(let i=1;i<a.length;i++)if(a[i].gap)total+=spW;
+ let x=P.al==="l"?ax:P.al==="r"?ax-total:ax-total/2;
+ for(let i=0;i<v.length;i++){const p=v[i];ctx.font=txtFont(P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
+  (mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,x+w[p.idx]/2+(dx||0),y+(dy||0));x+=w[p.idx];
+  if(i+1<v.length){const q=v[i+1],lo=Math.min(p.idx,q.idx),hi=Math.max(p.idx,q.idx);if(hi-lo===1&&a[hi].gap)x+=spW}}
  ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.direction="rtl";ctx.font=base}
 /* لو ملف الخط اتحط في assets/fonts بالاسم ده بيتحمّل تلقائيًا من غير أي إعداد. */
 try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.otf") format("opentype");font-weight:400 900;font-display:swap}';document.head.appendChild(_st)}catch(e){}
