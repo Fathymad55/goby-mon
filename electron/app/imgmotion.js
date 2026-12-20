@@ -28,16 +28,16 @@
   ids.map(id=>S.clips.find(x=>x.id===id)).filter(Boolean).forEach((c,idx)=>{
    const span=want>0?Math.min(want,c.dur):c.dur;
    const k=c.kf||(c.kf={});
-   const par=p[1].par?1+idx*0.5:1;   /* الطبقة اللي فوق بتتحرك أكتر = إحساس عمق */
+   const par=p[2].par?1+idx*0.5:1;   /* الطبقة اللي فوق بتتحرك أكتر = إحساس عمق */
    const set=(prop,pairs)=>{
     if(!pairs)return;
     k[prop]=pairs.map(([f,v])=>[+(f*span).toFixed(3),v==null?null:v,"smooth"]).filter(r=>r[1]!=null);
     if(!k[prop].length)delete k[prop];
    };
    const base={x:(c.p&&c.p.x!=null?c.p.x:.5),y:(c.p&&c.p.y!=null?c.p.y:.5)};
-   set("sc",p[1].sc&&p[1].sc.map(([f,v])=>[f,1+(v-1)*(par)]));
-   set("x",p[1].x&&p[1].x.map(([f,v])=>[f,base.x+(v-.5)*par]));
-   set("y",p[1].y&&p[1].y.map(([f,v])=>[f,base.y+(v-.5)*par]));
+   set("sc",p[2].sc&&p[2].sc.map(([f,v])=>[f,1+(v-1)*(par)]));
+   set("x",p[2].x&&p[2].x.map(([f,v])=>[f,base.x+(v-.5)*par]));
+   set("y",p[2].y&&p[2].y.map(([f,v])=>[f,base.y+(v-.5)*par]));
    if(!Object.keys(k).length)delete c.kf;
    n++;
   });
