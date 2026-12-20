@@ -1,0 +1,33 @@
+name: smoke
+
+# بوابة التسليم: أي دفعة على main لازم تعدّي حزمة الاختبار الآلي.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: تثبيت ffmpeg + Playwright
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python -m pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+      - name: تشغيل الحزمة
+        run: python3 tests/smoke.py
+      - name: رفع التقرير
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: tests/.tmp/smoke-report.json
+          if-no-files-found: ignore
