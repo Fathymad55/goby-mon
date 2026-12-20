@@ -2540,10 +2540,15 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
 /* الكتابة على القرص بالتدريج: بدل ما الملف كله يتجمع في الرام، mp4-muxer بيكتب
    على ملف مؤقت في تخزين المتصفح (OPFS) وبعدين بنسلّمه كـFile من القرص —
    ده اللي بيمنع الـOOM في المشاريع الطويلة. لو OPFS مش متاح بنرجع للطريقة القديمة. */
+/* مهلة على كل خطوة من خطوات تجهيز ملف الحفظ: لو الـOPFS علّق (بيحصل على أجهزة/متصفحات
+   معينة) التصدير كان بيقف عند «تجهيز جلسة الحفظ» للأبد من غير أي رسالة. دلوقتي بنكمل بتنزيل عادي. */
+function _exT(p,ms,label){
+ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout:"+(label||"disk"))),ms||3000))]);
+}
 async function exDiskTarget(ext){
  try{
   if(window.__exSaveHandle&&window.__exSaveHandle.createWritable&&window.Mp4Muxer&&Mp4Muxer.FileSystemWritableFileStreamTarget){
-   const fws=await window.__exSaveHandle.createWritable();
+   const fws=await _exT(window.__exSaveHandle.createWritable(),3000,'writable2');
    const cnt={n:0};
    const ts=new TransformStream({transform(ch,ctrl){try{cnt.n+=(ch&&ch.byteLength)||0}catch(_){};ctrl.enqueue(ch)}});
    const pipe=ts.readable.pipeTo(fws);
@@ -2552,11 +2557,11 @@ async function exDiskTarget(ext){
   }
   if(!(navigator.storage&&navigator.storage.getDirectory))return null;
   if(!(window.Mp4Muxer&&Mp4Muxer.FileSystemWritableFileStreamTarget))return null;
-  const root=await navigator.storage.getDirectory();
-  try{for await(const [nm,h] of root.entries()){if(/^goby-exp-/.test(nm)){try{await root.removeEntry(nm)}catch(_){}}}}catch(_){}
+  const root=await _exT(navigator.storage.getDirectory(),2500,'opfs');
+  try{await _exT((async()=>{for await(const [nm,h] of root.entries()){if(/^goby-exp-/.test(nm)){try{await root.removeEntry(nm)}catch(_){}}}})(),2000,'clean')}catch(_){}
   const nm="goby-exp-"+Date.now()+"."+ext;
-  const fh=await root.getFileHandle(nm,{create:true});
-  const ws=await fh.createWritable();
+  const fh=await _exT(root.getFileHandle(nm,{create:true}),2500,'handle');
+  const ws=await _exT(fh.createWritable(),3000,'writable');
   return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ws),name:nm,
     done:async()=>{await ws.close();const f=await fh.getFile();return f}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
@@ -2641,7 +2646,7 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
  X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
- __stg("تجهيز جلسة الحفظ");try{await EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc})}catch(e){}
+ __stg("تجهيز جلسة الحفظ");try{await Promise.race([EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc}),new Promise(r=>setTimeout(r,3000))])}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
  return X;
 }
