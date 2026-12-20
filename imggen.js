@@ -54,7 +54,8 @@
  async function callOnce(o,signal,onSlow){
   const c=cfg();
   if(!c.ep)throw new Error("NOCONF");
-  const body={prompt:o.prompt,style:o.style,width:+o.size.split("x")[0],height:+o.size.split("x")[1],steps:o.steps||4};
+  /* بنطلب دايمًا ١٠٢٤×١٠٢٤ من الموديل (flux) لأنه الأسرع والأدق، وبعدها بنقصّ للمقاس المطلوب */
+  const body={prompt:o.prompt,style:o.style,width:1024,height:1024,steps:o.steps||4};
   const ctl=new AbortController();
   const link=()=>{try{ctl.abort()}catch(e){}};
   if(signal)signal.addEventListener("abort",link);
