@@ -11,6 +11,7 @@
 
 التشغيل:  python3 tests/smoke.py            (أو npm run smoke)
 خيارات:   --headed  تشغيل بشاشة مرئية        --keep  سيب السيرفر شغال بعد النهاية
+          --url https://...   اختبار نسخة منشورة بدل النسخة المحلية
 """
 import json
 import os
@@ -86,12 +87,22 @@ def make_clip(path):
 def main():
     headed = "--headed" in sys.argv
     keep = "--keep" in sys.argv
+    remote = None
+    for a in sys.argv:
+        if a.startswith("--url="):
+            remote = a.split("=", 1)[1].rstrip("/")
     from playwright.sync_api import sync_playwright
 
     os.makedirs(TMP, exist_ok=True)
     clip = make_clip(os.path.join(TMP, "clip.mp4"))
-    httpd, port = serve()
-    base = f"http://127.0.0.1:{port}/index.html"
+    if remote:
+        httpd = None
+        base = remote + "/index.html"
+        clip_url = None
+    else:
+        httpd, port = serve()
+        base = f"http://127.0.0.1:{port}/index.html"
+        clip_url = "tests/.tmp/clip.mp4"
     exported = os.path.join(TMP, "export.mp4")
 
     with sync_playwright() as p:
@@ -116,6 +127,11 @@ def main():
                    "مفيش أخطاء" if not boot_errs else str(boot_errs[:3]))
 
             # ---------- ٢) صورة + فيديو + نص ----------
+            if remote:
+                import base64
+                with open(clip, "rb") as fh:
+                    b64 = base64.b64encode(fh.read()).decode()
+                page.evaluate("(b64) => { window.__SMOKE_CLIP = 'data:video/mp4;base64,' + b64; }", b64)
             CURRENT["step"] = "٢) إضافة عناصر"
             page.evaluate("() => { try{document.getElementById('bNew').click()}catch(e){} }")
             page.wait_for_timeout(600)
@@ -134,7 +150,7 @@ def main():
               out.text = true;
               // فيديو حقيقي من ملف الاختبار
               try{
-                const r = await fetch('tests/.tmp/clip.mp4'); const b = await r.blob();
+                const r = await fetch(window.__SMOKE_CLIP || 'tests/.tmp/clip.mp4'); const b = await r.blob();
                 const f = new File([b], 'clip.mp4', {type:'video/mp4'});
                 if (typeof importFiles === 'function') { await importFiles([f]); }
                 const m = (S.media||[]).find(x=>x.kind==='video') || (S.media||[])[0];
@@ -213,7 +229,7 @@ def main():
             record(f'فشل في {CURRENT["step"]}', False, f"{type(e).__name__}: {e}"[:300])
         finally:
             browser.close()
-            if not keep:
+            if not keep and httpd:
                 httpd.shutdown()
 
     total = len(RESULTS)
