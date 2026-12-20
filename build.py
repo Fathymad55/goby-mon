@@ -187,6 +187,15 @@ os.makedirs(os.path.join("electron","tts-python"),exist_ok=True)
 _ph=os.path.join("electron","tts-python","README.txt")
 if not os.path.exists(_ph): open(_ph,"w").write("Embedded Python for the local TTS sidecar is installed here by CI.\n")
 
+# ختم النسخة اللي الكود اتبني منها جوّه app.js — البرنامج بيعرضها ويقارنها بـversion.json
+try:
+    _bv=_json.loads(rd(d+"/version.json"))["version"]
+    _ap=os.path.join(o,"app.js");_src=rd(_ap)
+    if not _src.startswith("window.BUILD_VERSION="):
+        wr(_ap,'window.BUILD_VERSION="'+_bv+'";\n'+_src)
+    print("build version stamped:",_bv)
+except Exception as _e:
+    raise SystemExit("build failed: cannot stamp BUILD_VERSION: "+str(_e))
 # النشر: bump + بناء + نسخ على docs (Pages بيخدم من docs/ مش من الجذر)
 if "--deploy" in _sys.argv:
     import shutil as _sh

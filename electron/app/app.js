@@ -1,3 +1,4 @@
+window.BUILD_VERSION="0.99.424";
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
@@ -1844,11 +1845,32 @@ window.openCam3=function(){try{
  if(!window.CAM3){try{toast("كاميرا 3D لسه بتحمّل، جرّب تاني")}catch(e){};return}
  CAM3.paint();
 }catch(e){try{toast("كاميرا 3D مش متاحة: "+((e&&e.message)||e))}catch(_){}}};
+/* النسخة المعروضة = النسخة اللي الكود اللي شغال اتبني منها (window.BUILD_VERSION بيحطها build.py)،
+   مش النسخة اللي على السيرفر. قبل كده كان بيقرا version.json فكان بيقول «آخر نسخة» وهو شغال نسخة قديمة.
+   ولو السيرفر أحدث من اللي شغال، بنمسح الكاش والـSW ونعمل تحميل مرة واحدة (بحماية من التكرار). */
+function healStale(serverV){try{
+ const k="goby_heal_"+serverV;
+ if(sessionStorage.getItem(k)==="1")return;
+ sessionStorage.setItem(k,"1");
+ (async()=>{
+  try{const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)))}catch(_){}
+  try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(_){}
+  location.reload();
+ })();
+}catch(e){}}
 (function verTag(){try{
  const el=document.getElementById("verTag");if(!el)return;
- const set=v=>{const t=String(v||"").trim();if(/^\d+(\.\d+)+$/.test(t)){el.textContent="v"+t;el.title="نسخة البرنامج: "+t}};
- set(window.BUILD_VERSION);
- fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(v=>set(v&&v.version)).catch(()=>{});
+ const build=String(window.BUILD_VERSION||VERSION||"").trim();
+ const set=(v,stale)=>{const t=String(v||"").trim();if(/^\d+(\.\d+)+$/.test(t)){
+   el.textContent="v"+t+(stale?" ⚠":"");
+   el.title=stale?("الكود الشغال نسخة "+t+" والسيرفر عليه نسخة أحدث — بيتحدّث دلوقتي"):("النسخة الشغالة فعلاً: "+t)}};
+ set(build,false);
+ fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(v=>{
+  const sv=String((v&&v.version)||"").trim();
+  if(!/^\d+(\.\d+)+$/.test(sv)||!build)return;
+  const cmp=(a,b)=>{const A=a.split('.').map(Number),B=b.split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
+  if(cmp(sv,build)>0){set(build,true);healStale(sv)}
+ }).catch(()=>{});
 }catch(e){}})();
 async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.now(),{cache:"no-store"});const v=await r.json();
   const localV=(window.BUILD_VERSION||VERSION||'0');
@@ -1856,6 +1878,7 @@ async function checkUpdate(manual){try{const r=await fetch("version.json?"+Date.
   const newer=/^\d+(\.\d+)*$/.test(String(v.version))&&cmp(v.version,localV)>0;
   if(newer&&/^https?:$/.test(location.protocol)){
    try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update()}catch(e){}
+   try{const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)))}catch(e){}
    updateBanner(v.version)
   }else if(manual)toast("أنت على آخر نسخة "+localV);
   try{const el=document.getElementById("verTag");if(el&&localV)el.textContent="v"+localV}catch(e){}}catch(e){manual&&toast("مفيش نت، شغال بالنسخة المحفوظة")}}
