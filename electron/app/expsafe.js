@@ -10,24 +10,33 @@
  }
  window.EXPLOG=LOG; window.EXPLOGPUSH=push;
 
- /* ١) مهلة على تجهيز ملف الحفظ */
+ /* ١) مهلة + إلغاء حقيقي + قفل يمنع مسارين على نفس الملف */
  function wrapDisk(){
   if(typeof window.exDiskTarget!=="function"||window.exDiskTarget.__safe)return false;
   const raw=window.exDiskTarget;
+  let busy=false;
   const safe=async function(ext){
+   if(busy){ push("مسار حفظ تاني شغال — مش هنفتح واحد جديد",'warn'); return null }
+   busy=true;
+   const ac=(typeof AbortController!=="undefined")?new AbortController():null;
+   let timedOut=false;
    const t0=performance.now();
-   let done=false;
-   const p=(async()=>{ try{ return await raw.apply(this,arguments) }catch(e){ push("تجهيز الحفظ فشل: "+String(e&&e.message||e),'err'); return null } })();
-   const r=await Promise.race([p,new Promise(res=>setTimeout(()=>{done=true;res('__timeout__')},6000))]);
-   if(r==='__timeout__'){ push("تجهيز ملف الحفظ علّق أكتر من ٦ ث — بنكمل بتنزيل عادي",'warn'); return null }
-   if(r) push("ملف الحفظ جاهز ("+Math.round(performance.now()-t0)+" مللي)");
-   else push("ملف الحفظ مش متاح — تنزيل عادي",'warn');
-   return r;
+   const p=(async()=>{ try{ return await raw.call(this,ext,ac&&ac.signal) }catch(e){ push("تجهيز الحفظ فشل: "+String(e&&e.message||e),'err'); return null } })();
+   const timer=setTimeout(()=>{timedOut=true; try{ac&&ac.abort()}catch(e){}},6000);
+   try{
+    const r=await Promise.race([p,new Promise(res=>{ const w=setInterval(()=>{ if(timedOut){clearInterval(w);res('__timeout__')} },80) })]);
+    if(r==='__timeout__'){
+     push("تجهيز ملف الحفظ علّق — اتلغى فعليًا (AbortController) وبناكمّل بتنزيل عادي",'warn');
+     try{ await p }catch(e){}
+     return null;
+    }
+    if(r) push("ملف الحفظ جاهز ("+Math.round(performance.now()-t0)+" مللي)");
+    else push("ملف الحفظ مش متاح — تنزيل عادي",'warn');
+    return r;
+   } finally { clearTimeout(timer); busy=false }
   };
   safe.__safe=1; window.exDiskTarget=safe; return true;
  }
- if(!wrapDisk()){ const t=setInterval(()=>{ if(wrapDisk()) clearInterval(t) },200) }
-
  /* ٢) سجل مرئي */
  let el=null;
  function paint(){

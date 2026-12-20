@@ -4,7 +4,10 @@
    التخزين: مخزن meta (سجل واحد id="cur") + مخزن chunk (سجل لكل فريم مضغوط). */
 window.EXPS=(function(){
  const DB="gobyExps",VER=1,M="meta",C="chunk",ID="cur";
- const CAP=420*1024*1024;            /* سقف الحفظ: تقريبًا 420 ميجا فريمات مضغوطة */
+ /* سقف الحفظ بيتحدد من ذاكرة الجهاز بدل رقم ثابت: ٥٪ من الرام، بحد أقصى ٤٢٠ ميجا
+    وبحد أدنى ٦٤ ميجا. على جهاز ٤ جيجا السقف بيبقى ~٢٠٠ ميجا بدل ما يزاحم التصدير على الرام. */
+ const DEVMEM=(navigator&&navigator.deviceMemory)||4;
+ const CAP=Math.min(420,Math.max(64,Math.round(DEVMEM*1024*0.05)))*1024*1024;
  let dbp=null,fps=0,buf=[],bufBytes=0,pending=Promise.resolve(),tooBig=false,curBytes=0,off=false;
 
  function db(){
@@ -75,13 +78,23 @@ window.EXPS=(function(){
  async function has(){const m=await getMeta();return !!(m&&m.params&&!m.done&&m.i>0)}
  async function load(){
   const m=await getMeta();if(!m||!m.params)return null;
-  const d=await db();const t=d.transaction(C,"readonly");
-  const all=(await rq(t.objectStore(C).getAll()))||[];
-  all.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
-  let bytes=0;const chunks=[];const seen={};
-  for(const r of all){const idx=parseInt(r.k.slice(ID.length+1),10)||0;if(seen[idx])continue;seen[idx]=1;bytes+=r.data.byteLength;
-   chunks.push({t:r.t,ts:r.ts,d:r.d,data:r.data,first:r.first})}
-  return {params:m.params,i:m.i||0,total:m.params.total||0,chunks:chunks,bytes:bytes,started:m.started};
+  const d=await db();const t=d.transaction(C,"readonly");const st=t.objectStore(C);
+  /* قراءة تدريجية بمؤشر بدل getAll + ترتيب: المفاتيح متسلسلة ومبطّنة، فالمؤشر بيرجّعها
+     بالترتيب الصح، وبنوقف عند أول فجوة — مفيش مصفوفة كبيرة ولا ترتيب على كل السجلات. */
+  const chunks=[];let bytes=0;let expect=0;
+  await new Promise((res,rej)=>{
+   const cur=st.openCursor();
+   cur.onerror=()=>rej(cur.error);
+   cur.onsuccess=()=>{
+    const c=cur.result;
+    if(!c){res();return}
+    const r=c.value;
+    const idx=parseInt(String(r.k).slice(ID.length+1),10)||0;
+    if(idx===expect){ bytes+=r.data.byteLength; chunks.push({t:r.t,ts:r.ts,d:r.d,data:r.data,first:r.first}); expect++ }
+    c.continue();
+   };
+  });
+  return {params:m.params,i:m.i||0,total:m.params.total||0,chunks:chunks,bytes:bytes,started:m.started,cap:CAP};
  }
  function info(){return {tooBig:tooBig,bytes:curBytes,cap:CAP}}
 

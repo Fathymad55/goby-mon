@@ -5,8 +5,7 @@
    نفس دالة الرسم بتشتغل في المعاينة والتصدير.
    ========================================================== */
 (function(){
- if(!window.STC||!STC.reg)return;
- if(STC.get&&STC.get("stage3d"))return;
+ if(window.STC&&STC.get&&STC.get("stage3d"))return;
  const ID="stage3d";
  const DEF={
   w:1080,h:1920,bg:"#0e141c",ground:"#2b3138",wall:"#39424d",
