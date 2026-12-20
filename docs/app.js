@@ -57,7 +57,8 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
-function addClip(c,sel=true){c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;
+function addClip(c,sel=true){
+ try{if(arguments[1]!==false)S.__demo=false}catch(e){}c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;
  /* لو المسار اللي وقع عليه العنصر مشغول في نفس اللحظة، بنحطه على أول مسار
     فاضي من نفس النوع (وبنعمل مسار جديد لو كله مشغول) بدل ما يتكدس فوق غيره
     ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
@@ -384,6 +385,26 @@ let _rSig="",_tcT=0,_lo=null,_loC=null;
 /* رسمة إجبارية بعد الاسترجاع: renderNow بتتخطى الرسم لو البصمة ما اتغيرتش،
    فالمعاينة كانت تفضل سودا لحد ما تدوس تشغيل. */
 window.forcePaint=function(){try{_rSig="";renderNow()}catch(e){}};
+let _rSigNoT="",_statT=0,_statV=false;
+/* هل المشهد الحالي ساكن (مفيش حاجة بتتغير مع الوقت)؟ الفحص محفوظ ٤٠٠ مللي
+   عشان مايتكررش ٣٠ مرة في الثانية على مشاريع فيها ٢٠٠٠ عنصر. */
+function staticScene(){
+ const now=performance.now();
+ if(now-_statT<400)return _statV;
+ _statT=now; _statV=true;
+ try{
+  if(window.CAM3&&CAM3.on&&CAM3.on()){_statV=false;return _statV}
+  for(const c of S.clips||[]){
+   if(c.type==="media"){ if(c.el&&c.el.tagName==="VIDEO"){_statV=false;break} continue }
+   if(c.type==="studio"){_statV=false;break}
+   if(c.kf&&Object.keys(c.kf).length){_statV=false;break}
+   const p=c.p||{};
+   if(p.anim||p.motion||p.fx||p.filt||p.kenburns||p.typewriter||p.auto){_statV=false;break}
+   if(c.filt&&c.filt!=="none"){_statV=false;break}
+  }
+ }catch(e){_statV=false}
+ return _statV;
+}
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
  const _sc=sel();
@@ -395,6 +416,13 @@ function renderNow(){
  let _clipSig="";try{const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}catch(e){}
  const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
+ /* مشهد ساكن (صور/نص/خلفيات بدون فيديو أو كي فريمات أو أداة استوديو): الصورة
+    اللي على الشاشة هي نفسها كل فريم، فإعادة رسمها ٣٠ مرة في الثانية شغل ضايع
+    وبيعطّل التشغيل. بنرسم بس لما يتغير المشهد نفسه (كليب يبدأ/يخلص أو باراميتر).
+    كانت المعاينة بتقع لـ ١٩ فريم/ث في مشروع صور+نص ثابت. */
+ const sigNoT=S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+_camSig+"|"+_clipSig;
+ if(S.playing&&staticScene()&&sigNoT===_rSigNoT){ return }
+ _rSigNoT=sigNoT;
  _rSig=sig;
  if(S.playing){
   /* أثناء التشغيل: رسم على دقة أقل ورفعه للشاشة — الشكل نفسه، شغل أقل */
@@ -1586,11 +1614,15 @@ lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const
  const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
 const NTR=()=>(window.montageNative&&window.montageNative.transcode)?window.montageNative.transcode.bind(window.montageNative):(window.FFIMP?window.FFIMP.transcode:null);
-async function importFiles(files){let n=0;const bad=[];for(const f of files){const ext=f.name.split(".").pop().toLowerCase(),url=URL.createObjectURL(f);
+async function importFiles(files){let n=0,dups=0;const bad=[];
+ for(const f of files){
+  /* نفس الملف مرتين (دوسة مزدوجة أو سحب مكرر) مايتضافش تاني */
+  try{if(f&&f.name&&(S.media||[]).some(m=>m.name===f.name&&(m.size==null||f.size==null||m.size===f.size)&&m.kind!=="audio")){dups++;continue}}catch(e){}
+  const ext=f.name.split(".").pop().toLowerCase(),url=URL.createObjectURL(f);
   try{if(/^(ttf|otf|woff2?)$/.test(ext)){const nm=f.name.replace(/\.\w+$/,"");const ff=new FontFace(nm,await f.arrayBuffer());await ff.load();document.fonts.add(ff);S.fonts.push(nm);n++}
-  else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th});n++}
+  else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th,size:f.size});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
-   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f});n++}
+   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f,size:f.size});n++}
    else if(window.FFIMP&&FFIMP.extractAlphaFrames&&/\.(mov|mkv|avi)$/i.test(f.name)){
     /* الملف مش بيتفك في المتصفح (زي ProRes) — بنحوّله مع الحفاظ على الشفافية بدل MP4 بيفقدها */
     try{
@@ -1691,6 +1723,8 @@ async function slowExport(){if(!window.MediaRecorder)return toast("المتصف�
  else{const u=URL.createObjectURL(blob),l=document.createElement("a");l.href=u;l.download="video."+ext;l.click()}S.t=0;req();toast("تم التصدير")}
 // ================= DEMO PROJECT =================
 function demo(){
+ /* الديمو مشروع عرض مش شغل المستخدم: مايتحفظش تلقائي أبدًا ولا يمسح مشروع محفوظ */
+ S.__demo=true; S.pid=S.pid||("p"+Date.now());
  addClip({type:"bg",track:"bg",kind:"clay",pal:0,start:0,dur:12,p:{}},false);
  addClip({type:"fx",track:"fx",kind:"vignette",start:0,dur:12},false);addClip({type:"fx",track:"fx",kind:"grain",start:0,dur:12},false);addClip({type:"fx",track:"fx",kind:"dust",start:0,dur:12},false);
  addClip({type:"shape",track:"shape",kind:"circle",start:.3,dur:5,p:{col:"#ff7ab6",w:.34,h:.34,x:.5,y:.3,soft:true,float:true},trIn:"pop"},false);
@@ -1808,7 +1842,15 @@ setInterval(()=>checkUpdate(false),600000);
 // ================= INIT =================
 S.q=.5;sizeCanvas();
 try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;window.__pqCeil=v;sizeCanvas();qLabel()}}}catch(e){}
-demo();buildTabs();buildGrid();buildTL();insp();renderNow();
+/* أي لمسة من المستخدم معناها إن الشغل بقى شغله، مش الديمو */
+["pointerdown","keydown"].forEach(function(ev){addEventListener(ev,function(){try{S.__demo=false}catch(e){}},true)});
+/* الإقلاع: لو فيه مشروع محفوظ تلقائيًا من جلسة سابقة، منفتحش الديمو خالص —
+   كان الديمو بيتحفظ فوق مشروع المستخدم قبل ما الاسترجاع يشتغل. */
+(function bootPick(){
+ let j=null;try{j=JSON.parse(localStorage.getItem("montage-autosave")||"null")}catch(e){}
+ if(j&&j.clips&&j.clips.length&&!j.demo)return;   /* هيترجع في restoreAuto */
+ demo();
+})();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 addEventListener("resize",()=>{buildTL()});
 window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. موديولات كتير (st-card، studio، alley_scene) بتقراه من window.S فكانت بتاخد قيم افتراضية بدل قيم المشروع. */try{window.S=S}catch(e){}window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
@@ -1940,9 +1982,9 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name})),cardTray:S.cardTray||[]});
+const ser=()=>JSON.stringify({v:1,ts:Date.now(),pid:S.pid||null,demo:!!S.__demo,w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name})),cardTray:S.cardTray||[]});
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
-function forceAutosave(){try{if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
+function forceAutosave(){try{if(S.__demo)return false;if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
 function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
 /* الحفظ التلقائي كان كل ٣٠ ثانية + قبل الإغلاق، والـbeforeunload مش مضمون
    (خصوصًا مع reload أو إغلاق التاب). النتيجة إن آخر نص دقيقة من الشغل بيضيع.
@@ -1956,12 +1998,16 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
 window.askBanner=askBanner;
 function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
  if((+j.ts||0)>=(window.__gobySessionStart||0))return;
- askBanner("لقيت مشروع محفوظ تلقائيا ("+new Date(j.ts).toLocaleString("ar-EG")+"). استرجعه؟ (الميديا لازم تتستورد تاني بنفس الاسم)").then(ok=>{if(!ok)return;
- S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+ /* استرجاع تلقائي: قبل كده كان بيسأل في شريط تحت، ولو المستخدم ما خدش باله بيفضل
+    على مشروع الديمو ومشروعه القديم يبان كإنه ضاع. دلوقتي بيرجّعه لوحده، ومعاه
+    نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
+ try{localStorage.setItem("montage-autosave-bak",localStorage.getItem(AK)||"")}catch(e){}
+ (function(){
+ S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
-  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("تم استرجاع المشروع")})}catch(e){}}
+  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")")})()}catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});stAudioPrep();req()}
 /* أصوات أدوات الاستوديو في المعاينة: بنجيبها مرة واحدة وبنحطها على الكليب
    عشان التشغيل يجدها جاهزة (التصدير بيعمل نفس الحاجة لوحده) */
@@ -2573,7 +2619,22 @@ async function exDiskTarget(ext,signal){
     done:async()=>{await ws.close();const f=await fh.getFile();return f}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
 }
-async function fastExport(o){window.__EXPORTING=1;try{return await fastExport0(o)}finally{window.__EXPORTING=0;req()}}
+/* طابور تصدير: كان أي طلب تصدير تاني بيبدأ فورًا وبيتخانق مع الأول على المعالج
+   (وكان ممكن يطلع ملفين ناقصين). دلوقتي طلب واحد بيشتغل والباقي بيستنى دوره،
+   والطلب المتطابق لنفس التصدير بيتجاهل بدل ما يتنفّذ مرتين. */
+let EXPQ=[],EXPSIG=null;
+function expSig(o){o=o||{};return [o.container||"mp4",o.vc||S.vcodec||"avc",o.mul||100,o.t0||0,(o.t1==null?S.dur:o.t1)].join("|")}
+async function fastExport(o){
+ const sig=expSig(o);
+ if(window.__EXPORTING||EXPQ.length){
+  if(sig===EXPSIG){try{toast("نفس التصدير شغال بالفعل — مش هيتكرر")}catch(e){};return false}
+  try{toast("فيه تصدير شغال — طلبك اتحط في الطابور")}catch(e){}
+  await new Promise(r=>{EXPQ.push(r);const t=setInterval(()=>{if(!window.__EXPORTING&&EXPQ[0]===r){clearInterval(t);EXPQ.shift();r()}},400)});
+ }
+ window.__EXPORTING=1;EXPSIG=sig;
+ try{return await fastExport0(o)}
+ finally{window.__EXPORTING=0;EXPSIG=null;req()}
+}
 let EXPSESS=null,EXPPAUSED=null;
 function expHasPaused(){return !!(EXPPAUSED||(EXPSESS&&EXPSESS.paused&&!EXPSESS.done))}
 function expSameNorm(a,b){return !!a&&!!b&&a.mul===b.mul&&a.container===b.container&&(a.vc||"avc")===(b.vc||"avc")&&Math.abs(a.t0-b.t0)<1e-6&&Math.abs(a.t1-b.t1)<1e-6}
@@ -2611,6 +2672,10 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
  return await expRun(EXPSESS);
 }
 async function expStart(norm){
+ /* حفظ الفريمات المضغوطة أثناء التصدير: ده أساس الاستكمال بعد القطع.
+   العلم ده كان بيتقرأ في الكود وماكانش بيتحط في أي مكان، فالجلسة كانت بتتحفظ
+   برقم فريم من غير أي فريمات — يعني استكمال مستحيل. */
+ if(window.EXPSAVE==null)window.EXPSAVE=1;
  /* النسبة بتقلّل الأبعاد مش الفريمات: كانت بتضرب الـfps فتصدير 50% يطلع 15 fps بدل 30
     وبنفس المقاس 1080×1920. دلوقتي الأبعاد بتتقلّل والـfps يفضل زي المشروع. */
  const mul=Math.max(10,Math.min(100,+norm.mul||100)),fps=Math.max(1,Math.round(FPS())),
@@ -2702,6 +2767,11 @@ async function expRun(X){
    try{X.ve.close()}catch(e){}
    X.done=true;EXPPAUSED={norm:X.norm,i:X.i,total:X.total};
    expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");return "paused"}
+  /* نقطة استرجاع كل ثانية: قبل كده مكان الفريم كان بيتحفظ بس عند الوقف اليدوي،
+     فقفل التاب أو انهيار المتصفح كان بيضيّع الجلسة كلها والتصدير يبدأ من الأول.
+     دلوقتي بنحفظ رقم الفريم والفريمات المضغوطة كل ثانية، فالاستكمال يشتغل بعد reload. */
+  if(!X.__ckBusy&&(!X.__ckT||__now-X.__ckT>1000)){X.__ckT=__now;X.__ckBusy=1;
+   (async()=>{try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}finally{X.__ckBusy=0}})()}
   const i=X.i,t=t0+i/fps;S.t=t;
   let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
   const __swapped=[];

@@ -1614,11 +1614,15 @@ lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const
  const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
 const NTR=()=>(window.montageNative&&window.montageNative.transcode)?window.montageNative.transcode.bind(window.montageNative):(window.FFIMP?window.FFIMP.transcode:null);
-async function importFiles(files){let n=0;const bad=[];for(const f of files){const ext=f.name.split(".").pop().toLowerCase(),url=URL.createObjectURL(f);
+async function importFiles(files){let n=0,dups=0;const bad=[];
+ for(const f of files){
+  /* نفس الملف مرتين (دوسة مزدوجة أو سحب مكرر) مايتضافش تاني */
+  try{if(f&&f.name&&(S.media||[]).some(m=>m.name===f.name&&(m.size==null||f.size==null||m.size===f.size)&&m.kind!=="audio")){dups++;continue}}catch(e){}
+  const ext=f.name.split(".").pop().toLowerCase(),url=URL.createObjectURL(f);
   try{if(/^(ttf|otf|woff2?)$/.test(ext)){const nm=f.name.replace(/\.\w+$/,"");const ff=new FontFace(nm,await f.arrayBuffer());await ff.load();document.fonts.add(ff);S.fonts.push(nm);n++}
-  else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th});n++}
+  else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th,size:f.size});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
-   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f});n++}
+   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f,size:f.size});n++}
    else if(window.FFIMP&&FFIMP.extractAlphaFrames&&/\.(mov|mkv|avi)$/i.test(f.name)){
     /* الملف مش بيتفك في المتصفح (زي ProRes) — بنحوّله مع الحفاظ على الشفافية بدل MP4 بيفقدها */
     try{
@@ -2615,7 +2619,22 @@ async function exDiskTarget(ext,signal){
     done:async()=>{await ws.close();const f=await fh.getFile();return f}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
 }
-async function fastExport(o){window.__EXPORTING=1;try{return await fastExport0(o)}finally{window.__EXPORTING=0;req()}}
+/* طابور تصدير: كان أي طلب تصدير تاني بيبدأ فورًا وبيتخانق مع الأول على المعالج
+   (وكان ممكن يطلع ملفين ناقصين). دلوقتي طلب واحد بيشتغل والباقي بيستنى دوره،
+   والطلب المتطابق لنفس التصدير بيتجاهل بدل ما يتنفّذ مرتين. */
+let EXPQ=[],EXPSIG=null;
+function expSig(o){o=o||{};return [o.container||"mp4",o.vc||S.vcodec||"avc",o.mul||100,o.t0||0,(o.t1==null?S.dur:o.t1)].join("|")}
+async function fastExport(o){
+ const sig=expSig(o);
+ if(window.__EXPORTING||EXPQ.length){
+  if(sig===EXPSIG){try{toast("نفس التصدير شغال بالفعل — مش هيتكرر")}catch(e){};return false}
+  try{toast("فيه تصدير شغال — طلبك اتحط في الطابور")}catch(e){}
+  await new Promise(r=>{EXPQ.push(r);const t=setInterval(()=>{if(!window.__EXPORTING&&EXPQ[0]===r){clearInterval(t);EXPQ.shift();r()}},400)});
+ }
+ window.__EXPORTING=1;EXPSIG=sig;
+ try{return await fastExport0(o)}
+ finally{window.__EXPORTING=0;EXPSIG=null;req()}
+}
 let EXPSESS=null,EXPPAUSED=null;
 function expHasPaused(){return !!(EXPPAUSED||(EXPSESS&&EXPSESS.paused&&!EXPSESS.done))}
 function expSameNorm(a,b){return !!a&&!!b&&a.mul===b.mul&&a.container===b.container&&(a.vc||"avc")===(b.vc||"avc")&&Math.abs(a.t0-b.t0)<1e-6&&Math.abs(a.t1-b.t1)<1e-6}
