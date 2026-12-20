@@ -1992,12 +1992,16 @@ const BUNDLED=["Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kuf
 const DEF_FONT="VIP Hala Bold", LAT_FALLBACK=["Cairo","Arial","sans-serif"];
 window.DEF_FONT=DEF_FONT;
 function fontStack(name){const n=name||DEF_FONT;return '"'+n+'",'+LAT_FALLBACK.map(f=>f==="sans-serif"?f:'"'+f+'"').join(",")}
+/* لو ملف الخط اتحط في assets/fonts بالاسم ده بيتحمّل تلقائيًا من غير أي إعداد. */
+try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.ttf") format("truetype");font-weight:700;font-display:swap}';document.head.appendChild(_st)}catch(e){}
+/* أي خط مستورد اسمه فيه hala بيتسجّل كمان باسم VIP Hala Bold عشان الافتراضي يشتغل */
+function halaAlias(buf,fam){try{if(/hala/i.test(fam)&&fam!=="VIP Hala Bold"){document.fonts.add(new FontFace("VIP Hala Bold",buf));if(window.S&&S.fonts&&!S.fonts.includes("VIP Hala Bold"))S.fonts.push("VIP Hala Bold")}}catch(e){}}
 const FDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("montage",1);r.onupgradeneeded=()=>r.result.createObjectStore("fd");r.onsuccess=()=>res(r.result);r.onerror=rej});
 async function fdPut(k,v){const d=await FDB();return new Promise(r=>{const t=d.transaction("fd","readwrite");t.objectStore("fd").put(v,k);t.oncomplete=r})}
 async function fdAll(){const d=await FDB();return new Promise(r=>{const t=d.transaction("fd"),o=t.objectStore("fd"),q=o.getAll(),k=o.getAllKeys();t.oncomplete=()=>r(k.result.map((x,i)=>[x,q.result[i]]))})}
-async function loadFontsFromHandle(h){let n=0;for await(const [name,e] of h.entries()){if(e.kind==="file"&&/\.(ttf|otf|woff2?)$/i.test(name)){try{const f=await e.getFile(),fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);n++}catch(e){}}
+async function loadFontsFromHandle(h){let n=0;for await(const [name,e] of h.entries()){if(e.kind==="file"&&/\.(ttf|otf|woff2?)$/i.test(name)){try{const f=await e.getFile(),fam=name.replace(/\.\w+$/,"");const _buf=await f.arrayBuffer();const ff=new FontFace(fam,_buf);await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);halaAlias(_buf,fam);n++}catch(e){}}
   else if(e.kind==="directory")n+=await loadFontsFromHandle(e)}return n}
-window.__fontFromAndroid=async(name,b64)=>{try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,u.buffer);await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam)}catch(e){}};
+window.__fontFromAndroid=async(name,b64)=>{try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const fam=name.replace(/\.\w+$/,"");const ff=new FontFace(fam,u.buffer);await ff.load();document.fonts.add(ff);if(!S.fonts.includes(fam))S.fonts.push(fam);halaAlias(u.buffer,fam)}catch(e){}};
 window.__fontsDone=n=>{toast("اتحمل "+n+" خط من الفولدر");insp()};
 if(window.AndroidApp)setTimeout(()=>AndroidApp.loadSavedFonts(),1500);
 async function pickFontFolder(){
