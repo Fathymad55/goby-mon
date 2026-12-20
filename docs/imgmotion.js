@@ -20,11 +20,12 @@
  }
  function apply(id,forceDur){
   const p=PRESETS.find(x=>x[0]===id); if(!p)return {ok:false,err:"مش موجود"};
-  const list=clips(); if(!list.length)return {ok:false,err:"اختار صورة أو كليب الأول"};
+  const ids=clips().map(c=>c.id); if(!ids.length)return {ok:false,err:"اختار صورة أو كليب الأول"};
+  /* snap() بتعمل نسخة للتراجع، فلازم نمسك العناصر من S.clips بعدها مش قبلها */
   try{window.snap&&snap()}catch(e){}
   const want=forceDur!=null?+forceDur:dur();
   let n=0;
-  list.forEach((c,idx)=>{
+  ids.map(id=>S.clips.find(x=>x.id===id)).filter(Boolean).forEach((c,idx)=>{
    const span=want>0?Math.min(want,c.dur):c.dur;
    const k=c.kf||(c.kf={});
    const par=p[1].par?1+idx*0.5:1;   /* الطبقة اللي فوق بتتحرك أكتر = إحساس عمق */
