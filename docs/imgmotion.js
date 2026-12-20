@@ -70,7 +70,16 @@
  window.IMGMOTION={apply,ui,presets:()=>PRESETS.map(p=>p[0])};
  function mount(){
   const tb=document.getElementById("bImgMot");
-  if(tb&&!tb.dataset.im){tb.dataset.im="1";tb.onclick=()=>ui()}
+  if(tb&&!tb.dataset.im){
+   tb.dataset.im="1";tb.onclick=()=>ui();
+   /* نفس معاملة زرار التوليد: لون مميز والاسم ظاهر جنب الأيقونة */
+   if(!document.getElementById("imTbStyle")){
+    const st=document.createElement("style");st.id="imTbStyle";
+    st.textContent="#top #bImgMot{background:linear-gradient(135deg,#0f766e,#22d3ee)!important;border:1px solid #67e8f9!important;color:#fff!important;box-shadow:0 2px 10px #0f766e66!important}"+
+     "#top #bImgMot .tlb{display:inline!important;font-weight:800!important}";
+    document.head.appendChild(st);
+   }
+  }
   if(!window.__imKey){
    window.__imKey=1;
    document.addEventListener("keydown",e=>{
