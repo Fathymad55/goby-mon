@@ -2804,7 +2804,11 @@ async function expRun(X){
   const WIN=20,CH=4800;let aDone=0;
   for(let w=0;w<X.ED-0.001;w+=WIN){
    const len=Math.min(WIN,X.ED-w);
-   const ab=await renderAudioOffline(len,X.SR,t0+w);
+   let ab=await renderAudioOffline(len,X.SR,t0+w);
+   /* نافذة من غير أي صوت (مثلاً كليب أداة استوديو مفيهوش صوت في الجزء ده) كانت
+      بترجّع null فالتصدير يقع بـ getChannelData of null. بنكتب صمت بدالها. */
+   if(!ab||!ab.length){try{ab=new AudioBuffer({length:Math.max(1,Math.round(len*X.SR)),sampleRate:X.SR,numberOfChannels:2})}catch(e){ab=null}}
+   if(!ab){await new Promise(r=>setTimeout(r,0));continue}
    const L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;
    for(let o=0;o<ab.length;o+=CH){
     const n=Math.min(CH,ab.length-o),d=new Float32Array(n*2);
