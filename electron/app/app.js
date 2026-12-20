@@ -1,8 +1,8 @@
-window.BUILD_VERSION="0.99.425";
+window.BUILD_VERSION="0.99.426";
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
-const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["VIP Hala Bold","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
+const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo Black","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const cv=$("#cv"),cx=cv.getContext("2d");
 let hist=[],redo=[];
@@ -1899,7 +1899,7 @@ try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;wind
  demo();
 })();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
-document.fonts.load('800 40px "VIP Hala Bold"').then(req);
+document.fonts.load('900 40px "Cairo Black"').then(req);
 addEventListener("resize",()=>{buildTL()});
 window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. موديولات كتير (st-card، studio، alley_scene) بتقراه من window.S فكانت بتاخد قيم افتراضية بدل قيم المشروع. */try{window.S=S}catch(e){}window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get("t"))seek(+h.get("t"));if(h.get("sel")){const c=S.clips.filter(x=>x.type===h.get("sel"))[0];c&&(S.sel=c.id,buildTL(),insp())}if(h.get("tab")){tab=h.get("tab");buildTabs();buildGrid()}}
@@ -2015,16 +2015,16 @@ const BUNDLED=["Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kuf
 /* الخط الأساسي لكل حاجة بنعملها: VIP Hala Bold. لو الملف مش منزّل على الجهاز،
    المتصفح بينزل للخط اللي بعده في السلسلة (Cairo ثم Arial) فمافيش مربعات فاضية
    للحروف اللاتينية أو العربية. */
-const DEF_FONT="VIP Hala Bold", LAT_FALLBACK=["Cairo","Arial","sans-serif"];
+const DEF_FONT="Cairo Black", LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 window.DEF_FONT=DEF_FONT;
 function fontStack(name){const n=name||DEF_FONT;return '"'+n+'",'+LAT_FALLBACK.map(f=>f==="sans-serif"?f:'"'+f+'"').join(",")}
 /* الخط اللاتيني المصاحب: VIP Hala بيرسم الأرقام هندية، فالحروف والأرقام اللاتينية بتتكتب بـCairo
    وكل سطر فيه عربي ولاتيني مع بعض بيتقسم مقاطع، كل مقطع بخطه، والترتيب البصري من اليمين للشمال. */
-const LAT_STACK='"Cairo","Arial",sans-serif';
+const LAT_STACK='"Cairo Black","Cairo","Arial",sans-serif';
 const AR_RE=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const ARL_RE=/[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const LT_RE=/[A-Za-z0-9\u00C0-\u024F]/;
-function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||800);return (P.it?"italic ":"")+w+" "+size+"px "+(lat?LAT_STACK:fontStack(P.font))}
+function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||900);return (P.it?"italic ":"")+w+" "+size+"px "+(lat?LAT_STACK:fontStack(P.font))}
 function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?"":s);
  for(const ch of str){let lat=null;if(LT_RE.test(ch))lat=true;else if(AR_RE.test(ch))lat=false;
   if(lat===null){cur+=ch;continue}
@@ -2063,7 +2063,9 @@ function paintLine(ctx,l,ax,y,size,P,mode,dx,dy){
   if(L.gaps[i])x+=spW}
  ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.direction="rtl";ctx.font=base}
 /* لو ملف الخط اتحط في assets/fonts بالاسم ده بيتحمّل تلقائيًا من غير أي إعداد. */
-try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.otf") format("opentype");font-weight:400 900;font-display:swap}';document.head.appendChild(_st)}catch(e){}
+try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"Cairo Black";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
+ +'@font-face{font-family:"Cairo";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
+ +'@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.otf") format("opentype");font-weight:400 900;font-display:swap}';document.head.appendChild(_st)}catch(e){}
 /* أي خط مستورد اسمه فيه hala بيتسجّل كمان باسم VIP Hala Bold عشان الافتراضي يشتغل */
 function halaAlias(buf,fam){try{if(/hala/i.test(fam)&&fam!=="VIP Hala Bold"){document.fonts.add(new FontFace("VIP Hala Bold",buf));if(window.S&&S.fonts&&!S.fonts.includes("VIP Hala Bold"))S.fonts.push("VIP Hala Bold")}}catch(e){}}
 const FDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("montage",1);r.onupgradeneeded=()=>r.result.createObjectStore("fd");r.onsuccess=()=>res(r.result);r.onerror=rej});
