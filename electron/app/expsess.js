@@ -38,7 +38,8 @@ window.EXPS=(function(){
  async function clear(){
   buf=[];bufBytes=0;curBytes=0;tooBig=false;
   try{const d=await db();const t=d.transaction([M,C],"readwrite");t.objectStore(M).clear();t.objectStore(C).clear();
-   await new Promise((res,rej)=>{t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}catch(e){}
+   await Promise.race([new Promise((res,rej)=>{t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}),
+    new Promise(r=>setTimeout(r,2000))])}catch(e){}
  }
  async function begin(params,i){
   buf=[];bufBytes=0;curBytes=0;tooBig=false;off=false;fps=params&&params.fps||0;
