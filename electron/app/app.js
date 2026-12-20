@@ -1,7 +1,7 @@
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
-const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
+const S={w:1080,h:1920,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["VIP Hala Bold","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
  tracks:[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}],tid:7,clips:[],media:[]};
 const cv=$("#cv"),cx=cv.getContext("2d");
 let hist=[],redo=[];
@@ -321,8 +321,8 @@ function capFit(c){
 function capDraw(ctx,c,lt,size,px,py,w,h){
  const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
  const sp=ctx.measureText(" ").width;
- const ws=c.words.map(x=>({s:x.s,t:x.t,dir:capDir(x.s)||par}));
- ws.forEach(x=>x.w=ctx.measureText(x.s).width);
+ const ws=c.words.map(x=>({s:x.s,t:x.t,dir:capDir(x.s)||par,lat:!AR_RE.test(x.s)&&LT_RE.test(x.s)}));
+ ws.forEach(x=>{ctx.font=txtFont(P,size,x.lat);x.w=ctx.measureText(x.s).width});ctx.font=txtFont(P,size,false);
  const maxW=w*.86,rows=[];let cur=[],cw=0;
  for(const x of ws){const add=(cur.length?sp:0)+x.w;if(cur.length&&cw+add>maxW){rows.push(cur);cur=[x];cw=x.w}else{cur.push(x);cw+=add}}
  if(cur.length)rows.push(cur);
@@ -341,7 +341,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
    if(vis&&(mode!=="word"||idx===k)){const pr=clamp((lt-x.t)/(P.animD||.22));
     const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
     const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
-    ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";
+    ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";ctx.font=txtFont(P,size,x.lat);
     if(an.blur)ctx.filter=`blur(${an.blur}px)`;
     const dx=cx+(an.tx||0),dy=y+(an.ty||0);
     if(an.rot||an.sx||an.sy){ctx.translate(dx,dy);if(an.rot)ctx.rotate(an.rot);ctx.scale(an.sx||1,an.sy||1);ctx.translate(-dx,-dy)}
@@ -363,20 +363,20 @@ function drawText(ctx,c,lt,w,h,px,py){
  ctx.globalAlpha*=(an2.a??1);if(an2.blur)ctx.filter=`blur(${an2.blur}px)`;
  const rollY=P.roll?(h+size*1.2)-(clamp(lt/Math.max(.1,c.dur),0,1))*(h+size*2.4):0;
  ctx.translate(px+(an.tx||0)+(an2.tx||0)+(mv.tx||0),py+(an.ty||0)+(an2.ty||0)+(mv.ty||0)+rollY);ctx.rotate((an.rot||0)+(an2.rot||0)+(mv.rot||0));ctx.scale((an.sx||1)*(an2.sx||1)*(mv.s||1),(an.sy||1)*(an2.sy||1)*(mv.s||1));ctx.translate(-px,-py);
- ctx.font=`${P.it?"italic ":""}${P.bold===false?500:(P.weight||800)} ${size}px ${fontStack(P.font)}`;ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.textBaseline="middle";ctx.direction="rtl";try{if(P.ls)ctx.letterSpacing=(P.ls*size).toFixed(2)+"px"}catch(e){}
+ ctx.font=txtFont(P,size,false);ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.textBaseline="middle";ctx.direction="rtl";try{if(P.ls)ctx.letterSpacing=(P.ls*size).toFixed(2)+"px"}catch(e){}
  if(c.cap&&c.words&&c.words.length){capDraw(ctx,c,lt,size,px,py,w,h);ctx.restore();return}
  let txt=c.text||"";if(an.chars!==undefined)txt=txt.slice(0,Math.ceil(txt.length*an.chars));
  const maxW=w*.86,words=txt.split(" "),lines=[];let cur="";
- for(const wd of words){const tt=cur?cur+" "+wd:wd;if(ctx.measureText(tt).width>maxW&&cur){lines.push(cur);cur=wd}else cur=tt}lines.push(cur);
- const lh=size*(P.lh||1.3),y0=py-(lines.length-1)*lh/2;const bw=Math.max(...lines.map(l=>ctx.measureText(l).width));c._bb={w:bw+(P.pill?size*.9:size*.3),h:lines.length*lh};const ax=P.al==="l"?px-bw/2:P.al==="r"?px+bw/2:px;
- if(P.pill){const mw=Math.max(...lines.map(l=>ctx.measureText(l).width))+size*.9;ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(px-mw/2,py-lines.length*lh/2-size*.1,mw,lines.length*lh+size*.2,size*.5);ctx.fill()}
+ for(const wd of words){const tt=cur?cur+" "+wd:wd;if(mWide(ctx,tt,size,P)>maxW&&cur){lines.push(cur);cur=wd}else cur=tt}lines.push(cur);
+ const lh=size*(P.lh||1.3),y0=py-(lines.length-1)*lh/2;const bw=Math.max(...lines.map(l=>mWide(ctx,l,size,P)));c._bb={w:bw+(P.pill?size*.9:size*.3),h:lines.length*lh};const ax=P.al==="l"?px-bw/2:P.al==="r"?px+bw/2:px;
+ if(P.pill){const mw=Math.max(...lines.map(l=>mWide(ctx,l,size,P)))+size*.9;ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(px-mw/2,py-lines.length*lh/2-size*.1,mw,lines.length*lh+size*.2,size*.5);ctx.fill()}
  lines.forEach((l,i)=>{const y=y0+i*lh;
-  if(P.ext){ctx.shadowColor="transparent";for(let k=Math.round(size*.09);k>=1;k--){ctx.fillStyle=P.ext;ctx.fillText(l,ax+k*.6,y+k)}}
-  if(P.hsh){ctx.shadowColor="transparent";ctx.fillStyle=P.hsh;ctx.fillText(l,ax+size*.06,y+size*.06)}
+  if(P.ext){ctx.shadowColor="transparent";for(let k=Math.round(size*.09);k>=1;k--){ctx.fillStyle=P.ext;paintLine(ctx,l,ax,y,size,P,"fill",k*.6,k)}}
+  if(P.hsh){ctx.shadowColor="transparent";ctx.fillStyle=P.hsh;paintLine(ctx,l,ax,y,size,P,"fill",size*.06,size*.06)}
   if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else if(P.shc!==undefined||P.shb!==undefined){ctx.shadowColor=P.shc||"#0009";ctx.shadowBlur=(P.shb??.18)*size;ctx.shadowOffsetX=(P.shx||0)*size;ctx.shadowOffsetY=(P.shy??.06)*size}else if(!P.hsh&&!P.ext){ctx.shadowColor="#0009";ctx.shadowBlur=size*.18;ctx.shadowOffsetY=size*.06}else ctx.shadowColor="transparent";
-  if(P.stroke2){ctx.lineWidth=size*(P.sw||.12)*2.2;ctx.strokeStyle=P.stroke2;ctx.lineJoin="round";ctx.strokeText(l,ax,y)}
-  if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";ctx.strokeText(l,ax,y)}
-  if(!P.hollow){if(P.grad){const g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);g.addColorStop(0,P.grad[0]);g.addColorStop(1,P.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=P.col||"#fff";if(P.stroke||P.stroke2)ctx.shadowColor="transparent";ctx.fillText(l,ax,y)}});
+  if(P.stroke2){ctx.lineWidth=size*(P.sw||.12)*2.2;ctx.strokeStyle=P.stroke2;ctx.lineJoin="round";paintLine(ctx,l,ax,y,size,P,"stroke",0,0)}
+  if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";paintLine(ctx,l,ax,y,size,P,"stroke",0,0)}
+  if(!P.hollow){if(P.grad){const g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);g.addColorStop(0,P.grad[0]);g.addColorStop(1,P.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=P.col||"#fff";if(P.stroke||P.stroke2)ctx.shadowColor="transparent";paintLine(ctx,l,ax,y,size,P,"fill",0,0)}});
  ctx.restore();
 }
 // ================= PLAYBACK =================
@@ -1062,7 +1062,7 @@ function _inspBuild(){const el=$("#insp"),c=sel();
   $("#mcopy").onclick=()=>{copyProps();insp()};$("#mpaste")&&($("#mpaste").onclick=()=>pasteProps("all"));$("#mall")&&($("#mall").onclick=()=>pasteProps("all",true));return}
  if(!c){el.innerHTML=`<h3>المشروع</h3><label>المدة (ثانية)</label><input type="number" id="pd" value="${S.dur}" min="1"><label>المدة الافتراضية للعناصر الجديدة (ثانية)</label><input type="number" id="dd" value="${S.defDur||5}" min=".1" step=".1"><p style="color:var(--mu);line-height:1.7">اختار عنصر من التايم لاين عشان تعدل عليه، أو ضيف من المكتبة. اسحب العنصر للتحريك، واسحب حرفه للتقصير. مسافة = تشغيل، S = قص.</p>`;$("#pd")&&($("#pd").onchange=e=>{S.dur=Math.max(1,+e.target.value);buildTL()});$("#dd")&&($("#dd").onchange=e=>{S.defDur=Math.max(.1,+e.target.value);toast("المدة الافتراضية "+S.defDur+" ثانية")});return}
  let h=`<div class="inspSec"><span class="inspSecT">خصائص العنصر</span><span class="inspSecK">${({text:"نص",media:"ميديا",studio:"أداة استوديو",bg:"خلفية",audio:"صوت",shape:"شكل",code:"رسم بالكود",fx:"تأثير"})[c.type]||c.type}</span></div><h3 class="inspName">${label(c)}</h3><div class="row"><div><label>البداية</label><input type="number" step=".1" data-f="start" value="${c.start.toFixed(2)}"></div><div><label>المدة</label><input type="number" step=".1" data-f="dur" value="${c.dur.toFixed(2)}"></div></div>`;
- if(c.type==="text")h+=`<label>النص</label><input data-p="text" value="${c.text}"><div class="row"><div><label>الحجم</label><input type="number" data-p="size" value="${c.p.size||90}"></div><div><label>اللون</label><input type="color" data-p="col" value="${c.p.col||"#ffffff"}"></div></div><label>سُمك الحد الخارجي <b class="ds-slv" id="swv">${Math.round((c.p.sw||0)/0.4*100)}</b></label><div class="row"><input type="range" min="0" max="100" step="1" data-p="sw100" value="${Math.round((c.p.sw||0)/0.4*100)}"><div><label>لون الحد</label><input type="color" data-p="stroke" value="${c.p.stroke||"#000000"}"></div></div><label>الخط <a id="fpick" style="color:var(--ac);cursor:pointer">+ فولدر خطوط</a></label><select data-p="font">${fontOpts(c.p.font||"Cairo")}</select><div id="fpv" style="margin:6px 0 2px;padding:8px 10px;border:1px dashed #ffffff26;border-radius:10px;text-align:center;font-size:19px;line-height:1.5;font-weight:800;font-family:'${c.p.font||"Cairo"}'">الدولية ٢١ — افتكاسات 123</div><label>شكل الأرقام</label><select data-p="numStyle"><option value="" ${!c.p.numStyle?"selected":""}>زي ما هي</option><option value="ind" ${c.p.numStyle==="ind"?"selected":""}>هندية ١٢٣</option><option value="lat" ${c.p.numStyle==="lat"?"selected":""}>عربية 123</option></select><label>حركة النص</label><select data-p="anim">${opt(TANIM,c.p.anim||"none",v=>v[0])}</select>`;
+ if(c.type==="text")h+=`<label>النص</label><input data-p="text" value="${c.text}"><div class="row"><div><label>الحجم</label><input type="number" data-p="size" value="${c.p.size||90}"></div><div><label>اللون</label><input type="color" data-p="col" value="${c.p.col||"#ffffff"}"></div></div><label>سُمك الحد الخارجي <b class="ds-slv" id="swv">${Math.round((c.p.sw||0)/0.4*100)}</b></label><div class="row"><input type="range" min="0" max="100" step="1" data-p="sw100" value="${Math.round((c.p.sw||0)/0.4*100)}"><div><label>لون الحد</label><input type="color" data-p="stroke" value="${c.p.stroke||"#000000"}"></div></div><label>الخط <a id="fpick" style="color:var(--ac);cursor:pointer">+ فولدر خطوط</a></label><select data-p="font">${fontOpts(c.p.font||"Cairo")}</select><div id="fpv" style="margin:6px 0 2px;padding:8px 10px;border:1px dashed #ffffff26;border-radius:10px;text-align:center;font-size:19px;line-height:1.5;font-weight:800;font-family:'${c.p.font||"Cairo"}','Cairo','Arial',sans-serif'">الدولية ٢١ — افتكاسات 123</div><label>شكل الأرقام</label><select data-p="numStyle"><option value="" ${!c.p.numStyle?"selected":""}>زي ما هي</option><option value="ind" ${c.p.numStyle==="ind"?"selected":""}>هندية ١٢٣</option><option value="lat" ${c.p.numStyle==="lat"?"selected":""}>عربية 123</option></select><label>حركة النص</label><select data-p="anim">${opt(TANIM,c.p.anim||"none",v=>v[0])}</select>`;
  if(c.type==="text")h+=`<label>الشكل والمحاذاة</label><div class="row"><div><label>الوزن</label><input type="number" min="100" max="900" step="100" data-p="weight" value="${c.p.weight||800}"></div><div><label class="ds-chk"><input type="checkbox" data-p="it" ${c.p.it?"checked":""}><span>مائل</span></label></div></div><label>المحاذاة</label><select data-p="al"><option value="c" ${(c.p.al||"c")==="c"?"selected":""}>في النص</option><option value="l" ${c.p.al==="l"?"selected":""}>شمال</option><option value="r" ${c.p.al==="r"?"selected":""}>يمين</option></select><div class="row"><div><label>ارتفاع السطر <b class="ds-slv" id="lhv">${(c.p.lh||1.3).toFixed(2)}</b></label><input type="range" min="1" max="2.4" step=".02" data-p="lh" value="${c.p.lh||1.3}"></div><div><label>تباعد الحروف <b class="ds-slv" id="lsv">${(c.p.ls||0).toFixed(2)}</b></label><input type="range" min="-0.05" max="0.6" step=".01" data-p="ls" value="${c.p.ls||0}"></div></div><label>ظل النص</label><div class="row"><div><label>اللون</label><input type="color" data-p="shc" value="${c.p.shc||"#000000"}"></div><div><label>البلور <b class="ds-slv" id="shbv">${(c.p.shb??0.18).toFixed(2)}</b></label><input type="range" min="0" max="0.6" step=".01" data-p="shb" value="${c.p.shb??0.18}"></div></div><label>حد تاني ومفرّغ</label><div class="row"><div><label>لون الحد التاني</label><input type="color" data-p="stroke2" value="${c.p.stroke2||"#000000"}"></div><div><label class="ds-chk"><input type="checkbox" data-p="hollow" ${c.p.hollow?"checked":""}><span>نص مفرّغ (حد بس)</span></label></div></div>`;
  if(c.type==="text")h+=`<label>كاريوكي (الكلمة بتتلوّن بعد نطقها)</label><div class="row"><label class="ds-chk"><input type="checkbox" data-p="karaoke" ${c.p.karaoke?"checked":""}><span>تشغيل</span></label><div><label>لون الكلمة</label><input type="color" data-p="kcol" value="${c.p.kcol||"#ffd166"}"></div></div><label class="ds-chk"><input type="checkbox" data-p="roll" ${c.p.roll?"checked":""}><span>كريديت متحرك (النص بيطلع لفوق)</span></label>`;
  if(c.type==="shape")h+=`<div class="row"><div><label>اللون</label><input type="color" data-p="col" value="${c.p.col}"></div><div><label>الحجم</label><input type="range" min=".05" max="1" step=".01" data-p="w" value="${c.p.w}"></div></div>`;
@@ -1874,6 +1874,7 @@ try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;wind
  demo();
 })();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
+document.fonts.load('800 40px "VIP Hala Bold"').then(req);
 addEventListener("resize",()=>{buildTL()});
 window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. موديولات كتير (st-card، studio، alley_scene) بتقراه من window.S فكانت بتاخد قيم افتراضية بدل قيم المشروع. */try{window.S=S}catch(e){}window.__seek=seek;window.__drawFrame=(ctx,t,w,h)=>draw(ctx,t,w,h,1,{});window.__sel=id=>{S.sel=id;buildTL();insp()};
 {const h=new URLSearchParams(location.hash.slice(1));if(h.get("t"))seek(+h.get("t"));if(h.get("sel")){const c=S.clips.filter(x=>x.type===h.get("sel"))[0];c&&(S.sel=c.id,buildTL(),insp())}if(h.get("tab")){tab=h.get("tab");buildTabs();buildGrid()}}
@@ -1992,8 +1993,30 @@ const BUNDLED=["Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kuf
 const DEF_FONT="VIP Hala Bold", LAT_FALLBACK=["Cairo","Arial","sans-serif"];
 window.DEF_FONT=DEF_FONT;
 function fontStack(name){const n=name||DEF_FONT;return '"'+n+'",'+LAT_FALLBACK.map(f=>f==="sans-serif"?f:'"'+f+'"').join(",")}
+/* الخط اللاتيني المصاحب: VIP Hala بيرسم الأرقام هندية، فالحروف والأرقام اللاتينية بتتكتب بـCairo
+   وكل سطر فيه عربي ولاتيني مع بعض بيتقسم مقاطع، كل مقطع بخطه، والترتيب البصري من اليمين للشمال. */
+const LAT_STACK='"Cairo","Arial",sans-serif';
+const AR_RE=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const LT_RE=/[A-Za-z0-9\u00C0-\u024F]/;
+function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||800);return (P.it?"italic ":"")+w+" "+size+"px "+(lat?LAT_STACK:fontStack(P.font))}
+function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?"":s);
+ for(const ch of str){let lat=null;if(LT_RE.test(ch))lat=true;else if(AR_RE.test(ch))lat=false;
+  if(lat===null){cur+=ch;continue}
+  if(cl===null){cl=lat;cur+=ch;continue}
+  if(lat!==cl){out.push({s:cur,lat:cl});cur=ch;cl=lat}else cur+=ch}
+ if(cur)out.push({s:cur,lat:!!cl});return out}
+function mWide(ctx,l,size,P){const r=scriptRuns(l);if(r.length<2){ctx.font=txtFont(P,size,false);return ctx.measureText(l).width}
+ let t=0;for(const x of r){ctx.font=txtFont(P,size,x.lat);t+=ctx.measureText(x.s).width}ctx.font=txtFont(P,size,false);return t}
+function paintLine(ctx,l,ax,y,size,P,mode,dx,dy){
+ const r=scriptRuns(l),base=txtFont(P,size,false);
+ if(r.length<2){ctx.font=base;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));return}
+ let t=0;for(const x of r){ctx.font=txtFont(P,size,x.lat);x.w=ctx.measureText(x.s).width;t+=x.w}
+ const left=P.al==="l"?ax:P.al==="r"?ax-t:ax-t/2;let x=left;
+ for(let i=r.length-1;i>=0;i--){const p=r[i];ctx.font=txtFont(P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
+  const cx2=x+p.w/2;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,cx2+(dx||0),y+(dy||0));x+=p.w}
+ ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.direction="rtl";ctx.font=base}
 /* لو ملف الخط اتحط في assets/fonts بالاسم ده بيتحمّل تلقائيًا من غير أي إعداد. */
-try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.ttf") format("truetype");font-weight:700;font-display:swap}';document.head.appendChild(_st)}catch(e){}
+try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.otf") format("opentype");font-weight:400 900;font-display:swap}';document.head.appendChild(_st)}catch(e){}
 /* أي خط مستورد اسمه فيه hala بيتسجّل كمان باسم VIP Hala Bold عشان الافتراضي يشتغل */
 function halaAlias(buf,fam){try{if(/hala/i.test(fam)&&fam!=="VIP Hala Bold"){document.fonts.add(new FontFace("VIP Hala Bold",buf));if(window.S&&S.fonts&&!S.fonts.includes("VIP Hala Bold"))S.fonts.push("VIP Hala Bold")}}catch(e){}}
 const FDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("montage",1);r.onupgradeneeded=()=>r.result.createObjectStore("fd");r.onsuccess=()=>res(r.result);r.onerror=rej});
