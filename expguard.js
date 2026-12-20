@@ -20,6 +20,9 @@
  }
  function ask(msg,labels){
   return new Promise(res=>{
+   /* تحصين: أي مسار بيبدأ تصدير (زرار، أداة داخلية، كود مستقبلي) لازم يبان له إن
+      التصدير واقف مستني إجابة، مش واقف لوحده من غير سبب. */
+   try{const b=document.getElementById("exSt");if(b)b.textContent="التصدير مستني إجابتك على سؤال قبل البدء — اختار من النافذة اللي فوق";window.__EXPSTAGE="expguard-wait"}catch(e){}
    const o=document.createElement("div");
    o.id="expGuardOv";
    o.style.cssText="position:fixed;inset:0;z-index:400;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px";
@@ -30,7 +33,7 @@
     +'</div>';
    document.body.appendChild(o);
    o.querySelector("#egMsg").textContent=msg;
-   labels.forEach((L,i)=>{const b=o.querySelector("#egB"+i);if(b)b.onclick=()=>{o.remove();res(i)}});
+   labels.forEach((L,i)=>{const b=o.querySelector("#egB"+i);if(b)b.onclick=()=>{o.remove();try{window.__EXPSTAGE="";}catch(e){};res(i)}});
   });
  }
  expStart=async function(norm){
