@@ -1,4 +1,4 @@
-window.BUILD_VERSION="0.99.424";
+window.BUILD_VERSION="0.99.425";
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
@@ -1867,7 +1867,9 @@ function healStale(serverV){try{
  set(build,false);
  fetch("version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(v=>{
   const sv=String((v&&v.version)||"").trim();
-  if(!/^\d+(\.\d+)+$/.test(sv)||!build)return;
+  /* المقارنة بتشتغل بس لما الكود يكون مبني بختم BUILD_VERSION — ملف التطوير في الجذر مالوش ختم،
+     ولو قارناه بالنسخة اللي على السيرفر كان هيفضل يعمل reload في حلقة. */
+  if(!/^\d+(\.\d+)+$/.test(sv)||!window.BUILD_VERSION)return;
   const cmp=(a,b)=>{const A=a.split('.').map(Number),B=b.split('.').map(Number);for(let i=0;i<Math.max(A.length,B.length);i++){const x=A[i]||0,y=B[i]||0;if(x!==y)return x>y?1:-1}return 0};
   if(cmp(sv,build)>0){set(build,true);healStale(sv)}
  }).catch(()=>{});
