@@ -15,7 +15,7 @@ os.makedirs(OUT, exist_ok=True); os.makedirs(SHOTS, exist_ok=True)
 
 STYLES = {
   "talk": {
-    "file": "talk-show.gobyproj", "dur": 60, "w": 1920, "h": 1080,
+    "file": "talk-show.gobyproj", "dur": 60, "w": 1920, "h": 1080, "tour": True, "tourStart": 60,
     "segs": [
       ("hook",      0, 6,  "كل حاجة في المونتاج بتتباع لك كأنها سحر",   {"anim": "pop",    "size": 100}, None),
       ("truth",     6, 8,  "الحقيقة: إيقاع ومعلومة ومؤثر صوت",          {"anim": "fadeUp", "size": 96},  "charts"),
@@ -95,6 +95,24 @@ BUILD = """(payload) => {
     } catch (e) { log.push({seg: key, textErr: String(e).slice(0, 120)}); }
   });
 
+  // جولة أدوات: كل أداة في الاستوديو تاخد مقطع 3 ثواني مع اسمها — عشان المشروع يغطي كل الإمكانيات
+  if (payload.tour) {
+    const used = new Set(segs.filter(x => x[5]).map(x => x[5]));
+    const rest = (window.STC ? STC.list() : []).map(t => t.id).filter(id => !used.has(id));
+    let t0 = payload.tourStart || 60;
+    rest.forEach((id, i) => {
+      const st = t0 + i * 3;
+      try {
+        const t = STC.get(id);
+        addClip({type: 'studio', track: tOver.id, st: {tool: id, params: t && t.defaults ? t.defaults() : {}}, dur: 3, start: st, p: {}});
+        addClip({type: 'text', track: tText.id, text: (t && t.name) || id, dur: 3, start: st,
+                 p: {size: 54, col: '#ffffff', y: .88, anim: 'fadeUp', trIn: 'fade'}});
+        log.push({tour: id, at: st});
+      } catch (e) { log.push({tourErr: id + ': ' + String(e).slice(0, 100)}); }
+    });
+    if (rest.length) { S.dur = t0 + rest.length * 3; log.push({tourCount: rest.length, dur: S.dur}); }
+  }
+
   // كي فريمز على آخر خلفية (زووم + بان)
   try {
     const media = S.clips.filter(c => c.type === 'bg' || c.type === 'media');
@@ -137,7 +155,7 @@ def main():
         pg.wait_for_timeout(2500)
         res = {}
         for key, cfg in STYLES.items():
-            out = pg.evaluate(BUILD, {"segs": cfg["segs"], "w": cfg["w"], "h": cfg["h"], "dur": cfg["dur"]})
+            out = pg.evaluate(BUILD, {"segs": cfg["segs"], "w": cfg["w"], "h": cfg["h"], "dur": cfg["dur"], "tour": cfg.get("tour", False), "tourStart": cfg.get("tourStart", cfg["dur"])})
             pg.wait_for_timeout(800)
             shots = []
             step = max(1, cfg["dur"] // 6)
@@ -149,7 +167,7 @@ def main():
                 ink = pg.evaluate("""() => { const c=window.cv; const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
                   let n=0,tot=0; for(let i=0;i<d.length;i+=4*97){tot++; if(d[i]+d[i+1]+d[i+2]>40)n++} return +(n/tot).toFixed(3) }""")
                 shots.append({"t": t, "file": os.path.basename(f), "ink": ink})
-            pg.evaluate("(d) => { S.dur = d; try { buildTL(); req(); } catch (e) {} }", cfg["dur"])
+            pg.evaluate("(d) => { S.dur = d; try { buildTL(); req(); } catch (e) {} }", out.get("dur") or cfg["dur"])
             pg.wait_for_timeout(400)
             try:
                 with pg.expect_download(timeout=60000) as dl:
