@@ -1,4 +1,4 @@
-window.BUILD_VERSION="0.99.433";
+window.BUILD_VERSION="0.99.434";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
@@ -357,7 +357,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
 }
 function convNums(txt,style){if(!txt)return txt;if(style==="lat")return String(txt).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)});if(style==="ind")return String(txt).replace(/[0-9]/g,function(d){return String.fromCharCode(0x0660+ +d)});return txt}
 function drawText(ctx,c,lt,w,h,px,py){
- const P=c.p,an=TANIM[P.anim||"none"][1](clamp(lt/(P.animD||.6)),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
+ const P=c.p,an=(TANIM[P.anim||"none"]||TANIM.none)[1](clamp(lt/(P.animD||.6)),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
  if(P.numStyle){c=Object.assign({},c,{text:convNums(c.text||"",P.numStyle)})}
  ctx.save();ctx.globalAlpha*=an.a??1;if(an.blur)ctx.filter=`blur(${an.blur}px)`;
  let an2={};if(P.animOut&&P.animOut!=="none"){const rem=c.dur-lt,dd=P.animD||.6;if(rem<dd)an2=TANIM[P.animOut][1](clamp(rem/dd),h,w)}

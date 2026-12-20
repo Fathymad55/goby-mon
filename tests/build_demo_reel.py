@@ -29,11 +29,11 @@ STYLES = {
   "doc": {
     "file": "documentary.gobyproj", "dur": 60, "w": 1920, "h": 1080,
     "segs": [
-      ("open",   0, 12, "في مكان ما، حكاية لسه بتتحكي",                {"anim": "fade",   "size": 78}, None),
-      ("arch1", 12, 12, "الأرقام بتقول إن الحكاية أقدم مما تتخيل",      {"anim": "fade",   "size": 70}, "charts"),
+      ("open",   0, 12, "في مكان ما، حكاية لسه بتتحكي",                {"anim": "fadeUp", "size": 78}, None),
+      ("arch1", 12, 12, "الأرقام بتقول إن الحكاية أقدم مما تتخيل",      {"anim": "fadeUp", "size": 70}, "charts"),
       ("arch2", 24, 12, "كل صورة هنا ليها تاريخ",                      {"anim": "fadeUp", "size": 72}, None),
-      ("map",   36, 12, "ومن هنا بدأت الرحلة",                          {"anim": "fade",   "size": 70}, "cpp3d"),
-      ("end",   48, 12, "افتكاسات — حكايات بتتحكي صح",                 {"anim": "fade",   "size": 86}, None),
+      ("map",   36, 12, "ومن هنا بدأت الرحلة",                          {"anim": "fadeUp", "size": 70}, "cpp3d"),
+      ("end",   48, 12, "افتكاسات — حكايات بتتحكي صح",                 {"anim": "fadeUp", "size": 86}, None),
     ]},
   "fast": {
     "file": "fast-edit.gobyproj", "dur": 20, "w": 1920, "h": 1080,
