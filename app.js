@@ -2653,6 +2653,10 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
  return await expRun(EXPSESS);
 }
 async function expStart(norm){
+ /* حفظ الفريمات المضغوطة أثناء التصدير: ده أساس الاستكمال بعد القطع.
+   العلم ده كان بيتقرأ في الكود وماكانش بيتحط في أي مكان، فالجلسة كانت بتتحفظ
+   برقم فريم من غير أي فريمات — يعني استكمال مستحيل. */
+ if(window.EXPSAVE==null)window.EXPSAVE=1;
  /* النسبة بتقلّل الأبعاد مش الفريمات: كانت بتضرب الـfps فتصدير 50% يطلع 15 fps بدل 30
     وبنفس المقاس 1080×1920. دلوقتي الأبعاد بتتقلّل والـfps يفضل زي المشروع. */
  const mul=Math.max(10,Math.min(100,+norm.mul||100)),fps=Math.max(1,Math.round(FPS())),
@@ -2744,6 +2748,11 @@ async function expRun(X){
    try{X.ve.close()}catch(e){}
    X.done=true;EXPPAUSED={norm:X.norm,i:X.i,total:X.total};
    expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");return "paused"}
+  /* نقطة استرجاع كل ثانية: قبل كده مكان الفريم كان بيتحفظ بس عند الوقف اليدوي،
+     فقفل التاب أو انهيار المتصفح كان بيضيّع الجلسة كلها والتصدير يبدأ من الأول.
+     دلوقتي بنحفظ رقم الفريم والفريمات المضغوطة كل ثانية، فالاستكمال يشتغل بعد reload. */
+  if(!X.__ckBusy&&(!X.__ckT||__now-X.__ckT>1000)){X.__ckT=__now;X.__ckBusy=1;
+   (async()=>{try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}finally{X.__ckBusy=0}})()}
   const i=X.i,t=t0+i/fps;S.t=t;
   let kf=(i%(fps*2)===0);if(X.forceKey){kf=true;X.forceKey=false}
   const __swapped=[];
