@@ -11,9 +11,15 @@ https://www.nasa.gov/nasa-brand-center/images-and-media/
 
 | الملف المحلي | الأصل في المستودع | الاستخدام عندنا |
 |---|---|---|
-| `x57.glb` | `3D Models/X-57/X-57.glb` | طيارة نفاثة (بديل بصري للمقاتلة في مشاهد الحلقة) |
-| `globalhawk.glb` | `3D Models/Global Hawk/Global Hawk.glb` | طيارة مسيّرة/استطلاع |
+| `x57.glb` | `3D Models/X-57/X-57.glb` | طيارة **تجريبية كهربائية** (X-57 Maxwell) — مش مقاتلة ومش نفاثة |
+| `globalhawk.glb` | `3D Models/Global Hawk/Global Hawk.glb` | مسيّرة استطلاع (مشهد تقني عام) |
 | `dish70.glb` | `3D Models/70-meter Dish/70 meter dish.glb` | طبق رادار كبير |
-| `jupiter-c.glb` | `3D Models/Explorer Jupiter-C Rocket/Explorer Jupiter-C Rocket.glb` | صاروخ/مركبة إطلاق |
+| `jupiter-c.glb` | `3D Models/Explorer Jupiter-C Rocket/Explorer Jupiter-C Rocket.glb` | صاروخ إطلاق/مركبة (مشهد تقني عام) |
 
 تاريخ التنزيل: 2025-12-19. الملفات منقولة كما هي بدون تعديل.
+
+## قاعدة استخدام إلزامية
+- مجسمات NASA هنا **ممنوع** تظهر في أي مشهد يُقدَّم على إنه طيارة/مسيّرة/صاروخ **تركي** بالاسم.
+- تُستخدم كمشاهد عامة أو تقنية (هنجر، قاعدة، رادار، إطلاق) أو كتمثيل تخطيطي غير مُسمّى.
+- أي سلاح تركي محدد بالاسم لازم له نموذج مطابق بترخيص واضح، أو يُعرض بشكل تخطيطي/إنفوجرافيك مش موديل حقيقي.
+- X-57 = طيارة تجريبية كهربائية (Maxwell). مش مقاتلة. التسمية دي ثابتة في المكتبة وفي أي نص.
