@@ -2731,6 +2731,10 @@ async function exDiskTarget(ext,signal){
 let EXPQ=[],EXPSIG=null;
 function expSig(o){o=o||{};return [o.container||"mp4",o.vc||S.vcodec||"avc",o.mul||100,o.t0||0,(o.t1==null?S.dur:o.t1)].join("|")}
 async function fastExport(o){
+ /* الخطوط لازم تكون محمّلة قبل أول فريم: القياس بياخد عرض البديل والرسم بيطلع بالخط
+    الحقيقي، فالكلمات كانت بتتراكب في التصدير (اتشافت في فريم «افتكاسات» آخر الوثائقي). */
+ try{ if(document.fonts&&document.fonts.ready) await document.fonts.ready }catch(e){}
+ try{ await document.fonts.load('900 40px "Cairo Black"') }catch(e){}
  const sig=expSig(o);
  if(window.__EXPORTING||EXPQ.length){
   if(sig===EXPSIG){try{toast("نفس التصدير شغال بالفعل — مش هيتكرر")}catch(e){};return false}
