@@ -620,9 +620,12 @@ function buildTL(){
  S.tracks.forEach(function(t){if(!t.n||t.n==="undefined"){t.n="مسار "+(({media:"V",audio:"A",text:"T",shape:"S",fx:"FX",bg:"BG",seq:"N"})[t.k]||"T")}});
  const TLC={media:"#3d7fd6",audio:"#2e9e6a",text:"#a63a4e",shape:"#4f9e8d",fx:"#5a6072",bg:"#3d7fd6",seq:"#8b5cf6"};
  const num={};
+ /* عدّ العناصر لكل مسار مرة واحدة: كان filter جوه map = O(مسارات×عناصر) في كل إعادة بناء */
+ const _cnt=new Map(); for(const c of (S.clips||[])) _cnt.set(c.track,(_cnt.get(c.track)||0)+1);
+ const _solo=S.tracks.some(x=>x.solo);
  $("#names").innerHTML=S.tracks.map(t=>{const L=K2L[t.k]||"T";num[L]=(num[L]||0)+1;const tag=L+num[L];
-  const n=S.clips.filter(c=>c.track===t.id).length;
-  return `<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}${t.solo?" solo":""}${(S.tracks.some(x=>x.solo)&&!t.solo)?" dim":""}" data-id="${t.id}" style="height:${tlH(t)}px;--tlc:${TLC[t.k]||"#3b4256"}">
+  const n=_cnt.get(t.id)||0;
+  return `<div class="lrow${t.hid?" hid":""}${t.lock?" lock":""}${t.solo?" solo":""}${(_solo&&!t.solo)?" dim":""}" data-id="${t.id}" style="height:${tlH(t)}px;--tlc:${TLC[t.k]||"#3b4256"}">
   <b class="ltag" title="نوع الطبقة: ${tag}">${L}</b><span class="lnm" data-id="${t.id}" title="${t.n} — دوس مرتين لتغيير الاسم">${t.n}</span>
   <button class="lb leye${t.hid?"":" on"}" data-id="${t.id}" title="${t.hid?"إظهار الطبقة":"إخفاء الطبقة"}">${lIcon(t.hid?"eyeoff":"eye",13)}</button>
   <button class="lb llk${t.lock?" on":""}" data-id="${t.id}" title="${t.lock?"فتح القفل":"قفل الطبقة (مش هتتعدل)"}">${lIcon(t.lock?"lock":"unlock",13)}</button>
