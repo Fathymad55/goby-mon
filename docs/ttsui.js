@@ -65,7 +65,20 @@
    if(!h.ok){setSt(h.web?"الخدمة المحلية مش شغالة على "+URL0+" — شغّلها (start.bat) وجرّب تاني.":"مقدرتش أشغّل الخدمة.");return}
    setSt("بيولّد الصوت...");
    const t0=performance.now();
-   const r=await fetch(URL0+"/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,voice:$$("#ttsVoice",ov).value,lang:$$("#ttsLang",ov).value,speed:+$$("#ttsSp",ov).value})});
+   /* مهلة واضحة: بعد ٥ ث رسالة «بيجهّز الصوت…» + زرار إلغاء، وسقف ٣٠ ث برسالة مفهومة
+      بدل ما الطلب يعلّق من غير أي تفسير. */
+   const ctl=new AbortController();
+   let slowT=null,capT=null,timedOut=false;
+   slowT=setTimeout(()=>{ try{setSt("بيجهّز الصوت… (طال أكتر من ٥ ث — ممكن تدوس «إلغاء»)");if(!document.getElementById("ttsCancel")){const b=document.createElement("button");b.id="ttsCancel";b.textContent="إلغاء";b.style.cssText="margin-inline-start:8px;padding:2px 10px;border-radius:8px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer";b.onclick=()=>{try{ctl.abort()}catch(e){}};const host=$$("#ttsSt",ov)||ov;host.appendChild(b)}}catch(e){} },5000);
+   capT=setTimeout(()=>{ timedOut=true;try{ctl.abort("timeout")}catch(e){} },30000);
+   let r;
+   try{
+     r=await fetch(URL0+"/tts",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({text,voice:$$("#ttsVoice",ov).value,lang:$$("#ttsLang",ov).value,speed:+$$("#ttsSp",ov).value})});
+   }catch(err){
+     const aborted=String(err&&err.name||"").indexOf("Abort")>=0;
+     setSt(timedOut?"خدمة الصوت ماردتش في ٣٠ ثانية — جرّب تاني، أو قصّر النص، أو اتأكد إن الخدمة شغالة.":(aborted?"اتلغى توليد الصوت.":"مقدرتش أوصل لخدمة الصوت: "+String(err&&err.message||err)));
+     return;
+   }finally{ clearTimeout(slowT); clearTimeout(capT); try{const c=document.getElementById("ttsCancel");if(c)c.remove()}catch(e){} }
    if(!r.ok){let m="";try{m=(await r.json()).error}catch(e){}setSt("فشل التوليد: "+(m||r.status));return}
    const ab=await r.arrayBuffer();const secs=r.headers.get("X-Audio-Seconds"),gs=r.headers.get("X-Gen-Seconds");
    const blob=new Blob([ab],{type:"audio/wav"});last=blob;
