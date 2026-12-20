@@ -168,6 +168,43 @@ def main():
                   let n=0,tot=0; for(let i=0;i<d.length;i+=4*97){tot++; if(d[i]+d[i+1]+d[i+2]>40)n++} return +(n/tot).toFixed(3) }""")
                 shots.append({"t": t, "file": os.path.basename(f), "ink": ink})
             pg.evaluate("(d) => { S.dur = d; try { buildTL(); req(); } catch (e) {} }", out.get("dur") or cfg["dur"])
+            # صوت: موسيقى خلفية + مؤثر على كل انتقال (مفيش قطع ساكت)
+            aud = pg.evaluate("""async (dur) => {
+              const log = [];
+              const load = async (url, name, type) => {
+                const r = await fetch(url, {cache: 'no-store'});
+                if (!r.ok) throw new Error(url + ' ' + r.status);
+                const b = await r.blob();
+                await importFiles([new File([b], name, {type: type})]);
+                return (S.media || []).find(m => m.name === name);
+              };
+              const tr = (S.tracks || []).find(t => t.k === 'audio');
+              if (!tr) return {err: 'no audio track'};
+              try {
+                const m = await load('assets/music/first-light.mp3', 'first-light.mp3', 'audio/mpeg');
+                if (m) {
+                  let t = 0;
+                  while (t < dur) {
+                    addClip({type: 'audio', track: tr.id, kind: 'audio', mediaName: m.name, dur: Math.min(m.dur || 30, dur - t), start: t, p: {vol: .55}});
+                    t += Math.min(m.dur || 30, dur - t);
+                  }
+                  log.push({music: m.name, dur: m.dur});
+                }
+              } catch (e) { log.push({musicErr: String(e).slice(0, 120)}); }
+              try {
+                const s1 = await load('sound/cutlery.ogg', 'cutlery.ogg', 'audio/ogg');
+                if (s1) {
+                  for (let t = 0; t < dur; t += 12) {
+                    addClip({type: 'audio', track: tr.id, kind: 'audio', mediaName: s1.name, dur: Math.min(s1.dur || 1.2, 1.2), start: t, p: {vol: .8}});
+                  }
+                  log.push({sfx: 'cutlery'});
+                }
+              } catch (e) { log.push({sfxErr: String(e).slice(0, 120)}); }
+              try { buildTL(); req(); } catch (e) {}
+              return {log: log, audioClips: S.clips.filter(c => c.type === 'audio').length};
+            }""", out.get("dur") or cfg["dur"])
+            out["audio"] = aud
+
             pg.wait_for_timeout(400)
             try:
                 with pg.expect_download(timeout=60000) as dl:
@@ -178,7 +215,7 @@ def main():
                 saved = {"path": cfg["file"], "bytes": os.path.getsize(path), "clips": len(doc.get("clips", [])), "dur": doc.get("dur")}
             except Exception as e:
                 saved = {"err": f"{type(e).__name__}: {str(e)[:120]}"}
-            res[key] = {"build": {"clips": out.get("clips"), "dur": out.get("dur")}, "saved": saved, "shots": shots,
+            res[key] = {"build": {"clips": out.get("clips"), "dur": out.get("dur"), "audio": out.get("audio")}, "saved": saved, "shots": shots,
                         "fails": [x for x in out.get("log", []) if any(k.endswith("Err") or k.endswith("Missing") for k in x)]}
         b.close()
     h.shutdown()
