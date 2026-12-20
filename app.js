@@ -1854,6 +1854,9 @@ function healStale(serverV){try{
  (async()=>{
   try{const ks=await caches.keys();await Promise.all(ks.map(x=>caches.delete(x)))}catch(_){}
   try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(_){}
+  /* كاش HTTP بتاع Pages (max-age=600) بيفضل يخدم نفس الملف حتى بعد مسح caches،
+     فبنجبر إعادة تحقق للملفات الأساسية قبل التحميل. */
+  try{await Promise.all(["app.js","sw.js","index.html","version.json"].map(u=>fetch(u+"?h="+Date.now(),{cache:"reload"})))}catch(_){}
   location.reload();
  })();
 }catch(e){}}
