@@ -243,7 +243,7 @@
  }
  function mount(){
   const top=document.getElementById("top"); if(!top||document.getElementById("bASR"))return;
-  const b=document.createElement("button"); b.id="bASR"; b.title="تفريغ الصوت وكابشن أوفلاين"; b.textContent="تفريغ";
+  const b=document.createElement("button"); b.id="bASR"; b.title="تفريغ الصوت لنص + كابشن أوفلاين (موديل محلي)"; b.textContent="🎙 تفريغ الصوت";
   const ref=document.getElementById("bTTS")||document.getElementById("bQ")||document.getElementById("bSet");
   if(ref&&ref.parentNode===top) top.insertBefore(b,ref); else top.appendChild(b);
   b.onclick=open;
