@@ -384,6 +384,26 @@ let _rSig="",_tcT=0,_lo=null,_loC=null;
 /* رسمة إجبارية بعد الاسترجاع: renderNow بتتخطى الرسم لو البصمة ما اتغيرتش،
    فالمعاينة كانت تفضل سودا لحد ما تدوس تشغيل. */
 window.forcePaint=function(){try{_rSig="";renderNow()}catch(e){}};
+let _rSigNoT="",_statT=0,_statV=false;
+/* هل المشهد الحالي ساكن (مفيش حاجة بتتغير مع الوقت)؟ الفحص محفوظ ٤٠٠ مللي
+   عشان مايتكررش ٣٠ مرة في الثانية على مشاريع فيها ٢٠٠٠ عنصر. */
+function staticScene(){
+ const now=performance.now();
+ if(now-_statT<400)return _statV;
+ _statT=now; _statV=true;
+ try{
+  if(window.CAM3&&CAM3.on&&CAM3.on()){_statV=false;return _statV}
+  for(const c of S.clips||[]){
+   if(c.type==="media"){ if(c.el&&c.el.tagName==="VIDEO"){_statV=false;break} continue }
+   if(c.type==="studio"){_statV=false;break}
+   if(c.kf&&Object.keys(c.kf).length){_statV=false;break}
+   const p=c.p||{};
+   if(p.anim||p.motion||p.fx||p.filt||p.kenburns||p.typewriter||p.auto){_statV=false;break}
+   if(c.filt&&c.filt!=="none"){_statV=false;break}
+  }
+ }catch(e){_statV=false}
+ return _statV;
+}
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
  const _sc=sel();
@@ -395,6 +415,13 @@ function renderNow(){
  let _clipSig="";try{const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}catch(e){}
  const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
+ /* مشهد ساكن (صور/نص/خلفيات بدون فيديو أو كي فريمات أو أداة استوديو): الصورة
+    اللي على الشاشة هي نفسها كل فريم، فإعادة رسمها ٣٠ مرة في الثانية شغل ضايع
+    وبيعطّل التشغيل. بنرسم بس لما يتغير المشهد نفسه (كليب يبدأ/يخلص أو باراميتر).
+    كانت المعاينة بتقع لـ ١٩ فريم/ث في مشروع صور+نص ثابت. */
+ const sigNoT=S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+_camSig+"|"+_clipSig;
+ if(S.playing&&staticScene()&&sigNoT===_rSigNoT){ return }
+ _rSigNoT=sigNoT;
  _rSig=sig;
  if(S.playing){
   /* أثناء التشغيل: رسم على دقة أقل ورفعه للشاشة — الشكل نفسه، شغل أقل */
