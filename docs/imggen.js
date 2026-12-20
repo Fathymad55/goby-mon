@@ -229,7 +229,17 @@
  function mount(){
   /* زرار في الشريط العلوي + اختصار Ctrl+G — التوليد يبقى ظاهر مش مدفون في المكتبة */
   const tb=document.getElementById("bImgGen");
-  if(tb&&!tb.dataset.ig){tb.dataset.ig="1";tb.onclick=()=>ui()}
+  if(tb&&!tb.dataset.ig){
+   tb.dataset.ig="1";tb.onclick=()=>ui();
+   /* خلّيه باين كزرار أكشن مش أيقونة صغيرة على الطرف: لون مميز + الاسم ظاهر */
+   if(!document.getElementById("igTbStyle")){
+    const st=document.createElement("style");st.id="igTbStyle";
+    st.textContent="#top #bImgGen{background:linear-gradient(135deg,#7c3aed,#db2777)!important;border:1px solid #c084fc!important;color:#fff!important;box-shadow:0 2px 10px #7c3aed66!important}"+
+     "#top #bImgGen .tlb{display:inline!important;font-weight:800!important}"+
+     "#top #bImgGen svg.ic{filter:saturate(1.1) brightness(1.05)}";
+    document.head.appendChild(st);
+   }
+  }
   if(!window.__igKey){
    window.__igKey=1;
    document.addEventListener("keydown",e=>{
