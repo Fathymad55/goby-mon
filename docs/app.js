@@ -2545,10 +2545,13 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
 function _exT(p,ms,label){
  return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout:"+(label||"disk"))),ms||3000))]);
 }
-async function exDiskTarget(ext){
+async function exDiskTarget(ext,signal){
+ const aborted=()=>!!(signal&&signal.aborted);
  try{
+  if(aborted())return null;
   if(window.__exSaveHandle&&window.__exSaveHandle.createWritable&&window.Mp4Muxer&&Mp4Muxer.FileSystemWritableFileStreamTarget){
    const fws=await _exT(window.__exSaveHandle.createWritable(),3000,'writable2');
+   if(aborted()){try{await fws.abort()}catch(_){};return null}
    const cnt={n:0};
    const ts=new TransformStream({transform(ch,ctrl){try{cnt.n+=(ch&&ch.byteLength)||0}catch(_){};ctrl.enqueue(ch)}});
    const pipe=ts.readable.pipeTo(fws);
@@ -2562,7 +2565,8 @@ async function exDiskTarget(ext){
   const nm="goby-exp-"+Date.now()+"."+ext;
   const fh=await _exT(root.getFileHandle(nm,{create:true}),2500,'handle');
   const ws=await _exT(fh.createWritable(),3000,'writable');
-  return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ws),name:nm,
+  if(aborted()){try{await ws.abort()}catch(_){};try{await root.removeEntry(nm)}catch(_){};return null}
+  return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ws),name:nm,signal,
     done:async()=>{await ws.close();const f=await fh.getFile();return f}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
 }

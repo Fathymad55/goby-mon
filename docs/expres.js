@@ -34,7 +34,11 @@
   S.w=t.w;S.h=t.h;
   try{window.QBR=Math.max(oq||1,Math.min(3,(t.w*t.h)/3.5e6))}catch(e){}
   try{return await rawStart.apply(this,arguments)}
-  finally{S.w=ow;S.h=oh;try{window.QBR=oq}catch(e){}}
+  finally{
+   S.w=ow;S.h=oh;try{window.QBR=oq}catch(e){}
+   /* تحقق: حالة المشروع لازم ترجع زي ما كانت بالحرف — لو اختلفت بنقولها في سجل التصدير */
+   try{ if((S.w!==ow||S.h!==oh)&&window.EXPLOGPUSH) EXPLOGPUSH("تحذير: مقاس المشروع ما رجعش لحاله ("+S.w+"×"+S.h+" بدل "+ow+"×"+oh+")",'err') }catch(e){}
+  }
  };
  /* صف الدقة جوه نافذة التصدير */
  const PRES=[["proj","المشروع"],["1080","1080p"],["1440","1440p"],["2160","4K"],["custom","مخصص"]];

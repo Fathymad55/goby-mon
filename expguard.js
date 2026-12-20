@@ -8,10 +8,13 @@
  if(window.__expGuard)return;window.__expGuard=1;
  const rawStart=expStart, rawDraw=draw, rawRun=expRun;
  function lastContent(){
+  /* آخر محتوى = أطول نهاية على كل المسارات: صورة/فيديو/نص/شكل/استوديو/صوت/مؤثرات.
+     قبل كده كنا بنتجاهل الصوت والمؤثرات، فمشروع فيه موسيقى لآخر ثانية كان بيتحسب فاضي في آخره. */
   let e=0;
   for(const c of (S.clips||[])){
-   if(!c||c.type==="fx"||c.type==="audio")continue;
-   const b=+c.start||0,d=+c.dur||0;if(b+d>e)e=b+d;
+   if(!c)continue;
+   const b=+c.start||0,d=+c.dur||0;
+   if(b+d>e)e=b+d;
   }
   return e;
  }
