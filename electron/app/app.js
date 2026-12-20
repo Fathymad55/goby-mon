@@ -64,6 +64,8 @@ function addClip(c,sel=true){
     ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
  try{if(!noOverlap(c.track,c)){const _pf=placeFree(c,c.track);if(_pf&&_pf.id!=null)c.track=_pf.id}}catch(e){}
  c.p??={};if(c.type==="text"&&!c.p.font&&FAV()[0])c.p.font=FAV()[0];c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
+ /* النص الجديد افتراضيًا بيتكتب كلمة كلمة ومتزامن مع الصوت اللي تحته */
+ try{if(c.type==="text"&&(!c.words||!c.words.length)&&!c.cap)capFit(c)}catch(e){}
  if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);if(sel)S.sel=c.id;
  /* الكاميرا 3D شغالة؟ الطبقة الجديدة تدخل المشهد فوراً بدل ما تفضل مسطّحة */
  try{if(window.CAM3&&S.cam3&&S.cam3.on&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
@@ -296,6 +298,26 @@ function capDir(s){if(RTLRE.test(s))return"rtl";if(LTRRE.test(s))return"ltr";ret
 function capWords(text,dur){const ws=String(text||"").replace(/\s+/g," ").trim().split(" ").filter(Boolean);if(!ws.length)return[];
  const tot=ws.reduce((a,w)=>a+Math.max(2,w.length)+1,0),unit=dur/tot;let t=0;
  return ws.map(w=>{const d=Math.max(.14,(Math.max(2,w.length)+1)*unit);const o={s:w,t:+t.toFixed(3),d:+d.toFixed(3)};t+=d;return o})}
+/* capFit: النص بيتكتب كلمة كلمة — بنقسّم السطر كلمات ونوزّع توقيتها على مدة الصوت
+   اللي تحته (لو في كليب صوت متداخل)، وإلا على مدة الكليب نفسه. */
+function capFit(c){
+ if(!c||c.type!=="text")return;
+ const txt=String(c.text||"").trim();
+ if(!txt){c.cap=false;c.words=[];return}
+ let st=c.start,dur=c.dur;
+ try{
+  const aud=(S.clips||[]).filter(a=>a!==c&&(a.type==="audio"||a.kind==="audio"||a.track==="audio"));
+  if(aud.length){
+   const best=aud.map(a=>({a,o:Math.min(c.start+c.dur,a.start+a.dur)-Math.max(c.start,a.start)})).sort((x,y)=>y.o-x.o)[0];
+   if(best&&best.o>0.4){st=Math.max(c.start,best.a.start);dur=Math.max(.4,Math.min(best.o,c.start+c.dur-st))}
+  }
+ }catch(e){}
+ const ws=capWords(txt,dur||c.dur||5);
+ if(!ws.length){c.cap=false;c.words=[];return}
+ c.words=ws.map(w=>({s:w.s,t:+(w.t+(st-c.start)).toFixed(3),d:w.d}));
+ c.cap=true;
+ c.p=c.p||{};if(!c.p.cm)c.p.cm="line";
+}
 function capDraw(ctx,c,lt,size,px,py,w,h){
  const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
  const sp=ctx.measureText(" ").width;
@@ -2177,7 +2199,7 @@ const _insp1=insp;insp=function(){_insp1();const c=sel();if(!c||c.type!=="text")
  </div>`);
  $("#fsel").onclick=()=>fontPicker(c);
  $("#ffav").onclick=()=>{const f=P.font||"Cairo",a=FAV(),i=a.indexOf(f);if(i>=0)a.splice(i,1);else{if(a.length>=10)return toast("أقصى حد 10 خطوط مفضلة");a.unshift(f)}localStorage.setItem("montage_fav",JSON.stringify(a));insp()};
- const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";req()};
+ const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;if(c.cap)try{capFit(c)}catch(e){};const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";req()};
  el.querySelectorAll("[data-tp]").forEach(i=>{i._fmt=(i.type==="range"&&["sw","shb","shy"].includes(i.dataset.tp))?(v=>Math.round(v*100)+"%"):null;const f=()=>{let v=i.type==="range"?+i.value:i.value;if(i._fmt){const lb=i.closest(".slrow"),bb=lb&&lb.querySelector(".slv");if(bb)bb.textContent=i._fmt(v)}const k=i.dataset.tp;if(k==="stroke"&&!P.sw)P.sw=.12;if(k==="sw"){if(v===0){delete P.stroke;return req()}if(!P.stroke)P.stroke="#000000"}P[k]=v;req()};i.oninput=f;i.onchange=f});
  el.querySelectorAll("[data-p=col]").forEach(i=>{i.oninput=()=>{P.col=i.value;delete P.grad;req()}})};
 function openTextEdit(){const c=sel();if(!c)return;insp();$("#insp").classList.add("show");const t=$("#txq");if(t&&c.type==="text")setTimeout(()=>t.focus(),50)}

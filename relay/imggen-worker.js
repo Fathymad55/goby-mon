@@ -5,7 +5,7 @@
    uses the Workers AI binding ([ai] binding = "AI"). */
 
 const M_SQUARE = "@cf/black-forest-labs/flux-1-schnell";
-const M_ANY = []; /* flux بس: الأسرع والأرخص (٥٧.٦ نيورون للصورة) */
+const M_ANY = []; /* flux only: fastest and cheapest (57.6 neurons per 1024 image) */
 const STYLES = { photo: "photorealistic, natural light, sharp focus", illustration: "digital illustration, clean lines, rich colors", cartoon: "cartoon style, bold outlines, flat colors", "3d": "3d render, soft studio lighting, high detail", anime: "anime style, cel shading", minimal: "minimalist, lots of negative space, simple shapes" };
 const ORIGINS = ["https://fathymad55.github.io", "http://localhost:8127", "http://127.0.0.1:8127"];
 
@@ -61,7 +61,7 @@ export default {
     const full = sw ? prompt + ", " + sw : prompt;
     if (!env.AI) return json({ error: "AI binding missing" }, 500, h);
     const square = w === ht;
-    const list = [M_SQUARE]; /* موديل واحد بس */
+    const list = [M_SQUARE]; /* single model */
     const tried = [];
     for (const m of list) {
       const input = m === M_SQUARE ? { prompt: full, steps: steps } : { prompt: full, width: w, height: ht, num_steps: Math.max(steps, 4) };
