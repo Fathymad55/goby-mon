@@ -1,4 +1,5 @@
-window.BUILD_VERSION="0.99.427";
+window.BUILD_VERSION="0.99.428";
+var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION="0.23.0";
@@ -2018,7 +2019,6 @@ const BUNDLED=["Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kuf
 /* الخط الأساسي لكل حاجة بنعملها: VIP Hala Bold. لو الملف مش منزّل على الجهاز،
    المتصفح بينزل للخط اللي بعده في السلسلة (Cairo ثم Arial) فمافيش مربعات فاضية
    للحروف اللاتينية أو العربية. */
-const DEF_FONT="Cairo Black", LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 window.DEF_FONT=DEF_FONT;
 function fontStack(name){const n=name||DEF_FONT;return '"'+n+'",'+LAT_FALLBACK.map(f=>f==="sans-serif"?f:'"'+f+'"').join(",")}
 /* الخط اللاتيني المصاحب: VIP Hala بيرسم الأرقام هندية، فالحروف والأرقام اللاتينية بتتكتب بـCairo
