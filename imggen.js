@@ -92,6 +92,30 @@
   return "فشل التوليد: "+m;
  }
 
+ /* ---------- تطبيع المقاس ----------
+    الموديل (FLUX schnell) بيرجّع صورة مربّعة 1024×1024 دايمًا ويرفض أبعاد مخصّصة،
+    فبنقصّها من النص (cover) ونكبّرها لمقاس المشروع المختار. */
+ function fitAspect(dataUrl,size){
+  return new Promise(res=>{
+   const p=String(size||"").split("x"), tw=+p[0]||0, th=+p[1]||0;
+   if(!tw||!th)return res(dataUrl);
+   const im=new Image();
+   im.onload=()=>{
+    try{
+     if(im.width===tw&&im.height===th)return res(dataUrl);
+     const c=document.createElement("canvas");c.width=tw;c.height=th;
+     const g=c.getContext("2d");
+     const k=Math.max(tw/im.width,th/im.height), w=im.width*k, h=im.height*k;
+     try{g.imageSmoothingQuality="high"}catch(e){}
+     g.drawImage(im,(tw-w)/2,(th-h)/2,w,h);
+     res(c.toDataURL("image/jpeg",0.94));
+    }catch(e){res(dataUrl)}
+   };
+   im.onerror=()=>res(dataUrl);
+   im.src=dataUrl;
+  });
+ }
+
  /* ---------- مكتبة المشروع + التايم لاين ---------- */
  function addToProject(dataUrl,label,o){
   return new Promise((res,rej)=>{
@@ -138,6 +162,7 @@
     <button id="igGo" style="padding:8px 16px;border-radius:10px;border:1px solid #2a9d63;background:#22c55e;color:#06220f;font:800 13px Cairo,sans-serif;cursor:pointer">ولّد</button>
     <button id="igCfg" title="إعدادات التوليد" style="padding:8px 10px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer">⚙</button>
    </div>
+   <div style="font-size:11px;color:#8fa2bd;margin:-2px 0 8px">الموديل بيرجّع صورة مربّعة ١٠٢٤×١٠٢٤ — البرنامج بيقصّها لمقاس المشروع اللي تختاره.</div>
    <div id="igSt" style="font-size:12px;color:#9fb0cc;min-height:18px;white-space:pre-wrap"></div>
    <div id="igOut" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
    <div id="igCfgBox" style="display:none;margin-top:10px;border-top:1px solid #2b3a52;padding-top:10px">
@@ -183,7 +208,8 @@
    const ctl=new AbortController();
    const slot=inflight.get(k);if(slot)slot.abort=()=>{try{ctl.abort()}catch(e){}};
    try{
-    const url=await callOnce(o,ctl.signal,()=>{st.textContent="بيولّد… (طال أكتر من ٥ ث)"});
+    const raw=await callOnce(o,ctl.signal,()=>{st.textContent="بيولّد… (طال أكتر من ٥ ث)"});
+    const url=await fitAspect(raw,size);
     await cachePut(k,url);
     await addToProject(url,"صورة مولّدة: "+prompt.slice(0,24),o);
     dayBump(1);
