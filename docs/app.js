@@ -2639,12 +2639,20 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
  const mv=isW?{codec:codec.startsWith("vp09")?"V_VP9":"V_VP8",width:W,height:H,frameRate:fps}:{codec:(vc==="hevc"?"hevc":vc==="av1"?"av1":"avc"),width:W,height:H};
  const audioFallback=!isW&&!!acodec&&acodec[0]==="opus";
  const ma=acodec?{codec:isW?"A_OPUS":acodec[1],numberOfChannels:2,sampleRate:SR}:null;
- const muxer=isW?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})}):new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{}),fastStart:"in-memory"});
+ /* الهدف على القرص أول: الملف كله في الرام كان بيوقّع التصدير على المشاريع الكبيرة.
+    لو مفيش هدف قرص، بنكتب MP4 مجزّأ (fragmented) بدل fastStart في الرام —
+    يعني مفيش نسخة تانية للملف كله في الذاكرة، والملف يفضل صالح. */
+ const dskT=isW?null:await exDiskTarget("mp4");
+ const muxer=isW
+   ?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})})
+   :new Mp4Muxer.Muxer({target:(dskT?dskT.target:new Mp4Muxer.ArrayBufferTarget()),video:mv,...(ma?{audio:ma}:{}),
+     fastStart:(dskT?false:"fragmented")});
+ try{ if(window.EXPLOGPUSH) EXPLOGPUSH(dskT?"الكتابة على القرص مباشرة ("+dskT.name+")":"كتابة في الرام بنمط مجزّأ (مفيش هدف قرص)", dskT?"ok":"warn") }catch(e){}
  const bitrate=Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1));
- const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,audioFallback,muxer,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
+ const X={norm,mul,fps,W,H,t0,t1,ED,total,SR,isW,codec,acodec,audioFallback,muxer,dsk:dskT,i:0,TD:0,err:null,t00:performance.now(),paused:false,done:false,bitrate,mv,ma};
  try{X.mb=await mbPrep();if(X.mb)try{expProg("تسريع: فك مباشر بـmediabunny ("+X.mb.size+" مقطع)")}catch(e){}}catch(e){}
  X.ec=document.createElement("canvas");X.ec.width=W;X.ec.height=H;X.ex=X.ec.getContext("2d");
- X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
+ X.ve=new VideoEncoder({output:(ch,m)=>{muxer.addVideoChunk(ch,m);if(window.EXPSAVE)try{EXPS.add(ch,m)}catch(e){}},error:e=>X.err=e});
  X.ve.configure({codec,width:W,height:H,bitrate,framerate:fps,hardwareAcceleration:VCHW?"prefer-hardware":"no-preference"});
  __stg("تجهيز جلسة الحفظ");try{await Promise.race([EXPS.begin({mul,fps,W,H,t0,t1,total,SR,isW,codec,acodec,bitrate,mv,ma,vc}),new Promise(r=>setTimeout(r,3000))])}catch(e){}
  S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO").forEach(c=>{try{c.el.pause()}catch(e){}});
