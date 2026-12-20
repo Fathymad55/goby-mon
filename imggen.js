@@ -19,7 +19,7 @@
 
  const LS_EP="goby_img_endpoint", LS_KEY="goby_img_key", LS_DAY="goby_img_day";
  const CACHE_DB="gobyImgGen", CACHE_ST="images";
- const DEFAULT_ENDPOINT="";               /* فاضي = محتاج تفعيل من الإعدادات */
+ const DEFAULT_ENDPOINT="https://goby-img.egytalk.workers.dev";  /* الوسيط المنشور على حساب كلاودفلير */
  const DAILY_CAP=200;                     /* سقف محلي: الحصة الحقيقية عند Cloudflare */
 
  const STYLES=[["photo","واقعي"],["illustration","رسم"],["cartoon","كرتون"],["3d","3D"],["anime","أنيمي"],["minimal","بسيط"]];

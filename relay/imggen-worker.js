@@ -8,8 +8,7 @@ Cloudflare من secrets الـWorker (مش من الكود)، ويكلّم Worke
 النشر (خطوة واحدة، على حساب فتحي):
   npm i -g wrangler
   wrangler login
-  wrangler secret put CF_API_TOKEN      # توكن فيه صلاحية Workers AI: Read
-  wrangler secret put CF_ACCOUNT_ID     # Account ID بتاع الحساب
+  # مفيش secrets: الوركر بيستخدم AI binding (wrangler.toml: [ai] binding = "AI")
   wrangler deploy relay/imggen-worker.js --name goby-img --compatibility-date 2026-01-01
   # بعد كده في البرنامج: إعدادات التوليد → الرابط https://goby-img.<subdomain>.workers.dev
 
@@ -61,29 +60,19 @@ export default {
     const styleWord = STYLE_WORDS[body.style] || "";
     const full = styleWord ? prompt + ", " + styleWord : prompt;
 
-    const acct = env.CF_ACCOUNT_ID, token = env.CF_API_TOKEN;
-    if (!acct || !token) return json({ error: "relay not configured (CF_ACCOUNT_ID / CF_API_TOKEN)" }, 500, h);
-
-    const url = "https://api.cloudflare.com/client/v4/accounts/" + acct + "/ai/run/" + MODEL;
-    let r, data;
+    /* النداء بالـAI binding بتاع الوركر نفسه: مفيش توكن API خالص في الكود
+       ولا في secrets — الوركر بيستخدم حصة الحساب اللي هو منشور عليه. */
+    if (!env.AI) return json({ error: "AI binding missing on this Worker" }, 500, h);
+    let out;
     try {
-      r = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: full, width, height, steps }),
-      });
-      data = await r.json();
+      out = await env.AI.run(MODEL, { prompt: full, width, height, steps });
     } catch (e) {
-      return json({ error: "upstream fetch failed" }, 502, h);
+      const msg = String((e && e.message) || e);
+      /* 3040 / quota / neuron = الحصة خلصت */
+      const status = /3040|quota|neuron|rate/i.test(msg) ? 429 : 502;
+      return json({ error: msg }, status, h);
     }
-    if (!r.ok || !data || data.success === false) {
-      const code = (data && data.errors && data.errors[0] && data.errors[0].code) || r.status;
-      const msg = (data && data.errors && data.errors[0] && data.errors[0].message) || "generation failed";
-      /* 3040 = neuron/quota exceeded على Workers AI */
-      const status = (code === 3040 || r.status === 429) ? 429 : 502;
-      return json({ error: msg, code }, status, h);
-    }
-    const b64 = (data.result && data.result.image) || "";
+    const b64 = (out && (out.image || (out.result && out.result.image))) || "";
     if (!b64) return json({ error: "no image in response" }, 502, h);
     return json({ image: b64 }, 200, h);
   },

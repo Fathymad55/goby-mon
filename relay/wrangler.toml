@@ -1,0 +1,7 @@
+name = "goby-img"
+main = "imggen-worker.js"
+compatibility_date = "2026-01-01"
+
+# الـAI binding: الوركر بيكلّم Workers AI بحصة الحساب نفسه، من غير أي توكن في الكود
+[ai]
+binding = "AI"
