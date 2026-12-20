@@ -226,6 +226,19 @@
 
  /* زر في مكتبة الوسائط + أمر في الشريط */
  function mount(){
+  /* زرار في الشريط العلوي + اختصار Ctrl+G — التوليد يبقى ظاهر مش مدفون في المكتبة */
+  const tb=document.getElementById("bImgGen");
+  if(tb&&!tb.dataset.ig){tb.dataset.ig="1";tb.onclick=()=>ui()}
+  if(!window.__igKey){
+   window.__igKey=1;
+   document.addEventListener("keydown",e=>{
+    if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey)return;
+    if(String(e.key).toLowerCase()!=="g")return;
+    const t=e.target||{};
+    if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"")||t.isContentEditable)return;
+    e.preventDefault();ui();
+   },true);
+  }
   const lib=document.getElementById("lib"); if(!lib||document.getElementById("igBtn"))return;
   const b=document.createElement("button"); b.id="igBtn"; b.textContent="✨ توليد صورة";
   b.title="توليد صورة بالوصف (Cloudflare FLUX)";
