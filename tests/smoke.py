@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """حزمة الاختبار الآلي (بوابة التسليم) — Goby mon.
 
-بتشغّل البرنامج في متصفح headless على نسخة محلية من المستودع، وبتنفّذ ٦ خطوات:
+بتشغّل البرنامج في متصفح headless على نسخة محلية من المستودع، وبتنفّذ ٧ خطوات:
+  ٠) الإقلاع ببروفايل نضيف تمامًا: مشروع تجريبي مبني، كانفس فيه بكسلات مرسومة، مفيش أخطاء صفحة،
+     ومفيش إعادة تحميل في حلقة (ده اللي كان بيفشل في 0.99.419-427 ومحدش شافه)
   ١) الإقلاع من غير أخطاء كونسول
   ٢) إضافة صورة + فيديو + نص على التايم لاين
   ٣) تطبيق تأثير من كل نوع أساسي (نص / فلتر / انتقال / أداة استوديو)
@@ -117,6 +119,50 @@ def main():
         page.on("dialog", lambda d: d.accept())
 
         try:
+            # ---------- ٠) الإقلاع ببروفايل نضيف ----------
+            CURRENT["step"] = "٠) الإقلاع ببروفايل نضيف"
+            fctx = browser.new_context(viewport={"width": 1440, "height": 900})
+            fpg = fctx.new_page()
+            ferrs = []
+            fpg.on("pageerror", lambda e: ferrs.append(str(e)[:200]))
+            fpg.on("console", lambda m: ferrs.append("console." + m.text[:200]) if m.type == "error" else None)
+            navs = {"n": 0}
+            fpg.on("framenavigated", lambda f: navs.__setitem__("n", navs["n"] + 1) if f is fpg.main_frame else None)
+            fpg.set_default_timeout(30000)
+            fpg.goto(base, wait_until="domcontentloaded")
+            try:
+                fpg.wait_for_function("() => !!window.S", timeout=20000)
+                boot = fpg.evaluate("""() => {
+                  const S = window.S;
+                  const c = window.cv;
+                  let ratio = 0, w = 0, h = 0;
+                  try {
+                    w = c.width; h = c.height;
+                    const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+                    let n = 0, tot = 0;
+                    for (let i = 0; i < d.length; i += 4 * 37) { tot++; if (d[i] + d[i+1] + d[i+2] > 30) n++; }
+                    ratio = tot ? n / tot : 0;
+                  } catch (e) {}
+                  return {clips: (S.clips || []).length, tracks: (S.tracks || []).length,
+                          ratio: +ratio.toFixed(4), w: w, h: h,
+                          build: window.BUILD_VERSION || null,
+                          badge: (document.getElementById('verTag') || {}).textContent || ''};
+                }""")
+                fpg.wait_for_timeout(1200)
+                ok_boot = (boot["clips"] >= 5 and boot["ratio"] >= 0.02 and not ferrs and navs["n"] <= 2)
+                detail = (f'كليبات {boot["clips"]} • مسارات {boot["tracks"]} • بكسلات مرسومة {boot["ratio"]:.1%} '
+                          f'• أخطاء {len(ferrs)} • تحميلات {navs["n"]} • نسخة {boot["build"]}')
+                if ferrs:
+                    detail += " :: " + " | ".join(ferrs[:3])
+                record("٠) الإقلاع ببروفايل نضيف (مشروع تجريبي + كانفس مرسوم)", ok_boot, detail)
+            except Exception as e:
+                record("٠) الإقلاع ببروفايل نضيف", False, f"{type(e).__name__}: {str(e)[:200]}" + (" :: " + " | ".join(ferrs[:3]) if ferrs else ""))
+            finally:
+                try:
+                    fctx.close()
+                except Exception:
+                    pass
+
             # ---------- ١) الإقلاع ----------
             CURRENT["step"] = "١) الإقلاع"
             page.goto(base, wait_until="domcontentloaded")
@@ -224,6 +270,41 @@ def main():
             ok5 = before["clips"] == after["clips"] and abs(before["dur"] - after["dur"]) < 0.01 and before["text"] == after["text"]
             record("٥) الحفظ التلقائي بعد reload", ok5,
                    f"قبل {before} → بعد {after}")
+
+            # ---------- ٦) كل أدوات الاستوديو تفتح من غير ما تقع ----------
+            CURRENT["step"] = "٦) أدوات الاستوديو"
+            ids = page.evaluate("() => { try { return STC.list().map(t => t.id || t.tool).filter(Boolean) } catch (e) { return [] } }")
+            sweep_errs = []
+            page.on("pageerror", lambda e: sweep_errs.append(str(e)[:160]))
+            opened, failed = [], []
+            for tid in ids:
+                n0 = len(sweep_errs)
+                try:
+                    page.evaluate("""async (id) => {
+                      try { STU.open && STU.open(); } catch (e) {}
+                      STU.openTool(id);
+                      await new Promise(r => setTimeout(r, 2200));
+                    }""", tid)
+                    st = page.evaluate("""() => {
+                      const t = window.STU && STU.tool;
+                      let ratio = 0;
+                      try {
+                        const c = STU.cv; if (c) {
+                          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+                          let n = 0, tot = 0;
+                          for (let i = 0; i < d.length; i += 4 * 53) { tot++; if (d[i] + d[i+1] + d[i+2] > 24) n++; }
+                          ratio = tot ? n / tot : 0;
+                        }
+                      } catch (e) {}
+                      return {tool: t && t.id, ratio: +ratio.toFixed(3)};
+                    }""")
+                    new_errs = sweep_errs[n0:]
+                    ok = (st.get("tool") == tid) and not new_errs
+                    (opened if ok else failed).append({"id": tid, "state": st, "errs": new_errs[:2]})
+                except Exception as e:
+                    failed.append({"id": tid, "err": str(e)[:160]})
+            record(f"٦) كل أدوات الاستوديو ({len(ids)}) تفتح", len(failed) == 0,
+                   f"فتحت {len(opened)} • فشلت {len(failed)}" + (" :: " + json.dumps(failed[:4], ensure_ascii=False) if failed else ""))
 
         except Exception as e:
             record(f'فشل في {CURRENT["step"]}', False, f"{type(e).__name__}: {e}"[:300])
