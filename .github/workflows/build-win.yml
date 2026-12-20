@@ -122,7 +122,26 @@ jobs:
           Write-Host "setup: $($setup.FullName)  bytes=$($setup.Length)"
           $proc = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -PassThru -Wait
           Write-Host "setup exit code: $($proc.ExitCode)"
-          if ($proc.ExitCode -ne 0) { Write-Host "::error::silent install failed with code $($proc.ExitCode)"; exit 1 }
+          if ($proc.ExitCode -ne 0) {
+            # تشخيص: مين الموديول اللي كراش فيه المثبّت؟ (0xC0000005 = access violation)
+            Write-Host "--- Windows Application event log (last 15 min) ---"
+            try {
+              Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-15)} -ErrorAction SilentlyContinue |
+                Where-Object { $_.LevelDisplayName -in @('Error','Critical') } |
+                Select-Object -First 8 |
+                ForEach-Object { Write-Host "EVENT: $($_.TimeCreated) $($_.ProviderName) $($_.Id)"; Write-Host $_.Message }
+            } catch { Write-Host "event log read failed: $_" }
+            Write-Host "--- setup properties ---"
+            $vi = (Get-Item $setup.FullName).VersionInfo
+            Write-Host "FileVersion=$($vi.FileVersion) Product=$($vi.ProductName) Size=$($setup.Length)"
+            Write-Host "--- temp install dir ---"
+            Get-ChildItem $env:TEMP -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'ns|goby|setup|tmp' } | Select-Object -First 5 | ForEach-Object { Write-Host "TMPDIR: $($_.FullName)" }
+            Write-Host "--- retry with explicit dir + /NCRC-free path ---"
+            $dst = Join-Path $env:LOCALAPPDATA "Programs\Goby mon"
+            $proc2 = Start-Process -FilePath $setup.FullName -ArgumentList "/S","/D=$dst" -PassThru -Wait
+            Write-Host "retry exit code: $($proc2.ExitCode)"
+            if ($proc2.ExitCode -ne 0) { Write-Host "::error::silent install failed with code $($proc.ExitCode) (retry $($proc2.ExitCode))"; exit 1 }
+          }
           $inst = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue |
                   Where-Object { $_.Name -notmatch "uninstall|elevate|crash" } | Select-Object -First 1
           if (-not $inst) { Write-Host "::error::no installed exe found under %LOCALAPPDATA%\Programs after silent install"; exit 1 }
