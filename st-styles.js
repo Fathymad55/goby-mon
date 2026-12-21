@@ -22,6 +22,21 @@
    pal:{id:"sp_desk",name:"ورق المكتب",fill:"#2B2B2B",glow:"#EFE7D8",stroke:"#C62828",icon:"#2E7D32"},
    bg:"#EFE7D8",ink:"#2B2B2B",accent:"#C62828",badge:"#2E7D32",sub:"#5A5A5A",
    title:"خطة المذاكرة اللي بتفرق فعلًا",tag:"٣ خطوات",sub2:"مراجعة قصيرة، تركيز، نوم كفاية"},
+  {id:"B",name:"الذهبي — سلايد تعليمي",
+   note:"ذهبي #DEA645 · كيكر فوق العنوان · عنوان غامق مع بلوك كحلي ورا آخر كلمة · كارت كحلي بمعلومات وعلامات صح · دايرة ذهبية",
+   pal:{id:"sp_gold",name:"الذهبي",fill:"#2F2D2B",glow:"#DEA645",stroke:"#C08A2E",icon:"#DEA645"},
+   bg:"#DEA645",ink:"#2F2D2B",accent:"#C08A2E",badge:"#1E4A5A",sub:"#2F2D2B",
+   title:"إزاي تختار تخصصك في ٣ خطوات",tag:"تمهيد سريع",sub2:"اسأل نفسك، جرّب، واسأل حد شغال"},
+  {id:"C",name:"الكرسي الذهبي — كادر داكن",
+   note:"داكن دافئ #050103 مع ضوء أباجورة #ECC783 · كلمة عرض حمراء #C0392B ورا العنصر · كابشن أبيض صغير",
+   pal:{id:"sp_chair",name:"الكرسي الذهبي",fill:"#FFFFFF",glow:"#C0392B",stroke:"#40271B",icon:"#ECC783"},
+   bg:"#050103",ink:"#FFFFFF",accent:"#ECC783",badge:"#C0392B",sub:"#FFFFFF",
+   title:"الطريق الصح",tag:"حلقة ١",sub2:"مش كل اللي بيلمع دهب"},
+  {id:"E",name:"الزجاج الأزرق — لوار ثيرد",
+   note:"بارد رمادي #343A44 · كلمة عرض زرقاء #2F6BD8 · شريط اسم زجاجي أزرق #4C7FD1 تحت · كابشن أبيض",
+   pal:{id:"sp_glass",name:"الزجاج الأزرق",fill:"#FFFFFF",glow:"#2F6BD8",stroke:"#4C7FD1",icon:"#2F6BD8"},
+   bg:"#343A44",ink:"#FFFFFF",accent:"#4C7FD1",badge:"#2F6BD8",sub:"#D6D7DC",
+   title:"دليل المبتدئين",tag:"د. سارة — أخصائي",sub2:"٣ حاجات تعملها من أول يوم"},
   {id:"F",name:"النعناعي — مقارنة ✓/✗",
    note:"أخضر نعناعي · قالب مقارنة ✗/✓ · هايلايت أخضر · دايجرام صغير · حركة نظيفة",
    pal:{id:"sp_mint",name:"النعناعي",fill:"#0E3B2A",glow:"#E8F5EC",stroke:"#2E9E5B",icon:"#2E9E5B"},
@@ -63,6 +78,7 @@
   const words=line.split(/\s+/).filter(Boolean);
   const total=x.measureText(line).width;
   let right=cx+total/2;
+  const pos=[];
   x.textAlign="right";
   words.forEach(w=>{
    const ww=x.measureText(w).width, sp=x.measureText(" ").width;
@@ -70,10 +86,12 @@
    x.globalAlpha=on?1:alphaDim;
    x.fillStyle=ink;
    x.fillText(w,right,y);
+   pos.push({w:w,x:right,width:ww,on:on});
    right-=(ww+sp);
    shown--;
   });
   x.globalAlpha=1;
+  return pos;
  }
 
  function render(cv,p,t){
@@ -228,6 +246,139 @@
     x.globalAlpha=cl(u,.7,.9);x.fillStyle=s.sub;x.textAlign="center";x.textBaseline="top";
     x.fillText(tag,W/2,H*.90);x.globalAlpha=1}
   }
+
+  /* ================= B — سلايد ذهبي تعليمي ================= */
+  if(s.id==="B"){
+   x.fillStyle="#DEA645";x.fillRect(0,0,W,H);
+   x.fillStyle="rgba(255,255,255,.16)";x.beginPath();x.arc(W*.88,H*.10,W*.30,0,7);x.fill();
+   x.fillStyle="rgba(192,138,46,.32)";x.fillRect(0,H*.60,W,H*.085);
+   x.textAlign="center";x.textBaseline="top";
+   /* كيكر */
+   if(tag){const kf=fit(x,tag,IW,1,W*.038,700,'"Cairo",sans-serif');
+    x.globalAlpha=cl(u,.02,.18);x.fillStyle="#2F2D2B";x.fillText(tag,W/2,H*.19);x.globalAlpha=1}
+   /* العنوان: سطر-سطر، وآخر كلمة ببلوك كحلي */
+   const hf=fit(x,title,IW,3,W*.082,900,'"Cairo Black","Cairo",sans-serif');
+   const totalW=hf.lines.reduce((n,l)=>n+l.split(/\s+/).filter(Boolean).length,0);
+   const shownNow=Math.ceil(cl(u,.06,.5)*totalW);
+   let yy=H*.27,drawn=0;
+   hf.lines.forEach((ln,i)=>{
+    const cnt=ln.split(/\s+/).filter(Boolean).length;
+    const vis=Math.max(0,Math.min(cnt,shownNow-drawn));
+    const last=(i===hf.lines.length-1);
+    let pos=null;
+    if(last&&vis>0){
+     /* نقيس مكان آخر كلمة قبل الرسم عشان البلوك الكحلي */
+     const probe=drawLineRTL(x,ln,W/2,yy,0,"#00000000",0);
+     const lastW=probe[probe.length-1];
+     x.globalAlpha=cl(u,.15,.35);
+     x.fillStyle="#1E4A5A";
+     rr(x,lastW.x-lastW.width-W*.014,yy-hf.size*.07,lastW.width+W*.028,hf.size*1.16,10);x.fill();
+     x.globalAlpha=1;
+     pos=drawLineRTL(x,ln,W/2,yy,vis,"#2F2D2B",.18);
+     /* آخر كلمة بلون أبيض فوق البلوك */
+     if(vis>=cnt){
+      const lw=pos[pos.length-1];
+      x.textAlign="right";x.fillStyle="#FFFFFF";x.globalAlpha=1;
+      x.fillText(lw.w,lw.x,yy);
+     }
+    }else{
+     pos=drawLineRTL(x,ln,W/2,yy,vis,"#2F2D2B",.18);
+    }
+    drawn+=cnt;yy+=hf.size*1.30;
+   });
+   /* كارت كحلي بمعلومات */
+   const ct=cl(u,.35,.6);
+   if(ct>0){
+    const cy=H*.66,chh=H*.20;
+    x.globalAlpha=ct;x.fillStyle="#1E4A5A";
+    rr(x,M,cy,IW,chh,W*.025);x.fill();x.globalAlpha=1;
+    const rows=sub.split(/[،,]/).map(r=>r.trim()).filter(Boolean).slice(0,3);
+    rows.forEach((r,i)=>{
+     const a=cl(u,.42+i*.10,.58+i*.10);if(a<=0)return;
+     const ry=cy+chh*(0.26+i*0.26);
+     x.globalAlpha=a;
+     x.fillStyle="#DEA645";x.textAlign="center";x.textBaseline="middle";
+     x.font='900 '+Math.round(W*.030)+'px "Cairo",sans-serif';
+     x.fillText("✓",W-M-W*.045,ry);
+     const rf=fit(x,r,IW-W*.16,1,W*.040,700,'"Cairo",sans-serif');
+     x.fillStyle="#FFFFFF";x.textAlign="right";x.fillText(r,W-M-W*.085,ry);
+     x.globalAlpha=1;
+    });
+   }
+   /* دايرة ذهبية */
+   x.globalAlpha=cl(u,.7,.9);
+   x.strokeStyle="#C08A2E";x.lineWidth=W*.010;
+   x.beginPath();x.arc(W/2,H*.925,W*.048,0,7);x.stroke();
+   x.fillStyle="#C08A2E";x.beginPath();x.arc(W/2,H*.925,W*.030,0,7);x.fill();
+   x.globalAlpha=1;
+  }
+
+  /* ================= C — كادر داكن دافئ ================= */
+  if(s.id==="C"){
+   x.fillStyle="#050103";x.fillRect(0,0,W,H);
+   const g=x.createRadialGradient(W*.20,H*.10,0,W*.20,H*.10,W*.95);
+   g.addColorStop(0,"rgba(236,199,131,.42)");g.addColorStop(.42,"rgba(64,39,27,.60)");g.addColorStop(1,"rgba(5,1,3,0)");
+   x.fillStyle=g;x.fillRect(0,0,W,H);
+   /* كلمة العرض الحمراء (طبقة ورا) */
+   const df=fit(x,title,IW,2,W*.150,900,'"Lalezar","Cairo Black","Cairo",sans-serif');
+   x.globalAlpha=cl(u,.05,.3)*.94;x.fillStyle="#C0392B";x.textAlign="center";x.textBaseline="top";
+   let dy=H*.33;
+   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.05});
+   x.globalAlpha=1;
+   /* كيكر ذهبي */
+   if(tag){const kf=fit(x,tag,IW,1,W*.034,700,'"Cairo",sans-serif');
+    x.globalAlpha=cl(u,.02,.2);x.fillStyle="#ECC783";x.textAlign="center";x.textBaseline="top";
+    x.fillText(tag,W/2,H*.23);x.globalAlpha=1}
+   /* كابشن أبيض صغير وسط الشاشة */
+   if(sub){const cf=fit(x,sub,IW,2,W*.040,700,'"Cairo",sans-serif');
+    x.globalAlpha=cl(u,.38,.58);x.fillStyle="#FFFFFF";x.textAlign="center";x.textBaseline="top";
+    let sy=H*.62;cf.lines.forEach(ln=>{x.fillText(ln,W/2,sy);sy+=cf.size*1.35});
+    x.globalAlpha=1}
+  }
+
+  /* ================= E — زجاج أزرق + لوار ثيرد ================= */
+  if(s.id==="E"){
+   const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#343A44");g.addColorStop(1,"#545257");
+   x.fillStyle=g;x.fillRect(0,0,W,H);
+   x.fillStyle="rgba(214,215,220,.10)";x.beginPath();x.arc(W*.82,H*.18,W*.42,0,7);x.fill();
+   /* كلمة العرض الزرقاء */
+   const df=fit(x,title,IW,2,W*.140,900,'"Cairo Black","Cairo",sans-serif');
+   x.globalAlpha=cl(u,.05,.3)*.90;x.fillStyle="#2F6BD8";x.textAlign="center";x.textBaseline="top";
+   let dy=H*.32;
+   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.10});
+   x.globalAlpha=1;
+   /* كابشن أبيض */
+   if(sub){const cf=fit(x,sub,IW,2,W*.042,700,'"Cairo",sans-serif');
+    x.globalAlpha=cl(u,.35,.55);x.fillStyle="#FFFFFF";x.textAlign="center";x.textBaseline="top";
+    let sy=H*.56;cf.lines.forEach(ln=>{x.fillText(ln,W/2,sy);sy+=cf.size*1.35});
+    x.globalAlpha=1}
+   /* لوار ثيرد زجاجي */
+   const lf=cl(u,.25,.45);
+   if(lf>0){
+    const by=H*.78,bh=H*.135;
+    x.globalAlpha=lf;
+    x.fillStyle="rgba(76,127,209,.88)";
+    rr(x,M,by,IW,bh,W*.030);x.fill();
+    x.strokeStyle="rgba(255,255,255,.35)";x.lineWidth=W*.004;
+    rr(x,M,by,IW,bh,W*.030);x.stroke();
+    /* أيقونة */
+    x.fillStyle="rgba(255,255,255,.9)";
+    x.beginPath();x.arc(M+W*.055,by+bh/2,W*.026,0,7);x.fill();
+    x.fillStyle="#4C7FD1";x.textAlign="center";x.textBaseline="middle";
+    x.font='900 '+Math.round(W*.026)+'px "Cairo",sans-serif';
+    x.fillText("♥",M+W*.055,by+bh/2);
+    /* الاسم والتخصص */
+    const parts=tag.split(/[—–-]/).map(t=>t.trim()).filter(Boolean);
+    const nm=parts[0]||tag, sp=parts[1]||"";
+    const nf=fit(x,nm,IW-W*.16,1,W*.042,900,'"Cairo",sans-serif');
+    x.fillStyle="#FFFFFF";x.textAlign="right";x.textBaseline="middle";
+    x.fillText(nm,W-M-W*.035,by+bh*(sp?0.36:0.5));
+    if(sp){const sf=fit(x,sp,IW-W*.16,1,W*.030,700,'"Cairo",sans-serif');
+     x.fillStyle="#D6D7DC";x.fillText(sp,W-M-W*.035,by+bh*0.70)}
+    x.globalAlpha=1;
+   }
+  }
+
  }
 
  function ui(h,ctx){
