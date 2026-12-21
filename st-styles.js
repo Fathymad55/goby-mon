@@ -16,6 +16,7 @@
    note:"كحلي #10284A + خمري #EEAD86 + أحمر #CA2142 · عنوان بيتغيّر كلمة-كلمة · بادج أحمر · كروت وشيبس",
    pal:{id:"sp_revai",name:"Rèvai كحلي/خمري",fill:"#FFFFFF",glow:"#10284A",stroke:"#EEAD86",icon:"#EEAD86"},
    bg:"#10284A",ink:"#FFFFFF",accent:"#EEAD86",badge:"#CA2142",sub:"#E7E2E3",
+   chips:"خرافة،حقيقة",
    title:"٣ أسباب بتخلي المونتاج ياخد وقتك",tag:"السبب الأول",sub2:"تعالى نشوف الفرق في ٤٠ ثانية"},
   {id:"D",name:"ورق المكتب — بولارويد وشرايط",
    note:"خلفية كريمي · بولارويد + شرايط ورق مايلة · صفوف ✓ · ماركر أحمر · حركة يد بسيطة",
@@ -43,7 +44,7 @@
    bg:"#E8F5EC",ink:"#0E3B2A",accent:"#2E9E5B",badge:"#C62828",sub:"#3D5A4C",
    title:"الطريقة الصح والطريقة الغلط",tag:"مقارنة",sub2:"نفس المهمة — نتيجتين مختلفتين"}
  ];
- const DEF={kind:"A",title:S[0].title,tag:S[0].tag,sub:S[0].sub2,speed:1,dur:6};
+ const DEF={kind:"A",title:S[0].title,tag:S[0].tag,sub:S[0].sub2,chips:"خرافة،حقيقة",speed:1,dur:6};
  const cur=k=>S.find(x=>x.id===k)||S[0];
 
  function rr(x,a,b,w,h,r){r=Math.max(0,Math.min(r,Math.min(w,h)/2));
@@ -51,26 +52,34 @@
  const ez=t=>t<0?0:t>1?1:1-Math.pow(1-t,3);
  const cl=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a)));
 
+ /* عرض الحبر الحقيقي للسطر. measureText().width عرض تقدّم بس، والعربي بيتجاوز
+    صندوق التقدّم (ج، ح، ي والوصلات)، فكان آخر حرف يخرج بره هامش الأمان. */
+ function inkW(x,txt){
+  const m=x.measureText(txt);
+  const l=Math.abs(m.actualBoundingBoxLeft||0), r=Math.abs(m.actualBoundingBoxRight||0);
+  return Math.max(m.width||0,l+r);
+ }
  /* لف النص على عرض معيّن */
  function wrap(x,txt,maxW){const out=[];let line="";
   String(txt==null?"":txt).split(/\s+/).filter(Boolean).forEach(w=>{
    const test=line?line+" "+w:w;
-   if(x.measureText(test).width>maxW&&line){out.push(line);line=w}else line=test});
+   if(inkW(x,test)>maxW&&line){out.push(line);line=w}else line=test});
   if(line)out.push(line);return out}
 
- /* مقاس خط بيدخل في maxLines سطر جوّه maxW — بيصغّر لحد ما يدخل */
+ /* مقاس خط بيدخل في maxLines سطر جوّه maxW — بيقيس عرض الحبر بعد اللف (أعرض سطر) مش التقدّم */
  function fit(x,txt,maxW,maxLines,size,weight,family){
+  const lim=Math.max(2,maxW-Math.max(3,maxW*.008));   /* هامش أمان إضافي صغير */
   let s=size;
   for(let i=0;i<60;i++){
    x.font=weight+" "+Math.round(s)+"px "+family;
-   const lines=wrap(x,txt,maxW);
-   const widest=lines.reduce((m,l)=>Math.max(m,x.measureText(l).width),0);
-   if(lines.length<=maxLines&&widest<=maxW)return {size:Math.round(s),lines:lines};
+   const lines=wrap(x,txt,lim);
+   const widest=lines.reduce((m,l)=>Math.max(m,inkW(x,l)),0);
+   if(lines.length<=maxLines&&widest<=lim)return {size:Math.round(s),lines:lines};
    s*=0.94;
    if(s<16)break;
   }
   x.font=weight+" "+Math.round(s)+"px "+family;
-  return {size:Math.round(s),lines:wrap(x,txt,maxW)};
+  return {size:Math.round(s),lines:wrap(x,txt,lim)};
  }
 
  /* رسم سطر كلمة-كلمة من اليمين للشمال (العربي) مع إظهار تدريجي */
@@ -149,35 +158,42 @@
     sf.lines.forEach((ln,i)=>x.fillText(ln,W/2,yy+W*.045+i*sf.size*1.3));
     x.globalAlpha=1;
    }
-   /* شيبس */
-   x.globalAlpha=cl(u,.6,.85);
-   const chips=["خرافة","حقيقة"];
-   const cf=fit(x,"خرافة",IW/2-W*.04,1,W*.032,700,'"Almarai",sans-serif');
-   let cw=0;chips.forEach(c=>cw+=Math.min(IW/2,x.measureText(c).width+W*.045)+W*.02);
-   let cxp=Math.max(M,(W-cw)/2);
-   x.textBaseline="middle";
-   chips.forEach((c,i)=>{const w=Math.min(IW/2,x.measureText(c).width+W*.045);
-    rr(x,cxp,H*.82,w,W*.06,8);x.fillStyle=i?"#fff":s.badge;x.fill();
-    x.fillStyle=i?"#10284A":"#fff";x.textAlign="center";x.fillText(c,cxp+w/2,H*.82+W*.03);cxp+=w+W*.02});
-   x.globalAlpha=1;
+   /* شيبس — اختيارية: بتتكتب في خانة «شرايط» (فاصلة بين كل واحدة)، ولو فاضية مش بتترسم */
+   const chips=String(p.chips==null?"":p.chips).split(/[،,|]/).map(t=>t.trim()).filter(Boolean).slice(0,3);
+   if(chips.length){
+    x.globalAlpha=cl(u,.6,.85);
+    x.font='700 '+Math.round(W*.032)+'px "Almarai",sans-serif';
+    let cw=0;chips.forEach(c=>cw+=Math.min(IW/2,inkW(x,c)+W*.045)+W*.02);
+    let cxp=Math.max(M,(W-cw)/2);
+    x.textBaseline="middle";
+    chips.forEach((c,i)=>{const w=Math.min(IW/2,inkW(x,c)+W*.045);
+     rr(x,cxp,H*.82,w,W*.06,8);x.fillStyle=i?"#fff":s.badge;x.fill();
+     x.fillStyle=i?"#10284A":"#fff";x.textAlign="center";x.fillText(c,cxp+w/2,H*.82+W*.03);cxp+=w+W*.02});
+    x.globalAlpha=1;
+   }
   }
 
   /* ================= D ================= */
   if(s.id==="D"){
    const pt=cl(u,.04,.3),pop=ez(pt);
-   const pw=Math.min(W*.78,IW*1.1),ph=pw*1.18,px=(W-pw)/2,py=H*.20;
+   /* بولارويد مضغوط: مساحة الصورة قصيرة ومقصودة، العنوان جواها، والكابشن في الشريط الأبيض تحت */
+   const pw=Math.min(W*.82,IW*1.1),ph=pw*0.90,px=(W-pw)/2,py=H*.24;
    x.save();x.translate(px+pw/2,py+ph/2);x.rotate(-0.035);x.scale(.94+.06*pop,.94+.06*pop);
    x.shadowColor="rgba(0,0,0,.22)";x.shadowBlur=W*.05;x.shadowOffsetY=W*.015;
    x.fillStyle="#fff";x.fillRect(-pw/2,-ph/2,pw,ph);x.shadowColor="transparent";
-   x.fillStyle="#D9D2C4";x.fillRect(-pw/2+W*.03,-ph/2+W*.03,pw-W*.06,pw*.92);
-   /* العنوان جوه البولارويد — بيتلف ويصغّر جوّه هامشه الداخلي */
-   const innerW=pw-W*.10;
-   const tf=fit(x,title,innerW,4,W*.048,700,'"Cairo",sans-serif');
+   const innerX=-pw/2+W*.03, innerY=-ph/2+W*.03, innerW=pw-W*.06, innerH=ph-W*.13;
+   /* مساحة الصورة: كرافت فاتح + إطار داخلي رفيع عشان تبان مقصودة مش فاضية */
+   x.fillStyle="#DCD3C1";x.fillRect(innerX,innerY,innerW,innerH);
+   x.strokeStyle="rgba(120,105,80,.35)";x.lineWidth=Math.max(1,W*.002);
+   x.strokeRect(innerX+W*.012,innerY+W*.012,innerW-W*.024,innerH-W*.024);
+   /* العنوان في نص مساحة الصورة */
+   const tf=fit(x,title,innerW-W*.06,3,W*.052,700,'"Cairo",sans-serif');
+   const lh=tf.size*1.30, cy=innerY+innerH/2-(tf.lines.length-1)*lh/2;
    x.fillStyle="#2B2B2B";x.textAlign="center";x.textBaseline="middle";
-   let ty=-ph*.22;
-   tf.lines.forEach(ln=>{x.fillText(ln,0,ty);ty+=tf.size*1.32});
-   if(tag){const gf=fit(x,tag,innerW,1,W*.030,700,'"Cairo",sans-serif');
-    x.fillStyle="#5A5A5A";x.fillText(tag,0,ph*.30)}
+   tf.lines.forEach((ln,i)=>x.fillText(ln,0,cy+i*lh));
+   /* كابشن البولارويد في الشريط الأبيض تحت */
+   if(tag){const gf=fit(x,tag,innerW,1,W*.032,700,'"Cairo",sans-serif');
+    x.fillStyle="#6A6A6A";x.fillText(tag,0,ph/2-W*.065)}
    x.restore();
    /* شرايط ورق */
    const ta=cl(u,.18,.4);
@@ -226,9 +242,12 @@
    let yy=H*.60;
    x.textAlign="center";x.textBaseline="top";
    hf.lines.forEach(ln=>{
-    const lw=x.measureText(ln).width, hl=cl(u,.35,.6);
+    const m=x.measureText(ln);
+    const ink=Math.max(m.width||0,Math.abs(m.actualBoundingBoxLeft||0)+Math.abs(m.actualBoundingBoxRight||0));
+    const padX=Math.max(W*.03,hf.size*.16), padY=Math.max(W*.014,hf.size*.12), hl=cl(u,.35,.6);
     if(hl>0){x.globalAlpha=hl;x.fillStyle="#BFE8CB";
-     rr(x,(W-lw)/2-W*.02,yy-hf.size*.08,lw+W*.04,hf.size*1.18,W*.012);x.fill();x.globalAlpha=1}
+     const bx=Math.max(M,(W-ink)/2-padX), bx1=Math.min(W-M,(W+ink)/2+padX);
+     rr(x,bx,yy-padY,Math.max(W*.10,bx1-bx),Math.min(hf.size+padY*2,hf.size*1.30),W*.018);x.fill();x.globalAlpha=1}
     x.fillStyle="#0E3B2A";x.fillText(ln,W/2,yy);yy+=hf.size*1.32;
    });
    /* دايجرام */
@@ -323,7 +342,7 @@
    const df=fit(x,title,IW,2,W*.150,900,'"Lalezar","Cairo Black","Cairo",sans-serif');
    x.globalAlpha=cl(u,.05,.3)*.94;x.fillStyle="#C0392B";x.textAlign="center";x.textBaseline="top";
    let dy=H*.33;
-   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.05});
+   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.16});
    x.globalAlpha=1;
    /* كيكر ذهبي */
    if(tag){const kf=fit(x,tag,IW,1,W*.034,700,'"Cairo",sans-serif');
@@ -345,7 +364,7 @@
    const df=fit(x,title,IW,2,W*.140,900,'"Cairo Black","Cairo",sans-serif');
    x.globalAlpha=cl(u,.05,.3)*.90;x.fillStyle="#2F6BD8";x.textAlign="center";x.textBaseline="top";
    let dy=H*.32;
-   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.10});
+   df.lines.forEach(ln=>{x.fillText(ln,W/2,dy);dy+=df.size*1.18});
    x.globalAlpha=1;
    /* كابشن أبيض */
    if(sub){const cf=fit(x,sub,IW,2,W*.042,700,'"Cairo",sans-serif');
@@ -389,6 +408,7 @@
    <label class="ds-lab">العنوان</label><input class="ds-in" id="spT" value="${String(p.title).replace(/"/g,"&quot;")}">
    <label class="ds-lab">سطر تحت / نقاط</label><input class="ds-in" id="spS" value="${String(p.sub).replace(/"/g,"&quot;")}">
    <label class="ds-lab">بادج / كلمة صغيرة</label><input class="ds-in" id="spG" value="${String(p.tag).replace(/"/g,"&quot;")}">
+   <label class="ds-lab">شرايط تحت (اختياري — فاصلة بين كل واحدة، فاضي = مش بتظهر)</label><input class="ds-in" id="spC" value="${String(p.chips==null?"":p.chips).replace(/"/g,"&quot;")}">
    <div class="ds-acts" style="margin-top:10px">
      <button class="ds-btn pri" id="spApply">طبّق ألوان الستايل على المشروع</button>
    </div>
@@ -398,11 +418,13 @@
    [...seg.children].forEach(x=>x.classList.toggle("on",x===b));
    const s=cur(b.dataset.v);
    h.querySelector("#spT").value=s.title;h.querySelector("#spS").value=s.sub2;h.querySelector("#spG").value=s.tag;
+   h.querySelector("#spC").value=s.chips||"";
    h.querySelector("#spNote").textContent=s.note;
-   ctx.set({kind:b.dataset.v,title:s.title,sub:s.sub2,tag:s.tag},true)};
+   ctx.set({kind:b.dataset.v,title:s.title,sub:s.sub2,tag:s.tag,chips:s.chips||""},true)};
   h.querySelector("#spT").oninput=e=>ctx.set({title:e.target.value});
   h.querySelector("#spS").oninput=e=>ctx.set({sub:e.target.value});
   h.querySelector("#spG").oninput=e=>ctx.set({tag:e.target.value});
+  h.querySelector("#spC").oninput=e=>ctx.set({chips:e.target.value});
   h.querySelector("#spApply").onclick=()=>applyStyle(ctx.get().kind);
  }
 
