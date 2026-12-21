@@ -128,7 +128,9 @@ for _d in ("three3","models","asr"):
         _rel=os.path.relpath(_root,_src)
         _dst=os.path.join(o,"vendor",_d) if _rel=="." else os.path.join(o,"vendor",_d,_rel)
         os.makedirs(_dst,exist_ok=True)
-        for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
+        for _f in _fs:
+            if _d=="asr" and _f in ("ort-wasm-simd-threaded.jsep.wasm","transformers.min.js"): continue
+            shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
 for f in ("version.json","manifest.json","_headers","TERMS.md"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 if os.path.exists(d+"/rig3d-human.html"): shutil.copyfile(d+"/rig3d-human.html",o+"/rig3d-human.html")
 print(os.listdir(o))
