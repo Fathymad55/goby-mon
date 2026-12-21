@@ -2,15 +2,20 @@
    من نفس الدومين ومحمّل lazy أول مرة بس). بيحوّل لـ MP4 (H.264 + AAC) يشتغل على التايم لاين. */
 (function(){
  let ff=null,loading=null;const B="vendor/ffmpeg/";
+ /* الـcore (٣٢ ميجا) بقى من CDN بكاش سنة كاملة؛ الملف md5 مطابق للنسخة اللي كانت جوّه البناء */
+ const FFC=["https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/","https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"];
  function sc(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load "+src));document.head.appendChild(s)})}
  async function load(onmsg){
   if(ff)return ff;if(loading)return loading;
   loading=(async()=>{onmsg&&onmsg("تحميل محرك ffmpeg (أول مرة بس)…");
    if(!window.FFmpegWASM)await sc(B+"ffmpeg.js");
-   const f=new FFmpegWASM.FFmpeg();
-   const abs=u=>new URL(u,document.baseURI).href;
-   await f.load({coreURL:abs(B+"core/ffmpeg-core.js"),wasmURL:abs(B+"core/ffmpeg-core.wasm")});
-   ff=f;return f})();
+   let err=null;
+   for(const base of FFC){
+    const f=new FFmpegWASM.FFmpeg();
+    try{await f.load({coreURL:base+"ffmpeg-core.js",wasmURL:base+"ffmpeg-core.wasm"});ff=f;return f}
+    catch(e){err=e;try{console.warn("ffmpeg core fallback",base,e&&e.message)}catch(_){}}
+   }
+   throw err||new Error("ffmpeg_core_unavailable")})();
   try{return await loading}finally{loading=null}}
  async function transcode(file,opt){opt=opt||{};
   const msg=m=>{try{toast(m)}catch(e){}};

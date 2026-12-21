@@ -97,10 +97,10 @@ for _d in ("vendor/fonts","vendor/flags","vendor/sicons"):
         for _f in os.listdir(_src):
             _p=os.path.join(_src,_f)
             if os.path.isfile(_p): shutil.copyfile(_p,os.path.join(_dst,_f))
-os.makedirs(o+"/vendor/ffmpeg/core",exist_ok=True)
+os.makedirs(o+"/vendor/ffmpeg",exist_ok=True)
 for _f in os.listdir(d+"/vendor/ffmpeg"):
     if os.path.isfile(d+"/vendor/ffmpeg/"+_f): shutil.copyfile(d+"/vendor/ffmpeg/"+_f,o+"/vendor/ffmpeg/"+_f)
-for _f in os.listdir(d+"/vendor/ffmpeg/core"): shutil.copyfile(d+"/vendor/ffmpeg/core/"+_f,o+"/vendor/ffmpeg/core/"+_f)
+# ffmpeg core (٣٢ ميجا wasm) مش بيتحط في البناء: بيتحمّل من unpkg/jsdelivr (نفس الملف بالبايت) وبيتكاش سنة كاملة
 for _f in ("afxworker.js",):
     shutil.copyfile(d+"/"+_f,o+"/"+_f)
 for _g in glob.glob(d+"/*.png")+glob.glob(d+"/*.ico")+glob.glob(d+"/*.jpg"):

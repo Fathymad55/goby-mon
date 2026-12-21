@@ -476,10 +476,14 @@
      if(!window.FFmpegWASM){
        await new Promise(function(ok,no){ const sc=document.createElement('script'); sc.src=B+'ffmpeg.js'; sc.onload=ok; sc.onerror=function(){no(new Error('ffmpeg_script_load_failed'));}; document.head.appendChild(sc); });
      }
-     const f=new FFmpegWASM.FFmpeg();
-     const abs=function(u){ return new URL(u,document.baseURI).href; };
-     await f.load({coreURL:abs(B+'core/ffmpeg-core.js'),wasmURL:abs(B+'core/ffmpeg-core.wasm')});
-     _ff=f; return f;
+     const FFC=['https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/','https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/'];
+     let err=null;
+     for(const base of FFC){
+       const f=new FFmpegWASM.FFmpeg();
+       try{ await f.load({coreURL:base+'ffmpeg-core.js',wasmURL:base+'ffmpeg-core.wasm'}); _ff=f; return f; }
+       catch(e){ err=e; try{console.warn('ffmpeg core fallback',base,e&&e.message);}catch(_){} }
+     }
+     throw err||new Error('ffmpeg_core_unavailable');
    })();
    return _ffLoading;
  }
