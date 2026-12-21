@@ -1,4 +1,4 @@
-window.BUILD_VERSION="0.99.449";
+window.BUILD_VERSION="0.99.452";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
