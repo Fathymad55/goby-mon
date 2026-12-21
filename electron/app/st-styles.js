@@ -172,7 +172,7 @@
    const rows=sub.split(/[،,]/).map(r=>r.trim()).filter(Boolean).slice(0,3);
    rows.forEach((r,i)=>{
     const a=cl(u,.45+i*.12,.62+i*.12);if(a<=0)return;
-    const yy=H*.70+i*W*.085;
+    const yy=H*.755+i*W*.080;
     const rf=fit(x,r,IW-W*.09,1,W*.040,700,'"Cairo",sans-serif');
     x.globalAlpha=a;
     x.fillStyle="#2E7D32";x.beginPath();x.arc(M+W*.028,yy,W*.028,0,7);x.fill();
@@ -185,7 +185,7 @@
    /* ماركر أحمر */
    x.globalAlpha=cl(u,.75,.95);
    x.strokeStyle="#C62828";x.lineWidth=W*.012;x.lineCap="round";
-   x.beginPath();x.moveTo(M,H*.87);x.lineTo(W-M,H*.865);x.stroke();
+   x.beginPath();x.moveTo(M,H*.915);x.lineTo(W-M,H*.910);x.stroke();
    x.globalAlpha=1;
   }
 
