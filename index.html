@@ -47,6 +47,13 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 .stkChip.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800}
 .stkCnt{font-size:11px;color:var(--mu)}
 .stkMsg{font-size:11.5px;color:#ff9a9a;padding:6px 2px}
+.stkNote{font-size:11px;color:#ffd166;line-height:1.5}
+.stkBody .it.stkBad{border-color:#ff6b6b66!important;box-shadow:0 0 0 1px #ff6b6b44!important}
+.stkBody .it .stkState{position:absolute;inset-inline-end:4px;bottom:4px;font:800 9px/1 Cairo,sans-serif;font-style:normal;background:#000c;border:1px solid #ffffff2b;border-radius:6px;padding:3px 5px;color:#ffd7d7;z-index:4}
+.stkBody .it .stkState.on{color:#cfe3ff;border-color:#6c8cff66}
+.stkBody .it img.stkthBad{background:repeating-linear-gradient(45deg,#1a1d26,#1a1d26 6px,#232838 6px,#232838 12px)}
+.stkMore{grid-column:1/-1;margin:6px auto;padding:8px 16px;border-radius:999px;border:1px dashed var(--ln);background:#0007;color:#cbd6ea;font:800 11.5px Cairo,sans-serif;cursor:pointer}
+.stkMore:hover{border-color:var(--ac);color:#fff}
 .stkBody{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
 #lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
