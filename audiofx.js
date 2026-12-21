@@ -151,11 +151,9 @@ function fxDsp(b,fx){
  /* مرحلة أمان: من غير ليمتر من المستخدم، أي معالج بيرفع المستوى (تشبّع، EQ، ضغط)
     مايقدرش يطلّع الملف مقصوص — الذروة الخارجة ≤ −0.1 dBFS. */
  else fxSafety(data,n,b.sampleRate);
- // Fades
- if(fx.fin>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fin));
-  for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[i]*=i/k}}
- if(fx.fout>0){const k=Math.max(1,Math.floor(b.sampleRate*fx.fout));
-  for(let c=0;c<ch;c++){const d=data[c];for(let i=0;i<k&&i<n;i++)d[n-1-i]*=i/k}}
+ /* Fades: التلاشي بيتطبق على حدود الكليب (fadeG) مش على بافر الملف كله.
+    لو اتطبق هنا كان بيحصل في آخر الملف الأصلي (١٣١ ثانية مثلاً) ومالوش أي أثر
+    في أول ٦ ثواني — ده اللي كان بيخلي مفتاح التلاشي يبان ميت. */
  // Trim silence (سيب 40ms حواف)
  let out=b;
  if(fx.trim){
@@ -171,7 +169,10 @@ function fxDsp(b,fx){
 }
 
 async function fxApply(c,quiet){
- if(!c)return null;if(c.type!=="audio"&&c._abuf0===undefined)c._abuf0=c.abuf||null;
+ if(!c)return null;
+ /* لوحة المؤثرات فيها «تلاشي داخلي/خارجي» — بنوصلهم على مسار التلاشي بتاع الكليب نفسه
+    (p.fi/p.fo) عشان يبقى في مسار واحد بس، ويشتغلوا في المعاينة والتصدير بنفس الشكل. */
+ try{const f=c.p&&c.p.fx;if(f){if("fin" in f){c.p.fi=Math.max(0,+f.fin||0)}if("fout" in f){c.p.fo=Math.max(0,+f.fout||0)}}}catch(e){}if(c.type!=="audio"&&c._abuf0===undefined)c._abuf0=c.abuf||null;
  const buf=c.type==="audio"?bufferOf(c):c._abuf0;
  if(!buf)return null;
  if(!fxHas(c.p.fx)){delete c._fxbuf;c._fxkey=null;if(c.type!=="audio"&&c._abuf0)c.abuf=c._abuf0;req();return null}
