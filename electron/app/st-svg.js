@@ -290,8 +290,10 @@
     const txt=await f.text();
     const sc=parseSvg(txt);
     ctx.set({src:txt,els:sc.els,grads:sc.grads,w:sc.W,h:sc.H,ov:{}},true);
+    try{ui(h,ctx)}catch(_){}
     if(typeof window.toast==="function")window.toast("اتحمّل المشهد: "+sc.els.length+" عنصر");
    }catch(err){if(typeof window.toast==="function")window.toast("مش قادر أقرا الملف: "+err.message)}
+   finally{e.target.value=""}
   };
   h.querySelector("#svOut").onclick=()=>{
    try{
