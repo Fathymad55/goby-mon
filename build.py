@@ -131,6 +131,13 @@ for _d in ("three3","models","asr"):
         for _f in _fs:
             if _d=="asr" and _f in ("ort-wasm-simd-threaded.jsep.wasm","transformers.min.js"): continue
             shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
+# كتالوجات الخامات (محلي + قائمة الكتالوجات البعيدة)
+try:
+    os.makedirs(o+"/stock",exist_ok=True)
+    for _f in ("catalog.json","sources.json"):
+        if os.path.exists(d+"/stock/"+_f): shutil.copyfile(d+"/stock/"+_f,o+"/stock/"+_f)
+except Exception as _e:
+    print("stock copy skipped:",_e)
 for f in ("version.json","manifest.json","_headers","TERMS.md"): wr(f"{o}/{f}",rd(f"{d}/{f}"))
 if os.path.exists(d+"/rig3d-human.html"): shutil.copyfile(d+"/rig3d-human.html",o+"/rig3d-human.html")
 print(os.listdir(o))

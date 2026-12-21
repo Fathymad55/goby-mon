@@ -1,4 +1,7 @@
 {
   "_note": "كتالوجات بعيدة. البعيد بيتحمّل أول مرة تبويب «خامات» يفتح، في الخلفية، ولو فشل المكتبة بتفضل شغالة على stock/catalog.json المحلي.",
-  "catalogs": ["https://goby-stock.pages.dev/catalog.json"]
+  "catalogs": [
+    "https://goby-stock.pages.dev/catalog.json",
+    "https://goby-stock.pages.dev/batch2/catalog.json"
+  ]
 }
