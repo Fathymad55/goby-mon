@@ -1,4 +1,3 @@
-window.BUILD_VERSION="0.99.437";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
@@ -1238,10 +1237,10 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  }
 }
 // ================= LIBRARY =================
-const TABS=[["tmpl","قوالب"],["vfx","مؤثرات VFX"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
+const TABS=[["stock","خامات"],["tmpl","قوالب"],["vfx","مؤثرات VFX"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 /* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
-const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["mg","quran","wb"]]];
+const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["خامات",["stock"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["mg","quran","wb"]]];
 let tOpen=null;
 function buildTabs(){
  const n=BGcount()+TXT.length+Object.keys(SHAPES).length*COLS.length+Object.keys(TRANS).length*1+Object.keys(FILT).length+Object.keys(OVER).length*3+Object.keys(SOUNDS).length;
@@ -1250,6 +1249,8 @@ function buildTabs(){
  let h="";
  for(const [g,ks] of TGROUPS){
   const on=g===tOpen;
+  /* مجموعة فيها تبويب واحد بتظهر كزرار واحد على طول — مش زرار جوه زرار */
+  if(ks.length===1){h+=`<button class="tgrpSolo${ks[0]===tab?" on":""}" data-t="${ks[0]}">${lbl[ks[0]]||ks[0]}</button>`;continue}
   h+=`<button class="tgrp${on?" on":""}" data-g="${g}">${g}</button>`;
   h+=`<div class="tgb"${on?"":' style="display:none"'}>`+ks.map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${lbl[k]||k}</button>`).join("")+
      (g==="أدوات"?`<button class="tstudio" id="tStudio">استوديو الأدوات</button><button class="tstudio" id="auditBtn">تدقيق</button>`:"")+`</div>`;
@@ -1477,13 +1478,31 @@ function vfxGrid(add){
   if(!items.length){var e=document.createElement("div");e.className="it";e.style.gridColumn="1/-1";
     e.innerHTML='<div style="padding:10px;color:var(--mu);font-size:12px">مفيش مؤثرات في التصنيف ده</div>';g.appendChild(e)}
 }
+/* ===== خامات: مكتبة الستوك. stock.js والكتالوج بيتحمّلوا أول مرة التبويب يفتح =====
+   مفيش أي سكربت أو صورة بتتحمّل في بداية التشغيل، فالمكتبة مش بتزوّد وقت الفتح. */
+let _stkP=null;
+function stockPanel(add,g){
+ if(!_stkP)_stkP=new Promise(function(res,rej){
+  const sc=document.createElement("script");sc.src="stock.js";
+  sc.onload=function(){res(true)};sc.onerror=function(){rej(new Error("stock.js"))};
+  document.head.appendChild(sc)});
+ const wait=document.createElement("div");wait.className="it";wait.style.gridColumn="1/-1";
+ wait.innerHTML='<div style="padding:14px;color:var(--mu);font-size:12px">بيحمّل مكتبة الخامات…</div>';
+ g.appendChild(wait);
+ _stkP.then(function(){
+  try{wait.remove();window.STOCK.render(g,add)}
+  catch(e){wait.remove();toast("مكتبة الخامات: "+(e&&e.message||e))}
+ }).catch(function(){
+  wait.innerHTML='<div style="padding:14px;color:#ff9a9a;font-size:12px">مقدرتش أحمّل stock.js — الملف مش موجود جانب index.html</div>';
+ });
+}
 function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
  /* المصغّرات بتتجمّع وتترسم بعد البناء بدل ما تجمّد التبويب */
  _thumbQ=[];
  const bar=document.createElement("div");bar.className="libBar";
  bar.innerHTML='<button class="libTab'+(FAVON?"":" on")+'" data-f="0">الكل</button><button class="libTab'+(FAVON?" on":"")+'" data-f="1">\u2605 المفضلة</button><span class="libCnt"></span>';
  setTimeout(function(){
-  if(!g.querySelector(".libBar")){const f=g.querySelector(".it");if(f)g.insertBefore(bar,f);else g.appendChild(bar)}
+  if(!g.querySelector(".libBar")){const f=g.querySelector(":scope>.it");if(f)g.insertBefore(bar,f);else g.insertBefore(bar,g.firstChild||null)}
   const sIn=g.querySelector('input:not([type=range])');
   if(sIn&&!sIn.dataset.libHooked){sIn.dataset.libHooked="1";sIn.addEventListener("input",function(){setTimeout(function(){if(window.refreshLib)window.refreshLib()},60)})}
   if(window.refreshLib)window.refreshLib()},0);
@@ -1502,6 +1521,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  if(tab==="wb"){wbPanel(add,g)}
  /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
+ if(tab==="stock"){stockPanel(add,g)}
  if(tab==="mg"){mgPanel(add,g)}
  if(tab==="fx"){fxHub(add,g);try{window.fxPackGrid&&fxPackGrid(add,g)}catch(e){}}
  if(tab==="sfx"){sfxPanel(g);

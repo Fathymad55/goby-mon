@@ -38,6 +38,24 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 #grid{display:none;position:fixed;z-index:30;top:50px;bottom:14px;width:min(400px,90vw);background:var(--p1);border:1px solid var(--ac);border-radius:16px;box-shadow:0 18px 50px #000d,0 0 0 1px #fff1 inset;grid-auto-rows:min-content;overflow:auto;padding:6px;;grid-template-columns:repeat(3,1fr);gap:6px;align-content:start}
 .it{background:var(--p2);border:1px solid var(--ln);border-radius:8px;overflow:hidden;cursor:pointer;text-align:center;font-size:11px;position:relative}
 #grid{grid-template-columns:repeat(2,1fr)!important}
+/* ===== خامات: مكتبة الستوك جوه المكتبة (stock.js) ===== */
+#grid.stkgrid{grid-template-columns:1fr!important}
+.stkHead{position:sticky;top:0;z-index:6;background:var(--p1);display:flex;flex-direction:column;gap:6px;padding:2px 0 6px;border-bottom:1px solid var(--ln)}
+.stkSearch{width:100%;background:#0f1117;border:1px solid var(--ln);border-radius:9px;padding:7px 9px;font-size:12px;color:var(--tx)}
+.stkChips{display:flex;flex-wrap:wrap;gap:5px}
+.stkChip{padding:4px 9px;border-radius:999px;font-size:11px;background:#ffffff0d;border:1px solid #ffffff17;color:#b9bcc4;cursor:pointer}
+.stkChip.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800}
+.stkCnt{font-size:11px;color:var(--mu)}
+.stkMsg{font-size:11.5px;color:#ff9a9a;padding:6px 2px}
+.stkBody{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
+#lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
+#lib #tabs .tgrpSolo.on{background:#6c8cff3d;border-color:#6c8cff99;color:#fff}
+/* لوحة المكتبة: قاعدة layoutNew بتحطّها في التدفق جوه عمود المكتبة، فكانت بتطلع بره العمود
+   وتتغطى بالتايم لاين (البلاطات مش بتتكليك). بنرجّعها لوحة فوق المحرر زي الأصل. */
+@media(min-width:821px){
+html body #lib>#grid{position:fixed!important;top:82px!important;bottom:14px!important;height:auto!important;max-height:none!important;overflow:auto!important;z-index:46!important;border:1px solid var(--ac)!important;border-radius:16px!important;box-shadow:0 18px 50px #000d!important;padding:8px!important}
+}
 .it .itb{position:absolute;top:4px;left:4px;font:800 9.5px/1 ui-monospace,monospace;font-style:normal;background:#000a;color:#dfe3ea;border:1px solid #ffffff2b;border-radius:5px;padding:2px 4px;z-index:3}
 .it .itf{position:absolute;top:3px;right:3px;z-index:3;font-size:13px;line-height:1;color:#8b8e96;background:#0009;border-radius:6px;padding:2px 4px;cursor:pointer}
 .it .itf.on{color:#f2c14e}
