@@ -80,8 +80,7 @@ try:
 except Exception as _e:
     print("mediabunny copy skipped:",_e)
 # mediapipe (wasm 15 ميجا + الموديلات) مش بيتحط في البناء: بيتحمّل من https://goby-app.pages.dev/mp/ أول استخدام
-os.makedirs(o+"/vendor/cv",exist_ok=True)
-if os.path.exists(d+"/vendor/cv/opencv.js"): shutil.copyfile(d+"/vendor/cv/opencv.js",o+"/vendor/cv/opencv.js")
+# opencv.js (١٠ ميجا) مش بيتحط في البناء: بيتحمّل من https://goby-app.pages.dev/cv/ أول استخدام
 import glob
 # خطوط وأعلام وأيقونات محزومة محليًا (مفيش أي تحميل من النت وقت التشغيل)
 for _d in ("vendor/fonts","vendor/flags","vendor/sicons"):

@@ -51,7 +51,7 @@ function cvLoad(){
    _cvW=w;
    const id=++_cvId;
    _cvQ[id]={res:()=>res(w),rej:rej};
-   w.postMessage({cmd:"init",id,url:new URL("vendor/cv/opencv.js",location.href).href});
+   w.postMessage({cmd:"init",id,url:(window.CV_BASE||"https://goby-app.pages.dev/cv/")+"opencv.js"});
   }catch(e){rej(new Error("تعذر تشغيل OpenCV: "+e.message))}
  });
  _cvP.catch(()=>{_cvP=null});
