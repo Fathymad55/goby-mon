@@ -72,13 +72,43 @@
       if (typeof REMOTE === 'string') REMOTE = [REMOTE];
       if (!REMOTE.length) return null;
       REMOTE_STATE = 'loading';
+      /* كل الكتالوجات بتتدمج في قائمة واحدة: كل عنصر بيتحول لرابط كامل من base بتاع كتالوجه،
+         عشان الدفعات المختلفة تعيش في مجلدات مختلفة على نفس الاستضافة */
+      function merge(list) {
+        var m = { title: '', categories: [], items: [] };
+        list.forEach(function (j) {
+          if (!j || !j.items) return;
+          var b = j.base || '';
+          if (b && !/^https?:/i.test(b)) b = 'stock/' + b;
+          b = b ? b.replace(/\/?$/, '/') : '';
+          (j.categories || []).forEach(function (c) {
+            if (c && !m.categories.some(function (x) { return x.id === c.id; })) m.categories.push(c);
+          });
+          j.items.forEach(function (it) {
+            if (!it) return;
+            var c = {}, k;
+            for (k in it) c[k] = it[k];
+            if (b) {
+              if (c.file && !/^(https?:)?\/\//i.test(c.file)) c.file = b + c.file;
+              if (c.thumb && !/^(https?:)?\/\//i.test(c.thumb)) c.thumb = b + c.thumb;
+            }
+            m.items.push(c);
+          });
+        });
+        m.base = '';
+        return normalize(m);
+      }
       /* الكاش بيرسم فورًا، والتحديث بيحصل في الخلفية */
-      var first = REMOTE[0], cached = cacheGet(first);
-      if (cached) { applyRemote(normalize(cached), true); }
-      return fetchJSON(first).then(function (j) {
+      var cachedList = [], anyCache = false;
+      REMOTE.forEach(function (u) { var c = cacheGet(u); if (c) { cachedList.push(c); anyCache = true; } });
+      if (anyCache) applyRemote(merge(cachedList), true);
+      return Promise.all(REMOTE.map(function (u) {
+        return fetchJSON(u).then(function (j) { cacheSet(u, j); return j; }).catch(function () { return null; });
+      })).then(function (list) {
+        var got = list.filter(Boolean);
+        if (!got.length) throw new Error('no catalog');
         REMOTE_STATE = 'ok'; REMOTE_ERR = '';
-        cacheSet(first, j);
-        applyRemote(normalize(j), false);
+        applyRemote(merge(got), false);
       }).catch(function (e) {
         REMOTE_STATE = 'fail';
         REMOTE_ERR = String(e && e.message || e).slice(0, 80);
