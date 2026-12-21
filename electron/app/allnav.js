@@ -5,7 +5,7 @@
 (function () {
   if (window.__ALLNAV) return;
   window.__ALLNAV = 1;
-  var LIBIC = {stock:"palette",tmpl:"cube",vfx:"sparkle",bg:"palette",text:"scroll",shape:"cube",trans:"link",filt:"snow",fx:"sparkle",sfx:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"};
+  var LIBIC = {stock:"palette",tmpl:"cube",vfx:"sparkle",bg:"camera",text:"scroll",shape:"cube",trans:"link",an:"wave",filt:"snow",lk:"brush",fx:"magic",afx:"sparkle",sfx:"speaker",af:"speaker",flags:"star",icons:"brush",tts:"mic",cap:"note",wb:"pen",mg:"compass",quran:"note",media:"film"};
   function ic(n,s){try{return (window.IG||window.ICON||function(){return ""})(n,s||16)}catch(e){return ""}}
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
   var CSS = ''
@@ -68,7 +68,7 @@
     h += '<div class="anv-sec">المكتبات <span style="opacity:.7">' + ll.length + '</span><i></i></div>';
     if (!ll.length) h += '<div class="anv-empty">مفيش مكتبة بالاسم ده</div>';
     h += '<div class="anv-grid">' + ll.map(function (x) {
-      return '<button class="anv-it" data-lib="' + esc(x[0]) + '">' + ic(LIBIC[x[0]] || "cube", 16) + '<span>' + esc(x[1]) + '</span></button>';
+      return '<button class="anv-it" data-lib="' + esc(x[0]) + '">' + ic(LIBIC[x[0]] || "sparkle", 16) + '<span>' + esc(x[1]) + '</span></button>';
     }).join("") + '</div>';
     h += '<div class="anv-sec">كمان<i></i></div><div class="anv-grid">'
       + '<button class="anv-it" data-lib="__studio">' + ic("compass", 16) + '<span>استوديو الأدوات</span></button>'
