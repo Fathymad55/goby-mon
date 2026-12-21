@@ -735,6 +735,59 @@ function torsoMap(cam,P,ch){
  // خط الكتف في الرسمة (٤٩٦) بيتثبت على نقطة الصدر في الهيكل
  return p=>[cc.x+(p[0]-cx)*k, cc.y+(p[1]-496)*k];
 }
+
+function drawTorsoDetailV5(g,cam,P,ch){
+ /* تفاصيل الهدوم على نفس مسار الجسم المتتبَّع: قبة، بلاكيت وأزرار، جيب، حزام، ثنيات.
+    قبل كده الجسم كان تعبئة لون واحدة من غير أي تفصيلة. */
+ const map=torsoMap(cam,P,ch); if(!map)return;
+ const ink=ch.flat?"#141414":"#241a12", shirt=ch.shirt||"#748cb2";
+ const tp=ch.top||"shirt";
+ const q=(x,y)=>{const r=map([x,y]);return r};
+ const seg=(a,b,st,lw,dash)=>{g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);
+   g.strokeStyle=st;g.lineWidth=lw;g.setLineDash(dash||[]);g.stroke();g.setLineDash([])};
+ g.save(); g.lineJoin="round"; g.lineCap="round";
+ const shoulderY=520, hemY=880;
+ // قبة القميص: V للقميص، دائرية للجاكيت
+ const halfW=(ch.bodyType==="woman"?58:72)*(ch.build||1);
+ const depth=tp==="jacket"?660:(tp==="sweater"?600:610);
+ if(tp!=="vest"){
+  const a=q(540-halfW,shoulderY), b=q(540+halfW,shoulderY), c=q(540,depth);
+  g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(c[0],c[1]); g.lineTo(b[0],b[1]);
+  g.strokeStyle=ink; g.lineWidth=1.9; g.stroke();
+  // قماش تحت القبة أغمق شوية (ياقة داخلية)
+  g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(c[0],c[1]); g.lineTo(b[0],b[1]); g.closePath();
+  g.fillStyle=alpha(shadeC(shirt,.78),.85); g.fill();
+  // بلاكيت + أزرار
+  seg(q(540,depth-4),q(540,hemY-30),alpha(ink,.45),1.5);
+  for(let i=0;i<3;i++){const p2=q(540,depth+34+i*58); g.beginPath(); g.arc(p2[0],p2[1],Math.max(1.6,2.4),0,TAU);
+   g.fillStyle=shadeC(shirt,.42); g.fill(); g.strokeStyle=alpha(ink,.6); g.lineWidth=.9; g.stroke();}
+  // جيب صدر
+  const p0=q(408,600), p1=q(486,668);
+  g.strokeStyle=alpha(ink,.5); g.lineWidth=1.3;
+  g.beginPath(); g.moveTo(p0[0],p0[1]); g.lineTo(p1[0],p0[1]); g.lineTo(p1[0],p1[1]); g.lineTo(p0[0],p1[1]); g.closePath(); g.stroke();
+  seg(q(408,600),q(486,600),alpha(ink,.7),1.6);
+ }
+ // حزام عند الوسط (لو البنطلون ظاهر)
+ if(!ch.onePiece){
+  const by0=820, by1=862;
+  const l0=q(462,by0), l1=q(618,by0), l2=q(618,by1), l3=q(462,by1);
+  g.beginPath(); g.moveTo(l0[0],l0[1]); g.lineTo(l1[0],l1[1]); g.lineTo(l2[0],l2[1]); g.lineTo(l3[0],l3[1]); g.closePath();
+  g.fillStyle=ch.belt||"#2a2a30"; g.fill();
+  g.strokeStyle=alpha(ink,.7); g.lineWidth=1.2; g.stroke();
+  const bq=q(540,(by0+by1)/2);
+  g.beginPath(); g.rect(bq[0]-7,bq[1]-6,14,12); g.fillStyle="#c9b26a"; g.fill(); g.strokeStyle=alpha(ink,.8); g.lineWidth=1.1; g.stroke();
+ }
+ // ثنيات قماش
+ for(const [x0,y0,x1,y1] of [[470,700,505,790],[600,690,575,780],[520,640,505,720]]){
+  const a=q(x0,y0), b=q(x1,y1);
+  g.beginPath(); g.moveTo(a[0],a[1]); g.quadraticCurveTo((a[0]+b[0])/2+6,(a[1]+b[1])/2,b[0],b[1]);
+  g.strokeStyle=alpha(shadeC(shirt,.62),.55); g.lineWidth=1.2; g.stroke();
+ }
+ // ظل الهدب
+ const h0=q(470,hemY-14), h1=q(610,hemY-14);
+ seg(h0,h1,alpha(ink,.25),2.2);
+ g.restore();
+}
 function drawTorsoV5(g,cam,P,ch){
  const B=window.BODY2; if(!B||!B.torso)return;
  const map=torsoMap(cam,P,ch); if(!map)return;
@@ -1771,34 +1824,29 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
    const armR=[rUp*1.42,rUp*.92,rUp*.72];   // wider deltoid so the sleeve merges into the torso
    const v5=!!ch.head2d, inkC=ch.flat?"#141414":"#241a12";
    if(v5){
-    // دراع أنبوبة بعرض ثابت من الكتف للرسغ: نفس لون الكنزة، والفاصل خط كونتور بس
-    const shIn=vlerp(sh,el,-0.20), wr=vlerp(el,ha,.90), rT=rUp*1.12;
-    const pts=[shIn,el,wr].map(q=>cam.proj(q));
-    if(pts.every(q=>q.vis)){
-     const rads=pts.map(q=>rT*q.s), rad=(rads[0]+rads[1]+rads[2])/3;
-     // أنبوبة بعرض ثابت: كل قطعة مستطيل، والوصلات دايرية — الخطوط الأول وبعدين التعبئة بتخفي الداخلي
-     const segs=[];
-     for(let i=0;i<pts.length-1;i++){
-      const a=pts[i], b=pts[i+1], dx=b.x-a.x, dy=b.y-a.y, L2=Math.hypot(dx,dy)||1;
-      segs.push({a,b,nx:-dy/L2,ny:dx/L2});
-     }
-     const quads=segs.map((q,i)=>{const r0=rads[i],r1=rads[i+1];
-      return [[q.a.x+q.nx*r0,q.a.y+q.ny*r0],[q.b.x+q.nx*r1,q.b.y+q.ny*r1],
-              [q.b.x-q.nx*r1,q.b.y-q.ny*r1],[q.a.x-q.nx*r0,q.a.y-q.ny*r0]];});
-     const circles=pts.map((q,i)=>[q.x,q.y,rads[i]]);
-     g.strokeStyle=inkC; g.lineWidth=2.2*STYLE_OF(ch).lw; g.lineJoin="round";
-     for(let ci=1;ci<circles.length;ci++){const c=circles[ci]; g.beginPath(); g.arc(c[0],c[1],c[2],0,Math.PI*2); g.stroke(); }
-     for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.stroke(); }
-     g.fillStyle=shirt;
-     for(const c of circles){ g.beginPath(); g.arc(c[0],c[1],c[2],0,Math.PI*2); g.fill(); }
-     for(const q of quads){ g.beginPath(); g.moveTo(q[0][0],q[0][1]); for(let i=1;i<4;i++)g.lineTo(q[i][0],q[i][1]); g.closePath(); g.fill(); }
-     // حدود الأنبوبة الخارجية: الجانبين الطويلين بس
-
-     // كمّايه على الرسغ
-     const cw=pts[2], ce=pts[1];
-     const ax=Math.atan2(cw.y-ce.y,cw.x-ce.x);
-     g.beginPath(); g.ellipse(cw.x,cw.y,Math.max(1,rad),Math.max(.8,rad*.34),ax,0.2,Math.PI-0.2);
-     g.strokeStyle=inkC; g.lineWidth=1.9; g.stroke();
+    /* دراع حقيقية: جلد من الكتف للرسغ بعرض متدرّج (دالية عريضة → كوع → رسغ رفيع)،
+       والكمّ بيتغطّى فوقها لحد طول الكمّ. قبل كده كان الكمّ بيرسم أنبوبة بعرض ثابت
+       من الكتف للرسغ فالدّراع كانت بتبان شريحة واحدة. */
+    const skinC=ch.skin||"#f2efe8", shirtC=ch.shirt||"#748cb2";
+    const rSk=[rUp*1.22,rUp*0.94,rUp*0.62];
+    limbSil(g,cam,[sh,el,ha],rSk,skinC,L,inkC,1.5,0);
+    // كوع: ثنية صغيرة + لمعة
+    const elP=cam.proj(el), shP=cam.proj(sh), haP=cam.proj(ha);
+    if(elP.vis&&shP.vis&&haP.vis){
+     const ax=Math.atan2(haP.y-shP.y,haP.x-shP.x);
+     g.beginPath(); g.ellipse(elP.x,elP.y,rUp*.55*elP.s,rUp*.30*elP.s,ax,0.15,Math.PI-0.15);
+     g.strokeStyle=alpha(shadeC(skinC,.62),.55); g.lineWidth=1.2; g.stroke();
+    }
+    // كمّ: من الكتف لحد طول الكمّ، أوسع شوية من الدّراع عشان يبان قماش
+    if(sleeveLen>0.03){
+     const sEnd=vlerp(sh,el,Math.max(.08,Math.min(1,sleeveLen)));
+     const rSl=[rUp*1.38,rUp*1.10];
+     limbSil(g,cam,[vlerp(sh,el,-.12),sEnd],rSl,shirtC,L,inkC,1.7,0);
+     // حرف الكمّ (كفّة)
+     const e1=cam.proj(vlerp(sh,el,Math.max(.08,Math.min(1,sleeveLen))-0.02));
+     if(e1.vis){ const aa=Math.atan2(haP.y-shP.y,haP.x-shP.x);
+      g.beginPath(); g.ellipse(e1.x,e1.y,rUp*1.10*e1.s,rUp*.30*e1.s,aa,0.1,Math.PI-0.1);
+      g.strokeStyle=alpha(shadeC(shirtC,.55),.85); g.lineWidth=1.5; g.stroke(); }
     }
    } else {
     limbSil(g,cam,[sh,el,ha],armR,skin,L,sl,1);
@@ -1873,7 +1921,7 @@ function drawHand(wr,dir3,side,curl,scale,skin,line){
  }
 
  push(dep(P.chest)+0.5,()=>{
-  if(ch.head2d&&window.BODY2){drawTorsoV5(g,cam,P,ch);drawSleevesV5(g,cam,P,ch);}
+  if(ch.head2d&&window.BODY2){drawTorsoV5(g,cam,P,ch);drawTorsoDetailV5(g,cam,P,ch);drawSleevesV5(g,cam,P,ch);}
  });
  push(dep(P.headC)-2,()=>{
   if(ch.head2d&&window.HEAD){ drawNeckV5(g,cam,P,ch); drawHeadV5(g,cam,P,ch,L); return; }
