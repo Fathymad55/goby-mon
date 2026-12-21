@@ -3,10 +3,11 @@
    بدقته الأصلية (حد أقصى 1280). الكروما كي موجود أصلا في خصائص الكليب (P.key) ويشتغل بعد العزل. */
 (function(){
  const VM={};let segP=null;
+ const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
  const AW=384;
  async function getSeg(){if(segP)return segP;
-  segP=(async()=>{const {M}=await mpLoad();const fs=await M.FilesetResolver.forVisionTasks("./vendor/mp/wasm");
-   return await M.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:"./vendor/mp/selfie_segmenter.tflite"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true})})()
+  segP=(async()=>{const {M}=await mpLoad();const fs=await M.FilesetResolver.forVisionTasks(MPB+"wasm");
+   return await M.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MPB+"selfie_segmenter.tflite"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true})})()
    .catch(e=>{segP=null;throw new Error("تعذر تحميل نموذج العزل: "+e.message)});return segP}
  const srcT=(c,lt)=>{const sp=c.p.speed||1;return c.p.rev?(c.p.in||0)+Math.max(0,c.dur-lt)*sp:lt*sp+(c.p.in||0)};
  async function seek(v,t){if(Math.abs(v.currentTime-t)<.001)return;await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=t;setTimeout(f,2000)})}

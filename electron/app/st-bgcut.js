@@ -3,7 +3,7 @@
    النموذج: BGCUT = {init, render, maskFor, state} */
 (function(){
  const ID="bgcut";
- const MP_DIR='vendor/mp/';
+ const MP_DIR=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
  const WASM_DIR=MP_DIR+'wasm/';
  const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1,erode:1,despill:1,bg:'#101820',ready:0};
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';

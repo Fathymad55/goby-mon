@@ -4,14 +4,15 @@
    النتيجة بتتحول canvas شفاف بيتحط مكان الصورة، فالمعاينة
    والتصدير بياخدوا نفس النتيجة من غير أي مسار خاص.
    ========================================================== */
+const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
 let _mpP=null;
 function mpLoad(){
  if(_mpP)return _mpP;
  _mpP=(async()=>{
-  const M=await import("./vendor/mp/vision_bundle.mjs");
-  const fileset=await M.FilesetResolver.forVisionTasks("./vendor/mp/wasm");
+  const M=await import(MPB+"vision_bundle.mjs");
+  const fileset=await M.FilesetResolver.forVisionTasks(MPB+"wasm");
   const seg=await M.ImageSegmenter.createFromOptions(fileset,{
-   baseOptions:{modelAssetPath:"./vendor/mp/selfie_segmenter.tflite"},
+   baseOptions:{modelAssetPath:MPB+"selfie_segmenter.tflite"},
    runningMode:"IMAGE",outputCategoryMask:true,outputConfidenceMasks:false});
   return {M,seg};
  })().catch(e=>{_mpP=null;throw new Error("تعذر تحميل MediaPipe: "+e.message)});

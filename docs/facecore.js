@@ -7,13 +7,14 @@
  const LIPS_IN=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
  let fl=null,loading=null,err=null;
  const base=()=>document.baseURI;
+ const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
  async function init(){
   if(fl)return fl; if(loading)return loading;
   loading=(async()=>{
    try{
-    const mod=await import(new URL('vendor/mp/vision_bundle.mjs',base()).href);
-    const fs=await mod.FilesetResolver.forVisionTasks(new URL('vendor/mp/wasm/',base()).href);
-    fl=await mod.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:new URL('vendor/mp/face_landmarker.task',base()).href,delegate:'CPU'},runningMode:'IMAGE',numFaces:1,outputFaceBlendshapes:true});
+    const mod=await import(MPB+"vision_bundle.mjs");
+    const fs=await mod.FilesetResolver.forVisionTasks(MPB+"wasm/");
+    fl=await mod.FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MPB+"face_landmarker.task",delegate:'CPU'},runningMode:'IMAGE',numFaces:1,outputFaceBlendshapes:true});
     return fl;
    }catch(e){err=e;loading=null;throw e}
   })();
