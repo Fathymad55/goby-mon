@@ -482,7 +482,7 @@ function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
 function bufferOf(c){if(c.buf){if(c.p.rev){if(!c.rb)c.rb=revBuf(c.buf);return c.rb}return c.buf}const a=ac();if(c.synth){const d=synth(c.synth,a.sampleRate),b=a.createBuffer(1,d.length,a.sampleRate);b.copyToChannel(d,0);return c.buf=b}return null}
 function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio"&&!(c.type==="studio"&&c._abuf))continue;const b=c.type==="audio"?bufferOf(c):c._abuf;if(!b)continue;const end=c.start+c.dur;if(end<=S.t)continue;
-  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=((c.p.vol!=null)?c.p.vol:(c.type==="audio"?.5:1))*(c.p.gain??1);if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=t0c+rem*q/(N-1);cv2[q]=(c.p.vol??.5)*(c.p.gain??1)*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);var _o=g;if(c.p.pan){var _pn=a.createStereoPanner();_pn.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_pn);_o=_pn}_o.connect(dest||(typeof audTrack==="function"?audTrack(c.track).g:a.destination));if(dest)g.connect(a.destination.constructor?dest:dest);
+  const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=((c.p.vol!=null)?c.p.vol:(c.type==="audio"?.5:1))*(c.p.gain??1);if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)||(window.xfNeed&&xfNeed(c))||(window.scNeed&&scNeed(c))){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=t0c+rem*q/(N-1);cv2[q]=(c.p.vol??.5)*(c.p.gain??1)*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)*(window.xfGain?xfGain(c,c.start+_tt):1)*(window.scGain?scGain(c,c.start+_tt):1)}try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);var _o=g;if(c.p.pan){var _pn=a.createStereoPanner();_pn.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_pn);_o=_pn}_o.connect(dest||(typeof audTrack==="function"?audTrack(c.track).g:a.destination));if(dest)g.connect(a.destination.constructor?dest:dest);
   const when=a.currentTime+Math.max(0,c.start-S.t),off=Math.max(0,S.t-c.start)+(c.p.in||0);s.start(when,off*(c.p.speed||1),Math.max(.01,(c.dur-Math.max(0,S.t-c.start))*(c.p.speed||1)));srcs.push(s)}}
 function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[]}
 function play(){if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();try{if(window.audStartMeter)audStartMeter()}catch(e){}loop()}
@@ -2131,7 +2131,7 @@ function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");
     نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
  try{localStorage.setItem("montage-autosave-bak",localStorage.getItem(AK)||"")}catch(e){}
  (function(){
- S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+ S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.PITCH&&PITCH.reapplyAll)PITCH.reapplyAll().then(()=>{try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e2){}})}catch(e){try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e3){}}
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
@@ -2697,6 +2697,31 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
  const n=Math.max(1,Math.ceil(dur*sr)),oc=new OfflineAudioContext(2,n,sr);let any=false;
  const master=oc.createGain();master.gain.value=(S.master==null?1:Math.max(0,Math.min(2,S.master)));master.connect(oc.destination);
  const anySolo=S.tracks.some(t=>t.solo);
+ /* باص لكل مسار في التصدير كمان، مش في المعاينة بس: فيدر المسار وبان المسار
+    لازم يطلعوا في الملف المصدَّر بنفس اللي المستخدم سمعه. قبل كده الميكسر كان
+    بيأثر على البريفيو فقط والملف كان بيرجع لمستوى الكليب الأصلي. */
+ const trkBus=new Map();
+ const busOf=tr=>{
+  if(!tr)return master;
+  const k=String(tr.id);
+  if(trkBus.has(k))return trkBus.get(k);
+  const g=oc.createGain();g.gain.value=Math.max(0,Math.min(2,tr.vol==null?1:tr.vol));
+  let p=null,o=g;
+  if(tr.pan||(window.TRACKAUTO&&TRACKAUTO.has(tr,"ap"))){p=oc.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,tr.pan||0));g.connect(p);o=p}
+  /* أوتوميشن المسار (فوليوم/بان): منحنى على باص المسار لنفس نافذة الرندر بالظبط */
+  try{
+   if(window.TRACKAUTO){
+    const cv=TRACKAUTO.curve(tr,"av",off,off+dur,512);
+    if(cv)g.gain.setValueCurveAtTime(cv,0,Math.max(.01,dur));
+    if(p){const cp=TRACKAUTO.curve(tr,"ap",off,off+dur,512);if(cp)p.pan.setValueCurveAtTime(cp,0,Math.max(.01,dur))}
+   }
+  }catch(e){}
+  try{
+   const ch=(window.CHAN&&CHAN.chain(oc,tr))||null;
+   if(ch){o.connect(ch.inp);ch.out.connect(master);trkBus.set(k,g);return g}
+  }catch(e){}
+  o.connect(master);trkBus.set(k,g);return g;
+ };
  /* أصوات أدوات الاستوديو (زي «وش بيتكلم»): كل أداة بتقدّم audioTrack(params) بنفسها */
  const stBuf=new Map();
  for(const c of S.clips){
@@ -2709,8 +2734,8 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
   const _tr=S.tracks.find(t=>t.id===c.track);if(_tr&&(_tr.mute||(anySolo&&!_tr.solo)))continue;const b=c.type==="audio"?bufferOf(c):(isStu?stBuf.get(c.id):c.abuf);if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="audio"?.5:1))*(c.p.gain??1)*((c.st&&c.st.params&&c.st.params.gain)||1);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
-  if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
-  s.connect(g);if(c.p.pan){const _p=oc.createStereoPanner();_p.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_p);_p.connect(master)}else g.connect(master);s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
+  if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)||(window.xfNeed&&xfNeed(c))||(window.scNeed&&scNeed(c))){const N=Math.min(800,Math.max(8,Math.round(c.dur*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=c.dur*q/(N-1);cv2[q]=vol*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)*(window.xfGain?xfGain(c,c.start+_tt):1)*(window.scGain?scGain(c,c.start+_tt):1)}try{g.gain.setValueCurveAtTime(cv2,when,Math.max(.05,Math.min(c.dur,dur-when)))}catch(e){}}
+  s.connect(g);if(c.p.pan){const _p=oc.createStereoPanner();_p.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_p);_p.connect(busOf(_tr))}else g.connect(busOf(_tr));s.start(when,(c.p.in||0)*sp0+skip,Math.max(.01,len))}
  if(!any){try{oc.close().catch(function(){})}catch(_){}return null}
  const out=await oc.startRendering();
  if(S.limit!==false){for(let ch=0;ch<out.numberOfChannels;ch++){const d=out.getChannelData(ch);const th=0.97;for(let i=0;i<d.length;i++){const v=d[i],av=v<0?-v:v;if(av>th){const k=th+(1-th)*Math.tanh((av-th)/0.03);d[i]=v<0?-k:k}}}}
@@ -3033,8 +3058,13 @@ function expSummary(kind,d){
  if(EXPUI&&EXPUI.sum){EXPUI.sum.textContent=s;EXPUI.sum.style.display="block";EXPUI.st.textContent="تم ✔"}
  window.__lastExportSummary=s;try{const dn=document.getElementById("exDone");if(dn)dn.style.display="flex"}catch(e){}
 }
+/* مفيش صوت في المشروع: رسالة في نافذة التصدير نفسها، مش توست بيختفي ويسيب الحالة واقفة */
+function expNoAudio(){
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.st){EXPUI.st.textContent="مفيش صوت في المشروع — ضيف كليب صوت أو فيديو فيه صوت";EXPUI.el.classList.remove("hide");expBarSet(null)}}catch(e){}
+ toast("مفيش صوت في المشروع");
+}
 async function exportWav(){
- pause();expProg("تجهيز الصوت…");const SR=48000;const ab=await renderAudioOffline(S.dur,SR);
+ pause();expProg("تجهيز الصوت…");const SR=48000;const ab=await renderAudioOffline(S.dur,SR);if(!ab){expNoAudio();return false}
  const ch=Math.min(2,ab.numberOfChannels),n=ab.length,bytes=n*ch*2,buf=new ArrayBuffer(44+bytes),dv=new DataView(buf);
  const ws=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i))};
  ws(0,"RIFF");dv.setUint32(4,36+bytes,true);ws(8,"WAVE");ws(12,"fmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,ch,true);
@@ -3048,7 +3078,7 @@ async function exportWav(){
 async function exportMp3(o){o=o||{};pause();expProg("تجهيز الصوت…");const SR=48000,BR=192;
  const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,o.t1==null?S.dur:o.t1)),ED=t1-t0,t00=performance.now();
  const L0=(typeof lamejs==="function"&&lamejs.Mp3Encoder)?lamejs:(lamejs());
- const ab=await renderAudioOffline(ED,SR,t0);if(!ab){toast("مفيش صوت في المشروع");return false}
+ const ab=await renderAudioOffline(ED,SR,t0);if(!ab){expNoAudio();return false}
  const enc=new L0.Mp3Encoder(2,SR,BR),L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L,out=[],BLK=1152;
  const toI16=a=>{const r=new Int16Array(a.length);for(let i=0;i<a.length;i++){let v=Math.max(-1,Math.min(1,a[i]));r[i]=v<0?v*32768:v*32767}return r};
  for(let i=0;i<L.length;i+=BLK){const n=Math.min(BLK,L.length-i),lb=toI16(L.subarray(i,i+n)),rb=toI16(R.subarray(i,i+n));const buf=enc.encodeBuffer(lb,rb);if(buf.length)out.push(new Uint8Array(buf));if((i/BLK)%200===0){expProg("MP3 "+Math.round(i/L.length*100)+"%");await new Promise(r=>setTimeout(r,0))}}
@@ -3061,9 +3091,12 @@ async function exportMp3(o){o=o||{};pause();expProg("تجهيز الصوت…");
 }
 async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");const SR=48000;
  const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,o.t1==null?S.dur:o.t1)),ED=t1-t0,t00=performance.now();
- let sup=false;try{sup=(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:SR,numberOfChannels:2,bitrate:192000})).supported}catch(e){}
- if(!sup){toast("المتصفح مش بيدعم ترميز AAC");return false}
- const ab=await renderAudioOffline(ED,SR,t0);if(!ab){toast("مفيش صوت في المشروع");return false}
+ let sup=false;try{sup=!!(window.AudioEncoder&&(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:SR,numberOfChannels:2,bitrate:192000})).supported)}catch(e){}
+ /* كروم على الكمبيوتر مش بيدعم ترميز AAC أصلاً. قبل كده كان بيرجع من غير ما يلمس
+    حالة النافذة، فالمستخدم كان بيشوف «تجهيز الصوت…» واقفة للأبد (اختبرناه: ٣٠ ثانية
+    مفيش تقدم ولا رسالة). دلوقتي السبب بيتكتب في نافذة التصدير نفسها. */
+ if(!sup){expFail(new Error("المتصفح ده مش بيدعم ترميز AAC (M4A). اختار MP3 أو WAV — هما شغالين على كل المتصفحات."));toast("M4A مش مدعوم في المتصفح ده — استخدم MP3 أو WAV");return false}
+ const ab=await renderAudioOffline(ED,SR,t0);if(!ab){expNoAudio();return false}
  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),audio:{codec:"aac",numberOfChannels:2,sampleRate:SR},fastStart:"in-memory"});
  let err=null;const ae=new AudioEncoder({output:(ch,m)=>muxer.addAudioChunk(ch,m),error:e=>err=e});
  ae.configure({codec:"mp4a.40.2",sampleRate:SR,numberOfChannels:2,bitrate:192000});

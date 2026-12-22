@@ -103,12 +103,50 @@
   const gv=document.createElement("b");gv.textContent="-45dB";gv.style.cssText="min-width:52px;text-align:center;direction:ltr";
   gi.oninput=()=>gv.textContent=gi.value+"dB";
   r3.appendChild(gi);r3.appendChild(gv);r3.appendChild(btn("طبّق",()=>{const r=AUDX.gate(c,+gi.value);msg(r.ok?("البوابة قفلت "+r.cutPct+"% من العينات تحت "+r.thrDb+"dB"):r.msg);try{startAudio()}catch(e){}}));
+  /* طبقة الصوت (pitch) — مستقلة عن سرعة الكليب */
+  const r7=row('<span style="flex:0 0 74px">طبقة الصوت</span>');
+  const pi=document.createElement("input");pi.type="range";pi.min="-12";pi.max="12";pi.step="1";pi.value=(c.p.pitch||0);pi.style.flex="1";
+  const pv7=document.createElement("b");pv7.textContent=(c.p.pitch||0)+" نصف";pv7.style.cssText="min-width:52px;text-align:center;direction:rtl";
+  pi.oninput=()=>pv7.textContent=pi.value+" نصف";
+  r7.appendChild(pi);r7.appendChild(pv7);
+  r7.appendChild(btn("طبّق",()=>{
+   if(!window.PITCH)return msg("موديول الطبقة لسه بيحمّل");
+   const r=PITCH.applyPitch(c,+pi.value);
+   msg(r.ok?("الطبقة اتغيّرت "+r.semitones+" نصف نغمة · المدة "+(r.dur||0).toFixed(2)+"ث"):r.err);
+   try{startAudio()}catch(e){}
+  }));
+  r7.appendChild(btn("رجّع",()=>{try{PITCH.reset(c);pi.value=0;pv7.textContent="0 نصف";msg("الطبقة رجعت للأصل")}catch(e){}}));
+  /* تمديد الزمن — المدة تتغير والطبقة ثابتة */
+  const r8=row('<span style="flex:0 0 74px">تمديد الزمن</span>');
+  const ti=document.createElement("input");ti.type="range";ti.min="0.5";ti.max="2";ti.step="0.05";ti.value=(c.p.ts||1);ti.style.flex="1";
+  const tv7=document.createElement("b");tv7.textContent="×"+(c.p.ts||1).toFixed(2);tv7.style.cssText="min-width:52px;text-align:center;direction:ltr";
+  ti.oninput=()=>tv7.textContent="×"+Number(ti.value).toFixed(2);
+  r8.appendChild(ti);r8.appendChild(tv7);
+  r8.appendChild(btn("طبّق",()=>{
+   if(!window.PITCH)return msg("موديول الطبقة لسه بيحمّل");
+   const r=PITCH.applyStretch(c,+ti.value);
+   msg(r.ok?("المدة بقت "+(r.dur||0).toFixed(2)+"ث والطبقة زي ما هي"):r.err);
+   try{startAudio()}catch(e){}
+  }));
   /* دكّ */
   const r4=row('<span style="flex:0 0 74px">دكّ</span>');
   const di=document.createElement("input");di.type="range";di.min="0";di.max="0.9";di.step="0.05";di.value=0.45;di.style.flex="1";
   const dv=document.createElement("b");dv.textContent="45%";dv.style.cssText="min-width:44px;text-align:center;direction:ltr";
   di.oninput=()=>dv.textContent=Math.round(di.value*100)+"%";
   r4.appendChild(di);r4.appendChild(dv);r4.appendChild(btn("دُكّ تحت الكلام",()=>{const r=AUDX.duck(c,+di.value);msg(r.ok?("اتعمل دكّ "+Math.round(r.amount*100)+"% على "+r.windows+" فترة كلام"):r.msg);try{startAudio()}catch(e){}}));
+  /* دكّ حي (sidechain): مش بيحرق الصوت، بيحسب كل مرة من كليب الكلام */
+  const r9=row('<span style="flex:0 0 74px">دكّ حي</span>');
+  const sci=document.createElement("input");sci.type="range";sci.min="0.2";sci.max="0.95";sci.step="0.05";sci.value=(c.p.sc&&c.p.sc.amount)||0.6;sci.style.flex="1";
+  const scv=document.createElement("b");scv.textContent=Math.round((sci.value)*100)+"%";scv.style.cssText="min-width:44px;text-align:center;direction:ltr";
+  sci.oninput=()=>scv.textContent=Math.round(sci.value*100)+"%";
+  r9.appendChild(sci);r9.appendChild(scv);
+  r9.appendChild(btn("فعّل",()=>{
+   if(!window.SIDECHAIN)return msg("موديول الدكّ لسه بيحمّل");
+   const r=SIDECHAIN.set(c,{amount:+sci.value});
+   msg(r.ok?("الدكّ الحي اتفعّل — بيتوطّى "+Math.round(r.sc.amount*100)+"% وقت الكلام على مسار تاني"):r.err);
+   try{startAudio()}catch(e){}
+  }));
+  r9.appendChild(btn("إيقاف",()=>{try{SIDECHAIN.clear(c);msg("الدكّ الحي اتوقف")}catch(e){}}));
   /* أوتوميشن */
   const r6=row('<span style="flex:0 0 74px">أوتوميشن</span>');
   const cw=document.createElement("canvas");cw.width=300;cw.height=64;cw.style.cssText="flex:1;background:#0c1224;border:1px solid #ffffff1f;border-radius:8px;touch-action:none;direction:ltr";

@@ -171,7 +171,24 @@
   return n;
  }
 
- window.NR={reduce,apply,levels,profileOf,reapplyAll};
+ /* سلسلة صوت كلام في خطوة واحدة: تقليل ضوضاء ← بوابة ضجيج ← تطبيع المستوى.
+    بترجّع القياس قبل وبعد بالأرقام (مش «بصّ وانت شايف»)، والتراجع شغال لأن apply() بتعمل snap. */
+ async function voiceChain(c,opt){
+  opt=opt||{};
+  const b0=bufFor(c); if(!b0)return {err:"مفيش صوت في العنصر ده"};
+  const before=levels(b0);
+  const r=await apply(c,{amount:opt.amount===undefined?60:opt.amount});
+  if(r.err)return r;
+  let gate=null,norm=null;
+  try{if(window.AUDX&&AUDX.gate)gate=AUDX.gate(c,opt.gate===undefined?-50:opt.gate)}catch(e){}
+  try{if(window.AUDX&&AUDX.normalize)norm=AUDX.normalize(c)}catch(e){}
+  const after=levels(bufFor(c));
+  try{req()}catch(e){}
+  return {ok:true,ms:r.ms,before,after,gate,norm,
+   drop:(before&&after)?Math.round((before.noiseDb-after.noiseDb)*10)/10:null};
+ }
+
+ window.NR={reduce,apply,levels,profileOf,reapplyAll,voiceChain};
 
  const _insp0=window.insp;
  window.insp=function(){
@@ -180,7 +197,7 @@
   const c=(typeof sel==="function")?sel():null;
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
   if(!bufFor(c))return;
-  el.insertAdjacentHTML("beforeend",'<div id="nrBox"><h3 style="margin-top:14px">'+IG('speaker',14)+' تقليل ضوضاء الصوت</h3><div class="ds-note">بيشيل الهسيس/الدوشة من صوت العنصر بطرح طيفي، من غير ما يغيّر الصورة. بيشتغل على الصوت المدمج في الفيديو كمان.</div><label>قوة التنقية <span id="nrAmtV">60</span></label><input type="range" id="nrAmt" min="0" max="100" step="5" value="60"><div class="row" style="margin-top:6px"><button id="nrGo">نقّي الصوت</button><button id="nrChk" class="ds-btn">قِس الضوضاء</button></div><div id="nrOut" class="ds-note" style="margin-top:6px"></div></div>');
+  el.insertAdjacentHTML("beforeend",'<div id="nrBox"><h3 style="margin-top:14px">'+IG('speaker',14)+' تقليل ضوضاء الصوت</h3><div class="ds-note">بيشيل الهسيس/الدوشة من صوت العنصر بطرح طيفي، من غير ما يغيّر الصورة. بيشتغل على الصوت المدمج في الفيديو كمان.</div><label>قوة التنقية <span id="nrAmtV">60</span></label><input type="range" id="nrAmt" min="0" max="100" step="5" value="60"><div class="row" style="margin-top:6px"><button id="nrGo">نقّي الصوت</button><button id="nrVoice" class="ds-btn">تنقية صوت كلام (سلسلة)</button><button id="nrChk" class="ds-btn">قِس الضوضاء</button></div><div id="nrOut" class="ds-note" style="margin-top:6px"></div></div>');
   const amtEl=document.getElementById("nrAmt"),amtV=document.getElementById("nrAmtV");
   if(amtEl)amtEl.oninput=()=>{amtV.textContent=amtEl.value};
   const out=document.getElementById("nrOut");
@@ -188,6 +205,16 @@
   if(chk)chk.onclick=()=>{
    const l=levels(bufFor(c));
    out.textContent=l?("الضوضاء الحالية ~"+l.noiseDb+" dB · أعلى مستوى ~"+l.loudDb+" dB (الفرق "+(Math.round((l.loudDb-l.noiseDb)*10)/10)+" dB)"):"مفيش صوت";
+  };
+  const vc=document.getElementById("nrVoice");
+  if(vc)vc.onclick=async()=>{
+   vc.disabled=true;out.textContent="بينقّي (ضوضاء + بوابة + مستوى)…";
+   try{
+    const r=await voiceChain(c,{amount:+amtEl.value});
+    out.textContent=r.err?r.err:("تم في "+r.ms+"ms · الضوضاء "+(r.before?r.before.noiseDb:"?")+" → "+(r.after?r.after.noiseDb:"?")+" dB (نزلت "+r.drop+" dB) · أعلى مستوى "+(r.after?r.after.loudDb:"?")+" dB"+(r.norm&&r.norm.ok?(" · تطبيع "+r.norm.gainDb+" dB"):""));
+    try{req()}catch(e){}
+   }catch(e){out.textContent="فشل: "+e.message}
+   vc.disabled=false;
   };
   const go=document.getElementById("nrGo");
   if(go)go.onclick=async()=>{

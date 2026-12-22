@@ -5,6 +5,8 @@
   "description": "Goby mon — video editor (web/electron/android)",
   "scripts": {
     "smoke": "python3 tests/smoke.py",
-    "smoke:headed": "python3 tests/smoke.py --headed"
+    "smoke:headed": "python3 tests/smoke.py --headed",
+    "audio": "python3 tests/audio_mix.py",
+    "ui": "python3 tests/ui_health.py"
   }
 }

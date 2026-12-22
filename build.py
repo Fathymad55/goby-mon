@@ -118,6 +118,13 @@ if os.path.isdir(d+"/sound"):
         _dst=o+"/sound" if _rel=="." else os.path.join(o,"sound",_rel)
         os.makedirs(_dst,exist_ok=True)
         for _f in _fs: shutil.copyfile(os.path.join(_root,_f),os.path.join(_dst,_f))
+# المشاريع التجريبية (أزرار «ساخر/وثائقي/سريع»): كانت موجودة في docs/ بس، فالتشغيل من
+# جذر المستودع وفي نسخة dist كان بيرجّع 404 ويفتح مشروع فاضي. بقت جزء من البناء.
+os.makedirs(o+"/demo",exist_ok=True)
+if os.path.isdir(d+"/demo"):
+    for _f in os.listdir(d+"/demo"):
+        if _f.endswith(".gobyproj"): shutil.copyfile(d+"/demo/"+_f,o+"/demo/"+_f)
+    print("demo projects:",len([f for f in os.listdir(o+"/demo") if f.endswith(".gobyproj")]))
 os.makedirs(o+"/vendor/three",exist_ok=True)
 for _f in os.listdir(d+"/vendor/three"):
     shutil.copyfile(d+"/vendor/three/"+_f,o+"/vendor/three/"+_f)
