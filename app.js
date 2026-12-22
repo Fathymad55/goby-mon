@@ -882,7 +882,9 @@ function phEl(){
  return PH_EL;
 }
 /* ===== اتجاه التايم لاين: في العربي الوقت بيزيد من اليمين للشمال، و0:00 على اليمين ===== */
-function tlRTL(){try{return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}}
+/* اتجاه التايملاين: شِل الواجهة بيحط GOBY_TL_LTR=1 عشان التايملاين يمشي شمال→يمين
+   زي كمتازيا، وباقي الواجهة العربية تفضل زي ما هي. من غير العلم بيرجع لاتجاه الصفحة. */
+function tlRTL(){try{if(window.GOBY_TL_LTR)return false;return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}}
 function tlW(){try{var w=parseFloat(inner.style.width)||0;return w||(S.dur*S.zoom)}catch(e){return S.dur*S.zoom}}
 function tX(t){var z=S.zoom||1;return tlRTL()?Math.round((tlW()-t*z)*100)/100:Math.round(t*z*100)/100}
 function cL(c){var z=S.zoom||1;return tlRTL()?Math.round((tlW()-(c.start+c.dur)*z)*100)/100:Math.round(c.start*z*100)/100}
@@ -935,10 +937,16 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
  const grpStart=keepGrp?mselList().map(o=>[o,o.start]):null;
  const _rtlD=tlRTL();
  /* المقبض بيتحدد من مكانه على الشاشة مش من اسم الكلاس: في العربي اليمين = بداية الكليب */
- let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
- if(_hc!=="m"){try{const _hr=e.target.getBoundingClientRect(),_cr=el.getBoundingClientRect();
-  const _right=Math.abs(_hr.left-_cr.left)>Math.abs(_hr.right-_cr.right);
-  _hc=_rtlD?(_right?"l":"r"):(_right?"r":"l")}catch(_e){}}
+ /* المقبض بيتحدد من مكان المؤشر نفسه حوالين حدود الكليب (مش من اسم الكلاس ولا من اتجاه
+    الصفحة): جنب الحد الأيسر الفيزيائي = البداية، وجنب الحد الأيمن = النهاية. كده السحب
+    على اليمين بيقص الذيل بس وما بيحركش البداية، وعلى الشمال بيقص البداية وما بيحركش النهاية. */
+ let _hc="m";
+ try{const _cr=el.getBoundingClientRect();
+  const _edge=Math.max(6,Math.min(14,Math.round(_cr.width*0.08)));
+  if(e.clientX-_cr.left<=_edge)_hc="L";
+  else if(_cr.right-e.clientX<=_edge)_hc="R";
+ }catch(_e){}
+ if(_hc!=="m")_hc=_rtlD?(_hc==="L"?"r":"l"):(_hc==="L"?"l":"r");
  const mode=_hc,x0=e.clientX,s0=c.start,d0=c.dur;let moved=false;snap();TLDRAG=1;try{el.setPointerCapture(e.pointerId)}catch(_e){}
  try{window.__PDdrag=(window.__PDdrag||0)+1}catch(_e){}
  const pts=[S.t,0,...S.clips.filter(o=>o!==c).flatMap(o=>[o.start,o.start+o.dur])];const sn=v=>{if(S.nosnap)return v;for(const p of pts)if(Math.abs(p-v)*S.zoom<7)return p;return v};

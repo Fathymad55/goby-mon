@@ -13,7 +13,9 @@
  document.head.appendChild(css);
  const tip=document.createElement("div");tip.id="dragTip";document.body.appendChild(tip);
  const ln=document.createElement("div");ln.id="snapLn";document.getElementById("inner").appendChild(ln);
- const RTLD=()=>{try{return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}};
+ /* اتجاه التايملاين لازم يتبع نفس العلم اللي شِل الواجهة بيحطه (GOBY_TL_LTR)،
+    وإلا الكليب بيتحسب بمكان RTL والتايملاين نفسه LTR — وده اللي كان بيقلب مقابض القص. */
+ const RTLD=()=>{try{if(window.GOBY_TL_LTR)return false;return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}};
  const TLW=()=>{try{return parseFloat(document.getElementById("inner").style.width)||0}catch(e){return 0}};
  const CX=c=>{const z=S.zoom||1;return RTLD()?Math.round((TLW()-(c.start+c.dur)*z)*100)/100:Math.round(c.start*z*100)/100};
  const TXt=t=>{const z=S.zoom||1;return RTLD()?Math.round((TLW()-t*z)*100)/100:Math.round(t*z*100)/100};
@@ -37,12 +39,18 @@
   lanes.querySelectorAll('.clip').forEach(x=>x.classList.toggle('sel',S.msel.includes(+x.dataset.id)));
   inspSoon();
   const els=set.map(x=>{const n=document.querySelector('.clip[data-id="'+x.id+'"]');return {c:x,el:n,s0:x.start,d0:x.dur}});
-  let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
   const _rtl=RTLD();
-  /* في العربي اليمين = بداية الكليب: نحدد المقبض من مكانه الفعلي على الشاشة */
-  if(_hc!=="m"){try{const _hr=e.target.getBoundingClientRect(),_cr=el.getBoundingClientRect();
-   const _right=Math.abs(_hr.left-_cr.left)>Math.abs(_hr.right-_cr.right);
-   _hc=_rtl?(_right?"l":"r"):(_right?"r":"l")}catch(_){_hc="m"}}
+  /* المقبض بيتحدد من مكان المؤشر حوالين حدود الكليب الفيزيائية، مش من اسم الكلاس:
+     جنب الحد الأيسر = بداية (أو نهاية في العربي)، وجنب الحد الأيمن = نهاية (أو بداية في العربي).
+     كده سحب الحد الأيمن في وضع LTR بيقص الذيل وما بيلمسش البداية. */
+  let _hc="m";
+  try{const _cr=el.getBoundingClientRect();
+   const _edge=Math.max(6,Math.min(14,Math.round(_cr.width*0.08)));
+   const _atL=e.clientX-_cr.left<=_edge,_atR=_cr.right-e.clientX<=_edge;
+   if(_atL&&!_atR)_hc=_rtl?"r":"l";
+   else if(_atR&&!_atL)_hc=_rtl?"l":"r";
+   else if(_atL&&_atR)_hc="r";
+  }catch(_){_hc="m"}
   const mode=(set.length===1)?_hc:"m";
   const x0=e.clientX,y0=e.clientY,s0=c.start,d0=c.dur,sc0=sc.scrollLeft,src0=d0*(c.p.speed||1);let px=x0,py=y0,moved=false,raf=0,snapped=null,snapAnchor=null;snap();
   try{el.setPointerCapture(e.pointerId)}catch(_){}
