@@ -8,7 +8,7 @@ const AUDP={bus:null,anL:null,anR:null,trk:new Map(),peak:{l:0,r:0,hl:0,hr:0},ra
 function audBus(){
  const a=ac();
  if(AUDP.bus)return AUDP.bus;
- const m=a.createGain();m.gain.value=1;
+ const m=a.createGain();m.gain.value=(typeof S!=="undefined"&&S.master!=null)?Math.max(0,Math.min(2,S.master)):1;
  const sp=a.createChannelSplitter(2);
  const l=a.createAnalyser(),r=a.createAnalyser();
  l.fftSize=1024;r.fftSize=1024;l.smoothingTimeConstant=.55;r.smoothingTimeConstant=.55;
@@ -21,16 +21,22 @@ function audTrack(id){
  if(AUDP.trk.has(key))return AUDP.trk.get(key);
  const tr=S.tracks.find(t=>String(t.id)===key)||{};
  const g=a.createGain();
+ const p=a.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,tr.pan||0));
  const an=a.createAnalyser();an.fftSize=512;an.smoothingTimeConstant=.5;
  g.gain.value=(tr.vol==null?1:tr.vol)*(tr.mute?0:1);
- g.connect(an);an.connect(audBus());
- const o={g,an,tr};AUDP.trk.set(key,o);return o;
+ g.connect(p);
+ let ch=null;
+ try{ch=(window.CHAN&&CHAN.chain(a,tr))||null}catch(e){ch=null}
+ if(ch){p.connect(ch.inp);ch.out.connect(an)}else p.connect(an);
+ an.connect(audBus());
+ const o={g,p,an,tr,ch};AUDP.trk.set(key,o);return o;
 }
 function audTrackApply(tr){
  const o=AUDP.trk.get(String(tr.id));if(!o)return;
  const solo=S.tracks.some(t=>t.solo);
  const on=solo?!!tr.solo:!tr.mute;
  o.g.gain.value=(tr.vol==null?1:tr.vol)*(on?1:0);
+ if(o.p)o.p.pan.value=Math.max(-1,Math.min(1,tr.pan||0));
 }
 function audLevel(an){
  if(!an)return {rms:0,peak:0};
@@ -39,6 +45,8 @@ function audLevel(an){
  return {rms:Math.sqrt(s/d.length),peak:pk};
 }
 const AUDP_DB=v=>v>0?20*Math.log10(v):-90;
+/* نص البان: وسط / شمال / يمين — نفس المصطلح في الميكسر وفي خصائص الكليب */
+const panTxt=v=>{const n=Math.round((+v||0)*100);return n===0?"وسط":(n<0?("شمال "+(-n)+"%"):("يمين "+n+"%"))};
 function audDraw(cv,l,r,hl,hr){
  if(!cv)return;const g=cv.getContext("2d"),W=cv.width,H=cv.height;
  g.clearRect(0,0,W,H);
@@ -74,12 +82,15 @@ function audMixerBuild(){
  const mx=`<div class="audrow" style="border-bottom:2px solid var(--ln)"><div class="audnm">الماستر<span id="audLufsV">—</span></div><div class="audmid"><input type="range" class="audf" id="audMst" min="0" max="150" value="${Math.round((S.master==null?1:S.master)*100)}"><div class="audbtn"><button id="audLufsB" style="flex:0 0 auto;padding:2px 6px">قياس LUFS</button><button id="audNormB" style="flex:0 0 auto;padding:2px 6px">تطبيع -14</button><button id="audLimB" class="${S.limit===false?"":"on"}" style="flex:0 0 auto;padding:2px 6px">Limiter</button></div></div><canvas class="audm" width="26" height="54" data-an="__m"></canvas></div>`;
  el.innerHTML=mx+tracks.map(tr=>{
   const vol=Math.round((tr.vol==null?1:tr.vol)*100);
+  const pv=Math.round((tr.pan||0)*100);
   return `<div class="audrow" data-id="${tr.id}">
    <div class="audnm">${tr.n||"صوت"}<span>${vol}%</span></div>
    <div class="audmid"><input type="range" class="audf" min="0" max="150" value="${vol}" data-id="${tr.id}">
-     <div class="audbtn"><button data-m="${tr.id}" class="${tr.mute?"on":""}" title="كتم">M</button><button data-s="${tr.id}" class="${tr.solo?"on":""}" title="سولو">S</button></div></div>
+     <div class="audpan"><span>${panTxt(tr.pan)}</span><input type="range" class="audp" min="-100" max="100" step="5" value="${pv}" data-id="${tr.id}" title="بان المسار (يمين/شمال)"></div>
+     <div class="audbtn"><button data-m="${tr.id}" class="${tr.mute?"on":""}" title="كتم">M</button><button data-s="${tr.id}" class="${tr.solo?"on":""}" title="سولو">S</button><button data-a="${tr.id}" class="${(tr.av&&tr.av.length)||(tr.ap&&tr.ap.length)?"on":""}" title="أوتوميشن فوليوم وبان للمسار">A</button><button data-ch="${tr.id}" class="${(window.CHAN&&CHAN.cfg(tr))?"on":""}" title="توجيه القنوات: ${(window.CHAN&&CHAN.label(tr))||"ستيريو"}">CH</button></div></div>
    <canvas class="audm" width="26" height="54" data-an="${tr.id}"></canvas>
   </div>`}).join("");
+ if(AUDP.bus)AUDP.bus.gain.value=(S.master==null?1:Math.max(0,Math.min(2,S.master)));
  {const ms=el.querySelector("#audMst");if(ms)ms.oninput=()=>{S.master=(+ms.value)/100;if(AUDP.bus)AUDP.bus.gain.value=S.master;S.dirty=true};
   const lb=el.querySelector("#audLimB");if(lb)lb.onclick=()=>{S.limit=S.limit===false;lb.classList.toggle("on",S.limit!==false);S.dirty=true};
   const nb=el.querySelector("#audNormB");if(nb)nb.onclick=async()=>{const v=el.querySelector("#audLufsV");if(v)v.textContent="…";
@@ -89,6 +100,16 @@ function audMixerBuild(){
   const tr=S.tracks.find(t=>String(t.id)===r.dataset.id);if(!tr)return;
   tr.vol=(+r.value)/100;audTrackApply(tr);S.dirty=true;
   const s=r.parentElement.parentElement.querySelector(".audnm span");if(s)s.textContent=r.value+"%"});
+ el.querySelectorAll(".audp").forEach(r=>r.oninput=()=>{
+  const tr=S.tracks.find(t=>String(t.id)===r.dataset.id);if(!tr)return;
+  tr.pan=(+r.value)/100;audTrackApply(tr);S.dirty=true;
+  const s=r.parentElement.querySelector("span");if(s)s.textContent=panTxt(tr.pan)});
+ el.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{
+  const tr=S.tracks.find(t=>String(t.id)===b.dataset.ch);if(!tr)return;
+  if(window.CHAN)CHAN.editor(tr)});
+ el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+  const tr=S.tracks.find(t=>String(t.id)===b.dataset.a);if(!tr)return;
+  if(window.TRACKAUTO)TRACKAUTO.editor(tr,(tr.ap&&tr.ap.length&&!(tr.av&&tr.av.length))?"ap":"av")});
  el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{
   const tr=S.tracks.find(t=>String(t.id)===b.dataset.m);if(!tr)return;tr.mute=!tr.mute;b.classList.toggle("on",!!tr.mute);audTrackApply(tr);S.dirty=true});
  el.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{
@@ -120,6 +141,11 @@ function audOpen(){
   #audMix .audnm span{color:var(--mu);font-size:10px}
   #audMix .audmid{flex:1;display:flex;flex-direction:column;gap:5px}
   #audMix .audf{width:100%}
+  #audMix .audpan{display:flex;align-items:center;gap:6px}
+  #audMix .audpan span{flex:0 0 62px;font-size:10px;color:var(--mu);white-space:nowrap}
+  #audMix .audpan input[type=range]{flex:1 1 auto;min-width:60px}
+  #audMix .audpan .nw-box{display:none}
+  #audMix .audpan .nw-dial{width:18px!important;min-width:18px!important;flex:0 0 18px!important;height:18px!important}
   #audMix .audbtn{display:flex;gap:5px}
   #audMix .audbtn button{flex:0 0 28px;padding:2px 0;font-size:10.5px;font-weight:800}
   #audMix .audbtn button.on{background:var(--ac)!important;border-color:var(--ac)!important;color:#12121a!important}

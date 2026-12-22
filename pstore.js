@@ -63,6 +63,7 @@
   // الصوت المدمج بيتعمل له ديكود تاني، وأي تنقية صوت كانت متطبقة بتتعاد أوتوماتيك
   try{if(rec.masks&&window.VMASK&&VMASK.loadAll)await VMASK.loadAll(rec.masks)}catch(e){}
   try{await ensureClipAudio()}catch(e){}
+  try{if(window.PITCH&&PITCH.reapplyAll)await PITCH.reapplyAll()}catch(e){}
   try{if(window.NR&&NR.reapplyAll)await NR.reapplyAll()}catch(e){}
   cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
   toast(miss.length?"اتفتح المشروع، وفيه "+miss.length+" ملف مفقود":"اتفتح المشروع بالميديا");return miss}

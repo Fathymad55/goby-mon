@@ -379,9 +379,27 @@ window.FXPACK=[
 ;(function () {
   var B = 'https://goby-app.pages.dev/';
   if (!window.FXPACK) return;
+  /* الملفات موجودة في المستودع تحت assets/fxpack، والنسخة المبنية بتشيلها وتحمّلها من الـCDN.
+     الـCDN دلوقتي بيرجّع 404 على كل مساراته (اتأكدنا من المتصفح: thumbs + webm)، فالنتيجة
+     كانت ٣٧٢ صورة مكسورة في تاب المؤثرات و«مقدرتش أحمّل المؤثر» عند الإضافة.
+     الحل: بنحتفظ بالمسار المحلي كبديل، وبنستعمله أول ما الـCDN يفشل، وبنفتكر الفشل
+     لمدة ٧ أيام عشان ما نعملش ٣٧٢ طلب فاشل كل مرة. */
+  var KEY = 'goby.fxpack.cdn.dead';
+  function cdnDead() {
+    try {
+      var v = +localStorage.getItem(KEY) || 0;
+      return v > 0 && (Date.now() - v) < 7 * 864e5;
+    } catch (e) { return false }
+  }
+  window.fxpackCdnDead = function () { try { localStorage.setItem(KEY, String(Date.now())) } catch (e) {} };
+  window.FXPACK_ALT = window.FXPACK_ALT || {};
+  if (cdnDead()) return;                       /* الـCDN معروف إنه واقع: نفضل على المسارات المحلية */
   window.FXPACK.forEach(function (it) {
     ['file', 'thumb'].forEach(function (k) {
-      if (it[k] && it[k].indexOf('assets/fxpack/') === 0) it[k] = B + it[k].slice('assets/fxpack/'.length);
+      if (it[k] && it[k].indexOf('assets/fxpack/') === 0) {
+        window.FXPACK_ALT[it.id + '|' + k] = it[k];
+        it[k] = B + it[k].slice('assets/fxpack/'.length);
+      }
     });
   });
 })();

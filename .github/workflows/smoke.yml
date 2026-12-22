@@ -24,10 +24,17 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: تشغيل الحزمة
         run: python3 tests/smoke.py
+      - name: اختبار الصوت (ميكسر + تعليق صوتي + تنقية)
+        run: python3 tests/audio_mix.py
+      - name: اختبار صحة الواجهة (M4A + حزمة المؤثرات)
+        run: python3 tests/ui_health.py
       - name: رفع التقرير
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-report
-          path: tests/.tmp/smoke-report.json
+          path: |
+            tests/.tmp/smoke-report.json
+            tests/.tmp/audio-report.json
+            tests/.tmp/ui-health-report.json
           if-no-files-found: ignore
