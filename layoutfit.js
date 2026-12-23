@@ -26,7 +26,7 @@ html body #tl #names{width:max(176px,var(--namew,0px))!important;min-width:176px
 #tl #names .lrow{flex-wrap:nowrap!important;overflow:hidden!important;gap:2px!important;padding-inline:4px!important}
 #tl #names .lrow>*{flex:0 0 auto!important}
 #tl #names .lrow .lnm{flex:1 1 0!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-#tl #names .lrow .lb{width:20px!important;height:20px!important;min-width:20px!important;padding:0!important}
+#tl #names .lrow .lb{width:14px!important;height:14px!important;min-width:14px!important;padding:0!important;border-radius:4px!important;font-size:8px!important}
 #tlbar{flex-wrap:wrap!important;row-gap:4px!important;height:auto!important;max-height:none!important}
 #tlbar>*{flex:0 0 auto!important}
 `;

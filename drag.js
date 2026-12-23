@@ -82,7 +82,7 @@
    if(rtInfo)tip.textContent=rtInfo;
    tip.style.left=Math.min(innerWidth-120,Math.max(4,px-30))+"px";tip.style.top=Math.max(4,py-46)+"px";
    if(mode==="m"){const l=document.elementsFromPoint(px,py).find(x=>x.classList&&x.classList.contains("lane"));
-    if(l&&+l.dataset.id!==c.track&&kindOfTrack(+l.dataset.id)===kindOfTrack(c.track)){const t=S.tracks.find(t=>t.id===+l.dataset.id);
+    if(l&&+l.dataset.id!==c.track){/* المسار مكان حر: أي نوع على أي مسار */const t=S.tracks.find(t=>t.id===+l.dataset.id);
      if(t&&!t.lock&&!t.hid){
       const sameTrack=els.every(it=>it.c.track===c.track);
       if(sameTrack){for(const it of els){it.c.track=+l.dataset.id;if(it.el)l.appendChild(it.el);if(it.el)it.el.style.left=CX(it.c)+"px"}}
@@ -101,8 +101,7 @@
    if(moved&&ev.type==="pointerup"){px=ev.clientX;py=ev.clientY;frame();cancelAnimationFrame(raf)}
    TLDRAG=0;TLPEND=0;tip.style.display="none";ln.style.display="none";
    for(const it of els)if(it.el){it.el.classList.remove("dragx");it.el.classList.remove("gx");it.el.style.transform=""}
-   if(moved){for(const it of els){if(!noOverlap(it.c.track,it.c)){const r=jumpUp([it.c],it.c.track);
-     if(set.length===1)toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}}}
+   /* مفيش قفز تلقائي ولا مسار جديد: العنصر بيقعد في المكان اللي اتحط فيه */
    if(!moved&&c.type==="text")setTimeout(openTextEdit,0);
    for(const it of els)if(it.c.start+it.c.dur>S.dur-1)S.dur=Math.ceil(it.c.start+it.c.dur+1);
    buildTL();insp();req()};

@@ -176,7 +176,9 @@
   const rl=q("#psRelink");if(rl)rl.onclick=()=>{const i=$("#file");if(i)i.click()};
   panel.querySelectorAll("[data-o]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.o);if(r)await openRec(r)}));
   panel.querySelectorAll("[data-c]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.c);if(!r)return;await put("projects",Object.assign({},r,{id:"p:"+uid(),name:r.name+" (نسخة)",ts:Date.now()}))}));
-  panel.querySelectorAll("[data-d]").forEach(b=>b.onclick=act(async()=>{if(!confirm("حذف نهائي؟ (مشروع واحد بس)"))return;await del("projects",b.dataset.d);if(b.dataset.d===cur.id){cur.id=null}}))}
+  panel.querySelectorAll("[data-d]").forEach(b=>b.onclick=act(async()=>{if(!confirm("حذف نهائي؟ (مشروع واحد بس)"))return;await del("projects",b.dataset.d);if(b.dataset.d===cur.id){cur.id=null}}))
+  /* قوالب السلاسل + ستايلاته: قسم جوه نفس اللوحة (tpl-store.js) */
+  try{if(window.TPLSTORE&&TPLSTORE.decorate)TPLSTORE.decorate(panel)}catch(e){}}
  function openPanel(){if(panel){close();return}panel=document.createElement("div");panel.id="psPanel";panel.style.cssText="position:fixed;inset:0;z-index:9000;background:#000a;display:flex;align-items:center;justify-content:center";
   panel.addEventListener("mousedown",e=>{if(e.target===panel)close()});document.body.appendChild(panel);paint()}
  function close(){if(panel){panel.remove();panel=null}}
@@ -186,6 +188,6 @@
  migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
- window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
+ window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,del,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();

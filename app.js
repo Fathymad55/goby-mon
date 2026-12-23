@@ -957,13 +957,13 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
   else if(mode==="l"){const ns=clamp(sn(s0+dt),0,s0+d0-.1);c.dur=d0-(ns-s0);c.start=ns}
   else c.dur=Math.max(.1,sn(s0+d0+dt)-c.start);
   el.style.left=cL(c)+"px";el.style.width=Math.max(14,c.dur*S.zoom)+"px";if(mode==="m"){const ln=document.elementsFromPoint(ev.clientX,ev.clientY).find(x=>x.classList?.contains("lane"));
-  if(ln&&+ln.dataset.id!==c.track&&kindOfTrack(+ln.dataset.id)===kindOfTrack(c.track)){
+  if(ln&&+ln.dataset.id!==c.track){/* المسار مكان حر: أي عنصر على أي مسار، مهما كان نوعه */
    const tgt=S.tracks.find(t=>t.id===+ln.dataset.id);
    if(tgt&&tgt.lock){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مقفولة — مش هينفع تنقل عليها")}}
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=(ev)=>{if(ev.pointerId!==e.pointerId)return;TLDRAG=0;TLPEND=0;window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
-  if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
+  /* مفيش قفز تلقائي: العنصر بيقعد في المكان اللي المستخدم حطه فيه، والتراكب مسموح */
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req()};
  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
@@ -1059,6 +1059,87 @@ $("#bInsp").onclick=()=>{const el=$("#insp");if(!el)return;
 // ================= INSPECTOR =================
 function opt(obj,cur,fn){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===cur?"selected":""}>${fn?fn(v):v}</option>`).join("")}
 let _inspQ=false,_inspPend=false;
+/* أقسام لوحة الخصائص: بتلمّ الحقول في كروت قصيرة بعنوان وزر قفل، زي لوحة كامتازيا —
+   العنصر والموقع، التوقيت، النص والخط، تنسيق متقدم، كاريوكي، الصوت، السرعة والإطار،
+   الحركة والتأثيرات. بتشتغل على الـDOM بعد ما يتبني على طول: بتقرا اسم كل حقل من اللابل
+   بتاعه أو من data-p/data-f/data-g، وبتوزّعه على الكارت المناسب. مفيش حقل بيتشال ولا
+   بيتضاف، والترتيب جوه كل كارت هو ترتيب التطبيق الأصلي. */
+function secify(el){
+ if(!el)return;
+ if(el.querySelector(".uis-sec"))return;
+ var kids=[].slice.call(el.children);if(kids.length<4)return;
+ var ORDER=["العنصر والموقع","التوقيت","النص والخط","تنسيق متقدم","كاريوكي","الصوت","السرعة والإطار","الحركة والتأثيرات"];
+ var KEY={start:"التوقيت",dur:"التوقيت",pal:"الحركة والتأثيرات",anim:"الحركة والتأثيرات",
+  x:"العنصر والموقع",y:"العنصر والموقع",rot:"العنصر والموقع",w:"العنصر والموقع",opa:"العنصر والموقع",
+  text:"النص والخط",size:"النص والخط",col:"النص والخط",font:"النص والخط",numStyle:"النص والخط",
+  weight:"النص والخط",it:"النص والخط",al:"النص والخط",
+  sw100:"تنسيق متقدم",stroke:"تنسيق متقدم",stroke2:"تنسيق متقدم",hollow:"تنسيق متقدم",
+  lh:"تنسيق متقدم",ls:"تنسيق متقدم",shc:"تنسيق متقدم",shb:"تنسيق متقدم",
+  karaoke:"كاريوكي",kcol:"كاريوكي",roll:"كاريوكي",
+  vol:"الصوت",speed:"السرعة والإطار",cr:"السرعة والإطار",cl:"السرعة والإطار",
+  ct:"السرعة والإطار",cb:"السرعة والإطار",fit:"السرعة والإطار"};
+ var RULES=[["كاريوكي",/كاريوكي|كريديت|لون الكلمة/],
+  ["الحركة والتأثيرات",/^(دخول|خروج|مدة الانتقال|فلتر|حركة النص|انتقال)/],
+  ["الصوت",/^(الصوت|مستوى|كتم|تلاشي الصوت|تطبيع)/],
+  ["السرعة والإطار",/^(السرعة|قص الإطار|اتجاه)/],
+  ["العنصر والموقع",/^(أفقي|رأسي|دوران|شفافية|الموضع|الطبقة|قفل)/],
+  ["تنسيق متقدم",/سُمك|سمك الحد|حد تاني|لون الحد|ارتفاع السطر|تباعد|ظل|البلور|مفرّغ/],
+  ["النص والخط",/^(النص|الحجم|اللون|الخط|شكل الأرقام|الشكل|المحاذاة|الوزن|مائل)/]];
+ function secOfKey(node){
+  if(!node.querySelector)return "";
+  var g=node.querySelector("[data-g]");if(g)return "الحركة والتأثيرات";
+  var f=node.querySelector("[data-f]");if(f){var kf=KEY[f.getAttribute("data-f")];if(kf)return kf}
+  var p=node.querySelector("[data-p]");if(p){var kp=KEY[p.getAttribute("data-p")];if(kp)return kp}
+  return "";
+ }
+ function secOfText(t){t=(t||"").replace(/\s+/g," ").trim();
+  for(var i=0;i<RULES.length;i++)if(RULES[i][1].test(t))return RULES[i][0];
+  return "";
+ }
+  /* كل حقل على سطر واحد زي لوحة كامتازيا: اللابل، السلايدر، زرار التصفير، وصندوق القيمة
+     جنب بعض. بنلف اللابل مع الكنترول اللي بعده في .uis-fld، والقيمة بتفضل قابلة للتعديل. */
+  function pairFields(body){
+   var kids=[].slice.call(body.children),i=0;
+   while(i<kids.length){
+    var k=kids[i];
+    if(k.tagName==="LABEL"&&!k.classList.contains("ds-chk")){
+     var nxt=kids[i+1];
+     if(nxt&&/^(INPUT|SELECT|TEXTAREA)$/.test(nxt.tagName)){
+      var f=document.createElement("div");f.className="uis-fld";
+      body.insertBefore(f,k);f.appendChild(k);f.appendChild(nxt);i+=2;continue}
+    }
+    i++;
+   }
+  }
+
+ var keep=[],items=[],last="العنصر والموقع";
+ kids.forEach(function(node){
+  if(node.classList&&(node.classList.contains("inspSec")||node.classList.contains("inspName"))){keep.push(node);return}
+  var t=secOfKey(node);
+  if(!t&&node.tagName==="LABEL")t=secOfText(node.textContent);
+  if(!t&&node.classList&&node.classList.contains("ds-card"))t="الحركة والتأثيرات";
+  if(!t)t=last;
+  last=t;
+  items.push({t:t,node:node});
+ });
+ var groups={},seq=[];
+ items.forEach(function(it){if(!groups[it.t]){groups[it.t]=[];seq.push(it.t)}groups[it.t].push(it.node)});
+ seq.sort(function(a,b){return ORDER.indexOf(a)-ORDER.indexOf(b)});
+ el.innerHTML="";
+ keep.forEach(function(h){el.appendChild(h)});
+ seq.forEach(function(t){
+  var sec=document.createElement("div");sec.className="uis-sec";
+  var b=document.createElement("button");b.type="button";b.className="uis-secH";
+  var i=document.createElement("i");i.textContent="⌄";
+  var sp=document.createElement("span");sp.textContent=t;
+  b.appendChild(sp);b.appendChild(i);
+  var body=document.createElement("div");body.className="uis-secB";
+  groups[t].forEach(function(n){body.appendChild(n)});
+  pairFields(body);
+  sec.appendChild(b);sec.appendChild(body);el.appendChild(sec);
+  b.onclick=function(){var on=body.style.display==="none";body.style.display=on?"":"none";i.textContent=on?"⌄":"‹"};
+ });
+}
 function insp(){
  if(_inspQ){_inspPend=true;return}
  _inspQ=true;
@@ -1147,7 +1228,7 @@ if(c.type==="media"&&window.GRADE){
   <div class="ds-acts"><button class="ds-btn" id="mtRef">خد الكليب ده كمرجع</button><button class="ds-btn" id="mtGo" ${R&&st?"":"disabled"}>طابق مع المرجع</button></div>`})}
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
- el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;if(c.p.key&&!c.p.keyMode&&c.p.keyCol==null&&window.CKEY2)c.p.keyMode="auto";insp();req()});
+ el.innerHTML=h;try{secify(el)}catch(e){};$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;if(c.p.key&&!c.p.keyMode&&c.p.keyCol==null&&window.CKEY2)c.p.keyMode="auto";insp();req()});
  el.querySelectorAll("[data-f],[data-p]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="number"?"onchange":"oninput";i[ev]=()=>{let v=i.type==="checkbox"?i.checked:(i.type==="number"||i.type==="range"?+i.value:i.value);if(i.dataset.f==="pal")v=+v;
   if(i.dataset.f)c[i.dataset.f]=v;
   else if(i.dataset.p==="sw100"){c.p.sw=Math.max(0,Math.min(100,v))/100*0.4;if(v>0&&!c.p.stroke)c.p.stroke="#000000";if(v===0)delete c.p.stroke}
@@ -1789,7 +1870,7 @@ function demo(){
  /* الديمو مشروع عرض مش شغل المستخدم: مايتحفظش تلقائي أبدًا ولا يمسح مشروع محفوظ */
  S.__demo=true; S.pid=S.pid||("p"+Date.now());
  addClip({type:"bg",track:"bg",kind:"clay",pal:0,start:0,dur:12,p:{}},false);
- addClip({type:"fx",track:"fx",kind:"vignette",start:0,dur:12},false);addClip({type:"fx",track:"fx",kind:"grain",start:0,dur:12},false);addClip({type:"fx",track:"fx",kind:"dust",start:0,dur:12},false);
+ /* مسارات المؤثرات بتبدأ فاضية: المسار بيوري اللي عليه بس */
  addClip({type:"shape",track:"shape",kind:"circle",start:.3,dur:5,p:{col:"#ff7ab6",w:.34,h:.34,x:.5,y:.3,soft:true,float:true},trIn:"pop"},false);
  addClip({type:"shape",track:"shape",kind:"star",start:1.2,dur:4.5,p:{col:"#fbbf24",w:.16,h:.16,x:.78,y:.18,soft:true,float:true,rot:.3},trIn:"spin"},false);
  addClip({type:"text",track:"text",text:"افتكاسات",start:.8,dur:4,p:{size:190,col:"#fff",anim:"pop",glow:"#6c8cff",y:.3},trOut:"fade"},false);
@@ -3709,7 +3790,7 @@ document.addEventListener("click",e=>{if(suppressClick){suppressClick=false;e.st
 setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"));chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"));chromeSet("bAspect",aspLabel(),aspLabel());qLabel()}catch(e){}},0);
 
 // ================= تايم لاين: زووم حر + ارتفاع المسارات + موجات الصوت =================
-function tlH(tr){return Math.max(40,Math.min(140,(tr&&tr.h)||44))}
+function tlH(tr){return Math.max(30,Math.min(140,(tr&&tr.h)||36))}
 function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
  const total=Math.max(S.dur+4,1),vw=sc.clientWidth/S.zoom,a=sc.scrollLeft/S.zoom;
  const need=total*S.zoom>sc.clientWidth+6;w.style.display=need?"block":"none";if(!need)return;
@@ -4041,34 +4122,16 @@ function loadStickDemo(){
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
 })();
-/* ===== تابات الخصائص: صوت / مؤثرات / خصائص ===== */
+/* ===== أقسام الخصائص: كروت قصيرة مكدّسة زي لوحة كامتازيا ===== */
 (function(){
- let INSPTAB="خصائص";
- function catOf(t){t=t||"";
-  if(/صوت|موسيق|مستوى|موجة|كتم|سوم|تطبيع|dB|سرعة|توقيت/.test(t))return "صوت";
-  if(/مؤثر|فلتر|لون|تدرج|بلور|ظل|LUT|تشبع|سطوع|تباين|توهج|حدود|شفافية|مزج/.test(t))return "مؤثرات";
-  return "خصائص"}
- function apply(){const host=document.getElementById("insp");if(!host)return;
-  const bar=host.querySelector("#inspTabs");if(!bar)return;
-  bar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.c===INSPTAB));
-  host.querySelectorAll(".insG").forEach(g=>{g.style.display=(g.dataset.cat==="*"||g.dataset.cat===INSPTAB)?"":"none"})}
+ /* شلنا تابات صوت/مؤثرات/خصائص: لوحة كامتازيا مابتخبّيش حاجة، كل الأقسام ظاهرة تحت بعض.
+    secify() هي اللي بتقسّم الحقول لكروت (العنصر والموقع، التوقيت، النص والخط، …) وكل حقل
+    بيفضل في مكانه مرة واحدة بالظبط. */
  function group(){const host=document.getElementById("insp");if(!host)return;
-  if(host.querySelector("#inspTabs"))return;
-  const kids=Array.prototype.slice.call(host.children);if(!kids.length)return;
-  let head=null;if(kids[0]&&kids[0].tagName==="H3")head=kids.shift();
-  const buckets={"صوت":[],"مؤثرات":[],"خصائص":[]};
-  let cur="خصائص";
-  kids.forEach(function(k){
-   const isLab=k.tagName==="LABEL"||(k.classList&&(k.classList.contains("ds-sect")||k.classList.contains("ds-card")));
-   if(isLab)cur=catOf(k.textContent);
-   (buckets[cur]||buckets["خصائص"]).push(k)});
-  host.innerHTML="";
-  if(head)host.appendChild(head);
-  const bar=document.createElement("div");bar.id="inspTabs";
-  ["صوت","مؤثرات","خصائص"].forEach(function(c){const b=document.createElement("button");b.textContent=c;b.dataset.c=c;b.onclick=function(){INSPTAB=c;apply()};bar.appendChild(b)});
-  host.appendChild(bar);
-  Object.keys(buckets).forEach(function(c){const d=document.createElement("div");d.className="insG";d.dataset.cat=c;buckets[c].forEach(function(e){d.appendChild(e)});host.appendChild(d)});
-  apply()}
+  if(host.querySelector(".uis-sec"))return;
+  if(host.children.length<4)return;
+  const old=host.querySelector("#inspTabs");if(old)old.remove();
+  try{secify(host)}catch(e){}}
  const _insp=insp;insp=function(){_insp.apply(this,arguments);try{group()}catch(e){}};
  window.__inspGroup=group;
  setTimeout(function(){try{group()}catch(e){}},1500);

@@ -379,6 +379,19 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
  #stage{flex:1 1 auto!important;min-height:0!important}
 }
 </style>
+<style id="uisSecCss">
+/* أقسام لوحة الخصائص: كارت بعنوان وزرار قفل زي كمتازيا */
+#insp .uis-sec{flex:0 0 auto!important;border:1px solid #23262e;border-radius:10px;background:#171a21;margin:0 0 8px;overflow:hidden}
+#insp .uis-secH{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:transparent;border:0;padding:9px 10px;font:700 11.5px Cairo,system-ui,sans-serif;color:#c6cedd;cursor:pointer;direction:rtl;box-shadow:none}
+#insp .uis-secH i{font-style:normal;color:#7f8a9d;font-size:12px;line-height:1}
+#insp .uis-secB{flex:0 0 auto!important;padding:2px 10px 10px}#lanes .clip .fxb{display:none!important}#lanes .clip .fh{width:9px!important;height:9px!important;border-width:1px!important;opacity:.55!important;top:0!important}#tl #names .leye,#tl #names .leye.on{background:#ffffff0f!important;border-color:#ffffff17!important;color:#9a9ea8!important}#tl #names .leye svg,#tl #names .leye.on svg{stroke:#9a9ea8!important}#tl #names .leye:not(.on){background:#4f8cff22!important;border-color:#4f8cff!important}#tl #names .leye:not(.on) svg{stroke:#4f8cff!important}#lanes .clip .fh{opacity:0!important;transition:opacity .12s}#lanes .clip:hover .fh{opacity:.6!important}#tl #names .lb{width:14px!important;height:14px!important;border-radius:4px!important;font-size:8px!important}#tl #names .lcnt{height:14px!important;min-width:14px!important;border-radius:7px!important;font:700 9px/14px ui-monospace,monospace!important;padding:0 4px!important}#tl #names .ltag{width:18px!important;height:18px!important;border-radius:5px!important;font-size:10px!important}#tl #names .lrow{padding:0 6px 0 4px!important;gap:2px!important}#tl .clip{border-radius:6px!important;font-size:11px!important}#tl .clip .cl{background:transparent!important;box-shadow:none!important;padding:0 3px!important;border-radius:0!important;font:700 10.5px/1 CairoSB,system-ui,sans-serif!important;opacity:.95!important}#insp .uis-secB .uis-fld{display:flex!important;align-items:center!important;gap:6px!important;margin:3px 0!important;min-width:0!important}#insp .uis-secB .uis-fld>label{flex:0 0 auto!important;max-width:46%!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}#insp .uis-secB .uis-fld>input[type=range],#insp .uis-secB .uis-fld>select{flex:1 1 auto!important;min-width:44px!important}#insp .uis-secB .uis-fld>input[type=number],#insp .uis-secB .uis-fld>input[type=text]{flex:0 0 62px!important;width:62px!important;min-width:62px!important;text-align:center!important}#insp .uis-secB .uis-fld>input[type=color]{flex:0 0 34px!important;width:34px!important;min-width:34px!important}#insp .uis-secB .row{display:block!important;margin:2px 0!important}#insp .uis-secB .row>div{display:flex!important;align-items:center!important;gap:6px!important;min-width:0!important;width:100%!important;margin:3px 0!important}#insp .uis-secB .row>div>label{flex:0 0 auto!important;margin:0!important;white-space:nowrap!important}#insp .uis-secB .row>div>input[type=range],#insp .uis-secB .row>div>select{flex:1 1 auto!important;min-width:44px!important}#insp .uis-secB .row>div>input[type=number]{flex:0 0 62px!important;width:62px!important;min-width:62px!important;text-align:center!important}#insp .uis-secB .row>div>input[type=color]{flex:0 0 34px!important;width:34px!important;min-width:34px!important}#insp .uis-secB label{margin:3px 0 1px!important;font-size:10.5px!important;line-height:1.25!important}#insp .uis-secB input[type=range]{height:16px!important;margin:0!important}#insp .uis-secB input[type=number],#insp .uis-secB select{padding:3px 6px!important;height:26px!important}#insp .uis-secB .row{margin:2px 0!important;gap:6px!important}
+/* شريط التايم لاين في صف واحد رفيع زي كمتازيا */
+#tlbar{padding:3px 8px!important;gap:8px!important;min-height:34px!important}
+#tlbar .tlCoreBtn{padding:4px 9px!important;border-radius:8px!important}
+#tl{position:relative}
+#uisTlFold{position:absolute;left:8px;top:6px;z-index:40;background:#1b1e26;border:1px solid #2a3040;color:#a8b2c4;border-radius:6px;font:700 11px Cairo,system-ui,sans-serif;padding:2px 7px;cursor:pointer}
+#tl.folded #tlbar{display:none!important}
+</style>
 </head><body>
 <button id="mvTog">الخصائص</button>
 <div id="sbub"></div>
@@ -490,6 +503,12 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
 <script src="asr.js"></script>
 <script src="tlgest.js"></script>
 <script src="pstore.js"></script>
+<script src="tpl-spec.js"></script>
+<script src="tpl-camera.js"></script>
+<script src="tpl-board.js"></script>
+<script src="tpl-text.js"></script>
+<script src="tpl-store.js"></script>
+<script src="tpl-ui.js"></script>
 <script src="vmask.js"></script>
 <script src="cam3d.js"></script>
 <script src="cam3presets.js"></script>

@@ -59,7 +59,7 @@
  const classify=el=>{const t=(el.textContent||"").replace(/\s+/g," ").slice(0,60);if(el.id==="a12box")return"an";if(el.id==="efxbox")return"fx";for(const [g,re] of rules)if(re.test(t))return g;return null};
  const orig=insp;
  function wrapped(){const r=orig.apply(this,arguments);try{decorate()}catch(_){}return r}
- function decorate(){const el=document.getElementById("insp");if(!el||el.querySelector("#inspTabs"))return;const kids=[...el.children];if(kids.length<4)return;
+ function decorate(){const el=document.getElementById("insp");if(!el||el.querySelector("#inspTabs")||el.querySelector(".uis-sec"))return;/* الأقسام المكدّسة شغّالة: مفيش تابات */const kids=[...el.children];if(kids.length<4)return;
   let last="tr";const grp=kids.map(k=>{const g=classify(k);if(g){// عناصر صغيرة (label/row) بتتبع آخر مجموعة
     if(/^(LABEL|INPUT|SELECT|DIV)$/.test(k.tagName)&&!k.className.includes("card")&&!k.id&&k.tagName!=="DIV"){return last}
     last=g;return g}return last});

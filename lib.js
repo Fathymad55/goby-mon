@@ -445,9 +445,8 @@ function applyPreset(p){
 #libBar .lb-r2{display:flex;align-items:center;gap:6px;min-width:0}
 #libBar .lb-cats{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;padding-bottom:2px;scrollbar-width:thin}
 #libBar .lb-cnt{flex:none;font:700 10px Cairo,Tajawal,sans-serif;color:var(--mu);white-space:nowrap}
-#libBar .lb-chip{flex:none;padding:4px 9px;border-radius:999px;border:1px solid var(--ln);background:#0007;color:var(--mu);
- font:700 10.5px Cairo,Tajawal,sans-serif;cursor:pointer;white-space:nowrap}
-#libBar .lb-chip.on{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#0b0d16;border-color:transparent}
+#libBar .lb-chip{flex:none;padding:3px 7px;border-radius:0;border:0;background:transparent!important;box-shadow:none!important;color:var(--mu);font:600 11.5px Cairo,system-ui,sans-serif;cursor:pointer}
+#libBar .lb-chip.on{background:transparent!important;color:#5fd3b4!important;border:0;font-weight:800;box-shadow:inset 0 -2px 0 #5fd3b4!important}
 #grid .it{position:relative}
 #grid .lb-star{position:absolute;inset-inline-start:4px;top:4px;width:22px;height:22px;display:grid;place-items:center;
  border-radius:7px;border:1px solid #ffffff1f;background:#0009;color:#ffffff9c;cursor:pointer;padding:0;z-index:3}

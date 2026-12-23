@@ -8,7 +8,7 @@
  body.hdrc #tl #names .lrow{flex-direction:row!important;gap:2px;padding:0 4px!important;justify-content:center!important}
  body.hdrc #tl #names .lrow .l1,body.hdrc #tl #names .lrow .lth,body.hdrc #tl #names .lrow .lcnt,body.hdrc #tl #names .lrow .lmore{display:none!important}
  body.hdrc #tl #names .lrow .l2{height:auto!important;justify-content:center!important;gap:2px!important}
- body.hdrc #tl #names .lrow .lb{width:20px!important;height:19px!important}
+ body.hdrc #tl #names .lrow .lb{width:14px!important;height:14px!important}
  body.hdrc #tl #names .lrow .lfx{display:grid!important}
  #hdrcBtn{position:absolute;left:2px;top:1px;z-index:8;width:30px;height:23px;padding:0;display:grid;place-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:6px;color:var(--tx);cursor:pointer;font-size:13px;line-height:1}
  #hdrcBtn:hover{background:var(--p3,#2a2e44)}`;
