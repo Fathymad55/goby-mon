@@ -237,7 +237,10 @@ jobs:
           Write-Host "driving: $($inst.FullName)"
           $dir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Goby mon\selftest"
           if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
-          $p = Start-Process -FilePath $inst.FullName -ArgumentList "--disable-gpu","--selftest" -PassThru
+          $appOut = Join-Path $env:RUNNER_TEMP "goby-selftest.out.txt"
+          $appErr = Join-Path $env:RUNNER_TEMP "goby-selftest.err.txt"
+          # خرج العملية نفسه بيتسجل: من غيره أي كراش أو استثناء في الـmain process بيضيع.
+          $p = Start-Process -FilePath $inst.FullName -ArgumentList "--disable-gpu","--selftest" -PassThru -RedirectStandardOutput $appOut -RedirectStandardError $appErr
           $done = $p.WaitForExit(240000)
           if (-not $done) {
             # لو العملية علّقت: اطبع اللي اتكتب لحد دلوقتي بدل ما النسخة تفضل مجهولة.
@@ -248,11 +251,21 @@ jobs:
               if (Test-Path $j2) { Write-Host "--- selftest.json (partial) ---"; Write-Host (Get-Content $j2 -Raw) }
               foreach ($f in Get-ChildItem $dir -Filter *.png) { Copy-Item $f.FullName (Join-Path $env:GITHUB_WORKSPACE $f.Name) -Force }
             } else { Write-Host "nothing written to $dir at all" }
+            foreach ($c in @((Join-Path $env:TEMP "Goby mon\selftest"), (Join-Path $env:TEMP "selftest"))) {
+              if (Test-Path $c) { Write-Host "--- fallback folder $c ---"; Get-ChildItem $c -Recurse -File | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) } }
+            }
+            foreach ($lf in @($appOut, $appErr)) {
+              if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
+              else { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) was never created ---" }
+            }
             try { Stop-Process -Id $p.Id -Force } catch {}
             Write-Host "::error::self-test did not finish in 240s"
             exit 1
           }
           Write-Host "self-test exit code: $($p.ExitCode)"
+          foreach ($lf in @($appOut, $appErr)) {
+            if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
+          }
           if (Test-Path $dir) {
             Get-ChildItem $dir | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
             foreach ($f in Get-ChildItem $dir -Filter *.png) { Copy-Item $f.FullName (Join-Path $env:GITHUB_WORKSPACE $f.Name) -Force }
