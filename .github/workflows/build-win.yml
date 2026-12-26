@@ -55,6 +55,26 @@ jobs:
           Stop-Process -Id $p.Id -Force
           if ($riff -ne "RIFF" -or (Get-Item $wav).Length -lt 10000) { Write-Host "::error::TTS output is not a WAV"; exit 1 }
           Write-Host "TTS smoke OK"
+      # ffmpeg.exe الحقيقي بيتشحن مع البرنامج (resources/ffmpeg/ffmpeg.exe).
+      # مش في الريبو: الـCI بينزّله نسخة LGPL static وقت التغليف.
+      - name: Stage ffmpeg.exe (LGPL static win64) for the shipped transcoder
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest" -Headers @{ "User-Agent" = "goby-ci" }
+          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-.*-win64-lgpl\.zip$' } | Select-Object -First 1
+          if (-not $asset) { Write-Host "::error::no win64-lgpl zip in the latest BtbN release"; exit 1 }
+          Write-Host "asset: $($asset.name) $([math]::Round($asset.size/1MB,1)) MB"
+          Invoke-WebRequest $asset.browser_download_url -OutFile ff.zip
+          Expand-Archive ff.zip -DestinationPath ffx -Force
+          New-Item -ItemType Directory -Force electron/ffmpeg-bin | Out-Null
+          $exe = Get-ChildItem ffx -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          if (-not $exe) { Write-Host "::error::ffmpeg.exe not inside the archive"; exit 1 }
+          Copy-Item $exe.FullName electron/ffmpeg-bin/ffmpeg.exe -Force
+          $sz = [math]::Round((Get-Item electron/ffmpeg-bin/ffmpeg.exe).Length/1MB,1)
+          Write-Host "ffmpeg.exe $sz MB"
+          & electron/ffmpeg-bin/ffmpeg.exe -hide_banner -version | Select-Object -First 1
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::staged ffmpeg.exe does not run"; exit 1 }
+
       - name: Install deps
         working-directory: electron
         run: npm install
@@ -180,6 +200,32 @@ jobs:
           Get-Process -Name $inst.BaseName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           if ($p -and -not $p.HasExited) { try { Stop-Process -Id $p.Id -Force } catch {} }
 
+      # الدليل الحقيقي: البرنامج المثبّت نفسه بيحفظ مشروع كملف، يفتحه، ويصدّر MP4
+      # بـ ffmpeg اللي بيتشحن - وبصوّر النافذة عند كل خطوة.
+      - name: Drive the installed app - save a project, reopen it, export, screenshot
+        shell: pwsh
+        run: |
+          $inst = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "*.exe" -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Name -notmatch "uninstall|elevate|crash" } | Select-Object -First 1
+          if (-not $inst) { Write-Host "::error::installed exe not found"; exit 1 }
+          Write-Host "driving: $($inst.FullName)"
+          $dir = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Goby mon\selftest"
+          if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
+          $p = Start-Process -FilePath $inst.FullName -ArgumentList "--disable-gpu","--selftest" -PassThru
+          $done = $p.WaitForExit(240000)
+          if (-not $done) { try { Stop-Process -Id $p.Id -Force } catch {} ; Write-Host "::error::self-test did not finish in 240s"; exit 1 }
+          Write-Host "self-test exit code: $($p.ExitCode)"
+          if (Test-Path $dir) {
+            Get-ChildItem $dir | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
+            foreach ($f in Get-ChildItem $dir -Filter *.png) { Copy-Item $f.FullName (Join-Path $env:GITHUB_WORKSPACE $f.Name) -Force }
+            $json = Join-Path $dir "selftest.json"
+            if (Test-Path $json) { $raw = Get-Content $json -Raw; Write-Host "--- selftest.json ---"; Write-Host $raw; $raw | Set-Content (Join-Path $env:GITHUB_WORKSPACE "selftest.json") -Encoding utf8 }
+            $proj = Join-Path $dir "selftest.gobymon"
+            if (Test-Path $proj) { Copy-Item $proj (Join-Path $env:GITHUB_WORKSPACE "selftest.gobymon") -Force }
+          } else { Write-Host "::error::self-test wrote nothing to $dir"; exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::self-test failed (exit $($p.ExitCode)) - see selftest.json"; exit 1 }
+          Write-Host "self-test OK"
+
       - uses: actions/upload-artifact@v4
         with:
           name: goby-mon-windows
@@ -190,6 +236,11 @@ jobs:
             windows-app-screenshot.png
             windows-setup-screenshot.png
             windows-setup-version.txt
+            selftest.json
+            selftest.gobymon
+            1-boot.png
+            2-project-saved.png
+            3-export-done.png
           retention-days: 30
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
