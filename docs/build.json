@@ -1,9 +1,9 @@
 {
-  "version": "0.99.468",
-  "built": "2026-12-26T16:07:01.692Z",
+  "version": "0.99.469",
+  "built": "2026-12-26T17:08:38.317Z",
   "scripts": 229,
-  "bytesIn": 4927471,
-  "bytesOut": 4485174,
+  "bytesIn": 4928026,
+  "bytesOut": 4485524,
   "files": [
     {
       "file": "audiolife.js",
@@ -312,8 +312,8 @@
     },
     {
       "file": "app.js",
-      "bytesIn": 522145,
-      "bytesOut": 501000
+      "bytesIn": 522178,
+      "bytesOut": 501088
     },
     {
       "file": "expguard.js",
@@ -1147,8 +1147,8 @@
     },
     {
       "file": "ui-shell.js",
-      "bytesIn": 38184,
-      "bytesOut": 33006
+      "bytesIn": 38706,
+      "bytesOut": 33268
     }
   ],
   "esm": [
@@ -1375,5 +1375,5 @@
     "fxall.js",
     "sect.js"
   ],
-  "hash": "e15ca0160782e463"
+  "hash": "308bdf83e0ac432e"
 }
