@@ -1,128 +1,18 @@
-/* ==========================================================
-   render-queue.js — طابور الرندر/التصدير
-   بتحط أكتر من مهمة (WAV / إطار PNG / سلسلة إطارات PNG) وتشغّلهم
-   واحد ورا التاني بحالة وتقدّم وحجم ناتج حقيقي لكل مهمة.
-   ========================================================== */
-const RQ={jobs:[],busy:false,el:null,stop:false,seq:0};
-
-RQ.add=(kind,opt)=>{
- const j={id:++RQ.seq,kind,opt:opt||{},state:"queued",bytes:0,note:""};
- RQ.jobs.push(j);RQ.paint();return j;
-};
-RQ.wavBlob=(ab)=>{
- const ch=Math.min(2,ab.numberOfChannels),n=ab.length,bytes=n*ch*2;
- const buf=new ArrayBuffer(44+bytes),dv=new DataView(buf);
- const ws=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i))};
- const sr=ab.sampleRate;
- ws(0,"RIFF");dv.setUint32(4,36+bytes,true);ws(8,"WAVEfmt ");dv.setUint32(16,16,true);
- dv.setUint16(20,1,true);dv.setUint16(22,ch,true);dv.setUint32(24,sr,true);
- dv.setUint32(28,sr*ch*2,true);dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);
- ws(36,"data");dv.setUint32(40,bytes,true);
- const chans=[];for(let c=0;c<ch;c++)chans.push(ab.getChannelData(c));
- let o=44;
- for(let i=0;i<n;i++)for(let c=0;c<ch;c++){
-  const v=Math.max(-1,Math.min(1,chans[c][i]));
-  dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2;
- }
- return new Blob([buf],{type:"audio/wav"});
-};
-RQ.frameBlob=()=>new Promise(res=>{
- try{renderNow&&renderNow();const cv=document.getElementById("cv");
-  cv.toBlob(b=>res(b),"image/png");
- }catch(e){res(null)}
-});
-RQ.runOne=async(j)=>{
- j.state="run";
- if(j.kind==="wav"){
-  const ab=await renderAudioOffline(S.dur,48000,0);
-  if(!ab)throw new Error("مفيش صوت في المشروع");
-  const b=RQ.wavBlob(ab);j.bytes=b.size;j.note="WAV · "+S.dur.toFixed(1)+"ث";
-  if(j.opt.download!==false)await deliverBlob(b,"wav");
- }else if(j.kind==="png"){
-  const t=j.opt.t!=null?j.opt.t:S.t;
-  S.t=Math.max(0,Math.min(S.dur,t));req();await new Promise(r=>setTimeout(r,60));
-  const b=await RQ.frameBlob();if(!b)throw new Error("مقدرتش أرسم الفريم");
-  j.bytes=b.size;j.note="PNG عند "+S.t.toFixed(2)+"ث";
-  if(j.opt.download!==false)await deliverBlob(b,"png");
- }else if(j.kind==="pngseq"){
-  const n=Math.max(1,Math.min(240,j.opt.frames||24)),fps=j.opt.fps||12;
-  let total=0,ok=0;
-  for(let i=0;i<n;i++){
-   if(RQ.stop)break;
-   S.t=Math.min(S.dur,(i/fps)%Math.max(.1,S.dur));req();
-   await new Promise(r=>setTimeout(r,40));
-   const b=await RQ.frameBlob();
-   if(b){total+=b.size;ok++}
-   j.bytes=total;j.note="إطارات "+ok+"/"+n;
-   RQ.paint();
-  }
-  j.note="سلسلة "+ok+" إطار PNG · "+(total/1048576).toFixed(2)+" ميجا";
- }else throw new Error("نوع غير معروف");
- j.state="done";
- return j;
-};
-RQ.run=async()=>{
- if(RQ.busy)return;RQ.busy=true;RQ.stop=false;RQ.paint();
- try{
-  for(const j of RQ.jobs){
-   if(RQ.stop){j.state="canceled";continue}
-   if(j.state!=="queued")continue;
-   try{await RQ.runOne(j)}catch(e){j.state="error";j.note=String(e&&e.message||e)}
-   RQ.paint();
-  }
- }finally{RQ.busy=false;RQ.paint()}
-};
-RQ.paint=()=>{
- const el=RQ.el;if(!el)return;
- const box=el.querySelector("#rqList");if(!box)return;
- const names={wav:"صوت WAV",png:"إطار PNG",pngseq:"سلسلة إطارات"};
- box.innerHTML=RQ.jobs.map(j=>`<div class="rqrow" data-id="${j.id}" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln);font-size:11.5px">
-  <span style="flex:1">${names[j.kind]||j.kind} <b style="color:var(--mu);font-weight:600">${j.note||""}</b></span>
-  <span style="min-width:78px;text-align:left;direction:ltr;color:${j.state==="done"?"#3fd9b4":j.state==="error"?"#ff5d8f":"var(--mu)"}">${j.state==="done"?(j.bytes/1024).toFixed(0)+" KB":j.state}</span>
- </div>`).join("")||'<p class="ds-note" style="margin:6px 0">الطابور فاضي — ضيف مهمة من فوق.</p>';
- const b=el.querySelector("#rqRun");if(b)b.textContent=RQ.busy?"شغال…":(RQ.jobs.some(j=>j.state==="queued")?"تشغيل الطابور":"تشغيل");
-};
-RQ.open=()=>{
- if(RQ.el&&RQ.el.style.display!=="none"){RQ.el.style.display="none";return}
- if(!RQ.el){
-  const el=document.createElement("div");el.id="rqPanel";
-  el.style.cssText="position:fixed;z-index:70;inset-inline-end:12px;top:70px;width:min(330px,92vw);max-height:60vh;overflow:auto;padding:10px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;direction:rtl;font-size:12px;color:var(--tx);box-shadow:0 12px 40px #0008";
-  el.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
-    <b style="flex:1">طابور التصدير</b>
-    <button class="ds-btn gh" id="rqX" style="flex:0 0 auto;padding:2px 8px">اقفل</button></div>
+(()=>{const e={jobs:[],busy:!1,el:null,stop:!1,seq:0};e.add=(t,n)=>{const s={id:++e.seq,kind:t,opt:n||{},state:"queued",bytes:0,note:""};return e.jobs.push(s),e.paint(),s};e.wavBlob=t=>{const n=Math.min(2,t.numberOfChannels),s=t.length,i=s*n*2,o=new ArrayBuffer(44+i),a=new DataView(o),d=(r,c)=>{for(let l=0;l<c.length;l++)a.setUint8(r+l,c.charCodeAt(l))},p=t.sampleRate;d(0,"RIFF"),a.setUint32(4,36+i,!0),d(8,"WAVEfmt "),a.setUint32(16,16,!0),a.setUint16(20,1,!0),a.setUint16(22,n,!0),a.setUint32(24,p,!0),a.setUint32(28,p*n*2,!0),a.setUint16(32,n*2,!0),a.setUint16(34,16,!0),d(36,"data"),a.setUint32(40,i,!0);const u=[];for(let r=0;r<n;r++)u.push(t.getChannelData(r));let f=44;for(let r=0;r<s;r++)for(let c=0;c<n;c++){const l=Math.max(-1,Math.min(1,u[c][r]));a.setInt16(f,l<0?l*32768:l*32767,!0),f+=2}return new Blob([o],{type:"audio/wav"})};e.frameBlob=()=>new Promise(t=>{try{renderNow&&renderNow(),document.getElementById("cv").toBlob(s=>t(s),"image/png")}catch{t(null)}});e.runOne=async t=>{if(t.state="run",t.kind==="wav"){const n=await renderAudioOffline(S.dur,48e3,0);if(!n)throw new Error("\u0645\u0641\u064A\u0634 \u0635\u0648\u062A \u0641\u064A \u0627\u0644\u0645\u0634\u0631\u0648\u0639");const s=e.wavBlob(n);t.bytes=s.size,t.note="WAV \xB7 "+S.dur.toFixed(1)+"\u062B",t.opt.download!==!1&&await deliverBlob(s,"wav")}else if(t.kind==="png"){const n=t.opt.t!=null?t.opt.t:S.t;S.t=Math.max(0,Math.min(S.dur,n)),req(),await new Promise(i=>setTimeout(i,60));const s=await e.frameBlob();if(!s)throw new Error("\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u0631\u0633\u0645 \u0627\u0644\u0641\u0631\u064A\u0645");t.bytes=s.size,t.note="PNG \u0639\u0646\u062F "+S.t.toFixed(2)+"\u062B",t.opt.download!==!1&&await deliverBlob(s,"png")}else if(t.kind==="pngseq"){const n=Math.max(1,Math.min(240,t.opt.frames||24)),s=t.opt.fps||12;let i=0,o=0;for(let a=0;a<n&&!e.stop;a++){S.t=Math.min(S.dur,a/s%Math.max(.1,S.dur)),req(),await new Promise(p=>setTimeout(p,40));const d=await e.frameBlob();d&&(i+=d.size,o++),t.bytes=i,t.note="\u0625\u0637\u0627\u0631\u0627\u062A "+o+"/"+n,e.paint()}t.note="\u0633\u0644\u0633\u0644\u0629 "+o+" \u0625\u0637\u0627\u0631 PNG \xB7 "+(i/1048576).toFixed(2)+" \u0645\u064A\u062C\u0627"}else throw new Error("\u0646\u0648\u0639 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641");return t.state="done",t};e.run=async()=>{if(!e.busy){e.busy=!0,e.stop=!1,e.paint();try{for(const t of e.jobs){if(e.stop){t.state="canceled";continue}if(t.state==="queued"){try{await e.runOne(t)}catch(n){t.state="error",t.note=String(n&&n.message||n)}e.paint()}}}finally{e.busy=!1,e.paint()}}};e.paint=()=>{const t=e.el;if(!t)return;const n=t.querySelector("#rqList");if(!n)return;const s={wav:"\u0635\u0648\u062A WAV",png:"\u0625\u0637\u0627\u0631 PNG",pngseq:"\u0633\u0644\u0633\u0644\u0629 \u0625\u0637\u0627\u0631\u0627\u062A"};n.innerHTML=e.jobs.map(o=>`<div class="rqrow" data-id="${o.id}" style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln);font-size:11.5px">
+  <span style="flex:1">${s[o.kind]||o.kind} <b style="color:var(--mu);font-weight:600">${o.note||""}</b></span>
+  <span style="min-width:78px;text-align:left;direction:ltr;color:${o.state==="done"?"#3fd9b4":o.state==="error"?"#ff5d8f":"var(--mu)"}">${o.state==="done"?(o.bytes/1024).toFixed(0)+" KB":o.state}</span>
+ </div>`).join("")||'<p class="ds-note" style="margin:6px 0">\u0627\u0644\u0637\u0627\u0628\u0648\u0631 \u0641\u0627\u0636\u064A \u2014 \u0636\u064A\u0641 \u0645\u0647\u0645\u0629 \u0645\u0646 \u0641\u0648\u0642.</p>';const i=t.querySelector("#rqRun");i&&(i.textContent=e.busy?"\u0634\u063A\u0627\u0644\u2026":e.jobs.some(o=>o.state==="queued")?"\u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0637\u0627\u0628\u0648\u0631":"\u062A\u0634\u063A\u064A\u0644")};e.open=()=>{if(e.el&&e.el.style.display!=="none"){e.el.style.display="none";return}if(!e.el){const t=document.createElement("div");t.id="rqPanel",t.style.cssText="position:fixed;z-index:70;inset-inline-end:12px;top:70px;width:min(330px,92vw);max-height:60vh;overflow:auto;padding:10px;background:var(--p1);border:1px solid var(--ln);border-radius:10px;direction:rtl;font-size:12px;color:var(--tx);box-shadow:0 12px 40px #0008",t.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+    <b style="flex:1">\u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0631</b>
+    <button class="ds-btn gh" id="rqX" style="flex:0 0 auto;padding:2px 8px">\u0627\u0642\u0641\u0644</button></div>
    <div class="ds-acts" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
     <button class="ds-btn" data-add="wav">+ WAV</button>
-    <button class="ds-btn" data-add="png">+ إطار PNG</button>
-    <button class="ds-btn" data-add="pngseq">+ سلسلة إطارات</button>
+    <button class="ds-btn" data-add="png">+ \u0625\u0637\u0627\u0631 PNG</button>
+    <button class="ds-btn" data-add="pngseq">+ \u0633\u0644\u0633\u0644\u0629 \u0625\u0637\u0627\u0631\u0627\u062A</button>
    </div>
    <div id="rqList"></div>
    <div class="ds-acts" style="margin-top:8px;display:flex;gap:6px">
-    <button class="ds-btn pri" id="rqRun">تشغيل</button>
-    <button class="ds-btn gh" id="rqStop">إيقاف</button>
-    <button class="ds-btn gh" id="rqClear">تفضية</button>
+    <button class="ds-btn pri" id="rqRun">\u062A\u0634\u063A\u064A\u0644</button>
+    <button class="ds-btn gh" id="rqStop">\u0625\u064A\u0642\u0627\u0641</button>
+    <button class="ds-btn gh" id="rqClear">\u062A\u0641\u0636\u064A\u0629</button>
    </div>
-   <p class="ds-note">كل مهمة بتتحفظ لوحدها، والحجم المعروض هو حجم الملف الحقيقي.</p>`;
-  document.body.appendChild(el);RQ.el=el;
-  el.querySelector("#rqX").onclick=()=>el.style.display="none";
-  el.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{
-   const k=b.dataset.add;
-   if(k==="pngseq")RQ.add("pngseq",{frames:24,fps:12});else RQ.add(k,{});
-  });
-  el.querySelector("#rqRun").onclick=()=>RQ.run();
-  el.querySelector("#rqStop").onclick=()=>{RQ.stop=true};
-  el.querySelector("#rqClear").onclick=()=>{RQ.jobs=RQ.jobs.filter(j=>j.state==="run");RQ.paint()};
- }
- RQ.el.style.display="";RQ.paint();
-};
-try{
- const mount=()=>{
-  const ctl=document.getElementById("ctl")||document.getElementById("tlbar");
-  if(!ctl||document.getElementById("rqBtn"))return;
-  const b=document.createElement("button");b.id="rqBtn";b.className="ds-btn gh";b.title="طابور التصدير";
-  b.textContent="الطابور";b.style.cssText="flex:none;font-size:11px;padding:2px 8px";
-  b.onclick=()=>RQ.open();ctl.appendChild(b);
- };
- addEventListener("load",()=>setTimeout(mount,1500));setTimeout(mount,2200);
-}catch(e){}
-try{window.RQ=RQ}catch(e){}
-try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()=>RQ.open()})}catch(e){}
+   <p class="ds-note">\u0643\u0644 \u0645\u0647\u0645\u0629 \u0628\u062A\u062A\u062D\u0641\u0638 \u0644\u0648\u062D\u062F\u0647\u0627\u060C \u0648\u0627\u0644\u062D\u062C\u0645 \u0627\u0644\u0645\u0639\u0631\u0648\u0636 \u0647\u0648 \u062D\u062C\u0645 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u062D\u0642\u064A\u0642\u064A.</p>`,document.body.appendChild(t),e.el=t,t.querySelector("#rqX").onclick=()=>t.style.display="none",t.querySelectorAll("[data-add]").forEach(n=>n.onclick=()=>{const s=n.dataset.add;s==="pngseq"?e.add("pngseq",{frames:24,fps:12}):e.add(s,{})}),t.querySelector("#rqRun").onclick=()=>e.run(),t.querySelector("#rqStop").onclick=()=>{e.stop=!0},t.querySelector("#rqClear").onclick=()=>{e.jobs=e.jobs.filter(n=>n.state==="run"),e.paint()}}e.el.style.display="",e.paint()};try{const t=()=>{const n=document.getElementById("ctl")||document.getElementById("tlbar");if(!n||document.getElementById("rqBtn"))return;const s=document.createElement("button");s.id="rqBtn",s.className="ds-btn gh",s.title="\u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0631",s.textContent="\u0627\u0644\u0637\u0627\u0628\u0648\u0631",s.style.cssText="flex:none;font-size:11px;padding:2px 8px",s.onclick=()=>e.open(),n.appendChild(s)};addEventListener("load",()=>setTimeout(t,1500)),setTimeout(t,2200)}catch{}try{window.RQ=e}catch{}try{window.MODS&&MODS.register("rq",{label:"\u0637\u0627\u0628\u0648\u0631 \u0627\u0644\u062A\u0635\u062F\u064A\u0631",wake:()=>e.open()})}catch{}try{typeof e<"u"&&(window.RQ=e)}catch{}})();

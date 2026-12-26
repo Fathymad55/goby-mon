@@ -1,218 +1,27 @@
-/* ==========================================================
-   st-datachips.js — شرائح أرقام (تراكب شفاف)
-   عناصر مستقلة تقدر تشغّل أي واحدة لوحدها فوق أي فيديو:
-   رقم كبير بيعدّ + جيج + شرائح فرق + كول أوت + شريط أخبار + سطر مصدر.
-   الخلفية شفافة افتراضيًا. كل حاجة بتتعدّل من اللوحة.
-   ========================================================== */
-(function(){
- const ID="datachips";
- const DEF={
-  w:1080,h:1920,
-  anchor:"bottom",           // top | center | bottom
-  bgOn:0,bg:"#080b14",
-  fg:"#eef1ff",dim:"#8b93a7",c1:"#6c8cff",c2:"#ff7ab6",ok:"#4ade80",warn:"#ffc442",
-  showStat:1,statLabel:"إجمالي الحلقة",statVal:310,statSuffix:"%",statFrom:0,
-  showGauge:1,gauge:72,gaugeLabel:"نسبة الإنجاز",
-  showChips:1,chips:"+12% عن الشهر اللي فات\n+34% عن نفس الفترة",
-  showCallout:1,callout:"أعلى رقم",calloutSub:"أبريل — 81%",
-  showTicker:1,ticker:"نمو الشهر ده • أعلى رقم في 6 شهور • الحصة من السوق بتزيد",
-  showCite:1,cite:"المصدر: بيانات الحلقة — تجميع بكود المحرر",
-  dur:6,spd:1
- };
- const ez=t=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3);
- const nf=v=>{
-  const a=Math.abs(v);
-  if(a>=1e9)return (v/1e9).toFixed(a>=1e10?0:1).replace(/\.0$/,"")+" مليار";
-  if(a>=1e6)return (v/1e6).toFixed(a>=1e7?0:1).replace(/\.0$/,"")+" مليون";
-  if(a>=1e4)return Math.round(v/1e3)+" ألف";
-  return String(Math.round(v*10)/10).replace(/\.0$/,"");
- };
- function rr(x,a,b,w,h,r){r=Math.max(0,Math.min(r,Math.min(w,h)/2));x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
-
- function render(cv,p,t,st){
-  const x=cv.getContext("2d"),W=cv.width,H=cv.height;
-  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
-  if(p.bgOn){x.fillStyle=p.bg;x.fillRect(0,0,W,H)}
-  const u=Math.min(W,H)/100;
-  const pad=Math.round(u*7);
-  const spd=Math.max(.1,p.spd||1),tt=t*spd;
-  const anchor=String(p.anchor||"bottom");
-
-  /* نقيس ارتفاع كل عنصر الأول عشان نظبط مكان الكتلة */
-  const chips=String(p.chips||"").split(/\n+/).filter(Boolean).slice(0,3);
-  const tickItems=String(p.ticker||"").split(/[•\n]+/).map(s=>s.trim()).filter(Boolean);
-  const hStat=p.showStat?u*15:0;
-  const hGauge=p.showGauge?u*19:0;
-  const hChips=p.showChips?chips.length*u*5.6+u*1.4:0;
-  const hCall=p.showCallout?u*10:0;
-  const hTick=(p.showTicker&&tickItems.length)?u*7:0;
-  const hCite=p.showCite?u*4:0;
-  const total=hStat+hGauge+hChips+hCall+hTick+hCite;
-  const top=anchor==="top"?pad:anchor==="center"?(H-total)/2:H-pad-total;
-  let y=top;
-
-  /* ---------- رقم كبير ---------- */
-  if(p.showStat){
-   const a=ez(Math.min(1,tt/1.0));
-   x.save();x.globalAlpha=Math.min(1,tt/.4+0.001);
-   x.textAlign="right";x.direction="rtl";
-   x.fillStyle=p.dim;x.font="600 "+Math.round(u*2.2)+"px Cairo,Tajawal,sans-serif";
-   x.fillText(String(p.statLabel||""),W-pad,y+u*2.4);
-   const v=(+p.statFrom||0)+((+p.statVal||0)-(+p.statFrom||0))*a;
-   x.fillStyle=p.fg;x.font="800 "+Math.round(u*8.4)+"px Cairo,Tajawal,sans-serif";
-   x.fillText(nf(v)+(p.statSuffix||""),W-pad,y+u*11.6);
-   x.strokeStyle=p.c1;x.lineWidth=Math.max(2,u*.45);x.beginPath();
-   x.moveTo(W-pad,y+u*13.6);x.lineTo(W-pad-u*14*a,y+u*13.6);x.stroke();
-   x.restore();
-   y+=hStat;
-  }
-
-  /* ---------- جيج ---------- */
-  if(p.showGauge){
-   const R=u*7.4;
-   const cx=W/2, cy=y+R*1.08;
-   const a0=Math.PI*0.75,a1=Math.PI*2.25;
-   x.lineWidth=Math.max(2,u*1.6);x.lineCap="round";
-   x.strokeStyle="#ffffff1f";x.beginPath();x.arc(cx,cy,R,a0,a1);x.stroke();
-   const gv=Math.max(0,Math.min(100,p.gauge||0))*ez(Math.min(1,tt/1.4))/100;
-   const g2=x.createLinearGradient(cx-R,0,cx+R,0);g2.addColorStop(0,p.c1);g2.addColorStop(1,p.ok);
-   x.strokeStyle=g2;x.beginPath();x.arc(cx,cy,R,a0,a0+(a1-a0)*gv);x.stroke();
-   x.textAlign="center";x.fillStyle=p.fg;x.font="800 "+Math.round(u*3.1)+"px Cairo,Tajawal,sans-serif";
-   x.fillText(Math.round(gv*100)+"%",cx,cy+u*.7);
-   x.fillStyle=p.dim;x.font="600 "+Math.round(u*1.6)+"px Cairo,Tajawal,sans-serif";
-   x.fillText(String(p.gaugeLabel||""),cx,cy+u*3.2);
-   y+=hGauge;
-  }
-
-  /* ---------- شرائح الفرق ---------- */
-  if(p.showChips&&chips.length){
-   let cx=W-pad;
-   chips.forEach((txt,i)=>{
-    const a=ez(Math.max(0,Math.min(1,(tt-.35-i*.2)/.5)));
-    if(a<=0)return;
-    const fs=Math.round(u*2.0);
-    x.font="700 "+fs+"px Cairo,Tajawal,sans-serif";
-    const tw=x.measureText(txt).width,chW=tw+u*4.2,chH=u*4.4;
-    const dx=(1-a)*u*6;
-    x.globalAlpha=a;
-    x.fillStyle=i===0?p.ok:p.warn;
-    rr(x,cx-chW+dx,y+u*.6,chW,chH,chH/2);x.fill();
-    x.fillStyle="#0a0d14";x.textAlign="center";
-    x.fillText(txt,cx-chW/2+dx,y+u*.6+chH/2+fs*.36);
-    x.globalAlpha=1;x.textAlign="right";
-    cx-=chW+u*1.6;
-   });
-   y+=hChips;
-  }
-
-  /* ---------- كول أوت ---------- */
-  if(p.showCallout&&p.callout){
-   const a=ez(Math.max(0,Math.min(1,(tt-.7)/.55)));
-   if(a>0){
-    const fs=Math.round(u*2.1),fs2=Math.round(u*1.7);
-    x.font="800 "+fs+"px Cairo,Tajawal,sans-serif";
-    const t1=String(p.callout||""),t2=String(p.calloutSub||"");
-    const w1=x.measureText(t1).width;
-    x.font="600 "+fs2+"px Cairo,Tajawal,sans-serif";
-    const w2=x.measureText(t2).width;
-    const bw=Math.max(w1,w2)+u*5,bh=u*8.4;
-    const bx=W-pad-bw;
-    x.globalAlpha=a;
-    x.fillStyle="#131a2b";rr(x,bx,y+u*.6,bw,bh,u*1.8);x.fill();
-    x.strokeStyle=p.c1;x.lineWidth=Math.max(1,u*.2);x.stroke();
-    x.beginPath();x.moveTo(bx+bw-u*6,y+u*.6+bh);x.lineTo(bx+bw-u*4,y+u*.6+bh+u*1.6);x.lineTo(bx+bw-u*2.4,y+u*.6+bh);x.closePath();
-    x.fillStyle="#131a2b";x.fill();
-    x.textAlign="right";x.direction="rtl";
-    x.fillStyle=p.fg;x.font="800 "+fs+"px Cairo,Tajawal,sans-serif";
-    x.fillText(t1,bx+bw-u*2.5,y+u*3.6);
-    x.fillStyle=p.dim;x.font="600 "+fs2+"px Cairo,Tajawal,sans-serif";
-    x.fillText(t2,bx+bw-u*2.5,y+u*6.6);
-    x.globalAlpha=1;
-   }
-   y+=hCall;
-  }
-
-  /* ---------- شريط الأخبار ---------- */
-  if(p.showTicker&&tickItems.length){
-   const th=u*5.4;
-   x.fillStyle="#0e1422f2";rr(x,pad,y+u*.6,W-pad*2,th,th*.28);x.fill();
-   x.strokeStyle=p.c1;x.lineWidth=Math.max(1,u*.15);x.stroke();
-   x.save();rr(x,pad,y+u*.6,W-pad*2,th,th*.28);x.clip();
-   const line=tickItems.join("   •   ");
-   const fs=Math.round(u*2.1);x.font="700 "+fs+"px Cairo,Tajawal,sans-serif";
-   const lw=x.measureText(line).width+u*8;
-   const off=((tt*W*0.10)%lw);
-   x.textAlign="right";x.fillStyle=p.fg;
-   for(let i=0;i<3;i++)x.fillText(line,W-pad-u*2-off+i*lw,y+u*.6+th/2+fs*.36);
-   x.restore();
-   y+=hTick;
-  }
-
-  /* ---------- سطر المصدر ---------- */
-  if(p.showCite){
-   x.textAlign="right";x.fillStyle=p.dim;
-   x.font="600 "+Math.round(u*1.7)+"px Cairo,Tajawal,sans-serif";
-   x.fillText(String(p.cite||""),W-pad,y+u*2.8);
-  }
- }
-
- function ui(h,ctx){
-  const p=ctx.get();
-  const box=document.createElement("div");
-  const v=k=>String(p[k]==null?"":p[k]).replace(/"/g,"&quot;");
-  const opt=(val,label)=>'<option value="'+val+'"'+(String(p.anchor||"bottom")===val?" selected":"")+'>'+label+'</option>';
-  box.innerHTML=`
-   <label class="ds-lab">مكان الكتلة</label>
-   <select class="ds-in" id="dxA">${opt("top","فوق")}${opt("center","وسط")}${opt("bottom","تحت")}</select>
+(()=>{(function(){const F="datachips",P={w:1080,h:1920,anchor:"bottom",bgOn:0,bg:"#080b14",fg:"#eef1ff",dim:"#8b93a7",c1:"#6c8cff",c2:"#ff7ab6",ok:"#4ade80",warn:"#ffc442",showStat:1,statLabel:"\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062D\u0644\u0642\u0629",statVal:310,statSuffix:"%",statFrom:0,showGauge:1,gauge:72,gaugeLabel:"\u0646\u0633\u0628\u0629 \u0627\u0644\u0625\u0646\u062C\u0627\u0632",showChips:1,chips:`+12% \u0639\u0646 \u0627\u0644\u0634\u0647\u0631 \u0627\u0644\u0644\u064A \u0641\u0627\u062A
++34% \u0639\u0646 \u0646\u0641\u0633 \u0627\u0644\u0641\u062A\u0631\u0629`,showCallout:1,callout:"\u0623\u0639\u0644\u0649 \u0631\u0642\u0645",calloutSub:"\u0623\u0628\u0631\u064A\u0644 \u2014 81%",showTicker:1,ticker:"\u0646\u0645\u0648 \u0627\u0644\u0634\u0647\u0631 \u062F\u0647 \u2022 \u0623\u0639\u0644\u0649 \u0631\u0642\u0645 \u0641\u064A 6 \u0634\u0647\u0648\u0631 \u2022 \u0627\u0644\u062D\u0635\u0629 \u0645\u0646 \u0627\u0644\u0633\u0648\u0642 \u0628\u062A\u0632\u064A\u062F",showCite:1,cite:"\u0627\u0644\u0645\u0635\u062F\u0631: \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u0644\u0642\u0629 \u2014 \u062A\u062C\u0645\u064A\u0639 \u0628\u0643\u0648\u062F \u0627\u0644\u0645\u062D\u0631\u0631",dur:6,spd:1},M=i=>1-Math.pow(1-Math.max(0,Math.min(1,i)),3),V=i=>{const l=Math.abs(i);return l>=1e9?(i/1e9).toFixed(l>=1e10?0:1).replace(/\.0$/,"")+" \u0645\u0644\u064A\u0627\u0631":l>=1e6?(i/1e6).toFixed(l>=1e7?0:1).replace(/\.0$/,"")+" \u0645\u0644\u064A\u0648\u0646":l>=1e4?Math.round(i/1e3)+" \u0623\u0644\u0641":String(Math.round(i*10)/10).replace(/\.0$/,"")};function C(i,l,n,x,t,s){s=Math.max(0,Math.min(s,Math.min(x,t)/2)),i.beginPath(),i.moveTo(l+s,n),i.arcTo(l+x,n,l+x,n+t,s),i.arcTo(l+x,n+t,l,n+t,s),i.arcTo(l,n+t,l,n,s),i.arcTo(l,n,l+x,n,s),i.closePath()}function W(i,l,n,x){const t=i.getContext("2d"),s=i.width,r=i.height;t.setTransform(1,0,0,1,0,0),t.clearRect(0,0,s,r),l.bgOn&&(t.fillStyle=l.bg,t.fillRect(0,0,s,r));const a=Math.min(s,r)/100,e=Math.round(a*7),g=Math.max(.1,l.spd||1),w=n*g,v=String(l.anchor||"bottom"),y=String(l.chips||"").split(/\n+/).filter(Boolean).slice(0,3),O=String(l.ticker||"").split(/[•\n]+/).map(o=>o.trim()).filter(Boolean),k=l.showStat?a*15:0,$=l.showGauge?a*19:0,L=l.showChips?y.length*a*5.6+a*1.4:0,A=l.showCallout?a*10:0,j=l.showTicker&&O.length?a*7:0,E=l.showCite?a*4:0,G=k+$+L+A+j+E;let c=v==="top"?e:v==="center"?(r-G)/2:r-e-G;if(l.showStat){const o=M(Math.min(1,w/1));t.save(),t.globalAlpha=Math.min(1,w/.4+.001),t.textAlign="right",t.direction="rtl",t.fillStyle=l.dim,t.font="600 "+Math.round(a*2.2)+"px Cairo,Tajawal,sans-serif",t.fillText(String(l.statLabel||""),s-e,c+a*2.4);const d=(+l.statFrom||0)+((+l.statVal||0)-(+l.statFrom||0))*o;t.fillStyle=l.fg,t.font="800 "+Math.round(a*8.4)+"px Cairo,Tajawal,sans-serif",t.fillText(V(d)+(l.statSuffix||""),s-e,c+a*11.6),t.strokeStyle=l.c1,t.lineWidth=Math.max(2,a*.45),t.beginPath(),t.moveTo(s-e,c+a*13.6),t.lineTo(s-e-a*14*o,c+a*13.6),t.stroke(),t.restore(),c+=k}if(l.showGauge){const o=a*7.4,d=s/2,h=c+o*1.08,u=Math.PI*.75,b=Math.PI*2.25;t.lineWidth=Math.max(2,a*1.6),t.lineCap="round",t.strokeStyle="#ffffff1f",t.beginPath(),t.arc(d,h,o,u,b),t.stroke();const S=Math.max(0,Math.min(100,l.gauge||0))*M(Math.min(1,w/1.4))/100,m=t.createLinearGradient(d-o,0,d+o,0);m.addColorStop(0,l.c1),m.addColorStop(1,l.ok),t.strokeStyle=m,t.beginPath(),t.arc(d,h,o,u,u+(b-u)*S),t.stroke(),t.textAlign="center",t.fillStyle=l.fg,t.font="800 "+Math.round(a*3.1)+"px Cairo,Tajawal,sans-serif",t.fillText(Math.round(S*100)+"%",d,h+a*.7),t.fillStyle=l.dim,t.font="600 "+Math.round(a*1.6)+"px Cairo,Tajawal,sans-serif",t.fillText(String(l.gaugeLabel||""),d,h+a*3.2),c+=$}if(l.showChips&&y.length){let o=s-e;y.forEach((d,h)=>{const u=M(Math.max(0,Math.min(1,(w-.35-h*.2)/.5)));if(u<=0)return;const b=Math.round(a*2);t.font="700 "+b+"px Cairo,Tajawal,sans-serif";const S=t.measureText(d).width,m=S+a*4.2,f=a*4.4,p=(1-u)*a*6;t.globalAlpha=u,t.fillStyle=h===0?l.ok:l.warn,C(t,o-m+p,c+a*.6,m,f,f/2),t.fill(),t.fillStyle="#0a0d14",t.textAlign="center",t.fillText(d,o-m/2+p,c+a*.6+f/2+b*.36),t.globalAlpha=1,t.textAlign="right",o-=m+a*1.6}),c+=L}if(l.showCallout&&l.callout){const o=M(Math.max(0,Math.min(1,(w-.7)/.55)));if(o>0){const d=Math.round(a*2.1),h=Math.round(a*1.7);t.font="800 "+d+"px Cairo,Tajawal,sans-serif";const u=String(l.callout||""),b=String(l.calloutSub||""),S=t.measureText(u).width;t.font="600 "+h+"px Cairo,Tajawal,sans-serif";const m=t.measureText(b).width,f=Math.max(S,m)+a*5,p=a*8.4,T=s-e-f;t.globalAlpha=o,t.fillStyle="#131a2b",C(t,T,c+a*.6,f,p,a*1.8),t.fill(),t.strokeStyle=l.c1,t.lineWidth=Math.max(1,a*.2),t.stroke(),t.beginPath(),t.moveTo(T+f-a*6,c+a*.6+p),t.lineTo(T+f-a*4,c+a*.6+p+a*1.6),t.lineTo(T+f-a*2.4,c+a*.6+p),t.closePath(),t.fillStyle="#131a2b",t.fill(),t.textAlign="right",t.direction="rtl",t.fillStyle=l.fg,t.font="800 "+d+"px Cairo,Tajawal,sans-serif",t.fillText(u,T+f-a*2.5,c+a*3.6),t.fillStyle=l.dim,t.font="600 "+h+"px Cairo,Tajawal,sans-serif",t.fillText(b,T+f-a*2.5,c+a*6.6),t.globalAlpha=1}c+=A}if(l.showTicker&&O.length){const o=a*5.4;t.fillStyle="#0e1422f2",C(t,e,c+a*.6,s-e*2,o,o*.28),t.fill(),t.strokeStyle=l.c1,t.lineWidth=Math.max(1,a*.15),t.stroke(),t.save(),C(t,e,c+a*.6,s-e*2,o,o*.28),t.clip();const d=O.join("   \u2022   "),h=Math.round(a*2.1);t.font="700 "+h+"px Cairo,Tajawal,sans-serif";const u=t.measureText(d).width+a*8,b=w*s*.1%u;t.textAlign="right",t.fillStyle=l.fg;for(let S=0;S<3;S++)t.fillText(d,s-e-a*2-b+S*u,c+a*.6+o/2+h*.36);t.restore(),c+=j}l.showCite&&(t.textAlign="right",t.fillStyle=l.dim,t.font="600 "+Math.round(a*1.7)+"px Cairo,Tajawal,sans-serif",t.fillText(String(l.cite||""),s-e,c+a*2.8))}function I(i,l){const n=l.get(),x=document.createElement("div"),t=e=>String(n[e]==null?"":n[e]).replace(/"/g,"&quot;"),s=(e,g)=>'<option value="'+e+'"'+(String(n.anchor||"bottom")===e?" selected":"")+">"+g+"</option>";x.innerHTML=`
+   <label class="ds-lab">\u0645\u0643\u0627\u0646 \u0627\u0644\u0643\u062A\u0644\u0629</label>
+   <select class="ds-in" id="dxA">${s("top","\u0641\u0648\u0642")}${s("center","\u0648\u0633\u0637")}${s("bottom","\u062A\u062D\u062A")}</select>
    <div class="ds-row" style="gap:6px">
-    <div style="flex:1"><label class="ds-lab">اسم الرقم</label><input class="ds-in" id="dxSL" value="${v("statLabel")}"></div>
-    <div style="flex:1"><label class="ds-lab">الرقم</label><input class="ds-in" id="dxSV" type="number" value="${p.statVal||0}"></div>
+    <div style="flex:1"><label class="ds-lab">\u0627\u0633\u0645 \u0627\u0644\u0631\u0642\u0645</label><input class="ds-in" id="dxSL" value="${t("statLabel")}"></div>
+    <div style="flex:1"><label class="ds-lab">\u0627\u0644\u0631\u0642\u0645</label><input class="ds-in" id="dxSV" type="number" value="${n.statVal||0}"></div>
    </div>
    <div class="ds-row" style="gap:6px">
-    <div style="flex:1"><label class="ds-lab">الوحدة</label><input class="ds-in" id="dxSS" value="${v("statSuffix")}"></div>
-    <div style="flex:1"><label class="ds-lab">يبدأ العدّ من</label><input class="ds-in" id="dxSF" type="number" value="${p.statFrom||0}"></div>
+    <div style="flex:1"><label class="ds-lab">\u0627\u0644\u0648\u062D\u062F\u0629</label><input class="ds-in" id="dxSS" value="${t("statSuffix")}"></div>
+    <div style="flex:1"><label class="ds-lab">\u064A\u0628\u062F\u0623 \u0627\u0644\u0639\u062F\u0651 \u0645\u0646</label><input class="ds-in" id="dxSF" type="number" value="${n.statFrom||0}"></div>
    </div>
    <div class="ds-row" style="gap:6px">
-    <div style="flex:1"><label class="ds-lab">الجيج (0–100)</label><input class="ds-in" id="dxG" type="number" min="0" max="100" value="${p.gauge||0}"></div>
-    <div style="flex:1"><label class="ds-lab">اسم الجيج</label><input class="ds-in" id="dxGL" value="${v("gaugeLabel")}"></div>
+    <div style="flex:1"><label class="ds-lab">\u0627\u0644\u062C\u064A\u062C (0\u2013100)</label><input class="ds-in" id="dxG" type="number" min="0" max="100" value="${n.gauge||0}"></div>
+    <div style="flex:1"><label class="ds-lab">\u0627\u0633\u0645 \u0627\u0644\u062C\u064A\u062C</label><input class="ds-in" id="dxGL" value="${t("gaugeLabel")}"></div>
    </div>
-   <label class="ds-lab">شرائح الفرق (سطر لكل شريحة)</label><textarea class="ds-in" id="dxC" rows="2">${p.chips||""}</textarea>
-   <label class="ds-lab">كول أوت</label><input class="ds-in" id="dxCO" value="${v("callout")}">
-   <input class="ds-in" id="dxCO2" value="${v("calloutSub")}">
-   <label class="ds-lab">شريط الأخبار (افصل بـ •)</label><textarea class="ds-in" id="dxTK" rows="2">${p.ticker||""}</textarea>
-   <label class="ds-lab">سطر المصدر</label><input class="ds-in" id="dxCite" value="${v("cite")}">
+   <label class="ds-lab">\u0634\u0631\u0627\u0626\u062D \u0627\u0644\u0641\u0631\u0642 (\u0633\u0637\u0631 \u0644\u0643\u0644 \u0634\u0631\u064A\u062D\u0629)</label><textarea class="ds-in" id="dxC" rows="2">${n.chips||""}</textarea>
+   <label class="ds-lab">\u0643\u0648\u0644 \u0623\u0648\u062A</label><input class="ds-in" id="dxCO" value="${t("callout")}">
+   <input class="ds-in" id="dxCO2" value="${t("calloutSub")}">
+   <label class="ds-lab">\u0634\u0631\u064A\u0637 \u0627\u0644\u0623\u062E\u0628\u0627\u0631 (\u0627\u0641\u0635\u0644 \u0628\u0640 \u2022)</label><textarea class="ds-in" id="dxTK" rows="2">${n.ticker||""}</textarea>
+   <label class="ds-lab">\u0633\u0637\u0631 \u0627\u0644\u0645\u0635\u062F\u0631</label><input class="ds-in" id="dxCite" value="${t("cite")}">
    <div class="ds-row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
-    <button class="ds-btn" id="dxO1">الرقم</button><button class="ds-btn" id="dxO2">الجيج</button>
-    <button class="ds-btn" id="dxO3">شرائح الفرق</button><button class="ds-btn" id="dxO4">كول أوت</button>
-    <button class="ds-btn" id="dxO5">شريط الأخبار</button><button class="ds-btn" id="dxO6">سطر المصدر</button>
-    <button class="ds-btn" id="dxO7">الخلفية</button>
-   </div>`;
-  h.appendChild(box);
-  const g=id=>box.querySelector("#"+id);
-  const set=(k,val)=>{p[k]=val;ctx.set({[k]:val})};
-  g("dxA").onchange=e=>set("anchor",e.target.value);
-  g("dxSL").oninput=e=>set("statLabel",e.target.value);
-  g("dxSV").oninput=e=>set("statVal",+e.target.value||0);
-  g("dxSS").oninput=e=>set("statSuffix",e.target.value);
-  g("dxSF").oninput=e=>set("statFrom",+e.target.value||0);
-  g("dxG").oninput=e=>set("gauge",Math.max(0,Math.min(100,+e.target.value||0)));
-  g("dxGL").oninput=e=>set("gaugeLabel",e.target.value);
-  g("dxC").oninput=e=>set("chips",e.target.value);
-  g("dxCO").oninput=e=>set("callout",e.target.value);
-  g("dxCO2").oninput=e=>set("calloutSub",e.target.value);
-  g("dxTK").oninput=e=>set("ticker",e.target.value);
-  g("dxCite").oninput=e=>set("cite",e.target.value);
-  [["dxO1","showStat"],["dxO2","showGauge"],["dxO3","showChips"],["dxO4","showCallout"],["dxO5","showTicker"],["dxO6","showCite"],["dxO7","bgOn"]].forEach(([id,k])=>{
-   const b=g(id);const paint=()=>b.classList.toggle("on",!!p[k]);
-   paint();b.onclick=()=>{set(k,p[k]?0:1);setTimeout(paint,30)};
-  });
- }
-
- STC.reg({id:ID,name:"شرائح أرقام (تراكب)",cat:"إنفوجرافيك",icon:IG("chart",16),
-  desc:"عناصر مستقلة على خلفية شفافة: رقم كبير بيعدّ، جيج، شرائح فرق، كول أوت، شريط أخبار، سطر مصدر — شغّل اللي تحبه بس",
-  help:"ده قالب تراكب: الخلفية شفافة افتراضيًا، فبيتحط فوق أي فيديو في التايم لاين. اختار مكان الكتلة (فوق/وسط/تحت) وشغّل العناصر اللي عايزها من الزراير تحت. لو عايز خلفية غامقة شغّل زر «الخلفية».",
-  defaults:()=>JSON.parse(JSON.stringify(DEF)),
-  size:p=>({w:p.w,h:p.h}),
-  render,ui,destroy(){}
- });
-})();
+    <button class="ds-btn" id="dxO1">\u0627\u0644\u0631\u0642\u0645</button><button class="ds-btn" id="dxO2">\u0627\u0644\u062C\u064A\u062C</button>
+    <button class="ds-btn" id="dxO3">\u0634\u0631\u0627\u0626\u062D \u0627\u0644\u0641\u0631\u0642</button><button class="ds-btn" id="dxO4">\u0643\u0648\u0644 \u0623\u0648\u062A</button>
+    <button class="ds-btn" id="dxO5">\u0634\u0631\u064A\u0637 \u0627\u0644\u0623\u062E\u0628\u0627\u0631</button><button class="ds-btn" id="dxO6">\u0633\u0637\u0631 \u0627\u0644\u0645\u0635\u062F\u0631</button>
+    <button class="ds-btn" id="dxO7">\u0627\u0644\u062E\u0644\u0641\u064A\u0629</button>
+   </div>`,i.appendChild(x);const r=e=>x.querySelector("#"+e),a=(e,g)=>{n[e]=g,l.set({[e]:g})};r("dxA").onchange=e=>a("anchor",e.target.value),r("dxSL").oninput=e=>a("statLabel",e.target.value),r("dxSV").oninput=e=>a("statVal",+e.target.value||0),r("dxSS").oninput=e=>a("statSuffix",e.target.value),r("dxSF").oninput=e=>a("statFrom",+e.target.value||0),r("dxG").oninput=e=>a("gauge",Math.max(0,Math.min(100,+e.target.value||0))),r("dxGL").oninput=e=>a("gaugeLabel",e.target.value),r("dxC").oninput=e=>a("chips",e.target.value),r("dxCO").oninput=e=>a("callout",e.target.value),r("dxCO2").oninput=e=>a("calloutSub",e.target.value),r("dxTK").oninput=e=>a("ticker",e.target.value),r("dxCite").oninput=e=>a("cite",e.target.value),[["dxO1","showStat"],["dxO2","showGauge"],["dxO3","showChips"],["dxO4","showCallout"],["dxO5","showTicker"],["dxO6","showCite"],["dxO7","bgOn"]].forEach(([e,g])=>{const w=r(e),v=()=>w.classList.toggle("on",!!n[g]);v(),w.onclick=()=>{a(g,n[g]?0:1),setTimeout(v,30)}})}STC.reg({id:F,name:"\u0634\u0631\u0627\u0626\u062D \u0623\u0631\u0642\u0627\u0645 (\u062A\u0631\u0627\u0643\u0628)",cat:"\u0625\u0646\u0641\u0648\u062C\u0631\u0627\u0641\u064A\u0643",icon:IG("chart",16),desc:"\u0639\u0646\u0627\u0635\u0631 \u0645\u0633\u062A\u0642\u0644\u0629 \u0639\u0644\u0649 \u062E\u0644\u0641\u064A\u0629 \u0634\u0641\u0627\u0641\u0629: \u0631\u0642\u0645 \u0643\u0628\u064A\u0631 \u0628\u064A\u0639\u062F\u0651\u060C \u062C\u064A\u062C\u060C \u0634\u0631\u0627\u0626\u062D \u0641\u0631\u0642\u060C \u0643\u0648\u0644 \u0623\u0648\u062A\u060C \u0634\u0631\u064A\u0637 \u0623\u062E\u0628\u0627\u0631\u060C \u0633\u0637\u0631 \u0645\u0635\u062F\u0631 \u2014 \u0634\u063A\u0651\u0644 \u0627\u0644\u0644\u064A \u062A\u062D\u0628\u0647 \u0628\u0633",help:"\u062F\u0647 \u0642\u0627\u0644\u0628 \u062A\u0631\u0627\u0643\u0628: \u0627\u0644\u062E\u0644\u0641\u064A\u0629 \u0634\u0641\u0627\u0641\u0629 \u0627\u0641\u062A\u0631\u0627\u0636\u064A\u064B\u0627\u060C \u0641\u0628\u064A\u062A\u062D\u0637 \u0641\u0648\u0642 \u0623\u064A \u0641\u064A\u062F\u064A\u0648 \u0641\u064A \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646. \u0627\u062E\u062A\u0627\u0631 \u0645\u0643\u0627\u0646 \u0627\u0644\u0643\u062A\u0644\u0629 (\u0641\u0648\u0642/\u0648\u0633\u0637/\u062A\u062D\u062A) \u0648\u0634\u063A\u0651\u0644 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u0644\u064A \u0639\u0627\u064A\u0632\u0647\u0627 \u0645\u0646 \u0627\u0644\u0632\u0631\u0627\u064A\u0631 \u062A\u062D\u062A. \u0644\u0648 \u0639\u0627\u064A\u0632 \u062E\u0644\u0641\u064A\u0629 \u063A\u0627\u0645\u0642\u0629 \u0634\u063A\u0651\u0644 \u0632\u0631 \xAB\u0627\u0644\u062E\u0644\u0641\u064A\u0629\xBB.",defaults:()=>JSON.parse(JSON.stringify(P)),size:i=>({w:i.w,h:i.h}),render:W,ui:I,destroy(){}})})();})();

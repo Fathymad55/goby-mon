@@ -1,9 +1,4 @@
-/* Goby mon — صندوق بيانات المشروع + زر تشغيل أخضر + شريط تمرير أخضر للمعاينة.
-   خفيف: قراءة S فقط، وبيكتب في الـDOM لما القيمة تتغير. */
-(function(){
- if(window.__PINFO)return;window.__PINFO=1;
- const st=document.createElement("style");
- st.textContent=`
+(()=>{(function(){if(window.__PINFO)return;window.__PINFO=1;const c=document.createElement("style");c.textContent=`
 #lanes .lane{contain:layout style;content-visibility:auto;contain-intrinsic-size:auto 44px}
 #pinfo{margin:8px 10px 4px;padding:8px 10px;border:1px solid var(--ln,#2a2f3a);border-radius:10px;background:rgba(255,255,255,.03);font-size:12px}
 #pinfo b{display:block;margin-bottom:6px;font-size:12px}
@@ -16,42 +11,4 @@
 #pvScrub{flex:1 1 120px;min-width:90px;max-width:100%;accent-color:#22c55e;height:8px;cursor:pointer;direction:rtl}
 #pvScrub::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(270deg,#22c55e var(--p,0%),#2b3140 var(--p,0%))}
 #pvScrub::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#22c55e;margin-top:-4px;border:2px solid #fff}
-`;
- document.head.appendChild(st);
- const $=s=>document.querySelector(s);
- const tc=s=>{s=Math.max(0,+s||0);const m=Math.floor(s/60),x=s-m*60;return String(m).padStart(2,"0")+":"+x.toFixed(2).padStart(5,"0")};
- function mount(){
-  const insp=$("#insp"),ctl=$("#ctl");
-  if(!insp||!ctl||typeof S==="undefined")return setTimeout(mount,400);
-  if(!$("#pinfo")){
-   const b=document.createElement("div");b.id="pinfo";
-   b.innerHTML='<div class="inspTop"><span class="t">الخصائص</span><span class="k">بيانات المشروع</span></div><div class="projBlk"><div><label>الكادر</label><b id="piSz"></b></div><div><label>المعدل</label><b id="piFps"></b></div><div><label>المدة</label><b id="piDur"></b></div></div>';
-   insp.prepend(b);
-   new MutationObserver(()=>{const x=$("#pinfo")||b;if(insp.firstChild!==x)insp.prepend(x)}).observe(insp,{childList:true});
-  }
-  if(!$("#pvScrub")){
-   const r=document.createElement("input");r.type="range";r.id="pvScrub";r.min=0;r.max=1000;r.step=1;r.value=0;r.title="شريط التشغيل";
-   const sp=ctl.querySelector('span[style*="flex:1"]');ctl.insertBefore(r,sp||null);
-   let drag=0;
-   r.addEventListener("pointerdown",()=>{drag=1});r.addEventListener("pointerup",()=>{drag=0});
-   r.addEventListener("input",()=>{try{seek(S.dur*r.value/1000)}catch(e){}});
-   r._drag=()=>drag;
-  }
-  let last="";
-  (function loop(){
-   try{
-    const pb=$("#play");if(pb)pb.classList.toggle("pl",!!S.playing);
-    const f=$("#fpsSel"),fps=f?f.value:"30";
-    const k=S.w+"|"+S.h+"|"+fps+"|"+S.dur+"|"+Math.round(S.t*30);
-    if(k!==last){
-     last=k;
-     $("#piSz").textContent=S.w+" × "+S.h;$("#piFps").textContent=fps+" fps";$("#piDur").textContent=tc(S.dur);
-     const r=$("#pvScrub");
-     if(r&&!(r._drag&&r._drag())){const v=S.dur>0?Math.round(S.t/S.dur*1000):0;r.value=v;r.style.setProperty("--p",(v/10)+"%")}
-    }
-   }catch(e){}
-   requestAnimationFrame(loop);
-  })();
- }
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
-})();
+`,document.head.appendChild(c);const n=e=>document.querySelector(e),b=e=>{e=Math.max(0,+e||0);const r=Math.floor(e/60),p=e-r*60;return String(r).padStart(2,"0")+":"+p.toFixed(2).padStart(5,"0")};function d(){const e=n("#insp"),r=n("#ctl");if(!e||!r||typeof S>"u")return setTimeout(d,400);if(!n("#pinfo")){const t=document.createElement("div");t.id="pinfo",t.innerHTML='<div class="inspTop"><span class="t">\u0627\u0644\u062E\u0635\u0627\u0626\u0635</span><span class="k">\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0634\u0631\u0648\u0639</span></div><div class="projBlk"><div><label>\u0627\u0644\u0643\u0627\u062F\u0631</label><b id="piSz"></b></div><div><label>\u0627\u0644\u0645\u0639\u062F\u0644</label><b id="piFps"></b></div><div><label>\u0627\u0644\u0645\u062F\u0629</label><b id="piDur"></b></div></div>',e.prepend(t),new MutationObserver(()=>{const i=n("#pinfo")||t;e.firstChild!==i&&e.prepend(i)}).observe(e,{childList:!0})}if(!n("#pvScrub")){const t=document.createElement("input");t.type="range",t.id="pvScrub",t.min="0",t.max="1000",t.step="1",t.value="0",t.title="\u0634\u0631\u064A\u0637 \u0627\u0644\u062A\u0634\u063A\u064A\u0644";const i=r.querySelector('span[style*="flex:1"]');r.insertBefore(t,i||null);let a=0;t.addEventListener("pointerdown",()=>{a=1}),t.addEventListener("pointerup",()=>{a=0}),t.addEventListener("input",()=>{try{seek(S.dur*+t.value/1e3)}catch{}}),t._drag=()=>a}let p="";(function t(){try{const i=n("#play");i&&i.classList.toggle("pl",!!S.playing);const a=n("#fpsSel"),l=a?a.value:"30",s=S.w+"|"+S.h+"|"+l+"|"+S.dur+"|"+Math.round(S.t*30);if(s!==p){p=s,n("#piSz").textContent=S.w+" \xD7 "+S.h,n("#piFps").textContent=l+" fps",n("#piDur").textContent=b(S.dur);const o=n("#pvScrub");if(o&&!(o._drag&&o._drag())){const u=S.dur>0?Math.round(S.t/S.dur*1e3):0;o.value=u,o.style.setProperty("--p",u/10+"%")}}}catch{}requestAnimationFrame(t)})()}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",d):d()})();})();

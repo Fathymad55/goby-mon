@@ -1,264 +1,31 @@
-/* imggen.js — توليد صور جوّه المحرر (Cloudflare Workers AI · FLUX.1 schnell).
-   الوصف → صورة → تتحفظ في مكتبة المشروع وتنزل على التايم لاين زي أي ميديا.
-
-   ليه فيه نقطة وسيط (endpoint) وليس نداء مباشر لـCloudflare:
-   api.cloudflare.com مش بيرجّع Access-Control-Allow-Origin، فالمتصفح بيمنع النداء
-   من صفحة البرنامج (اتأكدت بطلب OPTIONS وPOST من أصل الصفحة: مفيش هيدر CORS).
-   فالنداء بيعدّي على وسيط صغير (Cloudflare Worker أو أي بروكسي بنملكه)، والوسيط
-   هو اللي شايل التوكن. الوسيط مش منشور لحد ما يتقرر — البرنامج بيقول للمستخدم
-   بوضوح إن التوليد محتاج تفعيل بدل ما يفشل بالسكوت.
-
-   قواعد السلامة المطبّقة:
-   - المفتاح/التوكن مايتكتبش في الكود ولا في اللوج؛ بيتخزن على جهاز المستخدم بس.
-   - مهلة ٦٠ ثانية مع رسالة بعد ٥ ث، وزرار إلغاء.
-   - منع التكرار: طلب مطابق شغّال مايتبعتش تاني، والنتيجة بتتكاش بالـprompt+النمط+المقاس.
-   - حد يومي ظاهر في النافذة، ورسالة مفهومة لو الحصة خلصت.
-*/
-(function(){
- if(window.__IMGGEN)return; window.__IMGGEN=1;
-
- const LS_EP="goby_img_endpoint", LS_KEY="goby_img_key", LS_DAY="goby_img_day";
- const CACHE_DB="gobyImgGen", CACHE_ST="images";
- const DEFAULT_ENDPOINT="https://goby-img.egytalk.workers.dev";  /* الوسيط المنشور على حساب كلاودفلير */
- const DAILY_CAP=200;                     /* سقف محلي: الحصة الحقيقية عند Cloudflare */
-
- const STYLES=[["photo","واقعي"],["illustration","رسم"],["cartoon","كرتون"],["3d","3D"],["anime","أنيمي"],["minimal","بسيط"]];
- const SIZES=[["1024x1024","مربع ١:١"],["1024x1792","طولي ٩:١٦"],["1792x1024","عريض ١٦:٩"]];
-
- const inflight=new Map();
-
- function cfg(){return {ep:localStorage.getItem(LS_EP)||DEFAULT_ENDPOINT, key:localStorage.getItem(LS_KEY)||""}}
- function setCfg(ep,key){ if(ep!=null)localStorage.setItem(LS_EP,String(ep).trim()); if(key!=null)localStorage.setItem(LS_KEY,String(key).trim()) }
- function todayKey(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
- function dayState(){
-  try{const j=JSON.parse(localStorage.getItem(LS_DAY)||"null");
-   if(j&&j.d===todayKey())return j;
-  }catch(e){}
-  const j={d:todayKey(),n:0};try{localStorage.setItem(LS_DAY,JSON.stringify(j))}catch(e){};return j;
- }
- function dayBump(n){const j=dayState();j.n=(j.n||0)+(n||1);try{localStorage.setItem(LS_DAY,JSON.stringify(j))}catch(e){};return j}
-
- /* ---------- كاش الصور ---------- */
- function db(){return new Promise((res,rej)=>{const r=indexedDB.open(CACHE_DB,1);
-  r.onupgradeneeded=()=>{try{r.result.createObjectStore(CACHE_ST)}catch(e){}};
-  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
- async function cacheGet(k){try{const d=await db();return await new Promise(res=>{const t=d.transaction(CACHE_ST,"readonly");
-  const q=t.objectStore(CACHE_ST).get(k);q.onsuccess=()=>res(q.result||null);q.onerror=()=>res(null)})}catch(e){return null}}
- async function cachePut(k,v){try{const d=await db();await new Promise(res=>{const t=d.transaction(CACHE_ST,"readwrite");
-  t.objectStore(CACHE_ST).put(v,k);t.oncomplete=res;t.onerror=res})}catch(e){}}
-
- /* ---------- النداء ---------- */
- function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return "g"+Math.abs(h)}
- function keyOf(o){return hash(o.prompt.trim().toLowerCase()+"|"+o.style+"|"+o.size)}
-
- async function callOnce(o,signal,onSlow){
-  const c=cfg();
-  if(!c.ep)throw new Error("NOCONF");
-  /* بنطلب دايمًا ١٠٢٤×١٠٢٤ من الموديل (flux) لأنه الأسرع والأدق، وبعدها بنقصّ للمقاس المطلوب */
-  const body={prompt:o.prompt,style:o.style,width:1024,height:1024,steps:o.steps||4};
-  const ctl=new AbortController();
-  const link=()=>{try{ctl.abort()}catch(e){}};
-  if(signal)signal.addEventListener("abort",link);
-  let slow=setTimeout(()=>{try{onSlow&&onSlow()}catch(e){}},5000);
-  const cap=setTimeout(()=>{try{ctl.abort("timeout")}catch(e){}},60000);
-  try{
-   const r=await fetch(c.ep,{method:"POST",signal:ctl.signal,
-     headers:Object.assign({"Content-Type":"application/json"},c.key?{"Authorization":"Bearer "+c.key}:{}),
-     body:JSON.stringify(body)});
-   if(!r.ok){
-    let msg="";try{const j=await r.json();msg=(j&&(j.error||j.message))||""}catch(e){}
-    if(r.status===401||r.status===403)throw new Error("KEY");
-    if(r.status===429)throw new Error("QUOTA");
-    throw new Error("HTTP "+r.status+(msg?" — "+msg:""));
-   }
-   const ct=(r.headers.get("Content-Type")||"").toLowerCase();
-   if(ct.indexOf("application/json")>=0){
-    const j=await r.json();
-    const b64=(j&&(j.image||j.result&&j.result.image))||"";
-    if(!b64)throw new Error("مفيش صورة في رد الخدمة");
-    return "data:image/png;base64,"+b64;
-   }
-   const blob=await r.blob();
-   return await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(new Error("مش قادر أقرا الصورة"));fr.readAsDataURL(blob)});
-  }finally{clearTimeout(slow);clearTimeout(cap);if(signal)signal.removeEventListener("abort",link)}
- }
-
- function errText(e){
-  const m=String(e&&e.message||e);
-  if(m==="NOCONF")return "التوليد محتاج تفعيل: افتح «إعدادات التوليد» وحط رابط الوسيط (Cloudflare Worker).\nالمتصفح ماينفعش يكلّم Cloudflare مباشرة لأن ردودهم من غير CORS — مش عطل في البرنامج.";
-  if(m==="KEY")return "المفتاح مش مقبول. راجع المفتاح في إعدادات التوليد.";
-  if(m==="QUOTA")return "الحصة اليومية خلصت (أو الخدمة بترفض الطلبات دلوقتي). جرّب بكرة أو استخدم مفتاح تاني.";
-  if(/Abort/i.test(m))return "اتلغى التوليد.";
-  if(/Failed to fetch|NetworkError|load failed/i.test(m))return "مش قادر أوصل للوسيط — اتأكد إن الرابط صح وإنه شغال (مشكلة شبكة أو CORS).";
-  return "فشل التوليد: "+m;
- }
-
- /* ---------- تطبيع المقاس ----------
-    الموديل (FLUX schnell) بيرجّع صورة مربّعة 1024×1024 دايمًا ويرفض أبعاد مخصّصة،
-    فبنقصّها من النص (cover) ونكبّرها لمقاس المشروع المختار. */
- function fitAspect(dataUrl,size){
-  return new Promise(res=>{
-   const p=String(size||"").split("x"), tw=+p[0]||0, th=+p[1]||0;
-   if(!tw||!th)return res(dataUrl);
-   const im=new Image();
-   im.onload=()=>{
-    try{
-     if(im.width===tw&&im.height===th)return res(dataUrl);
-     const c=document.createElement("canvas");c.width=tw;c.height=th;
-     const g=c.getContext("2d");
-     const k=Math.max(tw/im.width,th/im.height), w=im.width*k, h=im.height*k;
-     try{g.imageSmoothingQuality="high"}catch(e){}
-     g.drawImage(im,(tw-w)/2,(th-h)/2,w,h);
-     res(c.toDataURL("image/jpeg",0.94));
-    }catch(e){res(dataUrl)}
-   };
-   im.onerror=()=>res(dataUrl);
-   im.src=dataUrl;
-  });
- }
-
- /* ---------- مكتبة المشروع + التايم لاين ---------- */
- function addToProject(dataUrl,label,o){
-  return new Promise((res,rej)=>{
-   const im=new Image();
-   im.onload=()=>{
-    try{
-     const nm=label||("صورة مولّدة "+(o.prompt||"").slice(0,28));
-     const th=(typeof thumb==="function")?thumb((x,s)=>x.drawImage(im,0,0,s,s)):null;
-     const rec={name:nm,kind:"image",el:im,th,size:0,gen:{prompt:o.prompt,style:o.style,size:o.size,at:Date.now()}};
-     S.media.push(rec);
-     try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
-     /* على التايم لاين كليب ميديا حقيقي فيه عنصر الصورة — مسار «خلفية kind:img»
-        مش موجود في المحرك أصلاً (كان بيرسم لون سادة)، فالصورة ماكانتش بتظهر. */
-     addClip({type:"media",track:"media",kind:"image",name:nm,el:im,dur:5,p:{fit:"cover",kb:false,vol:0}});
-     try{buildTL();req();if(typeof save==="function")save()}catch(e){}
-     res(rec);
-    }catch(e){rej(e)}
-   };
-   im.onerror=()=>rej(new Error("الصورة وصلت بس مش قادر أقراها"));
-   im.src=dataUrl;
-  });
- }
-
- /* ---------- الواجهة ---------- */
- function ui(){
-  let ov=document.getElementById("imgGenOv");
-  if(ov)return ov;
-  ov=document.createElement("div"); ov.id="imgGenOv";
-  ov.style.cssText="position:fixed;inset:0;z-index:700;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px";
-  const d=dayState();
-  ov.innerHTML=`<div style="width:min(520px,96vw);max-height:92vh;overflow:auto;background:#141a24;border:1px solid #2b3a52;border-radius:16px;padding:14px;direction:rtl;color:#e8eefc;font-family:Cairo,system-ui,sans-serif">
+(()=>{(function(){if(window.__IMGGEN)return;window.__IMGGEN=1;const I="goby_img_endpoint",T="goby_img_key",v="goby_img_day",z="gobyImgGen",m="images",A="https://goby-img.egytalk.workers.dev",y=200,G=[["photo","\u0648\u0627\u0642\u0639\u064A"],["illustration","\u0631\u0633\u0645"],["cartoon","\u0643\u0631\u062A\u0648\u0646"],["3d","3D"],["anime","\u0623\u0646\u064A\u0645\u064A"],["minimal","\u0628\u0633\u064A\u0637"]],N=[["1024x1024","\u0645\u0631\u0628\u0639 \u0661:\u0661"],["1024x1792","\u0637\u0648\u0644\u064A \u0669:\u0661\u0666"],["1792x1024","\u0639\u0631\u064A\u0636 \u0661\u0666:\u0669"]],f=new Map;function C(){return{ep:localStorage.getItem(I)||A,key:localStorage.getItem(T)||""}}function O(e,n){e!=null&&localStorage.setItem(I,String(e).trim()),n!=null&&localStorage.setItem(T,String(n).trim())}function j(){const e=new Date;return e.getFullYear()+"-"+(e.getMonth()+1)+"-"+e.getDate()}function x(){try{const n=JSON.parse(localStorage.getItem(v)||"null");if(n&&n.d===j())return n}catch{}const e={d:j(),n:0};try{localStorage.setItem(v,JSON.stringify(e))}catch{}return e}function D(e){const n=x();n.n=(n.n||0)+(e||1);try{localStorage.setItem(v,JSON.stringify(n))}catch{}return n}function L(){return new Promise((e,n)=>{const t=indexedDB.open(z,1);t.onupgradeneeded=()=>{try{t.result.createObjectStore(m)}catch{}},t.onsuccess=()=>e(t.result),t.onerror=()=>n(t.error)})}async function P(e){try{const n=await L();return await new Promise(t=>{const o=n.transaction(m,"readonly").objectStore(m).get(e);o.onsuccess=()=>t(o.result||null),o.onerror=()=>t(null)})}catch{return null}}async function B(e,n){try{const t=await L();await new Promise(s=>{const o=t.transaction(m,"readwrite");o.objectStore(m).put(n,e),o.oncomplete=s,o.onerror=s})}catch{}}function K(e){let n=5381;for(let t=0;t<e.length;t++)n=(n<<5)+n+e.charCodeAt(t)|0;return"g"+Math.abs(n)}function $(e){return K(e.prompt.trim().toLowerCase()+"|"+e.style+"|"+e.size)}async function M(e,n,t){const s=C();if(!s.ep)throw new Error("NOCONF");const o={prompt:e.prompt,style:e.style,width:1024,height:1024,steps:e.steps||4},r=new AbortController,a=()=>{try{r.abort()}catch{}};n&&n.addEventListener("abort",a);let c=setTimeout(()=>{try{t&&t()}catch{}},5e3);const p=setTimeout(()=>{try{r.abort("timeout")}catch{}},6e4);try{const i=await fetch(s.ep,{method:"POST",signal:r.signal,headers:Object.assign({"Content-Type":"application/json"},s.key?{Authorization:"Bearer "+s.key}:{}),body:JSON.stringify(o)});if(!i.ok){let l="";try{const d=await i.json();l=d&&(d.error||d.message)||""}catch{}throw i.status===401||i.status===403?new Error("KEY"):i.status===429?new Error("QUOTA"):new Error("HTTP "+i.status+(l?" \u2014 "+l:""))}if((i.headers.get("Content-Type")||"").toLowerCase().indexOf("application/json")>=0){const l=await i.json(),d=l&&(l.image||l.result&&l.result.image)||"";if(!d)throw new Error("\u0645\u0641\u064A\u0634 \u0635\u0648\u0631\u0629 \u0641\u064A \u0631\u062F \u0627\u0644\u062E\u062F\u0645\u0629");return"data:image/png;base64,"+d}const b=await i.blob();return await new Promise((l,d)=>{const u=new FileReader;u.onload=()=>l(u.result),u.onerror=()=>d(new Error("\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0642\u0631\u0627 \u0627\u0644\u0635\u0648\u0631\u0629")),u.readAsDataURL(b)})}finally{clearTimeout(c),clearTimeout(p),n&&n.removeEventListener("abort",a)}}function _(e){const n=String(e&&e.message||e);return n==="NOCONF"?`\u0627\u0644\u062A\u0648\u0644\u064A\u062F \u0645\u062D\u062A\u0627\u062C \u062A\u0641\u0639\u064A\u0644: \u0627\u0641\u062A\u062D \xAB\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u062A\u0648\u0644\u064A\u062F\xBB \u0648\u062D\u0637 \u0631\u0627\u0628\u0637 \u0627\u0644\u0648\u0633\u064A\u0637 (Cloudflare Worker).
+\u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0645\u0627\u064A\u0646\u0641\u0639\u0634 \u064A\u0643\u0644\u0651\u0645 Cloudflare \u0645\u0628\u0627\u0634\u0631\u0629 \u0644\u0623\u0646 \u0631\u062F\u0648\u062F\u0647\u0645 \u0645\u0646 \u063A\u064A\u0631 CORS \u2014 \u0645\u0634 \u0639\u0637\u0644 \u0641\u064A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C.`:n==="KEY"?"\u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0645\u0634 \u0645\u0642\u0628\u0648\u0644. \u0631\u0627\u062C\u0639 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u062A\u0648\u0644\u064A\u062F.":n==="QUOTA"?"\u0627\u0644\u062D\u0635\u0629 \u0627\u0644\u064A\u0648\u0645\u064A\u0629 \u062E\u0644\u0635\u062A (\u0623\u0648 \u0627\u0644\u062E\u062F\u0645\u0629 \u0628\u062A\u0631\u0641\u0636 \u0627\u0644\u0637\u0644\u0628\u0627\u062A \u062F\u0644\u0648\u0642\u062A\u064A). \u062C\u0631\u0651\u0628 \u0628\u0643\u0631\u0629 \u0623\u0648 \u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0641\u062A\u0627\u062D \u062A\u0627\u0646\u064A.":/Abort/i.test(n)?"\u0627\u062A\u0644\u063A\u0649 \u0627\u0644\u062A\u0648\u0644\u064A\u062F.":/Failed to fetch|NetworkError|load failed/i.test(n)?"\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0648\u0635\u0644 \u0644\u0644\u0648\u0633\u064A\u0637 \u2014 \u0627\u062A\u0623\u0643\u062F \u0625\u0646 \u0627\u0644\u0631\u0627\u0628\u0637 \u0635\u062D \u0648\u0625\u0646\u0647 \u0634\u063A\u0627\u0644 (\u0645\u0634\u0643\u0644\u0629 \u0634\u0628\u0643\u0629 \u0623\u0648 CORS).":"\u0641\u0634\u0644 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: "+n}function F(e,n){return new Promise(t=>{const s=String(n||"").split("x"),o=+s[0]||0,r=+s[1]||0;if(!o||!r)return t(e);const a=new Image;a.onload=()=>{try{if(a.width===o&&a.height===r)return t(e);const c=document.createElement("canvas");c.width=o,c.height=r;const p=c.getContext("2d"),i=Math.max(o/a.width,r/a.height),g=a.width*i,b=a.height*i;try{p.imageSmoothingQuality="high"}catch{}p.drawImage(a,(o-g)/2,(r-b)/2,g,b),t(c.toDataURL("image/jpeg",.94))}catch{t(e)}},a.onerror=()=>t(e),a.src=e})}function E(e,n,t){return new Promise((s,o)=>{const r=new Image;r.onload=()=>{try{const a=n||"\u0635\u0648\u0631\u0629 \u0645\u0648\u0644\u0651\u062F\u0629 "+(t.prompt||"").slice(0,28),c=typeof thumb=="function"?thumb((i,g)=>i.drawImage(r,0,0,g,g)):null,p={name:a,kind:"image",el:r,th:c,size:0,gen:{prompt:t.prompt,style:t.style,size:t.size,at:Date.now()}};S.media.push(p);try{typeof buildGrid=="function"&&buildGrid()}catch{}addClip({type:"media",track:"media",kind:"image",name:a,el:r,dur:5,p:{fit:"cover",kb:!1,vol:0}});try{buildTL(),req(),typeof save=="function"&&save()}catch{}s(p)}catch(a){o(a)}},r.onerror=()=>o(new Error("\u0627\u0644\u0635\u0648\u0631\u0629 \u0648\u0635\u0644\u062A \u0628\u0633 \u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0642\u0631\u0627\u0647\u0627")),r.src=e})}function h(){let e=document.getElementById("imgGenOv");if(e)return e;e=document.createElement("div"),e.id="imgGenOv",e.style.cssText="position:fixed;inset:0;z-index:700;background:#0009;display:flex;align-items:center;justify-content:center;padding:14px";const n=x();e.innerHTML=`<div style="width:min(520px,96vw);max-height:92vh;overflow:auto;background:#141a24;border:1px solid #2b3a52;border-radius:16px;padding:14px;direction:rtl;color:#e8eefc;font-family:Cairo,system-ui,sans-serif">
    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-    <h3 style="margin:0;font-size:15px">توليد صورة</h3>
-    <span id="igDay" style="font-size:11px;color:#9fb0cc">النهاردة: ${d.n} / ${DAILY_CAP}</span>
+    <h3 style="margin:0;font-size:15px">\u062A\u0648\u0644\u064A\u062F \u0635\u0648\u0631\u0629</h3>
+    <span id="igDay" style="font-size:11px;color:#9fb0cc">\u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629: ${n.n} / ${y}</span>
    </div>
-   <textarea id="igPrompt" rows="3" placeholder="اكتب وصف الصورة… مثال: قطة كرتون على خلفية بحر أزرق، إضاءة ناعمة" style="width:100%;box-sizing:border-box;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:10px;padding:9px;font:inherit;resize:vertical"></textarea>
+   <textarea id="igPrompt" rows="3" placeholder="\u0627\u0643\u062A\u0628 \u0648\u0635\u0641 \u0627\u0644\u0635\u0648\u0631\u0629\u2026 \u0645\u062B\u0627\u0644: \u0642\u0637\u0629 \u0643\u0631\u062A\u0648\u0646 \u0639\u0644\u0649 \u062E\u0644\u0641\u064A\u0629 \u0628\u062D\u0631 \u0623\u0632\u0631\u0642\u060C \u0625\u0636\u0627\u0621\u0629 \u0646\u0627\u0639\u0645\u0629" style="width:100%;box-sizing:border-box;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:10px;padding:9px;font:inherit;resize:vertical"></textarea>
    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0" id="igStyles">
-    ${STYLES.map((s,i)=>`<button data-st="${s[0]}" style="padding:5px 10px;border-radius:9px;border:1px solid ${i===0?"#43d685":"#2b3a52"};background:${i===0?"#12351f":"#1b2431"};color:#e8eefc;cursor:pointer;font:inherit;font-size:12px">${s[1]}</button>`).join("")}
+    ${G.map((o,r)=>`<button data-st="${o[0]}" style="padding:5px 10px;border-radius:9px;border:1px solid ${r===0?"#43d685":"#2b3a52"};background:${r===0?"#12351f":"#1b2431"};color:#e8eefc;cursor:pointer;font:inherit;font-size:12px">${o[1]}</button>`).join("")}
    </div>
    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
     <select id="igSize" style="flex:1;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:9px;padding:7px;font:inherit">
-     ${SIZES.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join("")}
+     ${N.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}
     </select>
-    <button id="igGo" style="padding:8px 16px;border-radius:10px;border:1px solid #2a9d63;background:#22c55e;color:#06220f;font:800 13px Cairo,sans-serif;cursor:pointer">ولّد</button>
-    <button id="igCfg" title="إعدادات التوليد" style="padding:8px 10px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer">⚙</button>
+    <button id="igGo" style="padding:8px 16px;border-radius:10px;border:1px solid #2a9d63;background:#22c55e;color:#06220f;font:800 13px Cairo,sans-serif;cursor:pointer">\u0648\u0644\u0651\u062F</button>
+    <button id="igCfg" title="\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u062A\u0648\u0644\u064A\u062F" style="padding:8px 10px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer">\u2699</button>
    </div>
-   <div style="font-size:11px;color:#8fa2bd;margin:-2px 0 8px">الموديل بيرجّع صورة مربّعة ١٠٢٤×١٠٢٤ — البرنامج بيقصّها لمقاس المشروع اللي تختاره.</div>
+   <div style="font-size:11px;color:#8fa2bd;margin:-2px 0 8px">\u0627\u0644\u0645\u0648\u062F\u064A\u0644 \u0628\u064A\u0631\u062C\u0651\u0639 \u0635\u0648\u0631\u0629 \u0645\u0631\u0628\u0651\u0639\u0629 \u0661\u0660\u0662\u0664\xD7\u0661\u0660\u0662\u0664 \u2014 \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0628\u064A\u0642\u0635\u0651\u0647\u0627 \u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0627\u0644\u0644\u064A \u062A\u062E\u062A\u0627\u0631\u0647.</div>
    <div id="igSt" style="font-size:12px;color:#9fb0cc;min-height:18px;white-space:pre-wrap"></div>
    <div id="igOut" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
    <div id="igCfgBox" style="display:none;margin-top:10px;border-top:1px solid #2b3a52;padding-top:10px">
-    <label style="font-size:11.5px;color:#9fb0cc">رابط الوسيط (Cloudflare Worker)</label>
+    <label style="font-size:11.5px;color:#9fb0cc">\u0631\u0627\u0628\u0637 \u0627\u0644\u0648\u0633\u064A\u0637 (Cloudflare Worker)</label>
     <input id="igEp" placeholder="https://img.example.workers.dev" style="width:100%;box-sizing:border-box;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:9px;padding:7px;font:inherit;margin:4px 0 8px">
-    <label style="font-size:11.5px;color:#9fb0cc">مفتاحك (اختياري — بيتخزن على جهازك بس)</label>
-    <input id="igKey" type="password" placeholder="لو الوسيط محتاج مفتاح" style="width:100%;box-sizing:border-box;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:9px;padding:7px;font:inherit;margin-top:4px">
+    <label style="font-size:11.5px;color:#9fb0cc">\u0645\u0641\u062A\u0627\u062D\u0643 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A \u2014 \u0628\u064A\u062A\u062E\u0632\u0646 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643 \u0628\u0633)</label>
+    <input id="igKey" type="password" placeholder="\u0644\u0648 \u0627\u0644\u0648\u0633\u064A\u0637 \u0645\u062D\u062A\u0627\u062C \u0645\u0641\u062A\u0627\u062D" style="width:100%;box-sizing:border-box;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:9px;padding:7px;font:inherit;margin-top:4px">
     <div style="display:flex;gap:8px;margin-top:8px">
-     <button id="igSave" style="padding:7px 14px;border-radius:9px;border:1px solid #2a9d63;background:#22c55e;color:#06220f;font:700 12px Cairo,sans-serif;cursor:pointer">حفظ</button>
-     <button id="igClose" style="padding:7px 14px;border-radius:9px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer">إغلاق</button>
+     <button id="igSave" style="padding:7px 14px;border-radius:9px;border:1px solid #2a9d63;background:#22c55e;color:#06220f;font:700 12px Cairo,sans-serif;cursor:pointer">\u062D\u0641\u0638</button>
+     <button id="igClose" style="padding:7px 14px;border-radius:9px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer">\u0625\u063A\u0644\u0627\u0642</button>
     </div>
    </div>
-  </div>`;
-  document.body.appendChild(ov);
-  const $=s=>ov.querySelector(s);
-  let style="photo";
-  ov.addEventListener("click",e=>{if(e.target===ov)ov.remove()});
-  $("#igStyles").onclick=e=>{const b=e.target.closest("[data-st]");if(!b)return;
-   style=b.dataset.st;
-   $("#igStyles").querySelectorAll("button").forEach(x=>{const on=x===b;x.style.borderColor=on?"#43d685":"#2b3a52";x.style.background=on?"#12351f":"#1b2431"})};
-  $("#igCfg").onclick=()=>{const b=$("#igCfgBox");b.style.display=b.style.display==="none"?"block":"none";
-   const c=cfg();$("#igEp").value=c.ep;$("#igKey").value=c.key};
-  $("#igSave").onclick=()=>{setCfg($("#igEp").value,$("#igKey").value);$("#igSt").textContent="اتحفظت الإعدادات على الجهاز."};
-  $("#igClose").onclick=()=>ov.remove();
-  $("#igGo").onclick=async()=>{
-   const prompt=$("#igPrompt").value.trim();
-   if(!prompt){$("#igSt").textContent="اكتب وصف الأول.";return}
-   const size=$("#igSize").value;
-   const o={prompt,style,size};
-   const k=keyOf(o);
-   const go=$("#igGo"), st=$("#igSt");
-   if(inflight.has(k)){st.textContent="نفس الطلب شغال بالفعل — هستنى نتيجته.";return}
-   /* الحجز لازم يحصل فورًا قبل أي await: كليكات سريعة كانت كلها بتعدّي الفحص
-      قبل ما أي واحدة تسجّل نفسها، فيتبعت نفس الطلب ٣ مرات للسيرفر. */
-   inflight.set(k,{abort:null});
-   const cached=await cacheGet(k);
-   if(cached){st.textContent="الصورة موجودة في الكاش — بنستخدمها.";
-    await addToProject(cached,"صورة مولّدة (كاش) "+prompt.slice(0,20),o);
-    const img=document.createElement("img");img.src=cached;img.style.cssText="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #2b3a52";
-    $("#igOut").prepend(img);st.textContent="اتضافت للتايم لاين من الكاش.";inflight.delete(k);return}
-   if(dayState().n>=DAILY_CAP){inflight.delete(k);st.textContent="وصلت للحد اليومي ("+DAILY_CAP+"). جرّب بكرة.";return}
-   go.disabled=true;st.textContent="بيولّد…";
-   const ctl=new AbortController();
-   const slot=inflight.get(k);if(slot)slot.abort=()=>{try{ctl.abort()}catch(e){}};
-   try{
-    const raw=await callOnce(o,ctl.signal,()=>{st.textContent="بيولّد… (طال أكتر من ٥ ث)"});
-    const url=await fitAspect(raw,size);
-    await cachePut(k,url);
-    await addToProject(url,"صورة مولّدة: "+prompt.slice(0,24),o);
-    dayBump(1);
-    $("#igDay").textContent="النهاردة: "+dayState().n+" / "+DAILY_CAP;
-    const img=document.createElement("img");img.src=url;img.title=prompt;
-    img.style.cssText="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #2b3a52";
-    $("#igOut").prepend(img);
-    st.textContent="خلصت — اتحفظت في مكتبة المشروع واتحطت على التايم لاين.";
-   }catch(e){ st.textContent=errText(e) }
-   finally{inflight.delete(k);go.disabled=false}
-  };
-  return ov;
- }
-
- /* زر في مكتبة الوسائط + أمر في الشريط */
- function mount(){
-  /* زرار في الشريط العلوي + اختصار Ctrl+G — التوليد يبقى ظاهر مش مدفون في المكتبة */
-  const tb=document.getElementById("bImgGen");
-  if(tb&&!tb.dataset.ig){
-   tb.dataset.ig="1";tb.onclick=()=>ui();
-   /* خلّيه باين كزرار أكشن مش أيقونة صغيرة على الطرف: لون مميز + الاسم ظاهر */
-   if(!document.getElementById("igTbStyle")){
-    const st=document.createElement("style");st.id="igTbStyle";
-    st.textContent="#top #bImgGen{background:linear-gradient(135deg,#7c3aed,#db2777)!important;border:1px solid #c084fc!important;color:#fff!important;box-shadow:0 2px 10px #7c3aed66!important}"+
-     "#top #bImgGen .tlb{display:inline!important;font-weight:800!important}"+
-     "#top #bImgGen svg.ic{filter:saturate(1.1) brightness(1.05)}";
-    document.head.appendChild(st);
-   }
-  }
-  if(!window.__igKey){
-   window.__igKey=1;
-   document.addEventListener("keydown",e=>{
-    if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey)return;
-    if(String(e.key).toLowerCase()!=="g")return;
-    const t=e.target||{};
-    if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"")||t.isContentEditable)return;
-    e.preventDefault();ui();
-   },true);
-  }
-  const lib=document.getElementById("lib"); if(!lib||document.getElementById("igBtn"))return;
-  const b=document.createElement("button"); b.id="igBtn"; b.textContent="✨ توليد صورة";
-  b.title="توليد صورة بالوصف (Cloudflare FLUX)";
-  b.style.cssText="margin:6px;padding:7px 12px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font:700 12px Cairo,sans-serif;cursor:pointer";
-  b.onclick=()=>ui();
-  const tabs=document.getElementById("tabs");
-  if(tabs&&tabs.parentNode===lib)tabs.insertAdjacentElement("afterend",b); else lib.prepend(b);
- }
- window.IMGGEN={open:ui,cfg,setCfg,addToProject,errText};
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
- setInterval(mount,3000);
-})();
+  </div>`,document.body.appendChild(e);const t=o=>e.querySelector(o);let s="photo";return e.addEventListener("click",o=>{o.target===e&&e.remove()}),t("#igStyles").onclick=o=>{const r=o.target.closest("[data-st]");r&&(s=r.dataset.st,t("#igStyles").querySelectorAll("button").forEach(a=>{const c=a===r;a.style.borderColor=c?"#43d685":"#2b3a52",a.style.background=c?"#12351f":"#1b2431"}))},t("#igCfg").onclick=()=>{const o=t("#igCfgBox");o.style.display=o.style.display==="none"?"block":"none";const r=C();t("#igEp").value=r.ep,t("#igKey").value=r.key},t("#igSave").onclick=()=>{O(t("#igEp").value,t("#igKey").value),t("#igSt").textContent="\u0627\u062A\u062D\u0641\u0638\u062A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632."},t("#igClose").onclick=()=>e.remove(),t("#igGo").onclick=async()=>{const o=t("#igPrompt").value.trim();if(!o){t("#igSt").textContent="\u0627\u0643\u062A\u0628 \u0648\u0635\u0641 \u0627\u0644\u0623\u0648\u0644.";return}const r=t("#igSize").value,a={prompt:o,style:s,size:r},c=$(a),p=t("#igGo"),i=t("#igSt");if(f.has(c)){i.textContent="\u0646\u0641\u0633 \u0627\u0644\u0637\u0644\u0628 \u0634\u063A\u0627\u0644 \u0628\u0627\u0644\u0641\u0639\u0644 \u2014 \u0647\u0633\u062A\u0646\u0649 \u0646\u062A\u064A\u062C\u062A\u0647.";return}f.set(c,{abort:null});const g=await P(c);if(g){i.textContent="\u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0643\u0627\u0634 \u2014 \u0628\u0646\u0633\u062A\u062E\u062F\u0645\u0647\u0627.",await E(g,"\u0635\u0648\u0631\u0629 \u0645\u0648\u0644\u0651\u062F\u0629 (\u0643\u0627\u0634) "+o.slice(0,20),a);const d=document.createElement("img");d.src=g,d.style.cssText="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #2b3a52",t("#igOut").prepend(d),i.textContent="\u0627\u062A\u0636\u0627\u0641\u062A \u0644\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 \u0645\u0646 \u0627\u0644\u0643\u0627\u0634.",f.delete(c);return}if(x().n>=y){f.delete(c),i.textContent="\u0648\u0635\u0644\u062A \u0644\u0644\u062D\u062F \u0627\u0644\u064A\u0648\u0645\u064A ("+y+"). \u062C\u0631\u0651\u0628 \u0628\u0643\u0631\u0629.";return}p.disabled=!0,i.textContent="\u0628\u064A\u0648\u0644\u0651\u062F\u2026";const b=new AbortController,l=f.get(c);l&&(l.abort=()=>{try{b.abort()}catch{}});try{const d=await M(a,b.signal,()=>{i.textContent="\u0628\u064A\u0648\u0644\u0651\u062F\u2026 (\u0637\u0627\u0644 \u0623\u0643\u062A\u0631 \u0645\u0646 \u0665 \u062B)"}),u=await F(d,r);await B(c,u),await E(u,"\u0635\u0648\u0631\u0629 \u0645\u0648\u0644\u0651\u062F\u0629: "+o.slice(0,24),a),D(1),t("#igDay").textContent="\u0627\u0644\u0646\u0647\u0627\u0631\u062F\u0629: "+x().n+" / "+y;const w=document.createElement("img");w.src=u,w.title=o,w.style.cssText="width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid #2b3a52",t("#igOut").prepend(w),i.textContent="\u062E\u0644\u0635\u062A \u2014 \u0627\u062A\u062D\u0641\u0638\u062A \u0641\u064A \u0645\u0643\u062A\u0628\u0629 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0648\u0627\u062A\u062D\u0637\u062A \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646."}catch(d){i.textContent=_(d)}finally{f.delete(c),p.disabled=!1}},e}function k(){const e=document.getElementById("bImgGen");if(e&&!e.dataset.ig&&(e.dataset.ig="1",e.onclick=()=>h(),!document.getElementById("igTbStyle"))){const o=document.createElement("style");o.id="igTbStyle",o.textContent="#top #bImgGen{background:linear-gradient(135deg,#7c3aed,#db2777)!important;border:1px solid #c084fc!important;color:#fff!important;box-shadow:0 2px 10px #7c3aed66!important}#top #bImgGen .tlb{display:inline!important;font-weight:800!important}#top #bImgGen svg.ic{filter:saturate(1.1) brightness(1.05)}",document.head.appendChild(o)}window.__igKey||(window.__igKey=1,document.addEventListener("keydown",o=>{if(!(o.ctrlKey||o.metaKey)||o.shiftKey||o.altKey||String(o.key).toLowerCase()!=="g")return;const r=o.target||{};/^(INPUT|TEXTAREA|SELECT)$/.test(r.tagName||"")||r.isContentEditable||(o.preventDefault(),h())},!0));const n=document.getElementById("lib");if(!n||document.getElementById("igBtn"))return;const t=document.createElement("button");t.id="igBtn",t.textContent="\u2728 \u062A\u0648\u0644\u064A\u062F \u0635\u0648\u0631\u0629",t.title="\u062A\u0648\u0644\u064A\u062F \u0635\u0648\u0631\u0629 \u0628\u0627\u0644\u0648\u0635\u0641 (Cloudflare FLUX)",t.style.cssText="margin:6px;padding:7px 12px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font:700 12px Cairo,sans-serif;cursor:pointer",t.onclick=()=>h();const s=document.getElementById("tabs");s&&s.parentNode===n?s.insertAdjacentElement("afterend",t):n.prepend(t)}window.IMGGEN={open:h,cfg:C,setCfg:O,addToProject:E,errText:_},document.readyState==="loading"?document.addEventListener("DOMContentLoaded",k):k(),setInterval(k,3e3)})();})();

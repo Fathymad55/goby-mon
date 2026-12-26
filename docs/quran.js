@@ -1,3 +1,4 @@
+// @ts-check
 /* ============================================================
    نص القرآن الكريم — Tanzil Quran Text (Uthmani, Version 1.1)
    Copyright (C) 2007-2026 Tanzil Project

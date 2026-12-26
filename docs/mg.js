@@ -1,57 +1,11 @@
-/* ==========================================================
-   mg.js — وضع «موشن جرافيكس» (v0.31)
-   نموذج وصفي مستوحى من Motion Canvas (MIT): مشهد = طبقات، كل طبقة
-   بتدخل/تخرج بحركة، وبتتحول كليبات في التايم لاين الرئيسي عشان
-   تتصدّر بنفس محرك التطبيق (فريم-فريم) من غير أي محرك زيادة.
-   ========================================================== */
-const MG_MOVES=["fade","pop","slide","zoomIn","blurIn","fadeUp","wipe"];
-function mgMoves(){return MG_MOVES.filter(k=>TRANS&&TRANS[k])}
-function mgPanel(add,g){
- const mv=mgMoves();
- const opts=mv.map(k=>`<option value="${k}">${TRANS[k].n||k}</option>`).join("");
- const box=document.createElement("div");box.className="ds-panel";
- box.innerHTML=DS.card({ic:IG("film",14),title:"موشن جرافيكس",badge:"نموذج مشاهد",
-  sub:"اكتب المشهد، واختار الحركة، والتطبيق يحوّله طبقات متحركة في التايم لاين (تتصدّر زي أي كليب).",
-  body:`<label class="ds-lab">العنوان</label><input id="mgT" class="ds-in" value="فكرة كبيرة">
-  <label class="ds-lab">السطر الثاني (اختياري)</label><input id="mgS" class="ds-in" value="بسطر توضيحي صغير">
-  <div class="ds-row"><div><label class="ds-lab">حجم العنوان</label><input id="mgSize" type="number" class="ds-in" value="120" min="30" max="260"></div>
-  <div><label class="ds-lab">لون</label><input id="mgCol" type="color" value="#ffffff" style="width:100%;height:34px;border:0;background:none"></div></div>
-  <div class="ds-row"><div><label class="ds-lab">حركة الدخول</label><select id="mgIn" class="ds-in">${opts}</select></div>
-  <div><label class="ds-lab">حركة الخروج</label><select id="mgOut" class="ds-in"><option value="none">بدون</option>${opts}</select></div></div>
-  <div class="ds-row"><div><label class="ds-lab">مدة العنصر (ث)</label><input id="mgDur" type="number" class="ds-in" value="3" min=".5" step=".5"></div>
-  <div><label class="ds-lab">فاصل بين الطبقات</label><input id="mgStg" type="number" class="ds-in" value=".35" min="0" step="0.05"></div></div>
-  <label class="ds-chk"><input id="mgShape" type="checkbox"> شريط خلف العنوان</label>
-  <div class="ds-row" style="margin-top:10px"><button id="mgGo" class="ds-btn pri">أضف المشهد للتايم لاين</button></div>
-  <p class="ds-note">النموذج الوصفي مستوحى من Motion Canvas (MIT) — التشغيل والتصدير بمحرك التطبيق نفسه.</p>`});
- g.appendChild(box);
- const el=id=>box.querySelector("#"+id);
- el("mgGo").onclick=()=>{
-  const T=(el("mgT").value||"").trim(),SUB=(el("mgS").value||"").trim();
-  if(!T&&!SUB)return toast("اكتب عنوان الأول");
-  const size=Math.max(30,Math.min(260,+el("mgSize").value||120)),col=el("mgCol").value||"#fff";
-  const tin=el("mgIn").value,tout=el("mgOut").value,du=Math.max(.5,+el("mgDur").value||3),stg=Math.max(0,+el("mgStg").value||0);
-  snap();let t=S.t;const made=[];
-  if(el("mgShape").checked&&T){
-   const w=Math.min(.86,Math.max(.25,T.length*size/(S.w*1.6)));
-   const c=addClip({type:"shape",track:"shape",kind:"rect",start:t,dur:du,p:{col:"#6c8cff",w:w,h:Math.min(.2,size/S.h*1.5),x:.5,y:.44,rot:0,soft:true,float:false,op:.9}},false);
-   c.trIn="zoomIn";c.trOut=tout;c.trD=.4;made.push(c);
-  }
-  if(T){
-   const c=addClip({type:"text",track:"text",text:T,start:t,dur:du,p:{size:size,col:col,x:.5,y:.5}},false);
-   c.trIn=tin;c.trOut=tout;c.trD=.5;made.push(c);
-  }
-  if(SUB){
-   const c=addClip({type:"text",track:"text",text:SUB,start:t+stg,dur:Math.max(1,du-stg),p:{size:Math.round(size*.38),col:col,x:.5,y:.62,op:.92}},false);
-   c.trIn=tin;c.trOut=tout;c.trD=.45;made.push(c);
-  }
-  S.dur=Math.max(S.dur,Math.ceil(t+du+1));S.sel=made[0]?made[0].id:null;
-  buildTL();insp();req();toast("اتضاف مشهد ("+made.length+" طبقة)");
- };
-}
-function mgBtn(){const top=document.querySelector("#top");if(!top||document.getElementById("bMG"))return;
- const b=document.createElement("button");b.id="bMG";b.className="ib";b.dataset.tip="موشن جرافيكس: مشهد متحرك من سطر";b.dataset.sc="";
- b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/><path d="M8 21h8"/></svg>';
- b.onclick=()=>{tab="mg";buildTabs();buildGrid();gPanel(true)};
- const wb=document.getElementById("bWB")||document.getElementById("bExp");
- if(wb&&wb.parentNode)wb.parentNode.insertBefore(b,wb);else top.appendChild(b)}
-mgBtn();setTimeout(mgBtn,400);setTimeout(mgBtn,1600);
+(()=>{const v=["fade","pop","slide","zoomIn","blurIn","fadeUp","wipe"];function f(){return v.filter(s=>TRANS&&TRANS[s])}function M(s,l){const g=f().map(t=>`<option value="${t}">${TRANS[t].n||t}</option>`).join(""),o=document.createElement("div");o.className="ds-panel",o.innerHTML=DS.card({ic:IG("film",14),title:"\u0645\u0648\u0634\u0646 \u062C\u0631\u0627\u0641\u064A\u0643\u0633",badge:"\u0646\u0645\u0648\u0630\u062C \u0645\u0634\u0627\u0647\u062F",sub:"\u0627\u0643\u062A\u0628 \u0627\u0644\u0645\u0634\u0647\u062F\u060C \u0648\u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u062D\u0631\u0643\u0629\u060C \u0648\u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u064A\u062D\u0648\u0651\u0644\u0647 \u0637\u0628\u0642\u0627\u062A \u0645\u062A\u062D\u0631\u0643\u0629 \u0641\u064A \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 (\u062A\u062A\u0635\u062F\u0651\u0631 \u0632\u064A \u0623\u064A \u0643\u0644\u064A\u0628).",body:`<label class="ds-lab">\u0627\u0644\u0639\u0646\u0648\u0627\u0646</label><input id="mgT" class="ds-in" value="\u0641\u0643\u0631\u0629 \u0643\u0628\u064A\u0631\u0629">
+  <label class="ds-lab">\u0627\u0644\u0633\u0637\u0631 \u0627\u0644\u062B\u0627\u0646\u064A (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)</label><input id="mgS" class="ds-in" value="\u0628\u0633\u0637\u0631 \u062A\u0648\u0636\u064A\u062D\u064A \u0635\u063A\u064A\u0631">
+  <div class="ds-row"><div><label class="ds-lab">\u062D\u062C\u0645 \u0627\u0644\u0639\u0646\u0648\u0627\u0646</label><input id="mgSize" type="number" class="ds-in" value="120" min="30" max="260"></div>
+  <div><label class="ds-lab">\u0644\u0648\u0646</label><input id="mgCol" type="color" value="#ffffff" style="width:100%;height:34px;border:0;background:none"></div></div>
+  <div class="ds-row"><div><label class="ds-lab">\u062D\u0631\u0643\u0629 \u0627\u0644\u062F\u062E\u0648\u0644</label><select id="mgIn" class="ds-in">${g}</select></div>
+  <div><label class="ds-lab">\u062D\u0631\u0643\u0629 \u0627\u0644\u062E\u0631\u0648\u062C</label><select id="mgOut" class="ds-in"><option value="none">\u0628\u062F\u0648\u0646</option>${g}</select></div></div>
+  <div class="ds-row"><div><label class="ds-lab">\u0645\u062F\u0629 \u0627\u0644\u0639\u0646\u0635\u0631 (\u062B)</label><input id="mgDur" type="number" class="ds-in" value="3" min=".5" step=".5"></div>
+  <div><label class="ds-lab">\u0641\u0627\u0635\u0644 \u0628\u064A\u0646 \u0627\u0644\u0637\u0628\u0642\u0627\u062A</label><input id="mgStg" type="number" class="ds-in" value=".35" min="0" step="0.05"></div></div>
+  <label class="ds-chk"><input id="mgShape" type="checkbox"> \u0634\u0631\u064A\u0637 \u062E\u0644\u0641 \u0627\u0644\u0639\u0646\u0648\u0627\u0646</label>
+  <div class="ds-row" style="margin-top:10px"><button id="mgGo" class="ds-btn pri">\u0623\u0636\u0641 \u0627\u0644\u0645\u0634\u0647\u062F \u0644\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646</button></div>
+  <p class="ds-note">\u0627\u0644\u0646\u0645\u0648\u0630\u062C \u0627\u0644\u0648\u0635\u0641\u064A \u0645\u0633\u062A\u0648\u062D\u0649 \u0645\u0646 Motion Canvas (MIT) \u2014 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0628\u0645\u062D\u0631\u0643 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0646\u0641\u0633\u0647.</p>`}),l.appendChild(o);const a=t=>o.querySelector("#"+t);a("mgGo").onclick=()=>{const t=(a("mgT").value||"").trim(),m=(a("mgS").value||"").trim();if(!t&&!m)return toast("\u0627\u0643\u062A\u0628 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0623\u0648\u0644");const c=Math.max(30,Math.min(260,+a("mgSize").value||120)),h=a("mgCol").value||"#fff",y=a("mgIn").value,b=a("mgOut").value,r=Math.max(.5,+a("mgDur").value||3),x=Math.max(0,+a("mgStg").value||0);snap();let u=S.t;const n=[];if(a("mgShape").checked&&t){const e=Math.min(.86,Math.max(.25,t.length*c/(S.w*1.6))),p=addClip({type:"shape",track:"shape",kind:"rect",start:u,dur:r,p:{col:"#6c8cff",w:e,h:Math.min(.2,c/S.h*1.5),x:.5,y:.44,rot:0,soft:!0,float:!1,op:.9}},!1);p.trIn="zoomIn",p.trOut=b,p.trD=.4,n.push(p)}if(t){const e=addClip({type:"text",track:"text",text:t,start:u,dur:r,p:{size:c,col:h,x:.5,y:.5}},!1);e.trIn=y,e.trOut=b,e.trD=.5,n.push(e)}if(m){const e=addClip({type:"text",track:"text",text:m,start:u+x,dur:Math.max(1,r-x),p:{size:Math.round(c*.38),col:h,x:.5,y:.62,op:.92}},!1);e.trIn=y,e.trOut=b,e.trD=.45,n.push(e)}S.dur=Math.max(S.dur,Math.ceil(u+r+1)),S.sel=n[0]?n[0].id:null,buildTL(),insp(),req(),toast("\u0627\u062A\u0636\u0627\u0641 \u0645\u0634\u0647\u062F ("+n.length+" \u0637\u0628\u0642\u0629)")}}function d(){const s=document.querySelector("#top");if(!s||document.getElementById("bMG"))return;const l=document.createElement("button");l.id="bMG",l.className="ib",l.dataset.tip="\u0645\u0648\u0634\u0646 \u062C\u0631\u0627\u0641\u064A\u0643\u0633: \u0645\u0634\u0647\u062F \u0645\u062A\u062D\u0631\u0643 \u0645\u0646 \u0633\u0637\u0631",l.dataset.sc="",l.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/><path d="M8 21h8"/></svg>',l.onclick=()=>{tab="mg",buildTabs(),buildGrid(),gPanel(!0)};const i=document.getElementById("bWB")||document.getElementById("bExp");i&&i.parentNode?i.parentNode.insertBefore(l,i):s.appendChild(l)}d();setTimeout(d,400);setTimeout(d,1600);try{typeof v<"u"&&(window.MG_MOVES=v)}catch{}try{typeof d<"u"&&(window.mgBtn=d)}catch{}try{typeof f<"u"&&(window.mgMoves=f)}catch{}try{typeof M<"u"&&(window.mgPanel=M)}catch{}})();

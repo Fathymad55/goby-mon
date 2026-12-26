@@ -1,8 +1,4 @@
-/* layoutfit.js — بيمنع تراكب الأيقونات على أي سكيل/DPI (100/125/150%) على ويندوز.
-   CSS متأخر بيكسب على طبقات الـoverrides القديمة: شريط الأدوات ما بيتضغطش (بيسكرول وزرار التصدير ثابت)،
-   تبويبات المكتبة ما بتتعصرش تحت شريط البحث، ورؤوس المسارات ليها عرض أدنى وأزرارها ما بتتراكبش. */
-(function(){
- const css=`
+(()=>{(function(){const i=`
 #top{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin;column-gap:6px!important}
 #top>*{flex:0 0 auto!important;min-width:0;white-space:nowrap}
 #top>.sp{flex:1 1 0!important;min-width:0!important}
@@ -26,10 +22,7 @@ html body #tl #names{width:max(176px,var(--namew,0px))!important;min-width:176px
 #tl #names .lrow{flex-wrap:nowrap!important;overflow:hidden!important;gap:2px!important;padding-inline:4px!important}
 #tl #names .lrow>*{flex:0 0 auto!important}
 #tl #names .lrow .lnm{flex:1 1 0!important;min-width:0!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-#tl #names .lrow .lb{width:20px!important;height:20px!important;min-width:20px!important;padding:0!important}
+#tl #names .lrow .lb{width:14px!important;height:14px!important;min-width:14px!important;padding:0!important;border-radius:4px!important;font-size:8px!important}
 #tlbar{flex-wrap:wrap!important;row-gap:4px!important;height:auto!important;max-height:none!important}
 #tlbar>*{flex:0 0 auto!important}
-`;
- function put(){const st=document.createElement("style");st.id="layoutfitCss";st.textContent=css;(document.body||document.head).appendChild(st)}
- if(document.body)put();else document.addEventListener("DOMContentLoaded",put);
-})();
+`;function o(){const t=document.createElement("style");t.id="layoutfitCss",t.textContent=i,(document.body||document.head).appendChild(t)}document.body?o():document.addEventListener("DOMContentLoaded",o)})();})();

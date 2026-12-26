@@ -1,3 +1,4 @@
+// @ts-check
 /* play.js — playback for the new shell: play/pause, a playhead that really advances,
    the preview drawing every visible clip at the current time (tool clips through their
    own render(), media clips through their frame strips), frame-accurate seek at the
@@ -249,7 +250,7 @@
     if (pbs[3]) pbs[3].onclick = function () { seekTo(t + 1); };
     if (pbs[4]) pbs[4].onclick = function () { stop(); seekTo(dur()); };
     document.addEventListener('keydown', function (e) {
-      if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.target && /INPUT|TEXTAREA|SELECT/.test(/** @type {any} */ (e.target).tagName)) return;
       if (e.code === 'Space' || e.key === ' ') { e.preventDefault(); toggle(); }
       else if (e.key === 'Home') { stop(); seekTo(0); }
       else if (e.key === 'End') { stop(); seekTo(dur()); }

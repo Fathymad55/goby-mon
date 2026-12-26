@@ -1,3 +1,4 @@
+// @ts-check
 /* kf2.js — keyframes for the new shell: implicit recording, diamond lane under the
    selected clip, numeric editing, per-keyframe easing, copy/paste, motion path,
    and the camera track. One data model: clip.kf[prop] = [{t, v, e}] with t local to the clip. */
@@ -430,7 +431,7 @@
       };
       setTimeout(function () {
         document.addEventListener('pointerdown', function once(ev) {
-          if (!box.contains(ev.target)) { box.remove(); document.removeEventListener('pointerdown', once); }
+          if (!box.contains(/** @type {any} */ (ev.target))) { box.remove(); document.removeEventListener('pointerdown', once); }
         });
       }, 0);
     }
@@ -549,7 +550,7 @@
       var n = document.getElementById('shnote');
       if (!n) return;
       n.textContent = m; n.style.display = 'block';
-      clearTimeout(toast._t); toast._t = setTimeout(function () { n.style.display = 'none'; }, 2000);
+      clearTimeout((/** @type {any} */ (toast))._t); (/** @type {any} */ (toast))._t = setTimeout(function () { n.style.display = 'none'; }, 2000);
     }
 
     /* ---------- wire ---------- */

@@ -1,3 +1,4 @@
+// @ts-check
 /* shell2_tools.js — bridge: our registered studio tools inside the new shell.
    Loads the tool runtime lazily and mounts the tool editor inside #stage,
    so the shell's rail, panel, preview and timeline stay around it.
@@ -27,13 +28,13 @@
         return new Promise(function (res) {
           var s = document.createElement('script');
           s.src = f;
-          s.onload = function () { res(true); };
+          s.onload = function () { res(/** @type {any} */ (true)); };
           s.onerror = function () {
-            if (!FALLBACK[f]) { res(false); return; }
+            if (!FALLBACK[f]) { res(/** @type {any} */ (false)); return; }
             var s2 = document.createElement('script');
             s2.src = FALLBACK[f];
-            s2.onload = function () { res(true); };
-            s2.onerror = function () { res(false); };
+            s2.onload = function () { res(/** @type {any} */ (true)); };
+            s2.onerror = function () { res(/** @type {any} */ (false)); };
             document.head.appendChild(s2);
           };
           document.head.appendChild(s);
@@ -79,7 +80,7 @@
       if (wrap) {
         var wr = wrap.getBoundingClientRect();
         var top = wr.bottom + 4;
-        r = { left: r.left, top: top, width: r.width, height: Math.max(240, r.bottom - top) };
+        r = /** @type {any} */ ({ left: r.left, top: top, width: r.width, height: Math.max(240, r.bottom - top) });
       }
       /* زرار رجوع للتايم لاين: على الموبايل التايم لاين بيتخبى والأداة بتاخد مكانه،
          فلازم يبقى فيه طريقة واضحة ترجّعه */
@@ -112,7 +113,7 @@
         var w2 = wrap2.getBoundingClientRect();
         var left = st_rtl() ? r.left : w2.right + 6;
         var right = st_rtl() ? w2.left - 6 : r.right;
-        r = { left: left, top: r.top, width: Math.max(240, right - left), height: r.height };
+        r = /** @type {any} */ ({ left: left, top: r.top, width: Math.max(240, right - left), height: r.height });
       }
     }
     el.style.position = 'fixed';
@@ -191,7 +192,7 @@
         return new Promise(function (res) {
           var s = document.createElement('script');
           s.src = new URL(f, location.href).href;
-          s.onload = function () { res(true); };
+          s.onload = function () { res(/** @type {any} */ (true)); };
           s.onerror = function () { say('مش قادر أحمّل محرّك الأداة: ' + f); res(false); };
           document.head.appendChild(s);
         });
@@ -253,7 +254,7 @@
     var n = document.getElementById('shnote');
     if (!n) return;
     n.textContent = m; n.style.display = 'block';
-    clearTimeout(say._t); say._t = setTimeout(function () { n.style.display = 'none'; }, 2600);
+    clearTimeout((/** @type {any} */ (say))._t); (/** @type {any} */ (say))._t = setTimeout(function () { n.style.display = 'none'; }, 2600);
   }
 
   /* real tool tiles, taken from the registry once it is loaded */

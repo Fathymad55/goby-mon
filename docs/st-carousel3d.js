@@ -1,194 +1,33 @@
-/* ==========================================================
-   st-carousel3d.js — الكاروسيل ثلاثي الأبعاد (v2: رسم 2D بمنظور حقيقي، من غير WebGL)
-   أشكال: كرة / حلقة / أسطوانة / قوس / شبكة / صف بطاقات / مكعب
-   كل عنصر ممكن يشيل صورته أو مقطعه (صور + فيديو بالتناوب لو أقل من العناصر).
-   الرسم 2D بيدّي نفس شكل العناصر (بتبص دايمًا للكاميرا) وبيشتغل على أي موبايل، والتصدير فريم فريم.
-   ========================================================== */
-(function(){
- const ID="carousel3d";
- const DEF={w:1080,h:1080,shape:"sphere",count:10,radius:2.3,item:.95,speed:.35,dir:1,
-  bg:"#0b1020",c1:"#6c8cff",c2:"#ff7ab6",text:"عنصر",img:"",dur:5,fov:45,camZ:6.4,light:1,spin:1,
-  tilt:7,axis:"y",ease:"lin",paused:0,angle0:0,round:.09,slots:[]};
- const VF=(window.CAR_VF=window.CAR_VF||{});   // id -> {name,frames:[canvas],fps,dur}
- const IMC=new Map(),TXC=new Map();
-
- function layout(shape,n,Rd){
-  const out=[];
-  if(shape==="ring"||shape==="arc"){
-   const span=shape==="arc"?Math.PI:Math.PI*2;
-   for(let i=0;i<n;i++){const a=(i/n)*span-(span/2);out.push([Math.sin(a)*Rd,0,Math.cos(a)*Rd])}
-  }else if(shape==="sphere"){
-   const ga=Math.PI*(3-Math.sqrt(5));
-   for(let i=0;i<n;i++){const y=1-(i/(n-1||1))*2,r=Math.sqrt(Math.max(0,1-y*y)),th=ga*i;
-    out.push([Math.cos(th)*r*Rd,y*Rd,Math.sin(th)*r*Rd])}
-  }else if(shape==="cylinder"){
-   const turns=2;
-   for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2*turns;out.push([Math.sin(a)*Rd,(i/(n-1||1)-.5)*Rd*1.4,Math.cos(a)*Rd])}
-  }else if(shape==="grid"){
-   const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols);
-   for(let i=0;i<n;i++){const cxi=i%cols,cyi=Math.floor(i/cols);
-    out.push([(cxi-(cols-1)/2)*Rd*.85,((rows-1)/2-cyi)*Rd*.85,0])}
-  }else if(shape==="row"){
-   for(let i=0;i<n;i++)out.push([(i-(n-1)/2)*Rd*.9,0,0]);
-  }else{ // cube
-   const faces=[[0,0,1],[1,0,0],[0,0,-1],[-1,0,0],[0,1,0],[0,-1,0]];
-   for(let i=0;i<n;i++){const f=faces[i%6],k=Math.floor(i/6);
-    out.push([f[0]*Rd+((i%6)===0?0:0),f[1]*Rd+(f[1]?0:(k-(n/6-1)/2)*.01),f[2]*Rd])}
-  }
-  return out;
- }
-
-
- function roundRect(x,a,b,w,h,r){x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
- function imgOf(d){if(!d)return null;
- if(window.ANIMIMG&&!ANIMIMG.has(d))ANIMIMG.fromURL(d,d).then(()=>{if(window.req)try{req()}catch(_){}});
- let e=IMC.get(d);if(!e){e={im:new Image(),ok:false};e.im.onload=()=>{e.ok=true;if(window.req)try{req()}catch(_){}};e.im.src=d;IMC.set(d,e)}return e.ok?e.im:null}
-function imgAt(d,t){if(!d)return null;
- if(window.ANIMIMG){const cv=ANIMIMG.pick(d,t);if(cv)return cv}
- return imgOf(d)}
- function textTile(p){const key=p.text+"|"+p.c1+"|"+p.c2;let c=TXC.get(key);if(c)return c;
-  c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,p.c1);g.addColorStop(1,p.c2);
-  x.fillStyle=g;x.fillRect(0,0,256,256);x.fillStyle="#fff";x.font="bold 40px Cairo,Tajawal,sans-serif";x.textAlign="center";x.textBaseline="middle";x.direction="rtl";
-  const words=String(p.text||"").split(/\s+/);let line="",lines=[];for(const w of words){const t=line?line+" "+w:w;if(x.measureText(t).width>210){lines.push(line);line=w}else line=t}if(line)lines.push(line);
-  lines.slice(0,4).forEach((l,i)=>x.fillText(l,128,128+(i-(lines.length-1)/2)*48));TXC.set(key,c);return c}
- function slotSrc(p,i,t){
-  const S0=p.slots||[];
-  if(S0.length){const s=S0[i%S0.length];
-   if(s.k==="i"){const im=imgAt(s.d,t);if(im)return im}
-   else if(s.k==="v"){const v=VF[s.id];if(v&&v.frames.length){const n=v.frames.length,k=Math.floor(((t*(v.fps||12))%n+n)%n);return v.frames[Math.min(n-1,k)]}}
-   return textTile(p)}
-  if(p.img){const im=imgAt(p.img,t);if(im)return im}
-  return textTile(p)}
- function drawCover(x,src,sz,r,p){if(window.TMEDIA&&p)return !!TMEDIA.draw(x,src,-sz/2,-sz/2,sz,sz,p,r*sz);
-  const w=src.videoWidth||src.naturalWidth||src.width,h=src.videoHeight||src.naturalHeight||src.height;if(!w||!h)return;
-  const s=Math.max(sz/w,sz/h);x.save();roundRect(x,-sz/2,-sz/2,sz,sz,r*sz);x.clip();x.drawImage(src,-w*s/2,-h*s/2,w*s,h*s);x.restore()}
- function angleAt(p,t){
-  if(p.paused)return (p.angle0||0)*Math.PI/180;
-  const sp=(p.speed||0)*(p.dir||1),T=Math.max(.5,p.dur||5);
-  if(p.ease==="smooth"){const u=Math.min(1,t/T);return 2*Math.PI*sp*T*(u*u*(3-2*u))+(p.angle0||0)*Math.PI/180}
-  if(p.ease==="pulse")return 2*Math.PI*sp*(t+Math.sin(t*1.7)*.35)+(p.angle0||0)*Math.PI/180;
-  return 2*Math.PI*sp*t+(p.angle0||0)*Math.PI/180}
- function render(cv,p,t){
-  const x=cv.getContext("2d"),W=cv.width,H=cv.height;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
-  if(!(p.alphaBg||p.bg==="none"||p.bg==="transparent")){x.fillStyle=p.bg;x.fillRect(0,0,W,H);}
-  const pos=layout(p.shape,Math.max(1,Math.min(80,p.count|0)),p.radius),a=angleAt(p,t);
-  const tx=(p.tilt||0)*Math.PI/180+(p.spin?Math.sin(t*.35)*.12:0);
-  const ca=Math.cos(a),sa=Math.sin(a),cx=Math.cos(tx),sx=Math.sin(tx);
-  const tanF=Math.tan((p.fov||45)*Math.PI/360);
-  const f=(H/2)/tanF;
-  /* لو الكادر طويل (بورتريه) الحلقة بتطلع بره الحدود، فبنبعد الكاميرا لحد ما تدخل */
-  const fitZ=((p.radius||1)*1.18)/(tanF*Math.min(1,W/H));
-  const cz=Math.max(p.camZ||6.4,fitZ);
-  const items=[];
-  pos.forEach((q,i)=>{let X=q[0],Y=q[1],Z=q[2],u,v,w;
-   if(p.axis==="x"){v=Y*ca-Z*sa;w=Y*sa+Z*ca;u=X;X=u;Y=v;Z=w}
-   else if(p.axis==="z"){u=X*ca-Y*sa;v=X*sa+Y*ca;X=u;Y=v}
-   else{u=X*ca+Z*sa;w=-X*sa+Z*ca;X=u;Z=w}
-   if(p.axis!=="x"){v=Y*cx-Z*sx;w=Y*sx+Z*cx;Y=v;Z=w}   // ميلان إضافي حوالين X
-   const dz=cz-Z;if(dz<.2)return;const d0=Math.hypot(q[0],q[1],q[2]),s=1-Math.min(.35,d0/((p.radius||1)*2.6));
-   items.push({i,sx:W/2+X*f/dz,sy:H/2-Y*f/dz,sz:(p.item||1)*s*f/dz,z:Z})});
-  items.sort((A,B)=>A.z-B.z);
-  const lit=Math.max(.2,p.light||1);
-  for(const it of items){const src=slotSrc(p,it.i,t);x.save();x.translate(it.sx,it.sy);
-   const shade=Math.max(.45,Math.min(1,.7+it.z/((p.radius||1)*6)));x.globalAlpha=1;
-   x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=it.sz*.12;
-   drawCover(x,src,it.sz,p.round==null?.09:p.round,p);x.shadowBlur=0;
-   if(shade<1){x.globalAlpha=(1-shade)*.55/Math.max(.6,lit);x.fillStyle="#000";roundRect(x,-it.sz/2,-it.sz/2,it.sz,it.sz,(p.round==null?.09:p.round)*it.sz);x.fill()}
-   x.restore()}
- }
- // استخراج فريمات من فيديو (12 فريم/ث، لحد 6 ثواني، بدقة 320) عشان الرسم فريم فريم يبقى ثابت وقت التصدير
- async function extract(file,onP){
-  const url=URL.createObjectURL(file),v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=url;
-  await new Promise((ok,no)=>{v.onloadeddata=ok;v.onerror=()=>no(new Error("الفيديو ده مش بيتفتح في المتصفح"));setTimeout(()=>no(new Error("الفيديو أخد وقت طويل في التحميل")),20000)});
-  const fps=12,dur=Math.min(6,v.duration||3),n=Math.max(2,Math.floor(dur*fps)),frames=[],sz=320;
-  for(let k=0;k<n;k++){v.currentTime=Math.min(v.duration-.05,k/fps);await new Promise(r=>{const h=()=>{v.removeEventListener("seeked",h);r()};v.addEventListener("seeked",h);setTimeout(r,1500)});
-   const c=document.createElement("canvas");c.width=c.height=sz;const g=c.getContext("2d");const w=v.videoWidth,h=v.videoHeight,s=Math.max(sz/w,sz/h);g.drawImage(v,(sz-w*s)/2,(sz-h*s)/2,w*s,h*s);frames.push(c);onP&&onP(k+1,n)}
-  URL.revokeObjectURL(url);return {frames,fps,dur}}
- function shrink(file,max=512){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",.86))};im.onerror=()=>no(new Error("الصورة دي مش بتتفتح"));im.src=u})}
-
- function ui(h,ctx){
-  const p=ctx.get();
-  const rng=(k,lbl,mn,mx,st)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${p[k]}</span></label>
-   <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${p[k]}">`;
-  const seg=(id,arr,cur)=>`<div class="ds-seg" id="${id}">${arr.map(([v,l])=>`<button data-v="${v}" class="${String(cur)===String(v)?"on":""}">${l}</button>`).join("")}</div>`;
-  h.innerHTML=`
-   <label class="ds-lab">الشكل</label>
-   ${seg("cShape",[["sphere","كرة"],["ring","حلقة"],["cylinder","أسطوانة"],["arc","قوس"],["grid","شبكة"],["row","بطاقات"],["cube","مكعب"]],p.shape)}
-   <label class="ds-lab">عدد العناصر <span class="ds-slv" id="cN">${p.count}</span></label>
-   <div class="ds-row" style="align-items:center"><button class="ds-btn" id="cMinus" style="flex:none;width:44px">−</button><input type="range" id="cCount" data-k="count" min="1" max="60" step="1" value="${p.count}"><button class="ds-btn" id="cPlus" style="flex:none;width:44px">+</button></div>
-   <label class="ds-lab">صور وفيديوهات العناصر <span class="ds-slv" id="cSN">${(p.slots||[]).length}</span></label>
+(()=>{(function(){const G="carousel3d",_={w:1080,h:1080,shape:"sphere",count:10,radius:2.3,item:.95,speed:.35,dir:1,bg:"#0b1020",c1:"#6c8cff",c2:"#ff7ab6",text:"\u0639\u0646\u0635\u0631",img:"",dur:5,fov:45,camZ:6.4,light:1,spin:1,tilt:7,axis:"y",ease:"lin",paused:0,angle0:0,round:.09,slots:[]},k=window.CAR_VF=window.CAR_VF||{},A=new Map,P=new Map;function q(e,t,s){const a=[];if(e==="ring"||e==="arc"){const o=e==="arc"?Math.PI:Math.PI*2;for(let n=0;n<t;n++){const l=n/t*o-o/2;a.push([Math.sin(l)*s,0,Math.cos(l)*s])}}else if(e==="sphere"){const o=Math.PI*(3-Math.sqrt(5));for(let n=0;n<t;n++){const l=1-n/(t-1||1)*2,d=Math.sqrt(Math.max(0,1-l*l)),h=o*n;a.push([Math.cos(h)*d*s,l*s,Math.sin(h)*d*s])}}else if(e==="cylinder")for(let n=0;n<t;n++){const l=n/t*Math.PI*2*2;a.push([Math.sin(l)*s,(n/(t-1||1)-.5)*s*1.4,Math.cos(l)*s])}else if(e==="grid"){const o=Math.ceil(Math.sqrt(t)),n=Math.ceil(t/o);for(let l=0;l<t;l++){const d=l%o,h=Math.floor(l/o);a.push([(d-(o-1)/2)*s*.85,((n-1)/2-h)*s*.85,0])}}else if(e==="row")for(let o=0;o<t;o++)a.push([(o-(t-1)/2)*s*.9,0,0]);else{const o=[[0,0,1],[1,0,0],[0,0,-1],[-1,0,0],[0,1,0],[0,-1,0]];for(let n=0;n<t;n++){const l=o[n%6],d=Math.floor(n/6);a.push([l[0]*s+(n%6===0,0),l[1]*s+(l[1]?0:(d-(t/6-1)/2)*.01),l[2]*s])}}return a}function L(e,t,s,a,o,n){e.beginPath(),e.moveTo(t+n,s),e.arcTo(t+a,s,t+a,s+o,n),e.arcTo(t+a,s+o,t,s+o,n),e.arcTo(t,s+o,t,s,n),e.arcTo(t,s,t+a,s,n),e.closePath()}function z(e){if(!e)return null;window.ANIMIMG&&!ANIMIMG.has(e)&&ANIMIMG.fromURL(e,e).then(()=>{if(window.req)try{req()}catch{}});let t=A.get(e);return t||(t={im:new Image,ok:!1},t.im.onload=()=>{if(t.ok=!0,window.req)try{req()}catch{}},t.im.src=e,A.set(e,t)),t.ok?t.im:null}function E(e,t){if(!e)return null;if(window.ANIMIMG){const s=ANIMIMG.pick(e,t);if(s)return s}return z(e)}function D(e){const t=e.text+"|"+e.c1+"|"+e.c2;let s=P.get(t);if(s)return s;s=document.createElement("canvas"),s.width=s.height=256;const a=s.getContext("2d"),o=a.createLinearGradient(0,0,256,256);o.addColorStop(0,e.c1),o.addColorStop(1,e.c2),a.fillStyle=o,a.fillRect(0,0,256,256),a.fillStyle="#fff",a.font="bold 40px Cairo,Tajawal,sans-serif",a.textAlign="center",a.textBaseline="middle",a.direction="rtl";const n=String(e.text||"").split(/\s+/);let l="",d=[];for(const h of n){const f=l?l+" "+h:h;a.measureText(f).width>210?(d.push(l),l=h):l=f}return l&&d.push(l),d.slice(0,4).forEach((h,f)=>a.fillText(h,128,128+(f-(d.length-1)/2)*48)),P.set(t,s),s}function j(e,t,s){const a=e.slots||[];if(a.length){const o=a[t%a.length];if(o.k==="i"){const n=E(o.d,s);if(n)return n}else if(o.k==="v"){const n=k[o.id];if(n&&n.frames.length){const l=n.frames.length,d=Math.floor((s*(n.fps||12)%l+l)%l);return n.frames[Math.min(l-1,d)]}}return D(e)}if(e.img){const o=E(e.img,s);if(o)return o}return D(e)}function O(e,t,s,a,o){if(window.TMEDIA&&o)return!!TMEDIA.draw(e,t,-s/2,-s/2,s,s,o,a*s);const n=t.videoWidth||t.naturalWidth||t.width,l=t.videoHeight||t.naturalHeight||t.height;if(!n||!l)return;const d=Math.max(s/n,s/l);e.save(),L(e,-s/2,-s/2,s,s,a*s),e.clip(),e.drawImage(t,-n*d/2,-l*d/2,n*d,l*d),e.restore()}function N(e,t){if(e.paused)return(e.angle0||0)*Math.PI/180;const s=(e.speed||0)*(e.dir||1),a=Math.max(.5,e.dur||5);if(e.ease==="smooth"){const o=Math.min(1,t/a);return 2*Math.PI*s*a*(o*o*(3-2*o))+(e.angle0||0)*Math.PI/180}return e.ease==="pulse"?2*Math.PI*s*(t+Math.sin(t*1.7)*.35)+(e.angle0||0)*Math.PI/180:2*Math.PI*s*t+(e.angle0||0)*Math.PI/180}function F(e,t,s){const a=e.getContext("2d"),o=e.width,n=e.height;a.setTransform(1,0,0,1,0,0),a.clearRect(0,0,o,n),t.alphaBg||t.bg==="none"||t.bg==="transparent"||(a.fillStyle=t.bg,a.fillRect(0,0,o,n));const l=q(t.shape,Math.max(1,Math.min(80,t.count|0)),t.radius),d=N(t,s),h=(t.tilt||0)*Math.PI/180+(t.spin?Math.sin(s*.35)*.12:0),f=Math.cos(d),i=Math.sin(d),g=Math.cos(h),r=Math.sin(h),u=Math.tan((t.fov||45)*Math.PI/360),c=n/2/u,p=(t.radius||1)*1.18/(u*Math.min(1,o/n)),M=Math.max(t.camZ||6.4,p),v=[];l.forEach((m,$)=>{let b=m[0],x=m[1],y=m[2],I,S,T;t.axis==="x"?(S=x*f-y*i,T=x*i+y*f,I=b,b=I,x=S,y=T):t.axis==="z"?(I=b*f-x*i,S=b*i+x*f,b=I,x=S):(I=b*f+y*i,T=-b*i+y*f,b=I,y=T),t.axis!=="x"&&(S=x*g-y*r,T=x*r+y*g,x=S,y=T);const C=M-y;if(C<.2)return;const R=Math.hypot(m[0],m[1],m[2]),W=1-Math.min(.35,R/((t.radius||1)*2.6));v.push({i:$,sx:o/2+b*c/C,sy:n/2-x*c/C,sz:(t.item||1)*W*c/C,z:y})}),v.sort((m,$)=>m.z-$.z);const w=Math.max(.2,t.light||1);for(const m of v){const $=j(t,m.i,s);a.save(),a.translate(m.sx,m.sy);const b=Math.max(.45,Math.min(1,.7+m.z/((t.radius||1)*6)));a.globalAlpha=1,a.shadowColor="rgba(0,0,0,.45)",a.shadowBlur=m.sz*.12,O(a,$,m.sz,t.round==null?.09:t.round,t),a.shadowBlur=0,b<1&&(a.globalAlpha=(1-b)*.55/Math.max(.6,w),a.fillStyle="#000",L(a,-m.sz/2,-m.sz/2,m.sz,m.sz,(t.round==null?.09:t.round)*m.sz),a.fill()),a.restore()}}async function U(e,t){const s=URL.createObjectURL(e),a=document.createElement("video");a.muted=!0,a.playsInline=!0,a.preload="auto",a.src=s,await new Promise((f,i)=>{a.onloadeddata=f,a.onerror=()=>i(new Error("\u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u062F\u0647 \u0645\u0634 \u0628\u064A\u062A\u0641\u062A\u062D \u0641\u064A \u0627\u0644\u0645\u062A\u0635\u0641\u062D")),setTimeout(()=>i(new Error("\u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u0623\u062E\u062F \u0648\u0642\u062A \u0637\u0648\u064A\u0644 \u0641\u064A \u0627\u0644\u062A\u062D\u0645\u064A\u0644")),2e4)});const o=12,n=Math.min(6,a.duration||3),l=Math.max(2,Math.floor(n*o)),d=[],h=320;for(let f=0;f<l;f++){a.currentTime=Math.min(a.duration-.05,f/o),await new Promise(p=>{const M=()=>{a.removeEventListener("seeked",M),p(void 0)};a.addEventListener("seeked",M),setTimeout(p,1500)});const i=document.createElement("canvas");i.width=i.height=h;const g=i.getContext("2d"),r=a.videoWidth,u=a.videoHeight,c=Math.max(h/r,h/u);g.drawImage(a,(h-r*c)/2,(h-u*c)/2,r*c,u*c),d.push(i),t&&t(f+1,l)}return URL.revokeObjectURL(s),{frames:d,fps:o,dur:n}}function H(e,t=512){return new Promise((s,a)=>{const o=URL.createObjectURL(e),n=new Image;n.onload=()=>{const l=Math.min(1,t/Math.max(n.width,n.height)),d=document.createElement("canvas");d.width=Math.round(n.width*l),d.height=Math.round(n.height*l),d.getContext("2d").drawImage(n,0,0,d.width,d.height),URL.revokeObjectURL(o),s(d.toDataURL("image/jpeg",.86))},n.onerror=()=>a(new Error("\u0627\u0644\u0635\u0648\u0631\u0629 \u062F\u064A \u0645\u0634 \u0628\u062A\u062A\u0641\u062A\u062D")),n.src=o})}function B(e,t){const s=t.get(),a=(i,g,r,u,c)=>`<label class="ds-lab">${g}<span class="ds-slv" data-v="${i}">${s[i]}</span></label>
+   <input type="range" data-k="${i}" min="${r}" max="${u}" step="${c}" value="${s[i]}">`,o=(i,g,r)=>`<div class="ds-seg" id="${i}">${g.map(([u,c])=>`<button data-v="${u}" class="${String(r)===String(u)?"on":""}">${c}</button>`).join("")}</div>`;e.innerHTML=`
+   <label class="ds-lab">\u0627\u0644\u0634\u0643\u0644</label>
+   ${o("cShape",[["sphere","\u0643\u0631\u0629"],["ring","\u062D\u0644\u0642\u0629"],["cylinder","\u0623\u0633\u0637\u0648\u0627\u0646\u0629"],["arc","\u0642\u0648\u0633"],["grid","\u0634\u0628\u0643\u0629"],["row","\u0628\u0637\u0627\u0642\u0627\u062A"],["cube","\u0645\u0643\u0639\u0628"]],s.shape)}
+   <label class="ds-lab">\u0639\u062F\u062F \u0627\u0644\u0639\u0646\u0627\u0635\u0631 <span class="ds-slv" id="cN">${s.count}</span></label>
+   <div class="ds-row" style="align-items:center"><button class="ds-btn" id="cMinus" style="flex:none;width:44px">\u2212</button><input type="range" id="cCount" data-k="count" min="1" max="60" step="1" value="${s.count}"><button class="ds-btn" id="cPlus" style="flex:none;width:44px">+</button></div>
+   <label class="ds-lab">\u0635\u0648\u0631 \u0648\u0641\u064A\u062F\u064A\u0648\u0647\u0627\u062A \u0627\u0644\u0639\u0646\u0627\u0635\u0631 <span class="ds-slv" id="cSN">${(s.slots||[]).length}</span></label>
    <input class="ds-in" type="file" accept="image/*,video/*" multiple id="cMed">
    <div id="cSl" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"></div>
-   <div class="ds-note" id="cMsg">كل عنصر بياخد صورة أو مقطع بالترتيب، ولو العناصر أكتر بيتكرروا. الفيديو بيتاخد منه أول 6 ثواني ويفضل في الجلسة دي بس (الصور بتتحفظ مع المشروع).</div>
-   <div class="ds-row"><button class="ds-btn" id="cClr">مسح كل الوسائط</button></div>
-   <label class="ds-lab">النص جوه العناصر (لو مفيش وسائط)</label>
-   <input class="ds-in" id="cText" value="${String(p.text).replace(/"/g,"&quot;")}">
-   <b class="ds-lab">الحركة</b>
-   <label class="ds-lab"><input type="checkbox" id="cPause" ${p.paused?"checked":""}> إيقاف الدوران (زاوية ثابتة)</label>
-   ${rng("angle0","زاوية البداية / الثابتة (درجة)",0,360,1)}
-   ${rng("speed","سرعة الدوران",0,2,.05)}
-   <label class="ds-lab">الاتجاه</label>${seg("cDir",[[1,"مع عقارب الساعة"],[-1,"عكس"]],p.dir)}
-   <label class="ds-lab">محور اللفّ</label>${seg("cAxis",[["y","رأسي"],["x","أفقي"],["z","عجلة"]],p.axis)}
-   <label class="ds-lab">نعومة الحركة</label>${seg("cEase",[["lin","ثابتة"],["smooth","بطيء ثم سريع ثم بطيء"],["pulse","نبض"]],p.ease)}
-   ${rng("tilt","ميلان (درجة)",-45,45,1)}
-   ${rng("radius","الحجم/القطر",1,5,.1)}
-   ${rng("item","حجم العنصر",.3,2,.05)}
-   ${rng("round","استدارة الزوايا",0,.5,.01)}
-   ${rng("light","تعتيم الخلفي",.2,2,.05)}
-   ${rng("camZ","المسافة/المنظور",3,14,.2)}
+   <div class="ds-note" id="cMsg">\u0643\u0644 \u0639\u0646\u0635\u0631 \u0628\u064A\u0627\u062E\u062F \u0635\u0648\u0631\u0629 \u0623\u0648 \u0645\u0642\u0637\u0639 \u0628\u0627\u0644\u062A\u0631\u062A\u064A\u0628\u060C \u0648\u0644\u0648 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0623\u0643\u062A\u0631 \u0628\u064A\u062A\u0643\u0631\u0631\u0648\u0627. \u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u0628\u064A\u062A\u0627\u062E\u062F \u0645\u0646\u0647 \u0623\u0648\u0644 6 \u062B\u0648\u0627\u0646\u064A \u0648\u064A\u0641\u0636\u0644 \u0641\u064A \u0627\u0644\u062C\u0644\u0633\u0629 \u062F\u064A \u0628\u0633 (\u0627\u0644\u0635\u0648\u0631 \u0628\u062A\u062A\u062D\u0641\u0638 \u0645\u0639 \u0627\u0644\u0645\u0634\u0631\u0648\u0639).</div>
+   <div class="ds-row"><button class="ds-btn" id="cClr">\u0645\u0633\u062D \u0643\u0644 \u0627\u0644\u0648\u0633\u0627\u0626\u0637</button></div>
+   <label class="ds-lab">\u0627\u0644\u0646\u0635 \u062C\u0648\u0647 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 (\u0644\u0648 \u0645\u0641\u064A\u0634 \u0648\u0633\u0627\u0626\u0637)</label>
+   <input class="ds-in" id="cText" value="${String(s.text).replace(/"/g,"&quot;")}">
+   <b class="ds-lab">\u0627\u0644\u062D\u0631\u0643\u0629</b>
+   <label class="ds-lab"><input type="checkbox" id="cPause" ${s.paused?"checked":""}> \u0625\u064A\u0642\u0627\u0641 \u0627\u0644\u062F\u0648\u0631\u0627\u0646 (\u0632\u0627\u0648\u064A\u0629 \u062B\u0627\u0628\u062A\u0629)</label>
+   ${a("angle0","\u0632\u0627\u0648\u064A\u0629 \u0627\u0644\u0628\u062F\u0627\u064A\u0629 / \u0627\u0644\u062B\u0627\u0628\u062A\u0629 (\u062F\u0631\u062C\u0629)",0,360,1)}
+   ${a("speed","\u0633\u0631\u0639\u0629 \u0627\u0644\u062F\u0648\u0631\u0627\u0646",0,2,.05)}
+   <label class="ds-lab">\u0627\u0644\u0627\u062A\u062C\u0627\u0647</label>${o("cDir",[[1,"\u0645\u0639 \u0639\u0642\u0627\u0631\u0628 \u0627\u0644\u0633\u0627\u0639\u0629"],[-1,"\u0639\u0643\u0633"]],s.dir)}
+   <label class="ds-lab">\u0645\u062D\u0648\u0631 \u0627\u0644\u0644\u0641\u0651</label>${o("cAxis",[["y","\u0631\u0623\u0633\u064A"],["x","\u0623\u0641\u0642\u064A"],["z","\u0639\u062C\u0644\u0629"]],s.axis)}
+   <label class="ds-lab">\u0646\u0639\u0648\u0645\u0629 \u0627\u0644\u062D\u0631\u0643\u0629</label>${o("cEase",[["lin","\u062B\u0627\u0628\u062A\u0629"],["smooth","\u0628\u0637\u064A\u0621 \u062B\u0645 \u0633\u0631\u064A\u0639 \u062B\u0645 \u0628\u0637\u064A\u0621"],["pulse","\u0646\u0628\u0636"]],s.ease)}
+   ${a("tilt","\u0645\u064A\u0644\u0627\u0646 (\u062F\u0631\u062C\u0629)",-45,45,1)}
+   ${a("radius","\u0627\u0644\u062D\u062C\u0645/\u0627\u0644\u0642\u0637\u0631",1,5,.1)}
+   ${a("item","\u062D\u062C\u0645 \u0627\u0644\u0639\u0646\u0635\u0631",.3,2,.05)}
+   ${a("round","\u0627\u0633\u062A\u062F\u0627\u0631\u0629 \u0627\u0644\u0632\u0648\u0627\u064A\u0627",0,.5,.01)}
+   ${a("light","\u062A\u0639\u062A\u064A\u0645 \u0627\u0644\u062E\u0644\u0641\u064A",.2,2,.05)}
+   ${a("camZ","\u0627\u0644\u0645\u0633\u0627\u0641\u0629/\u0627\u0644\u0645\u0646\u0638\u0648\u0631",3,14,.2)}
    <div class="ds-row" style="margin-top:8px">
-     <div><label class="ds-lab">لون 1</label><input type="color" data-c="c1" value="${p.c1}"></div>
-     <div><label class="ds-lab">لون 2</label><input type="color" data-c="c2" value="${p.c2}"></div>
-     <div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${p.bg}"></div>
+     <div><label class="ds-lab">\u0644\u0648\u0646 1</label><input type="color" data-c="c1" value="${s.c1}"></div>
+     <div><label class="ds-lab">\u0644\u0648\u0646 2</label><input type="color" data-c="c2" value="${s.c2}"></div>
+     <div><label class="ds-lab">\u0627\u0644\u062E\u0644\u0641\u064A\u0629</label><input type="color" data-c="bg" value="${s.bg}"></div>
    </div>
-   <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="cAlpha" ${p.alphaBg?"checked":""}><span>خلفية شفافة (تتراكب على الفيديو اللي تحتها)</span></label>
-   <p class="ds-note">المعاينة رسم 2D بمنظور حقيقي (شغّالة على أي موبايل). زر «إضافة إلى Timeline» بيحط العنصر في المونتاج. لو شيلت علامة «خلفية شفافة» العنصر هيغطي اللي تحته بلون الخلفية.</p>`;
-  const msg=m=>{h.querySelector("#cMsg").textContent=m};
-  const segOn=(id,fn)=>{const s=h.querySelector("#"+id);s.onclick=e=>{const b=e.target.closest("button");if(!b)return;[...s.children].forEach(x=>x.classList.toggle("on",x===b));fn(b.dataset.v)}};
-  segOn("cShape",v=>ctx.set({shape:v}));segOn("cDir",v=>ctx.set({dir:+v}));segOn("cAxis",v=>ctx.set({axis:v}));segOn("cEase",v=>ctx.set({ease:v}));
-  const setCount=n=>{n=Math.max(1,Math.min(60,n|0));h.querySelector("#cCount").value=n;h.querySelector("#cN").textContent=n;ctx.set({count:n})};
-  h.querySelector("#cMinus").onclick=()=>setCount(ctx.get().count-1);h.querySelector("#cPlus").onclick=()=>setCount(ctx.get().count+1);
-  h.querySelectorAll('input[type=range]').forEach(r=>{r.oninput=()=>{const k=r.dataset.k,v=+r.value;if(k==="count"){setCount(v);return}const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=v;ctx.set({[k]:v})}});
-  h.querySelectorAll("input[type=color]").forEach(c=>{c.oninput=()=>ctx.set({[c.dataset.c]:c.value})});
-  h.querySelector("#cText").oninput=e=>ctx.set({text:e.target.value});
-  h.querySelector("#cPause").onchange=e=>ctx.set({paused:e.target.checked?1:0});
-  const ca0=h.querySelector("#cAlpha"); if(ca0)ca0.onchange=()=>ctx.set({alphaBg:ca0.checked?1:0});
-  if(window.TMEDIA&&window.__TMUI!==0)try{
-   const mEl=()=>{const sl=ctx.get().slots||[];if(!sl.length)return null;const s0=sl[0];return s0.k==="i"?imgAt(s0.d,STU.t):null};
-   TMEDIA.ui(h,ctx,{title:"صور وفيديوهات العناصر",media:mEl});
-   const cv=document.querySelector("#stPv canvas");
-   TMEDIA.wire(document.querySelector("#stPv"),ctx,{input:"#cMed",media:mEl,
-    box:()=>{const c=document.querySelector("#stPv canvas");return c&&TMEDIA.last?{x:0,y:0,w:c.width,h:c.height}:null},
-    sync:()=>{const c=h.querySelector("[data-tm]");if(c&&c.__sync)c.__sync()}});
-  }catch(e){}
-  const drawSlots=()=>{const box=h.querySelector("#cSl"),sl=ctx.get().slots||[];h.querySelector("#cSN").textContent=sl.length;box.innerHTML="";
-   sl.forEach((s,i)=>{const d=document.createElement("div");d.style.cssText="position:relative;width:54px;height:54px;border-radius:8px;overflow:hidden;background:#222;border:1px solid #ffffff22";
-    if(s.k==="i"){const im=document.createElement("img");im.src=s.d;im.style.cssText="width:100%;height:100%;object-fit:cover";d.appendChild(im)}
-    else{const v=VF[s.id];if(v&&v.frames[0]){const c=document.createElement("canvas");c.width=c.height=54;c.getContext("2d").drawImage(v.frames[0],0,0,54,54);c.style.cssText="width:100%;height:100%";d.appendChild(c)}else{d.innerHTML=IG("film",18);d.style.cssText+=";display:grid;place-items:center;text-align:center"}
-     const b=document.createElement("span");b.textContent="▶";b.style.cssText="position:absolute;bottom:1px;left:3px;font-size:10px;color:#fff;text-shadow:0 0 3px #000";d.appendChild(b)}
-    const x=document.createElement("button");x.textContent="×";x.style.cssText="position:absolute;top:0;right:0;width:20px;height:20px;border:0;background:#000a;color:#fff;border-radius:0 0 0 8px;font-size:14px;line-height:1;padding:0";
-    x.onclick=()=>{const a=(ctx.get().slots||[]).slice();a.splice(i,1);ctx.set({slots:a});drawSlots()};d.appendChild(x);box.appendChild(d)})};
-  drawSlots();
-  h.querySelector("#cClr").onclick=()=>{ctx.set({slots:[],img:""});drawSlots()};
-  h.querySelector("#cMed").onchange=async e=>{const files=[...e.target.files];e.target.value="";let a=(ctx.get().slots||[]).slice(),bad=0;
-   for(const f of files){try{
-     if(f.type.startsWith("video/")||/\.(mp4|webm|mov|m4v)$/i.test(f.name)){msg("بجهّز الفيديو "+f.name+" …");const r=await extract(f,(k,n)=>msg("فيديو "+f.name+": "+k+"/"+n));const id="v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);VF[id]={name:f.name,...r};a.push({k:"v",id,name:f.name})}
-     else if(f.type.startsWith("image/")){
-      if(/gif|webp|apng/i.test(f.type||"")&&window.ANIMIMG){
-       const du=await new Promise(ok=>{const rr=new FileReader();rr.onload=()=>ok(rr.result);rr.readAsDataURL(f)});
-       const an=await ANIMIMG.fromFile(f,du);
-       if(an){a.push({k:"i",d:du,anim:1});continue}
-      }
-      a.push({k:"i",d:await shrink(f)})}else bad++}catch(err){bad++;msg(err.message)}}
-   ctx.set({slots:a});drawSlots();msg("اتضاف "+(files.length-bad)+" ملف"+(bad?" ، وفشل "+bad:"")+". العناصر بتاخد الوسائط بالترتيب وبتتكرر.")};
- }
-
- STC.reg({id:ID,name:"كاروسيل 3D",cat:"3D",icon:IG("refresh",16),
-  desc:"كرة أو حلقة أو أسطوانة أو شبكة بعناصر بتلف — نصوص وصور وفيديو",
-  help:"اختار الشكل وعدد العناصر، وحط صور أو فيديوهات (كل عنصر ياخد واحد)، وظبط الحركة: السرعة والاتجاه والميلان والمحور والنعومة.",
-  defaults:()=>JSON.parse(JSON.stringify(DEF)),
-  size:p=>({w:p.w,h:p.h}),
-  render,ui,destroy(){}
- });
- window.CAR3D={extract,VF,angleAt,layout};
-})();
+   <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="cAlpha" ${s.alphaBg?"checked":""}><span>\u062E\u0644\u0641\u064A\u0629 \u0634\u0641\u0627\u0641\u0629 (\u062A\u062A\u0631\u0627\u0643\u0628 \u0639\u0644\u0649 \u0627\u0644\u0641\u064A\u062F\u064A\u0648 \u0627\u0644\u0644\u064A \u062A\u062D\u062A\u0647\u0627)</span></label>
+   <p class="ds-note">\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0631\u0633\u0645 2D \u0628\u0645\u0646\u0638\u0648\u0631 \u062D\u0642\u064A\u0642\u064A (\u0634\u063A\u0651\u0627\u0644\u0629 \u0639\u0644\u0649 \u0623\u064A \u0645\u0648\u0628\u0627\u064A\u0644). \u0632\u0631 \xAB\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 Timeline\xBB \u0628\u064A\u062D\u0637 \u0627\u0644\u0639\u0646\u0635\u0631 \u0641\u064A \u0627\u0644\u0645\u0648\u0646\u062A\u0627\u062C. \u0644\u0648 \u0634\u064A\u0644\u062A \u0639\u0644\u0627\u0645\u0629 \xAB\u062E\u0644\u0641\u064A\u0629 \u0634\u0641\u0627\u0641\u0629\xBB \u0627\u0644\u0639\u0646\u0635\u0631 \u0647\u064A\u063A\u0637\u064A \u0627\u0644\u0644\u064A \u062A\u062D\u062A\u0647 \u0628\u0644\u0648\u0646 \u0627\u0644\u062E\u0644\u0641\u064A\u0629.</p>`;const n=i=>{e.querySelector("#cMsg").textContent=i},l=(i,g)=>{const r=e.querySelector("#"+i);r.onclick=u=>{const c=u.target.closest("button");c&&([...r.children].forEach(p=>p.classList.toggle("on",p===c)),g(c.dataset.v))}};l("cShape",i=>t.set({shape:i})),l("cDir",i=>t.set({dir:+i})),l("cAxis",i=>t.set({axis:i})),l("cEase",i=>t.set({ease:i}));const d=i=>{i=Math.max(1,Math.min(60,i|0)),e.querySelector("#cCount").value=i,e.querySelector("#cN").textContent=i,t.set({count:i})};e.querySelector("#cMinus").onclick=()=>d(t.get().count-1),e.querySelector("#cPlus").onclick=()=>d(t.get().count+1),e.querySelectorAll("input[type=range]").forEach(i=>{i.oninput=()=>{const g=i.dataset.k,r=+i.value;if(g==="count"){d(r);return}const u=e.querySelector(`[data-v="${g}"]`);u&&(u.textContent=r),t.set({[g]:r})}}),e.querySelectorAll("input[type=color]").forEach(i=>{i.oninput=()=>t.set({[i.dataset.c]:i.value})}),e.querySelector("#cText").oninput=i=>t.set({text:i.target.value}),e.querySelector("#cPause").onchange=i=>t.set({paused:i.target.checked?1:0});const h=e.querySelector("#cAlpha");if(h&&(h.onchange=()=>t.set({alphaBg:h.checked?1:0})),window.TMEDIA&&window.__TMUI!==0)try{const i=()=>{const r=t.get().slots||[];if(!r.length)return null;const u=r[0];return u.k==="i"?E(u.d,STU.t):null};TMEDIA.ui(e,t,{title:"\u0635\u0648\u0631 \u0648\u0641\u064A\u062F\u064A\u0648\u0647\u0627\u062A \u0627\u0644\u0639\u0646\u0627\u0635\u0631",media:i});const g=document.querySelector("#stPv canvas");TMEDIA.wire(document.querySelector("#stPv"),t,{input:"#cMed",media:i,box:()=>{const r=document.querySelector("#stPv canvas");return r&&TMEDIA.last?{x:0,y:0,w:r.width,h:r.height}:null},sync:()=>{const r=e.querySelector("[data-tm]");r&&r.__sync&&r.__sync()}})}catch{}const f=()=>{const i=e.querySelector("#cSl"),g=t.get().slots||[];e.querySelector("#cSN").textContent=g.length,i.innerHTML="",g.forEach((r,u)=>{const c=document.createElement("div");if(c.style.cssText="position:relative;width:54px;height:54px;border-radius:8px;overflow:hidden;background:#222;border:1px solid #ffffff22",r.k==="i"){const M=document.createElement("img");M.src=r.d,M.style.cssText="width:100%;height:100%;object-fit:cover",c.appendChild(M)}else{const M=k[r.id];if(M&&M.frames[0]){const w=document.createElement("canvas");w.width=w.height=54,w.getContext("2d").drawImage(M.frames[0],0,0,54,54),w.style.cssText="width:100%;height:100%",c.appendChild(w)}else c.innerHTML=IG("film",18),c.style.cssText+=";display:grid;place-items:center;text-align:center";const v=document.createElement("span");v.textContent="\u25B6",v.style.cssText="position:absolute;bottom:1px;left:3px;font-size:10px;color:#fff;text-shadow:0 0 3px #000",c.appendChild(v)}const p=document.createElement("button");p.textContent="\xD7",p.style.cssText="position:absolute;top:0;right:0;width:20px;height:20px;border:0;background:#000a;color:#fff;border-radius:0 0 0 8px;font-size:14px;line-height:1;padding:0",p.onclick=()=>{const M=(t.get().slots||[]).slice();M.splice(u,1),t.set({slots:M}),f()},c.appendChild(p),i.appendChild(c)})};f(),e.querySelector("#cClr").onclick=()=>{t.set({slots:[],img:""}),f()},e.querySelector("#cMed").onchange=async i=>{const g=[...i.target.files];i.target.value="";let r=(t.get().slots||[]).slice(),u=0;for(const c of g)try{if(c.type.startsWith("video/")||/\.(mp4|webm|mov|m4v)$/i.test(c.name)){n("\u0628\u062C\u0647\u0651\u0632 \u0627\u0644\u0641\u064A\u062F\u064A\u0648 "+c.name+" \u2026");const p=await U(c,(v,w)=>n("\u0641\u064A\u062F\u064A\u0648 "+c.name+": "+v+"/"+w)),M="v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);k[M]={name:c.name,...p},r.push({k:"v",id:M,name:c.name})}else if(c.type.startsWith("image/")){if(/gif|webp|apng/i.test(c.type||"")&&window.ANIMIMG){const p=await new Promise(v=>{const w=new FileReader;w.onload=()=>v(w.result),w.readAsDataURL(c)});if(await ANIMIMG.fromFile(c,p)){r.push({k:"i",d:p,anim:1});continue}}r.push({k:"i",d:await H(c)})}else u++}catch(p){u++,n(p.message)}t.set({slots:r}),f(),n("\u0627\u062A\u0636\u0627\u0641 "+(g.length-u)+" \u0645\u0644\u0641"+(u?" \u060C \u0648\u0641\u0634\u0644 "+u:"")+". \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0628\u062A\u0627\u062E\u062F \u0627\u0644\u0648\u0633\u0627\u0626\u0637 \u0628\u0627\u0644\u062A\u0631\u062A\u064A\u0628 \u0648\u0628\u062A\u062A\u0643\u0631\u0631.")}}STC.reg({id:G,name:"\u0643\u0627\u0631\u0648\u0633\u064A\u0644 3D",cat:"3D",icon:IG("refresh",16),desc:"\u0643\u0631\u0629 \u0623\u0648 \u062D\u0644\u0642\u0629 \u0623\u0648 \u0623\u0633\u0637\u0648\u0627\u0646\u0629 \u0623\u0648 \u0634\u0628\u0643\u0629 \u0628\u0639\u0646\u0627\u0635\u0631 \u0628\u062A\u0644\u0641 \u2014 \u0646\u0635\u0648\u0635 \u0648\u0635\u0648\u0631 \u0648\u0641\u064A\u062F\u064A\u0648",help:"\u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u0634\u0643\u0644 \u0648\u0639\u062F\u062F \u0627\u0644\u0639\u0646\u0627\u0635\u0631\u060C \u0648\u062D\u0637 \u0635\u0648\u0631 \u0623\u0648 \u0641\u064A\u062F\u064A\u0648\u0647\u0627\u062A (\u0643\u0644 \u0639\u0646\u0635\u0631 \u064A\u0627\u062E\u062F \u0648\u0627\u062D\u062F)\u060C \u0648\u0638\u0628\u0637 \u0627\u0644\u062D\u0631\u0643\u0629: \u0627\u0644\u0633\u0631\u0639\u0629 \u0648\u0627\u0644\u0627\u062A\u062C\u0627\u0647 \u0648\u0627\u0644\u0645\u064A\u0644\u0627\u0646 \u0648\u0627\u0644\u0645\u062D\u0648\u0631 \u0648\u0627\u0644\u0646\u0639\u0648\u0645\u0629.",defaults:()=>JSON.parse(JSON.stringify(_)),size:e=>({w:e.w,h:e.h}),render:F,ui:B,destroy(){}}),window.CAR3D={extract:U,VF:k,angleAt:N,layout:q}})();})();

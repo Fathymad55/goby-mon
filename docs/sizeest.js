@@ -1,25 +1,4 @@
-// ===== تقدير حجم التصدير =====
-// بيحسب الحجم المتوقع من نفس البِت ريت اللي الإنكودر بيستخدمه فعلًا + مدة التصدير.
-(function(){
- if(window.SZEST)return;
- function vbit(){return (S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)}
- function abits(k){return k==="wav"?null:(k==="mp3"?192000:(k==="m4a"?192000:128000))}
- function fmt(b){
-  return b>=1073741824?(b/1073741824).toFixed(2)+" جيجا":(b>=1048576?(b/1048576).toFixed(1)+" ميجا":Math.max(1,Math.round(b/1024))+" كيلو");
- }
- function estimate(k,D){
-  D=Math.max(.05,+D||S.dur||1);
-  if(k==="wav"){const bytes=Math.round(48000*2*2*D);return {bytes,k,D,v:0,a:null}}
-  const v=(k==="mp3"||k==="m4a")?0:vbit();
-  const a=abits(k)||128000;
-  return {bytes:Math.round((v+a)/8*D),k,D,v,a};
- }
- function append(k,D){
-  const el=document.getElementById("exInfo");if(!el)return;
-  const base=String(el.textContent||"").split("\nالحجم المتوقع")[0];
-  const r=estimate(k,D);
-  const extra="\nالحجم المتوقع ≈ "+fmt(r.bytes)+(r.v?(" — فيديو "+Math.round(r.v/1000)+"k + صوت "+Math.round(r.a/1000)+"k"):" — صوت 48kHz استيريو");
-  el.textContent=base+extra;
- }
- window.SZEST={estimate,append,fmt};
-})();
+var require=function(p){var M=globalThis.__MODS||(globalThis.__MODS={});var k=String(p||'').replace(/^\.\//,'');return M[k]||(M[k]={})};
+(()=>{var a=require("./store.js");(function(){if(window.SZEST)return;function i(){return((0,a.getState)().w*(0,a.getState)().h>15e5?1e7:6e6)*(window.QBR||1)}function d(t){return t==="wav"?null:t==="mp3"||t==="m4a"?192e3:128e3}function u(t){return t>=1073741824?(t/1073741824).toFixed(2)+" \u062C\u064A\u062C\u0627":t>=1048576?(t/1048576).toFixed(1)+" \u0645\u064A\u062C\u0627":Math.max(1,Math.round(t/1024))+" \u0643\u064A\u0644\u0648"}function s(t,n){if(n=Math.max(.05,+n||(0,a.getState)().dur||1),t==="wav")return{bytes:Math.round(192e3*n),k:t,D:n,v:0,a:null};const e=t==="mp3"||t==="m4a"?0:i(),r=d(t)||128e3;return{bytes:Math.round((e+r)/8*n),k:t,D:n,v:e,a:r}}function f(t,n){const e=document.getElementById("exInfo");if(!e)return;const r=String(e.textContent||"").split(`
+\u0627\u0644\u062D\u062C\u0645 \u0627\u0644\u0645\u062A\u0648\u0642\u0639`)[0],o=s(t,n),S=`
+\u0627\u0644\u062D\u062C\u0645 \u0627\u0644\u0645\u062A\u0648\u0642\u0639 \u2248 `+u(o.bytes)+(o.v?" \u2014 \u0641\u064A\u062F\u064A\u0648 "+Math.round(o.v/1e3)+"k + \u0635\u0648\u062A "+Math.round(o.a/1e3)+"k":" \u2014 \u0635\u0648\u062A 48kHz \u0627\u0633\u062A\u064A\u0631\u064A\u0648");e.textContent=r+S}window.SZEST={estimate:s,append:f,fmt:u}})();const m=window.SZEST;try{var c=globalThis.__MODS||(globalThis.__MODS={}),l=c["sizeest.js"]||(c["sizeest.js"]={});Object.defineProperties(l,{SZEST:{get:function(){return m},enumerable:!0}})}catch{}})();
