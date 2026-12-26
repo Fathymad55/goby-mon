@@ -6,7 +6,14 @@ contextBridge.exposeInMainWorld("montageNative",{
   pickFiles:()=>ipcRenderer.invoke("pick-files"),
   readFile:(p)=>ipcRenderer.invoke("read-file",p),
   pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
+  /* لسه null: الوصلة في app.js بتتحوّل للـ tc تحت لما تتظبط */
   transcode:null,
+  /* ترميز محلي بـ ffmpeg (الصفحة بتستخدمه لو موجود، وإلا مسار الصفحة) */
+  tc:{info:()=>ipcRenderer.invoke("tc-info"),start:(o)=>ipcRenderer.invoke("tc-start",o),
+      run:(o)=>ipcRenderer.invoke("tc-run",o),
+      cancel:()=>ipcRenderer.invoke("tc-cancel"),
+      onProgress:(cb)=>{try{ipcRenderer.on("tc-progress",(e,p)=>cb(p))}catch(e){}}},
+
   openExternal:(u)=>ipcRenderer.invoke("open-external",u),
   tts:{start:()=>ipcRenderer.invoke("tts-start"),status:()=>ipcRenderer.invoke("tts-status"),stop:()=>ipcRenderer.invoke("tts-stop")},
   voiceStudio:{
@@ -31,6 +38,20 @@ contextBridge.exposeInMainWorld("montageNative",{
     onState:(cb)=>{try{ipcRenderer.on("upd-state",(e,st)=>cb(st))}catch(e){}},
     check:()=>ipcRenderer.invoke("upd-check"),
     restart:()=>ipcRenderer.invoke("upd-restart")
+  },
+  /* المشروع كملف على القرص */
+  proj:{
+    saveAs:(o)=>ipcRenderer.invoke("proj-save-as",o),
+    saveTo:(o)=>ipcRenderer.invoke("proj-save-to",o),
+    open:()=>ipcRenderer.invoke("proj-open"),
+    read:(o)=>ipcRenderer.invoke("proj-read",o),
+    recent:()=>ipcRenderer.invoke("proj-recent"),
+    reveal:(o)=>ipcRenderer.invoke("proj-reveal",o),
+    exportDir:()=>ipcRenderer.invoke("proj-export-dir"),
+    mediaDir:(o)=>ipcRenderer.invoke("proj-media-dir",o),
+    mediaWrite:(o)=>ipcRenderer.invoke("proj-media-write",o),
+    mediaRead:(o)=>ipcRenderer.invoke("proj-media-read",o),
+    onRecent:(cb)=>{try{ipcRenderer.on("proj-recent",(e,list)=>cb(list))}catch(e){}}
   },
   onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}
 });
