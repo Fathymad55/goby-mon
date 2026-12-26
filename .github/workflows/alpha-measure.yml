@@ -14,8 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Build web bundle (dist + electron/app)
-        run: python build.py
+      # مش build.py: المقاسات بتتبني من docs/ (نفس اللي الموقع بيخدمه).
+      - name: Sync the deployed build (docs/) into electron/app
+        shell: bash
+        run: |
+          test -f docs/index.html || { echo "docs/index.html missing"; exit 1; }
+          node electron/sync.js docs
       - name: Install ffmpeg
         shell: pwsh
         run: |
