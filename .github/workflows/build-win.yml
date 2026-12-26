@@ -13,9 +13,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Build web dist
+      # الباكدج بيتبني من نفس اللي الموقع بيخدمه (docs/)، مش من build.py:
+      # docs/ هو آخر نشر متحقق منه، وفيه كل السكربتات والأصول. build.py بيبني من
+      # المصدر القديم فمش شايف شغل الفرع الحالي.
+      - name: Use the deployed build (docs/) as the app content
         shell: bash
-        run: python build.py
+        run: |
+          test -f docs/index.html || { echo "docs/index.html missing"; exit 1; }
+          test -f docs/version.json || { echo "docs/version.json missing"; exit 1; }
+          node electron/sync.js docs
+          node -e "const v=require('./docs/version.json').version;const p=require('./electron/package.json').version;console.log('docs',v,'installer',p);if(v!==p){console.error('version mismatch: docs/version.json != electron/package.json');process.exit(1)}"
       - name: Bundle Python + TTS deps (local speech sidecar)
         shell: pwsh
         run: |
