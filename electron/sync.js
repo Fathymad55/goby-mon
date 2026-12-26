@@ -1,6 +1,10 @@
 const fs=require("fs"),path=require("path");
-const src=path.join(__dirname,"..","dist"),dst=path.join(__dirname,"app");
-if(!fs.existsSync(src)){console.log("no ../dist - using existing app/ folder");process.exit(0)}
+/* المصدر: dist (البناء القديم python) أو أي فولدر تاني زي docs (اللي بيخدمه الموقع).
+   node sync.js docs   -> بينسخ docs/ جوّه electron/app قبل electron-builder. */
+const arg=process.argv[2]||"dist";
+const src=path.isAbsolute(arg)?arg:path.join(__dirname,"..",arg);
+const dst=process.env.GOBY_APP_DST?path.resolve(process.env.GOBY_APP_DST):path.join(__dirname,"app");
+if(!fs.existsSync(src)){console.log("no "+arg+" - using existing app/ folder");process.exit(0)}
 /* بينسخ dist كله: السكربتات والأصول زي assets/char مع بعض.
    قبل كده كان بينسخ index.html وsw.js وصور الأيقونات وvendor بس،
    فباكدج ويندوز كان بيطلع من غير سكربتات التطبيق ومن غير الأصول. */
@@ -17,4 +21,4 @@ function copyTree(from,to){
   }
 }
 copyTree(src,dst);
-console.log("copied",n,"files to electron/app");
+console.log("copied",n,"files from",arg,"to",dst);
