@@ -41,6 +41,13 @@
       {
         "from": "tts-python",
         "to": "tts-python"
+      },
+      {
+        "from": "ffmpeg-bin",
+        "to": "ffmpeg",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "asar": true,
