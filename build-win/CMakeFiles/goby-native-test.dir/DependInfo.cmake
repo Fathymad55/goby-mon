@@ -1,0 +1,27 @@
+
+# Consider dependencies only in project.
+set(CMAKE_DEPENDS_IN_PROJECT_ONLY OFF)
+
+# The set of languages for which implicit dependencies are needed:
+set(CMAKE_DEPENDS_LANGUAGES
+  )
+
+# The set of dependency files which are needed:
+set(CMAKE_DEPENDS_DEPENDENCY_FILES
+  "/workspace/goby-native/src/core/Model.cpp" "CMakeFiles/goby-native-test.dir/src/core/Model.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/core/Model.cpp.obj.d"
+  "/workspace/goby-native/src/main.cpp" "CMakeFiles/goby-native-test.dir/src/main.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/main.cpp.obj.d"
+  "/workspace/goby-native/src/media/Streams.cpp" "CMakeFiles/goby-native-test.dir/src/media/Streams.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/media/Streams.cpp.obj.d"
+  "/workspace/goby-native/src/platform/AudioWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj.d"
+  "/workspace/goby-native/src/platform/PathsWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj.d"
+  "/workspace/goby-native/src/platform/ProcessWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj.d"
+  "/workspace/goby-native/src/platform/WindowWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj.d"
+  "/workspace/goby-native/src/ui/App.cpp" "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Painter.cpp" "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj.d"
+  )
+
+# Targets to which this target links.
+set(CMAKE_TARGET_LINKED_INFO_FILES
+  )
+
+# Fortran module output directory.
+set(CMAKE_Fortran_TARGET_MODULE_DIR "")

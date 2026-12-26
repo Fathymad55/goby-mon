@@ -1,50 +1,68 @@
 #include "media/Streams.h"
 
-#include <alsa/asoundlib.h>
-#include <sys/wait.h>
-#include <unistd.h>
+#include "platform/Paths.h"
+#include "platform/Process.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
+
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 namespace goby {
 
 std::string ffmpegBinary() {
     if (const char* env = std::getenv("GOBY_FFMPEG")) return env;
+#ifdef _WIN32
+    std::string beside = findAsset("ffmpeg.exe");
+    if (!beside.empty()) return beside;
+    return "ffmpeg.exe";
+#else
+    std::string beside = findAsset("ffmpeg");
+    if (!beside.empty()) return beside;
     if (::access("/opt/instinct/media/bin/ffmpeg", X_OK) == 0) return "/opt/instinct/media/bin/ffmpeg";
     return "ffmpeg";
+#endif
 }
 
-// fork/exec with stdout wired to a pipe. No shell, so a file name can never be
-// interpreted as a command.
-static bool spawn(const std::vector<std::string>& args, int& outFd, int& outPid) {
-    int fds[2];
-    if (pipe(fds) != 0) return false;
-    pid_t pid = fork();
-    if (pid < 0) { close(fds[0]); close(fds[1]); return false; }
-    if (pid == 0) {
-        dup2(fds[1], STDOUT_FILENO);
-        int devnull = open("/dev/null", 1 /*O_WRONLY*/);
-        if (devnull >= 0) dup2(devnull, STDERR_FILENO);
-        close(fds[0]);
-        close(fds[1]);
-        std::vector<char*> argv;
-        argv.reserve(args.size() + 1);
-        for (const auto& a : args) argv.push_back(const_cast<char*>(a.c_str()));
-        argv.push_back(nullptr);
-        execvp(argv[0], argv.data());
-        _exit(127);
+// FFmpeg writes a RIFF/WAVE header before the samples. Skip it so the readers
+// see raw PCM. Using the wav muxer instead of raw s16le keeps the app working
+// with both the full FFmpeg build and the small one we ship for Windows.
+static bool skipWavHeader(ChildProcess& proc) {
+    char hdr[12];
+    size_t got = 0;
+    while (got < 12) {
+        long n = readProcess(proc, hdr + got, 12 - got);
+        if (n <= 0) return false;
+        got += (size_t)n;
     }
-    close(fds[1]);
-    outFd = fds[0];
-    outPid = (int)pid;
-    return true;
-}
-
-static void reap(int pid) {
-    if (pid > 0) waitpid(pid, nullptr, 0);
+    if (memcmp(hdr, "RIFF", 4) != 0 || memcmp(hdr + 8, "WAVE", 4) != 0) return false;
+    std::vector<char> junk(4096);
+    for (;;) {
+        char ch[8];
+        got = 0;
+        while (got < 8) {
+            long n = readProcess(proc, ch + got, 8 - got);
+            if (n <= 0) return false;
+            got += (size_t)n;
+        }
+        uint32_t size = (uint32_t)(unsigned char)ch[4] | ((uint32_t)(unsigned char)ch[5] << 8) |
+                        ((uint32_t)(unsigned char)ch[6] << 16) | ((uint32_t)(unsigned char)ch[7] << 24);
+        if (memcmp(ch, "data", 4) == 0) return true;
+        size_t skip = (size_t)size + (size & 1);
+        while (skip > 0) {
+            size_t want = skip < junk.size() ? skip : junk.size();
+            long n = readProcess(proc, junk.data(), want);
+            if (n <= 0) return false;
+            skip -= (size_t)n;
+        }
+    }
 }
 
 static std::string num(double v) {
@@ -53,7 +71,7 @@ static std::string num(double v) {
     return buf;
 }
 
-// ---------------------------------------------------------------- VideoStream
+// ------------------------------------------------------------------ VideoStream
 
 bool VideoStream::start(const std::string& path, double startAt, int width, int height, double fps) {
     stop();
@@ -68,9 +86,10 @@ bool VideoStream::start(const std::string& path, double startAt, int width, int 
         "-r", num(fps),
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     };
-    if (!spawn(args, fd_, pid_)) return false;
+    auto* proc = new ChildProcess();
+    if (!spawnProcess(args, *proc)) { delete proc; return false; }
+    proc_ = proc;
     running_ = true;
-    eof_ = false;
     thread_ = std::thread(&VideoStream::readerLoop, this);
     return true;
 }
@@ -78,15 +97,18 @@ bool VideoStream::start(const std::string& path, double startAt, int width, int 
 void VideoStream::stop() {
     running_ = false;
     cv_.notify_all();
-    if (fd_ >= 0) { close(fd_); fd_ = -1; }
+    if (proc_) {
+        closeProcess(*(ChildProcess*)proc_);
+        delete (ChildProcess*)proc_;
+        proc_ = nullptr;
+    }
     if (thread_.joinable()) thread_.join();
-    reap(pid_);
-    pid_ = -1;
     std::lock_guard<std::mutex> lk(mutex_);
     queue_.clear();
 }
 
 void VideoStream::readerLoop() {
+    ChildProcess* proc = (ChildProcess*)proc_;
     const size_t frameBytes = (size_t)width_ * height_ * 3;
     std::vector<uint8_t> raw(frameBytes);
     std::vector<uint32_t> rgba((size_t)width_ * height_);
@@ -94,8 +116,8 @@ void VideoStream::readerLoop() {
     while (running_) {
         size_t got = 0;
         while (got < frameBytes) {
-            ssize_t n = read(fd_, raw.data() + got, frameBytes - got);
-            if (n <= 0) { eof_ = true; running_ = false; cv_.notify_all(); return; }
+            long n = readProcess(*proc, raw.data() + got, frameBytes - got);
+            if (n <= 0) { running_ = false; cv_.notify_all(); return; }
             got += (size_t)n;
         }
         for (size_t i = 0, p = 0; i < rgba.size(); ++i, p += 3)
@@ -126,53 +148,6 @@ bool VideoStream::pull(VideoFrame& out) {
     return true;
 }
 
-// --------------------------------------------------------------------- AudioOut
-
-bool AudioOut::open(int sampleRate, int channels) {
-    rate_ = sampleRate;
-    channels_ = channels;
-    snd_pcm_t* pcm = nullptr;
-    if (snd_pcm_open(&pcm, "default", SND_PCM_STREAM_PLAYBACK, 0) == 0) {
-        if (snd_pcm_set_params(pcm, SND_PCM_FORMAT_S16_LE, SND_PCM_ACCESS_RW_INTERLEAVED,
-                               channels, sampleRate, 1, 80000) == 0) {
-            pcm_ = pcm;
-            realDevice_ = true;
-            return true;
-        }
-        snd_pcm_close(pcm);
-    }
-    // Headless machine: keep the pipeline honest by pacing at real time.
-    pcm_ = nullptr;
-    realDevice_ = false;
-    return true;
-}
-
-void AudioOut::write(const int16_t* samples, int frames) {
-    if (realDevice_ && pcm_) {
-        auto* pcm = static_cast<snd_pcm_t*>(pcm_);
-        int16_t* p = const_cast<int16_t*>(samples);
-        int left = frames;
-        while (left > 0) {
-            snd_pcm_sframes_t n = snd_pcm_writei(pcm, p, left);
-            if (n < 0) {
-                if (snd_pcm_recover(pcm, (int)n, 1) < 0) { realDevice_ = false; break; }
-                continue;
-            }
-            p += (size_t)n * channels_;
-            left -= (int)n;
-        }
-        return;
-    }
-    double seconds = (double)frames / (double)rate_;
-    std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
-}
-
-void AudioOut::close() {
-    if (realDevice_ && pcm_) snd_pcm_close(static_cast<snd_pcm_t*>(pcm_));
-    pcm_ = nullptr;
-    realDevice_ = false;
-}
-
 // ------------------------------------------------------------------ AudioStream
 
 bool AudioStream::start(const std::string& path, double startAt, int sampleRate) {
@@ -180,10 +155,16 @@ bool AudioStream::start(const std::string& path, double startAt, int sampleRate)
     std::vector<std::string> args = {
         ffmpegBinary(), "-nostdin", "-loglevel", "error",
         "-ss", num(startAt), "-i", path,
-        "-vn", "-f", "s16le", "-ar", std::to_string(sampleRate), "-ac", "2", "-",
+        "-vn", "-f", "wav", "-ar", std::to_string(sampleRate), "-ac", "2", "-",
     };
-    if (!spawn(args, fd_, pid_)) return false;
-    if (!out_.open(sampleRate, 2)) return false;
+    auto* proc = new ChildProcess();
+    if (!spawnProcess(args, *proc)) { delete proc; return false; }
+    if (!skipWavHeader(*proc) || !out_.open(sampleRate, 2)) {
+        closeProcess(*proc);
+        delete proc;
+        return false;
+    }
+    proc_ = proc;
     running_ = true;
     peak_ = 0.0;
     thread_ = std::thread(&AudioStream::readerLoop, this);
@@ -192,22 +173,25 @@ bool AudioStream::start(const std::string& path, double startAt, int sampleRate)
 
 void AudioStream::stop() {
     running_ = false;
-    if (fd_ >= 0) { close(fd_); fd_ = -1; }
+    if (proc_) {
+        closeProcess(*(ChildProcess*)proc_);
+        delete (ChildProcess*)proc_;
+        proc_ = nullptr;
+    }
     if (thread_.joinable()) thread_.join();
-    reap(pid_);
-    pid_ = -1;
     out_.close();
     peak_ = 0.0;
 }
 
 void AudioStream::readerLoop() {
+    ChildProcess* proc = (ChildProcess*)proc_;
     const int framesPerChunk = 1024;
     std::vector<int16_t> buf((size_t)framesPerChunk * 2);
     while (running_) {
         size_t want = buf.size() * sizeof(int16_t);
         size_t got = 0;
         while (got < want) {
-            ssize_t n = read(fd_, (char*)buf.data() + got, want - got);
+            long n = readProcess(*proc, (char*)buf.data() + got, want - got);
             if (n <= 0) { running_ = false; return; }
             got += (size_t)n;
         }
@@ -219,22 +203,24 @@ void AudioStream::readerLoop() {
     }
 }
 
+// ------------------------------------------------------------------ peaks
+
 std::vector<float> decodePeaks(const std::string& path, int buckets) {
     std::vector<float> peaks(buckets, 0.0f);
     if (path.empty() || buckets <= 0) return peaks;
     std::vector<std::string> args = {
         ffmpegBinary(), "-nostdin", "-loglevel", "error", "-i", path,
-        "-vn", "-ac", "1", "-ar", "8000", "-t", "60", "-f", "s16le", "-",
+        "-vn", "-ac", "1", "-ar", "8000", "-t", "60", "-f", "wav", "-",
     };
-    int fd = -1, pid = -1;
-    if (!spawn(args, fd, pid)) return peaks;
+    ChildProcess proc;
+    if (!spawnProcess(args, proc)) return peaks;
+    if (!skipWavHeader(proc)) { closeProcess(proc); return peaks; }
     std::vector<int16_t> all;
     int16_t chunk[4096];
-    ssize_t n;
-    while ((n = read(fd, chunk, sizeof chunk)) > 0)
-        all.insert(all.end(), chunk, chunk + n / (ssize_t)sizeof(int16_t));
-    close(fd);
-    reap(pid);
+    long n;
+    while ((n = readProcess(proc, chunk, sizeof chunk)) > 0)
+        all.insert(all.end(), chunk, chunk + n / (long)sizeof(int16_t));
+    closeProcess(proc);
     if (all.empty()) return peaks;
     size_t per = std::max<size_t>(1, all.size() / (size_t)buckets);
     for (int b = 0; b < buckets; ++b) {

@@ -1,0 +1,161 @@
+// Win32 window backend. Same four calls as the X11 backend: create, poll,
+// present, destroy. The framebuffer is 0x00RRGGBB words, which is exactly what
+// a 32-bit BI_RGB DIB expects on little-endian Windows.
+#include "platform/Window.h"
+
+#include <windows.h>
+
+#include <cstring>
+
+namespace goby {
+
+namespace {
+const char* kClassName = "GobyNativeWindow";
+}
+
+class WindowWin32 : public Window {
+public:
+    ~WindowWin32() override { destroy(); }
+
+    bool create(int width, int height, const std::string& title) override {
+        w_ = width;
+        h_ = height;
+
+        HINSTANCE inst = GetModuleHandleW(nullptr);
+        WNDCLASSEXA wc{};
+        wc.cbSize = sizeof wc;
+        wc.style = CS_HREDRAW | CS_VREDRAW;
+        wc.lpfnWndProc = &WindowWin32::wndProc;
+        wc.hInstance = inst;
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+        wc.lpszClassName = kClassName;
+        if (!RegisterClassExA(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+
+        // UTF-8 title -> wide, so an Arabic project name shows correctly.
+        int wlen = MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, nullptr, 0);
+        std::wstring wtitle((size_t)wlen, L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, title.c_str(), -1, wtitle.data(), wlen);
+
+        RECT rc{0, 0, width, height};
+        AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
+        hwnd_ = CreateWindowExA(0, kClassName, "goby native", WS_OVERLAPPEDWINDOW,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
+                                rc.bottom - rc.top, nullptr, nullptr, inst, this);
+        if (!hwnd_) return false;
+        SetWindowTextW(hwnd_, wtitle.c_str());
+        ShowWindow(hwnd_, SW_SHOW);
+        UpdateWindow(hwnd_);
+        SetFocus(hwnd_);
+        return true;
+    }
+
+    void destroy() override {
+        if (hwnd_) { DestroyWindow(hwnd_); hwnd_ = nullptr; }
+        if (installed_) { UnregisterClassA(kClassName, GetModuleHandleW(nullptr)); installed_ = false; }
+    }
+
+    bool poll(InputEvent& ev) override {
+        MSG msg;
+        while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            if (msg.message == WM_QUIT) { ev.type = InputEvent::WindowClose; return true; }
+            TranslateMessage(&msg);
+            DispatchMessageA(&msg);
+            if (pending_.type != InputEvent::NoEvent) {
+                ev = pending_;
+                pending_.type = InputEvent::NoEvent;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void present(const uint32_t* framebuffer) override {
+        if (!hwnd_) return;
+        HDC dc = GetDC(hwnd_);
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = w_;
+        bi.bmiHeader.biHeight = -h_; // top-down
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        SetDIBitsToDevice(dc, 0, 0, (DWORD)w_, (DWORD)h_, 0, 0, 0, (UINT)h_, framebuffer, &bi,
+                          DIB_RGB_COLORS);
+        ReleaseDC(hwnd_, dc);
+    }
+
+    int width() const override { return w_; }
+    int height() const override { return h_; }
+
+private:
+    static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+        WindowWin32* self = nullptr;
+        if (msg == WM_NCCREATE) {
+            auto* cs = (CREATESTRUCTA*)lp;
+            self = (WindowWin32*)cs->lpCreateParams;
+            SetWindowLongPtrA(hwnd, GWLP_USERDATA, (LONG_PTR)self);
+        } else {
+            self = (WindowWin32*)GetWindowLongPtrA(hwnd, GWLP_USERDATA);
+        }
+        if (!self) return DefWindowProcA(hwnd, msg, wp, lp);
+
+        switch (msg) {
+            case WM_CLOSE:
+                self->pending_.type = InputEvent::WindowClose;
+                return 0;
+            case WM_DESTROY:
+                PostQuitMessage(0);
+                return 0;
+            case WM_LBUTTONDOWN:
+            case WM_MOUSEMOVE:
+            case WM_LBUTTONUP: {
+                InputEvent e;
+                e.type = msg == WM_LBUTTONDOWN ? InputEvent::MouseDown
+                       : msg == WM_LBUTTONUP   ? InputEvent::MouseUp
+                                                : InputEvent::MouseMove;
+                e.x = (int)(short)LOWORD(lp);
+                e.y = (int)(short)HIWORD(lp);
+                e.button = 1;
+                self->pending_ = e;
+                return 0;
+            }
+            case WM_KEYDOWN: {
+                int key = Key::Unknown;
+                switch (wp) {
+                    case VK_SPACE: key = Key::Space; break;
+                    case VK_LEFT: key = Key::Left; break;
+                    case VK_RIGHT: key = Key::Right; break;
+                    case VK_HOME: key = Key::Home; break;
+                    case VK_ESCAPE: key = Key::Escape; break;
+                    case VK_DELETE: case VK_BACK: key = Key::Delete; break;
+                    default: break;
+                }
+                if (key == Key::Unknown) return 0;
+                InputEvent e;
+                e.type = InputEvent::KeyDown;
+                e.key = key;
+                e.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                self->pending_ = e;
+                return 0;
+            }
+            case WM_PAINT: {
+                PAINTSTRUCT ps;
+                BeginPaint(hwnd, &ps);
+                EndPaint(hwnd, &ps);
+                return 0;
+            }
+            default:
+                return DefWindowProcA(hwnd, msg, wp, lp);
+        }
+    }
+
+    HWND hwnd_ = nullptr;
+    int w_ = 0, h_ = 0;
+    bool installed_ = false;
+    InputEvent pending_;
+};
+
+std::unique_ptr<Window> createPlatformWindow() { return std::make_unique<WindowWin32>(); }
+
+} // namespace goby

@@ -1,0 +1,3 @@
+/usr/bin/cmake -E rm -f CMakeFiles/goby-native.dir/objects.a
+/workspace/mingw64/usr/bin/x86_64-w64-mingw32-ar qc CMakeFiles/goby-native.dir/objects.a @CMakeFiles/goby-native.dir/objects1.rsp
+/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ -O3 -DNDEBUG -mwindows -static -static-libgcc -static-libstdc++ -Wl,--whole-archive CMakeFiles/goby-native.dir/objects.a -Wl,--no-whole-archive -o goby-native.exe -Wl,--out-implib,libgoby-native.dll.a -Wl,--major-image-version,0,--minor-image-version,0 @CMakeFiles/goby-native.dir/linklibs.rsp

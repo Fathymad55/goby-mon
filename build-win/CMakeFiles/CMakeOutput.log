@@ -1,0 +1,244 @@
+The target system is: Windows -  - x86_64
+The host system is: Linux - 6.1.190+ - x86_64
+Compiling the CXX compiler identification source file "CMakeCXXCompilerId.cpp" succeeded.
+Compiler: /workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ 
+Build flags: 
+Id flags:  
+
+The output was:
+0
+
+
+Compilation of the CXX compiler identification source "CMakeCXXCompilerId.cpp" produced "a.exe"
+
+The CXX compiler identification is GNU, found in "/workspace/goby-native/build-win/CMakeFiles/3.22.1/CompilerIdCXX/a.exe"
+
+Detecting CXX compiler ABI info compiled with the following output:
+Change Dir: /workspace/goby-native/build-win/CMakeFiles/CMakeTmp
+
+Run Build Command(s):/usr/bin/gmake -f Makefile cmTC_e04d3/fast && /usr/bin/gmake  -f CMakeFiles/cmTC_e04d3.dir/build.make CMakeFiles/cmTC_e04d3.dir/build
+gmake[1]: Entering directory '/workspace/goby-native/build-win/CMakeFiles/CMakeTmp'
+Building CXX object CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj
+/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++   -v -o CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj -c /usr/share/cmake-3.22/Modules/CMakeCXXCompilerABI.cpp
+Using built-in specs.
+COLLECT_GCC=/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++
+Target: x86_64-w64-mingw32
+Configured with: ../../src/configure --build=x86_64-linux-gnu --prefix=/usr --includedir='/usr/include' --mandir='/usr/share/man' --infodir='/usr/share/info' --sysconfdir=/etc --localstatedir=/var --disable-option-checking --disable-silent-rules --libdir='/usr/lib/x86_64-linux-gnu' --libexecdir='/usr/lib/x86_64-linux-gnu' --disable-maintainer-mode --disable-dependency-tracking --prefix=/usr --enable-shared --enable-static --disable-multilib --with-system-zlib --libexecdir=/usr/lib --without-included-gettext --libdir=/usr/lib --enable-libstdcxx-time=yes --with-tune=generic --with-headers --enable-version-specific-runtime-libs --enable-fully-dynamic-string --enable-libgomp --enable-languages=c,c++,fortran,objc,obj-c++,ada --enable-lto --enable-threads=posix --program-suffix=-posix --program-prefix=x86_64-w64-mingw32- --target=x86_64-w64-mingw32 --with-as=/usr/bin/x86_64-w64-mingw32-as --with-ld=/usr/bin/x86_64-w64-mingw32-ld --enable-libatomic --enable-libstdcxx-filesystem-ts=yes --enable-dependency-tracking SED=/bin/sed
+Thread model: posix
+Supported LTO compression algorithms: zlib
+gcc version 10-posix 20220113 (GCC) 
+COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64'
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/cc1plus -quiet -v -iprefix /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/ -D_REENTRANT /usr/share/cmake-3.22/Modules/CMakeCXXCompilerABI.cpp -quiet -dumpbase CMakeCXXCompilerABI.cpp -mtune=generic -march=x86-64 -auxbase-strip CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj -version -o /tmp/ccEYprF4.s
+GNU C++14 (GCC) version 10-posix 20220113 (x86_64-w64-mingw32)
+	compiled by GNU C version 10.3.0, GMP version 6.2.1, MPFR version 4.1.0, MPC version 1.2.1, isl version isl-0.24-GMP
+
+GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+ignoring nonexistent directory "/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/sys-include"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed"
+ignoring nonexistent directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/sys-include"
+ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include"
+#include "..." search starts here:
+#include <...> search starts here:
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include
+End of search list.
+GNU C++14 (GCC) version 10-posix 20220113 (x86_64-w64-mingw32)
+	compiled by GNU C version 10.3.0, GMP version 6.2.1, MPFR version 4.1.0, MPC version 1.2.1, isl version isl-0.24-GMP
+
+GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072
+Compiler executable checksum: 1f01839b84d494d16a142b5841196f8e
+COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64'
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/as -v -o CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj /tmp/ccEYprF4.s
+GNU assembler version 2.38 (x86_64-w64-mingw32) using BFD version (GNU Binutils) 2.38
+COMPILER_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/
+LIBRARY_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/
+COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64'
+Linking CXX executable cmTC_e04d3.exe
+/usr/bin/cmake -E cmake_link_script CMakeFiles/cmTC_e04d3.dir/link.txt --verbose=1
+/usr/bin/cmake -E rm -f CMakeFiles/cmTC_e04d3.dir/objects.a
+/workspace/mingw64/usr/bin/x86_64-w64-mingw32-ar qc CMakeFiles/cmTC_e04d3.dir/objects.a @CMakeFiles/cmTC_e04d3.dir/objects1.rsp
+/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++  -v -Wl,--whole-archive CMakeFiles/cmTC_e04d3.dir/objects.a -Wl,--no-whole-archive -o cmTC_e04d3.exe -Wl,--out-implib,libcmTC_e04d3.dll.a -Wl,--major-image-version,0,--minor-image-version,0 
+Using built-in specs.
+COLLECT_GCC=/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++
+COLLECT_LTO_WRAPPER=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/lto-wrapper
+Target: x86_64-w64-mingw32
+Configured with: ../../src/configure --build=x86_64-linux-gnu --prefix=/usr --includedir='/usr/include' --mandir='/usr/share/man' --infodir='/usr/share/info' --sysconfdir=/etc --localstatedir=/var --disable-option-checking --disable-silent-rules --libdir='/usr/lib/x86_64-linux-gnu' --libexecdir='/usr/lib/x86_64-linux-gnu' --disable-maintainer-mode --disable-dependency-tracking --prefix=/usr --enable-shared --enable-static --disable-multilib --with-system-zlib --libexecdir=/usr/lib --without-included-gettext --libdir=/usr/lib --enable-libstdcxx-time=yes --with-tune=generic --with-headers --enable-version-specific-runtime-libs --enable-fully-dynamic-string --enable-libgomp --enable-languages=c,c++,fortran,objc,obj-c++,ada --enable-lto --enable-threads=posix --program-suffix=-posix --program-prefix=x86_64-w64-mingw32- --target=x86_64-w64-mingw32 --with-as=/usr/bin/x86_64-w64-mingw32-as --with-ld=/usr/bin/x86_64-w64-mingw32-ld --enable-libatomic --enable-libstdcxx-filesystem-ts=yes --enable-dependency-tracking SED=/bin/sed
+Thread model: posix
+Supported LTO compression algorithms: zlib
+gcc version 10-posix 20220113 (GCC) 
+COMPILER_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/
+LIBRARY_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/
+COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_e04d3.exe' '-shared-libgcc' '-mtune=generic' '-march=x86-64'
+ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/collect2 -plugin /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/liblto_plugin.so -plugin-opt=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/lto-wrapper -plugin-opt=-fresolution=/tmp/ccvaW3fm.res -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -plugin-opt=-pass-through=-lpthread -plugin-opt=-pass-through=-ladvapi32 -plugin-opt=-pass-through=-lshell32 -plugin-opt=-pass-through=-luser32 -plugin-opt=-pass-through=-lkernel32 -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -m i386pep -Bdynamic -o cmTC_e04d3.exe /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/crt2.o /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o -L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix -L/workspace/mingw64/usr/bin/../lib/gcc -L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib --whole-archive CMakeFiles/cmTC_e04d3.dir/objects.a --no-whole-archive --out-implib libcmTC_e04d3.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc_s -lgcc -lmoldname -lmingwex -lmsvcrt -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc_s -lgcc -lmoldname -lmingwex -lmsvcrt /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o
+COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_e04d3.exe' '-shared-libgcc' '-mtune=generic' '-march=x86-64'
+gmake[1]: Leaving directory '/workspace/goby-native/build-win/CMakeFiles/CMakeTmp'
+
+
+
+Parsed CXX implicit include dir info from above output: rv=done
+  found start of include info
+  found start of implicit include info
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++]
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32]
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward]
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include]
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed]
+    add: [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include]
+  end of search list found
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++]
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32]
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward]
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include]
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed]
+  collapse include dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include] ==> [/workspace/mingw64/usr/x86_64-w64-mingw32/include]
+  implicit include dirs: [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed;/workspace/mingw64/usr/x86_64-w64-mingw32/include]
+
+
+Parsed CXX implicit link information from above output:
+  link line regex: [^( *|.*[/\])(x86_64-w64-mingw32-ld|CMAKE_LINK_STARTFILE-NOTFOUND|([^/\]+-)?ld|collect2)[^/\]*( |$)]
+  ignore line: [Change Dir: /workspace/goby-native/build-win/CMakeFiles/CMakeTmp]
+  ignore line: []
+  ignore line: [Run Build Command(s):/usr/bin/gmake -f Makefile cmTC_e04d3/fast && /usr/bin/gmake  -f CMakeFiles/cmTC_e04d3.dir/build.make CMakeFiles/cmTC_e04d3.dir/build]
+  ignore line: [gmake[1]: Entering directory '/workspace/goby-native/build-win/CMakeFiles/CMakeTmp']
+  ignore line: [Building CXX object CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj]
+  ignore line: [/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++   -v -o CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj -c /usr/share/cmake-3.22/Modules/CMakeCXXCompilerABI.cpp]
+  ignore line: [Using built-in specs.]
+  ignore line: [COLLECT_GCC=/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++]
+  ignore line: [Target: x86_64-w64-mingw32]
+  ignore line: [Configured with: ../../src/configure --build=x86_64-linux-gnu --prefix=/usr --includedir='/usr/include' --mandir='/usr/share/man' --infodir='/usr/share/info' --sysconfdir=/etc --localstatedir=/var --disable-option-checking --disable-silent-rules --libdir='/usr/lib/x86_64-linux-gnu' --libexecdir='/usr/lib/x86_64-linux-gnu' --disable-maintainer-mode --disable-dependency-tracking --prefix=/usr --enable-shared --enable-static --disable-multilib --with-system-zlib --libexecdir=/usr/lib --without-included-gettext --libdir=/usr/lib --enable-libstdcxx-time=yes --with-tune=generic --with-headers --enable-version-specific-runtime-libs --enable-fully-dynamic-string --enable-libgomp --enable-languages=c,c++,fortran,objc,obj-c++,ada --enable-lto --enable-threads=posix --program-suffix=-posix --program-prefix=x86_64-w64-mingw32- --target=x86_64-w64-mingw32 --with-as=/usr/bin/x86_64-w64-mingw32-as --with-ld=/usr/bin/x86_64-w64-mingw32-ld --enable-libatomic --enable-libstdcxx-filesystem-ts=yes --enable-dependency-tracking SED=/bin/sed]
+  ignore line: [Thread model: posix]
+  ignore line: [Supported LTO compression algorithms: zlib]
+  ignore line: [gcc version 10-posix 20220113 (GCC) ]
+  ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64']
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/cc1plus -quiet -v -iprefix /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/ -D_REENTRANT /usr/share/cmake-3.22/Modules/CMakeCXXCompilerABI.cpp -quiet -dumpbase CMakeCXXCompilerABI.cpp -mtune=generic -march=x86-64 -auxbase-strip CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj -version -o /tmp/ccEYprF4.s]
+  ignore line: [GNU C++14 (GCC) version 10-posix 20220113 (x86_64-w64-mingw32)]
+  ignore line: [	compiled by GNU C version 10.3.0  GMP version 6.2.1  MPFR version 4.1.0  MPC version 1.2.1  isl version isl-0.24-GMP]
+  ignore line: []
+  ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+  ignore line: [ignoring nonexistent directory "/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/sys-include"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed"]
+  ignore line: [ignoring nonexistent directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/sys-include"]
+  ignore line: [ignoring duplicate directory "/workspace/mingw64/usr/bin/../lib/gcc/../../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include"]
+  ignore line: [#include "..." search starts here:]
+  ignore line: [#include <...> search starts here:]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed]
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/include]
+  ignore line: [End of search list.]
+  ignore line: [GNU C++14 (GCC) version 10-posix 20220113 (x86_64-w64-mingw32)]
+  ignore line: [	compiled by GNU C version 10.3.0  GMP version 6.2.1  MPFR version 4.1.0  MPC version 1.2.1  isl version isl-0.24-GMP]
+  ignore line: []
+  ignore line: [GGC heuristics: --param ggc-min-expand=100 --param ggc-min-heapsize=131072]
+  ignore line: [Compiler executable checksum: 1f01839b84d494d16a142b5841196f8e]
+  ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64']
+  ignore line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/as -v -o CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj /tmp/ccEYprF4.s]
+  ignore line: [GNU assembler version 2.38 (x86_64-w64-mingw32) using BFD version (GNU Binutils) 2.38]
+  ignore line: [COMPILER_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/]
+  ignore line: [LIBRARY_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/]
+  ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'CMakeFiles/cmTC_e04d3.dir/CMakeCXXCompilerABI.cpp.obj' '-c' '-shared-libgcc' '-mtune=generic' '-march=x86-64']
+  ignore line: [Linking CXX executable cmTC_e04d3.exe]
+  ignore line: [/usr/bin/cmake -E cmake_link_script CMakeFiles/cmTC_e04d3.dir/link.txt --verbose=1]
+  ignore line: [/usr/bin/cmake -E rm -f CMakeFiles/cmTC_e04d3.dir/objects.a]
+  ignore line: [/workspace/mingw64/usr/bin/x86_64-w64-mingw32-ar qc CMakeFiles/cmTC_e04d3.dir/objects.a @CMakeFiles/cmTC_e04d3.dir/objects1.rsp]
+  ignore line: [/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++  -v -Wl --whole-archive CMakeFiles/cmTC_e04d3.dir/objects.a -Wl --no-whole-archive -o cmTC_e04d3.exe -Wl --out-implib libcmTC_e04d3.dll.a -Wl --major-image-version 0 --minor-image-version 0 ]
+  ignore line: [Using built-in specs.]
+  ignore line: [COLLECT_GCC=/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++]
+  ignore line: [COLLECT_LTO_WRAPPER=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/lto-wrapper]
+  ignore line: [Target: x86_64-w64-mingw32]
+  ignore line: [Configured with: ../../src/configure --build=x86_64-linux-gnu --prefix=/usr --includedir='/usr/include' --mandir='/usr/share/man' --infodir='/usr/share/info' --sysconfdir=/etc --localstatedir=/var --disable-option-checking --disable-silent-rules --libdir='/usr/lib/x86_64-linux-gnu' --libexecdir='/usr/lib/x86_64-linux-gnu' --disable-maintainer-mode --disable-dependency-tracking --prefix=/usr --enable-shared --enable-static --disable-multilib --with-system-zlib --libexecdir=/usr/lib --without-included-gettext --libdir=/usr/lib --enable-libstdcxx-time=yes --with-tune=generic --with-headers --enable-version-specific-runtime-libs --enable-fully-dynamic-string --enable-libgomp --enable-languages=c,c++,fortran,objc,obj-c++,ada --enable-lto --enable-threads=posix --program-suffix=-posix --program-prefix=x86_64-w64-mingw32- --target=x86_64-w64-mingw32 --with-as=/usr/bin/x86_64-w64-mingw32-as --with-ld=/usr/bin/x86_64-w64-mingw32-ld --enable-libatomic --enable-libstdcxx-filesystem-ts=yes --enable-dependency-tracking SED=/bin/sed]
+  ignore line: [Thread model: posix]
+  ignore line: [Supported LTO compression algorithms: zlib]
+  ignore line: [gcc version 10-posix 20220113 (GCC) ]
+  ignore line: [COMPILER_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/bin/]
+  ignore line: [LIBRARY_PATH=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/:/workspace/mingw64/usr/bin/../lib/gcc/:/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/]
+  ignore line: [COLLECT_GCC_OPTIONS='-v' '-o' 'cmTC_e04d3.exe' '-shared-libgcc' '-mtune=generic' '-march=x86-64']
+  link line: [ /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/collect2 -plugin /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/liblto_plugin.so -plugin-opt=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/lto-wrapper -plugin-opt=-fresolution=/tmp/ccvaW3fm.res -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -plugin-opt=-pass-through=-lpthread -plugin-opt=-pass-through=-ladvapi32 -plugin-opt=-pass-through=-lshell32 -plugin-opt=-pass-through=-luser32 -plugin-opt=-pass-through=-lkernel32 -plugin-opt=-pass-through=-lmingw32 -plugin-opt=-pass-through=-lgcc_s -plugin-opt=-pass-through=-lgcc -plugin-opt=-pass-through=-lmoldname -plugin-opt=-pass-through=-lmingwex -plugin-opt=-pass-through=-lmsvcrt -m i386pep -Bdynamic -o cmTC_e04d3.exe /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/crt2.o /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o -L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix -L/workspace/mingw64/usr/bin/../lib/gcc -L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib --whole-archive CMakeFiles/cmTC_e04d3.dir/objects.a --no-whole-archive --out-implib libcmTC_e04d3.dll.a --major-image-version 0 --minor-image-version 0 -lstdc++ -lmingw32 -lgcc_s -lgcc -lmoldname -lmingwex -lmsvcrt -lpthread -ladvapi32 -lshell32 -luser32 -lkernel32 -lmingw32 -lgcc_s -lgcc -lmoldname -lmingwex -lmsvcrt /workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o]
+    arg [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/collect2] ==> ignore
+    arg [-plugin] ==> ignore
+    arg [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/liblto_plugin.so] ==> ignore
+    arg [-plugin-opt=/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/lto-wrapper] ==> ignore
+    arg [-plugin-opt=-fresolution=/tmp/ccvaW3fm.res] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmingw32] ==> ignore
+    arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+    arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmoldname] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmingwex] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmsvcrt] ==> ignore
+    arg [-plugin-opt=-pass-through=-lpthread] ==> ignore
+    arg [-plugin-opt=-pass-through=-ladvapi32] ==> ignore
+    arg [-plugin-opt=-pass-through=-lshell32] ==> ignore
+    arg [-plugin-opt=-pass-through=-luser32] ==> ignore
+    arg [-plugin-opt=-pass-through=-lkernel32] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmingw32] ==> ignore
+    arg [-plugin-opt=-pass-through=-lgcc_s] ==> ignore
+    arg [-plugin-opt=-pass-through=-lgcc] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmoldname] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmingwex] ==> ignore
+    arg [-plugin-opt=-pass-through=-lmsvcrt] ==> ignore
+    arg [-m] ==> ignore
+    arg [i386pep] ==> ignore
+    arg [-Bdynamic] ==> search dynamic
+    arg [-o] ==> ignore
+    arg [cmTC_e04d3.exe] ==> ignore
+    arg [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/crt2.o] ==> obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/crt2.o]
+    arg [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o] ==> obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o]
+    arg [-L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix] ==> dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix]
+    arg [-L/workspace/mingw64/usr/bin/../lib/gcc] ==> dir [/workspace/mingw64/usr/bin/../lib/gcc]
+    arg [-L/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib] ==> dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib]
+    arg [--whole-archive] ==> ignore
+    arg [CMakeFiles/cmTC_e04d3.dir/objects.a] ==> ignore
+    arg [--no-whole-archive] ==> ignore
+    arg [--out-implib] ==> ignore
+    arg [libcmTC_e04d3.dll.a] ==> ignore
+    arg [--major-image-version] ==> ignore
+    arg [0] ==> ignore
+    arg [--minor-image-version] ==> ignore
+    arg [0] ==> ignore
+    arg [-lstdc++] ==> lib [stdc++]
+    arg [-lmingw32] ==> lib [mingw32]
+    arg [-lgcc_s] ==> lib [gcc_s]
+    arg [-lgcc] ==> lib [gcc]
+    arg [-lmoldname] ==> lib [moldname]
+    arg [-lmingwex] ==> lib [mingwex]
+    arg [-lmsvcrt] ==> lib [msvcrt]
+    arg [-lpthread] ==> lib [pthread]
+    arg [-ladvapi32] ==> lib [advapi32]
+    arg [-lshell32] ==> lib [shell32]
+    arg [-luser32] ==> lib [user32]
+    arg [-lkernel32] ==> lib [kernel32]
+    arg [-lmingw32] ==> lib [mingw32]
+    arg [-lgcc_s] ==> lib [gcc_s]
+    arg [-lgcc] ==> lib [gcc]
+    arg [-lmoldname] ==> lib [moldname]
+    arg [-lmingwex] ==> lib [mingwex]
+    arg [-lmsvcrt] ==> lib [msvcrt]
+    arg [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o] ==> obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o]
+  remove lib [msvcrt]
+  remove lib [msvcrt]
+  collapse obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib/crt2.o] ==> [/workspace/mingw64/usr/x86_64-w64-mingw32/lib/crt2.o]
+  collapse obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o]
+  collapse obj [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o]
+  collapse library dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix] ==> [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix]
+  collapse library dir [/workspace/mingw64/usr/bin/../lib/gcc] ==> [/workspace/mingw64/usr/lib/gcc]
+  collapse library dir [/workspace/mingw64/usr/bin/../lib/gcc/x86_64-w64-mingw32/10-posix/../../../../x86_64-w64-mingw32/lib] ==> [/workspace/mingw64/usr/x86_64-w64-mingw32/lib]
+  implicit libs: [stdc++;mingw32;gcc_s;gcc;moldname;mingwex;pthread;advapi32;shell32;user32;kernel32;mingw32;gcc_s;gcc;moldname;mingwex]
+  implicit objs: [/workspace/mingw64/usr/x86_64-w64-mingw32/lib/crt2.o;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/crtbegin.o;/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/crtend.o]
+  implicit dirs: [/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix;/workspace/mingw64/usr/lib/gcc;/workspace/mingw64/usr/x86_64-w64-mingw32/lib]
+  implicit fwks: []
+
+

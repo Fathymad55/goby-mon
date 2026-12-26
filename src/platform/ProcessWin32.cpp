@@ -1,0 +1,77 @@
+#include "platform/Process.h"
+
+#include <windows.h>
+
+#include <cstdio>
+
+namespace goby {
+
+// Quotes one argument the way the Windows CRT parses a command line.
+static std::string quoteArg(const std::string& in) {
+    if (!in.empty() && in.find_first_of(" \t\"") == std::string::npos) return in;
+    std::string out = "\"";
+    for (char c : in) {
+        if (c == '"') out += "\\\"";
+        else out += c;
+    }
+    out += "\"";
+    return out;
+}
+
+bool spawnProcess(const std::vector<std::string>& args, ChildProcess& out) {
+    if (args.empty()) return false;
+
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof sa;
+    sa.bInheritHandle = TRUE;
+
+    HANDLE readEnd = nullptr, writeEnd = nullptr;
+    if (!CreatePipe(&readEnd, &writeEnd, &sa, 0)) return false;
+    SetHandleInformation(readEnd, HANDLE_FLAG_INHERIT, 0);
+
+    std::string cmdline;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i) cmdline += ' ';
+        cmdline += quoteArg(args[i]);
+    }
+
+    STARTUPINFOA si{};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = writeEnd;
+    si.hStdError = writeEnd;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+
+    PROCESS_INFORMATION pi{};
+    std::vector<char> mutableCmd(cmdline.begin(), cmdline.end());
+    mutableCmd.push_back('\0');
+    BOOL ok = CreateProcessA(nullptr, mutableCmd.data(), nullptr, nullptr, TRUE,
+                             CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    CloseHandle(writeEnd);
+    if (!ok) {
+        CloseHandle(readEnd);
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    out.hProcess = pi.hProcess;
+    out.hRead = readEnd;
+    return true;
+}
+
+long readProcess(ChildProcess& p, void* buffer, size_t bytes) {
+    if (!p.hRead) return 0;
+    DWORD got = 0;
+    if (!ReadFile((HANDLE)p.hRead, buffer, (DWORD)bytes, &got, nullptr)) return 0;
+    return (long)got;
+}
+
+void closeProcess(ChildProcess& p) {
+    if (p.hRead) { CloseHandle((HANDLE)p.hRead); p.hRead = nullptr; }
+    if (p.hProcess) {
+        WaitForSingleObject((HANDLE)p.hProcess, 2000);
+        CloseHandle((HANDLE)p.hProcess);
+        p.hProcess = nullptr;
+    }
+}
+
+} // namespace goby

@@ -1,6 +1,6 @@
 #include "ui/App.h"
 
-#include <X11/keysym.h>
+#include "platform/Paths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -39,9 +39,11 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     height_ = height;
     fb_ = (uint32_t*)calloc((size_t)width * height, 4);
     painter_ = new Painter(fb_, width, height);
-    if (!font_.load("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
-        return false;
+    std::string regular = findAsset("fonts/DejaVuSans.ttf");
+    std::string bold = findAsset("fonts/DejaVuSans-Bold.ttf");
+    if (regular.empty()) regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+    if (bold.empty()) bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+    if (!font_.load(regular, bold)) return false;
     painter_->setFont(&font_);
 
     mediaA_ = mediaA;
@@ -252,12 +254,12 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::KeyDown: {
-            if (ev.key == XK_space) togglePlay();
-            else if (ev.key == XK_Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
-            else if (ev.key == XK_Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
-            else if (ev.key == XK_Home) seek(0);
-            else if (ev.key == XK_Escape) { stopPlayback(); quit_ = true; }
-            else if (ev.key == XK_Delete && selTrack_ >= 0) {
+            if (ev.key == Key::Space) togglePlay();
+            else if (ev.key == Key::Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
+            else if (ev.key == Key::Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
+            else if (ev.key == Key::Home) seek(0);
+            else if (ev.key == Key::Escape) { stopPlayback(); quit_ = true; }
+            else if (ev.key == Key::Delete && selTrack_ >= 0) {
                 auto& clips = model_.tracks[selTrack_].clips;
                 if (selClip_ >= 0 && selClip_ < (int)clips.size()) {
                     clips.erase(clips.begin() + selClip_);

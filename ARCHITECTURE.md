@@ -82,9 +82,30 @@ exported is what was seen.
 
 ## Windows
 
-- UI: a `Win32Window` backend (CreateWindowEx, WM_PAINT, BitBlt from a DIB) with
-  the same interface as `X11Window`; the painter and app code do not change.
-- Text: FreeType compiles on Windows; the font file ships with the app.
-- Decode: `ffmpeg.exe` ships beside the binary; the argument list is identical.
-- Build: MinGW-w64 cross-compilation from this sandbox is possible (the
-  toolchain packages are downloadable), MSVC works from a normal machine.
+Built and packaged: `dist/win` (zip), cross-compiled with MinGW-w64.
+
+- UI: `WindowWin32` (CreateWindowEx, SetDIBitsToDevice from the same 32-bit
+  framebuffer). The painter and app code are unchanged.
+- Text: FreeType 2.13.2 built for Windows as a static library.
+- Decode: `ffmpeg.exe` ships beside the binary. It is a minimal build from
+  source (LGPL): h264/hevc/aac/mp3/pcm decoders, mov/matroska/wav/mp3
+  demuxers, scale/aresample filters, rawvideo/wav/mp4 muxers, 3.1 MB.
+- Audio: waveOut; falls back to the paced null sink when there is no device.
+- Link: `-static` so no MinGW runtime DLLs are required.
+- Binaries: `goby-native.exe` (GUI subsystem) and `goby-native-test.exe`
+  (console, for `--selftest`).
+
+Verified: PE is a 64-bit GUI executable importing only KERNEL32/USER32/GDI32/
+WINMM/msvcrt; the identical FFmpeg configuration built for Linux passes all 12
+selftest checks against real media. Not verified: the Win32 window, blit,
+waveOut and process spawn have never been executed - no Windows and no working
+Wine in this sandbox. That is the open item before this build can be called
+tested.
+
+## Platform seam
+
+`platform/Window.h`, `Process.h`, `Audio.h`, `Paths.h` are the only places that
+know an OS exists. Linux implements them with X11, fork/exec, ALSA and
+/proc/self/exe; Windows with Win32, CreateProcess, waveOut and
+GetModuleFileName. `media/` and `ui/` contain no platform code, which is why the
+same 1,700 lines pass the same tests on both.

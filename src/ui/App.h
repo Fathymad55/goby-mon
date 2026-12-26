@@ -4,7 +4,7 @@
 
 #include "core/Model.h"
 #include "media/Streams.h"
-#include "platform/X11Window.h"
+#include "platform/Window.h"
 #include "ui/Painter.h"
 
 #include <atomic>

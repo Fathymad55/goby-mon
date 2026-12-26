@@ -3,32 +3,66 @@ project(goby_native CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_BUILD_TYPE Release)
-add_compile_options(-Wall -Wextra -Wno-unused-parameter -O2)
-
-# Dev headers/libs for X11, FreeType and ALSA are extracted into a local sysroot
-# because this sandbox has no root and no apt install. On a normal machine these
-# come from the system and GOBY_SYSROOT can stay empty.
-if(DEFINED ENV{GOBY_SYSROOT})
-  set(GOBY_SYSROOT $ENV{GOBY_SYSROOT})
-  include_directories(${GOBY_SYSROOT}/usr/include
-                      ${GOBY_SYSROOT}/usr/include/freetype2
-                      ${GOBY_SYSROOT}/usr/include/x86_64-linux-gnu)
-  link_directories(${GOBY_SYSROOT}/usr/lib/x86_64-linux-gnu)
-else()
-  include_directories(/usr/include/freetype2)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
 endif()
+
+add_compile_options(-Wall -Wextra -Wno-unused-parameter -O2)
 
 include_directories(${CMAKE_SOURCE_DIR}/src)
 
-find_package(Threads REQUIRED)
-
-add_executable(goby-native
+set(SOURCES
   src/main.cpp
   src/core/Model.cpp
   src/media/Streams.cpp
   src/ui/Painter.cpp
   src/ui/App.cpp
-  src/platform/X11Window.cpp
 )
-target_link_libraries(goby-native PRIVATE X11 freetype asound Threads::Threads)
+
+if(WIN32)
+  # Cross-compiled with MinGW-w64 from the sandbox, or built with MSVC on a
+  # normal Windows machine.
+  list(APPEND SOURCES
+    src/platform/WindowWin32.cpp
+    src/platform/ProcessWin32.cpp
+    src/platform/AudioWin32.cpp
+    src/platform/PathsWin32.cpp
+  )
+  # FreeType, built for Windows as a static library (see README).
+  if(DEFINED ENV{GOBY_FREETYPE_WIN})
+    set(FT $ENV{GOBY_FREETYPE_WIN})
+    include_directories(${FT}/include/freetype2)
+    link_directories(${FT}/lib)
+  endif()
+  # Two binaries from one source set: the windowed app, and a console build that
+  # can run --selftest and print to a terminal (used for Windows verification).
+  add_executable(goby-native WIN32 ${SOURCES})
+  # Static runtime: the .exe must not need libstdc++-6.dll or libgcc DLLs.
+  target_link_options(goby-native PRIVATE -static -static-libgcc -static-libstdc++)
+  target_link_libraries(goby-native PRIVATE freetype winmm gdi32 user32)
+  set_target_properties(goby-native PROPERTIES SUFFIX ".exe")
+
+  add_executable(goby-native-test ${SOURCES})
+  target_link_options(goby-native-test PRIVATE -static -static-libgcc -static-libstdc++)
+  target_link_libraries(goby-native-test PRIVATE freetype winmm gdi32 user32)
+  set_target_properties(goby-native-test PROPERTIES SUFFIX ".exe")
+else()
+  list(APPEND SOURCES
+    src/platform/WindowX11.cpp
+    src/platform/ProcessPosix.cpp
+    src/platform/AudioPosix.cpp
+    src/platform/PathsPosix.cpp
+  )
+  if(DEFINED ENV{GOBY_SYSROOT})
+    set(GOBY_SYSROOT $ENV{GOBY_SYSROOT})
+    include_directories(${GOBY_SYSROOT}/usr/include
+                        ${GOBY_SYSROOT}/usr/include/freetype2
+                        ${GOBY_SYSROOT}/usr/include/x86_64-linux-gnu)
+    link_directories(${GOBY_SYSROOT}/usr/lib/x86_64-linux-gnu)
+  else()
+    include_directories(/usr/include/freetype2)
+  endif()
+  find_package(Threads REQUIRED)
+  add_executable(goby-native ${SOURCES})
+  target_link_libraries(goby-native PRIVATE X11 freetype asound Threads::Threads)
+endif()

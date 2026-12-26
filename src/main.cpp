@@ -1,5 +1,5 @@
 // goby-native: entry point. Owns the window, the event loop and nothing else.
-#include "platform/X11Window.h"
+#include "platform/Window.h"
 #include "ui/App.h"
 
 #include <chrono>
@@ -87,6 +87,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
 }
 
 int main(int argc, char** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);  // unbuffered: a kill still shows what ran
     std::string mediaA, mediaB;
     int width = 1280, height = 800;
     bool autoplay = false;
@@ -113,7 +114,8 @@ int main(int argc, char** argv) {
     }
     if (selftest) return selfTest(mediaA, mediaB);
 
-    goby::X11Window window;
+    auto windowPtr = goby::createPlatformWindow();
+    goby::Window& window = *windowPtr;
     if (!window.create(width, height, "goby native")) {
         fprintf(stderr, "goby-native: cannot open a display (set DISPLAY, or run under Xvfb)\n");
         return 1;
@@ -127,7 +129,7 @@ int main(int argc, char** argv) {
     if (autoplay) {
         goby::InputEvent ev;
         ev.type = goby::InputEvent::KeyDown;
-        ev.key = 0x20; // space
+        ev.key = goby::Key::Space;
         app.handleEvent(ev);
     }
 

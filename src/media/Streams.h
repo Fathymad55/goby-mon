@@ -1,14 +1,15 @@
 // Decoding. FFmpeg runs as a child process and streams raw frames/PCM to us on
-// a pipe; the editor never links libav directly at this stage. That keeps the
-// first milestone dependency-free and makes the decode path identical on
-// Windows later (ship ffmpeg.exe, same arguments).
+// a pipe; the editor never links libav. Same code path on Linux and Windows
+// (ship ffmpeg.exe beside the app), and no shell is involved in the spawn.
 #pragma once
 
+#include "platform/Audio.h"
+
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <deque>
 #include <mutex>
-#include <condition_variable>
 #include <string>
 #include <thread>
 #include <vector>
@@ -17,8 +18,7 @@ namespace goby {
 
 std::string ffmpegBinary();
 
-// Decodes a short mono summary of the file and returns normalised peaks for the
-// audio lane. Same fork/exec path, so no shell is involved.
+// Normalised peaks for the audio lane, decoded from the real file.
 std::vector<float> decodePeaks(const std::string& path, int buckets);
 
 struct VideoFrame {
@@ -39,8 +39,7 @@ public:
 private:
     void readerLoop();
 
-    int fd_ = -1;
-    int pid_ = -1;
+    void* proc_ = nullptr;
     int width_ = 0, height_ = 0;
     double fps_ = 30.0;
     std::thread thread_;
@@ -48,21 +47,6 @@ private:
     std::condition_variable cv_;
     std::deque<VideoFrame> queue_;
     std::atomic<bool> running_{false};
-    std::atomic<bool> eof_{false};
-};
-
-class AudioOut {
-public:
-    bool open(int sampleRate, int channels);
-    void write(const int16_t* samples, int frames);
-    void close();
-    bool realDevice() const { return realDevice_; }
-
-private:
-    void* pcm_ = nullptr;
-    int rate_ = 48000;
-    int channels_ = 2;
-    bool realDevice_ = false;
 };
 
 class AudioStream {
@@ -75,8 +59,7 @@ public:
 
 private:
     void readerLoop();
-    int fd_ = -1;
-    int pid_ = -1;
+    void* proc_ = nullptr;
     std::thread thread_;
     std::atomic<bool> running_{false};
     std::atomic<double> peak_{0.0};
