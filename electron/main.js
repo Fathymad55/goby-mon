@@ -40,7 +40,7 @@ function createWin(){
   win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
   win.loadFile(path.join(__dirname,"app","index.html"));
-  if(process.argv.some(a==="--selftest")){
+  if(process.argv.some(a=>a==="--selftest")){
     let stStarted=false;
     const stGo=(why)=>{if(stStarted)return;stStarted=true;
       stEarly("trigger "+String(why||"?")+" -> starting harness");
