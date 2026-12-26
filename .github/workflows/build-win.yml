@@ -76,8 +76,10 @@ jobs:
           # وبيقتل العملية، فـ$LASTEXITCODE بيطلع غلط وffmpeg شغال.
           $ver = & electron/ffmpeg-bin/ffmpeg.exe -hide_banner -version 2>&1
           $code = $LASTEXITCODE
-          Write-Host ($ver | Select-Object -First 1)
+          $line = "$($ver | Select-Object -First 1)"
+          Write-Host $line
           if ($code -ne 0) { Write-Host "::error::staged ffmpeg.exe does not run (exit $code)"; exit 1 }
+          if ($line -notmatch '^ffmpeg version ') { Write-Host "::error::staged ffmpeg.exe did not report an ffmpeg version: $line"; exit 1 }
 
       - name: Install deps
         working-directory: electron
