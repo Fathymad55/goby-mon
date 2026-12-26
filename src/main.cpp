@@ -1,0 +1,161 @@
+// goby-native: entry point. Owns the window, the event loop and nothing else.
+#include "platform/X11Window.h"
+#include "ui/App.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <thread>
+
+#include "core/Model.h"
+#include "media/Streams.h"
+
+
+// Real checks against real files: the model rules, the decoder, and the audio
+// pipeline. Prints one line per check and exits non-zero on any failure.
+static int selfTest(const std::string& mediaA, const std::string& mediaB) {
+    int failures = 0;
+    auto check = [&](bool ok, const std::string& what, const std::string& detail) {
+        printf("%s  %s%s%s\n", ok ? "PASS" : "FAIL", what.c_str(),
+               detail.empty() ? "" : "  —  ", detail.c_str());
+        if (!ok) ++failures;
+    };
+
+    goby::TimelineModel m = goby::TimelineModel::demoProject(mediaA, mediaB);
+    check(m.trackCount() == 3, "model has 3 tracks", std::to_string(m.trackCount()));
+    check(std::fabs(m.duration() - 16.0) < 1e-9, "timeline duration is 16.00s",
+          std::to_string(m.duration()));
+    goby::Clip* c = m.clipAt(1, 3.0);
+    check(c && c->name == "opening shot", "clipAt(1, 3.0s) hits the first clip",
+          c ? c->name : "null");
+    check(m.clipAt(1, 9.0) == nullptr, "clipAt(1, 9.0s) is empty timeline", "");
+    goby::Clip& moving = m.tracks[0].clips[0];
+    double snapped = m.snap(9.53, 0.1, nullptr);
+    check(std::fabs(snapped - 9.5) < 1e-9, "snap pulls 9.53s to the neighbouring clip edge",
+          std::to_string(snapped));
+    double applied = m.moveClip(1, 0, 2.25);
+    check(std::fabs(applied - 2.25) < 1e-9 && std::fabs(m.tracks[1].clips[0].start - 2.25) < 1e-9,
+          "moveClip writes the new start time", std::to_string(applied));
+    check(std::fabs(m.moveClip(1, 0, -5.0)) < 1e-9, "moveClip clamps at zero", "");
+    (void)moving;
+
+    goby::VideoStream video;
+    auto t0 = std::chrono::steady_clock::now();
+    bool opened = video.start(mediaA, 0.0, 640, 360, 30.0);
+    int frames = 0;
+    bool shapeOk = true;
+    std::vector<uint64_t> hashes;
+    goby::VideoFrame f;
+    while (frames < 30 && video.pull(f)) {
+        if (f.w != 640 || f.h != 360 || f.pixels.size() != 640u * 360u) shapeOk = false;
+        uint64_t h = 1469598103934665603ull;
+        for (size_t i = 0; i < f.pixels.size(); i += 997) {
+            h ^= f.pixels[i];
+            h *= 1099511628211ull;
+        }
+        hashes.push_back(h);
+        ++frames;
+    }
+    int distinct = 0;
+    for (size_t i = 1; i < hashes.size(); ++i)
+        if (hashes[i] != hashes[i - 1]) ++distinct;
+    bool varied = distinct >= 25;
+    video.stop();
+    double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    check(opened && frames == 30, "decoded 30 video frames from the file", std::to_string(frames));
+    check(shapeOk, "every frame is 640x360 RGBA", "");
+    check(varied, "frames change over time (decoding real motion, not a still frame)",
+          std::to_string(distinct) + "/29 transitions");
+    printf("      decode throughput: %.1f frames/s for %s\n", frames / secs, mediaA.c_str());
+
+    std::vector<float> peaks = goby::decodePeaks(mediaA, 64);
+    float maxPeak = 0.0f;
+    for (float v : peaks) maxPeak = std::max(maxPeak, v);
+    check(maxPeak > 0.05f, "audio peaks read from the file", std::to_string(maxPeak));
+
+    goby::AudioStream audio;
+    bool aok = audio.start(mediaA, 0.0, 48000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(700));
+    double peak = audio.peak();
+    audio.stop();
+    check(aok && peak > 0.01, "audio pipeline delivers PCM", std::to_string(peak));
+
+    printf("\n%d checks failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+int main(int argc, char** argv) {
+    std::string mediaA, mediaB;
+    int width = 1280, height = 800;
+    bool autoplay = false;
+    bool selftest = false;
+    std::string dumpPpm;
+
+    for (int i = 1; i < argc; ++i) {
+        std::string a = argv[i];
+        if (a == "--media" && i + 2 < argc) { mediaA = argv[++i]; mediaB = argv[++i]; }
+        else if (a == "--size" && i + 2 < argc) { width = atoi(argv[++i]); height = atoi(argv[++i]); }
+        else if (a == "--play") autoplay = true;
+        else if (a == "--selftest") selftest = true;
+        else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
+        else {
+            fprintf(stderr,
+                    "usage: goby-native [--media a.mp4 b.mp4] [--size W H] [--play] "
+                    "[--dump out.ppm] [--selftest]\n");
+            return 2;
+        }
+    }
+    if (mediaA.empty()) {
+        fprintf(stderr, "goby-native: --media is required\n");
+        return 2;
+    }
+    if (selftest) return selfTest(mediaA, mediaB);
+
+    goby::X11Window window;
+    if (!window.create(width, height, "goby native")) {
+        fprintf(stderr, "goby-native: cannot open a display (set DISPLAY, or run under Xvfb)\n");
+        return 1;
+    }
+
+    goby::App app;
+    if (!app.init(width, height, mediaA, mediaB)) {
+        fprintf(stderr, "goby-native: font init failed\n");
+        return 1;
+    }
+    if (autoplay) {
+        goby::InputEvent ev;
+        ev.type = goby::InputEvent::KeyDown;
+        ev.key = 0x20; // space
+        app.handleEvent(ev);
+    }
+
+    bool dumped = false;
+    while (!app.wantsQuit()) {
+        goby::InputEvent ev;
+        while (window.poll(ev)) app.handleEvent(ev);
+        app.update();
+        app.draw();
+        window.present(app.framebuffer());
+
+        if (!dumpPpm.empty() && !dumped) {
+            FILE* f = fopen(dumpPpm.c_str(), "wb");
+            if (f) {
+                fprintf(f, "P6\n%d %d\n255\n", width, height);
+                const uint32_t* fb = app.framebuffer();
+                for (int i = 0; i < width * height; ++i) {
+                    unsigned char px[3] = {(unsigned char)((fb[i] >> 16) & 255),
+                                           (unsigned char)((fb[i] >> 8) & 255),
+                                           (unsigned char)(fb[i] & 255)};
+                    fwrite(px, 1, 3, f);
+                }
+                fclose(f);
+                dumped = true;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(6));
+    }
+    window.destroy();
+    return 0;
+}
