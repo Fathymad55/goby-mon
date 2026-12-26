@@ -22,11 +22,28 @@ jobs:
           sudo apt-get install -y -qq ffmpeg
           python -m pip install --quiet playwright
           python -m playwright install --with-deps chromium
-      - name: تشغيل الحزمة
-        run: python3 tests/smoke.py
+      # البوابة بتختبر الصفحة اللي بتتشحن فعلاً: بنفك المصدر ونبني، وبعدين نختبر build/
+      - name: فك المصدر والبناء
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .src/goby-src.zip || { echo "::error::.src/goby-src.zip missing"; exit 1; }
+          rm -rf .src/work && mkdir -p .src/work
+          unzip -q .src/goby-src.zip -d .src/work
+          cd .src/work
+          for d in assets data sound stock vendor; do ln -sfn "$GITHUB_WORKSPACE/$d" "$d"; done
+          npm ci --no-audit --no-fund
+          node build.mjs
+          echo "built files: $(find build -type f | wc -l)"
+      - name: فحوصات ثابتة (سهم مفقود / import جوه سكريبت كلاسيك)
+        run: node .src/work/tests/static-checks.js "$GITHUB_WORKSPACE/.src/work"
+      - name: تشغيل الحزمة على البناء
+        run: python3 .src/work/tests/smoke.py --root="$GITHUB_WORKSPACE/.src/work/build"
       - name: اختبار الصوت (ميكسر + تعليق صوتي + تنقية)
+        working-directory: .src/work
         run: python3 tests/audio_mix.py
       - name: اختبار صحة الواجهة (M4A + حزمة المؤثرات)
+        working-directory: .src/work
         run: python3 tests/ui_health.py
       - name: رفع التقرير
         if: always()
@@ -34,7 +51,7 @@ jobs:
         with:
           name: smoke-report
           path: |
-            tests/.tmp/smoke-report.json
-            tests/.tmp/audio-report.json
-            tests/.tmp/ui-health-report.json
+            .src/work/tests/.tmp/smoke-report.json
+            .src/work/tests/.tmp/audio-report.json
+            .src/work/tests/.tmp/ui-health-report.json
           if-no-files-found: ignore

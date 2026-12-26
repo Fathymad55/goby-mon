@@ -1,0 +1,67 @@
+name: pages
+
+# السايت بيتنشر من البناء نفسه، مش من نسخة مبنية مرفوعة بإيد.
+# المصدر بيتفك من .src/goby-src.zip (نفس المصدر اللي في الفرع)، والبناء بيتم هنا.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Unpack the source and build the site
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .src/goby-src.zip || { echo "::error::.src/goby-src.zip missing"; exit 1; }
+          rm -rf .src/work && mkdir -p .src/work
+          unzip -q .src/goby-src.zip -d .src/work
+          cd .src/work
+          # الأصول الكبيرة (assets/sound/data/stock/vendor) عايشة في الريبو، بنوصلها بلينك
+          for d in assets data sound stock vendor; do
+            test -d "$GITHUB_WORKSPACE/$d" || { echo "::error::$d missing at repo root"; exit 1; }
+            ln -sfn "$GITHUB_WORKSPACE/$d" "$d"
+          done
+          npm ci --no-audit --no-fund
+          node build.mjs
+          node tests/static-checks.js .
+          cd "$GITHUB_WORKSPACE"
+          rm -rf site
+          cp -rL .src/work/build site          # اللينكات بتتحول لنسخ حقيقية
+          echo "site files: $(find site -type f | wc -l)"
+          du -sh site
+          node -e "const v=require('./site/version.json').version;console.log('site version',v)"
+
+      - name: Fail if the shipped page has a broken script
+        shell: bash
+        run: |
+          set -euo pipefail
+          # نفس الحارس اللي بيمسك import جوه سكريبت كلاسيك، بس على النسخة المنشورة
+          node .src/work/tests/static-checks.js "$GITHUB_WORKSPACE/site"
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
