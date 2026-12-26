@@ -5,6 +5,23 @@ const {spawn,execFile}=require("child_process");
 let win=null;
 const APP_ROOT=path.join(__dirname,"app");
 const picked=new Set();                 /* مسارات اختارها المستخدم بنفسه من نوافذ الحوار */
+/* ===== أثر مبكر للسيلف-تست =====
+   قبل app.whenReady وقبل أي مسار ممكن يفشل: لو --selftest موجود بنكتب سطر في temp.
+   الهدف إن "مفيش أثر خالص" يبقى مستحيل، حتى لو Documents مش قابل للكتابة. */
+const SELFTEST=process.argv.indexOf("--selftest")>=0;
+const ST_EARLY=path.join(require("os").tmpdir(),"goby-selftest-start.log");
+function stEarly(m){
+ const line=new Date().toISOString()+" "+m+"\n";
+ try{fs.appendFileSync(ST_EARLY,line)}catch(_){}
+ try{process.stdout.write("[selftest] "+line)}catch(_){}
+}
+if(SELFTEST){
+ let pk="?";try{pk=app.isPackaged}catch(_){}
+ stEarly("boot pid="+process.pid+" packaged="+pk+" argv="+JSON.stringify(process.argv.slice(1)));
+ try{fs.appendFileSync(path.join(require("os").tmpdir(),"goby-selftest-argv.txt"),JSON.stringify(process.argv)+"\n")}catch(_){}
+}
+/* دايمًا: آخر argv اتحفظ في temp — لو الـCI مش بيوصّل --selftest هيبان من هنا */
+try{fs.writeFileSync(path.join(require("os").tmpdir(),"goby-last-argv.txt"),new Date().toISOString()+" "+JSON.stringify(process.argv)+"\n")}catch(_){}
 /* ===== مراقبة الـrenderer والـmain: قبل كده أي انهيار كان بيسيب نافذة ميتة بلا أثر ===== */
 function logLine(tag,obj){try{const f=path.join(app.getPath("userData"),"crash.log");fs.appendFileSync(f,new Date().toISOString()+" "+tag+" "+JSON.stringify(obj||{})+"\n")}catch(e){}}
 function monitor(){
@@ -25,14 +42,20 @@ function createWin(){
   win.loadFile(path.join(__dirname,"app","index.html"));
   if(process.argv.some(a==="--selftest")){
     let stStarted=false;
-    const stGo=()=>{if(stStarted)return;stStarted=true;setTimeout(()=>{runSelfTest().catch(()=>{})},400)};
+    const stGo=(why)=>{if(stStarted)return;stStarted=true;
+      stEarly("trigger "+String(why||"?")+" -> starting harness");
+      setTimeout(()=>{runSelfTest().catch(e=>{
+        stEarly("runSelfTest rejected: "+String(e&&e.message||e));
+        try{fs.appendFileSync(path.join(selftestDir(),"selftest.log"),new Date().toISOString()+" fatal "+String(e&&e.message||e)+"\n")}catch(_){}
+        try{app.exit(5)}catch(_){}
+      })},400)};
     win.webContents.on("console-message",(e,level,msg,line,src)=>{
       try{if(stConsole.length<40)stConsole.push({level,msg:String(msg||"").slice(0,300),at:String(src||"").split("/").pop()+":"+line})}catch(_){}
     });
-    win.webContents.once("did-finish-load",stGo);
-    win.webContents.once("dom-ready",stGo);
+    win.webContents.once("did-finish-load",()=>stGo("did-finish-load"));
+    win.webContents.once("dom-ready",()=>stGo("dom-ready"));
     /* شبكة أمان: لو الصفحة ما خلصتش تحميل، الهارنس بيبدأ برضه ويكتب اللي وصله */
-    setTimeout(stGo,15000);
+    setTimeout(()=>stGo("fallback-15s"),15000);
   }
   win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
   win.on("closed",()=>{win=null});
@@ -154,7 +177,10 @@ ipcMain.handle("tc-cancel",guarded(async()=>{
    بيتشغل في الـCI على نسخة ويندوز المثبّتة: يحفظ مشروع كملف في Documents،
    يفتحه تاني، يصدّر MP4 بـ ffmpeg اللي بيتشحن، ويصوّر النافذة عند كل خطوة.
    مفيش نقر على واجهة، بس ده البرنامج نفسه بيشتغل مش المتصفح. */
-function selftestDir(){return path.join(app.getPath("documents"),"Goby mon","selftest")}
+function selftestDir(){
+ try{return path.join(app.getPath("documents"),"Goby mon","selftest")}
+ catch(e){const f=path.join(require("os").tmpdir(),"goby-selftest");stEarly("documents path failed, using "+f+" ("+String(e&&e.message||e)+")");return f}
+}
 const stConsole=[];
 /* كل خطوة ليها مهلة. مفيش await ممكن يعلّق العملية من غير أثر. */
 function stTimeout(p,ms,label){
@@ -164,7 +190,9 @@ function stTimeout(p,ms,label){
  ]);
 }
 async function runSelfTest(){
+ stEarly("runSelfTest entered");
  const dir=selftestDir();try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ stEarly("selftest dir="+dir+" exists="+(function(){try{return fs.existsSync(dir)}catch(_){return "?"}})());
  const crypto=require("crypto");
  const out={startedAt:new Date().toISOString(),app:app.getVersion(),packaged:app.isPackaged,ffmpeg:ffmpegPath(),steps:[],ok:false};
  const logFile=path.join(dir,"selftest.log"),jsonFile=path.join(dir,"selftest.json");
