@@ -1,11 +1,4 @@
-/* ==========================================================
-   cv.js — OpenCV.js (Apache-2.0, OpenCV 4.10.0)
-   بيتحمّل في Worker منفصل عبر Blob + importScripts (ده الحل
-   اللي اشتغل بعد ما التحميل العادي في الصفحة كان بيعلّق).
-   الـWorker بيتقفل عند إغلاق اللوحة/تبديل التاب، فمفيش ذاكرة
-   محجوزة ولا CPU وهو مش مستخدم.
-   ========================================================== */
-const CVW_SRC = `
+(()=>{const w=`
 let ready=false,pending=null;
 function post(o){self.postMessage(o)}
 self.onmessage=function(e){
@@ -38,92 +31,9 @@ self.onmessage=function(e){
  }
  if(m.cmd==="close"){try{self.close()}catch(e){}}
 };
-`;
-let _cvW=null,_cvP=null,_cvId=0,_cvQ={};
-function cvLoad(){
- if(_cvP)return _cvP;
- _cvP=new Promise((res,rej)=>{
-  try{
-   const url=URL.createObjectURL(new Blob([CVW_SRC],{type:"text/javascript"}));
-   const w=new Worker(url);
-   w.onmessage=e=>{const m=e.data||{};const q=_cvQ[m.id];if(!q)return;delete _cvQ[m.id];m.err?q.rej(new Error(m.err)):q.res(m)};
-   w.onerror=e=>{const err=new Error("worker: "+(e.message||"error"));for(const k in _cvQ){_cvQ[k].rej(err)}_cvQ={};_cvP=null};
-   _cvW=w;
-   const id=++_cvId;
-   _cvQ[id]={res:()=>res(w),rej:rej};
-   w.postMessage({cmd:"init",id,url:(window.CV_BASE||"https://goby-app.pages.dev/cv/")+"opencv.js"});
-  }catch(e){rej(new Error("تعذر تشغيل OpenCV: "+e.message))}
- });
- _cvP.catch(()=>{_cvP=null});
- return _cvP;
-}
-function cvCall(msg){
- return cvLoad().then(w=>new Promise((res,rej)=>{
-  const id=++_cvId;_cvQ[id]={res,rej};w.postMessage(Object.assign({id},msg));
- }));
-}
-function cvClose(){
- try{if(_cvW){_cvW.postMessage({cmd:"close"});_cvW.terminate()}}catch(e){}
- _cvW=null;_cvP=null;_cvQ={};
-}
-async function cvEnhance(el,amount,denoise){
- await cvLoad();
- const W=el.naturalWidth||el.videoWidth||el.width,H=el.naturalHeight||el.videoHeight||el.height;
- const maxSide=1600,k=Math.min(1,maxSide/Math.max(W,H));
- const w=Math.max(2,Math.round(W*k)),h=Math.max(2,Math.round(H*k));
- const src=document.createElement("canvas");src.width=w;src.height=h;
- const sx=src.getContext("2d",{willReadFrequently:true});sx.drawImage(el,0,0,w,h);
- const img=sx.getImageData(0,0,w,h);
- const r=await cvCall({cmd:"enhance",w,h,data:img.data,amount,denoise});
- if(r.err)throw new Error(r.err);
- const out=document.createElement("canvas");out.width=r.w;out.height=r.h;
- out.getContext("2d").putImageData(new ImageData(r.data,r.w,r.h),0,0);
- return {canvas:out,ms:r.ms};
-}
-async function cvApply(c,quiet){
- if(!c||c.type!=="media"||!c.el)return null;
- try{if(typeof MODS!=="undefined")MODS.wake("cv")}catch(e){}
- if(c.el.tagName!=="IMG")throw new Error("الصور بس دلوقتي");
- const amt=c.p.cvAmt==null?50:+c.p.cvAmt;
- const den=c.p.cvDen==null?50:+c.p.cvDen;
- const r=await cvEnhance(c.el,amt,den);
- if(!c._cvOrig)c._cvOrig=c.el;
- c.el=r.canvas;
- if(!quiet)toast("اتحسّنت الصورة ("+r.ms+"ms)");
- req();return r;
-}
-function cvRestore(c){
- if(!c||!c._cvOrig)return;
- c.el=c._cvOrig;delete c._cvOrig;req();
-}
-function cvCard(c){
- const on=!!c._cvOrig,isImg=c.el&&c.el.tagName==="IMG";
- const amt=c.p.cvAmt==null?50:+c.p.cvAmt,den=c.p.cvDen==null?50:+c.p.cvDen;
- return DS.card({ic:IG("sliders",14),title:"تحسين الصورة",badge:"OpenCV 4.10",
-  sub:isImg?"إزالة ضوضاء + توضيح الحواف (unsharp mask) — بيشتغل في Worker منفصل.":"الصور بس دلوقتي.",
-  body:`<label class="ds-lab">قوة التوضيح <span id="cvAmtV">${amt}</span></label>
-   <input id="cvAmt" class="ds-in" type="range" min="0" max="100" value="${amt}">
-   <label class="ds-lab">إزالة الضوضاء <span id="cvDenV">${den}</span></label>
-   <input id="cvDen" class="ds-in" type="range" min="0" max="100" value="${den}">
-   <div class="ds-acts"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
-   <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا) · Apache-2.0</p>`});
-}
-const _inspC=insp;
-insp=function(){
- _inspC();
- const c=sel();if(!c||c.type!=="media"||!c.el)return;
- const el=document.getElementById("insp");if(!el||document.getElementById("cvGo"))return;
- const wrap=document.createElement("div");wrap.innerHTML=cvCard(c);el.appendChild(wrap.firstChild);
- const amt=el.querySelector("#cvAmt"),den=el.querySelector("#cvDen");
- amt.oninput=()=>{c.p.cvAmt=+amt.value;el.querySelector("#cvAmtV").textContent=amt.value};
- den.oninput=()=>{c.p.cvDen=+den.value;el.querySelector("#cvDenV").textContent=den.value};
- el.querySelector("#cvGo").onclick=async()=>{
-  const b=el.querySelector("#cvGo"),msg=el.querySelector("#cvMsg");
-  b.disabled=true;msg.textContent="بيشتغل...";
-  try{await cvApply(c,true);insp();}catch(e){msg.textContent="خطأ: "+e.message;b.disabled=false}
- };
- el.querySelector("#cvBack").onclick=()=>{cvRestore(c);insp()};
-};
-if(typeof MODS!=="undefined"){
- MODS.register("cv",{label:"OpenCV",wake:()=>{},sleep:()=>cvClose()});
-}
+`;let u=null,d=null,M=0,l={};function f(){return d||(d=new Promise((e,t)=>{try{const c=URL.createObjectURL(new Blob([w],{type:"text/javascript"})),n=new Worker(c);n.onmessage=o=>{const a=o.data||{},s=l[a.id];s&&(delete l[a.id],a.err?s.rej(new Error(a.err)):s.res(a))},n.onerror=o=>{const a=new Error("worker: "+(o.message||"error"));for(const s in l)l[s].rej(a);l={},d=null},u=n;const r=++M;l[r]={res:()=>e(n),rej:t},n.postMessage({cmd:"init",id:r,url:(window.CV_BASE||"https://goby-app.pages.dev/cv/")+"opencv.js"})}catch(c){t(new Error("\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 OpenCV: "+c.message))}}),d.catch(()=>{d=null}),d)}function g(e){return f().then(t=>new Promise((c,n)=>{const r=++M;l[r]={res:c,rej:n},t.postMessage(Object.assign({id:r},e))}))}function h(){try{u&&(u.postMessage({cmd:"close"}),u.terminate())}catch{}u=null,d=null,l={}}async function D(e,t,c){await f();const n=e.naturalWidth||e.videoWidth||e.width,r=e.naturalHeight||e.videoHeight||e.height,o=1600,a=Math.min(1,o/Math.max(n,r)),s=Math.max(2,Math.round(n*a)),m=Math.max(2,Math.round(r*a)),p=document.createElement("canvas");p.width=s,p.height=m;const C=p.getContext("2d",{willReadFrequently:!0});C.drawImage(e,0,0,s,m);const S=C.getImageData(0,0,s,m),i=await g({cmd:"enhance",w:s,h:m,data:S.data,amount:t,denoise:c});if(i.err)throw new Error(i.err);const v=document.createElement("canvas");return v.width=i.w,v.height=i.h,v.getContext("2d").putImageData(new ImageData(i.data,i.w,i.h),0,0),{canvas:v,ms:i.ms}}async function k(e,t){if(!e||e.type!=="media"||!e.el)return null;try{typeof MODS<"u"&&MODS.wake("cv")}catch{}if(e.el.tagName!=="IMG")throw new Error("\u0627\u0644\u0635\u0648\u0631 \u0628\u0633 \u062F\u0644\u0648\u0642\u062A\u064A");const c=e.p.cvAmt==null?50:+e.p.cvAmt,n=e.p.cvDen==null?50:+e.p.cvDen,r=await D(e.el,c,n);return e._cvOrig||(e._cvOrig=e.el),e.el=r.canvas,t||toast("\u0627\u062A\u062D\u0633\u0651\u0646\u062A \u0627\u0644\u0635\u0648\u0631\u0629 ("+r.ms+"ms)"),req(),r}function y(e){!e||!e._cvOrig||(e.el=e._cvOrig,delete e._cvOrig,req())}function b(e){const t=!!e._cvOrig,c=e.el&&e.el.tagName==="IMG",n=e.p.cvAmt==null?50:+e.p.cvAmt,r=e.p.cvDen==null?50:+e.p.cvDen;return DS.card({ic:IG("sliders",14),title:"\u062A\u062D\u0633\u064A\u0646 \u0627\u0644\u0635\u0648\u0631\u0629",badge:"OpenCV 4.10",sub:c?"\u0625\u0632\u0627\u0644\u0629 \u0636\u0648\u0636\u0627\u0621 + \u062A\u0648\u0636\u064A\u062D \u0627\u0644\u062D\u0648\u0627\u0641 (unsharp mask) \u2014 \u0628\u064A\u0634\u062A\u063A\u0644 \u0641\u064A Worker \u0645\u0646\u0641\u0635\u0644.":"\u0627\u0644\u0635\u0648\u0631 \u0628\u0633 \u062F\u0644\u0648\u0642\u062A\u064A.",body:`<label class="ds-lab">\u0642\u0648\u0629 \u0627\u0644\u062A\u0648\u0636\u064A\u062D <span id="cvAmtV">${n}</span></label>
+   <input id="cvAmt" class="ds-in" type="range" min="0" max="100" value="${n}">
+   <label class="ds-lab">\u0625\u0632\u0627\u0644\u0629 \u0627\u0644\u0636\u0648\u0636\u0627\u0621 <span id="cvDenV">${r}</span></label>
+   <input id="cvDen" class="ds-in" type="range" min="0" max="100" value="${r}">
+   <div class="ds-acts"><button class="ds-btn pri" id="cvGo"${c?"":" disabled"}>${t?"\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062D\u0633\u0627\u0628":"\u062D\u0633\u0651\u0646 \u0627\u0644\u0635\u0648\u0631\u0629"}</button><button class="ds-btn gh" id="cvBack"${t?"":" disabled"}>\u0625\u0631\u062C\u0627\u0639</button></div>
+   <p class="ds-note" id="cvMsg">${t?"\u0645\u062A\u0637\u0628\u0642\u0629":"\u0645\u0634 \u0645\u062A\u0637\u0628\u0642\u0629"} \xB7 \u0627\u0644\u0645\u062D\u0631\u0643 \u0628\u064A\u062A\u062D\u0645\u0651\u0644 \u0623\u0648\u0644 \u0645\u0631\u0629 \u0628\u0633 (~10 \u0645\u064A\u062C\u0627) \xB7 Apache-2.0</p>`})}const x=insp;insp=function(){x();const e=sel();if(!e||e.type!=="media"||!e.el)return;const t=document.getElementById("insp");if(!t||document.getElementById("cvGo"))return;const c=document.createElement("div");c.innerHTML=b(e),t.appendChild(c.firstChild);const n=t.querySelector("#cvAmt"),r=t.querySelector("#cvDen");n.oninput=()=>{e.p.cvAmt=+n.value,t.querySelector("#cvAmtV").textContent=n.value},r.oninput=()=>{e.p.cvDen=+r.value,t.querySelector("#cvDenV").textContent=r.value},t.querySelector("#cvGo").onclick=async()=>{const o=t.querySelector("#cvGo"),a=t.querySelector("#cvMsg");o.disabled=!0,a.textContent="\u0628\u064A\u0634\u062A\u063A\u0644...";try{await k(e,!0),insp()}catch(s){a.textContent="\u062E\u0637\u0623: "+s.message,o.disabled=!1}},t.querySelector("#cvBack").onclick=()=>{y(e),insp()}};typeof MODS<"u"&&MODS.register("cv",{label:"OpenCV",wake:()=>{},sleep:()=>h()});try{typeof w<"u"&&(window.CVW_SRC=w)}catch{}try{typeof g<"u"&&(window.cvCall=g)}catch{}try{typeof b<"u"&&(window.cvCard=b)}catch{}try{typeof h<"u"&&(window.cvClose=h)}catch{}try{typeof f<"u"&&(window.cvLoad=f)}catch{}try{typeof y<"u"&&(window.cvRestore=y)}catch{}try{typeof post<"u"&&(window.post=post)}catch{}try{typeof ready<"u"&&(window.ready=ready)}catch{}})();

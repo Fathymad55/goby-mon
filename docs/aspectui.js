@@ -1,131 +1,14 @@
-/* aspectui.js — تحكم واضح في مقاس المشروع: بريسِتات بضغطة + جودة المعاينة،
-   وتأكيد قبل التغيير لو فيه عناصر. بيصلح كمان نص زر النسبة اللي كان بيتكرر. */
-(function(){
- if(window.__ASPECTUI)return; window.__ASPECTUI=1;
- /* أرقام المقاس في صندوق بيانات المشروع كانت بتتعرض معكوسة في سياق RTL
-    ("1080 × 1920" تظهر "1920 × 1080") — عزل اتجاهي للنص الرقمي */
- try{const st0=document.createElement("style");st0.textContent="#piSz,#pinfo .projBlk b{unicode-bidi:isolate;direction:ltr}#piSz{display:inline-block}";document.head.appendChild(st0)}catch(e){}
- const PRESETS=[
-  ["عمودي 1080×1920 (ريلز)",1080,1920],
-  ["أفقي 1920×1080 (يوتيوب)",1920,1080],
-  ["مربع 1080×1080",1080,1080],
-  ["عمودي 4K 2160×3840",2160,3840],
-  ["أفقي 4K 3840×2160",3840,2160]
- ];
- const QS=[[0.35,"خفيفة (أسرع)"],[0.5,"متوسطة"],[0.75,"عالية"],[1,"كاملة (أبطأ)"]];
- const LRI="\u2066",PDI="\u2069";
- function sz(w,h){ return LRI+w+"×"+h+PDI }
- function ok(){ return typeof S!=="undefined" && S && S.w } 
- function cur(){ return ok()?[S.w|0,S.h|0]:[1920,1080] }
- function label(){
-  const [w,h]=cur(); const r=(w/h);
-  const nm=Math.abs(r-9/16)<0.02?"عمودي 9:16":Math.abs(r-16/9)<0.02?"أفقي 16:9":Math.abs(r-1)<0.02?"مربع 1:1":w+"×"+h;
-  return nm+" · "+sz(w,h);
- }
- function paintBtn(){
-  if(!ok())return;
-  const b=document.getElementById("bAspect"); if(!b)return;
-  const bd=b.querySelector(".bdg"); if(bd)bd.remove();
-  b.textContent=label();
-  b.dataset.tip="مقاس المشروع — دوس تختار مقاس أو جودة";
- }
- function apply(w,h,quiet){
-  if(!ok())return false;
-  const has=(S.clips||[]).length;
-  const go=()=>{ S.w=w;S.h=h; try{sizeCanvas()}catch(e){} try{_rSig=""}catch(e){}
-   try{if(typeof buildTL==="function")buildTL()}catch(e){}
-   try{req()}catch(e){}
-   try{if(typeof insp==="function")insp()}catch(e){}
-   try{if(typeof save==="function")save()}catch(e){}
-   try{MODS&&MODS.paint&&MODS.paint()}catch(e){}
-   /* شريط المشروع فوق (pjW/pjH) ولوحة بيانات المشروع لازم يورّوا المقاس الجديد فورًا */
-   try{const a=document.getElementById("pjW"),c=document.getElementById("pjH");
-       if(a&&document.activeElement!==a)a.value=String(w);
-       if(c&&document.activeElement!==c)c.value=String(h);}catch(e){}
-   try{if(typeof chromeSet==="function")chromeSet("bAspect",label(),label())}catch(e){}
-   paintBtn();
-   try{toast("المقاس بقى "+sz(w,h))}catch(e){}
-  };
-  if(has&&!quiet&&!confirm("المشروع فيه "+has+" عنصر. تغيير المقاس هيغيّر الكادر — العناصر هتفضل في نفس مواضعها النسبية. نكمّل؟"))return false;
-  go(); return true;
- }
- function menu(){
-  const old=document.getElementById("aspOv"); if(old)old.remove();
-  const o=document.createElement("div"); o.id="aspOv";
-  o.style.cssText="position:fixed;inset:0;z-index:600;background:#0008;display:flex;align-items:center;justify-content:center";
-  const [w,h]=cur();
-  o.innerHTML=`<div style="width:min(420px,94vw);background:#141a24;border:1px solid #2b3a52;border-radius:14px;padding:14px;direction:rtl;color:#e8eefc;font-family:Cairo,Tajawal,sans-serif">
-   <h3 style="margin:0 0 8px;font-size:15px">مقاس المشروع</h3>
-   <div style="font-size:12px;color:#9fb0cc;margin-bottom:8px">الحالي: <b>${sz(w,h)}</b></div>
+(()=>{(function(){if(window.__ASPECTUI)return;window.__ASPECTUI=1;try{const t=document.createElement("style");t.textContent="#piSz,#pinfo .projBlk b{unicode-bidi:isolate;direction:ltr}#piSz{display:inline-block}",document.head.appendChild(t)}catch{}const f=[["\u0639\u0645\u0648\u062F\u064A 1080\xD71920 (\u0631\u064A\u0644\u0632)",1080,1920],["\u0623\u0641\u0642\u064A 1920\xD71080 (\u064A\u0648\u062A\u064A\u0648\u0628)",1920,1080],["\u0645\u0631\u0628\u0639 1080\xD71080",1080,1080],["\u0639\u0645\u0648\u062F\u064A 4K 2160\xD73840",2160,3840],["\u0623\u0641\u0642\u064A 4K 3840\xD72160",3840,2160]],h=[[.35,"\u062E\u0641\u064A\u0641\u0629 (\u0623\u0633\u0631\u0639)"],[.5,"\u0645\u062A\u0648\u0633\u0637\u0629"],[.75,"\u0639\u0627\u0644\u064A\u0629"],[1,"\u0643\u0627\u0645\u0644\u0629 (\u0623\u0628\u0637\u0623)"]],m="\u2066",y="\u2069";function s(t,e){return m+t+"\xD7"+e+y}function c(){return typeof S<"u"&&S&&S.w}function l(){return c()?[S.w|0,S.h|0]:[1920,1080]}function d(){const[t,e]=l(),o=t/e;return(Math.abs(o-9/16)<.02?"\u0639\u0645\u0648\u062F\u064A 9:16":Math.abs(o-16/9)<.02?"\u0623\u0641\u0642\u064A 16:9":Math.abs(o-1)<.02?"\u0645\u0631\u0628\u0639 1:1":t+"\xD7"+e)+" \xB7 "+s(t,e)}function p(){if(!c())return;const t=document.getElementById("bAspect");if(!t)return;const e=t.querySelector(".bdg");e&&e.remove(),t.textContent=d(),t.dataset.tip="\u0645\u0642\u0627\u0633 \u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u2014 \u062F\u0648\u0633 \u062A\u062E\u062A\u0627\u0631 \u0645\u0642\u0627\u0633 \u0623\u0648 \u062C\u0648\u062F\u0629"}function b(t,e,o){if(!c())return!1;const r=(S.clips||[]).length,i=()=>{S.w=t,S.h=e;try{sizeCanvas()}catch{}try{_rSig=""}catch{}try{typeof buildTL=="function"&&buildTL()}catch{}try{req()}catch{}try{typeof insp=="function"&&insp()}catch{}try{typeof save=="function"&&save()}catch{}try{MODS&&MODS.paint&&MODS.paint()}catch{}try{const n=document.getElementById("pjW"),a=document.getElementById("pjH");n&&document.activeElement!==n&&(n.value=String(t)),a&&document.activeElement!==a&&(a.value=String(e))}catch{}try{typeof chromeSet=="function"&&chromeSet("bAspect",d(),d())}catch{}p();try{toast("\u0627\u0644\u0645\u0642\u0627\u0633 \u0628\u0642\u0649 "+s(t,e))}catch{}};return r&&!o&&!confirm("\u0627\u0644\u0645\u0634\u0631\u0648\u0639 \u0641\u064A\u0647 "+r+" \u0639\u0646\u0635\u0631. \u062A\u063A\u064A\u064A\u0631 \u0627\u0644\u0645\u0642\u0627\u0633 \u0647\u064A\u063A\u064A\u0651\u0631 \u0627\u0644\u0643\u0627\u062F\u0631 \u2014 \u0627\u0644\u0639\u0646\u0627\u0635\u0631 \u0647\u062A\u0641\u0636\u0644 \u0641\u064A \u0646\u0641\u0633 \u0645\u0648\u0627\u0636\u0639\u0647\u0627 \u0627\u0644\u0646\u0633\u0628\u064A\u0629. \u0646\u0643\u0645\u0651\u0644\u061F")?!1:(i(),!0)}function u(){const t=document.getElementById("aspOv");t&&t.remove();const e=document.createElement("div");e.id="aspOv",e.style.cssText="position:fixed;inset:0;z-index:600;background:#0008;display:flex;align-items:center;justify-content:center";const[o,r]=l();e.innerHTML=`<div style="width:min(420px,94vw);background:#141a24;border:1px solid #2b3a52;border-radius:14px;padding:14px;direction:rtl;color:#e8eefc;font-family:Cairo,Tajawal,sans-serif">
+   <h3 style="margin:0 0 8px;font-size:15px">\u0645\u0642\u0627\u0633 \u0627\u0644\u0645\u0634\u0631\u0648\u0639</h3>
+   <div style="font-size:12px;color:#9fb0cc;margin-bottom:8px">\u0627\u0644\u062D\u0627\u0644\u064A: <b>${s(o,r)}</b></div>
    <div id="aspList" style="display:flex;flex-direction:column;gap:6px">
-    ${PRESETS.map((p,i)=>`<button data-i="${i}" style="direction:rtl;text-align:right;padding:9px 10px;border-radius:9px;border:1px solid ${(p[1]===w&&p[2]===h)?"#43d685":"#2b3a52"};background:${(p[1]===w&&p[2]===h)?"#12351f":"#1b2431"};color:#e8eefc;cursor:pointer;font-family:inherit">${p[0].replace(/([\u0660-\u0669\d]+×[\u0660-\u0669\d]+)/,LRI+"$1"+PDI)}</button>`).join("")}
+    ${f.map((i,n)=>`<button data-i="${n}" style="direction:rtl;text-align:right;padding:9px 10px;border-radius:9px;border:1px solid ${i[1]===o&&i[2]===r?"#43d685":"#2b3a52"};background:${i[1]===o&&i[2]===r?"#12351f":"#1b2431"};color:#e8eefc;cursor:pointer;font-family:inherit">${i[0].replace(/([\u0660-\u0669\d]+×[\u0660-\u0669\d]+)/,m+"$1"+y)}</button>`).join("")}
    </div>
-   <label style="display:block;font-size:12px;color:#9fb0cc;margin:12px 0 4px">جودة المعاينة</label>
+   <label style="display:block;font-size:12px;color:#9fb0cc;margin:12px 0 4px">\u062C\u0648\u062F\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629</label>
    <select id="aspQ" style="width:100%;background:#0d131c;color:#e8eefc;border:1px solid #2b3a52;border-radius:8px;padding:7px">
-    ${QS.map(([v,l])=>`<option value="${v}" ${Math.abs((S.q||0.5)-v)<0.01?"selected":""}>${l}</option>`).join("")}
+    ${h.map(([i,n])=>`<option value="${i}" ${Math.abs((S.q||.5)-i)<.01?"selected":""}>${n}</option>`).join("")}
    </select>
    <div style="display:flex;gap:8px;margin-top:12px">
-    <button id="aspClose" style="flex:1;padding:8px;border-radius:9px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font-family:inherit;cursor:pointer">إغلاق</button>
+    <button id="aspClose" style="flex:1;padding:8px;border-radius:9px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font-family:inherit;cursor:pointer">\u0625\u063A\u0644\u0627\u0642</button>
    </div>
-  </div>`;
-  document.body.appendChild(o);
-  o.addEventListener("click",e=>{ if(e.target===o)o.remove() });
-  o.querySelector("#aspClose").onclick=()=>o.remove();
-  o.querySelectorAll("[data-i]").forEach(btn=>btn.onclick=()=>{
-   const p=PRESETS[+btn.dataset.i];
-   if(apply(p[1],p[2])) o.remove();
-  });
-  o.querySelector("#aspQ").onchange=e=>{
-   const v=+e.target.value;
-   try{ if(typeof pqSet==="function")pqSet(v,true); else {S.q=v;sizeCanvas();req()} }catch(err){}
-   try{toast("جودة المعاينة: "+Math.round(v*100)+"%")}catch(e){}
-  };
- }
- /* تفويض على مستوى الصفحة: الزر بيتعاد بناؤه مع تغيير المشروع، فربط onclick
-    مرة واحدة بيضيع. المستمع في مرحلة الالتقاط بيمنع سلوك التبديل القديم. */
- function ensureBtn(){
-  if(!ok())return;
-  /* زر في شريط المعاينة (#ctl) — الشريط العلوي بيفيض وبيرمي أزراره برّه الشاشة،
-     فالمكان ده مضمون ظاهر مع كل المقاسات. وبيعرض المقاس الحالي بنفسه. */
-  const ctl=document.getElementById("ctl");
-  const host=ctl||document.getElementById("projbar");
-  if(!host)return;
-  let b=document.getElementById("aspBtn");
-  if(b&&b.parentNode!==host){ try{b.remove()}catch(e){} b=null }
-  if(!b){
-   /* span مش button: فيه ديكور بيمسح نص أي button جوّه #top/#ctl ويحطّ أيقونة
-      بمقاس ثابت، وكان بيبلّع الزر بتاعنا */
-   b=document.createElement("span");
-   b.id="aspBtn"; b.setAttribute("role","button"); b.tabIndex=0;
-   b.style.cssText="flex:0 0 auto;height:26px;font:600 12px/1 Cairo,system-ui,sans-serif;padding:0 9px;border-radius:6px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px";
-   b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); menu() };
-   b.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); menu() } };
-   const sc=document.getElementById("pvScrub");
-   if(sc&&sc.parentNode===host) host.insertBefore(b,sc); else host.appendChild(b);
-  }
-  b.title="مقاس المشروع: بريسِتات + جودة المعاينة";
-  const t="⤢ المقاس "+sz(cur()[0],cur()[1]);
-  if(b.textContent!==t)b.textContent=t;
- }
- function hook(){
-  if(!ok())return false;
-  if(!document.__aspClick){
-   document.__aspClick=1;
-   document.addEventListener("click",e=>{
-    const t=e.target&&e.target.closest&&e.target.closest("#bAspect");
-    if(!t)return;
-    e.preventDefault(); e.stopPropagation();
-    if(e.stopImmediatePropagation)e.stopImmediatePropagation();
-    menu();
-   },true);
-  }
-  ensureBtn();
-  paintBtn();
-  return true;
- }
- let t=setInterval(()=>{ try{ if(hook()) clearInterval(t) }catch(e){} },300);
- setTimeout(()=>{ try{ clearInterval(t) }catch(e){} },30000);
- /* أي تغيير من مكان تاني (مشروع جديد/فتح مشروع) يحدّث النص */
- setInterval(()=>{ try{ensureBtn();paintBtn()}catch(e){} },400);
- window.ASPECTUI={menu,apply,paintBtn,label};
-})();
+  </div>`,document.body.appendChild(e),e.addEventListener("click",i=>{i.target===e&&e.remove()}),e.querySelector("#aspClose").onclick=()=>e.remove(),e.querySelectorAll("[data-i]").forEach(i=>i.onclick=()=>{const n=f[+i.dataset.i];b(n[1],n[2])&&e.remove()}),e.querySelector("#aspQ").onchange=i=>{const n=+i.target.value;try{typeof pqSet=="function"?pqSet(n,!0):(S.q=n,sizeCanvas(),req())}catch{}try{toast("\u062C\u0648\u062F\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629: "+Math.round(n*100)+"%")}catch{}}}function x(){if(!c())return;const e=document.getElementById("ctl")||document.getElementById("projbar");if(!e)return;let o=document.getElementById("aspBtn");if(o&&o.parentNode!==e){try{o.remove()}catch{}o=null}if(!o){o=document.createElement("span"),o.id="aspBtn",o.setAttribute("role","button"),o.tabIndex=0,o.style.cssText="flex:0 0 auto;height:26px;font:600 12px/1 Cairo,system-ui,sans-serif;padding:0 9px;border-radius:6px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin-inline-start:6px",o.onclick=n=>{n.preventDefault(),n.stopPropagation(),u()},o.onkeydown=n=>{(n.key==="Enter"||n.key===" ")&&(n.preventDefault(),u())};const i=document.getElementById("pvScrub");i&&i.parentNode===e?e.insertBefore(o,i):e.appendChild(o)}o.title="\u0645\u0642\u0627\u0633 \u0627\u0644\u0645\u0634\u0631\u0648\u0639: \u0628\u0631\u064A\u0633\u0650\u062A\u0627\u062A + \u062C\u0648\u062F\u0629 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629";const r="\u2922 \u0627\u0644\u0645\u0642\u0627\u0633 "+s(l()[0],l()[1]);o.textContent!==r&&(o.textContent=r)}function v(){return c()?(document.__aspClick||(document.__aspClick=1,document.addEventListener("click",t=>{t.target&&t.target.closest&&t.target.closest("#bAspect")&&(t.preventDefault(),t.stopPropagation(),t.stopImmediatePropagation&&t.stopImmediatePropagation(),u())},!0)),x(),p(),!0):!1}let g=setInterval(()=>{try{v()&&clearInterval(g)}catch{}},300);setTimeout(()=>{try{clearInterval(g)}catch{}},3e4),setInterval(()=>{try{x(),p()}catch{}},400),window.ASPECTUI={menu:u,apply:b,paintBtn:p,label:d}})();})();

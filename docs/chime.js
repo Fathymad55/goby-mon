@@ -1,54 +1,5 @@
-/* chime.js — تنبيه صوتي هادي لما شغلة طويلة تخلص (تصدير، تحويل ffmpeg، استيراد تقيل، طابور الرندر).
-   الصوت متولّد بالكامل بـ Web Audio (مفيش ملف صوت ولا مادة محمية). النجاح نغمتين رايقتين طالعتين،
-   والفشل نغمة واحدة واطية نازلة، فمستحيل تتلخبط مع النجاح. الإعدادات: تشغيل/إيقاف + مستوى، متخزنة في إعدادات التطبيق.
-   مش بيشتغل لو التبويب في الخلفية أو المتصفح مانع الصوت، والإشعار جوه التطبيق بيظهر زي ما هو. */
-(function(){
- const K_ON="montage_chime",K_VOL="montage_chime_vol";
- const on=()=>localStorage.getItem(K_ON)!=="0";
- const vol=()=>{const v=parseFloat(localStorage.getItem(K_VOL));return isFinite(v)?Math.max(0,Math.min(1,v)):.35};
- let ctx=null,last=0;const C={played:0,skipped:0,lastKind:""};
- function tone(a,f,t0,dur,type,peak){const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);
-  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(peak,t0+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
-  o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+dur+.05)}
- async function play(kind,force){
-  if(!force&&!on())return false;
-  if(document.hidden&&!force){C.skipped++;return false}
-  const now=Date.now();if(!force&&now-last<900)return false;last=now;
-  try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;ctx=ctx||new A();
-   if(ctx.state==="suspended"){try{await ctx.resume()}catch(e){}}
-   if(ctx.state!=="running"){C.skipped++;return false} // المتصفح مانع الصوت: نسكت والإشعار جوه التطبيق كفاية
-   const t=ctx.currentTime+.02,p=.05+vol()*.25; // بيبدأ هادي جدا، وأعلى قيمة معتدلة
-   if(kind==="fail"){tone(ctx,196,t,.55,"triangle",p*.9);tone(ctx,147,t+.18,.7,"triangle",p*.8)}
-   else{tone(ctx,784,t,.5,"sine",p);tone(ctx,1047,t+.14,.8,"sine",p*.85)}
-   C.played++;C.lastKind=kind;return true}catch(e){return false}}
- C.ok=()=>play("ok");C.fail=()=>play("fail");C.test=k=>play(k||"ok",true);C.on=on;C.vol=vol;
- C.set=(o,v)=>{if(o!=null)localStorage.setItem(K_ON,o?"1":"0");if(v!=null)localStorage.setItem(K_VOL,String(v))};
- const wrapAsync=(name,okFn)=>{try{const f=window[name];if(typeof f!=="function"||f.__ch)return;
-  const w=async function(){const t0=performance.now();try{const r=await f.apply(this,arguments);if(okFn?okFn(performance.now()-t0,r):true)C.ok();return r}catch(e){C.fail();throw e}};w.__ch=1;window[name]=w;
-  try{(0,eval)(name+"=window."+name)}catch(e){}}catch(e){console.error("chime wrap",name,e)}};
- // التصدير (فيديو وصوت)
- ["fastExport","exportWav","exportMp3","exportM4a"].forEach(n=>wrapAsync(n));
- // طابور الرندر: نغمة واحدة لما الطابور كله يخلص (نجاح لو مفيش خطأ، وإلا نغمة الفشل)
- try{if(window.RQ&&RQ.run&&!RQ.run.__ch){const r0=RQ.run;RQ.run=async function(){const had=RQ.jobs.filter(j=>j.state==="queued").length;await r0.apply(this,arguments);
-  if(had){const bad=RQ.jobs.some(j=>j.state==="error");bad?C.fail():C.ok()}};RQ.run.__ch=1}}catch(e){}
- // تحويل ffmpeg: بس لو خد أكتر من ثانيتين (الصغير مش محتاج تنبيه)
- try{if(window.FFIMP&&FFIMP.transcode&&!FFIMP.transcode.__ch){const t0f=FFIMP.transcode;FFIMP.transcode=async function(){const s=performance.now();try{const r=await t0f.apply(this,arguments);if(performance.now()-s>2000)C.ok();return r}catch(e){if(performance.now()-s>2000)C.fail();throw e}};FFIMP.transcode.__ch=1}}catch(e){}
- // استيراد تقيل (أكتر من 4 ثواني)
- try{if(typeof importFiles==="function"&&!importFiles.__ch){const i0=importFiles;const w=async function(files){const s=performance.now(),n0=S.media.length;await i0.apply(this,arguments);if(performance.now()-s>4000&&S.media.length>n0)C.ok()};w.__ch=1;importFiles=w;window.importFiles=w}}catch(e){}
- // كارت الإعدادات في خصائص المشروع (لما مفيش عنصر متحدد)
- function ui(){if(typeof insp!=="function"||insp.__ch)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#chOn"))return;
-   const body=`<label class="ds-lab"><input type="checkbox" id="chOn" ${on()?"checked":""}> نغمة لما التصدير والشغلات الطويلة تخلص</label>
-    <label class="ds-lab">المستوى <b id="chVv">${Math.round(vol()*100)}%</b></label><input type="range" id="chV" min="0" max="1" step="0.05" value="${vol()}">
-    <div class="ds-acts"><button class="ds-btn" id="chT">جرّب النجاح</button><button class="ds-btn" id="chF">جرّب الفشل</button></div>
-    <p class="ds-note">النغمة بتتولّد في التطبيق (من غير ملف صوت). مبتشتغلش والتبويب في الخلفية، والفشل ليه نغمة واطية مختلفة.</p>`;
-   el.insertAdjacentHTML("beforeend",DS.card({title:"تنبيه صوتي",body}));
-   el.querySelector("#chOn").onchange=e=>C.set(e.target.checked,null);
-   el.querySelector("#chV").oninput=e=>{C.set(null,+e.target.value);el.querySelector("#chVv").textContent=Math.round(+e.target.value*100)+"%"};
-   el.querySelector("#chV").onchange=()=>C.test("ok");
-   el.querySelector("#chT").onclick=()=>C.test("ok");el.querySelector("#chF").onclick=()=>C.test("fail")};
-  insp.__ch=1;window.insp=insp}
- try{ui()}catch(e){console.error("chime ui",e)}
- window.CHIME=C;
- addEventListener("load",()=>{try{MODS.register("chime",{label:"تنبيه صوتي"})}catch(e){}});
-})();
+var require=function(p){var M=globalThis.__MODS||(globalThis.__MODS={});var k=String(p||'').replace(/^\.\//,'');return M[k]||(M[k]={})};
+(()=>{var m=require("./store.js");(function(){const f="montage_chime",w="montage_chime_vol",h=()=>localStorage.getItem(f)!=="0",u=()=>{const t=parseFloat(localStorage.getItem(w));return isFinite(t)?Math.max(0,Math.min(1,t)):.35};let i=null,y=0;const n={played:0,skipped:0,lastKind:""};function p(t,o,e,r,c,a){const s=t.createOscillator(),l=t.createGain();s.type=c,s.frequency.setValueAtTime(o,e),l.gain.setValueAtTime(0,e),l.gain.linearRampToValueAtTime(a,e+.02),l.gain.exponentialRampToValueAtTime(1e-4,e+r),s.connect(l),l.connect(t.destination),s.start(e),s.stop(e+r+.05)}async function d(t,o){if(!o&&!h())return!1;if(document.hidden&&!o)return n.skipped++,!1;const e=Date.now();if(!o&&e-y<900)return!1;y=e;try{const r=window.AudioContext||window.webkitAudioContext;if(!r)return!1;if(i=i||new r,i.state==="suspended")try{await i.resume()}catch{}if(i.state!=="running")return n.skipped++,!1;const c=i.currentTime+.02,a=.05+u()*.25;return t==="fail"?(p(i,196,c,.55,"triangle",a*.9),p(i,147,c+.18,.7,"triangle",a*.8)):(p(i,784,c,.5,"sine",a),p(i,1047,c+.14,.8,"sine",a*.85)),n.played++,n.lastKind=t,!0}catch{return!1}}n.ok=()=>d("ok"),n.fail=()=>d("fail"),n.test=t=>d(t||"ok",!0),n.on=h,n.vol=u,n.set=(t,o)=>{t!=null&&localStorage.setItem(f,t?"1":"0"),o!=null&&localStorage.setItem(w,String(o))};const _=(t,o)=>{try{const e=window[t];if(typeof e!="function"||e.__ch)return;const r=async function(){const c=performance.now();try{const a=await e.apply(this,arguments);return(!o||o(performance.now()-c,a))&&n.ok(),a}catch(a){throw n.fail(),a}};r.__ch=1,window[t]=r;try{(0,eval)(t+"=window."+t)}catch{}}catch(e){console.error("chime wrap",t,e)}};["fastExport","exportWav","exportMp3","exportM4a"].forEach(t=>_(t));try{if(window.RQ&&RQ.run&&!RQ.run.__ch){const t=RQ.run;RQ.run=async function(){const o=RQ.jobs.filter(e=>e.state==="queued").length;await t.apply(this,arguments),o&&(RQ.jobs.some(r=>r.state==="error")?n.fail():n.ok())},RQ.run.__ch=1}}catch{}try{if(window.FFIMP&&FFIMP.transcode&&!FFIMP.transcode.__ch){const t=FFIMP.transcode;FFIMP.transcode=async function(){const o=performance.now();try{const e=await t.apply(this,arguments);return performance.now()-o>2e3&&n.ok(),e}catch(e){throw performance.now()-o>2e3&&n.fail(),e}},FFIMP.transcode.__ch=1}}catch{}try{if(typeof importFiles=="function"&&!importFiles.__ch){const t=importFiles,o=async function(e){const r=performance.now(),c=(0,m.getState)().media.length;await t.apply(this,arguments),performance.now()-r>4e3&&(0,m.getState)().media.length>c&&n.ok()};o.__ch=1,importFiles=o,window.importFiles=o}}catch{}function b(){if(typeof insp!="function"||insp.__ch)return;const t=insp;insp=function(){t();let o=null;try{o=sel()}catch{}if(o)return;const e=document.querySelector("#insp");if(!e||e.querySelector("#chOn"))return;const r=`<label class="ds-lab"><input type="checkbox" id="chOn" ${h()?"checked":""}> \u0646\u063A\u0645\u0629 \u0644\u0645\u0627 \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0648\u0627\u0644\u0634\u063A\u0644\u0627\u062A \u0627\u0644\u0637\u0648\u064A\u0644\u0629 \u062A\u062E\u0644\u0635</label>
+    <label class="ds-lab">\u0627\u0644\u0645\u0633\u062A\u0648\u0649 <b id="chVv">${Math.round(u()*100)}%</b></label><input type="range" id="chV" min="0" max="1" step="0.05" value="${u()}">
+    <div class="ds-acts"><button class="ds-btn" id="chT">\u062C\u0631\u0651\u0628 \u0627\u0644\u0646\u062C\u0627\u062D</button><button class="ds-btn" id="chF">\u062C\u0631\u0651\u0628 \u0627\u0644\u0641\u0634\u0644</button></div>
+    <p class="ds-note">\u0627\u0644\u0646\u063A\u0645\u0629 \u0628\u062A\u062A\u0648\u0644\u0651\u062F \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642 (\u0645\u0646 \u063A\u064A\u0631 \u0645\u0644\u0641 \u0635\u0648\u062A). \u0645\u0628\u062A\u0634\u062A\u063A\u0644\u0634 \u0648\u0627\u0644\u062A\u0628\u0648\u064A\u0628 \u0641\u064A \u0627\u0644\u062E\u0644\u0641\u064A\u0629\u060C \u0648\u0627\u0644\u0641\u0634\u0644 \u0644\u064A\u0647 \u0646\u063A\u0645\u0629 \u0648\u0627\u0637\u064A\u0629 \u0645\u062E\u062A\u0644\u0641\u0629.</p>`;e.insertAdjacentHTML("beforeend",DS.card({title:"\u062A\u0646\u0628\u064A\u0647 \u0635\u0648\u062A\u064A",body:r})),e.querySelector("#chOn").onchange=c=>n.set(c.target.checked,null),e.querySelector("#chV").oninput=c=>{n.set(null,+c.target.value),e.querySelector("#chVv").textContent=Math.round(+c.target.value*100)+"%"},e.querySelector("#chV").onchange=()=>n.test("ok"),e.querySelector("#chT").onclick=()=>n.test("ok"),e.querySelector("#chF").onclick=()=>n.test("fail")},insp.__ch=1,window.insp=insp}try{b()}catch(t){console.error("chime ui",t)}window.CHIME=n,addEventListener("load",()=>{try{MODS.register("chime",{label:"\u062A\u0646\u0628\u064A\u0647 \u0635\u0648\u062A\u064A"})}catch{}})})();const F=window.CHIME;try{var g=globalThis.__MODS||(globalThis.__MODS={}),M=g["chime.js"]||(g["chime.js"]={});Object.defineProperties(M,{CHIME:{get:function(){return F},enumerable:!0}})}catch{}})();

@@ -1,3 +1,4 @@
+// @ts-check
 /* afxworker.js — معالجة العينات (بوابة/تطبيع/مونو/اتساع/ليمتر/تلاشي/قص صمت/DC) بره الـmain thread */
 /* ليمتر ذروة حقيقي — نفس المعادلة اللي في audiofx.js بالظبط (اختبار التطابق بيقيس الاتنين) */
 function fxLimit(chans,n,sr,amount,ceilDb){

@@ -1,31 +1,8 @@
-/* ==========================================================
-   Goby mon — نظام التصميم الموحّد (Design System) v1
-   كل لوحة وكل حقل في التطبيق بياخد ألوانه وحوافه ومسافاته
-   وستايل أيقوناته من توكنز مركزية هنا. تغيير أي توكن من لوحة
-   «التصميم» بيتطبّق على التطبيق كله في نفس اللحظة.
-   ========================================================== */
-const DS_KEY="goby.ds.v2";
-const DSDEF={bg:"#17181c",p1:"#1e1f23",p2:"#26272c",ln:"#34363c",ac:"#4f8cff",ac2:"#3f6ac4",
- tx:"#e7e8ea",mu:"#8b8e96",ok:"#3fb98f",bad:"#ef4444",warn:"#e8b64c",pri:"#2fa963",
- card1:"#232428",card2:"#1d1e22",cardLn:"#ffffff14",
- clipVid:"#3d7fd6",clipImg:"#3d7fd6",clipAud:"#2e9e6a",clipSht:"#4f9e8d",clipTxt:"#a63a4e",clipShp:"#4f9e8d",clipBg:"#3d7fd6",clipFx:"#5a6072",
- rS:6,rM:9,rL:11,rXL:12,sp:8,icW:2,icS:18,icCap:"round"};
-const DS_CL={bg:"خلفية التطبيق",p1:"سطح 1",p2:"سطح 2",ln:"الحدود",ac:"الاختيار (أزرق)",ac2:"اللون الثاني",pri:"الزر الأساسي (أخضر)",
- tx:"النص",mu:"النص الخافت",ok:"نجاح",bad:"خطأ",warn:"تحذير",card1:"كارت فاتح",card2:"كارت غامق",cardLn:"حد الكارت",clipVid:"كليب فيديو",clipImg:"كليب صورة",clipAud:"كليب صوت طويل",clipSht:"كليب قصير (<20ث)",clipTxt:"كليب نص",clipShp:"كليب شكل",clipBg:"كليب خلفية",clipFx:"كليب مؤثر"};
-const DS_SL={rS:["نصف قطر صغير",0,24],rM:["نصف قطر متوسط",0,30],rL:["نصف قطر كبير",0,40],rXL:["نصف قطر الكروت",0,48],
- sp:["وحدة المسافات",2,20],icW:["سُمك خط الأيقونات",1,4],icS:["مقاس الأيقونة",12,32]};
-
-const DS={
- t:{...DSDEF},
- load(){try{const r=JSON.parse(localStorage.getItem(DS_KEY)||"{}");for(const k in DSDEF)if(r[k]!==undefined)this.t[k]=r[k]}catch(e){}},
- save(){try{localStorage.setItem(DS_KEY,JSON.stringify(this.t))}catch(e){}},
- reset(){this.t={...DSDEF};this.save();this.apply()},
- get(k){return this.t[k]},
- css(){const t=this.t;return `
-:root{--bg:${t.bg};--p1:${t.p1};--p2:${t.p2};--ln:${t.ln};--ac:${t.ac};--ac2:${t.ac2};--tx:${t.tx};--mu:${t.mu};
- --ds-ok:${t.ok};--ds-bad:${t.bad};--ds-warn:${t.warn};--ds-pri:${t.pri};--ds-card1:${t.card1};--ds-card2:${t.card2};--ds-cardLn:${t.cardLn};
- --ds-r-s:${t.rS}px;--ds-r-m:${t.rM}px;--ds-r-l:${t.rL}px;--ds-r-xl:${t.rXL}px;--ds-sp:${t.sp}px;
- --ds-ic-w:${t.icW};--ds-ic-s:${t.icS}px;--ds-cap:${t.icCap};--ds-clip-vid:${t.clipVid};--ds-clip-img:${t.clipImg};--ds-clip-aud:${t.clipAud};--ds-clip-sht:${t.clipSht};--ds-clip-txt:${t.clipTxt};--ds-clip-shp:${t.clipShp};--ds-clip-bg:${t.clipBg};--ds-clip-fx:${t.clipFx}}
+(()=>{const c="goby.ds.v2",d={bg:"#17181c",p1:"#1e1f23",p2:"#26272c",ln:"#34363c",ac:"#4f8cff",ac2:"#3f6ac4",tx:"#e7e8ea",mu:"#8b8e96",ok:"#3fb98f",bad:"#ef4444",warn:"#e8b64c",pri:"#2fa963",card1:"#232428",card2:"#1d1e22",cardLn:"#ffffff14",clipVid:"#3d7fd6",clipImg:"#3d7fd6",clipAud:"#2e9e6a",clipSht:"#4f9e8d",clipTxt:"#a63a4e",clipShp:"#4f9e8d",clipBg:"#3d7fd6",clipFx:"#5a6072",rS:6,rM:9,rL:11,rXL:12,sp:8,icW:2,icS:18,icCap:"round"},l={bg:"\u062E\u0644\u0641\u064A\u0629 \u0627\u0644\u062A\u0637\u0628\u064A\u0642",p1:"\u0633\u0637\u062D 1",p2:"\u0633\u0637\u062D 2",ln:"\u0627\u0644\u062D\u062F\u0648\u062F",ac:"\u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631 (\u0623\u0632\u0631\u0642)",ac2:"\u0627\u0644\u0644\u0648\u0646 \u0627\u0644\u062B\u0627\u0646\u064A",pri:"\u0627\u0644\u0632\u0631 \u0627\u0644\u0623\u0633\u0627\u0633\u064A (\u0623\u062E\u0636\u0631)",tx:"\u0627\u0644\u0646\u0635",mu:"\u0627\u0644\u0646\u0635 \u0627\u0644\u062E\u0627\u0641\u062A",ok:"\u0646\u062C\u0627\u062D",bad:"\u062E\u0637\u0623",warn:"\u062A\u062D\u0630\u064A\u0631",card1:"\u0643\u0627\u0631\u062A \u0641\u0627\u062A\u062D",card2:"\u0643\u0627\u0631\u062A \u063A\u0627\u0645\u0642",cardLn:"\u062D\u062F \u0627\u0644\u0643\u0627\u0631\u062A",clipVid:"\u0643\u0644\u064A\u0628 \u0641\u064A\u062F\u064A\u0648",clipImg:"\u0643\u0644\u064A\u0628 \u0635\u0648\u0631\u0629",clipAud:"\u0643\u0644\u064A\u0628 \u0635\u0648\u062A \u0637\u0648\u064A\u0644",clipSht:"\u0643\u0644\u064A\u0628 \u0642\u0635\u064A\u0631 (<20\u062B)",clipTxt:"\u0643\u0644\u064A\u0628 \u0646\u0635",clipShp:"\u0643\u0644\u064A\u0628 \u0634\u0643\u0644",clipBg:"\u0643\u0644\u064A\u0628 \u062E\u0644\u0641\u064A\u0629",clipFx:"\u0643\u0644\u064A\u0628 \u0645\u0624\u062B\u0631"},b={rS:["\u0646\u0635\u0641 \u0642\u0637\u0631 \u0635\u063A\u064A\u0631",0,24],rM:["\u0646\u0635\u0641 \u0642\u0637\u0631 \u0645\u062A\u0648\u0633\u0637",0,30],rL:["\u0646\u0635\u0641 \u0642\u0637\u0631 \u0643\u0628\u064A\u0631",0,40],rXL:["\u0646\u0635\u0641 \u0642\u0637\u0631 \u0627\u0644\u0643\u0631\u0648\u062A",0,48],sp:["\u0648\u062D\u062F\u0629 \u0627\u0644\u0645\u0633\u0627\u0641\u0627\u062A",2,20],icW:["\u0633\u064F\u0645\u0643 \u062E\u0637 \u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0627\u062A",1,4],icS:["\u0645\u0642\u0627\u0633 \u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0629",12,32]},i={t:{...d},load(){try{const r=JSON.parse(localStorage.getItem(c)||"{}");for(const a in d)r[a]!==void 0&&(this.t[a]=r[a])}catch{}},save(){try{localStorage.setItem(c,JSON.stringify(this.t))}catch{}},reset(){this.t={...d},this.save(),this.apply()},get(r){return this.t[r]},css(){const r=this.t;return`
+:root{--bg:${r.bg};--p1:${r.p1};--p2:${r.p2};--ln:${r.ln};--ac:${r.ac};--ac2:${r.ac2};--tx:${r.tx};--mu:${r.mu};
+ --ds-ok:${r.ok};--ds-bad:${r.bad};--ds-warn:${r.warn};--ds-pri:${r.pri};--ds-card1:${r.card1};--ds-card2:${r.card2};--ds-cardLn:${r.cardLn};
+ --ds-r-s:${r.rS}px;--ds-r-m:${r.rM}px;--ds-r-l:${r.rL}px;--ds-r-xl:${r.rXL}px;--ds-sp:${r.sp}px;
+ --ds-ic-w:${r.icW};--ds-ic-s:${r.icS}px;--ds-cap:${r.icCap};--ds-clip-vid:${r.clipVid};--ds-clip-img:${r.clipImg};--ds-clip-aud:${r.clipAud};--ds-clip-sht:${r.clipSht};--ds-clip-txt:${r.clipTxt};--ds-clip-shp:${r.clipShp};--ds-clip-bg:${r.clipBg};--ds-clip-fx:${r.clipFx}}
 .ds-panel{grid-column:1/-1;padding:var(--ds-sp);display:flex;flex-direction:column;gap:var(--ds-sp);direction:rtl}
 .ds-card{position:relative;background:linear-gradient(160deg,var(--ds-card1),var(--ds-card2));border:1px solid var(--ds-cardLn);border-radius:var(--ds-r-xl);padding:calc(var(--ds-sp)*1.4);margin:0 0 calc(var(--ds-sp)*1.2);box-shadow:0 14px 30px #000a,inset 0 1px 0 #ffffff26,inset 0 -6px 14px #0006;direction:rtl}
 .ds-hd{display:flex;align-items:center;gap:var(--ds-sp);margin:0 0 calc(var(--ds-sp)*.9)}
@@ -61,7 +38,7 @@ const DS={
 .tcard textarea,.tcard select,.tcard input:not([type=range]):not([type=color]),.txcard textarea,.txcard select{border-radius:var(--ds-r-m)!important;border-color:var(--ln)!important;background:var(--bg)!important}
 #insp input,#insp select,#insp textarea{border-radius:var(--ds-r-m)}
 svg[stroke="currentColor"],svg[stroke="currentColor"] *{stroke-width:var(--ds-ic-w);stroke-linecap:var(--ds-cap)}
-/* ===== PRO THEME — أسطح رمادية محايدة، فاصل رفيع، أكسنت واحد للأزرار الأساسية والحالة النشطة ===== */
+/* ===== PRO THEME \u2014 \u0623\u0633\u0637\u062D \u0631\u0645\u0627\u062F\u064A\u0629 \u0645\u062D\u0627\u064A\u062F\u0629\u060C \u0641\u0627\u0635\u0644 \u0631\u0641\u064A\u0639\u060C \u0623\u0643\u0633\u0646\u062A \u0648\u0627\u062D\u062F \u0644\u0644\u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u0623\u0633\u0627\u0633\u064A\u0629 \u0648\u0627\u0644\u062D\u0627\u0644\u0629 \u0627\u0644\u0646\u0634\u0637\u0629 ===== */
 #top,#lib,#insp,#tl,#ruler,#names,#tabs button,button,.ds-card,.ds-btn,.ds-seg,.ds-chart{box-shadow:none!important;background-image:none!important}
 button{background:var(--p2)!important;border:1px solid var(--ln)!important;border-radius:7px!important;font-weight:600!important}
 button:hover{border-color:#4a4b52!important;background:#282a2e!important}
@@ -87,7 +64,7 @@ input[type=checkbox]{box-shadow:none!important}
 #insp{border-inline-start:1px solid var(--ln)!important}
 #tl{border-top:1px solid var(--ln)!important}
 .ds-hd b,.ds-lab{letter-spacing:0}
-/* الشريط العلوي وشرايط الأدوات: أيقونات مسطّحة رمادية، والأكسنت للحالة النشطة بس */
+/* \u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u0639\u0644\u0648\u064A \u0648\u0634\u0631\u0627\u064A\u0637 \u0627\u0644\u0623\u062F\u0648\u0627\u062A: \u0623\u064A\u0642\u0648\u0646\u0627\u062A \u0645\u0633\u0637\u0651\u062D\u0629 \u0631\u0645\u0627\u062F\u064A\u0629\u060C \u0648\u0627\u0644\u0623\u0643\u0633\u0646\u062A \u0644\u0644\u062D\u0627\u0644\u0629 \u0627\u0644\u0646\u0634\u0637\u0629 \u0628\u0633 */
 #top button,#tabs button,#tlbar button,#ctl button,#mvTog{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
 #top button:hover,#tlbar button:hover,#ctl button:hover,#tabs button:hover{background:#232428!important;border-color:var(--ln)!important}
 #top svg.ic>g[filter],#tabs svg.ic>g[filter],#tlbar svg.ic>g[filter],#ctl svg.ic>g[filter],#mvTog svg.ic>g[filter]{display:none!important}
@@ -100,7 +77,7 @@ input[type=checkbox]{box-shadow:none!important}
 #tabs button.on:after{content:"";position:absolute;inset-inline-start:-1px;top:22%;bottom:22%;width:2px;background:var(--ac);border-radius:2px}
 #top{border-bottom:1px solid var(--ln)!important}
 .ds-hd b,.ds-lab{letter-spacing:0}
-/* الشريط العلوي وشرايط الأدوات: أسطح محايدة وأيقونات رمادية، والأكسنت للحالة النشطة بس */
+/* \u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u0639\u0644\u0648\u064A \u0648\u0634\u0631\u0627\u064A\u0637 \u0627\u0644\u0623\u062F\u0648\u0627\u062A: \u0623\u0633\u0637\u062D \u0645\u062D\u0627\u064A\u062F\u0629 \u0648\u0623\u064A\u0642\u0648\u0646\u0627\u062A \u0631\u0645\u0627\u062F\u064A\u0629\u060C \u0648\u0627\u0644\u0623\u0643\u0633\u0646\u062A \u0644\u0644\u062D\u0627\u0644\u0629 \u0627\u0644\u0646\u0634\u0637\u0629 \u0628\u0633 */
 #top button,#tabs button,#tlbar button,#ctl button,#mvTog{background:transparent!important;border:1px solid transparent!important;box-shadow:none!important}
 #top button:hover,#tlbar button:hover,#ctl button:hover{background:#232428!important;border-color:var(--ln)!important}
 #tabs button:hover{background:#232428!important;border-color:var(--ln)!important}
@@ -114,7 +91,7 @@ input[type=checkbox]{box-shadow:none!important}
 
 
 
-/* ---- عناصر التحكم الموحّدة: من غير أي شكل افتراضي من المتصفح ---- */
+/* ---- \u0639\u0646\u0627\u0635\u0631 \u0627\u0644\u062A\u062D\u0643\u0645 \u0627\u0644\u0645\u0648\u062D\u0651\u062F\u0629: \u0645\u0646 \u063A\u064A\u0631 \u0623\u064A \u0634\u0643\u0644 \u0627\u0641\u062A\u0631\u0627\u0636\u064A \u0645\u0646 \u0627\u0644\u0645\u062A\u0635\u0641\u062D ---- */
 select{-webkit-appearance:none;appearance:none;cursor:pointer;
  background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a90ad' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
  background-repeat:no-repeat;background-position:left 9px center;background-size:13px;
@@ -144,7 +121,7 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 .ds-btn.gh:hover{border-color:var(--ac)}
 .ds-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:var(--ds-r-l);border:1px solid var(--ln);background:linear-gradient(160deg,var(--p2),var(--p1));color:var(--tx);font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 4px 10px #0007,inset 0 1px 0 #ffffff1f}
 
-/* ---- ألوان كليبات التايم لاين من التوكنز ---- */
+/* ---- \u0623\u0644\u0648\u0627\u0646 \u0643\u0644\u064A\u0628\u0627\u062A \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 \u0645\u0646 \u0627\u0644\u062A\u0648\u0643\u0646\u0632 ---- */
 :root{--cl-vid:var(--ds-clip-vid);--cl-img:var(--ds-clip-img);--cl-aud:var(--ds-clip-aud);--cl-sht:var(--ds-clip-sht);
  --cl-txt:var(--ds-clip-txt);--cl-shp:var(--ds-clip-shp);--cl-bg:var(--ds-clip-bg);--cl-fx:var(--ds-clip-fx)}
 .t-video{background:linear-gradient(180deg,color-mix(in srgb,var(--cl-vid) 70%,#fff) 0%,var(--cl-vid) 52%,color-mix(in srgb,var(--cl-vid) 66%,#000) 100%)}
@@ -160,7 +137,7 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
  background:repeating-linear-gradient(135deg,#ffffff1f 0 6px,transparent 6px 14px)}
 .clip.sel{outline:2px solid #fff!important;box-shadow:0 0 0 3px #7c9cffcc,0 8px 18px #000b!important}
 
-/* ---- صندوق المعاينة السريعة (زووم/شفافية) ---- */
+/* ---- \u0635\u0646\u062F\u0648\u0642 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0627\u0644\u0633\u0631\u064A\u0639\u0629 (\u0632\u0648\u0648\u0645/\u0634\u0641\u0627\u0641\u064A\u0629) ---- */
 #qc .qchd{display:flex;align-items:center;gap:8px;font-size:11px;color:#a9b7d4;cursor:grab;user-select:none;padding-bottom:2px;border-bottom:1px solid #ffffff14}
 #qc .qchd b{color:#e8eaf6;font-size:11.5px}
 #qc .qcgrip{letter-spacing:2px;color:#7c86a8}
@@ -196,7 +173,7 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 #names .lrow .xt{opacity:.5}
 #layPop .ds-card{border:1px solid var(--ln)}
 
-/* ================= DS SCROLLBARS — شكل واحد لكل السكرول في التطبيق ================= */
+/* ================= DS SCROLLBARS \u2014 \u0634\u0643\u0644 \u0648\u0627\u062D\u062F \u0644\u0643\u0644 \u0627\u0644\u0633\u0643\u0631\u0648\u0644 \u0641\u064A \u0627\u0644\u062A\u0637\u0628\u064A\u0642 ================= */
 *{scrollbar-width:thin;scrollbar-color:#3a3b42 transparent}
 *::-webkit-scrollbar{width:10px;height:10px;background:transparent}
 *::-webkit-scrollbar-track{background:transparent;border-radius:99px}
@@ -206,7 +183,7 @@ input[type=checkbox]:checked:after{content:"";position:absolute;left:5.5px;top:2
 *::-webkit-scrollbar-corner{background:transparent}
 #insp::-webkit-scrollbar,#lib::-webkit-scrollbar,#scroll::-webkit-scrollbar,#names::-webkit-scrollbar{width:10px;height:10px}
 
-/* ================= DS CONTROLS v3 — كنترول واحد لكل التطبيق ================= */
+/* ================= DS CONTROLS v3 \u2014 \u0643\u0646\u062A\u0631\u0648\u0644 \u0648\u0627\u062D\u062F \u0644\u0643\u0644 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 ================= */
 input[type=range]{-webkit-appearance:none;appearance:none;height:20px;background:transparent;cursor:pointer;padding:0;margin:3px 0;direction:ltr}
 #insp input[type=range],.ds-card input[type=range],#exp input[type=range]{width:100%}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:99px;border:1px solid var(--ln);
@@ -262,51 +239,13 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
  #tlbar{max-height:min(52vh,240px);overflow:auto}
 }
 
-`},
- apply(){let s=document.getElementById("dsCss");if(!s){s=document.createElement("style");s.id="dsCss";document.head.appendChild(s)}s.textContent=this.css();document.documentElement.dataset.ds="v1"},
- card(o){const b=o.body||"";return `<div class="ds-card"${o.id?' id="'+o.id+'"':''}>${o.title?`<div class="ds-hd">${o.ic?`<span class="ds-ic">${o.ic}</span>`:""}<b>${o.title}</b>${o.badge?`<span class="ds-badge">${o.badge}</span>`:""}</div>`:""}${o.sub?`<p class="ds-note" style="margin-top:0">${o.sub}</p>`:""}${b}</div>`},
- open(){let o=document.getElementById("dsEd");if(o){o.remove();return}
-  o=document.createElement("div");o.id="dsEd";
-  o.style.cssText="position:fixed;inset:0;z-index:320;background:#000a;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px";
-  const cols=Object.keys(DS_CL).map(k=>`<label class="ds-swatch"><input type="color" data-ck="${k}" value="${this.t[k]}"><span>${DS_CL[k]}</span></label>`).join("");
-  const sls=Object.keys(DS_SL).map(k=>{const[a,b,c]=DS_SL[k];return `<label class="ds-lab">${a}<span class="ds-slv" id="v_${k}">${this.t[k]}</span></label><input type="range" data-sk="${k}" min="${b}" max="${c}" step="${k==="icW"?.25:1}" value="${this.t[k]}">`}).join("");
-  o.innerHTML=`<div class="ds-card" style="max-width:640px;width:100%;max-height:88vh;overflow:auto">
-   <div class="ds-hd"><span class="ds-ic">${IG('palette',14)}</span><b>نظام التصميم الموحّد</b><span class="ds-badge">بيتطبّق على كل اللوحات</span></div>
-   <p class="ds-note" style="margin-top:0">أي تغيير هنا بيتحفظ وبيتطبّق على التطبيق كله فورًا: البارات، الأزرار، الحقول، الكروت، الأيقونات، ولوحة السبورة والقرآن.</p>
-   <div class="ds-sect">الألوان</div><div class="ds-grid">${cols}</div>
-   <div class="ds-sect">الحواف والمسافات والأيقونات</div>${sls}
-   <label class="ds-lab">أطراف الأيقونات</label>
-   <select class="ds-in" id="dsCap"><option value="round"${this.t.icCap==="round"?" selected":""}>مدوّرة</option><option value="butt"${this.t.icCap==="butt"?" selected":""}>مستقيمة</option><option value="square"${this.t.icCap==="square"?" selected":""}>مربعة</option></select>
-   <div class="ds-row" style="margin-top:14px"><button class="ds-btn gh" id="dsReset">إعادة الضبط</button><button class="ds-btn" id="dsCopy">نسخ الإعدادات</button><button class="ds-btn pri" id="dsClose">تم</button></div>
-   <label class="ds-chk" style="margin-top:10px"><input type="checkbox" id="dsPill"> إظهار مؤشر الأداء (للمطوّر)</label>
-   <p class="ds-note">الإعدادات متحفوظة على الجهاز ده لوحده. مؤشر الأداء مخفي افتراضيًا — التطبيق بيتكيّف لوحده بدون أي رسائل.</p></div>`;
-  document.body.appendChild(o);
-  const upd=()=>{this.save();this.apply()};
-  o.querySelectorAll("[data-ck]").forEach(i=>i.oninput=()=>{this.t[i.dataset.ck]=i.value;upd()});
-  o.querySelectorAll("[data-sk]").forEach(i=>i.oninput=()=>{this.t[i.dataset.sk]=+i.value;const v=o.querySelector("#v_"+i.dataset.sk);if(v)v.textContent=i.value;upd()});
-  const _pl=o.querySelector("#dsPill");if(_pl){_pl.checked=!!(window.MODS&&MODS.pillOn);_pl.onchange=()=>{if(window.MODS)MODS.togglePill()}}
-  o.querySelector("#dsCap").onchange=e=>{this.t.icCap=e.target.value;upd()};
-  o.querySelector("#dsReset").onclick=()=>{this.reset();o.remove();this.open()};
-  o.querySelector("#dsCopy").onclick=()=>{try{navigator.clipboard.writeText(JSON.stringify(this.t,null,1));toast("اتنسخ")}catch(e){toast("مش قادر أنسخ")}};
-  o.querySelector("#dsClose").onclick=()=>o.remove();
-  o.onclick=e=>{if(e.target===o)o.remove()};
- },
- dock(){const top=document.querySelector("#top");if(!top||document.getElementById("bDS"))return;
-  const b=document.createElement("button");b.id="bDS";b.className="ib";b.dataset.tip="نظام التصميم: ألوان وحواف وأيقونات مركزية";b.dataset.sc="";
-  b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4a4 4 0 0 0 0-8h-5z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg>';
-  b.onclick=()=>DS.open();
-  const exp=document.getElementById("bExp");if(exp&&exp.parentNode)exp.parentNode.insertBefore(b,exp);else top.appendChild(b);
-  /* لو الحاوية اللي فيها زرار التصدير مقفولة العرض، الزرار بيبقى مش باين — ننقله للبار العلوي نفسه */
-  const fix=()=>{try{
-   const r=b.getBoundingClientRect();
-   if(!r.width||!r.height){
-    const bar=document.querySelector("#top")||document.body;
-    bar.appendChild(b);
-   }
-   b.style.flex="0 0 auto";
-  }catch(e){}};
-  fix();setTimeout(fix,0);setTimeout(fix,600);setTimeout(fix,2000)}
-};
-DS.load();DS.apply();
-function dsDock(){DS.dock()}
-dsDock();setTimeout(dsDock,400);setTimeout(dsDock,1600);
+`},apply(){let r=document.getElementById("dsCss");r||(r=document.createElement("style"),r.id="dsCss",document.head.appendChild(r)),r.textContent=this.css(),document.documentElement.dataset.ds="v1"},card(r){const a=r.body||"";return`<div class="ds-card"${r.id?' id="'+r.id+'"':""}>${r.title?`<div class="ds-hd">${r.ic?`<span class="ds-ic">${r.ic}</span>`:""}<b>${r.title}</b>${r.badge?`<span class="ds-badge">${r.badge}</span>`:""}</div>`:""}${r.sub?`<p class="ds-note" style="margin-top:0">${r.sub}</p>`:""}${a}</div>`},open(){let r=document.getElementById("dsEd");if(r){r.remove();return}r=document.createElement("div"),r.id="dsEd",r.style.cssText="position:fixed;inset:0;z-index:320;background:#000a;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:14px";const a=Object.keys(l).map(t=>`<label class="ds-swatch"><input type="color" data-ck="${t}" value="${this.t[t]}"><span>${l[t]}</span></label>`).join(""),n=Object.keys(b).map(t=>{const[p,g,u]=b[t];return`<label class="ds-lab">${p}<span class="ds-slv" id="v_${t}">${this.t[t]}</span></label><input type="range" data-sk="${t}" min="${g}" max="${u}" step="${t==="icW"?.25:1}" value="${this.t[t]}">`}).join("");r.innerHTML=`<div class="ds-card" style="max-width:640px;width:100%;max-height:88vh;overflow:auto">
+   <div class="ds-hd"><span class="ds-ic">${IG("palette",14)}</span><b>\u0646\u0638\u0627\u0645 \u0627\u0644\u062A\u0635\u0645\u064A\u0645 \u0627\u0644\u0645\u0648\u062D\u0651\u062F</b><span class="ds-badge">\u0628\u064A\u062A\u0637\u0628\u0651\u0642 \u0639\u0644\u0649 \u0643\u0644 \u0627\u0644\u0644\u0648\u062D\u0627\u062A</span></div>
+   <p class="ds-note" style="margin-top:0">\u0623\u064A \u062A\u063A\u064A\u064A\u0631 \u0647\u0646\u0627 \u0628\u064A\u062A\u062D\u0641\u0638 \u0648\u0628\u064A\u062A\u0637\u0628\u0651\u0642 \u0639\u0644\u0649 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0643\u0644\u0647 \u0641\u0648\u0631\u064B\u0627: \u0627\u0644\u0628\u0627\u0631\u0627\u062A\u060C \u0627\u0644\u0623\u0632\u0631\u0627\u0631\u060C \u0627\u0644\u062D\u0642\u0648\u0644\u060C \u0627\u0644\u0643\u0631\u0648\u062A\u060C \u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0627\u062A\u060C \u0648\u0644\u0648\u062D\u0629 \u0627\u0644\u0633\u0628\u0648\u0631\u0629 \u0648\u0627\u0644\u0642\u0631\u0622\u0646.</p>
+   <div class="ds-sect">\u0627\u0644\u0623\u0644\u0648\u0627\u0646</div><div class="ds-grid">${a}</div>
+   <div class="ds-sect">\u0627\u0644\u062D\u0648\u0627\u0641 \u0648\u0627\u0644\u0645\u0633\u0627\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0627\u062A</div>${n}
+   <label class="ds-lab">\u0623\u0637\u0631\u0627\u0641 \u0627\u0644\u0623\u064A\u0642\u0648\u0646\u0627\u062A</label>
+   <select class="ds-in" id="dsCap"><option value="round"${this.t.icCap==="round"?" selected":""}>\u0645\u062F\u0648\u0651\u0631\u0629</option><option value="butt"${this.t.icCap==="butt"?" selected":""}>\u0645\u0633\u062A\u0642\u064A\u0645\u0629</option><option value="square"${this.t.icCap==="square"?" selected":""}>\u0645\u0631\u0628\u0639\u0629</option></select>
+   <div class="ds-row" style="margin-top:14px"><button class="ds-btn gh" id="dsReset">\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u0636\u0628\u0637</button><button class="ds-btn" id="dsCopy">\u0646\u0633\u062E \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A</button><button class="ds-btn pri" id="dsClose">\u062A\u0645</button></div>
+   <label class="ds-chk" style="margin-top:10px"><input type="checkbox" id="dsPill"> \u0625\u0638\u0647\u0627\u0631 \u0645\u0624\u0634\u0631 \u0627\u0644\u0623\u062F\u0627\u0621 (\u0644\u0644\u0645\u0637\u0648\u0651\u0631)</label>
+   <p class="ds-note">\u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0645\u062A\u062D\u0641\u0648\u0638\u0629 \u0639\u0644\u0649 \u0627\u0644\u062C\u0647\u0627\u0632 \u062F\u0647 \u0644\u0648\u062D\u062F\u0647. \u0645\u0624\u0634\u0631 \u0627\u0644\u0623\u062F\u0627\u0621 \u0645\u062E\u0641\u064A \u0627\u0641\u062A\u0631\u0627\u0636\u064A\u064B\u0627 \u2014 \u0627\u0644\u062A\u0637\u0628\u064A\u0642 \u0628\u064A\u062A\u0643\u064A\u0651\u0641 \u0644\u0648\u062D\u062F\u0647 \u0628\u062F\u0648\u0646 \u0623\u064A \u0631\u0633\u0627\u0626\u0644.</p></div>`,document.body.appendChild(r);const o=()=>{this.save(),this.apply()};r.querySelectorAll("[data-ck]").forEach(t=>t.oninput=()=>{this.t[t.dataset.ck]=t.value,o()}),r.querySelectorAll("[data-sk]").forEach(t=>t.oninput=()=>{this.t[t.dataset.sk]=+t.value;const p=r.querySelector("#v_"+t.dataset.sk);p&&(p.textContent=t.value),o()});const e=r.querySelector("#dsPill");e&&(e.checked=!!(window.MODS&&MODS.pillOn),e.onchange=()=>{window.MODS&&MODS.togglePill()}),r.querySelector("#dsCap").onchange=t=>{this.t.icCap=t.target.value,o()},r.querySelector("#dsReset").onclick=()=>{this.reset(),r.remove(),this.open()},r.querySelector("#dsCopy").onclick=()=>{try{navigator.clipboard.writeText(JSON.stringify(this.t,null,1)),toast("\u0627\u062A\u0646\u0633\u062E")}catch{toast("\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0646\u0633\u062E")}},r.querySelector("#dsClose").onclick=()=>r.remove(),r.onclick=t=>{t.target===r&&r.remove()}},dock(){const r=document.querySelector("#top");if(!r||document.getElementById("bDS"))return;const a=document.createElement("button");a.id="bDS",a.className="ib",a.dataset.tip="\u0646\u0638\u0627\u0645 \u0627\u0644\u062A\u0635\u0645\u064A\u0645: \u0623\u0644\u0648\u0627\u0646 \u0648\u062D\u0648\u0627\u0641 \u0648\u0623\u064A\u0642\u0648\u0646\u0627\u062A \u0645\u0631\u0643\u0632\u064A\u0629",a.dataset.sc="",a.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H13a2 2 0 0 1 0-4h4a4 4 0 0 0 0-8h-5z"/><circle cx="7.5" cy="10.5" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16.5" cy="10.5" r="1"/></svg>',a.onclick=()=>i.open();const n=document.getElementById("bExp");n&&n.parentNode?n.parentNode.insertBefore(a,n):r.appendChild(a);const o=()=>{try{const e=a.getBoundingClientRect();(!e.width||!e.height)&&(document.querySelector("#top")||document.body).appendChild(a),a.style.flex="0 0 auto"}catch{}};o(),setTimeout(o,0),setTimeout(o,600),setTimeout(o,2e3)}};i.load();i.apply();function s(){i.dock()}s();setTimeout(s,400);setTimeout(s,1600);window.DS=i;try{var x=globalThis.__MODS||(globalThis.__MODS={}),m=x["ds.js"]||(x["ds.js"]={});Object.defineProperties(m,{DS:{get:function(){return i},enumerable:!0}})}catch{}})();

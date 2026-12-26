@@ -1,101 +1,11 @@
-/* ============================================================
-   Goby mon — عقد التأثيرات (fxchain.js)
-   سلسلة تأثيرات مرتبة لكل كليب: كل عقدة بتتطبق على ناتج اللي قبلها،
-   في المعاينة وفي التصدير (نفس دالة الرسم). مفيش تأثير وهمي:
-   كل عقدة بتعدّل بكسلات فعلية وبتتقاس.
-   ============================================================ */
-(function(){
-const NODES={
- blur:{n:"بلور",def:6,min:0,max:60,step:.5,u:"px",note:"تنعيم/عزل عمق الميدان"},
- sharpen:{n:"حدة",def:.8,min:0,max:2.5,step:.05,u:"",note:"تفاصيل أوضح (unsharp)"},
- glow:{n:"توهج",def:.55,min:0,max:1,step:.02,u:"",note:"هالة ضوء حول الإضاءة العالية"},
- grain:{n:"حبيبات",def:.28,min:0,max:1,step:.02,u:"",note:"خام فيلم — بيشتغل مع الفيديو"},
- vignette:{n:"فينييت",def:.5,min:0,max:1,step:.02,u:"",note:"تغميق الأطراف"},
- pixel:{n:"بكسلة",def:14,min:2,max:90,step:1,u:"px",note:"تقطيع رقمي/موزاييك"},
- mirror:{n:"انعكاس",def:1,min:0,max:1,step:1,u:"",note:"قلب أفقي"},
- hue:{n:"تدوير اللون",def:40,min:-180,max:180,step:5,u:"°",note:"لفة كاملة على عجلة الألوان"}
-};
-let S1=null,T1=null,T2=null,NZ=null;
-function mk(cv,w,h){if(!cv)cv=document.createElement("canvas");if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}return cv}
-function copy(dst,src,filter){const x=dst.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,dst.width,dst.height);x.filter=filter||"none";x.drawImage(src,0,0);x.filter="none"}
-function noise(){if(NZ)return NZ;const n=mk(document.createElement("canvas"),128,128),x=n.getContext("2d"),d=x.createImageData(128,128);
- for(let i=0;i<d.data.length;i+=4){const v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}
- x.putImageData(d,0,0);NZ=n;return n}
-function sharpen(cv,amt){const w=cv.width,h=cv.height,x=cv.getContext("2d",{willReadFrequently:true});
- const src=x.getImageData(0,0,w,h),a=src.data,b=new Uint8ClampedArray(a.length),k=amt*0.6;
- for(let y=0;y<h;y++){for(let q=0;q<w;q++){const i=(y*w+q)*4;
-  for(let ch=0;ch<3;ch++){const c0=a[i+ch];
-   const l=q>0?a[i-4+ch]:c0,r=q<w-1?a[i+4+ch]:c0,u2=y>0?a[i-w*4+ch]:c0,d2=y<h-1?a[i+w*4+ch]:c0;
-   b[i+ch]=Math.max(0,Math.min(255,c0+k*(c0*4-l-r-u2-d2)))}b[i+3]=a[i+3]}}
- x.putImageData(new ImageData(b,w,h),0,0)}
-function applyChain(cv,chain){
- const w=cv.width,h=cv.height;if(!w||!h)return;
- for(const nd of chain){const amt=+nd.amt;if(!(amt>0))continue;const x=cv.getContext("2d");
-  if(nd.k==="blur"){T1=mk(T1,w,h);copy(T1,cv,`blur(${(amt).toFixed(1)}px)`);copy(cv,T1)}
-  else if(nd.k==="glow"){T1=mk(T1,w,h);copy(T1,cv,`blur(${Math.max(2,Math.round(Math.min(w,h)*.012*amt))}px)`);
-   x.save();x.globalCompositeOperation="lighter";x.globalAlpha=Math.min(1,amt*.9);x.drawImage(T1,0,0);x.restore()}
-  else if(nd.k==="grain"){const p=x.createPattern(noise(),"repeat");x.save();x.globalCompositeOperation="overlay";x.globalAlpha=Math.min(1,amt);x.fillStyle=p;x.fillRect(0,0,w,h);x.restore()}
-  else if(nd.k==="vignette"){const g=x.createRadialGradient(w/2,h/2,Math.min(w,h)*.18,w/2,h/2,Math.max(w,h)*.72);
-   g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,"+Math.min(1,amt).toFixed(3)+")");
-   x.save();x.globalCompositeOperation="source-over";x.fillStyle=g;x.fillRect(0,0,w,h);x.restore()}
-  else if(nd.k==="pixel"){const f=Math.max(2,amt),sw=Math.max(1,Math.round(w/f)),sh=Math.max(1,Math.round(h/f));
-   T1=mk(T1,sw,sh);const a=T1.getContext("2d");a.clearRect(0,0,sw,sh);a.drawImage(cv,0,0,sw,sh);
-   x.save();x.imageSmoothingEnabled=false;x.clearRect(0,0,w,h);x.drawImage(T1,0,0,w,h);x.restore()}
-  else if(nd.k==="mirror"){T1=mk(T1,w,h);copy(T1,cv);x.save();x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.translate(w,0);x.scale(-1,1);x.drawImage(T1,0,0);x.restore()}
-  else if(nd.k==="hue"){T1=mk(T1,w,h);copy(T1,cv,`hue-rotate(${amt}deg)`);copy(cv,T1)}
-  else if(nd.k==="sharpen"){sharpen(cv,amt)}
- }
-}
-// ---- wrap the clip renderer so the chain applies per clip (preview + export) ----
-function install(){
- if(window.__fxInstalled||typeof window.drawClipMB!=="function")return;
- window.__fxInstalled=true;
- const raw=window.drawClipMB;
- window.drawClipMB=function(ctx,c,t,w,h){
-  c=(window.KFX&&KFX.apply(c,t))||c;
-  if(!c||!c.fx||!c.fx.length)return raw.apply(this,arguments);
-  const cw=ctx.canvas.width,ch=ctx.canvas.height;if(!cw||!ch)return raw.apply(this,arguments);
-  S1=mk(S1,cw,ch);const fx=S1.getContext("2d");fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,cw,ch);
-  try{fx.setTransform(ctx.getTransform())}catch(e){fx.setTransform(1,0,0,1,0,0)}
-  raw.call(this,fx,c,t,w,h);
-  try{applyChain(S1,c.fx)}catch(e){}
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(S1,0,0);ctx.restore();
- };
-}
-// ---- inspector card ----
-function card(c){
- const fx=c.fx||[];
- const rows=fx.map((nd,i)=>{const N=NODES[nd.k]||{n:nd.k,min:0,max:1,step:.01,u:""};
-  return `<div class="fxrow" data-i="${i}" style="display:block;padding:5px 0 7px;border-bottom:1px solid var(--ln)">
+(()=>{(function(){const c={blur:{n:"\u0628\u0644\u0648\u0631",def:6,min:0,max:60,step:.5,u:"px",note:"\u062A\u0646\u0639\u064A\u0645/\u0639\u0632\u0644 \u0639\u0645\u0642 \u0627\u0644\u0645\u064A\u062F\u0627\u0646"},sharpen:{n:"\u062D\u062F\u0629",def:.8,min:0,max:2.5,step:.05,u:"",note:"\u062A\u0641\u0627\u0635\u064A\u0644 \u0623\u0648\u0636\u062D (unsharp)"},glow:{n:"\u062A\u0648\u0647\u062C",def:.55,min:0,max:1,step:.02,u:"",note:"\u0647\u0627\u0644\u0629 \u0636\u0648\u0621 \u062D\u0648\u0644 \u0627\u0644\u0625\u0636\u0627\u0621\u0629 \u0627\u0644\u0639\u0627\u0644\u064A\u0629"},grain:{n:"\u062D\u0628\u064A\u0628\u0627\u062A",def:.28,min:0,max:1,step:.02,u:"",note:"\u062E\u0627\u0645 \u0641\u064A\u0644\u0645 \u2014 \u0628\u064A\u0634\u062A\u063A\u0644 \u0645\u0639 \u0627\u0644\u0641\u064A\u062F\u064A\u0648"},vignette:{n:"\u0641\u064A\u0646\u064A\u064A\u062A",def:.5,min:0,max:1,step:.02,u:"",note:"\u062A\u063A\u0645\u064A\u0642 \u0627\u0644\u0623\u0637\u0631\u0627\u0641"},pixel:{n:"\u0628\u0643\u0633\u0644\u0629",def:14,min:2,max:90,step:1,u:"px",note:"\u062A\u0642\u0637\u064A\u0639 \u0631\u0642\u0645\u064A/\u0645\u0648\u0632\u0627\u064A\u064A\u0643"},mirror:{n:"\u0627\u0646\u0639\u0643\u0627\u0633",def:1,min:0,max:1,step:1,u:"",note:"\u0642\u0644\u0628 \u0623\u0641\u0642\u064A"},hue:{n:"\u062A\u062F\u0648\u064A\u0631 \u0627\u0644\u0644\u0648\u0646",def:40,min:-180,max:180,step:5,u:"\xB0",note:"\u0644\u0641\u0629 \u0643\u0627\u0645\u0644\u0629 \u0639\u0644\u0649 \u0639\u062C\u0644\u0629 \u0627\u0644\u0623\u0644\u0648\u0627\u0646"}};let w=null,d=null,T=null,y=null;function h(e,o,t){return e||(e=document.createElement("canvas")),(e.width!==o||e.height!==t)&&(e.width=o,e.height=t),e}function p(e,o,t){const a=e.getContext("2d");a.setTransform(1,0,0,1,0,0),a.clearRect(0,0,e.width,e.height),a.filter=t||"none",a.drawImage(o,0,0),a.filter="none"}function k(){if(y)return y;const e=h(document.createElement("canvas"),128,128),o=e.getContext("2d"),t=o.createImageData(128,128);for(let a=0;a<t.data.length;a+=4){const i=Math.random()*255;t.data[a]=t.data[a+1]=t.data[a+2]=i,t.data[a+3]=255}return o.putImageData(t,0,0),y=e,e}function C(e,o){const t=e.width,a=e.height,i=e.getContext("2d",{willReadFrequently:!0}),l=i.getImageData(0,0,t,a),n=l.data,f=new Uint8ClampedArray(n.length),u=o*.6;for(let r=0;r<a;r++)for(let s=0;s<t;s++){const m=(r*t+s)*4;for(let x=0;x<3;x++){const g=n[m+x],A=s>0?n[m-4+x]:g,v=s<t-1?n[m+4+x]:g,D=r>0?n[m-t*4+x]:g,R=r<a-1?n[m+t*4+x]:g;f[m+x]=Math.max(0,Math.min(255,g+u*(g*4-A-v-D-R)))}f[m+3]=n[m+3]}i.putImageData(new ImageData(f,t,a),0,0)}function M(e,o){const t=e.width,a=e.height;if(!(!t||!a))for(const i of o){const l=+i.amt;if(!(l>0))continue;const n=e.getContext("2d");if(i.k==="blur")d=h(d,t,a),p(d,e,`blur(${l.toFixed(1)}px)`),p(e,d);else if(i.k==="glow")d=h(d,t,a),p(d,e,`blur(${Math.max(2,Math.round(Math.min(t,a)*.012*l))}px)`),n.save(),n.globalCompositeOperation="lighter",n.globalAlpha=Math.min(1,l*.9),n.drawImage(d,0,0),n.restore();else if(i.k==="grain"){const f=n.createPattern(k(),"repeat");n.save(),n.globalCompositeOperation="overlay",n.globalAlpha=Math.min(1,l),n.fillStyle=f,n.fillRect(0,0,t,a),n.restore()}else if(i.k==="vignette"){const f=n.createRadialGradient(t/2,a/2,Math.min(t,a)*.18,t/2,a/2,Math.max(t,a)*.72);f.addColorStop(0,"rgba(0,0,0,0)"),f.addColorStop(1,"rgba(0,0,0,"+Math.min(1,l).toFixed(3)+")"),n.save(),n.globalCompositeOperation="source-over",n.fillStyle=f,n.fillRect(0,0,t,a),n.restore()}else if(i.k==="pixel"){const f=Math.max(2,l),u=Math.max(1,Math.round(t/f)),r=Math.max(1,Math.round(a/f));d=h(d,u,r);const s=d.getContext("2d");s.clearRect(0,0,u,r),s.drawImage(e,0,0,u,r),n.save(),n.imageSmoothingEnabled=!1,n.clearRect(0,0,t,a),n.drawImage(d,0,0,t,a),n.restore()}else i.k==="mirror"?(d=h(d,t,a),p(d,e),n.save(),n.setTransform(1,0,0,1,0,0),n.clearRect(0,0,t,a),n.translate(t,0),n.scale(-1,1),n.drawImage(d,0,0),n.restore()):i.k==="hue"?(d=h(d,t,a),p(d,e,`hue-rotate(${l}deg)`),p(e,d)):i.k==="sharpen"&&C(e,l)}}function b(){if(window.__fxInstalled||typeof window.drawClipMB!="function")return;window.__fxInstalled=!0;const e=window.drawClipMB;window.drawClipMB=function(o,t,a,i,l){if(t=window.KFX&&KFX.apply(t,a)||t,!t||!t.fx||!t.fx.length)return e.apply(this,arguments);const n=o.canvas.width,f=o.canvas.height;if(!n||!f)return e.apply(this,arguments);w=h(w,n,f);const u=w.getContext("2d");u.setTransform(1,0,0,1,0,0),u.clearRect(0,0,n,f);try{u.setTransform(o.getTransform())}catch{u.setTransform(1,0,0,1,0,0)}e.call(this,u,t,a,i,l);try{M(w,t.fx)}catch{}o.save(),o.setTransform(1,0,0,1,0,0),o.drawImage(w,0,0),o.restore()}}function S(e){const o=e.fx||[],t=o.map((a,i)=>{const l=c[a.k]||{n:a.k,min:0,max:1,step:.01,u:""};return`<div class="fxrow" data-i="${i}" style="display:block;padding:5px 0 7px;border-bottom:1px solid var(--ln)">
    <div style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
-    <b style="font-size:11px;flex:1">${i+1}. ${N.n}</b>
-    <b class="ds-slv" data-v="${i}" style="min-width:40px;text-align:center">${fmtV(nd.amt,N.u)}</b>
-    <button class="ds-btn fxup" data-i="${i}" title="قدّم العقدة" ${i===0?"disabled":""}>↑</button>
-    <button class="ds-btn fxdn" data-i="${i}" title="أخّر العقدة" ${i===fx.length-1?"disabled":""}>↓</button>
-    <button class="ds-btn fxdel" data-i="${i}" title="شيل العقدة">×</button>
+    <b style="font-size:11px;flex:1">${i+1}. ${l.n}</b>
+    <b class="ds-slv" data-v="${i}" style="min-width:40px;text-align:center">${$(a.amt,l.u)}</b>
+    <button class="ds-btn fxup" data-i="${i}" title="\u0642\u062F\u0651\u0645 \u0627\u0644\u0639\u0642\u062F\u0629" ${i===0?"disabled":""}>\u2191</button>
+    <button class="ds-btn fxdn" data-i="${i}" title="\u0623\u062E\u0651\u0631 \u0627\u0644\u0639\u0642\u062F\u0629" ${i===o.length-1?"disabled":""}>\u2193</button>
+    <button class="ds-btn fxdel" data-i="${i}" title="\u0634\u064A\u0644 \u0627\u0644\u0639\u0642\u062F\u0629">\xD7</button>
    </div>
-   <input type="range" class="fxa" data-i="${i}" min="${N.min}" max="${N.max}" step="${N.step}" value="${nd.amt}" style="--fill:${Math.max(0,Math.min(100,((nd.amt-N.min)/((N.max-N.min)||1))*100)).toFixed(0)}%"></div>`}).join("");
- return DS.card({ic:"◈",title:"عقد التأثيرات",badge:"PRO",sub:"سلسلة مرتبة على الكليب: كل عقدة بتتطبق على ناتج اللي قبلها — في المعاينة وفي التصدير. الترتيب بيفرق فعلًا.",
-  body:`${rows||'<p class="ds-note">مفيش عقد لسه. ضيف أول عقدة من تحت.</p>'}
-   <div class="ds-acts"><select class="ds-in" id="fxAdd" style="flex:1">${Object.entries(NODES).map(([k,v])=>`<option value="${k}">${v.n} — ${v.note}</option>`).join("")}</select><button class="ds-btn" id="fxAddB">+ ضيف عقدة</button></div>
-   ${fx.length?'<button class="ds-btn" id="fxClr" style="margin-top:6px">امسح كل العقد</button>':''}`});
-}
-function fmtV(v,u){return u==="px"?Math.round(v)+"px":u==="°"?Math.round(v)+"°":(+v).toFixed(2)}
-function wire(el,c,api){
- const snap=api.snap,req=api.req,toast=api.toast,redraw=api.redraw;
- el.querySelectorAll(".fxa").forEach(inp=>{inp.oninput=()=>{const i=+inp.dataset.i;c.fx[i].amt=+inp.value;const b=el.querySelector('[data-v="'+i+'"]');if(b)b.textContent=fmtV(+inp.value,(NODES[c.fx[i].k]||{}).u);
-  const N=NODES[c.fx[i].k]||{min:0,max:1};inp.style.setProperty("--fill",(Math.max(0,Math.min(100,(+inp.value-N.min)/((N.max-N.min)||1)*100))).toFixed(0)+"%");req()};inp.onchange=()=>{S_dirty(api)}});
- el.querySelectorAll(".fxup").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<=0)return;snap();const t=c.fx[i];c.fx[i]=c.fx[i-1];c.fx[i-1]=t;redraw()});
- el.querySelectorAll(".fxdn").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i>=c.fx.length-1)return;snap();const t=c.fx[i];c.fx[i]=c.fx[i+1];c.fx[i+1]=t;redraw()});
- el.querySelectorAll(".fxdel").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;snap();c.fx.splice(i,1);if(!c.fx.length)delete c.fx;redraw();toast("العقدة اتشالت")});
- const ab=el.querySelector("#fxAddB");
- if(ab)ab.onclick=()=>{const k=el.querySelector("#fxAdd").value;snap();c.fx=c.fx||[];c.fx.push({k,amt:NODES[k].def});redraw();toast("اتضافت عقدة: "+NODES[k].n)};
- const cb=el.querySelector("#fxClr");
- if(cb)cb.onclick=()=>{snap();delete c.fx;redraw();toast("كل العقد اتشالت")};
-}
-function S_dirty(api){try{api.dirty()}catch(e){}}
-window.FXCHAIN={NODES,card,wire,install,applyChain};
-setTimeout(install,0);
-if(document.readyState!=="loading")install();else document.addEventListener("DOMContentLoaded",install);
-try{if(window.MODS)MODS.register("fxchain",{label:"عقد التأثيرات",wake:()=>{install()}})}catch(e){}
-})();
+   <input type="range" class="fxa" data-i="${i}" min="${l.min}" max="${l.max}" step="${l.step}" value="${a.amt}" style="--fill:${Math.max(0,Math.min(100,(a.amt-l.min)/(l.max-l.min||1)*100)).toFixed(0)}%"></div>`}).join("");return DS.card({ic:"\u25C8",title:"\u0639\u0642\u062F \u0627\u0644\u062A\u0623\u062B\u064A\u0631\u0627\u062A",badge:"PRO",sub:"\u0633\u0644\u0633\u0644\u0629 \u0645\u0631\u062A\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0643\u0644\u064A\u0628: \u0643\u0644 \u0639\u0642\u062F\u0629 \u0628\u062A\u062A\u0637\u0628\u0642 \u0639\u0644\u0649 \u0646\u0627\u062A\u062C \u0627\u0644\u0644\u064A \u0642\u0628\u0644\u0647\u0627 \u2014 \u0641\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0641\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631. \u0627\u0644\u062A\u0631\u062A\u064A\u0628 \u0628\u064A\u0641\u0631\u0642 \u0641\u0639\u0644\u064B\u0627.",body:`${t||'<p class="ds-note">\u0645\u0641\u064A\u0634 \u0639\u0642\u062F \u0644\u0633\u0647. \u0636\u064A\u0641 \u0623\u0648\u0644 \u0639\u0642\u062F\u0629 \u0645\u0646 \u062A\u062D\u062A.</p>'}
+   <div class="ds-acts"><select class="ds-in" id="fxAdd" style="flex:1">${Object.entries(c).map(([a,i])=>`<option value="${a}">${i.n} \u2014 ${i.note}</option>`).join("")}</select><button class="ds-btn" id="fxAddB">+ \u0636\u064A\u0641 \u0639\u0642\u062F\u0629</button></div>
+   ${o.length?'<button class="ds-btn" id="fxClr" style="margin-top:6px">\u0627\u0645\u0633\u062D \u0643\u0644 \u0627\u0644\u0639\u0642\u062F</button>':""}`})}function $(e,o){return o==="px"?Math.round(e)+"px":o==="\xB0"?Math.round(e)+"\xB0":(+e).toFixed(2)}function I(e,o,t){const a=t.snap,i=t.req,l=t.toast,n=t.redraw;e.querySelectorAll(".fxa").forEach(r=>{r.oninput=()=>{const s=+r.dataset.i;o.fx[s].amt=+r.value;const m=e.querySelector('[data-v="'+s+'"]');m&&(m.textContent=$(+r.value,(c[o.fx[s].k]||{}).u));const x=c[o.fx[s].k]||{min:0,max:1};r.style.setProperty("--fill",Math.max(0,Math.min(100,(+r.value-x.min)/(x.max-x.min||1)*100)).toFixed(0)+"%"),i()},r.onchange=()=>{q(t)}}),e.querySelectorAll(".fxup").forEach(r=>r.onclick=()=>{const s=+r.dataset.i;if(s<=0)return;a();const m=o.fx[s];o.fx[s]=o.fx[s-1],o.fx[s-1]=m,n()}),e.querySelectorAll(".fxdn").forEach(r=>r.onclick=()=>{const s=+r.dataset.i;if(s>=o.fx.length-1)return;a();const m=o.fx[s];o.fx[s]=o.fx[s+1],o.fx[s+1]=m,n()}),e.querySelectorAll(".fxdel").forEach(r=>r.onclick=()=>{const s=+r.dataset.i;a(),o.fx.splice(s,1),o.fx.length||delete o.fx,n(),l("\u0627\u0644\u0639\u0642\u062F\u0629 \u0627\u062A\u0634\u0627\u0644\u062A")});const f=e.querySelector("#fxAddB");f&&(f.onclick=()=>{const r=e.querySelector("#fxAdd").value;a(),o.fx=o.fx||[],o.fx.push({k:r,amt:c[r].def}),n(),l("\u0627\u062A\u0636\u0627\u0641\u062A \u0639\u0642\u062F\u0629: "+c[r].n)});const u=e.querySelector("#fxClr");u&&(u.onclick=()=>{a(),delete o.fx,n(),l("\u0643\u0644 \u0627\u0644\u0639\u0642\u062F \u0627\u062A\u0634\u0627\u0644\u062A")})}function q(e){try{e.dirty()}catch{}}window.FXCHAIN={NODES:c,card:S,wire:I,install:b,applyChain:M},setTimeout(b,0),document.readyState!=="loading"?b():document.addEventListener("DOMContentLoaded",b);try{window.MODS&&MODS.register("fxchain",{label:"\u0639\u0642\u062F \u0627\u0644\u062A\u0623\u062B\u064A\u0631\u0627\u062A",wake:()=>{b()}})}catch{}})();})();
