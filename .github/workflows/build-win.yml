@@ -60,11 +60,14 @@ jobs:
       - name: Stage ffmpeg.exe (LGPL static win64) for the shipped transcoder
         shell: pwsh
         run: |
-          $rel = Invoke-RestMethod "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest" -Headers @{ "User-Agent" = "goby-ci" }
-          $asset = $rel.assets | Where-Object { $_.name -match '^ffmpeg-.*-win64-lgpl\.zip$' } | Select-Object -First 1
-          if (-not $asset) { Write-Host "::error::no win64-lgpl zip in the latest BtbN release"; exit 1 }
-          Write-Host "asset: $($asset.name) $([math]::Round($asset.size/1MB,1)) MB"
-          Invoke-WebRequest $asset.browser_download_url -OutFile ff.zip
+          # من غير GitHub API: FFmpeg-Builds عنده release ثابت اسمه latest بيتحدث في مكانه،
+          # والرابط بيرجع 302 على الأصل. الـAPI من غير توكن بيضرب rate limit على IP الرَنر.
+          $url = "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip"
+          Write-Host "downloading $url"
+          Invoke-WebRequest $url -OutFile ff.zip
+          $zipMB = [math]::Round((Get-Item ff.zip).Length/1MB,1)
+          Write-Host "downloaded $zipMB MB"
+          if ($zipMB -lt 50) { Write-Host "::error::ffmpeg zip looks too small ($zipMB MB) - download failed"; exit 1 }
           Expand-Archive ff.zip -DestinationPath ffx -Force
           New-Item -ItemType Directory -Force electron/ffmpeg-bin | Out-Null
           $exe = Get-ChildItem ffx -Recurse -Filter ffmpeg.exe | Select-Object -First 1
