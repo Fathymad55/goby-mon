@@ -40,7 +40,8 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/signing"
           printf '%s' "$KS_B64" | base64 -d > "$GOBY_KS"
-          # build_apk.sh بياخد docs/ زي ما هو، فمفيش لزوم لـ build.py.
+          # build_apk.sh بياخد docs/ زي ما هو (وبيتأكد بنفسه إن docs/index.html موجود)،
+          # فمفيش لزوم لـ build.py اللي بيبني من المصدر القديم.
           bash android/build_apk.sh
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.ready == 'true'
