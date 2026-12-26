@@ -6,8 +6,27 @@ contextBridge.exposeInMainWorld("montageNative",{
   pickFiles:()=>ipcRenderer.invoke("pick-files"),
   readFile:(p)=>ipcRenderer.invoke("read-file",p),
   pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
-  /* لسه null: الوصلة في app.js بتتحوّل للـ tc تحت لما تتظبط */
-  transcode:null,
+  /* تحويل ملف مش بيتفك في المتصفح (mov/mkv/avi) بـffmpeg اللي بيتشحن.
+     بيرجّع file:// URL أو null لو ffmpeg مش موجود/فشل — والصفحة بترجع للـwasm. */
+  transcode:async(file)=>{
+    try{
+      const info=await ipcRenderer.invoke("tc-info");
+      if(!info||!info.has)return null;
+      const name=String((file&&file.name)||"clip.mp4");
+      const ext=(name.split(".").pop()||"mp4").toLowerCase();
+      const data=new Uint8Array(await file.arrayBuffer());
+      const url=p=>"file:///"+encodeURI(String(p).replace(/\\/g,"/"));
+      /* الأول: نسخ الفيديو زي ما هو (سريع، وبيحافظ على الجودة) */
+      let r=await ipcRenderer.invoke("tc-run",{data,ext,outExt:"mp4",keep:true,
+        args:["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"]});
+      if(r&&r.ok&&r.path)return url(r.path);
+      /* لو النسخ فشل (ProRes مثلاً): ترميز VP8/Opus في WebM — كله متاح في بناء LGPL */
+      r=await ipcRenderer.invoke("tc-run",{data,ext,outExt:"webm",keep:true,
+        args:["-y","-i","{in}","-c:v","libvpx","-b:v","2M","-deadline","realtime","-c:a","libopus","{out}"]});
+      if(r&&r.ok&&r.path)return url(r.path);
+      return null;
+    }catch(e){return null}
+  },
   /* ترميز محلي بـ ffmpeg (الصفحة بتستخدمه لو موجود، وإلا مسار الصفحة) */
   tc:{info:()=>ipcRenderer.invoke("tc-info"),start:(o)=>ipcRenderer.invoke("tc-start",o),
       run:(o)=>ipcRenderer.invoke("tc-run",o),
