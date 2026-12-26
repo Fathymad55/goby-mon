@@ -16,6 +16,23 @@ jobs:
       # الباكدج بيتبني من نفس اللي الموقع بيخدمه (docs/)، مش من build.py:
       # docs/ هو آخر نشر متحقق منه، وفيه كل السكربتات والأصول. build.py بيبني من
       # المصدر القديم فمش شايف شغل الفرع الحالي.
+      # البيلد الجاهز بييجي في .build/ كملف واحد (249 ملف) وبيتفك على docs/ هنا،
+      # مش على main: الموقع بيفضل على النسخة اللي شغالة، والمثبّت هو اللي بياخد الجديد.
+      - name: Unpack the 0.99.471 app build into docs/
+        shell: pwsh
+        run: |
+          $zip = ".build/goby-app-0.99.471.zip"
+          if (-not (Test-Path $zip)) { Write-Host "::error::$zip is missing"; exit 1 }
+          $tmp = Join-Path $env:RUNNER_TEMP "appbuild"
+          Expand-Archive $zip -DestinationPath $tmp -Force
+          if (-not (Test-Path (Join-Path $tmp "docs/index.html"))) { Write-Host "::error::docs/index.html is not inside $zip"; exit 1 }
+          Copy-Item (Join-Path $tmp "docs/*") "docs/" -Recurse -Force
+          $n = (Get-ChildItem (Join-Path $tmp "docs") -Recurse -File).Count
+          Write-Host "unpacked $n files into docs/"
+          $raw = Get-Content docs/version.json -Raw
+          $raw = $raw -replace '"version"\s*:\s*"[^"]*"', '"version": "0.99.471"'
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "docs/version.json"), $raw, (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host "docs/version.json now reads $((Get-Content docs/version.json -Raw | ConvertFrom-Json).version)"
       - name: Use the deployed build (docs/) as the app content
         shell: bash
         run: |
