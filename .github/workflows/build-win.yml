@@ -258,6 +258,11 @@ jobs:
               if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
               else { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) was never created ---" }
             }
+            # الملفين اللي الهارنس بيكتبهم في %TEMP% قبل أي حاجة: إثبات إن الوسيط وصل، وإن الهارنس بدأ.
+            foreach ($tf in @((Join-Path $env:TEMP "goby-selftest-start.log"), (Join-Path $env:TEMP "goby-last-argv.txt"))) {
+              if (Test-Path $tf) { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) ---"; Get-Content $tf -Tail 40 }
+              else { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) was never created ---" }
+            }
             try { Stop-Process -Id $p.Id -Force } catch {}
             Write-Host "::error::self-test did not finish in 240s"
             exit 1
@@ -265,6 +270,10 @@ jobs:
           Write-Host "self-test exit code: $($p.ExitCode)"
           foreach ($lf in @($appOut, $appErr)) {
             if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
+          }
+          foreach ($tf in @((Join-Path $env:TEMP "goby-selftest-start.log"), (Join-Path $env:TEMP "goby-last-argv.txt"))) {
+            if (Test-Path $tf) { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) ---"; Get-Content $tf -Tail 40 }
+            else { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) was never created ---" }
           }
           if (Test-Path $dir) {
             Get-ChildItem $dir | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
