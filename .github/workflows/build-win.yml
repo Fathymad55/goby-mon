@@ -37,6 +37,7 @@ jobs:
           Pop-Location
           Write-Host "built files: $((Get-ChildItem .src/work/build -Recurse -File | Measure-Object).Count)"
           node electron/sync.js "$env:GITHUB_WORKSPACE/.src/work/build"
+          if (Test-Path electron/app/package.json) { Remove-Item electron/app/package.json -Force }
           node -e "const v=require('./.src/work/build/version.json').version;const p=require('./electron/package.json').version;console.log('build',v,'installer',p);if(v!==p){console.error('version mismatch: build/version.json != electron/package.json');process.exit(1)}"
       - name: Bundle Python + TTS deps (local speech sidecar)
         shell: pwsh
