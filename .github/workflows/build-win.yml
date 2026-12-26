@@ -239,7 +239,19 @@ jobs:
           if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
           $p = Start-Process -FilePath $inst.FullName -ArgumentList "--disable-gpu","--selftest" -PassThru
           $done = $p.WaitForExit(240000)
-          if (-not $done) { try { Stop-Process -Id $p.Id -Force } catch {} ; Write-Host "::error::self-test did not finish in 240s"; exit 1 }
+          if (-not $done) {
+            # لو العملية علّقت: اطبع اللي اتكتب لحد دلوقتي بدل ما النسخة تفضل مجهولة.
+            Write-Host "--- self-test did not exit; dumping $dir ---"
+            if (Test-Path $dir) {
+              Get-ChildItem $dir -Recurse -File | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
+              $j2 = Join-Path $dir "selftest.json"
+              if (Test-Path $j2) { Write-Host "--- selftest.json (partial) ---"; Write-Host (Get-Content $j2 -Raw) }
+              foreach ($f in Get-ChildItem $dir -Filter *.png) { Copy-Item $f.FullName (Join-Path $env:GITHUB_WORKSPACE $f.Name) -Force }
+            } else { Write-Host "nothing written to $dir at all" }
+            try { Stop-Process -Id $p.Id -Force } catch {}
+            Write-Host "::error::self-test did not finish in 240s"
+            exit 1
+          }
           Write-Host "self-test exit code: $($p.ExitCode)"
           if (Test-Path $dir) {
             Get-ChildItem $dir | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
