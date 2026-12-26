@@ -23,7 +23,10 @@ function createWin(){
   win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
   win.loadFile(path.join(__dirname,"app","index.html"));
-  if(process.argv.some(a=>a==="--selftest")){
+  if(process.argv.some(a==="--selftest")){
+    win.webContents.on("console-message",(e,level,msg,line,src)=>{
+      try{if(stConsole.length<40)stConsole.push({level,msg:String(msg||"").slice(0,300),at:String(src||"").split("/").pop()+":"+line})}catch(_){}
+    });
     win.webContents.once("did-finish-load",()=>{setTimeout(()=>{runSelfTest().catch(()=>{})},400)});
   }
   win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
@@ -147,33 +150,60 @@ ipcMain.handle("tc-cancel",guarded(async()=>{
    يفتحه تاني، يصدّر MP4 بـ ffmpeg اللي بيتشحن، ويصوّر النافذة عند كل خطوة.
    مفيش نقر على واجهة، بس ده البرنامج نفسه بيشتغل مش المتصفح. */
 function selftestDir(){return path.join(app.getPath("documents"),"Goby mon","selftest")}
+const stConsole=[];
 async function runSelfTest(){
  const dir=selftestDir();try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ const crypto=require("crypto");
  const out={startedAt:new Date().toISOString(),app:app.getVersion(),packaged:app.isPackaged,ffmpeg:ffmpegPath(),steps:[]};
  const size=f=>{try{return fs.statSync(f).size}catch(_){return 0}};
+ const sha=f=>{try{return crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0,12)}catch(_){return ""}};
  const shot=async n=>{
-  try{const img=await win.capturePage();const f=path.join(dir,n+".png");fs.writeFileSync(f,img.toPNG());out.steps.push({shot:n,bytes:size(f)})}
-  catch(e){out.steps.push({shot:n,err:String(e&&e.message||e)})}
+  try{
+   try{win.webContents.invalidate()}catch(_){}
+   await new Promise(r=>setTimeout(r,400));
+   const img=await win.capturePage();
+   const f=path.join(dir,n+".png");fs.writeFileSync(f,img.toPNG());
+   out.steps.push({shot:n,bytes:size(f),sha1:sha(f)});
+  }catch(e){out.steps.push({shot:n,err:String(e&&e.message||e)})}
  };
+ const js=(code)=>{try{return win.webContents.executeJavaScript(code,true)}catch(e){return Promise.resolve({__err:String(e&&e.message||e)})}};
  try{
-  await new Promise(r=>setTimeout(r,7000));           /* وقت الإقلاع */
+  /* مش رقم ثابت: بنسأل الصفحة نفسها كل ثانية لحد ما التطبيق يبقى جاهز فعلاً */
+  let ready=false;
+  for(let i=0;i<90&&!ready;i++){
+   await new Promise(r=>setTimeout(r,1000));
+   ready=await js("!!(window.__gobySelfTest&&window.S&&window.PS)")===true;
+  }
+  out.ready=ready;
+  if(!ready){
+   out.diag=await js("({rs:document.readyState,s:typeof window.S,ps:typeof window.PS,hook:typeof window.__gobySelfTest,lastScripts:[...document.scripts].slice(-4).map(x=>String(x.src).split('/').pop())})");
+  }
   await shot("1-boot");
   const projPath=path.join(dir,"selftest.gobymon");
   try{fs.unlinkSync(projPath)}catch(_){}
-  const js="window.__gobySelfTest?"+"window.__gobySelfTest("+JSON.stringify(projPath)+"):{ok:false,err:'no hook'}";
-  try{out.project=await win.webContents.executeJavaScript(js,true)}
-  catch(e){out.project={ok:false,err:String(e&&e.message||e)}}
+  out.project=await js("window.__gobySelfTest?"+"window.__gobySelfTest("+JSON.stringify(projPath)+"):{ok:false,err:'no hook'}");
   out.projectBytes=size(projPath);
   await shot("2-project-saved");
+  /* تصدير فعلي بـffmpeg اللي بيتشحن. مشفّر mpeg4 مش libx264: بناء LGPL مفيهوش x264. */
   const mp4=path.join(dir,"export.mp4");
   try{fs.unlinkSync(mp4)}catch(_){}
-  const r=await runFF(["-y","-f","lavfi","-i","color=c=black:s=320x180:d=2","-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",mp4],2);
-  out.export=Object.assign({},r,{file:mp4,bytes:size(mp4)});
+  const enc=await runFF(["-y","-f","lavfi","-i","color=c=black:s=320x180:d=2","-c:v","mpeg4","-q:v","5","-movflags","+faststart",mp4],2);
+  out.export=Object.assign({},enc,{file:mp4,bytes:size(mp4)});
+  /* ونفس اللي تصدير MOV/MKV بيعمله: نسخ الفيديو زي ما هو في حاوية تانية */
+  const mkv=path.join(dir,"export.mkv");
+  try{fs.unlinkSync(mkv)}catch(_){}
+  const rem=enc.ok?await runFF(["-y","-i",mp4,"-c:v","copy","-f","matroska",mkv],2):{ok:false,err:"encode step failed"};
+  out.remux=Object.assign({},rem,{file:mkv,bytes:size(mkv)});
   await shot("3-export-done");
  }catch(e){out.err=String(e&&e.message||e)}
- out.ok=!!(out.project&&out.project.ok&&out.projectBytes>1000&&out.export&&out.export.ok&&out.export.bytes>1000);
+ out.console=stConsole.slice();
+ const shas=out.steps.map(x=>x.sha1).filter(Boolean);
+ out.framesDistinct=new Set(shas).size>1;
+ out.ok=!!(out.ready&&out.project&&out.project.ok&&out.projectBytes>1000
+           &&out.export&&out.export.ok&&out.export.bytes>1000
+           &&out.remux&&out.remux.ok&&out.remux.bytes>1000);
  try{fs.writeFileSync(path.join(dir,"selftest.json"),JSON.stringify(out,null,1))}catch(_){}
- logLine("selftest",{ok:out.ok});
+ logLine("selftest",{ok:out.ok,ready:out.ready});
  setTimeout(()=>{try{app.exit(out.ok?0:3)}catch(_){}},600);
 }
 /* قائمة ملف: حفظ/فتح/آخر الملفات — بتتبني تاني كل ما الملفات الحديثة تتغير */
