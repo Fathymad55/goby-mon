@@ -379,6 +379,20 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
  #stage{flex:1 1 auto!important;min-height:0!important}
 }
 </style>
+<style id="uisSecCss">
+/* أقسام لوحة الخصائص: كارت بعنوان وزرار قفل زي كمتازيا */
+#insp .uis-sec{flex:0 0 auto!important;border:1px solid #23262e;border-radius:10px;background:#171a21;margin:0 0 8px;overflow:hidden}
+#insp .uis-secH{display:flex;align-items:center;justify-content:space-between;width:100%;box-sizing:border-box;background:transparent;border:0;padding:9px 10px;font:700 11.5px Cairo,system-ui,sans-serif;color:#c6cedd;cursor:pointer;direction:rtl;box-shadow:none}
+#insp .uis-secH i{font-style:normal;color:#7f8a9d;font-size:12px;line-height:1}
+#insp .uis-secB{flex:0 0 auto!important;padding:2px 10px 10px}#lanes .clip .fxb{display:none!important}#lanes .clip .fh{width:9px!important;height:9px!important;border-width:1px!important;opacity:.55!important;top:0!important}#tl #names .leye,#tl #names .leye.on{background:#ffffff0f!important;border-color:#ffffff17!important;color:#9a9ea8!important}#tl #names .leye svg,#tl #names .leye.on svg{stroke:#9a9ea8!important}#tl #names .leye:not(.on){background:#4f8cff22!important;border-color:#4f8cff!important}#tl #names .leye:not(.on) svg{stroke:#4f8cff!important}#lanes .clip .fh{opacity:0!important;transition:opacity .12s}#lanes .clip:hover .fh{opacity:.6!important}#tl #names .lb{width:14px!important;height:14px!important;border-radius:4px!important;font-size:8px!important}#tl #names .lcnt{height:14px!important;min-width:14px!important;border-radius:7px!important;font:700 9px/14px ui-monospace,monospace!important;padding:0 4px!important}#tl #names .ltag{width:18px!important;height:18px!important;border-radius:5px!important;font-size:10px!important}#tl #names .lrow{padding:0 6px 0 4px!important;gap:2px!important}#tl .clip{border-radius:6px!important;font-size:11px!important}#tl .clip .cl{background:transparent!important;box-shadow:none!important;padding:0 3px!important;border-radius:0!important;font:700 10.5px/1 CairoSB,system-ui,sans-serif!important;opacity:.95!important}#insp .uis-secB .uis-fld{display:flex!important;align-items:center!important;gap:6px!important;margin:3px 0!important;min-width:0!important}#insp .uis-secB .uis-fld>label{flex:0 0 auto!important;max-width:46%!important;margin:0!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}#insp .uis-secB .uis-fld>input[type=range],#insp .uis-secB .uis-fld>select{flex:1 1 auto!important;min-width:44px!important}#insp .uis-secB .uis-fld>input[type=number],#insp .uis-secB .uis-fld>input[type=text]{flex:0 0 62px!important;width:62px!important;min-width:62px!important;text-align:center!important}#insp .uis-secB .uis-fld>input[type=color]{flex:0 0 34px!important;width:34px!important;min-width:34px!important}#insp .uis-secB .row{display:block!important;margin:2px 0!important}#insp .uis-secB .row>div{display:flex!important;align-items:center!important;gap:6px!important;min-width:0!important;width:100%!important;margin:3px 0!important}#insp .uis-secB .row>div>label{flex:0 0 auto!important;margin:0!important;white-space:nowrap!important}#insp .uis-secB .row>div>input[type=range],#insp .uis-secB .row>div>select{flex:1 1 auto!important;min-width:44px!important}#insp .uis-secB .row>div>input[type=number]{flex:0 0 62px!important;width:62px!important;min-width:62px!important;text-align:center!important}#insp .uis-secB .row>div>input[type=color]{flex:0 0 34px!important;width:34px!important;min-width:34px!important}#insp .uis-secB label{margin:3px 0 1px!important;font-size:10.5px!important;line-height:1.25!important}#insp .uis-secB input[type=range]{height:16px!important;margin:0!important}#insp .uis-secB input[type=number],#insp .uis-secB select{padding:3px 6px!important;height:26px!important}#insp .uis-secB .row{margin:2px 0!important;gap:6px!important}
+/* شريط التايم لاين في صف واحد رفيع زي كمتازيا */
+#tlbar{padding:3px 8px!important;gap:8px!important;min-height:34px!important}
+#tlbar .tlCoreBtn{padding:4px 9px!important;border-radius:8px!important}
+#tl{position:relative}
+#uisTlFold{position:absolute;left:8px;top:6px;z-index:40;background:#1b1e26;border:1px solid #2a3040;color:#a8b2c4;border-radius:6px;font:700 11px Cairo,system-ui,sans-serif;padding:2px 7px;cursor:pointer}
+#tl.folded #tlbar{display:none!important}
+</style>
+<meta name="goby-build" content="e15ca0160782e463 v0.99.468">
 </head><body>
 <button id="mvTog">الخصائص</button>
 <div id="sbub"></div>
@@ -417,42 +431,43 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
 <script src="imggen.js"></script>
 <script src="imgmotion.js"></script>
 <script src="recorder.js"></script>
+<script src="voicerec.js"></script>
 <script src="capui.js"></script>
 <script src="demoproj.js"></script>
-<script defer src="vendor/anime.min.js"></script>
-<script defer src="vendor/tween.min.js"></script>
-<script defer src="vendor/kute.min.js"></script>
-<script defer src="vendor/lottie.min.js"></script>
-<script defer src="vendor/lame.min.js"></script>
-<script defer src="vendor/webm-muxer.js"></script>
-<script defer src="vendor/wbicons.js"></script>
-<script defer src="icons.js"></script>
+<script src="vendor/anime.min.js"></script>
+<script src="vendor/tween.min.js"></script>
+<script src="vendor/kute.min.js"></script>
+<script src="vendor/lottie.min.js"></script>
+<script src="vendor/lame.min.js"></script>
+<script src="vendor/webm-muxer.js"></script>
+<script src="vendor/wbicons.js"></script>
+<script src="icons.js"></script>
 <script src="i18n.js"></script>
-<script defer src="errlog.js"></script>
-<script defer src="fxpack.js"></script>
+<script src="errlog.js"></script>
+<script src="fxpack.js"></script>
 <script src="i18n-words.js"></script>
-<script defer src="ds.js"></script>
-<script defer src="wb.js"></script>
-<script defer src="vendor/opentype.min.js"></script>
-<script defer src="vendor/gsap.min.js"></script>
-<script defer src="anim.js"></script>
-<script defer src="camera.js"></script>
+<script src="ds.js"></script>
+<script src="wb.js"></script>
+<script src="vendor/opentype.min.js"></script>
+<script src="vendor/gsap.min.js"></script>
+<script src="anim.js"></script>
+<script src="camera.js"></script>
 <script src="camclip.js"></script>
 <!-- نص القرآن (1.35MB) مش على المسار الحرج: بيتحمّل أول ما تاب القرآن يفتح (loadQuranText في app.js) -->
-<script defer src="effects.js"></script>
-<script defer src="alley_parallax.js"></script>
-<script defer src="sbdesign.js"></script>
-<script defer src="sbprefabs.js"></script>
-<script defer src="sbscenes.js"></script>
-<script defer src="char2d.js"></script>
-<script defer src="avatar2d.js"></script>
-<script defer src="uilayout.js"></script>
-<script defer src="sbfig3d.js"></script>
+<script src="effects.js"></script>
+<script src="alley_parallax.js"></script>
+<script src="sbdesign.js"></script>
+<script src="sbprefabs.js"></script>
+<script src="sbscenes.js"></script>
+<script src="char2d.js"></script>
+<script src="avatar2d.js"></script>
+<script src="uilayout.js"></script>
+<script src="sbfig3d.js"></script>
 <script src="sbplaces.js"></script>
-<script defer src="scenebuild.js"></script>
-<script defer src="gltrans.js"></script>
-<script defer src="mp4muxer.js"></script>
-<script defer src="expsess.js"></script>
+<script src="scenebuild.js"></script>
+<script src="gltrans.js"></script>
+<script src="mp4muxer.js"></script>
+<script src="expsess.js"></script>
 <script src="sfx.js"></script>
 <script src="models3d.js"></script>
 <script src="plates.js"></script>
@@ -468,17 +483,20 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
 <script src="assistant.js"></script>
 <script src="relay-client.js"></script>
 <script src="bridge.js"></script>
-<script defer src="app.js"></script>
-<script defer src="modload.js"></script>
-<script defer src="fxchain.js"></script>
-<script defer src="gradeassist.js"></script>
-<script defer src="subjectmask.js"></script>
-<script defer src="amask.js"></script>
-<script defer src="ffimp.js"></script>
-<script defer src="proxy.js"></script>
-<script defer src="pvzoom.js"></script>
-<script defer src="mb.js"></script>
-<script defer src="projinfo.js"></script>
+<script src="store.js"></script>
+<script src="capstyle.js"></script>
+<script src="app.js"></script>
+<script src="expguard.js"></script>
+<script src="modload.js"></script>
+<script src="fxchain.js"></script>
+<script src="gradeassist.js"></script>
+<script src="subjectmask.js"></script>
+<script src="amask.js"></script>
+<script src="ffimp.js"></script>
+<script src="proxy.js"></script>
+<script src="pvzoom.js"></script>
+<script src="mb.js"></script>
+<script src="projinfo.js"></script>
 <script src="layoutfit.js"></script>
 <script src="facecore.js"></script>
 <script src="facepuppet.js"></script>
@@ -487,136 +505,146 @@ input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90de
 <script src="otrk-ui.js"></script>
 <script src="ttsui.js"></script>
 <script src="asr.js"></script>
-<script defer src="tlgest.js"></script>
-<script defer src="pstore.js"></script>
-<script defer src="vmask.js"></script>
-<script defer src="cam3d.js"></script>
-<script defer src="cam3presets.js"></script>
-<script defer src="worklog.js"></script>
-<script defer src="depthstack.js"></script>
-<script defer src="expguard.js"></script>
-<script defer src="expres.js"></script>
-<script defer src="physx.js"></script>
-<script defer src="cards.js"></script>
-<script defer src="perf.js"></script>
-<script defer src="fxpackui.js"></script>
-<script defer src="p2d.js"></script>
-<script defer src="settings.js"></script>
-<script defer src="edit2.js"></script>
-<script defer src="edit3.js"></script>
-<script defer src="edit4.js"></script>
-<script defer src="edit5.js"></script>
-<script defer src="edit6.js"></script>
-<script defer src="edit7.js"></script>
-<script defer src="edit8.js"></script>
-<script defer src="draw.js"></script>
-<script defer src="edit9.js"></script>
-<script defer src="viz.js"></script>
-<script defer src="edit10.js"></script>
-<script defer src="kfx.js"></script>
-<script defer src="matte.js"></script>
-<script defer src="mpath.js"></script>
-<script defer src="kcurve.js"></script>
-<script defer src="assx.js"></script>
-<script defer src="sizeest.js"></script>
-<script defer src="lutx.js"></script>
-<script defer src="scenedet.js"></script>
-<script defer src="autocut.js"></script>
-<script defer src="beats.js"></script>
-<script defer src="noise.js"></script>
-<script defer src="remux.js"></script>
-<script defer src="freeze.js"></script>
-<script defer src="groups.js"></script>
-<script defer src="safeareas.js"></script>
-<script defer src="nested.js"></script>
-<script defer src="parent.js"></script>
-<script defer src="mods.js"></script>
-<script defer src="a12.js"></script>
-<script defer src="audiofx.js"></script>
-<script defer src="mg.js"></script>
-<script defer src="mp.js"></script>
-<script defer src="cv.js"></script>
-<script defer src="presets.js"></script>
-<script defer src="st-core.js"></script>
-<script defer src="st-cpp3d.js"></script>
-<script defer src="st-letters3d.js"></script>
+<script src="tlgest.js"></script>
+<script src="pstore.js"></script>
+<script src="tpl-spec.js"></script>
+<script src="tpl-camera.js"></script>
+<script src="tpl-board.js"></script>
+<script src="tpl-text.js"></script>
+<script src="tpl-store.js"></script>
+<script src="tpl-ui.js"></script>
+<script src="vmask.js"></script>
+<script src="cam3d.js"></script>
+<script src="cam3presets.js"></script>
+<script src="worklog.js"></script>
+<script src="depthstack.js"></script>
 
-<script defer src="animimg.js"></script>
-<script defer src="toolmedia.js"></script>
-<script defer src="toolman.js"></script>
-<script defer src="studio.js"></script>
-
-
-
-
-
-<script defer src="st-fxlib.js"></script>
-<script defer src="cpp3d-fx.js"></script>
-<script defer src="cpp3d-fx2.js"></script>
-
-
-
-<script defer src="geo-ne.js"></script>
-
-
-
-<script defer src="st-quran.js"></script>
-<script defer src="st-papermorph.js"></script>
-<script defer src="st-alpha.js"></script>
-<script defer src="st-export.js"></script>
-<script defer src="st-tsc.js"></script>
-<script defer src="uxclose.js"></script>
-
-
-<script defer src="card3d.js"></script>
-<script defer src="world.js"></script>
-<script defer src="st-sound.js"></script>
-<script defer src="alley.js"></script>
-
+<script src="expres.js"></script>
+<script src="physx.js"></script>
+<script src="cards.js"></script>
+<script src="perf.js"></script>
+<script src="fxpackui.js"></script>
+<script src="p2d.js"></script>
+<script src="settings.js"></script>
+<script src="edit2.js"></script>
+<script src="edit3.js"></script>
+<script src="edit4.js"></script>
+<script src="edit5.js"></script>
+<script src="edit6.js"></script>
+<script src="edit7.js"></script>
+<script src="edit8.js"></script>
+<script src="draw.js"></script>
+<script src="edit9.js"></script>
+<script src="viz.js"></script>
+<script src="edit10.js"></script>
+<script src="kfx.js"></script>
+<script src="matte.js"></script>
+<script src="mpath.js"></script>
+<script src="kcurve.js"></script>
+<script src="assx.js"></script>
+<script src="sizeest.js"></script>
+<script src="lutx.js"></script>
+<script src="scenedet.js"></script>
+<script src="autocut.js"></script>
+<script src="beats.js"></script>
+<script src="noise.js"></script>
+<script src="pitch.js"></script>
+<script src="xfd.js"></script>
+<script src="trackauto.js"></script>
+<script src="sidechain.js"></script>
+<script src="chanmap.js"></script>
+<script src="remux.js"></script>
+<script src="freeze.js"></script>
+<script src="groups.js"></script>
+<script src="safeareas.js"></script>
+<script src="nested.js"></script>
+<script src="parent.js"></script>
+<script src="mods.js"></script>
+<script src="a12.js"></script>
+<script src="audiofx.js"></script>
+<script src="mg.js"></script>
+<script src="mp.js"></script>
+<script src="cv.js"></script>
+<script src="presets.js"></script>
+<script src="st-core.js"></script>
+<script src="st-cpp3d.js"></script>
+<script src="st-letters3d.js"></script>
+<script src="st-particles.js"></script>
+<script src="animimg.js"></script>
+<script src="toolmedia.js"></script>
+<script src="studio.js"></script>
+<script src="st-carousel3d.js"></script>
+<script src="st-charts.js"></script>
+<script src="st-datanews.js"></script>
+<script src="st-datacmp.js"></script>
+<script src="st-datachips.js"></script>
+<script src="st-fxlib.js"></script>
+<script src="cpp3d-fx.js"></script>
+<script src="cpp3d-fx2.js"></script>
+<script src="st-motion.js"></script>
+<script src="st-objects3d.js"></script>
+<script src="st-map.js"></script>
+<script src="geo-ne.js"></script>
+<script src="st-geo.js"></script>
+<script src="st-social.js"></script>
+<script src="st-socialsim.js"></script>
+<script src="st-quran.js"></script>
+<script src="st-papermorph.js"></script>
+<script src="st-alpha.js"></script>
+<script src="st-export.js"></script>
+<script src="st-tsc.js"></script>
+<script src="uxclose.js"></script>
+<script src="st-stickman.js"></script>
+<script src="st-card.js"></script>
+<script src="card3d.js"></script>
+<script src="world.js"></script>
+<script src="st-sound.js"></script>
+<script src="alley.js"></script>
+<script src="st-world.js"></script>
 <script src="sbkeys.js"></script>
 <script src="chargallery.js"></script>
 <script src="cartoon2d.js"></script>
-<script defer src="cardpresets.js"></script>
-
-
-
-
-<script defer src="st-prewarm.js"></script>
-
-
-<script defer src="render-queue.js"></script>
-<script defer src="chime.js"></script>
-<script defer src="keyhelp.js"></script>
-<script defer src="lumakey.js"></script>
-<script defer src="ckey.js"></script>
-<script defer src="efx.js"></script>
-<script defer src="marq.js"></script>
-<script defer src="hdrc.js"></script>
-<script defer src="split.js"></script>
-<script defer src="tlbars.js"></script>
-<script defer src="drag.js"></script>
-<script defer src="fxmenu.js"></script>
-<script defer src="nav.js"></script>
-<script defer src="trans2.js"></script>
-<script defer src="trans3.js"></script>
-<script defer src="trans4.js"></script>
+<script src="cardpresets.js"></script>
+<script src="st-rig2d.js"></script>
+<script src="st-templates.js"></script>
+<script src="st-styles.js"></script>
+<script src="st-svg.js"></script>
+<script src="st-prewarm.js"></script>
+<script src="st-char3d.js"></script>
+<script src="st-toon2d.js"></script>
+<script src="render-queue.js"></script>
+<script src="chime.js"></script>
+<script src="keyhelp.js"></script>
+<script src="lumakey.js"></script>
+<script src="ckey.js"></script>
+<script src="efx.js"></script>
+<script src="marq.js"></script>
+<script src="hdrc.js"></script>
+<script src="split.js"></script>
+<script src="tlbars.js"></script>
+<script src="drag.js"></script>
+<script src="fxmenu.js"></script>
+<script src="nav.js"></script>
+<script src="trans2.js"></script>
+<script src="trans3.js"></script>
+<script src="trans4.js"></script>
 <script src="trans5.js"></script>
 <script src="trans6.js"></script>
 <script src="anim7.js"></script>
 <script src="presets-lib.js"></script>
-<script defer src="lib.js"></script>
-<script defer src="qmode.js"></script>
-<script defer src="audio-panel.js"></script>
-<script defer src="grade.js"></script>
-<script defer src="scopes.js"></script>
-<script defer src="volband.js"></script>
-<script defer src="afxcopy.js"></script>
-<script defer src="speedpanel.js"></script>
-<script defer src="fxpick.js"></script>
-<script defer src="hslsec.js"></script>
-<script defer src="tonemap.js"></script>
-<script defer src="codeanim.js"></script>
-<script defer src="voice.js"></script>
+<script src="lib.js"></script>
+<script src="qmode.js"></script>
+<script src="audio-panel.js"></script>
+<script src="grade.js"></script>
+<script src="scopes.js"></script>
+<script src="volband.js"></script>
+<script src="afxcopy.js"></script>
+<script src="speedpanel.js"></script>
+<script src="fxpick.js"></script>
+<script src="hslsec.js"></script>
+<script src="tonemap.js"></script>
+<script src="codeanim.js"></script>
+<script src="voice.js"></script>
 
 <script>
 function _mobFix(){
@@ -643,6 +671,7 @@ addEventListener("load",_mobFix);setTimeout(_mobFix,600);setTimeout(_mobFix,2000
 <script src="audit.js"></script>
 <script src="numwheel.js"></script>
 <script src="uitheme.js"></script>
-
-<script defer src="allnav.js"></script>
+<script src="st-handwrite.js"></script>
+<script src="allnav.js"></script>
+<script src="ui-shell.js"></script>
 </body></html>

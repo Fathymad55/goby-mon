@@ -1,8 +1,4 @@
-/* شريطين تمرير ظاهرين للتايم لاين: أفقي (الوقت) ورأسي (المسارات)، بيتسحبوا بلمس وماوس، متزامنين مع التمرير والزوم. وبيزامن عمود أسماء المسارات مع التمرير الرأسي. كود أصلي بتاعنا. */
-(function(){
- if(window.TLBARS)return;const sc=document.getElementById("scroll"),wrap=document.getElementById("tlwrap"),names=document.getElementById("names"),inner=document.getElementById("inner");
- if(!sc||!wrap||!names||!inner)return;wrap.style.position="relative";
- const css=document.createElement("style");css.textContent=`
+(()=>{(function(){if(window.TLBARS)return;const t=document.getElementById("scroll"),h=document.getElementById("tlwrap"),w=document.getElementById("names"),L=document.getElementById("inner");if(!t||!h||!w||!L)return;h.style.position="relative";const b=document.createElement("style");b.textContent=`
  #scroll{scrollbar-width:none!important}#scroll::-webkit-scrollbar{display:none!important}
  #inner{margin-bottom:16px}
  #names{overflow:hidden;clip-path:inset(26px 0 0 0)}
@@ -12,34 +8,4 @@
  .tlbar i:hover,.tlbar.on i{background:#6c8cff}
  .tlbar.off i{opacity:.35}
  #tlbH{height:12px}#tlbH i{top:1px;height:10px}
- #tlbV{width:12px}#tlbV i{left:1px;width:10px}`;
- document.head.appendChild(css);
- const H=document.createElement("div"),V=document.createElement("div");H.id="tlbH";V.id="tlbV";H.className=V.className="tlbar";
- const hi=document.createElement("i"),vi=document.createElement("i");H.appendChild(hi);V.appendChild(vi);wrap.appendChild(H);wrap.appendChild(V);
- const RULER=26;
- function layout(){const wr=wrap.getBoundingClientRect(),s=sc.getBoundingClientRect();
-  H.style.left=(s.left-wr.left+2)+"px";H.style.width=(s.width-18)+"px";H.style.top=(s.bottom-wr.top-13)+"px";
-  V.style.left=(s.right-wr.left-13)+"px";V.style.top=(s.top-wr.top+RULER+2)+"px";V.style.height=(s.height-RULER-18)+"px"}
- function upd(){layout();
-  names.style.setProperty("--sy",sc.scrollTop+"px");
-  const cw=sc.clientWidth,sw=sc.scrollWidth,tw=H.clientWidth;const tw_=Math.max(36,tw*cw/sw);const maxL=sw-cw;
-  H.classList.toggle("off",maxL<=1);hi.style.width=Math.min(tw,tw_)+"px";hi.style.left=(maxL>1?sc.scrollLeft/maxL*(tw-tw_):0)+"px";
-  const ch=sc.clientHeight-RULER,sh=sc.scrollHeight-RULER,th=V.clientHeight;const th_=Math.max(36,th*ch/Math.max(sh,1));const maxT=sh-ch;
-  V.classList.toggle("off",maxT<=1);vi.style.height=Math.min(th,th_)+"px";vi.style.top=(maxT>1?sc.scrollTop/maxT*(th-th_):0)+"px"}
- sc.addEventListener("scroll",upd,{passive:true});addEventListener("resize",()=>setTimeout(upd,50));
- try{new ResizeObserver(upd).observe(inner);new ResizeObserver(upd).observe(sc)}catch(_){}
- setInterval(upd,700);
- function drag(el,thumb,axis){
-  thumb.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();el.classList.add("on");try{thumb.setPointerCapture(e.pointerId)}catch(_){}
-   const p0=axis==="x"?e.clientX:e.clientY,s0=axis==="x"?sc.scrollLeft:sc.scrollTop;
-   const mv=ev=>{const p=axis==="x"?ev.clientX:ev.clientY;
-    if(axis==="x"){const tw=el.clientWidth-thumb.offsetWidth,maxL=sc.scrollWidth-sc.clientWidth;sc.scrollLeft=s0+(p-p0)*(tw>0?maxL/tw:0)}
-    else{const th=el.clientHeight-thumb.offsetHeight,maxT=sc.scrollHeight-sc.clientHeight;sc.scrollTop=s0+(p-p0)*(th>0?maxT/th:0)}};
-   const up=()=>{el.classList.remove("on");thumb.removeEventListener("pointermove",mv);thumb.removeEventListener("pointerup",up);thumb.removeEventListener("pointercancel",up)};
-   thumb.addEventListener("pointermove",mv);thumb.addEventListener("pointerup",up);thumb.addEventListener("pointercancel",up)});
-  el.addEventListener("pointerdown",e=>{if(e.target!==el)return;e.preventDefault();const r=thumb.getBoundingClientRect();
-   if(axis==="x")sc.scrollLeft+=(e.clientX<r.left?-1:1)*sc.clientWidth*.85;else sc.scrollTop+=(e.clientY<r.top?-1:1)*sc.clientHeight*.85})}
- drag(H,hi,"x");drag(V,vi,"y");
- setTimeout(upd,200);upd();
- window.TLBARS={upd};
-})();
+ #tlbV{width:12px}#tlbV i{left:1px;width:10px}`,document.head.appendChild(b);const i=document.createElement("div"),l=document.createElement("div");i.id="tlbH",l.id="tlbV",i.className=l.className="tlbar";const x=document.createElement("i"),u=document.createElement("i");i.appendChild(x),l.appendChild(u),h.appendChild(i),h.appendChild(l);const v=26;function H(){const n=h.getBoundingClientRect(),e=t.getBoundingClientRect();i.style.left=e.left-n.left+2+"px",i.style.width=e.width-18+"px",i.style.top=e.bottom-n.top-13+"px",l.style.left=e.right-n.left-13+"px",l.style.top=e.top-n.top+v+2+"px",l.style.height=e.height-v-18+"px"}function c(){H(),w.style.setProperty("--sy",t.scrollTop+"px");const n=t.clientWidth,e=t.scrollWidth,s=i.clientWidth,o=Math.max(36,s*n/e),r=e-n;i.classList.toggle("off",r<=1),x.style.width=Math.min(s,o)+"px",x.style.left=(r>1?t.scrollLeft/r*(s-o):0)+"px";const f=t.clientHeight-v,m=t.scrollHeight-v,a=l.clientHeight,d=Math.max(36,a*f/Math.max(m,1)),p=m-f;l.classList.toggle("off",p<=1),u.style.height=Math.min(a,d)+"px",u.style.top=(p>1?t.scrollTop/p*(a-d):0)+"px"}t.addEventListener("scroll",c,{passive:!0}),addEventListener("resize",()=>setTimeout(c,50));try{new ResizeObserver(c).observe(L),new ResizeObserver(c).observe(t)}catch{}setInterval(c,700);function E(n,e,s){e.addEventListener("pointerdown",o=>{o.preventDefault(),o.stopPropagation(),n.classList.add("on");try{e.setPointerCapture(o.pointerId)}catch{}const r=s==="x"?o.clientX:o.clientY,f=s==="x"?t.scrollLeft:t.scrollTop,m=d=>{const p=s==="x"?d.clientX:d.clientY;if(s==="x"){const g=n.clientWidth-e.offsetWidth,y=t.scrollWidth-t.clientWidth;t.scrollLeft=f+(p-r)*(g>0?y/g:0)}else{const g=n.clientHeight-e.offsetHeight,y=t.scrollHeight-t.clientHeight;t.scrollTop=f+(p-r)*(g>0?y/g:0)}},a=()=>{n.classList.remove("on"),e.removeEventListener("pointermove",m),e.removeEventListener("pointerup",a),e.removeEventListener("pointercancel",a)};e.addEventListener("pointermove",m),e.addEventListener("pointerup",a),e.addEventListener("pointercancel",a)}),n.addEventListener("pointerdown",o=>{if(o.target!==n)return;o.preventDefault();const r=e.getBoundingClientRect();s==="x"?t.scrollLeft+=(o.clientX<r.left?-1:1)*t.clientWidth*.85:t.scrollTop+=(o.clientY<r.top?-1:1)*t.clientHeight*.85})}E(i,x,"x"),E(l,u,"y"),setTimeout(c,200),c(),window.TLBARS={upd:c}})();})();

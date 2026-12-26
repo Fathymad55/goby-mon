@@ -1,3 +1,4 @@
+// @ts-check
 /*!
  * TL2 — timeline component for Goby mon (web + desktop).
  * Self-contained: no dependencies, injects its own styles, draws lanes on canvas

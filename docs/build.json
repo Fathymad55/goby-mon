@@ -1,0 +1,1379 @@
+{
+  "version": "0.99.468",
+  "built": "2026-12-26T16:07:01.692Z",
+  "scripts": 229,
+  "bytesIn": 4927471,
+  "bytesOut": 4485174,
+  "files": [
+    {
+      "file": "audiolife.js",
+      "bytesIn": 3951,
+      "bytesOut": 2246
+    },
+    {
+      "file": "expsafe.js",
+      "bytesIn": 4956,
+      "bytesOut": 4586
+    },
+    {
+      "file": "imgcache.js",
+      "bytesIn": 1713,
+      "bytesOut": 767
+    },
+    {
+      "file": "aspectui.js",
+      "bytesIn": 8035,
+      "bytesOut": 6710
+    },
+    {
+      "file": "topbarfit.js",
+      "bytesIn": 12529,
+      "bytesOut": 8211
+    },
+    {
+      "file": "imggen.js",
+      "bytesIn": 17981,
+      "bytesOut": 16250
+    },
+    {
+      "file": "imgmotion.js",
+      "bytesIn": 6409,
+      "bytesOut": 5694
+    },
+    {
+      "file": "recorder.js",
+      "bytesIn": 8521,
+      "bytesOut": 7997
+    },
+    {
+      "file": "voicerec.js",
+      "bytesIn": 10341,
+      "bytesOut": 10135
+    },
+    {
+      "file": "capui.js",
+      "bytesIn": 10867,
+      "bytesOut": 11440
+    },
+    {
+      "file": "demoproj.js",
+      "bytesIn": 2443,
+      "bytesOut": 2632
+    },
+    {
+      "file": "vendor/anime.min.js",
+      "bytesIn": 131047,
+      "bytesOut": 131914
+    },
+    {
+      "file": "vendor/tween.min.js",
+      "bytesIn": 49628,
+      "bytesOut": 13121
+    },
+    {
+      "file": "vendor/kute.min.js",
+      "bytesIn": 49587,
+      "bytesOut": 49966
+    },
+    {
+      "file": "vendor/lottie.min.js",
+      "bytesIn": 305704,
+      "bytesOut": 305657
+    },
+    {
+      "file": "vendor/lame.min.js",
+      "bytesIn": 156043,
+      "bytesOut": 155579
+    },
+    {
+      "file": "vendor/webm-muxer.js",
+      "bytesIn": 69873,
+      "bytesOut": 30395
+    },
+    {
+      "file": "vendor/wbicons.js",
+      "bytesIn": 30006,
+      "bytesOut": 36665
+    },
+    {
+      "file": "icons.js",
+      "bytesIn": 3949,
+      "bytesOut": 3420
+    },
+    {
+      "file": "i18n.js",
+      "bytesIn": 11959,
+      "bytesOut": 12161
+    },
+    {
+      "file": "errlog.js",
+      "bytesIn": 3627,
+      "bytesOut": 2691
+    },
+    {
+      "file": "fxpack.js",
+      "bytesIn": 165554,
+      "bytesOut": 154288
+    },
+    {
+      "file": "i18n-words.js",
+      "bytesIn": 3028,
+      "bytesOut": 4708
+    },
+    {
+      "file": "ds.js",
+      "bytesIn": 32012,
+      "bytesOut": 35119
+    },
+    {
+      "file": "wb.js",
+      "bytesIn": 9567,
+      "bytesOut": 9351
+    },
+    {
+      "file": "vendor/opentype.min.js",
+      "bytesIn": 245563,
+      "bytesOut": 245272
+    },
+    {
+      "file": "vendor/gsap.min.js",
+      "bytesIn": 73357,
+      "bytesOut": 70721
+    },
+    {
+      "file": "anim.js",
+      "bytesIn": 1790,
+      "bytesOut": 1089
+    },
+    {
+      "file": "camera.js",
+      "bytesIn": 7949,
+      "bytesOut": 7113
+    },
+    {
+      "file": "camclip.js",
+      "bytesIn": 1893,
+      "bytesOut": 700
+    },
+    {
+      "file": "effects.js",
+      "bytesIn": 20153,
+      "bytesOut": 20707
+    },
+    {
+      "file": "alley_parallax.js",
+      "bytesIn": 17431,
+      "bytesOut": 13170
+    },
+    {
+      "file": "sbdesign.js",
+      "bytesIn": 13391,
+      "bytesOut": 9733
+    },
+    {
+      "file": "sbprefabs.js",
+      "bytesIn": 9140,
+      "bytesOut": 7716
+    },
+    {
+      "file": "sbscenes.js",
+      "bytesIn": 72238,
+      "bytesOut": 61236
+    },
+    {
+      "file": "char2d.js",
+      "bytesIn": 4356,
+      "bytesOut": 2560
+    },
+    {
+      "file": "avatar2d.js",
+      "bytesIn": 15893,
+      "bytesOut": 10796
+    },
+    {
+      "file": "uilayout.js",
+      "bytesIn": 28640,
+      "bytesOut": 23991
+    },
+    {
+      "file": "sbfig3d.js",
+      "bytesIn": 6369,
+      "bytesOut": 4376
+    },
+    {
+      "file": "sbplaces.js",
+      "bytesIn": 6507,
+      "bytesOut": 5865
+    },
+    {
+      "file": "scenebuild.js",
+      "bytesIn": 21345,
+      "bytesOut": 27971
+    },
+    {
+      "file": "gltrans.js",
+      "bytesIn": 79455,
+      "bytesOut": 75914
+    },
+    {
+      "file": "mp4muxer.js",
+      "bytesIn": 74050,
+      "bytesOut": 31836
+    },
+    {
+      "file": "expsess.js",
+      "bytesIn": 6299,
+      "bytesOut": 3511
+    },
+    {
+      "file": "sfx.js",
+      "bytesIn": 3838,
+      "bytesOut": 3878
+    },
+    {
+      "file": "models3d.js",
+      "bytesIn": 17062,
+      "bytesOut": 17422
+    },
+    {
+      "file": "plates.js",
+      "bytesIn": 8960,
+      "bytesOut": 17381
+    },
+    {
+      "file": "bus.js",
+      "bytesIn": 39924,
+      "bytesOut": 35020
+    },
+    {
+      "file": "busedit.js",
+      "bytesIn": 10811,
+      "bytesOut": 9695
+    },
+    {
+      "file": "busindex.js",
+      "bytesIn": 2191,
+      "bytesOut": 2077
+    },
+    {
+      "file": "busscene.js",
+      "bytesIn": 6629,
+      "bytesOut": 5637
+    },
+    {
+      "file": "busmedia.js",
+      "bytesIn": 3185,
+      "bytesOut": 2718
+    },
+    {
+      "file": "asstdict.js",
+      "bytesIn": 3122,
+      "bytesOut": 3959
+    },
+    {
+      "file": "assistprofile.js",
+      "bytesIn": 5292,
+      "bytesOut": 9441
+    },
+    {
+      "file": "assistcraft.js",
+      "bytesIn": 14981,
+      "bytesOut": 28795
+    },
+    {
+      "file": "assistcaps.js",
+      "bytesIn": 3505,
+      "bytesOut": 6036
+    },
+    {
+      "file": "assistant.js",
+      "bytesIn": 44888,
+      "bytesOut": 39669
+    },
+    {
+      "file": "relay-client.js",
+      "bytesIn": 5888,
+      "bytesOut": 2805
+    },
+    {
+      "file": "bridge.js",
+      "bytesIn": 11172,
+      "bytesOut": 8433
+    },
+    {
+      "file": "store.js",
+      "bytesIn": 10869,
+      "bytesOut": 1541
+    },
+    {
+      "file": "capstyle.js",
+      "bytesIn": 7201,
+      "bytesOut": 3554
+    },
+    {
+      "file": "app.js",
+      "bytesIn": 522145,
+      "bytesOut": 501000
+    },
+    {
+      "file": "expguard.js",
+      "bytesIn": 4194,
+      "bytesOut": 3393
+    },
+    {
+      "file": "modload.js",
+      "bytesIn": 4400,
+      "bytesOut": 1899
+    },
+    {
+      "file": "fxchain.js",
+      "bytesIn": 8635,
+      "bytesOut": 8804
+    },
+    {
+      "file": "gradeassist.js",
+      "bytesIn": 5970,
+      "bytesOut": 7502
+    },
+    {
+      "file": "subjectmask.js",
+      "bytesIn": 2350,
+      "bytesOut": 1684
+    },
+    {
+      "file": "amask.js",
+      "bytesIn": 10593,
+      "bytesOut": 10611
+    },
+    {
+      "file": "ffimp.js",
+      "bytesIn": 7771,
+      "bytesOut": 5478
+    },
+    {
+      "file": "proxy.js",
+      "bytesIn": 2408,
+      "bytesOut": 2815
+    },
+    {
+      "file": "pvzoom.js",
+      "bytesIn": 5630,
+      "bytesOut": 5180
+    },
+    {
+      "file": "mb.js",
+      "bytesIn": 1326,
+      "bytesOut": 646
+    },
+    {
+      "file": "projinfo.js",
+      "bytesIn": 4098,
+      "bytesOut": 3673
+    },
+    {
+      "file": "layoutfit.js",
+      "bytesIn": 3433,
+      "bytesOut": 2821
+    },
+    {
+      "file": "facecore.js",
+      "bytesIn": 3945,
+      "bytesOut": 2679
+    },
+    {
+      "file": "facepuppet.js",
+      "bytesIn": 10197,
+      "bytesOut": 5795
+    },
+    {
+      "file": "facepuppet-track.js",
+      "bytesIn": 5215,
+      "bytesOut": 3230
+    },
+    {
+      "file": "objtrack.js",
+      "bytesIn": 6057,
+      "bytesOut": 3616
+    },
+    {
+      "file": "otrk-ui.js",
+      "bytesIn": 12082,
+      "bytesOut": 9882
+    },
+    {
+      "file": "ttsui.js",
+      "bytesIn": 9855,
+      "bytesOut": 11039
+    },
+    {
+      "file": "asr.js",
+      "bytesIn": 14693,
+      "bytesOut": 13087
+    },
+    {
+      "file": "tlgest.js",
+      "bytesIn": 4050,
+      "bytesOut": 2716
+    },
+    {
+      "file": "pstore.js",
+      "bytesIn": 22192,
+      "bytesOut": 21811
+    },
+    {
+      "file": "tpl-spec.js",
+      "bytesIn": 11909,
+      "bytesOut": 9944
+    },
+    {
+      "file": "tpl-camera.js",
+      "bytesIn": 5737,
+      "bytesOut": 3535
+    },
+    {
+      "file": "tpl-board.js",
+      "bytesIn": 13453,
+      "bytesOut": 7445
+    },
+    {
+      "file": "tpl-text.js",
+      "bytesIn": 5711,
+      "bytesOut": 3338
+    },
+    {
+      "file": "tpl-store.js",
+      "bytesIn": 11574,
+      "bytesOut": 8575
+    },
+    {
+      "file": "tpl-ui.js",
+      "bytesIn": 14088,
+      "bytesOut": 14133
+    },
+    {
+      "file": "vmask.js",
+      "bytesIn": 10379,
+      "bytesOut": 10677
+    },
+    {
+      "file": "cam3d.js",
+      "bytesIn": 29765,
+      "bytesOut": 24436
+    },
+    {
+      "file": "cam3presets.js",
+      "bytesIn": 34263,
+      "bytesOut": 46636
+    },
+    {
+      "file": "worklog.js",
+      "bytesIn": 4309,
+      "bytesOut": 2815
+    },
+    {
+      "file": "depthstack.js",
+      "bytesIn": 3706,
+      "bytesOut": 3652
+    },
+    {
+      "file": "expres.js",
+      "bytesIn": 8717,
+      "bytesOut": 8819
+    },
+    {
+      "file": "physx.js",
+      "bytesIn": 3139,
+      "bytesOut": 1500
+    },
+    {
+      "file": "cards.js",
+      "bytesIn": 62498,
+      "bytesOut": 47442
+    },
+    {
+      "file": "perf.js",
+      "bytesIn": 6132,
+      "bytesOut": 4895
+    },
+    {
+      "file": "fxpackui.js",
+      "bytesIn": 5446,
+      "bytesOut": 5536
+    },
+    {
+      "file": "p2d.js",
+      "bytesIn": 9494,
+      "bytesOut": 6546
+    },
+    {
+      "file": "settings.js",
+      "bytesIn": 37102,
+      "bytesOut": 49630
+    },
+    {
+      "file": "edit2.js",
+      "bytesIn": 5421,
+      "bytesOut": 5019
+    },
+    {
+      "file": "edit3.js",
+      "bytesIn": 4489,
+      "bytesOut": 3981
+    },
+    {
+      "file": "edit4.js",
+      "bytesIn": 7108,
+      "bytesOut": 6844
+    },
+    {
+      "file": "edit5.js",
+      "bytesIn": 6423,
+      "bytesOut": 5861
+    },
+    {
+      "file": "edit6.js",
+      "bytesIn": 8065,
+      "bytesOut": 8363
+    },
+    {
+      "file": "edit7.js",
+      "bytesIn": 15665,
+      "bytesOut": 15067
+    },
+    {
+      "file": "edit8.js",
+      "bytesIn": 5275,
+      "bytesOut": 5118
+    },
+    {
+      "file": "draw.js",
+      "bytesIn": 22499,
+      "bytesOut": 20640
+    },
+    {
+      "file": "edit9.js",
+      "bytesIn": 9261,
+      "bytesOut": 9226
+    },
+    {
+      "file": "viz.js",
+      "bytesIn": 4337,
+      "bytesOut": 3780
+    },
+    {
+      "file": "edit10.js",
+      "bytesIn": 6620,
+      "bytesOut": 5540
+    },
+    {
+      "file": "kfx.js",
+      "bytesIn": 5992,
+      "bytesOut": 5928
+    },
+    {
+      "file": "matte.js",
+      "bytesIn": 5956,
+      "bytesOut": 5442
+    },
+    {
+      "file": "mpath.js",
+      "bytesIn": 5015,
+      "bytesOut": 4857
+    },
+    {
+      "file": "kcurve.js",
+      "bytesIn": 6360,
+      "bytesOut": 6035
+    },
+    {
+      "file": "assx.js",
+      "bytesIn": 5806,
+      "bytesOut": 5051
+    },
+    {
+      "file": "sizeest.js",
+      "bytesIn": 1452,
+      "bytesOut": 1560
+    },
+    {
+      "file": "lutx.js",
+      "bytesIn": 3286,
+      "bytesOut": 3200
+    },
+    {
+      "file": "scenedet.js",
+      "bytesIn": 7195,
+      "bytesOut": 5760
+    },
+    {
+      "file": "autocut.js",
+      "bytesIn": 8455,
+      "bytesOut": 9152
+    },
+    {
+      "file": "beats.js",
+      "bytesIn": 4139,
+      "bytesOut": 3551
+    },
+    {
+      "file": "noise.js",
+      "bytesIn": 11144,
+      "bytesOut": 9092
+    },
+    {
+      "file": "pitch.js",
+      "bytesIn": 5714,
+      "bytesOut": 3418
+    },
+    {
+      "file": "xfd.js",
+      "bytesIn": 2647,
+      "bytesOut": 1171
+    },
+    {
+      "file": "trackauto.js",
+      "bytesIn": 6731,
+      "bytesOut": 5705
+    },
+    {
+      "file": "sidechain.js",
+      "bytesIn": 2532,
+      "bytesOut": 1287
+    },
+    {
+      "file": "chanmap.js",
+      "bytesIn": 4505,
+      "bytesOut": 4020
+    },
+    {
+      "file": "remux.js",
+      "bytesIn": 3705,
+      "bytesOut": 2850
+    },
+    {
+      "file": "freeze.js",
+      "bytesIn": 5418,
+      "bytesOut": 4742
+    },
+    {
+      "file": "groups.js",
+      "bytesIn": 2726,
+      "bytesOut": 3030
+    },
+    {
+      "file": "safeareas.js",
+      "bytesIn": 4952,
+      "bytesOut": 4562
+    },
+    {
+      "file": "nested.js",
+      "bytesIn": 10052,
+      "bytesOut": 9606
+    },
+    {
+      "file": "parent.js",
+      "bytesIn": 5132,
+      "bytesOut": 4684
+    },
+    {
+      "file": "mods.js",
+      "bytesIn": 6691,
+      "bytesOut": 6389
+    },
+    {
+      "file": "a12.js",
+      "bytesIn": 8786,
+      "bytesOut": 8393
+    },
+    {
+      "file": "audiofx.js",
+      "bytesIn": 16948,
+      "bytesOut": 12630
+    },
+    {
+      "file": "mg.js",
+      "bytesIn": 5212,
+      "bytesOut": 5580
+    },
+    {
+      "file": "mp.js",
+      "bytesIn": 5679,
+      "bytesOut": 5344
+    },
+    {
+      "file": "cv.js",
+      "bytesIn": 7061,
+      "bytesOut": 6395
+    },
+    {
+      "file": "presets.js",
+      "bytesIn": 9156,
+      "bytesOut": 8896
+    },
+    {
+      "file": "st-core.js",
+      "bytesIn": 7889,
+      "bytesOut": 5419
+    },
+    {
+      "file": "st-cpp3d.js",
+      "bytesIn": 11662,
+      "bytesOut": 10217
+    },
+    {
+      "file": "st-letters3d.js",
+      "bytesIn": 15783,
+      "bytesOut": 13963
+    },
+    {
+      "file": "st-particles.js",
+      "bytesIn": 6302,
+      "bytesOut": 7035
+    },
+    {
+      "file": "animimg.js",
+      "bytesIn": 3008,
+      "bytesOut": 1789
+    },
+    {
+      "file": "toolmedia.js",
+      "bytesIn": 13716,
+      "bytesOut": 10947
+    },
+    {
+      "file": "studio.js",
+      "bytesIn": 38215,
+      "bytesOut": 37169
+    },
+    {
+      "file": "st-carousel3d.js",
+      "bytesIn": 17231,
+      "bytesOut": 18128
+    },
+    {
+      "file": "st-charts.js",
+      "bytesIn": 21827,
+      "bytesOut": 22714
+    },
+    {
+      "file": "st-datanews.js",
+      "bytesIn": 12701,
+      "bytesOut": 12643
+    },
+    {
+      "file": "st-datacmp.js",
+      "bytesIn": 14274,
+      "bytesOut": 13796
+    },
+    {
+      "file": "st-datachips.js",
+      "bytesIn": 11609,
+      "bytesOut": 11639
+    },
+    {
+      "file": "st-fxlib.js",
+      "bytesIn": 6338,
+      "bytesOut": 5478
+    },
+    {
+      "file": "cpp3d-fx.js",
+      "bytesIn": 25335,
+      "bytesOut": 22126
+    },
+    {
+      "file": "cpp3d-fx2.js",
+      "bytesIn": 43553,
+      "bytesOut": 38633
+    },
+    {
+      "file": "st-motion.js",
+      "bytesIn": 31453,
+      "bytesOut": 28133
+    },
+    {
+      "file": "st-objects3d.js",
+      "bytesIn": 18641,
+      "bytesOut": 16295
+    },
+    {
+      "file": "st-map.js",
+      "bytesIn": 18538,
+      "bytesOut": 19204
+    },
+    {
+      "file": "geo-ne.js",
+      "bytesIn": 39276,
+      "bytesOut": 38716
+    },
+    {
+      "file": "st-geo.js",
+      "bytesIn": 40011,
+      "bytesOut": 43228
+    },
+    {
+      "file": "st-social.js",
+      "bytesIn": 7811,
+      "bytesOut": 7990
+    },
+    {
+      "file": "st-socialsim.js",
+      "bytesIn": 73964,
+      "bytesOut": 70567
+    },
+    {
+      "file": "st-quran.js",
+      "bytesIn": 24129,
+      "bytesOut": 19985
+    },
+    {
+      "file": "st-papermorph.js",
+      "bytesIn": 13614,
+      "bytesOut": 13274
+    },
+    {
+      "file": "st-alpha.js",
+      "bytesIn": 8917,
+      "bytesOut": 5957
+    },
+    {
+      "file": "st-export.js",
+      "bytesIn": 21405,
+      "bytesOut": 14238
+    },
+    {
+      "file": "st-tsc.js",
+      "bytesIn": 18429,
+      "bytesOut": 19612
+    },
+    {
+      "file": "uxclose.js",
+      "bytesIn": 3422,
+      "bytesOut": 2176
+    },
+    {
+      "file": "st-stickman.js",
+      "bytesIn": 74563,
+      "bytesOut": 72115
+    },
+    {
+      "file": "st-card.js",
+      "bytesIn": 70706,
+      "bytesOut": 61396
+    },
+    {
+      "file": "card3d.js",
+      "bytesIn": 6265,
+      "bytesOut": 3643
+    },
+    {
+      "file": "world.js",
+      "bytesIn": 110835,
+      "bytesOut": 72779
+    },
+    {
+      "file": "st-sound.js",
+      "bytesIn": 7892,
+      "bytesOut": 4774
+    },
+    {
+      "file": "alley.js",
+      "bytesIn": 73374,
+      "bytesOut": 56355
+    },
+    {
+      "file": "st-world.js",
+      "bytesIn": 29738,
+      "bytesOut": 35075
+    },
+    {
+      "file": "sbkeys.js",
+      "bytesIn": 12940,
+      "bytesOut": 10058
+    },
+    {
+      "file": "chargallery.js",
+      "bytesIn": 10096,
+      "bytesOut": 8662
+    },
+    {
+      "file": "cartoon2d.js",
+      "bytesIn": 8423,
+      "bytesOut": 5712
+    },
+    {
+      "file": "cardpresets.js",
+      "bytesIn": 19954,
+      "bytesOut": 36184
+    },
+    {
+      "file": "st-rig2d.js",
+      "bytesIn": 175432,
+      "bytesOut": 136829
+    },
+    {
+      "file": "st-templates.js",
+      "bytesIn": 8022,
+      "bytesOut": 8110
+    },
+    {
+      "file": "st-styles.js",
+      "bytesIn": 25280,
+      "bytesOut": 23532
+    },
+    {
+      "file": "st-svg.js",
+      "bytesIn": 19305,
+      "bytesOut": 16911
+    },
+    {
+      "file": "st-prewarm.js",
+      "bytesIn": 2523,
+      "bytesOut": 1330
+    },
+    {
+      "file": "st-char3d.js",
+      "bytesIn": 28318,
+      "bytesOut": 21398
+    },
+    {
+      "file": "st-toon2d.js",
+      "bytesIn": 4689,
+      "bytesOut": 5325
+    },
+    {
+      "file": "render-queue.js",
+      "bytesIn": 6804,
+      "bytesOut": 6773
+    },
+    {
+      "file": "chime.js",
+      "bytesIn": 6188,
+      "bytesOut": 5072
+    },
+    {
+      "file": "keyhelp.js",
+      "bytesIn": 7225,
+      "bytesOut": 9578
+    },
+    {
+      "file": "lumakey.js",
+      "bytesIn": 1967,
+      "bytesOut": 1584
+    },
+    {
+      "file": "ckey.js",
+      "bytesIn": 11001,
+      "bytesOut": 9398
+    },
+    {
+      "file": "efx.js",
+      "bytesIn": 13616,
+      "bytesOut": 13094
+    },
+    {
+      "file": "marq.js",
+      "bytesIn": 5986,
+      "bytesOut": 5537
+    },
+    {
+      "file": "hdrc.js",
+      "bytesIn": 3496,
+      "bytesOut": 3713
+    },
+    {
+      "file": "split.js",
+      "bytesIn": 3268,
+      "bytesOut": 3003
+    },
+    {
+      "file": "tlbars.js",
+      "bytesIn": 4094,
+      "bytesOut": 3248
+    },
+    {
+      "file": "drag.js",
+      "bytesIn": 9505,
+      "bytesOut": 6856
+    },
+    {
+      "file": "fxmenu.js",
+      "bytesIn": 7847,
+      "bytesOut": 8564
+    },
+    {
+      "file": "nav.js",
+      "bytesIn": 11318,
+      "bytesOut": 14530
+    },
+    {
+      "file": "trans2.js",
+      "bytesIn": 2339,
+      "bytesOut": 1659
+    },
+    {
+      "file": "trans3.js",
+      "bytesIn": 2887,
+      "bytesOut": 1663
+    },
+    {
+      "file": "trans4.js",
+      "bytesIn": 4104,
+      "bytesOut": 3161
+    },
+    {
+      "file": "trans5.js",
+      "bytesIn": 9701,
+      "bytesOut": 8003
+    },
+    {
+      "file": "trans6.js",
+      "bytesIn": 11028,
+      "bytesOut": 9370
+    },
+    {
+      "file": "anim7.js",
+      "bytesIn": 10069,
+      "bytesOut": 7726
+    },
+    {
+      "file": "presets-lib.js",
+      "bytesIn": 12729,
+      "bytesOut": 11262
+    },
+    {
+      "file": "lib.js",
+      "bytesIn": 27015,
+      "bytesOut": 25190
+    },
+    {
+      "file": "qmode.js",
+      "bytesIn": 2503,
+      "bytesOut": 2849
+    },
+    {
+      "file": "audio-panel.js",
+      "bytesIn": 15252,
+      "bytesOut": 12911
+    },
+    {
+      "file": "grade.js",
+      "bytesIn": 20877,
+      "bytesOut": 17167
+    },
+    {
+      "file": "scopes.js",
+      "bytesIn": 7507,
+      "bytesOut": 6018
+    },
+    {
+      "file": "volband.js",
+      "bytesIn": 4711,
+      "bytesOut": 4052
+    },
+    {
+      "file": "afxcopy.js",
+      "bytesIn": 2801,
+      "bytesOut": 2759
+    },
+    {
+      "file": "speedpanel.js",
+      "bytesIn": 8496,
+      "bytesOut": 7706
+    },
+    {
+      "file": "fxpick.js",
+      "bytesIn": 9989,
+      "bytesOut": 8461
+    },
+    {
+      "file": "hslsec.js",
+      "bytesIn": 8372,
+      "bytesOut": 6926
+    },
+    {
+      "file": "tonemap.js",
+      "bytesIn": 4842,
+      "bytesOut": 4496
+    },
+    {
+      "file": "codeanim.js",
+      "bytesIn": 27265,
+      "bytesOut": 29974
+    },
+    {
+      "file": "voice.js",
+      "bytesIn": 8659,
+      "bytesOut": 10728
+    },
+    {
+      "file": "st-bgcut.js",
+      "bytesIn": 31928,
+      "bytesOut": 25450
+    },
+    {
+      "file": "st-facepuppet.js",
+      "bytesIn": 19048,
+      "bytesOut": 18316
+    },
+    {
+      "file": "afxui.js",
+      "bytesIn": 4520,
+      "bytesOut": 5228
+    },
+    {
+      "file": "audit.js",
+      "bytesIn": 5418,
+      "bytesOut": 4912
+    },
+    {
+      "file": "numwheel.js",
+      "bytesIn": 8657,
+      "bytesOut": 6898
+    },
+    {
+      "file": "uitheme.js",
+      "bytesIn": 6165,
+      "bytesOut": 4327
+    },
+    {
+      "file": "st-handwrite.js",
+      "bytesIn": 15793,
+      "bytesOut": 13638
+    },
+    {
+      "file": "allnav.js",
+      "bytesIn": 9951,
+      "bytesOut": 8384
+    },
+    {
+      "file": "ui-shell.js",
+      "bytesIn": 38184,
+      "bytesOut": 33006
+    }
+  ],
+  "esm": [
+    "audiolife.js",
+    "expsafe.js",
+    "imgcache.js",
+    "aspectui.js",
+    "topbarfit.js",
+    "imggen.js",
+    "imgmotion.js",
+    "recorder.js",
+    "voicerec.js",
+    "capui.js",
+    "demoproj.js",
+    "icons.js",
+    "i18n.js",
+    "errlog.js",
+    "fxpack.js",
+    "i18n-words.js",
+    "ds.js",
+    "wb.js",
+    "anim.js",
+    "camera.js",
+    "camclip.js",
+    "effects.js",
+    "alley_parallax.js",
+    "sbdesign.js",
+    "sbprefabs.js",
+    "sbscenes.js",
+    "char2d.js",
+    "avatar2d.js",
+    "uilayout.js",
+    "sbfig3d.js",
+    "sbplaces.js",
+    "scenebuild.js",
+    "gltrans.js",
+    "mp4muxer.js",
+    "expsess.js",
+    "sfx.js",
+    "models3d.js",
+    "plates.js",
+    "bus.js",
+    "busedit.js",
+    "busindex.js",
+    "busscene.js",
+    "busmedia.js",
+    "asstdict.js",
+    "assistprofile.js",
+    "assistcraft.js",
+    "assistcaps.js",
+    "assistant.js",
+    "relay-client.js",
+    "bridge.js",
+    "store.js",
+    "capstyle.js",
+    "app.js",
+    "expguard.js",
+    "modload.js",
+    "fxchain.js",
+    "gradeassist.js",
+    "subjectmask.js",
+    "amask.js",
+    "ffimp.js",
+    "proxy.js",
+    "pvzoom.js",
+    "mb.js",
+    "projinfo.js",
+    "layoutfit.js",
+    "facecore.js",
+    "facepuppet.js",
+    "facepuppet-track.js",
+    "objtrack.js",
+    "otrk-ui.js",
+    "ttsui.js",
+    "asr.js",
+    "tlgest.js",
+    "pstore.js",
+    "tpl-spec.js",
+    "tpl-camera.js",
+    "tpl-board.js",
+    "tpl-text.js",
+    "tpl-store.js",
+    "tpl-ui.js",
+    "vmask.js",
+    "cam3d.js",
+    "cam3presets.js",
+    "worklog.js",
+    "depthstack.js",
+    "expres.js",
+    "physx.js",
+    "cards.js",
+    "perf.js",
+    "fxpackui.js",
+    "p2d.js",
+    "settings.js",
+    "edit2.js",
+    "edit3.js",
+    "edit4.js",
+    "edit5.js",
+    "edit6.js",
+    "edit7.js",
+    "edit8.js",
+    "draw.js",
+    "edit9.js",
+    "viz.js",
+    "edit10.js",
+    "kfx.js",
+    "matte.js",
+    "mpath.js",
+    "kcurve.js",
+    "assx.js",
+    "sizeest.js",
+    "lutx.js",
+    "scenedet.js",
+    "autocut.js",
+    "beats.js",
+    "noise.js",
+    "pitch.js",
+    "xfd.js",
+    "trackauto.js",
+    "sidechain.js",
+    "chanmap.js",
+    "remux.js",
+    "freeze.js",
+    "groups.js",
+    "safeareas.js",
+    "nested.js",
+    "parent.js",
+    "mods.js",
+    "a12.js",
+    "audiofx.js",
+    "mg.js",
+    "mp.js",
+    "cv.js",
+    "presets.js",
+    "st-core.js",
+    "st-cpp3d.js",
+    "st-letters3d.js",
+    "st-particles.js",
+    "animimg.js",
+    "toolmedia.js",
+    "studio.js",
+    "st-carousel3d.js",
+    "st-charts.js",
+    "st-datanews.js",
+    "st-datacmp.js",
+    "st-datachips.js",
+    "st-fxlib.js",
+    "cpp3d-fx.js",
+    "cpp3d-fx2.js",
+    "st-motion.js",
+    "st-objects3d.js",
+    "st-map.js",
+    "geo-ne.js",
+    "st-geo.js",
+    "st-social.js",
+    "st-socialsim.js",
+    "st-quran.js",
+    "st-papermorph.js",
+    "st-alpha.js",
+    "st-export.js",
+    "st-tsc.js",
+    "uxclose.js",
+    "st-stickman.js",
+    "st-card.js",
+    "card3d.js",
+    "world.js",
+    "st-sound.js",
+    "alley.js",
+    "st-world.js",
+    "sbkeys.js",
+    "chargallery.js",
+    "cartoon2d.js",
+    "cardpresets.js",
+    "st-rig2d.js",
+    "st-templates.js",
+    "st-styles.js",
+    "st-svg.js",
+    "st-prewarm.js",
+    "st-char3d.js",
+    "st-toon2d.js",
+    "render-queue.js",
+    "chime.js",
+    "keyhelp.js",
+    "lumakey.js",
+    "ckey.js",
+    "efx.js",
+    "marq.js",
+    "hdrc.js",
+    "split.js",
+    "tlbars.js",
+    "drag.js",
+    "fxmenu.js",
+    "nav.js",
+    "trans2.js",
+    "trans3.js",
+    "trans4.js",
+    "trans5.js",
+    "trans6.js",
+    "anim7.js",
+    "presets-lib.js",
+    "lib.js",
+    "qmode.js",
+    "audio-panel.js",
+    "grade.js",
+    "scopes.js",
+    "volband.js",
+    "afxcopy.js",
+    "speedpanel.js",
+    "fxpick.js",
+    "hslsec.js",
+    "tonemap.js",
+    "codeanim.js",
+    "voice.js",
+    "st-bgcut.js",
+    "st-facepuppet.js",
+    "afxui.js",
+    "audit.js",
+    "numwheel.js",
+    "uitheme.js",
+    "st-handwrite.js",
+    "allnav.js",
+    "ui-shell.js",
+    "fxall.js",
+    "sect.js"
+  ],
+  "hash": "e15ca0160782e463"
+}

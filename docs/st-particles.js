@@ -1,99 +1,17 @@
-/* st-particles.js — أداة جزيئات: 147 بريست من particle-presets.json، بتتحسب من الزمن مباشرة
-   فالمعاينة = التصدير، وكل باراميتر في PARAMS.md ظاهر كسلايدر على الكليب. */
-(function(){
- const ID="particles";
- const CATAR={fire:"نار",smoke:"دخان",sparks:"شرر",explosions:"انفجارات",particles:"جسيمات",
-  "light-leaks":"تسريب ضوء",bokeh:"بوكيه","dust-grain":"غبار وحبيبات",impacts:"اصطدامات",weather:"طقس",horror:"رعب"};
- const DEF={presetId:"fire-01",count:0,direction:null,spread:null,speed:1,size:1,gravity:null,
-  turbulence:null,opacity:null,lifetime:1,hue:0,bg:"#00000000",dur:3,w:1080,h:1920};
-
- function pre(p){
-  const P=window.P2D; if(!P)return null;
-  const base=P.get(p.presetId)||P.presets[0]; if(!base)return null;
-  return base;
- }
- function live(p){
-  const L={};
-  if(p.count) L.count=p.count;
-  if(p.direction!=null&&p.direction!=="") L.direction=+p.direction;
-  if(p.spread!=null&&p.spread!=="") L.spread=+p.spread;
-  if(p.speed&&p.speed!==1) L.speed=+p.speed;
-  if(p.size&&p.size!==1) L.size=+p.size;
-  if(p.gravity!=null&&p.gravity!=="") L.gravity=+p.gravity;
-  if(p.turbulence!=null&&p.turbulence!=="") L.turbulence=+p.turbulence;
-  if(p.opacity!=null&&p.opacity!=="") L.opacity=+p.opacity;
-  if(p.lifetime&&p.lifetime!==1) L.lifetime=+p.lifetime;
-  if(p.hue) L.hue=+p.hue;
-  return L;
- }
- function render(cv,p,t){
-  const ctx=cv.getContext("2d");
-  ctx.clearRect(0,0,cv.width,cv.height);
-  if(p.bg&&p.bg!=="#00000000"&&p.bg!=="transparent"){ctx.fillStyle=p.bg;ctx.fillRect(0,0,cv.width,cv.height)}
-  if(!window.P2D||!window.P2D.presets.length){
-   ctx.fillStyle="#ff9c9c";ctx.font="700 22px Cairo,sans-serif";ctx.textAlign="center";
-   ctx.fillText("البريستات لسه بتتحمّل…",cv.width/2,cv.height/2);return;
-  }
-  const b=pre(p); if(!b)return;
-  const dur=Math.max(.2,p.dur||3);
-  const isBurst=(b.spawn&&b.spawn.mode==="burst");
-  const loopOn=(p.loop==null)?!isBurst:!!p.loop;
-  /* التيارات المستمرة (مطر/دخان/شرر) بتمشي على الزمن المطلق: كل جزئية بتعيد تدوير
-     دورة حياتها لوحدها جوه المحرك، فمفيش قطع ولا قفزة عند حدود المدة */
-  const lt=isBurst?(loopOn?(t%dur):t):t;
-  if(isBurst&&!loopOn&&t>dur)return;
-  const clip={p:{pre:b,live:live(p)},dur:dur};
-  try{window.P2D.draw(ctx,clip,lt,cv.width,cv.height)}catch(e){}
- }
- function ui(h,ctx){
-  const p=ctx.get(), P=window.P2D;
-  const list=(P&&P.presets)||[];
-  let opts="";
-  Object.keys(CATAR).forEach(function(c){
-   const L2=list.filter(x=>x.cat===c); if(!L2.length)return;
-   opts+='<optgroup label="'+CATAR[c]+'">'+L2.map(x=>'<option value="'+x.id+'"'+(p.presetId===x.id?' selected':'')+'>'+x.ar+'</option>').join("")+'</optgroup>';
-  });
-  const rng=(k,lbl,mn,mx,st,val)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${val}</span></label>
-   <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${val}">`;
-  h.innerHTML=`<label class="ds-lab">البريست (${list.length})</label>
-   <select class="ds-in" id="pPre">${opts||'<option>لسه بيتحمّل…</option>'}</select>
-   ${rng("count","عدد الجزيئات",0,400,5,p.count||0)}
-   ${rng("speed","السرعة (×)",0.1,3,.05,p.speed||1)}
-   ${rng("size","الحجم (×)",0.2,3,.05,p.size||1)}
-   ${rng("lifetime","العمر (×)",0.2,3,.05,p.lifetime||1)}
-   ${rng("direction","الاتجاه (درجة، 0=فوق)",0,360,5,p.direction==null?0:p.direction)}
-   ${rng("spread","زاوية الانتشار",0,360,5,p.spread==null?0:p.spread)}
-   ${rng("gravity","الجاذبية",-1,3,.05,p.gravity==null?0:p.gravity)}
-   ${rng("turbulence","الاضطراب",0,0.3,.005,p.turbulence==null?0:p.turbulence)}
-   ${rng("opacity","الشفافية",0,1,.05,p.opacity==null?1:p.opacity)}
-   ${rng("hue","إزاحة اللون (درجة)",0,360,5,p.hue||0)}
-   <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">الخلفية</label><input type="color" data-c="bg" value="${(p.bg||"#00000000").slice(0,7)}"></div></div>
-   <label class="ds-lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pLoop"${p.loop?" checked":""}> تكرار المؤثر (burst = مرة واحدة افتراضي)</label>
-   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="pClr">رجّع باراميترات البريست</button></div>
-   <p class="ds-note">كل فريم بيتحسب من الزمن مباشرة — نفس الشكل في المعاينة والتصدير، والـseek مظبوط.</p>`;
-  const sel=h.querySelector("#pPre");
-  if(sel)sel.onchange=()=>{
-   const pr=(window.P2D&&window.P2D.get(sel.value))||{};
-   const o={presetId:sel.value,count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0};
-   if(pr.duration)o.dur=pr.duration;
-   ctx.set(o,true);
-  };
-  h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{
-   const k=r.dataset.k, lbl=h.querySelector(`[data-v="${k}"]`);
-   if(lbl)lbl.textContent=r.value;
-   const o={};o[k]=+r.value;ctx.set(o);
-  });
-  h.querySelectorAll("input[type=color]").forEach(c=>c.oninput=()=>ctx.set({[c.dataset.c]:c.value}));
-  const lk=h.querySelector("#pLoop");
-  if(lk)lk.onchange=()=>ctx.set({loop:lk.checked},true);
-  const clr=h.querySelector("#pClr");
-  if(clr)clr.onclick=()=>ctx.set({count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0},true);
- }
- STC.reg({id:ID,name:"جزيئات",cat:"مؤثرات",icon:IG("fx",16),
-  desc:"147 بريست جزيئات: نار، دخان، شرر، انفجارات، بوكيه، غبار، طقس — بباراميترات كاملة",
-  help:"اختار بريست واضبط العدد والسرعة والحجم والاتجاه والجاذبية واللون. بيتحسب من الزمن مباشرة فالمعاينة هي التصدير.",
-  defaults:()=>Object.assign({},DEF),
-  size:p=>({w:p.w,h:p.h}),
-  render,ui,destroy(){}
- });
-})();
+(()=>{(function(){const y="particles",g={fire:"\u0646\u0627\u0631",smoke:"\u062F\u062E\u0627\u0646",sparks:"\u0634\u0631\u0631",explosions:"\u0627\u0646\u0641\u062C\u0627\u0631\u0627\u062A",particles:"\u062C\u0633\u064A\u0645\u0627\u062A","light-leaks":"\u062A\u0633\u0631\u064A\u0628 \u0636\u0648\u0621",bokeh:"\u0628\u0648\u0643\u064A\u0647","dust-grain":"\u063A\u0628\u0627\u0631 \u0648\u062D\u0628\u064A\u0628\u0627\u062A",impacts:"\u0627\u0635\u0637\u062F\u0627\u0645\u0627\u062A",weather:"\u0637\u0642\u0633",horror:"\u0631\u0639\u0628"},h={presetId:"fire-01",count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0,bg:"#00000000",dur:3,w:1080,h:1920};function w(e){const t=window.P2D;if(!t)return null;const l=t.get(e.presetId)||t.presets[0];return l||null}function $(e){const t={};return e.count&&(t.count=e.count),e.direction!=null&&e.direction!==""&&(t.direction=+e.direction),e.spread!=null&&e.spread!==""&&(t.spread=+e.spread),e.speed&&e.speed!==1&&(t.speed=+e.speed),e.size&&e.size!==1&&(t.size=+e.size),e.gravity!=null&&e.gravity!==""&&(t.gravity=+e.gravity),e.turbulence!=null&&e.turbulence!==""&&(t.turbulence=+e.turbulence),e.opacity!=null&&e.opacity!==""&&(t.opacity=+e.opacity),e.lifetime&&e.lifetime!==1&&(t.lifetime=+e.lifetime),e.hue&&(t.hue=+e.hue),t}function m(e,t,l){const s=e.getContext("2d");if(s.clearRect(0,0,e.width,e.height),t.bg&&t.bg!=="#00000000"&&t.bg!=="transparent"&&(s.fillStyle=t.bg,s.fillRect(0,0,e.width,e.height)),!window.P2D||!window.P2D.presets.length){s.fillStyle="#ff9c9c",s.font="700 22px Cairo,sans-serif",s.textAlign="center",s.fillText("\u0627\u0644\u0628\u0631\u064A\u0633\u062A\u0627\u062A \u0644\u0633\u0647 \u0628\u062A\u062A\u062D\u0645\u0651\u0644\u2026",e.width/2,e.height/2);return}const u=w(t);if(!u)return;const c=Math.max(.2,t.dur||3),n=u.spawn&&u.spawn.mode==="burst",a=t.loop==null?!n:!!t.loop,d=n&&a?l%c:l;if(n&&!a&&l>c)return;const p={p:{pre:u,live:$(t)},dur:c};try{window.P2D.draw(s,p,d,e.width,e.height)}catch{}}function v(e,t){const l=t.get(),s=window.P2D,u=s&&s.presets||[];let c="";Object.keys(g).forEach(function(i){const o=u.filter(r=>r.cat===i);o.length&&(c+='<optgroup label="'+g[i]+'">'+o.map(r=>'<option value="'+r.id+'"'+(l.presetId===r.id?" selected":"")+">"+r.ar+"</option>").join("")+"</optgroup>")});const n=(i,o,r,f,k,b)=>`<label class="ds-lab">${o}<span class="ds-slv" data-v="${i}">${b}</span></label>
+   <input type="range" data-k="${i}" min="${r}" max="${f}" step="${k}" value="${b}">`;e.innerHTML=`<label class="ds-lab">\u0627\u0644\u0628\u0631\u064A\u0633\u062A (${u.length})</label>
+   <select class="ds-in" id="pPre">${c||"<option>\u0644\u0633\u0647 \u0628\u064A\u062A\u062D\u0645\u0651\u0644\u2026</option>"}</select>
+   ${n("count","\u0639\u062F\u062F \u0627\u0644\u062C\u0632\u064A\u0626\u0627\u062A",0,400,5,l.count||0)}
+   ${n("speed","\u0627\u0644\u0633\u0631\u0639\u0629 (\xD7)",.1,3,.05,l.speed||1)}
+   ${n("size","\u0627\u0644\u062D\u062C\u0645 (\xD7)",.2,3,.05,l.size||1)}
+   ${n("lifetime","\u0627\u0644\u0639\u0645\u0631 (\xD7)",.2,3,.05,l.lifetime||1)}
+   ${n("direction","\u0627\u0644\u0627\u062A\u062C\u0627\u0647 (\u062F\u0631\u062C\u0629\u060C 0=\u0641\u0648\u0642)",0,360,5,l.direction==null?0:l.direction)}
+   ${n("spread","\u0632\u0627\u0648\u064A\u0629 \u0627\u0644\u0627\u0646\u062A\u0634\u0627\u0631",0,360,5,l.spread==null?0:l.spread)}
+   ${n("gravity","\u0627\u0644\u062C\u0627\u0630\u0628\u064A\u0629",-1,3,.05,l.gravity==null?0:l.gravity)}
+   ${n("turbulence","\u0627\u0644\u0627\u0636\u0637\u0631\u0627\u0628",0,.3,.005,l.turbulence==null?0:l.turbulence)}
+   ${n("opacity","\u0627\u0644\u0634\u0641\u0627\u0641\u064A\u0629",0,1,.05,l.opacity==null?1:l.opacity)}
+   ${n("hue","\u0625\u0632\u0627\u062D\u0629 \u0627\u0644\u0644\u0648\u0646 (\u062F\u0631\u062C\u0629)",0,360,5,l.hue||0)}
+   <div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">\u0627\u0644\u062E\u0644\u0641\u064A\u0629</label><input type="color" data-c="bg" value="${(l.bg||"#00000000").slice(0,7)}"></div></div>
+   <label class="ds-lab" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="pLoop"${l.loop?" checked":""}> \u062A\u0643\u0631\u0627\u0631 \u0627\u0644\u0645\u0624\u062B\u0631 (burst = \u0645\u0631\u0629 \u0648\u0627\u062D\u062F\u0629 \u0627\u0641\u062A\u0631\u0627\u0636\u064A)</label>
+   <div class="ds-acts" style="margin-top:8px"><button class="ds-btn" id="pClr">\u0631\u062C\u0651\u0639 \u0628\u0627\u0631\u0627\u0645\u064A\u062A\u0631\u0627\u062A \u0627\u0644\u0628\u0631\u064A\u0633\u062A</button></div>
+   <p class="ds-note">\u0643\u0644 \u0641\u0631\u064A\u0645 \u0628\u064A\u062A\u062D\u0633\u0628 \u0645\u0646 \u0627\u0644\u0632\u0645\u0646 \u0645\u0628\u0627\u0634\u0631\u0629 \u2014 \u0646\u0641\u0633 \u0627\u0644\u0634\u0643\u0644 \u0641\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631\u060C \u0648\u0627\u0644\u0640seek \u0645\u0638\u0628\u0648\u0637.</p>`;const a=e.querySelector("#pPre");a&&(a.onchange=()=>{const i=window.P2D&&window.P2D.get(a.value)||{},o={presetId:a.value,count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0};i.duration&&(o.dur=i.duration),t.set(o,!0)}),e.querySelectorAll("input[type=range]").forEach(i=>i.oninput=()=>{const o=i.dataset.k,r=e.querySelector(`[data-v="${o}"]`);r&&(r.textContent=i.value);const f={};f[o]=+i.value,t.set(f)}),e.querySelectorAll("input[type=color]").forEach(i=>i.oninput=()=>t.set({[i.dataset.c]:i.value}));const d=e.querySelector("#pLoop");d&&(d.onchange=()=>t.set({loop:d.checked},!0));const p=e.querySelector("#pClr");p&&(p.onclick=()=>t.set({count:0,direction:null,spread:null,speed:1,size:1,gravity:null,turbulence:null,opacity:null,lifetime:1,hue:0},!0))}STC.reg({id:y,name:"\u062C\u0632\u064A\u0626\u0627\u062A",cat:"\u0645\u0624\u062B\u0631\u0627\u062A",icon:IG("fx",16),desc:"147 \u0628\u0631\u064A\u0633\u062A \u062C\u0632\u064A\u0626\u0627\u062A: \u0646\u0627\u0631\u060C \u062F\u062E\u0627\u0646\u060C \u0634\u0631\u0631\u060C \u0627\u0646\u0641\u062C\u0627\u0631\u0627\u062A\u060C \u0628\u0648\u0643\u064A\u0647\u060C \u063A\u0628\u0627\u0631\u060C \u0637\u0642\u0633 \u2014 \u0628\u0628\u0627\u0631\u0627\u0645\u064A\u062A\u0631\u0627\u062A \u0643\u0627\u0645\u0644\u0629",help:"\u0627\u062E\u062A\u0627\u0631 \u0628\u0631\u064A\u0633\u062A \u0648\u0627\u0636\u0628\u0637 \u0627\u0644\u0639\u062F\u062F \u0648\u0627\u0644\u0633\u0631\u0639\u0629 \u0648\u0627\u0644\u062D\u062C\u0645 \u0648\u0627\u0644\u0627\u062A\u062C\u0627\u0647 \u0648\u0627\u0644\u062C\u0627\u0630\u0628\u064A\u0629 \u0648\u0627\u0644\u0644\u0648\u0646. \u0628\u064A\u062A\u062D\u0633\u0628 \u0645\u0646 \u0627\u0644\u0632\u0645\u0646 \u0645\u0628\u0627\u0634\u0631\u0629 \u0641\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0647\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631.",defaults:()=>Object.assign({},h),size:e=>({w:e.w,h:e.h}),render:m,ui:v,destroy(){}})})();})();

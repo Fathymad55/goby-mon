@@ -1,0 +1,21 @@
+{
+ "name": "goby-mon",
+ "version": "0.99.406",
+ "private": true,
+ "description": "Goby mon — video editor (web/electron/android)",
+ "scripts": {
+  "smoke": "python3 tests/smoke.py",
+  "smoke:headed": "python3 tests/smoke.py --headed",
+  "audio": "python3 tests/audio_mix.py",
+  "ui": "python3 tests/ui_health.py",
+  "build": "node build.mjs",
+  "build:check": "node build.mjs --check",
+  "parity": "python3 tests/parity.py",
+  "parity:source": "python3 tests/parity.py --source-only",
+  "typecheck": "tsc -p tsconfig.json"
+ },
+ "devDependencies": {
+  "esbuild": "^0.28.2",
+  "typescript": "^7.1.2"
+ }
+}

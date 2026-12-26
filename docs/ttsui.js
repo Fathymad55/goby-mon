@@ -1,107 +1,15 @@
-/* ttsui.js — «صوت من نص»: نص → صوت (Supertonic-3 محلي على المعالج) → ميديا + كليب على التايم لاين.
-   الخدمة: 127.0.0.1:3901 (ويندوز: بتشتغل لوحدها كسايدكار؛ الويب/الأندرويد: لازم تتشغّل يدويًا). بلا نت وبلا كارت شاشة.
-   مفيش أي كود ولا موديل بيتحمّل من الصفحة نفسها. */
-(function(){
- const PORT=3901,URL0="http://127.0.0.1:"+PORT;
- const NAT=()=>window.montageNative&&window.montageNative.tts||null;
- const LANGS=[["ar","العربية"],["en","English"],["fr","Français"],["es","Español"],["de","Deutsch"],["tr","Türkçe"],["hi","हिन्दी"],["pt","Português"],["ru","Русский"],["ja","日本語"],["ko","한국어"],["it","Italiano"]];
- const VOICES=["M1","M2","M3","M4","M5","F1","F2","F3","F4","F5"];
- let ov=null,busy=false,last=null,state={ok:false};
- const $$=(s,r)=>(r||document).querySelector(s);
- async function health(ms){
-  try{const c=new AbortController();const t=setTimeout(()=>c.abort(),ms||1500);const r=await fetch(URL0+"/health",{signal:c.signal});clearTimeout(t);if(!r.ok)return {ok:false};const j=await r.json();return Object.assign({ok:!!j.ok},j)}catch(e){return {ok:false}}
- }
- async function ensureService(setSt){
-  let h=await health();if(h.ok)return h;
-  const n=NAT();
-  if(n){
-   setSt("بيشغّل خدمة الصوت... (أول مرة بينزّل الموديل ~400 ميجا مرة واحدة، بعدها أوفلاين)");
-   try{await n.start()}catch(e){}
-   for(let i=0;i<180;i++){await new Promise(r=>setTimeout(r,1500));h=await health(1200);if(h.ok)return h;
-    try{const s=await n.status();if(s&&s.state==="failed"){setSt("الخدمة وقفت: "+(s.detail||"")); return {ok:false}}if(s&&s.log)setSt(s.log)}catch(e){}}
-   return {ok:false};
-  }
-  return {ok:false,web:true};
- }
- function css(){
-  if($$("#ttsCss"))return;const s=document.createElement("style");s.id="ttsCss";
-  s.textContent=`#ttsOv{position:fixed;inset:0;z-index:400;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+var require=function(p){var M=globalThis.__MODS||(globalThis.__MODS={});var k=String(p||'').replace(/^\.\//,'');return M[k]||(M[k]={})};
+(()=>{var f=require("./store.js");(function(){const p="http://127.0.0.1:3901",x=()=>window.montageNative&&window.montageNative.tts||null,E=[["ar","\u0627\u0644\u0639\u0631\u0628\u064A\u0629"],["en","English"],["fr","Fran\xE7ais"],["es","Espa\xF1ol"],["de","Deutsch"],["tr","T\xFCrk\xE7e"],["hi","\u0939\u093F\u0928\u094D\u0926\u0940"],["pt","Portugu\xEAs"],["ru","\u0420\u0443\u0441\u0441\u043A\u0438\u0439"],["ja","\u65E5\u672C\u8A9E"],["ko","\uD55C\uAD6D\uC5B4"],["it","Italiano"]],z=["M1","M2","M3","M4","M5","F1","F2","F3","F4","F5"];let e=null,b=!1,j=null,L={ok:!1};const i=(n,t)=>(t||document).querySelector(n);async function u(n){try{const t=new AbortController,a=setTimeout(()=>t.abort(),n||1500),l=await fetch(p+"/health",{signal:t.signal});if(clearTimeout(a),!l.ok)return{ok:!1};const s=await l.json();return Object.assign({ok:!!s.ok},s)}catch{return{ok:!1}}}async function A(n){let t=await u();if(t.ok)return t;const a=x();if(a){n("\u0628\u064A\u0634\u063A\u0651\u0644 \u062E\u062F\u0645\u0629 \u0627\u0644\u0635\u0648\u062A... (\u0623\u0648\u0644 \u0645\u0631\u0629 \u0628\u064A\u0646\u0632\u0651\u0644 \u0627\u0644\u0645\u0648\u062F\u064A\u0644 ~400 \u0645\u064A\u062C\u0627 \u0645\u0631\u0629 \u0648\u0627\u062D\u062F\u0629\u060C \u0628\u0639\u062F\u0647\u0627 \u0623\u0648\u0641\u0644\u0627\u064A\u0646)");try{await a.start()}catch{}for(let l=0;l<180;l++){if(await new Promise(s=>setTimeout(s,1500)),t=await u(1200),t.ok)return t;try{const s=await a.status();if(s&&s.state==="failed")return n("\u0627\u0644\u062E\u062F\u0645\u0629 \u0648\u0642\u0641\u062A: "+(s.detail||"")),{ok:!1};s&&s.log&&n(s.log)}catch{}}return{ok:!1}}return{ok:!1,web:!0}}function I(){if(i("#ttsCss"))return;const n=document.createElement("style");n.id="ttsCss",n.textContent=`#ttsOv{position:fixed;inset:0;z-index:400;background:#000b;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
 #ttsOv .ttsBox{width:min(560px,100%);max-height:100%;overflow:auto;background:var(--p1,#14171d);border:1px solid var(--ln,#2a2b30);border-radius:14px;padding:14px;box-sizing:border-box;color:var(--tx,#e8eaf0);direction:rtl}
 #ttsOv h3{margin:0 0 10px;font-size:15px}#ttsOv label{display:block;font-size:11px;color:var(--mu,#8b93a7);margin:8px 0 3px}
 #ttsOv textarea{width:100%;min-height:110px;box-sizing:border-box;resize:vertical;background:var(--p2,#1b1f27);border:1px solid var(--ln,#2a2b30);border-radius:8px;color:inherit;padding:8px;font:inherit}
 #ttsOv .ttsRow{display:flex;gap:8px;flex-wrap:wrap}#ttsOv .ttsRow>div{flex:1 1 120px;min-width:0}
 #ttsOv select,#ttsOv input[type=range]{width:100%}#ttsOv .ttsBt{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}#ttsOv .ttsBt button{flex:0 0 auto!important;width:auto!important;height:auto!important;min-height:34px;padding:6px 14px!important;white-space:nowrap!important;writing-mode:horizontal-tb!important}#ttsOv .ttsBt{position:static!important}
-#ttsOv .ttsStt{margin-top:8px;font-size:12px;color:var(--mu,#8b93a7);min-height:18px;white-space:pre-wrap}#ttsOv audio{position:static!important;display:block;width:100%!important;margin-top:8px;max-width:100%}#ttsOv .ttsBox *{box-sizing:border-box}`;
-  document.head.appendChild(s);
- }
- function open(){
-  css();if(ov){ov.style.display="flex";check();return}
-  ov=document.createElement("div");ov.id="ttsOv";
-  ov.innerHTML=`<div class="ttsBox"><h3>صوت من نص (محلي، بلا نت)</h3>
-<label>النص</label><textarea id="ttsText" placeholder="اكتب الكلام اللي عايز تسمعه"></textarea>
-<div class="ttsRow"><div><label>اللغة</label><select id="ttsLang">${LANGS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join("")}</select></div>
-<div><label>الصوت</label><select id="ttsVoice">${VOICES.map(v=>`<option>${v}</option>`).join("")}</select></div>
-<div><label>السرعة <span id="ttsSpV">1.0</span></label><input type="range" id="ttsSp" min="0.7" max="1.4" step="0.05" value="1"></div></div>
-<div class="ttsBt"><button class="pri" id="ttsGo">ولّد وضيف على التايم لاين</button><button id="ttsPv">جرّب بس</button><button id="ttsX">إغلاق</button></div>
-<div class="ttsStt" id="ttsSt"></div><div style="margin-top:8px;font-size:10.5px;color:var(--mu,#8b93a7)">الصوت متولّد بالذكاء الاصطناعي: ممنوع انتحال صوت شخص من غير إذنه أو التضليل، ولازم تنبّه المشاهد إنه مولّد آليًا. التفاصيل: المصادر والتراخيص.</div><audio id="ttsAu" controls style="display:none"></audio></div>`;
-  document.body.appendChild(ov);
-  const sp=$$("#ttsSp",ov);sp.oninput=()=>$$("#ttsSpV",ov).textContent=(+sp.value).toFixed(2);
-  $$("#ttsX",ov).onclick=()=>{ov.style.display="none"};
-  ov.addEventListener("pointerdown",e=>{if(e.target===ov)ov.style.display="none"});
-  $$("#ttsGo",ov).onclick=()=>gen(true);$$("#ttsPv",ov).onclick=()=>gen(false);
-  check();
- }
- const setSt=m=>{const e=ov&&$$("#ttsSt",ov);if(e)e.textContent=m};
- async function check(){
-  const h=await health();state=h;
-  if(h.ok)setSt("الخدمة شغالة — "+h.model+" · "+(h.voices||[]).length+" أصوات");
-  else setSt(NAT()?"الخدمة هتشتغل تلقائيًا أول ما تدوس «ولّد».":"الخدمة المحلية مش شغالة على "+URL0+".\nشغّلها من فولدر tts (start.bat) ثم ارجع هنا. نسخة ويندوز بتشغّلها لوحدها.");
- }
- async function gen(insert){
-  if(busy)return;const text=$$("#ttsText",ov).value.trim();if(!text){setSt("اكتب نص الأول");return}
-  busy=true;$$("#ttsGo",ov).disabled=$$("#ttsPv",ov).disabled=true;
-  try{
-   const h=await ensureService(setSt);
-   if(!h.ok){setSt(h.web?"الخدمة المحلية مش شغالة على "+URL0+" — شغّلها (start.bat) وجرّب تاني.":"مقدرتش أشغّل الخدمة.");return}
-   setSt("بيولّد الصوت...");
-   const t0=performance.now();
-   /* مهلة واضحة: بعد ٥ ث رسالة «بيجهّز الصوت…» + زرار إلغاء، وسقف ٣٠ ث برسالة مفهومة
-      بدل ما الطلب يعلّق من غير أي تفسير. */
-   const ctl=new AbortController();
-   let slowT=null,capT=null,timedOut=false;
-   slowT=setTimeout(()=>{ try{setSt("بيجهّز الصوت… (طال أكتر من ٥ ث — ممكن تدوس «إلغاء»)");if(!document.getElementById("ttsCancel")){const b=document.createElement("button");b.id="ttsCancel";b.textContent="إلغاء";b.style.cssText="margin-inline-start:8px;padding:2px 10px;border-radius:8px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer";b.onclick=()=>{try{ctl.abort()}catch(e){}};const host=$$("#ttsSt",ov)||ov;host.appendChild(b)}}catch(e){} },5000);
-   capT=setTimeout(()=>{ timedOut=true;try{ctl.abort("timeout")}catch(e){} },30000);
-   let r;
-   try{
-     r=await fetch(URL0+"/tts",{method:"POST",signal:ctl.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({text,voice:$$("#ttsVoice",ov).value,lang:$$("#ttsLang",ov).value,speed:+$$("#ttsSp",ov).value})});
-   }catch(err){
-     const aborted=String(err&&err.name||"").indexOf("Abort")>=0;
-     setSt(timedOut?"خدمة الصوت ماردتش في ٣٠ ثانية — جرّب تاني، أو قصّر النص، أو اتأكد إن الخدمة شغالة.":(aborted?"اتلغى توليد الصوت.":"مقدرتش أوصل لخدمة الصوت: "+String(err&&err.message||err)));
-     return;
-   }finally{ clearTimeout(slowT); clearTimeout(capT); try{const c=document.getElementById("ttsCancel");if(c)c.remove()}catch(e){} }
-   if(!r.ok){let m="";try{m=(await r.json()).error}catch(e){}setSt("فشل التوليد: "+(m||r.status));return}
-   const ab=await r.arrayBuffer();const secs=r.headers.get("X-Audio-Seconds"),gs=r.headers.get("X-Gen-Seconds");
-   const blob=new Blob([ab],{type:"audio/wav"});last=blob;
-   const au=$$("#ttsAu",ov);au.src=URL.createObjectURL(blob);au.style.display="block";
-   if(insert){
-    const buf=await ac().decodeAudioData(ab.slice(0));
-    const nm="صوت: "+text.slice(0,24);
-    S.media.push({name:nm,kind:"audio",buf,dur:buf.duration});
-    try{snap()}catch(e){}
-    addClip({type:"audio",track:"audio",buf,name:nm,start:Math.max(0,S.t||0),dur:buf.duration,p:{vol:1}});
-    try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
-    setSt("اتضاف على التايم لاين — "+buf.duration.toFixed(1)+" ث (التوليد "+gs+" ث)");
-   }else setSt("جاهز — "+secs+" ث (التوليد "+gs+" ث)");
-  }catch(e){setSt("خطأ: "+String(e&&e.message||e))}
-  finally{busy=false;$$("#ttsGo",ov).disabled=$$("#ttsPv",ov).disabled=false}
- }
- function mount(){
-  const top=document.getElementById("top");if(!top||document.getElementById("bTTS"))return;
-  const b=document.createElement("button");b.id="bTTS";b.title="صوت من نص (محلي)";b.textContent="صوت من نص";
-  const ref0=document.getElementById("bQ")||document.getElementById("bSet");
-  const ref=(ref0&&ref0.parentNode===top)?ref0:null;   /* على الموبايل الأزرار دي بتتنقل جوه قايمة، فمش شرط تكون ابن مباشر للشريط */
-  top.insertBefore(b,ref);b.onclick=open;
- }
- window.TTSUI={open,health,gen};
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
-})();
+#ttsOv .ttsStt{margin-top:8px;font-size:12px;color:var(--mu,#8b93a7);min-height:18px;white-space:pre-wrap}#ttsOv audio{position:static!important;display:block;width:100%!important;margin-top:8px;max-width:100%}#ttsOv .ttsBox *{box-sizing:border-box}`,document.head.appendChild(n)}function v(){if(I(),e){e.style.display="flex",g();return}e=document.createElement("div"),e.id="ttsOv",e.innerHTML=`<div class="ttsBox"><h3>\u0635\u0648\u062A \u0645\u0646 \u0646\u0635 (\u0645\u062D\u0644\u064A\u060C \u0628\u0644\u0627 \u0646\u062A)</h3>
+<label>\u0627\u0644\u0646\u0635</label><textarea id="ttsText" placeholder="\u0627\u0643\u062A\u0628 \u0627\u0644\u0643\u0644\u0627\u0645 \u0627\u0644\u0644\u064A \u0639\u0627\u064A\u0632 \u062A\u0633\u0645\u0639\u0647"></textarea>
+<div class="ttsRow"><div><label>\u0627\u0644\u0644\u063A\u0629</label><select id="ttsLang">${E.map(t=>`<option value="${t[0]}">${t[1]}</option>`).join("")}</select></div>
+<div><label>\u0627\u0644\u0635\u0648\u062A</label><select id="ttsVoice">${z.map(t=>`<option>${t}</option>`).join("")}</select></div>
+<div><label>\u0627\u0644\u0633\u0631\u0639\u0629 <span id="ttsSpV">1.0</span></label><input type="range" id="ttsSp" min="0.7" max="1.4" step="0.05" value="1"></div></div>
+<div class="ttsBt"><button class="pri" id="ttsGo">\u0648\u0644\u0651\u062F \u0648\u0636\u064A\u0641 \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646</button><button id="ttsPv">\u062C\u0631\u0651\u0628 \u0628\u0633</button><button id="ttsX">\u0625\u063A\u0644\u0627\u0642</button></div>
+<div class="ttsStt" id="ttsSt"></div><div style="margin-top:8px;font-size:10.5px;color:var(--mu,#8b93a7)">\u0627\u0644\u0635\u0648\u062A \u0645\u062A\u0648\u0644\u0651\u062F \u0628\u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A: \u0645\u0645\u0646\u0648\u0639 \u0627\u0646\u062A\u062D\u0627\u0644 \u0635\u0648\u062A \u0634\u062E\u0635 \u0645\u0646 \u063A\u064A\u0631 \u0625\u0630\u0646\u0647 \u0623\u0648 \u0627\u0644\u062A\u0636\u0644\u064A\u0644\u060C \u0648\u0644\u0627\u0632\u0645 \u062A\u0646\u0628\u0651\u0647 \u0627\u0644\u0645\u0634\u0627\u0647\u062F \u0625\u0646\u0647 \u0645\u0648\u0644\u0651\u062F \u0622\u0644\u064A\u064B\u0627. \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644: \u0627\u0644\u0645\u0635\u0627\u062F\u0631 \u0648\u0627\u0644\u062A\u0631\u0627\u062E\u064A\u0635.</div><audio id="ttsAu" controls style="display:none"></audio></div>`,document.body.appendChild(e);const n=i("#ttsSp",e);n.oninput=()=>i("#ttsSpV",e).textContent=(+n.value).toFixed(2),i("#ttsX",e).onclick=()=>{e.style.display="none"},e.addEventListener("pointerdown",t=>{t.target===e&&(e.style.display="none")}),i("#ttsGo",e).onclick=()=>m(!0),i("#ttsPv",e).onclick=()=>m(!1),g()}const r=n=>{const t=e&&i("#ttsSt",e);t&&(t.textContent=n)};async function g(){const n=await u();L=n,n.ok?r("\u0627\u0644\u062E\u062F\u0645\u0629 \u0634\u063A\u0627\u0644\u0629 \u2014 "+n.model+" \xB7 "+(n.voices||[]).length+" \u0623\u0635\u0648\u0627\u062A"):r(x()?"\u0627\u0644\u062E\u062F\u0645\u0629 \u0647\u062A\u0634\u062A\u063A\u0644 \u062A\u0644\u0642\u0627\u0626\u064A\u064B\u0627 \u0623\u0648\u0644 \u0645\u0627 \u062A\u062F\u0648\u0633 \xAB\u0648\u0644\u0651\u062F\xBB.":"\u0627\u0644\u062E\u062F\u0645\u0629 \u0627\u0644\u0645\u062D\u0644\u064A\u0629 \u0645\u0634 \u0634\u063A\u0627\u0644\u0629 \u0639\u0644\u0649 "+p+`.
+\u0634\u063A\u0651\u0644\u0647\u0627 \u0645\u0646 \u0641\u0648\u0644\u062F\u0631 tts (start.bat) \u062B\u0645 \u0627\u0631\u062C\u0639 \u0647\u0646\u0627. \u0646\u0633\u062E\u0629 \u0648\u064A\u0646\u062F\u0648\u0632 \u0628\u062A\u0634\u063A\u0651\u0644\u0647\u0627 \u0644\u0648\u062D\u062F\u0647\u0627.`)}async function m(n){if(b)return;const t=i("#ttsText",e).value.trim();if(!t){r("\u0627\u0643\u062A\u0628 \u0646\u0635 \u0627\u0644\u0623\u0648\u0644");return}b=!0,i("#ttsGo",e).disabled=i("#ttsPv",e).disabled=!0;try{const a=await A(r);if(!a.ok){r(a.web?"\u0627\u0644\u062E\u062F\u0645\u0629 \u0627\u0644\u0645\u062D\u0644\u064A\u0629 \u0645\u0634 \u0634\u063A\u0627\u0644\u0629 \u0639\u0644\u0649 "+p+" \u2014 \u0634\u063A\u0651\u0644\u0647\u0627 (start.bat) \u0648\u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A.":"\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u0634\u063A\u0651\u0644 \u0627\u0644\u062E\u062F\u0645\u0629.");return}r("\u0628\u064A\u0648\u0644\u0651\u062F \u0627\u0644\u0635\u0648\u062A...");const l=performance.now(),s=new AbortController;let y=null,w=null,k=!1;y=setTimeout(()=>{try{if(r("\u0628\u064A\u062C\u0647\u0651\u0632 \u0627\u0644\u0635\u0648\u062A\u2026 (\u0637\u0627\u0644 \u0623\u0643\u062A\u0631 \u0645\u0646 \u0665 \u062B \u2014 \u0645\u0645\u0643\u0646 \u062A\u062F\u0648\u0633 \xAB\u0625\u0644\u063A\u0627\u0621\xBB)"),!document.getElementById("ttsCancel")){const o=document.createElement("button");o.id="ttsCancel",o.textContent="\u0625\u0644\u063A\u0627\u0621",o.style.cssText="margin-inline-start:8px;padding:2px 10px;border-radius:8px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;cursor:pointer",o.onclick=()=>{try{s.abort()}catch{}},(i("#ttsSt",e)||e).appendChild(o)}}catch{}},5e3),w=setTimeout(()=>{k=!0;try{s.abort("timeout")}catch{}},3e4);let d;try{d=await fetch(p+"/tts",{method:"POST",signal:s.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({text:t,voice:i("#ttsVoice",e).value,lang:i("#ttsLang",e).value,speed:+i("#ttsSp",e).value})})}catch(o){const c=String(o&&o.name||"").indexOf("Abort")>=0;r(k?"\u062E\u062F\u0645\u0629 \u0627\u0644\u0635\u0648\u062A \u0645\u0627\u0631\u062F\u062A\u0634 \u0641\u064A \u0663\u0660 \u062B\u0627\u0646\u064A\u0629 \u2014 \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A\u060C \u0623\u0648 \u0642\u0635\u0651\u0631 \u0627\u0644\u0646\u0635\u060C \u0623\u0648 \u0627\u062A\u0623\u0643\u062F \u0625\u0646 \u0627\u0644\u062E\u062F\u0645\u0629 \u0634\u063A\u0627\u0644\u0629.":c?"\u0627\u062A\u0644\u063A\u0649 \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0635\u0648\u062A.":"\u0645\u0642\u062F\u0631\u062A\u0634 \u0623\u0648\u0635\u0644 \u0644\u062E\u062F\u0645\u0629 \u0627\u0644\u0635\u0648\u062A: "+String(o&&o.message||o));return}finally{clearTimeout(y),clearTimeout(w);try{const o=document.getElementById("ttsCancel");o&&o.remove()}catch{}}if(!d.ok){let o="";try{o=(await d.json()).error}catch{}r("\u0641\u0634\u0644 \u0627\u0644\u062A\u0648\u0644\u064A\u062F: "+(o||d.status));return}const O=await d.arrayBuffer(),P=d.headers.get("X-Audio-Seconds"),S=d.headers.get("X-Gen-Seconds"),T=new Blob([O],{type:"audio/wav"});j=T;const C=i("#ttsAu",e);if(C.src=URL.createObjectURL(T),C.style.display="block",n){const o=await ac().decodeAudioData(O.slice(0)),c="\u0635\u0648\u062A: "+t.slice(0,24);(0,f.getState)().media.push({name:c,kind:"audio",buf:o,dur:o.duration});try{snap()}catch{}addClip({type:"audio",track:"audio",buf:o,name:c,start:Math.max(0,(0,f.getState)().t||0),dur:o.duration,p:{vol:1}});try{typeof buildGrid=="function"&&buildGrid()}catch{}r("\u0627\u062A\u0636\u0627\u0641 \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 \u2014 "+o.duration.toFixed(1)+" \u062B (\u0627\u0644\u062A\u0648\u0644\u064A\u062F "+S+" \u062B)")}else r("\u062C\u0627\u0647\u0632 \u2014 "+P+" \u062B (\u0627\u0644\u062A\u0648\u0644\u064A\u062F "+S+" \u062B)")}catch(a){r("\u062E\u0637\u0623: "+String(a&&a.message||a))}finally{b=!1,i("#ttsGo",e).disabled=i("#ttsPv",e).disabled=!1}}function h(){const n=document.getElementById("top");if(!n||document.getElementById("bTTS"))return;const t=document.createElement("button");t.id="bTTS",t.title="\u0635\u0648\u062A \u0645\u0646 \u0646\u0635 (\u0645\u062D\u0644\u064A)",t.textContent="\u0635\u0648\u062A \u0645\u0646 \u0646\u0635";const a=document.getElementById("bQ")||document.getElementById("bSet"),l=a&&a.parentNode===n?a:null;n.insertBefore(t,l),t.onclick=v}window.TTSUI={open:v,health:u,gen:m},document.readyState==="loading"?document.addEventListener("DOMContentLoaded",h):h()})();})();

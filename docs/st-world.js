@@ -1,290 +1,164 @@
-/* Goby mon — أداة «المشهد»: عالم مرسوم بالكود (طريق، عربيات، سما، سحاب، مطر).
-   المحرك في world.js. هنا الواجهة بس: نفس دالة الرسم في المعاينة والتصدير. */
-(function(){
- if(window.STC&&STC.get&&STC.get("world"))return;
- const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
- const ASPECTS=[["9:16","طولي 9:16"],["16:9","عريض 16:9"],["1:1","مربع 1:1"]];
- const QUALS=[["light","خفيف"],["balanced","متوازن"],["high","عالي"]];
- /* أماكن جاهزة: كل مكان بيظبط الأرض والهضاب والشجر والأنوار والعربيات والساعة والكاميرا */
- const SCENES=[
-  ["road","طريق زراعي",{ground:"grass",hillsType:"rock",hillsN:3,haze:.50,hour:17.4,trees:1,treesN:14,lamps:1,lampsN:7,cars:6,peds:1,pedsN:10,bikes:1,bikesN:4,curve:.06,sunSize:1,camY:0,camOrbit:18,rain:0}],
-  ["desert","طريق صحراوي",{ground:"sand",hillsType:"sand",hillsN:4,haze:.78,hour:16.3,trees:0,treesN:0,lamps:0,lampsN:0,cars:3,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.14,sunSize:1.30,camY:.6,camOrbit:22}],
-  ["city","مدينة وميدان",{ground:"dirt",hillsType:"rock",hillsN:1,haze:.55,hour:19.4,trees:1,treesN:8,lamps:1,lampsN:16,cars:10,peds:1,pedsN:18,bikes:1,bikesN:6,curve:0,sunSize:1,camY:.4,camOrbit:16,rain:0}],
-  ["mountain","طريق جبلي",{ground:"dirt",hillsType:"rock",hillsN:5,haze:.80,hour:17.2,trees:0,treesN:0,lamps:0,lampsN:0,cars:2,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.34,sunSize:1.10,camY:1.2,camOrbit:24}],
-  ["corniche","كورنيش بمية",{geo:"corniche",buildings:7,ground:"dirt",hillsType:"rock",hillsN:2,haze:.62,hour:18.1,trees:1,treesN:6,lamps:1,lampsN:9,cars:5,peds:1,pedsN:10,bikes:1,bikesN:2,curve:.04,sunSize:1.15,camY:.5,camX:-.35,camOrbit:18,rain:0}],
-  ["show","مشهد عرض",{ground:"grass",hillsType:"rock",hillsN:4,haze:.45,hour:18.2,trees:1,treesN:26,lamps:1,lampsN:10,cars:4,peds:1,pedsN:8,bikes:1,bikesN:3,curve:.12,sunSize:1.35,camY:1.4,camOrbit:26,quality:"high",rain:0}]
- ];
-
- const TOOL={
-  id:"world",lib:"THREE",libSrc:"vendor/three/three.min.js",name:"المشهد",cat:"مشاهد",icon:"◭",
-  desc:"طريق بعربيات وشمس وقمر وسحاب ومطر، وسكة حديد بقطر وكباري — كل حاجة بتتحرك من الوقت، والتصدير نفس الفريم.",
-  help:"المشهد بيترسم بالكود خطوة بخطوة: الطريق بمنظور حقيقي، والعربيات بتسارع وتهدية ناعمة من غير تصادم، والشمس أو القمر هو مصدر الضوء والظل، والسحاب كتل ناعمة مع ضباب بكثافة واتجاه، والمطر خطوط بشدة وزاوية ريح. كل الحركة دالة في الوقت مباشرة، فالمعاينة والتصدير بيطلعوا نفس الصورة بالظبط. إعداد الجودة «خفيف» بيقلل عدد الجزيئات بس، من غير ما يغيّر الشكل.",
-  defaults(){
-   const d=window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8};
-   try{if(typeof S!=="undefined"&&S.w&&S.h)d.aspect=S.w>S.h*1.2?"16:9":(S.h>S.w*1.2?"9:16":"1:1")}catch(e){}
-   return d},
-  size(p){
-   const a=(p&&p.aspect)||"9:16";
-   if(a==="16:9")return {w:1920,h:1080};
-   if(a==="1:1")return {w:1080,h:1080};
-   return {w:720,h:1280};
-  },
-  render(cv,p,t,o){
-   if(!window.WORLD)return;
-   const g=cv.getContext("2d");
-   g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);
-   try{WORLD.render(g,p||{},Math.max(0,t||0),cv.width,cv.height)}
-   catch(e){try{console.error("world render",e)}catch(_){}}
-  },
-  ui(host,ctx){
-   const p=ctx.get();
-   host.innerHTML=`
-    <label class="ds-lab">المكان</label>
-    <div class="ds-seg" id="wdScene">${SCENES.map(([v,n])=>`<button type="button" data-v="${v}" class="${(p.scene||"road")===v?"on":""}">${n}</button>`).join("")}</div>
-    <p class="ds-note" style="margin:2px 0 0">كل مكان بيغيّر الأرض والهضاب والشجر والأنوار والعربيات وساعة اليوم ووضع الكاميرا مع بعض.</p>
-    <label class="ds-lab" style="margin-top:8px">الشكل</label>
-    <div class="ds-seg" id="wdAsp">${ASPECTS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.aspect||"9:16")===v?"on":""}">${l}</button>`).join("")}</div>
-    <label class="ds-lab" style="margin-top:8px">الجودة (بتحكم عدد الجزيئات بس)</label>
-    <div class="ds-seg" id="wdQ">${QUALS.map(([v,l])=>`<button type="button" data-v="${v}" class="${(p.quality||"light")===v?"on":""}">${l}</button>`).join("")}</div>
-    <label class="ds-lab" style="margin-top:10px">وقت اليوم (بالساعة)</label>
-    <input class="ds-in" type="number" min="0" max="24" step="0.1" id="wdHour" value="${(+p.hour||17.4).toFixed(1)}">
-    <p class="ds-note" style="margin:2px 0 0">6 الصبح شروق، 12 الضهر، 18 الغروب، 22 بالليل — والشمس/القمر بيتحركوا لوحدهم.</p>
+(()=>{(function(){if(window.STC&&STC.get&&STC.get("world"))return;const N=a=>String(a??"").replace(/[&<>"]/g,l=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[l]),$=[["9:16","\u0637\u0648\u0644\u064A 9:16"],["16:9","\u0639\u0631\u064A\u0636 16:9"],["1:1","\u0645\u0631\u0628\u0639 1:1"]],k=[["light","\u062E\u0641\u064A\u0641"],["balanced","\u0645\u062A\u0648\u0627\u0632\u0646"],["high","\u0639\u0627\u0644\u064A"]],w=[["road","\u0637\u0631\u064A\u0642 \u0632\u0631\u0627\u0639\u064A",{ground:"grass",hillsType:"rock",hillsN:3,haze:.5,hour:17.4,trees:1,treesN:14,lamps:1,lampsN:7,cars:6,peds:1,pedsN:10,bikes:1,bikesN:4,curve:.06,sunSize:1,camY:0,camOrbit:18,rain:0}],["desert","\u0637\u0631\u064A\u0642 \u0635\u062D\u0631\u0627\u0648\u064A",{ground:"sand",hillsType:"sand",hillsN:4,haze:.78,hour:16.3,trees:0,treesN:0,lamps:0,lampsN:0,cars:3,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.14,sunSize:1.3,camY:.6,camOrbit:22}],["city","\u0645\u062F\u064A\u0646\u0629 \u0648\u0645\u064A\u062F\u0627\u0646",{ground:"dirt",hillsType:"rock",hillsN:1,haze:.55,hour:19.4,trees:1,treesN:8,lamps:1,lampsN:16,cars:10,peds:1,pedsN:18,bikes:1,bikesN:6,curve:0,sunSize:1,camY:.4,camOrbit:16,rain:0}],["mountain","\u0637\u0631\u064A\u0642 \u062C\u0628\u0644\u064A",{ground:"dirt",hillsType:"rock",hillsN:5,haze:.8,hour:17.2,trees:0,treesN:0,lamps:0,lampsN:0,cars:2,peds:0,pedsN:0,bikes:0,bikesN:0,curve:.34,sunSize:1.1,camY:1.2,camOrbit:24}],["corniche","\u0643\u0648\u0631\u0646\u064A\u0634 \u0628\u0645\u064A\u0629",{geo:"corniche",buildings:7,ground:"dirt",hillsType:"rock",hillsN:2,haze:.62,hour:18.1,trees:1,treesN:6,lamps:1,lampsN:9,cars:5,peds:1,pedsN:10,bikes:1,bikesN:2,curve:.04,sunSize:1.15,camY:.5,camX:-.35,camOrbit:18,rain:0}],["show","\u0645\u0634\u0647\u062F \u0639\u0631\u0636",{ground:"grass",hillsType:"rock",hillsN:4,haze:.45,hour:18.2,trees:1,treesN:26,lamps:1,lampsN:10,cars:4,peds:1,pedsN:8,bikes:1,bikesN:3,curve:.12,sunSize:1.35,camY:1.4,camOrbit:26,quality:"high",rain:0}]],o={id:"world",lib:"THREE",libSrc:"vendor/three/three.min.js",name:"\u0627\u0644\u0645\u0634\u0647\u062F",cat:"\u0645\u0634\u0627\u0647\u062F",icon:"\u25ED",desc:"\u0637\u0631\u064A\u0642 \u0628\u0639\u0631\u0628\u064A\u0627\u062A \u0648\u0634\u0645\u0633 \u0648\u0642\u0645\u0631 \u0648\u0633\u062D\u0627\u0628 \u0648\u0645\u0637\u0631\u060C \u0648\u0633\u0643\u0629 \u062D\u062F\u064A\u062F \u0628\u0642\u0637\u0631 \u0648\u0643\u0628\u0627\u0631\u064A \u2014 \u0643\u0644 \u062D\u0627\u062C\u0629 \u0628\u062A\u062A\u062D\u0631\u0643 \u0645\u0646 \u0627\u0644\u0648\u0642\u062A\u060C \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0646\u0641\u0633 \u0627\u0644\u0641\u0631\u064A\u0645.",help:"\u0627\u0644\u0645\u0634\u0647\u062F \u0628\u064A\u062A\u0631\u0633\u0645 \u0628\u0627\u0644\u0643\u0648\u062F \u062E\u0637\u0648\u0629 \u0628\u062E\u0637\u0648\u0629: \u0627\u0644\u0637\u0631\u064A\u0642 \u0628\u0645\u0646\u0638\u0648\u0631 \u062D\u0642\u064A\u0642\u064A\u060C \u0648\u0627\u0644\u0639\u0631\u0628\u064A\u0627\u062A \u0628\u062A\u0633\u0627\u0631\u0639 \u0648\u062A\u0647\u062F\u064A\u0629 \u0646\u0627\u0639\u0645\u0629 \u0645\u0646 \u063A\u064A\u0631 \u062A\u0635\u0627\u062F\u0645\u060C \u0648\u0627\u0644\u0634\u0645\u0633 \u0623\u0648 \u0627\u0644\u0642\u0645\u0631 \u0647\u0648 \u0645\u0635\u062F\u0631 \u0627\u0644\u0636\u0648\u0621 \u0648\u0627\u0644\u0638\u0644\u060C \u0648\u0627\u0644\u0633\u062D\u0627\u0628 \u0643\u062A\u0644 \u0646\u0627\u0639\u0645\u0629 \u0645\u0639 \u0636\u0628\u0627\u0628 \u0628\u0643\u062B\u0627\u0641\u0629 \u0648\u0627\u062A\u062C\u0627\u0647\u060C \u0648\u0627\u0644\u0645\u0637\u0631 \u062E\u0637\u0648\u0637 \u0628\u0634\u062F\u0629 \u0648\u0632\u0627\u0648\u064A\u0629 \u0631\u064A\u062D. \u0643\u0644 \u0627\u0644\u062D\u0631\u0643\u0629 \u062F\u0627\u0644\u0629 \u0641\u064A \u0627\u0644\u0648\u0642\u062A \u0645\u0628\u0627\u0634\u0631\u0629\u060C \u0641\u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0628\u064A\u0637\u0644\u0639\u0648\u0627 \u0646\u0641\u0633 \u0627\u0644\u0635\u0648\u0631\u0629 \u0628\u0627\u0644\u0638\u0628\u0637. \u0625\u0639\u062F\u0627\u062F \u0627\u0644\u062C\u0648\u062F\u0629 \xAB\u062E\u0641\u064A\u0641\xBB \u0628\u064A\u0642\u0644\u0644 \u0639\u062F\u062F \u0627\u0644\u062C\u0632\u064A\u0626\u0627\u062A \u0628\u0633\u060C \u0645\u0646 \u063A\u064A\u0631 \u0645\u0627 \u064A\u063A\u064A\u0651\u0631 \u0627\u0644\u0634\u0643\u0644.",defaults(){const a=window.WORLD?Object.assign(WORLD.defaults(),{dur:8}):{dur:8};try{typeof S<"u"&&S.w&&S.h&&(a.aspect=S.w>S.h*1.2?"16:9":S.h>S.w*1.2?"9:16":"1:1")}catch{}return a},size(a){const l=a&&a.aspect||"9:16";return l==="16:9"?{w:1920,h:1080}:l==="1:1"?{w:1080,h:1080}:{w:720,h:1280}},render(a,l,e,t){if(!window.WORLD)return;const r=a.getContext("2d");r.setTransform(1,0,0,1,0,0),r.clearRect(0,0,a.width,a.height);try{WORLD.render(r,l||{},Math.max(0,e||0),a.width,a.height)}catch(s){try{console.error("world render",s)}catch{}}},ui(a,l){const e=l.get();a.innerHTML=`
+    <label class="ds-lab">\u0627\u0644\u0645\u0643\u0627\u0646</label>
+    <div class="ds-seg" id="wdScene">${w.map(([i,d])=>`<button type="button" data-v="${i}" class="${(e.scene||"road")===i?"on":""}">${d}</button>`).join("")}</div>
+    <p class="ds-note" style="margin:2px 0 0">\u0643\u0644 \u0645\u0643\u0627\u0646 \u0628\u064A\u063A\u064A\u0651\u0631 \u0627\u0644\u0623\u0631\u0636 \u0648\u0627\u0644\u0647\u0636\u0627\u0628 \u0648\u0627\u0644\u0634\u062C\u0631 \u0648\u0627\u0644\u0623\u0646\u0648\u0627\u0631 \u0648\u0627\u0644\u0639\u0631\u0628\u064A\u0627\u062A \u0648\u0633\u0627\u0639\u0629 \u0627\u0644\u064A\u0648\u0645 \u0648\u0648\u0636\u0639 \u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627 \u0645\u0639 \u0628\u0639\u0636.</p>
+    <label class="ds-lab" style="margin-top:8px">\u0627\u0644\u0634\u0643\u0644</label>
+    <div class="ds-seg" id="wdAsp">${$.map(([i,d])=>`<button type="button" data-v="${i}" class="${(e.aspect||"9:16")===i?"on":""}">${d}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:8px">\u0627\u0644\u062C\u0648\u062F\u0629 (\u0628\u062A\u062D\u0643\u0645 \u0639\u062F\u062F \u0627\u0644\u062C\u0632\u064A\u0626\u0627\u062A \u0628\u0633)</label>
+    <div class="ds-seg" id="wdQ">${k.map(([i,d])=>`<button type="button" data-v="${i}" class="${(e.quality||"light")===i?"on":""}">${d}</button>`).join("")}</div>
+    <label class="ds-lab" style="margin-top:10px">\u0648\u0642\u062A \u0627\u0644\u064A\u0648\u0645 (\u0628\u0627\u0644\u0633\u0627\u0639\u0629)</label>
+    <input class="ds-in" type="number" min="0" max="24" step="0.1" id="wdHour" value="${(+e.hour||17.4).toFixed(1)}">
+    <p class="ds-note" style="margin:2px 0 0">6 \u0627\u0644\u0635\u0628\u062D \u0634\u0631\u0648\u0642\u060C 12 \u0627\u0644\u0636\u0647\u0631\u060C 18 \u0627\u0644\u063A\u0631\u0648\u0628\u060C 22 \u0628\u0627\u0644\u0644\u064A\u0644 \u2014 \u0648\u0627\u0644\u0634\u0645\u0633/\u0627\u0644\u0642\u0645\u0631 \u0628\u064A\u062A\u062D\u0631\u0643\u0648\u0627 \u0644\u0648\u062D\u062F\u0647\u0645.</p>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">حجم الشمس<input class="ds-in" type="number" min="0.5" max="2" step="0.05" id="wdSunS" value="${(+p.sunSize||1).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">انحناء الطريق<input class="ds-in" type="number" min="-0.6" max="0.6" step="0.02" id="wdCurve" value="${(+p.curve||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u062D\u062C\u0645 \u0627\u0644\u0634\u0645\u0633<input class="ds-in" type="number" min="0.5" max="2" step="0.05" id="wdSunS" value="${(+e.sunSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0646\u062D\u0646\u0627\u0621 \u0627\u0644\u0637\u0631\u064A\u0642<input class="ds-in" type="number" min="-0.6" max="0.6" step="0.02" id="wdCurve" value="${(+e.curve||0).toFixed(2)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:10px">العربيات</label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0639\u0631\u0628\u064A\u0627\u062A</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-lab" style="margin:0;flex:1">العدد<input class="ds-in" type="number" min="0" max="14" step="1" id="wdCars" value="${Math.round(+p.cars||6)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">السرعة<input class="ds-in" type="number" min="0.3" max="2.5" step="0.05" id="wdSpeed" value="${(+p.speed||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0639\u062F\u062F<input class="ds-in" type="number" min="0" max="14" step="1" id="wdCars" value="${Math.round(+e.cars||6)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0633\u0631\u0639\u0629<input class="ds-in" type="number" min="0.3" max="2.5" step="0.05" id="wdSpeed" value="${(+e.speed||1).toFixed(2)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">دخان الشكمان<input class="ds-in" type="number" min="0" max="1.5" step="0.05" id="wdSmoke" value="${(+p.smoke||0).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">طول الدخان<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdSmokeL" value="${(+p.smokeLen||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u062F\u062E\u0627\u0646 \u0627\u0644\u0634\u0643\u0645\u0627\u0646<input class="ds-in" type="number" min="0" max="1.5" step="0.05" id="wdSmoke" value="${(+e.smoke||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0637\u0648\u0644 \u0627\u0644\u062F\u062E\u0627\u0646<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdSmokeL" value="${(+e.smokeLen||1).toFixed(2)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:10px">السحاب</label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0633\u062D\u0627\u0628</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-lab" style="margin:0;flex:1">الكثافة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCd" value="${(+p.cloudDensity||0).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">الاتجاه (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCdir" value="${Math.round(+p.cloudDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0643\u062B\u0627\u0641\u0629<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCd" value="${(+e.cloudDensity||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0627\u062A\u062C\u0627\u0647 (\u062F\u0631\u062C\u0629)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCdir" value="${Math.round(+e.cloudDir||0)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">الحجم<input class="ds-in" type="number" min="0.4" max="2.5" step="0.05" id="wdCsz" value="${(+p.cloudSize||1).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">العمق<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCdepth" value="${(+p.cloudDepth||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u062D\u062C\u0645<input class="ds-in" type="number" min="0.4" max="2.5" step="0.05" id="wdCsz" value="${(+e.cloudSize||1).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0639\u0645\u0642<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdCdepth" value="${(+e.cloudDepth||0).toFixed(2)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد مجموعات السحاب<input class="ds-in" type="number" min="1" max="4" step="1" id="wdCloudsN" value="${Math.round(p.cloudsN==null?1:p.cloudsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0645\u062C\u0645\u0648\u0639\u0627\u062A \u0627\u0644\u0633\u062D\u0627\u0628<input class="ds-in" type="number" min="1" max="4" step="1" id="wdCloudsN" value="${Math.round(e.cloudsN==null?1:e.cloudsN)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:10px">المطر</label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0645\u0637\u0631</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-lab" style="margin:0;flex:1">الشدة<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdRain" value="${(+p.rain||0).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">زاوية الريح<input class="ds-in" type="number" min="-45" max="45" step="1" id="wdRang" value="${Math.round(+p.rainAngle||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0634\u062F\u0629<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdRain" value="${(+e.rain||0).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0632\u0627\u0648\u064A\u0629 \u0627\u0644\u0631\u064A\u062D<input class="ds-in" type="number" min="-45" max="45" step="1" id="wdRang" value="${Math.round(+e.rainAngle||0)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:6px">قوة الريح</label>
-    <input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdWind" value="${(+p.wind||1).toFixed(2)}">
-    <label class="ds-lab" style="margin-top:10px">الكثافة والاتجاه لكل طبقة</label>
+    <label class="ds-lab" style="margin-top:6px">\u0642\u0648\u0629 \u0627\u0644\u0631\u064A\u062D</label>
+    <input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdWind" value="${(+e.wind||1).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0643\u062B\u0627\u0641\u0629 \u0648\u0627\u0644\u0627\u062A\u062C\u0627\u0647 \u0644\u0643\u0644 \u0637\u0628\u0642\u0629</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-lab" style="margin:0;flex:1">اتجاه المرور (0 كلهم رايحين / 180 كلهم جايين)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCarsDir" value="${Math.round(+p.carsDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647 \u0627\u0644\u0645\u0631\u0648\u0631 (0 \u0643\u0644\u0647\u0645 \u0631\u0627\u064A\u062D\u064A\u0646 / 180 \u0643\u0644\u0647\u0645 \u062C\u0627\u064A\u064A\u0646)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdCarsDir" value="${Math.round(+e.carsDir||0)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد الشجر<input class="ds-in" type="number" min="0" max="80" step="1" id="wdTreesN" value="${Math.round(p.treesN==null?14:p.treesN)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم<input class="ds-in" type="number" min="4" max="60" step="1" id="wdTreesSp" value="${Math.round(p.treesSpacing==null?11:p.treesSpacing)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0627\u0644\u0634\u062C\u0631<input class="ds-in" type="number" min="0" max="80" step="1" id="wdTreesN" value="${Math.round(e.treesN==null?14:e.treesN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0628\u064A\u0646\u0647\u0645<input class="ds-in" type="number" min="4" max="60" step="1" id="wdTreesSp" value="${Math.round(e.treesSpacing==null?11:e.treesSpacing)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">اتجاه الشجر (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdTreesDir" value="${Math.round(+p.treesDir||0)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">عمق الشجر<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdTreesDepth" value="${(+(p.treesDepth==null?1:p.treesDepth)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647 \u0627\u0644\u0634\u062C\u0631 (\u062F\u0631\u062C\u0629)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdTreesDir" value="${Math.round(+e.treesDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u0645\u0642 \u0627\u0644\u0634\u062C\u0631<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdTreesDepth" value="${(+(e.treesDepth==null?1:e.treesDepth)).toFixed(2)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد عواميد النور<input class="ds-in" type="number" min="0" max="40" step="1" id="wdLampsN" value="${Math.round(p.lampsN==null?7:p.lampsN)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم<input class="ds-in" type="number" min="8" max="80" step="1" id="wdLampsSp" value="${Math.round(p.lampsSpacing==null?26:p.lampsSpacing)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0639\u0648\u0627\u0645\u064A\u062F \u0627\u0644\u0646\u0648\u0631<input class="ds-in" type="number" min="0" max="40" step="1" id="wdLampsN" value="${Math.round(e.lampsN==null?7:e.lampsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0628\u064A\u0646\u0647\u0645<input class="ds-in" type="number" min="8" max="80" step="1" id="wdLampsSp" value="${Math.round(e.lampsSpacing==null?26:e.lampsSpacing)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">اتجاه العواميد (درجة)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdLampsDir" value="${Math.round(+p.lampsDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647 \u0627\u0644\u0639\u0648\u0627\u0645\u064A\u062F (\u062F\u0631\u062C\u0629)<input class="ds-in" type="number" min="0" max="360" step="5" id="wdLampsDir" value="${Math.round(+e.lampsDir||0)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:10px">نوع المكان</label>
+    <label class="ds-lab" style="margin-top:10px">\u0646\u0648\u0639 \u0627\u0644\u0645\u0643\u0627\u0646</label>
     <div class="ds-seg" id="wdGeo">
-     <button type="button" data-v="road" class="${(p.geo||"road")==="road"?"on":""}">طريق</button>
-     <button type="button" data-v="corniche" class="${p.geo==="corniche"?"on":""}">كورنيش بمية</button>
+     <button type="button" data-v="road" class="${(e.geo||"road")==="road"?"on":""}">\u0637\u0631\u064A\u0642</button>
+     <button type="button" data-v="corniche" class="${e.geo==="corniche"?"on":""}">\u0643\u0648\u0631\u0646\u064A\u0634 \u0628\u0645\u064A\u0629</button>
     </div>
-    <label class="ds-lab" style="margin-top:8px">عدد العمارات (كورنيش)<input class="ds-in" type="number" min="0" max="12" step="1" id="wdBld" value="${Math.round(p.buildings==null?7:p.buildings)}"></label>
-    <label class="ds-lab" style="margin-top:10px">الأرض والتلال</label>
+    <label class="ds-lab" style="margin-top:8px">\u0639\u062F\u062F \u0627\u0644\u0639\u0645\u0627\u0631\u0627\u062A (\u0643\u0648\u0631\u0646\u064A\u0634)<input class="ds-in" type="number" min="0" max="12" step="1" id="wdBld" value="${Math.round(e.buildings==null?7:e.buildings)}"></label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0623\u0631\u0636 \u0648\u0627\u0644\u062A\u0644\u0627\u0644</label>
     <div class="ds-seg" id="wdGnd">
-     <button type="button" data-v="grass" class="${(p.ground||"grass")==="grass"?"on":""}">عشب</button>
-     <button type="button" data-v="sand" class="${p.ground==="sand"?"on":""}">رمل</button>
-     <button type="button" data-v="dirt" class="${p.ground==="dirt"?"on":""}">تراب</button>
+     <button type="button" data-v="grass" class="${(e.ground||"grass")==="grass"?"on":""}">\u0639\u0634\u0628</button>
+     <button type="button" data-v="sand" class="${e.ground==="sand"?"on":""}">\u0631\u0645\u0644</button>
+     <button type="button" data-v="dirt" class="${e.ground==="dirt"?"on":""}">\u062A\u0631\u0627\u0628</button>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">كثافة العشب<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdGrassD" value="${(+(p.grassDensity==null?1:p.grassDensity)).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">عدد طبقات التلال<input class="ds-in" type="number" min="0" max="4" step="1" id="wdHillsN" value="${Math.round(p.hillsN==null?3:p.hillsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0643\u062B\u0627\u0641\u0629 \u0627\u0644\u0639\u0634\u0628<input class="ds-in" type="number" min="0" max="2" step="0.05" id="wdGrassD" value="${(+(e.grassDensity==null?1:e.grassDensity)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0637\u0628\u0642\u0627\u062A \u0627\u0644\u062A\u0644\u0627\u0644<input class="ds-in" type="number" min="0" max="4" step="1" id="wdHillsN" value="${Math.round(e.hillsN==null?3:e.hillsN)}"></label>
     </div>
     <div class="ds-seg" id="wdHillsT" style="margin-top:6px">
-     <button type="button" data-v="rock" class="${(p.hillsType||"rock")==="rock"?"on":""}">صخر جاف</button>
-     <button type="button" data-v="sand" class="${p.hillsType==="sand"?"on":""}">رمل</button>
-     <button type="button" data-v="snow" class="${p.hillsType==="snow"?"on":""}">تلج</button>
+     <button type="button" data-v="rock" class="${(e.hillsType||"rock")==="rock"?"on":""}">\u0635\u062E\u0631 \u062C\u0627\u0641</button>
+     <button type="button" data-v="sand" class="${e.hillsType==="sand"?"on":""}">\u0631\u0645\u0644</button>
+     <button type="button" data-v="snow" class="${e.hillsType==="snow"?"on":""}">\u062A\u0644\u062C</button>
     </div>
-    <label class="ds-lab" style="margin-top:10px">الكاميرا</label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-lab" style="margin:0;flex:1">ارتفاع<input class="ds-in" type="number" min="-2" max="12" step="0.1" id="wdCamY" value="${(+(p.camY||0)).toFixed(1)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">يمين/شمال<input class="ds-in" type="number" min="-6" max="6" step="0.1" id="wdCamX" value="${(+(p.camX||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0631\u062A\u0641\u0627\u0639<input class="ds-in" type="number" min="-2" max="12" step="0.1" id="wdCamY" value="${(+(e.camY||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u064A\u0645\u064A\u0646/\u0634\u0645\u0627\u0644<input class="ds-in" type="number" min="-6" max="6" step="0.1" id="wdCamX" value="${(+(e.camX||0)).toFixed(1)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">قرب/بعد<input class="ds-in" type="number" min="-8" max="40" step="0.5" id="wdCamZ" value="${(+(p.camZ||0)).toFixed(1)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">مشي في العالم (م/ث)<input class="ds-in" type="number" min="-20" max="20" step="0.5" id="wdTravel" value="${(+(p.travel||0)).toFixed(1)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">دوران حول الهدف<input class="ds-in" type="number" min="-80" max="80" step="1" id="wdCamYaw" value="${Math.round(p.camYaw||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0642\u0631\u0628/\u0628\u0639\u062F<input class="ds-in" type="number" min="-8" max="40" step="0.5" id="wdCamZ" value="${(+(e.camZ||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0645\u0634\u064A \u0641\u064A \u0627\u0644\u0639\u0627\u0644\u0645 (\u0645/\u062B)<input class="ds-in" type="number" min="-20" max="20" step="0.5" id="wdTravel" value="${(+(e.travel||0)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u062F\u0648\u0631\u0627\u0646 \u062D\u0648\u0644 \u0627\u0644\u0647\u062F\u0641<input class="ds-in" type="number" min="-80" max="80" step="1" id="wdCamYaw" value="${Math.round(e.camYaw||0)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">ميل فوق/تحت<input class="ds-in" type="number" min="-40" max="40" step="1" id="wdCamPitch" value="${Math.round(p.camPitch||0)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">العدسة<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(p.camFov||1)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0645\u064A\u0644 \u0641\u0648\u0642/\u062A\u062D\u062A<input class="ds-in" type="number" min="-40" max="40" step="1" id="wdCamPitch" value="${Math.round(e.camPitch||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0639\u062F\u0633\u0629<input class="ds-in" type="number" min="0.45" max="2.2" step="0.05" id="wdCamFov" value="${(+(e.camFov||1)).toFixed(2)}"></label>
     </div>
-    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamPeople" style="flex:1">كاميرا قريبة على الناس</button><button type="button" class="ds-btn" id="wdCamReset" style="flex:1">رجوع للكاميرا العادية</button></div>
-    <label class="ds-lab" style="margin-top:4px">مسافة الهدف (نقطة الدوران على الطريق، بالمتر)<input class="ds-in" type="number" min="4" max="60" step="1" id="wdCamOrbit" value="${Math.round(+(p.camOrbit||18))}"></label>
-    <label class="ds-lab" style="margin-top:10px">سكة حديد وقطر</label>
+    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamPeople" style="flex:1">\u0643\u0627\u0645\u064A\u0631\u0627 \u0642\u0631\u064A\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0646\u0627\u0633</button><button type="button" class="ds-btn" id="wdCamReset" style="flex:1">\u0631\u062C\u0648\u0639 \u0644\u0644\u0643\u0627\u0645\u064A\u0631\u0627 \u0627\u0644\u0639\u0627\u062F\u064A\u0629</button></div>
+    <label class="ds-lab" style="margin-top:4px">\u0645\u0633\u0627\u0641\u0629 \u0627\u0644\u0647\u062F\u0641 (\u0646\u0642\u0637\u0629 \u0627\u0644\u062F\u0648\u0631\u0627\u0646 \u0639\u0644\u0649 \u0627\u0644\u0637\u0631\u064A\u0642\u060C \u0628\u0627\u0644\u0645\u062A\u0631)<input class="ds-in" type="number" min="4" max="60" step="1" id="wdCamOrbit" value="${Math.round(+(e.camOrbit||18))}"></label>
+    <label class="ds-lab" style="margin-top:10px">\u0633\u0643\u0629 \u062D\u062F\u064A\u062F \u0648\u0642\u0637\u0631</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdRail" ${p.rail?"checked":""}><span>سكة حديد</span></label>
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBridge" ${p.bridge?"checked":""}><span>كوبري فوق الطريق</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdRail" ${e.rail?"checked":""}><span>\u0633\u0643\u0629 \u062D\u062F\u064A\u062F</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBridge" ${e.bridge?"checked":""}><span>\u0643\u0648\u0628\u0631\u064A \u0641\u0648\u0642 \u0627\u0644\u0637\u0631\u064A\u0642</span></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">ناحية السكة (0 يمين / 1 شمال)<input class="ds-in" type="number" min="0" max="1" step="1" id="wdRailSide" value="${Math.round(+p.railSide||0)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">بعدها عن الطريق (متر)<input class="ds-in" type="number" min="8" max="40" step="1" id="wdRailDist" value="${Math.round(p.railDist==null?12:p.railDist)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0646\u0627\u062D\u064A\u0629 \u0627\u0644\u0633\u0643\u0629 (0 \u064A\u0645\u064A\u0646 / 1 \u0634\u0645\u0627\u0644)<input class="ds-in" type="number" min="0" max="1" step="1" id="wdRailSide" value="${Math.round(+e.railSide||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0628\u0639\u062F\u0647\u0627 \u0639\u0646 \u0627\u0644\u0637\u0631\u064A\u0642 (\u0645\u062A\u0631)<input class="ds-in" type="number" min="8" max="40" step="1" id="wdRailDist" value="${Math.round(e.railDist==null?12:e.railDist)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد القطرات<input class="ds-in" type="number" min="0" max="3" step="1" id="wdTrains" value="${Math.round(p.trains==null?1:p.trains)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">عربات في القطر<input class="ds-in" type="number" min="1" max="8" step="1" id="wdTrainCars" value="${Math.round(p.trainCars==null?4:p.trainCars)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0627\u0644\u0642\u0637\u0631\u0627\u062A<input class="ds-in" type="number" min="0" max="3" step="1" id="wdTrains" value="${Math.round(e.trains==null?1:e.trains)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u0631\u0628\u0627\u062A \u0641\u064A \u0627\u0644\u0642\u0637\u0631<input class="ds-in" type="number" min="1" max="8" step="1" id="wdTrainCars" value="${Math.round(e.trainCars==null?4:e.trainCars)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">سرعة القطر<input class="ds-in" type="number" min="0.2" max="3" step="0.05" id="wdTrainSpeed" value="${(+(p.trainSpeed==null?1:p.trainSpeed)).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">اتجاهه (0 رايح / 180 جاي)<input class="ds-in" type="number" min="0" max="180" step="180" id="wdTrainDir" value="${Math.round(+p.trainDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0633\u0631\u0639\u0629 \u0627\u0644\u0642\u0637\u0631<input class="ds-in" type="number" min="0.2" max="3" step="0.05" id="wdTrainSpeed" value="${(+(e.trainSpeed==null?1:e.trainSpeed)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647\u0647 (0 \u0631\u0627\u064A\u062D / 180 \u062C\u0627\u064A)<input class="ds-in" type="number" min="0" max="180" step="180" id="wdTrainDir" value="${Math.round(+e.trainDir||0)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:4px">طول العربة (متر)<input class="ds-in" type="number" min="8" max="30" step="1" id="wdTrainLen" value="${Math.round(p.trainLen==null?18:p.trainLen)}"></label>
+    <label class="ds-lab" style="margin-top:4px">\u0637\u0648\u0644 \u0627\u0644\u0639\u0631\u0628\u0629 (\u0645\u062A\u0631)<input class="ds-in" type="number" min="8" max="30" step="1" id="wdTrainLen" value="${Math.round(e.trainLen==null?18:e.trainLen)}"></label>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:6px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد الكباري<input class="ds-in" type="number" min="1" max="3" step="1" id="wdBridgeN" value="${Math.round(p.bridgeN==null?1:p.bridgeN)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">أول كوبري عند (متر)<input class="ds-in" type="number" min="10" max="200" step="5" id="wdBridgeAt" value="${Math.round(p.bridgeAt==null?70:p.bridgeAt)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0627\u0644\u0643\u0628\u0627\u0631\u064A<input class="ds-in" type="number" min="1" max="3" step="1" id="wdBridgeN" value="${Math.round(e.bridgeN==null?1:e.bridgeN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0623\u0648\u0644 \u0643\u0648\u0628\u0631\u064A \u0639\u0646\u062F (\u0645\u062A\u0631)<input class="ds-in" type="number" min="10" max="200" step="5" id="wdBridgeAt" value="${Math.round(e.bridgeAt==null?70:e.bridgeAt)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">المسافة بينهم (متر)<input class="ds-in" type="number" min="20" max="200" step="5" id="wdBridgeGap" value="${Math.round(p.bridgeGap==null?80:p.bridgeGap)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">ارتفاع الكوبري (متر)<input class="ds-in" type="number" min="3.5" max="12" step="0.5" id="wdBridgeH" value="${(+(p.bridgeH==null?5.5:p.bridgeH)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0644\u0645\u0633\u0627\u0641\u0629 \u0628\u064A\u0646\u0647\u0645 (\u0645\u062A\u0631)<input class="ds-in" type="number" min="20" max="200" step="5" id="wdBridgeGap" value="${Math.round(e.bridgeGap==null?80:e.bridgeGap)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u0631\u062A\u0641\u0627\u0639 \u0627\u0644\u0643\u0648\u0628\u0631\u064A (\u0645\u062A\u0631)<input class="ds-in" type="number" min="3.5" max="12" step="0.5" id="wdBridgeH" value="${(+(e.bridgeH==null?5.5:e.bridgeH)).toFixed(1)}"></label>
     </div>
-    <label class="ds-lab" style="margin-top:4px">عرض الكوبري (متر)<input class="ds-in" type="number" min="14" max="60" step="1" id="wdBridgeSpan" value="${Math.round(p.bridgeSpan==null?26:p.bridgeSpan)}"></label>
-    <label class="ds-lab" style="margin-top:10px">الشارع</label>
+    <label class="ds-lab" style="margin-top:4px">\u0639\u0631\u0636 \u0627\u0644\u0643\u0648\u0628\u0631\u064A (\u0645\u062A\u0631)<input class="ds-in" type="number" min="14" max="60" step="1" id="wdBridgeSpan" value="${Math.round(e.bridgeSpan==null?26:e.bridgeSpan)}"></label>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0634\u0627\u0631\u0639</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdPeds" ${p.peds?"checked":""}><span>مشاة</span></label>
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBikes" ${p.bikes?"checked":""}><span>دراجات وموتوسيكلات</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdPeds" ${e.peds?"checked":""}><span>\u0645\u0634\u0627\u0629</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdBikes" ${e.bikes?"checked":""}><span>\u062F\u0631\u0627\u062C\u0627\u062A \u0648\u0645\u0648\u062A\u0648\u0633\u064A\u0643\u0644\u0627\u062A</span></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد المشاة<input class="ds-in" type="number" min="0" max="40" step="1" id="wdPedsN" value="${Math.round(p.pedsN==null?10:p.pedsN)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">تباعدهم<input class="ds-in" type="number" min="0.2" max="3" step="0.1" id="wdPedsDens" value="${(+(p.pedsDensity==null?1:p.pedsDensity)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0627\u0644\u0645\u0634\u0627\u0629<input class="ds-in" type="number" min="0" max="40" step="1" id="wdPedsN" value="${Math.round(e.pedsN==null?10:e.pedsN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u062A\u0628\u0627\u0639\u062F\u0647\u0645<input class="ds-in" type="number" min="0.2" max="3" step="0.1" id="wdPedsDens" value="${(+(e.pedsDensity==null?1:e.pedsDensity)).toFixed(1)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">اتجاه المشاة<input class="ds-in" type="number" min="0" max="360" step="5" id="wdPedsDir" value="${Math.round(p.pedsDir||0)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">نسبة العابرين<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdPedCross" value="${(+(p.pedCross==null?.35:p.pedCross)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647 \u0627\u0644\u0645\u0634\u0627\u0629<input class="ds-in" type="number" min="0" max="360" step="5" id="wdPedsDir" value="${Math.round(e.pedsDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0646\u0633\u0628\u0629 \u0627\u0644\u0639\u0627\u0628\u0631\u064A\u0646<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdPedCross" value="${(+(e.pedCross==null?.35:e.pedCross)).toFixed(2)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">عدد الدراجات<input class="ds-in" type="number" min="0" max="20" step="1" id="wdBikesN" value="${Math.round(p.bikesN==null?4:p.bikesN)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">اتجاهها<input class="ds-in" type="number" min="0" max="360" step="5" id="wdBikesDir" value="${Math.round(p.bikesDir||0)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0639\u062F\u062F \u0627\u0644\u062F\u0631\u0627\u062C\u0627\u062A<input class="ds-in" type="number" min="0" max="20" step="1" id="wdBikesN" value="${Math.round(e.bikesN==null?4:e.bikesN)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0627\u062A\u062C\u0627\u0647\u0647\u0627<input class="ds-in" type="number" min="0" max="360" step="5" id="wdBikesDir" value="${Math.round(e.bikesDir||0)}"></label>
     </div>
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">نسبة الموتوسيكلات<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdBikeMix" value="${(+(p.bikeMix==null?.5:p.bikeMix)).toFixed(2)}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">زحمة الشارع<input class="ds-in" type="number" min="0" max="3" step="0.1" id="wdBusy" value="${(+(p.streetBusy==null?1:p.streetBusy)).toFixed(1)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0646\u0633\u0628\u0629 \u0627\u0644\u0645\u0648\u062A\u0648\u0633\u064A\u0643\u0644\u0627\u062A<input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdBikeMix" value="${(+(e.bikeMix==null?.5:e.bikeMix)).toFixed(2)}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0632\u062D\u0645\u0629 \u0627\u0644\u0634\u0627\u0631\u0639<input class="ds-in" type="number" min="0" max="3" step="0.1" id="wdBusy" value="${(+(e.streetBusy==null?1:e.streetBusy)).toFixed(1)}"></label>
     </div>
-    <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdDebug" ${p.debug?"checked":""}><span>ديبج الأجسام (بيوري أجسام الكيانات وعدّ التراكبات)</span></label>
-    <label class="ds-lab" style="margin-top:8px">العشوائية (القوانين شغالة حتى على الآخر)<input class="ds-in" type="range" min="0" max="1" step="0.05" id="wdChaos" value="${p.chaos||0}"></label>
-    <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdAccident" ${p.accident?"checked":""}><span>حادثة: عربية تخبط مشاة، وبعدها إسعاف وشرطة (المرور العادي في حارة واحدة، ومفيش عبور تاني)</span></label>
-    <label class="ds-f" style="margin-top:6px"><span>ثانية الحادثة</span><input type="number" id="wdAccAt" min="1.5" max="9" step="0.5" value="${p.accAt==null?3:p.accAt}"></label>
-    <label class="ds-f" style="margin-top:6px"><span>سكون قبل الإسعاف (ثانية)</span><input type="number" id="wdAccWait" min="0" max="6" step="0.5" value="${p.accWait==null?1.5:p.accWait}"></label>
-    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamAcc" style="flex:1">كاميرا الحادثة</button></div>
-    <label class="ds-lab" style="margin-top:10px">الجنبات</label>
+    <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdDebug" ${e.debug?"checked":""}><span>\u062F\u064A\u0628\u062C \u0627\u0644\u0623\u062C\u0633\u0627\u0645 (\u0628\u064A\u0648\u0631\u064A \u0623\u062C\u0633\u0627\u0645 \u0627\u0644\u0643\u064A\u0627\u0646\u0627\u062A \u0648\u0639\u062F\u0651 \u0627\u0644\u062A\u0631\u0627\u0643\u0628\u0627\u062A)</span></label>
+    <label class="ds-lab" style="margin-top:8px">\u0627\u0644\u0639\u0634\u0648\u0627\u0626\u064A\u0629 (\u0627\u0644\u0642\u0648\u0627\u0646\u064A\u0646 \u0634\u063A\u0627\u0644\u0629 \u062D\u062A\u0649 \u0639\u0644\u0649 \u0627\u0644\u0622\u062E\u0631)<input class="ds-in" type="range" min="0" max="1" step="0.05" id="wdChaos" value="${e.chaos||0}"></label>
+    <label class="ds-chk" style="margin-top:8px"><input type="checkbox" id="wdAccident" ${e.accident?"checked":""}><span>\u062D\u0627\u062F\u062B\u0629: \u0639\u0631\u0628\u064A\u0629 \u062A\u062E\u0628\u0637 \u0645\u0634\u0627\u0629\u060C \u0648\u0628\u0639\u062F\u0647\u0627 \u0625\u0633\u0639\u0627\u0641 \u0648\u0634\u0631\u0637\u0629 (\u0627\u0644\u0645\u0631\u0648\u0631 \u0627\u0644\u0639\u0627\u062F\u064A \u0641\u064A \u062D\u0627\u0631\u0629 \u0648\u0627\u062D\u062F\u0629\u060C \u0648\u0645\u0641\u064A\u0634 \u0639\u0628\u0648\u0631 \u062A\u0627\u0646\u064A)</span></label>
+    <label class="ds-f" style="margin-top:6px"><span>\u062B\u0627\u0646\u064A\u0629 \u0627\u0644\u062D\u0627\u062F\u062B\u0629</span><input type="number" id="wdAccAt" min="1.5" max="9" step="0.5" value="${e.accAt==null?3:e.accAt}"></label>
+    <label class="ds-f" style="margin-top:6px"><span>\u0633\u0643\u0648\u0646 \u0642\u0628\u0644 \u0627\u0644\u0625\u0633\u0639\u0627\u0641 (\u062B\u0627\u0646\u064A\u0629)</span><input type="number" id="wdAccWait" min="0" max="6" step="0.5" value="${e.accWait==null?1.5:e.accWait}"></label>
+    <div class="ds-row" style="gap:6px;margin-top:6px"><button type="button" class="ds-btn" id="wdCamAcc" style="flex:1">\u0643\u0627\u0645\u064A\u0631\u0627 \u0627\u0644\u062D\u0627\u062F\u062B\u0629</button></div>
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u062C\u0646\u0628\u0627\u062A</label>
     <div class="ds-row" style="gap:6px;align-items:center">
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${p.lamps?"checked":""}><span>عواميد نور</span></label>
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdTrees" ${p.trees?"checked":""}><span>شجر</span></label>
-     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdHills" ${p.hills?"checked":""}><span>تلال</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdLamps" ${e.lamps?"checked":""}><span>\u0639\u0648\u0627\u0645\u064A\u062F \u0646\u0648\u0631</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdTrees" ${e.trees?"checked":""}><span>\u0634\u062C\u0631</span></label>
+     <label class="ds-chk" style="margin:0;flex:1"><input type="checkbox" id="wdHills" ${e.hills?"checked":""}><span>\u062A\u0644\u0627\u0644</span></label>
     </div>
-    <label class="ds-lab" style="margin-top:6px">ضباب الأفق</label>
-    <input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdHaze" value="${(+p.haze||0).toFixed(2)}">
-    <label class="ds-lab" style="margin-top:10px">المدة (ثانية)</label>
-    <input class="ds-in" type="number" min="1" max="60" step="1" id="wdDur" value="${Math.round(+p.dur||8)}">
-    <p class="ds-note">كل حاجة بتتحرك من الوقت مباشرة: نفس الثانية = نفس الفريم في المعاينة والتصدير.</p>`;
-
-   const seg=(id,k)=>{const el=host.querySelector(id);if(!el)return;
-    el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-     el.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
-     ctx.set({[k]:b.dataset.v},true)}};
-   seg("#wdAsp","aspect");seg("#wdQ","quality");seg("#wdGnd","ground");seg("#wdHillsT","hillsType");seg("#wdGeo","geo");
-   const sceneEl=host.querySelector("#wdScene");
-   if(sceneEl)sceneEl.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-    const sc=SCENES.find(x=>x[0]===b.dataset.v);if(!sc)return;
-    ctx.set(Object.assign({},sc[2],{scene:b.dataset.v}),true);
-    try{TOOL.ui(host,ctx)}catch(err){}};
-   const bind=(id,k,num)=>{const el=host.querySelector(id);if(!el)return;
-    el.oninput=el.onchange=()=>{const v=el.type==="checkbox"?(el.checked?1:0):(num?(+el.value||0):el.value);ctx.set({[k]:v})}};
-   bind("#wdHour","hour",1);bind("#wdSunS","sunSize",1);bind("#wdCurve","curve",1);
-   bind("#wdCars","cars",1);bind("#wdSpeed","speed",1);bind("#wdSmoke","smoke",1);bind("#wdSmokeL","smokeLen",1);
-   bind("#wdCd","cloudDensity",1);bind("#wdCdir","cloudDir",1);bind("#wdCsz","cloudSize",1);bind("#wdCdepth","cloudDepth",1);
-   bind("#wdCloudsN","cloudsN",1);bind("#wdRain","rain",1);bind("#wdRang","rainAngle",1);bind("#wdWind","wind",1);
-   bind("#wdCarsDir","carsDir",1);bind("#wdTreesN","treesN",1);bind("#wdTreesSp","treesSpacing",1);
-   bind("#wdTreesDir","treesDir",1);bind("#wdTreesDepth","treesDepth",1);
-   bind("#wdLampsN","lampsN",1);bind("#wdLampsSp","lampsSpacing",1);bind("#wdLampsDir","lampsDir",1);
-   bind("#wdLamps","lamps");bind("#wdBld","buildings");bind("#wdTrees","trees");bind("#wdHills","hills");bind("#wdHaze","haze",1);bind("#wdDur","dur",1);
-   bind("#wdPeds","peds");bind("#wdBikes","bikes");bind("#wdPedsN","pedsN",1);bind("#wdPedsDens","pedsDensity",1);
-   bind("#wdPedsDir","pedsDir",1);bind("#wdPedCross","pedCross",1);bind("#wdBikesN","bikesN",1);
-   bind("#wdBikesDir","bikesDir",1);bind("#wdBikeMix","bikeMix",1);bind("#wdBusy","streetBusy",1);
-  bind("#wdDebug","debug",1);bind("#wdAccident","accident",1);bind("#wdChaos","chaos",1);bind("#wdAccAt","accAt",1);bind("#wdAccWait","accWait",1);
-   bind("#wdCamY","camY",1);bind("#wdCamX","camX",1);bind("#wdCamZ","camZ",1);bind("#wdTravel","travel",1);
-   bind("#wdCamYaw","camYaw",1);bind("#wdCamPitch","camPitch",1);bind("#wdCamFov","camFov",1);
-   const camSet=(v)=>{for(const k in v){const id={camZ:"wdCamZ",camFov:"wdCamFov",camY:"wdCamY",camPitch:"wdCamPitch",camYaw:"wdCamYaw",camX:"wdCamX",pedsN:"wdPedsN",pedsDensity:"wdPedsDens"}[k];const el=document.getElementById(id);if(el){el.value=v[k];el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))}}};
-   const bp=document.getElementById("wdCamPeople");if(bp)bp.onclick=()=>camSet({camZ:-3,camFov:1.6,camY:0,camPitch:0,camYaw:22,camX:2.5,pedsN:30,pedsDensity:3});
-   const ACCCAM={camZ:0,camFov:1.9,camY:0,camPitch:-12,camYaw:0,camX:0};
-   const ba=document.getElementById("wdCamAcc");if(ba)ba.onclick=()=>camSet(ACCCAM);
-   const ac=document.getElementById("wdAccident");if(ac)ac.addEventListener("change",()=>{if(ac.checked)camSet(ACCCAM)});
-   const br=document.getElementById("wdCamReset");if(br)br.onclick=()=>camSet({camZ:0,camFov:1,camY:0,camPitch:0,camYaw:0,camX:0});
-   bind("#wdCamOrbit","camOrbit",1);bind("#wdGrassD","grassDensity",1);bind("#wdHillsN","hillsN",1);
-   bind("#wdRail","rail");bind("#wdRailSide","railSide",1);bind("#wdRailDist","railDist",1);
-   bind("#wdTrains","trains",1);bind("#wdTrainCars","trainCars",1);bind("#wdTrainSpeed","trainSpeed",1);
-   bind("#wdTrainDir","trainDir",1);bind("#wdTrainLen","trainLen",1);
-   bind("#wdBridge","bridge");bind("#wdBridgeN","bridgeN",1);bind("#wdBridgeAt","bridgeAt",1);
-   bind("#wdBridgeGap","bridgeGap",1);bind("#wdBridgeH","bridgeH",1);bind("#wdBridgeSpan","bridgeSpan",1);
-  },
-  init(p){try{camGestures(p)}catch(e){}},
-  destroy(){try{const c=window.STU&&STU.cv;if(c){c.__wg=0;c.style.cursor=""}}catch(e){}}
- };
-
- /* ===== سحب بالماوس للدوران + عجلة الماوس للزوم على معاينة الأداة ===== */
- const num=(v,d)=>{const n=+v;return isFinite(n)?n:(d===undefined?0:d)};
- function syncCamInputs(p){
-  const set=(id,v)=>{const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=v};
-  set("wdCamYaw",Math.round(num(p.camYaw)));
-  set("wdCamPitch",Math.round(num(p.camPitch)));
-  set("wdCamFov",(num(p.camFov,1)).toFixed(2));
-  set("wdCamX",(num(p.camX)).toFixed(1));
-  set("wdCamOrbit",Math.round(num(p.camOrbit,18)));
- }
- function camGestures(p){
-  const S=window.STU;const cv=S&&S.cv;if(!cv||cv.__wg)return;
-  cv.__wg=1;cv.style.cursor="grab";cv.style.touchAction="none";
-  try{cv.title="اسحب بالماوس للدوران، وعجلة الماوس للزوم"}catch(e){}
-  let d=null;
-  cv.addEventListener("pointerdown",e=>{
-   if(e.button!==0)return;e.stopImmediatePropagation();e.preventDefault();
-   d={x:e.clientX,y:e.clientY,yaw:num(p.camYaw),pitch:num(p.camPitch)};
-   try{cv.setPointerCapture(e.pointerId)}catch(_){}
-   cv.style.cursor="grabbing";try{if(S.playing)S.stop()}catch(_){}
-  },true);
-  cv.addEventListener("pointermove",e=>{
-   if(!d)return;e.stopImmediatePropagation();
-   const dx=e.clientX-d.x,dy=e.clientY-d.y;
-   p.camYaw=Math.max(-80,Math.min(80,Math.round(d.yaw+dx*0.28)));
-   p.camPitch=Math.max(-40,Math.min(40,Math.round(d.pitch-dy*0.16)));
-   syncCamInputs(p);try{S.paint()}catch(_){}
-  },true);
-  const up=e=>{if(!d)return;d=null;cv.style.cursor="grab";
-   try{if(S.saveDraft)S.saveDraft()}catch(_){}
-   try{if(S.playing===false&&S.play)S.play()}catch(_){}};
-  cv.addEventListener("pointerup",up,true);cv.addEventListener("pointercancel",up,true);
-  cv.addEventListener("wheel",e=>{
-   e.preventDefault();e.stopImmediatePropagation();
-   const k=Math.exp(-e.deltaY*0.0014);
-   p.camFov=Math.max(0.45,Math.min(2.2,+(num(p.camFov,1)*k).toFixed(3)));
-   syncCamInputs(p);try{S.paint()}catch(_){}
-  },{passive:false,capture:true});
- }
- try{STC.reg(TOOL)}catch(e){}
- window.WORLDTOOL=TOOL;
-})();
+    <label class="ds-lab" style="margin-top:6px">\u0636\u0628\u0627\u0628 \u0627\u0644\u0623\u0641\u0642</label>
+    <input class="ds-in" type="number" min="0" max="1" step="0.05" id="wdHaze" value="${(+e.haze||0).toFixed(2)}">
+    <label class="ds-lab" style="margin-top:10px">\u0627\u0644\u0645\u062F\u0629 (\u062B\u0627\u0646\u064A\u0629)</label>
+    <input class="ds-in" type="number" min="1" max="60" step="1" id="wdDur" value="${Math.round(+e.dur||8)}">
+    <p class="ds-note">\u0643\u0644 \u062D\u0627\u062C\u0629 \u0628\u062A\u062A\u062D\u0631\u0643 \u0645\u0646 \u0627\u0644\u0648\u0642\u062A \u0645\u0628\u0627\u0634\u0631\u0629: \u0646\u0641\u0633 \u0627\u0644\u062B\u0627\u0646\u064A\u0629 = \u0646\u0641\u0633 \u0627\u0644\u0641\u0631\u064A\u0645 \u0641\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631.</p>`;const t=(i,d)=>{const p=a.querySelector(i);p&&(p.onclick=n=>{const b=n.target.closest("button");b&&(p.querySelectorAll("button").forEach(f=>f.classList.toggle("on",f===b)),l.set({[d]:b.dataset.v},!0))})};t("#wdAsp","aspect"),t("#wdQ","quality"),t("#wdGnd","ground"),t("#wdHillsT","hillsType"),t("#wdGeo","geo");const r=a.querySelector("#wdScene");r&&(r.onclick=i=>{const d=i.target.closest("button");if(!d)return;const p=w.find(n=>n[0]===d.dataset.v);if(p){l.set(Object.assign({},p[2],{scene:d.dataset.v}),!0);try{o.ui(a,l)}catch{}}});const s=(i,d,p)=>{const n=a.querySelector(i);n&&(n.oninput=n.onchange=()=>{const b=n.type==="checkbox"?n.checked?1:0:p?+n.value||0:n.value;l.set({[d]:b})})};s("#wdHour","hour",1),s("#wdSunS","sunSize",1),s("#wdCurve","curve",1),s("#wdCars","cars",1),s("#wdSpeed","speed",1),s("#wdSmoke","smoke",1),s("#wdSmokeL","smokeLen",1),s("#wdCd","cloudDensity",1),s("#wdCdir","cloudDir",1),s("#wdCsz","cloudSize",1),s("#wdCdepth","cloudDepth",1),s("#wdCloudsN","cloudsN",1),s("#wdRain","rain",1),s("#wdRang","rainAngle",1),s("#wdWind","wind",1),s("#wdCarsDir","carsDir",1),s("#wdTreesN","treesN",1),s("#wdTreesSp","treesSpacing",1),s("#wdTreesDir","treesDir",1),s("#wdTreesDepth","treesDepth",1),s("#wdLampsN","lampsN",1),s("#wdLampsSp","lampsSpacing",1),s("#wdLampsDir","lampsDir",1),s("#wdLamps","lamps"),s("#wdBld","buildings"),s("#wdTrees","trees"),s("#wdHills","hills"),s("#wdHaze","haze",1),s("#wdDur","dur",1),s("#wdPeds","peds"),s("#wdBikes","bikes"),s("#wdPedsN","pedsN",1),s("#wdPedsDens","pedsDensity",1),s("#wdPedsDir","pedsDir",1),s("#wdPedCross","pedCross",1),s("#wdBikesN","bikesN",1),s("#wdBikesDir","bikesDir",1),s("#wdBikeMix","bikeMix",1),s("#wdBusy","streetBusy",1),s("#wdDebug","debug",1),s("#wdAccident","accident",1),s("#wdChaos","chaos",1),s("#wdAccAt","accAt",1),s("#wdAccWait","accWait",1),s("#wdCamY","camY",1),s("#wdCamX","camX",1),s("#wdCamZ","camZ",1),s("#wdTravel","travel",1),s("#wdCamYaw","camYaw",1),s("#wdCamPitch","camPitch",1),s("#wdCamFov","camFov",1);const c=i=>{for(const d in i){const p={camZ:"wdCamZ",camFov:"wdCamFov",camY:"wdCamY",camPitch:"wdCamPitch",camYaw:"wdCamYaw",camX:"wdCamX",pedsN:"wdPedsN",pedsDensity:"wdPedsDens"}[d],n=document.getElementById(p);n&&(n.value=i[d],n.dispatchEvent(new Event("input",{bubbles:!0})),n.dispatchEvent(new Event("change",{bubbles:!0})))}},u=document.getElementById("wdCamPeople");u&&(u.onclick=()=>c({camZ:-3,camFov:1.6,camY:0,camPitch:0,camYaw:22,camX:2.5,pedsN:30,pedsDensity:3}));const g={camZ:0,camFov:1.9,camY:0,camPitch:-12,camYaw:0,camX:0},v=document.getElementById("wdCamAcc");v&&(v.onclick=()=>c(g));const y=document.getElementById("wdAccident");y&&y.addEventListener("change",()=>{y.checked&&c(g)});const h=document.getElementById("wdCamReset");h&&(h.onclick=()=>c({camZ:0,camFov:1,camY:0,camPitch:0,camYaw:0,camX:0})),s("#wdCamOrbit","camOrbit",1),s("#wdGrassD","grassDensity",1),s("#wdHillsN","hillsN",1),s("#wdRail","rail"),s("#wdRailSide","railSide",1),s("#wdRailDist","railDist",1),s("#wdTrains","trains",1),s("#wdTrainCars","trainCars",1),s("#wdTrainSpeed","trainSpeed",1),s("#wdTrainDir","trainDir",1),s("#wdTrainLen","trainLen",1),s("#wdBridge","bridge"),s("#wdBridgeN","bridgeN",1),s("#wdBridgeAt","bridgeAt",1),s("#wdBridgeGap","bridgeGap",1),s("#wdBridgeH","bridgeH",1),s("#wdBridgeSpan","bridgeSpan",1)},init(a){try{C(a)}catch{}},destroy(){try{const a=window.STU&&STU.cv;a&&(a.__wg=0,a.style.cursor="")}catch{}}},m=(a,l)=>{const e=+a;return isFinite(e)?e:l===void 0?0:l};function x(a){const l=(e,t)=>{const r=document.getElementById(e);r&&document.activeElement!==r&&(r.value=t)};l("wdCamYaw",Math.round(m(a.camYaw))),l("wdCamPitch",Math.round(m(a.camPitch))),l("wdCamFov",m(a.camFov,1).toFixed(2)),l("wdCamX",m(a.camX).toFixed(1)),l("wdCamOrbit",Math.round(m(a.camOrbit,18)))}function C(a){const l=window.STU,e=l&&l.cv;if(!e||e.__wg)return;e.__wg=1,e.style.cursor="grab",e.style.touchAction="none";try{e.title="\u0627\u0633\u062D\u0628 \u0628\u0627\u0644\u0645\u0627\u0648\u0633 \u0644\u0644\u062F\u0648\u0631\u0627\u0646\u060C \u0648\u0639\u062C\u0644\u0629 \u0627\u0644\u0645\u0627\u0648\u0633 \u0644\u0644\u0632\u0648\u0645"}catch{}let t=null;e.addEventListener("pointerdown",s=>{if(s.button===0){s.stopImmediatePropagation(),s.preventDefault(),t={x:s.clientX,y:s.clientY,yaw:m(a.camYaw),pitch:m(a.camPitch)};try{e.setPointerCapture(s.pointerId)}catch{}e.style.cursor="grabbing";try{l.playing&&l.stop()}catch{}}},!0),e.addEventListener("pointermove",s=>{if(!t)return;s.stopImmediatePropagation();const c=s.clientX-t.x,u=s.clientY-t.y;a.camYaw=Math.max(-80,Math.min(80,Math.round(t.yaw+c*.28))),a.camPitch=Math.max(-40,Math.min(40,Math.round(t.pitch-u*.16))),x(a);try{l.paint()}catch{}},!0);const r=s=>{if(t){t=null,e.style.cursor="grab";try{l.saveDraft&&l.saveDraft()}catch{}try{l.playing===!1&&l.play&&l.play()}catch{}}};e.addEventListener("pointerup",r,!0),e.addEventListener("pointercancel",r,!0),e.addEventListener("wheel",s=>{s.preventDefault(),s.stopImmediatePropagation();const c=Math.exp(-s.deltaY*.0014);a.camFov=Math.max(.45,Math.min(2.2,+(m(a.camFov,1)*c).toFixed(3))),x(a);try{l.paint()}catch{}},{passive:!1,capture:!0})}try{STC.reg(o)}catch{}window.WORLDTOOL=o})();})();

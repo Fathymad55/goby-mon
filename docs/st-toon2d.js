@@ -1,65 +1,17 @@
-/* ==========================================================
-   st-toon2d.js — أداة «شخصية كرتون» في شبكة الأدوات
-   الرسم نفسه في cartoon2d.js (CARTOON2D.render) — هنا التسجيل
-   ولوحة الإعدادات الكاملة، فالأداة بتتصدّر زي باقي الأدوات:
-   MP4 / ألفا / كروما / حزمة كامتازيا، وبتتضاف للتايم لاين.
-   ========================================================== */
-(function(){
- const ID="toon2d";
- const DEF={x:.5,y:.92,scale:1,yaw:-14,act:"idle",dur:6,label:"",
-  char:{skin:"#f0c19b",hair:"#221a16",shirt:"#3f7fd0",pants:"#2f3550",shoes:"#241d20",hairStyle:"short",beard:0}};
- const ACTS=[["idle","ثابت"],["walk","مشي"],["talk","كلام"],["wave","سلام"],["sit","قعدة"],["sad","زعلان"],["surprise","متفاجئ"]];
- const COLORS=[["skin","البشرة"],["hair","الشعر"],["shirt","القميص"],["pants","البنطلون"],["shoes","الجزمة"]];
-
- function render(cv,p,t){
-  if(window.CARTOON2D&&typeof CARTOON2D.render==="function")return CARTOON2D.render(cv,p,t);
-  const g=cv.getContext&&cv.getContext("2d");
-  if(g){g.fillStyle="#101728";g.fillRect(0,0,cv.width,cv.height);
-   g.fillStyle="#f87171";g.font="700 "+Math.round(cv.width*.045)+"px Cairo,Tajawal,sans-serif";g.textAlign="center";
-   g.fillText("محرك الشخصية الكرتون مش محمّل",cv.width/2,cv.height/2)}
- }
-
- function ui(h,ctx){
-  const p=ctx.get()||{};
-  const c=Object.assign({},DEF.char,p.char||{});
-  const setChar=patch=>ctx.set({char:Object.assign({},c,patch)},true);
-  const rng=(k,lbl,mn,mx,st,v)=>`<label class="ds-lab">${lbl}<span class="ds-slv" data-v="${k}">${v}</span></label>
-   <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
-  h.innerHTML=`<label class="ds-lab">الحركة</label>
-   <div class="ds-seg" id="tAct">${ACTS.map(([k,l])=>`<button data-v="${k}" class="${p.act===k?"on":""}">${l}</button>`).join("")}</div>
-   ${rng("scale","الحجم",.4,2.2,.05,p.scale==null?1:p.scale)}
-   ${rng("yaw","الالتفات°",-45,45,1,p.yaw==null?-14:p.yaw)}
-   ${rng("x","أفقي",0,1,.01,p.x==null?.5:p.x)}
-   ${rng("y","رأسي",.2,1,.01,p.y==null?.92:p.y)}
-   <label class="ds-lab">الألوان</label>
+(()=>{(function(){const y="toon2d",p={x:.5,y:.92,scale:1,yaw:-14,act:"idle",dur:6,label:"",char:{skin:"#f0c19b",hair:"#221a16",shirt:"#3f7fd0",pants:"#2f3550",shoes:"#241d20",hairStyle:"short",beard:0}},$=[["idle","\u062B\u0627\u0628\u062A"],["walk","\u0645\u0634\u064A"],["talk","\u0643\u0644\u0627\u0645"],["wave","\u0633\u0644\u0627\u0645"],["sit","\u0642\u0639\u062F\u0629"],["sad","\u0632\u0639\u0644\u0627\u0646"],["surprise","\u0645\u062A\u0641\u0627\u062C\u0626"]],S=[["skin","\u0627\u0644\u0628\u0634\u0631\u0629"],["hair","\u0627\u0644\u0634\u0639\u0631"],["shirt","\u0627\u0644\u0642\u0645\u064A\u0635"],["pants","\u0627\u0644\u0628\u0646\u0637\u0644\u0648\u0646"],["shoes","\u0627\u0644\u062C\u0632\u0645\u0629"]];function v(e,n,a){if(window.CARTOON2D&&typeof CARTOON2D.render=="function")return CARTOON2D.render(e,n,a);const l=e.getContext&&e.getContext("2d");l&&(l.fillStyle="#101728",l.fillRect(0,0,e.width,e.height),l.fillStyle="#f87171",l.font="700 "+Math.round(e.width*.045)+"px Cairo,Tajawal,sans-serif",l.textAlign="center",l.fillText("\u0645\u062D\u0631\u0643 \u0627\u0644\u0634\u062E\u0635\u064A\u0629 \u0627\u0644\u0643\u0631\u062A\u0648\u0646 \u0645\u0634 \u0645\u062D\u0645\u0651\u0644",e.width/2,e.height/2))}function w(e,n){const a=n.get()||{},l=Object.assign({},p.char,a.char||{}),d=t=>n.set({char:Object.assign({},l,t)},!0),c=(t,s,i,r,b,o)=>`<label class="ds-lab">${s}<span class="ds-slv" data-v="${t}">${o}</span></label>
+   <input type="range" data-k="${t}" min="${i}" max="${r}" step="${b}" value="${o}">`;e.innerHTML=`<label class="ds-lab">\u0627\u0644\u062D\u0631\u0643\u0629</label>
+   <div class="ds-seg" id="tAct">${$.map(([t,s])=>`<button data-v="${t}" class="${a.act===t?"on":""}">${s}</button>`).join("")}</div>
+   ${c("scale","\u0627\u0644\u062D\u062C\u0645",.4,2.2,.05,a.scale==null?1:a.scale)}
+   ${c("yaw","\u0627\u0644\u0627\u0644\u062A\u0641\u0627\u062A\xB0",-45,45,1,a.yaw==null?-14:a.yaw)}
+   ${c("x","\u0623\u0641\u0642\u064A",0,1,.01,a.x==null?.5:a.x)}
+   ${c("y","\u0631\u0623\u0633\u064A",.2,1,.01,a.y==null?.92:a.y)}
+   <label class="ds-lab">\u0627\u0644\u0623\u0644\u0648\u0627\u0646</label>
    <div class="ds-row" style="gap:6px;flex-wrap:wrap">
-    ${COLORS.map(([k,l])=>`<div><label class="ds-lab">${l}</label><input type="color" data-c="${k}" value="${c[k]||"#888888"}"></div>`).join("")}
+    ${S.map(([t,s])=>`<div><label class="ds-lab">${s}</label><input type="color" data-c="${t}" value="${l[t]||"#888888"}"></div>`).join("")}
    </div>
-   <label class="ds-lab">الشعر</label>
-   <div class="ds-seg" id="tHair"><button data-v="short" class="${c.hairStyle==="long"?"":"on"}">قصير</button><button data-v="long" class="${c.hairStyle==="long"?"on":""}">طويل</button></div>
-   <label class="ds-chk"><input type="checkbox" id="tBeard" ${c.beard?"checked":""}><span>لحية</span></label>
-   <label class="ds-lab">نص فوق الشخصية (اختياري)</label>
-   <input class="ds-in" id="tLab" value="${String(p.label||"").replace(/"/g,"&quot;")}">
-   <p class="ds-note">كرتون 2D بألوان مسطحة وكونتور، بيتحرك مع الوقت. التصدير زي باقي الأدوات: MP4 / ألفا / كروما / حزمة كامتازيا.</p>`;
-
-  const seg=(sel,k,fn)=>{const el=h.querySelector(sel);if(!el)return;
-   el.onclick=e=>{const b=e.target.closest("button");if(!b)return;
-    [...el.children].forEach(x=>x.classList.toggle("on",x===b));
-    if(fn)fn(b.dataset.v);else ctx.set({[k]:b.dataset.v},true)}};
-  seg("#tAct","act");
-  seg("#tHair",null,v=>setChar({hairStyle:v}));
-  h.querySelectorAll('input[type=range]').forEach(r=>r.oninput=()=>{
-   const k=r.dataset.k;const l=h.querySelector(`[data-v="${k}"]`);if(l)l.textContent=r.value;
-   ctx.set({[k]:+r.value})});
-  h.querySelectorAll("input[type=color]").forEach(ci=>ci.oninput=()=>setChar({[ci.dataset.c]:ci.value}));
-  const bd=h.querySelector("#tBeard");if(bd)bd.onchange=()=>setChar({beard:bd.checked?1:0});
-  const lb=h.querySelector("#tLab");if(lb)lb.oninput=e=>ctx.set({label:e.target.value});
- }
-
- STC.reg({id:ID,name:"شخصية كرتون",cat:"شخصيات",icon:"☺",
-  desc:"كرتون كلاسيك: ألوان مسطحة، كونتور واضح، تعبيرات كبيرة، حركة مرنة.",
-  help:"اختار الحركة والحجم والالتفات والألوان. الشخصية بتتحرك مع الوقت وبتتصدّر بنفس مسار باقي الأدوات.",
-  defaults:()=>JSON.parse(JSON.stringify(DEF)),
-  size:()=>({w:1280,h:720}),
-  ui,render});
-})();
+   <label class="ds-lab">\u0627\u0644\u0634\u0639\u0631</label>
+   <div class="ds-seg" id="tHair"><button data-v="short" class="${l.hairStyle==="long"?"":"on"}">\u0642\u0635\u064A\u0631</button><button data-v="long" class="${l.hairStyle==="long"?"on":""}">\u0637\u0648\u064A\u0644</button></div>
+   <label class="ds-chk"><input type="checkbox" id="tBeard" ${l.beard?"checked":""}><span>\u0644\u062D\u064A\u0629</span></label>
+   <label class="ds-lab">\u0646\u0635 \u0641\u0648\u0642 \u0627\u0644\u0634\u062E\u0635\u064A\u0629 (\u0627\u062E\u062A\u064A\u0627\u0631\u064A)</label>
+   <input class="ds-in" id="tLab" value="${String(a.label||"").replace(/"/g,"&quot;")}">
+   <p class="ds-note">\u0643\u0631\u062A\u0648\u0646 2D \u0628\u0623\u0644\u0648\u0627\u0646 \u0645\u0633\u0637\u062D\u0629 \u0648\u0643\u0648\u0646\u062A\u0648\u0631\u060C \u0628\u064A\u062A\u062D\u0631\u0643 \u0645\u0639 \u0627\u0644\u0648\u0642\u062A. \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0632\u064A \u0628\u0627\u0642\u064A \u0627\u0644\u0623\u062F\u0648\u0627\u062A: MP4 / \u0623\u0644\u0641\u0627 / \u0643\u0631\u0648\u0645\u0627 / \u062D\u0632\u0645\u0629 \u0643\u0627\u0645\u062A\u0627\u0632\u064A\u0627.</p>`;const h=(t,s,i)=>{const r=e.querySelector(t);r&&(r.onclick=b=>{const o=b.target.closest("button");o&&([...r.children].forEach(g=>g.classList.toggle("on",g===o)),i?i(o.dataset.v):n.set({[s]:o.dataset.v},!0))})};h("#tAct","act"),h("#tHair",null,t=>d({hairStyle:t})),e.querySelectorAll("input[type=range]").forEach(t=>t.oninput=()=>{const s=t.dataset.k,i=e.querySelector(`[data-v="${s}"]`);i&&(i.textContent=t.value),n.set({[s]:+t.value})}),e.querySelectorAll("input[type=color]").forEach(t=>t.oninput=()=>d({[t.dataset.c]:t.value}));const u=e.querySelector("#tBeard");u&&(u.onchange=()=>d({beard:u.checked?1:0}));const f=e.querySelector("#tLab");f&&(f.oninput=t=>n.set({label:t.target.value}))}STC.reg({id:y,name:"\u0634\u062E\u0635\u064A\u0629 \u0643\u0631\u062A\u0648\u0646",cat:"\u0634\u062E\u0635\u064A\u0627\u062A",icon:"\u263A",desc:"\u0643\u0631\u062A\u0648\u0646 \u0643\u0644\u0627\u0633\u064A\u0643: \u0623\u0644\u0648\u0627\u0646 \u0645\u0633\u0637\u062D\u0629\u060C \u0643\u0648\u0646\u062A\u0648\u0631 \u0648\u0627\u0636\u062D\u060C \u062A\u0639\u0628\u064A\u0631\u0627\u062A \u0643\u0628\u064A\u0631\u0629\u060C \u062D\u0631\u0643\u0629 \u0645\u0631\u0646\u0629.",help:"\u0627\u062E\u062A\u0627\u0631 \u0627\u0644\u062D\u0631\u0643\u0629 \u0648\u0627\u0644\u062D\u062C\u0645 \u0648\u0627\u0644\u0627\u0644\u062A\u0641\u0627\u062A \u0648\u0627\u0644\u0623\u0644\u0648\u0627\u0646. \u0627\u0644\u0634\u062E\u0635\u064A\u0629 \u0628\u062A\u062A\u062D\u0631\u0643 \u0645\u0639 \u0627\u0644\u0648\u0642\u062A \u0648\u0628\u062A\u062A\u0635\u062F\u0651\u0631 \u0628\u0646\u0641\u0633 \u0645\u0633\u0627\u0631 \u0628\u0627\u0642\u064A \u0627\u0644\u0623\u062F\u0648\u0627\u062A.",defaults:()=>JSON.parse(JSON.stringify(p)),size:()=>({w:1280,h:720}),ui:w,render:v})})();})();

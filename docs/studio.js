@@ -1,30 +1,10 @@
-/* ==========================================================
-   studio.js — PRO MOTION GRAPHICS & 3D STUDIO
-   لوحة الأدوات + محرر كل أداة (معاينة حقيقية، تشغيل، تصدير،
-   إضافة إلى Timeline). كل أداة في ملف مستقل وبتتحمّل عند فتحها.
-   ========================================================== */
-const STU={open:false,tool:null,params:null,t:0,playing:false,raf:0,el:null,cv:null,host:null,
- draft(id){return STC.read("draft."+id,null)},saveDraft(){if(this.tool)STC.write("draft."+this.tool.id,{params:this.params,dur:this.dur})}};
-
-try{window.STU=STU}catch(e){}
-
-function stEsc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-
-function stCard(t){
- const fav=STC.isFav(t.id);
- return `<div class="stc" data-id="${t.id}">
-  <div class="stc-ic">${t.icon||"◆"}</div>
-  <div class="stc-tx"><b>${stEsc(t.name)}</b><span>${stEsc(t.desc||"")}</span></div>
-  <button class="stc-fav${fav?" on":""}" data-fav="${t.id}" title="مفضلة">${fav?IGF("star",14):IG("star",14)}</button>
-  <button class="stc-go ds-btn pri" data-open="${t.id}">افتح</button>
- </div>`}
-
-function stShell(){
- if(STU.el)return STU.el;
- const el=document.createElement("div");el.id="studio";
- el.style.cssText="position:fixed;inset:0;z-index:340;display:none;flex-direction:column;background:linear-gradient(170deg,#0c1020,#141a2e 60%,#0a0e1a);direction:rtl;color:var(--tx);font-family:inherit";
- document.body.appendChild(el);
- const st=document.createElement("style");st.textContent=`
+var require=function(p){var M=globalThis.__MODS||(globalThis.__MODS={});var k=String(p||'').replace(/^\.\//,'');return M[k]||(M[k]={})};
+(()=>{var q=require("./store.js");const s={open:!1,tool:null,params:null,t:0,playing:!1,raf:0,el:null,cv:null,host:null,draft(t){return STC.read("draft."+t,null)},saveDraft(){this.tool&&STC.write("draft."+this.tool.id,{params:this.params,dur:this.dur})}};try{window.STU=s}catch{}function E(t){return String(t).replace(/[&<>"]/g,n=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[n])}function B(t){const n=STC.isFav(t.id);return`<div class="stc" data-id="${t.id}">
+  <div class="stc-ic">${t.icon||"\u25C6"}</div>
+  <div class="stc-tx"><b>${E(t.name)}</b><span>${E(t.desc||"")}</span></div>
+  <button class="stc-fav${n?" on":""}" data-fav="${t.id}" title="\u0645\u0641\u0636\u0644\u0629">${n?IGF("star",14):IG("star",14)}</button>
+  <button class="stc-go ds-btn pri" data-open="${t.id}">\u0627\u0641\u062A\u062D</button>
+ </div>`}function V(){if(s.el)return s.el;const t=document.createElement("div");t.id="studio",t.style.cssText="position:fixed;inset:0;z-index:340;display:none;flex-direction:column;background:linear-gradient(170deg,#0c1020,#141a2e 60%,#0a0e1a);direction:rtl;color:var(--tx);font-family:inherit",document.body.appendChild(t);const n=document.createElement("style");n.textContent=`
  #studio.on{display:flex!important}
  #studio .sth{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--ln);background:#0b0f1ccc;backdrop-filter:blur(8px);flex:none}
  #studio .sth b{font-size:14px}
@@ -62,7 +42,7 @@ function stShell(){
  #studio.hidedash .stcat,#studio.hidedash .stgrid{display:none}
  #studio .stexp{display:contents}
  #studio .sttg{display:none;flex:none}
- /* ===== معاينة عائمة: سحب حر، تصغير/تكبير، تثبيت، إغلاق ===== */
+ /* ===== \u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u0627\u0626\u0645\u0629: \u0633\u062D\u0628 \u062D\u0631\u060C \u062A\u0635\u063A\u064A\u0631/\u062A\u0643\u0628\u064A\u0631\u060C \u062A\u062B\u0628\u064A\u062A\u060C \u0625\u063A\u0644\u0627\u0642 ===== */
  #studio .stpvw{flex:1;min-width:0;display:flex;min-height:0}
  #studio .stpvw .flthd{display:none}
  #studio .stpvw.flt{position:fixed;z-index:390;display:flex;flex-direction:column;min-width:140px;min-height:90px;
@@ -80,7 +60,7 @@ function stShell(){
  #studio .stpvw.flt .stpv canvas{max-width:100%;max-height:100%;box-shadow:none}
  #studio .stpvw.flt .fltrz{position:absolute;right:0;bottom:0;width:20px;height:20px;cursor:nwse-resize;touch-action:none;
    background:linear-gradient(135deg,transparent 46%,#54607d 47%,#54607d 55%,transparent 56%)}
- /* ===== ولا لوحة إعدادات تتقطع: حجم على قد المحتوى والشاشة، وسكرول جوّاها لو زادت ===== */
+ /* ===== \u0648\u0644\u0627 \u0644\u0648\u062D\u0629 \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u062A\u062A\u0642\u0637\u0639: \u062D\u062C\u0645 \u0639\u0644\u0649 \u0642\u062F \u0627\u0644\u0645\u062D\u062A\u0648\u0649 \u0648\u0627\u0644\u0634\u0627\u0634\u0629\u060C \u0648\u0633\u0643\u0631\u0648\u0644 \u062C\u0648\u0651\u0627\u0647\u0627 \u0644\u0648 \u0632\u0627\u062F\u062A ===== */
  #studio .stb{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
  #studio .stpanel{padding-bottom:calc(14px + env(safe-area-inset-bottom))}
  #studio.pvoff .stpv{display:none}
@@ -103,468 +83,62 @@ function stShell(){
   #studio .stbar{position:sticky;bottom:0;z-index:6}
   #studio .stgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
  }
- `;document.head.appendChild(st);
- el.innerHTML=`<div class="sth"><b>${IG('film',14)} استوديو الموشن والـ3D</b><span class="sp"></span>
-   <input id="stSearch" class="ds-in" placeholder="ابحث عن أداة…" style="width:180px;flex:none">
-   <button id="stClose" class="ds-btn gh" style="flex:none;min-width:80px">إغلاق</button></div>
+ `,document.head.appendChild(n),t.innerHTML=`<div class="sth"><b>${IG("film",14)} \u0627\u0633\u062A\u0648\u062F\u064A\u0648 \u0627\u0644\u0645\u0648\u0634\u0646 \u0648\u0627\u0644\u06403D</b><span class="sp"></span>
+   <input id="stSearch" class="ds-in" placeholder="\u0627\u0628\u062D\u062B \u0639\u0646 \u0623\u062F\u0627\u0629\u2026" style="width:180px;flex:none">
+   <button id="stClose" class="ds-btn gh" style="flex:none;min-width:80px">\u0625\u063A\u0644\u0627\u0642</button></div>
   <div class="stb">
    <div class="stcat" id="stCat"></div>
    <div class="stgrid" id="stGrid"></div>
    <div class="sed" id="stEd">
-    <div class="sedh"><button id="stBack" class="ds-btn gh" style="flex:none;min-width:86px">رجوع</button><b id="stName" style="font-size:13.5px"></b><span class="sp" style="flex:1"></span>
-      <button id="stFloat" class="ds-btn gh sttg" style="flex:none;min-width:104px" title="معاينة عائمة: تسحبها في أي مكان، تصغّرها، تثبتها، أو تقفلها">معاينة عائمة</button><button id="stTgPv" class="ds-btn gh sttg" style="flex:none;min-width:92px">طي المعاينة</button><button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">حفظ المشروع</button></div>
+    <div class="sedh"><button id="stBack" class="ds-btn gh" style="flex:none;min-width:86px">\u0631\u062C\u0648\u0639</button><b id="stName" style="font-size:13.5px"></b><span class="sp" style="flex:1"></span>
+      <button id="stFloat" class="ds-btn gh sttg" style="flex:none;min-width:104px" title="\u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u0627\u0626\u0645\u0629: \u062A\u0633\u062D\u0628\u0647\u0627 \u0641\u064A \u0623\u064A \u0645\u0643\u0627\u0646\u060C \u062A\u0635\u063A\u0651\u0631\u0647\u0627\u060C \u062A\u062B\u0628\u062A\u0647\u0627\u060C \u0623\u0648 \u062A\u0642\u0641\u0644\u0647\u0627">\u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u0627\u0626\u0645\u0629</button><button id="stTgPv" class="ds-btn gh sttg" style="flex:none;min-width:92px">\u0637\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629</button><button id="stSaveP" class="ds-btn gh" style="flex:none;min-width:110px">\u062D\u0641\u0638 \u0627\u0644\u0645\u0634\u0631\u0648\u0639</button></div>
     <div class="sedb"><div class="stpv" id="stPv"></div><div class="stpanel" id="stPanel"></div></div>
     <div class="stbar">
-      <button id="stPlay" class="ds-btn" style="flex:none;min-width:78px">▶ تشغيل</button>
+      <button id="stPlay" class="ds-btn" style="flex:none;min-width:78px">\u25B6 \u062A\u0634\u063A\u064A\u0644</button>
       <input id="stSeek" type="range" min="0" max="1000" value="0">
       <span class="sttime" id="stTime">0.00 / 5.00</span>
-      <label class="ds-lab" style="margin:0;flex:none">المدة</label>
+      <label class="ds-lab" style="margin:0;flex:none">\u0627\u0644\u0645\u062F\u0629</label>
       <input id="stDur" class="ds-in" type="number" min="0.5" max="60" step="0.5" value="5" style="width:74px;flex:none">
-      <button id="stTgEx" class="ds-btn gh sttg" style="flex:none;min-width:96px" title="طي أو فتح جزء التصدير">طي التصدير</button>
+      <button id="stTgEx" class="ds-btn gh sttg" style="flex:none;min-width:96px" title="\u0637\u064A \u0623\u0648 \u0641\u062A\u062D \u062C\u0632\u0621 \u0627\u0644\u062A\u0635\u062F\u064A\u0631">\u0637\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631</button>
       <span class="stexp" id="stExp">
-      <select id="stFr" class="ds-in" style="width:108px;flex:none" title="مقاس التصدير"></select>
-      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="صورة ثابتة PNG بالمقاس الحالي">PNG</button>
-      <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="فيديو كامل الإطار بالمقاس المختار">MP4</button>
-      <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="تراكب بشفافية حقيقية (ProRes 4444 MOV أو تسلسل PNG)">ألفا</button>
-      <button id="stExQ" class="ds-btn" style="flex:none;min-width:64px" title="ألفا سريع: MOV qtrle — تصدير أسرع ~٢.٤ مرة، الملف أكبر ~١.٥ مرة">ألفا سريع</button>
-      <button id="stExC" class="ds-btn" style="flex:none;min-width:104px" title="تصدير مفرغ: الكارت على خلفية خضرا موحّدة (#00B140) — نزّله على التايم لاين وشغّل عليه الكروما كي عشان يطلع بخلفية شفافة">تصدير مفرغ</button>
-      <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="حزمة مشروع كامتازيا بطبقة المحتوى">كامتازيا</button>
-      <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">إضافة إلى Timeline</button>
+      <select id="stFr" class="ds-in" style="width:108px;flex:none" title="\u0645\u0642\u0627\u0633 \u0627\u0644\u062A\u0635\u062F\u064A\u0631"></select>
+      <button id="stPng" class="ds-btn gh" style="flex:none;min-width:70px" title="\u0635\u0648\u0631\u0629 \u062B\u0627\u0628\u062A\u0629 PNG \u0628\u0627\u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u062D\u0627\u0644\u064A">PNG</button>
+      <button id="stExV" class="ds-btn" style="flex:none;min-width:64px" title="\u0641\u064A\u062F\u064A\u0648 \u0643\u0627\u0645\u0644 \u0627\u0644\u0625\u0637\u0627\u0631 \u0628\u0627\u0644\u0645\u0642\u0627\u0633 \u0627\u0644\u0645\u062E\u062A\u0627\u0631">MP4</button>
+      <button id="stExA" class="ds-btn" style="flex:none;min-width:64px" title="\u062A\u0631\u0627\u0643\u0628 \u0628\u0634\u0641\u0627\u0641\u064A\u0629 \u062D\u0642\u064A\u0642\u064A\u0629 (ProRes 4444 MOV \u0623\u0648 \u062A\u0633\u0644\u0633\u0644 PNG)">\u0623\u0644\u0641\u0627</button>
+      <button id="stExQ" class="ds-btn" style="flex:none;min-width:64px" title="\u0623\u0644\u0641\u0627 \u0633\u0631\u064A\u0639: MOV qtrle \u2014 \u062A\u0635\u062F\u064A\u0631 \u0623\u0633\u0631\u0639 ~\u0662.\u0664 \u0645\u0631\u0629\u060C \u0627\u0644\u0645\u0644\u0641 \u0623\u0643\u0628\u0631 ~\u0661.\u0665 \u0645\u0631\u0629">\u0623\u0644\u0641\u0627 \u0633\u0631\u064A\u0639</button>
+      <button id="stExC" class="ds-btn" style="flex:none;min-width:104px" title="\u062A\u0635\u062F\u064A\u0631 \u0645\u0641\u0631\u063A: \u0627\u0644\u0643\u0627\u0631\u062A \u0639\u0644\u0649 \u062E\u0644\u0641\u064A\u0629 \u062E\u0636\u0631\u0627 \u0645\u0648\u062D\u0651\u062F\u0629 (#00B140) \u2014 \u0646\u0632\u0651\u0644\u0647 \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 \u0648\u0634\u063A\u0651\u0644 \u0639\u0644\u064A\u0647 \u0627\u0644\u0643\u0631\u0648\u0645\u0627 \u0643\u064A \u0639\u0634\u0627\u0646 \u064A\u0637\u0644\u0639 \u0628\u062E\u0644\u0641\u064A\u0629 \u0634\u0641\u0627\u0641\u0629">\u062A\u0635\u062F\u064A\u0631 \u0645\u0641\u0631\u063A</button>
+      <button id="stExK" class="ds-btn" style="flex:none;min-width:84px" title="\u062D\u0632\u0645\u0629 \u0645\u0634\u0631\u0648\u0639 \u0643\u0627\u0645\u062A\u0627\u0632\u064A\u0627 \u0628\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062D\u062A\u0648\u0649">\u0643\u0627\u0645\u062A\u0627\u0632\u064A\u0627</button>
+      <button id="stAdd" class="ds-btn pri" style="flex:none;min-width:150px">\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 Timeline</button>
       </span>
       <span class="sttime" id="stExSt" style="flex-basis:100%"></span>
     </div>
    </div>
-  </div>`;
- const $=s=>el.querySelector(s);
- $("#stClose").onclick=()=>STU.close();
- $("#stBack").onclick=()=>STU.back();
- $("#stPlay").onclick=()=>STU.toggle();
- $("#stSeek").oninput=e=>{STU.t=+e.target.value/1000*(STU.dur||5);try{if(STU.tool&&STU.tool.sounds)STU.sndSync()}catch(_){}STU.paint()};
- $("#stDur").onchange=e=>{STU.dur=Math.max(.5,Math.min(60,+e.target.value||5));STU.saveDraft();STU.paint()};
- $("#stPng").onclick=()=>STU.exportPNG();
- const tgPv=$("#stTgPv"),tgEx=$("#stTgEx");
- const stGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
- const stSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
- if(tgPv)tgPv.onclick=()=>{const off=el.classList.toggle("pvoff");tgPv.textContent=off?"إظهار المعاينة":"طي المعاينة";stSet("goby.stPv",off?"0":"1")};
-
- const setEx=off=>{el.classList.toggle("exoff",off);if(tgEx)tgEx.textContent=off?"فتح التصدير":"طي التصدير";stSet("goby.stEx",off?"0":"1")};
- if(tgEx){tgEx.onclick=()=>setEx(!el.classList.contains("exoff"));
-  if(window.innerWidth<=820&&stGet("goby.stEx")!=="1")setEx(true);}
-
- $("#stAdd").onclick=()=>STU.addToTimeline();
- if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
-  const stt=$("#stExSt");
-  const run=async(fn)=>{const bs=["#stExV","#stExA","#stExQ","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
-   try{if(STU.tool&&STU.tool.sounds){await STU.sndLoad();STU.sndSync()}}catch(e){}
-   try{const r=await fn(q=>{if(stt)stt.textContent="بيصدّر… "+Math.round(q*100)+"%"});
-    if(stt){const au=r&&r.W?((r.audioState==="aac"||r.audioState==="pcm")?" + صوت":(r.audio?" (الصوت اتصدّر لوحده — المتصفح مش بيشفّر AAC)":" من غير صوت")):"";
-     stt.textContent=r&&r.W?("تم: "+r.W+"×"+r.H+(r.codec?" ("+r.codec+")":"")+au):"تم"}
-    if(typeof toast==="function")toast("التصدير خلص")}catch(e){if(stt)stt.textContent="فشل: "+String(e&&e.message||e).slice(0,100);
-    if(typeof toast==="function")toast("التصدير فشل: "+String(e&&e.message||e).slice(0,100))}
-   finally{bs.forEach(b=>b&&(b.disabled=false))}};
-  const P=()=>Object.assign({},STU.params,{dur:STU.dur});
-  $("#stExV").onclick=()=>run(q=>STEXPORT.exportVideo(STU.tool,P(),fr.value,q));
-  $("#stExA").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"alpha",q));
-  const qb=$("#stExQ");if(qb)qb.onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"qtrle",q));
-  $("#stExC").onclick=()=>run(q=>STEXPORT.exportOverlay(STU.tool,P(),fr.value,"chroma",q));
-  $("#stExK").onclick=()=>run(q=>STEXPORT.exportCamtasia(STU.tool,P(),fr.value,q));
- }else{["#stFr","#stExV","#stExA","#stExQ","#stExC","#stExK"].forEach(s=>{const b=$(s);if(b)b.style.display="none"})}
- $("#stSaveP").onclick=()=>STU.saveProject();
- $("#stSearch").oninput=()=>STU.paintGrid();
- el.querySelector("#stCat").onclick=e=>{const b=e.target.closest("button");if(!b)return;STU.cat=b.dataset.c;STU.paintGrid()};
- el.querySelector("#stGrid").onclick=e=>{
-  const f=e.target.closest("[data-fav]");if(f){const id=f.dataset.fav;STC.setFav(id,!STC.isFav(id));STU.paintGrid();return}
-  const o=e.target.closest("[data-open]");if(o){STU.openTool(o.dataset.open);return}
-  /* الكارت كله بيفتح الأداة، مش زرار «افتح» بس */
-  const card=e.target.closest(".stc[data-id]");if(card)STU.openTool(card.dataset.id)};
- STU.el=el;return el};
-
-STU.paintGrid=function(){
- if(!this.el)return;
- const el=this.el,cat=this.cat||"all",q=(el.querySelector("#stSearch").value||"").trim().toLowerCase();
- const cats=["all"].concat([...new Set(STC.list().map(t=>t.cat))]);
- el.querySelector("#stCat").innerHTML=cats.map(c=>`<button data-c="${c}" class="${c===cat?"on":""}">${c==="all"?"كل الأدوات":stEsc(c)}</button>`).join("");
- let list=STC.list().filter(t=>(cat==="all"||t.cat===cat)&&(!q||(t.name+" "+t.desc+" "+t.id).toLowerCase().includes(q)));
- const favs=new Set(STC.favs()),rec=STC.recent();
- const rk=id=>{const i=rec.indexOf(id);return i<0?99:i};
- list=list.map((t,i)=>({t,i})).sort((a,b)=>((favs.has(b.t.id)?1:0)-(favs.has(a.t.id)?1:0))||(rk(a.t.id)-rk(b.t.id))||(a.i-b.i)).map(o=>o.t);
- const _g=el.querySelector("#stGrid");
- if(!list.length){_g.innerHTML=`<p class="ds-note" style="grid-column:1/-1">مفيش أداة بالاسم ده.</p>`;return}
- /* الكروت بتتبني على دفعات (~١٠ في الفريم) بدل ما الـ٣٦ كارت يتبنوا في تاسك واحد */
- const _tok=(STU._paintTok=(STU._paintTok||0)+1);
- _g.innerHTML="";
- let _i=0;
- const _step=function(){
-  if(_tok!==STU._paintTok)return;
-  const part=list.slice(_i,_i+10);_i+=10;
-  if(part.length)_g.insertAdjacentHTML("beforeend",part.map(function(t){return stCard(t)}).join(""));
-  if(_i<list.length)(window.requestAnimationFrame||function(f){setTimeout(f,16)})(_step);
- };
- _step();
-};
-
-function stFixBar(){
- try{
-  const b=STU.el&&STU.el.querySelector(".stbar");if(!b)return;
-  const h=Math.round(b.getBoundingClientRect().height);
-  if(h>0)STU.el.style.setProperty("--stbarh",h+"px");
- }catch(e){}
-}
-addEventListener("resize",()=>{clearTimeout(window._stbT);window._stbT=setTimeout(stFixBar,120)});
-STU.open=function(){stShell();this.paintGrid();this.el.classList.add("on");this.el.classList.remove("hidedash");this.el.querySelector("#stEd").classList.remove("on");this.open_=true;stFixBar();setTimeout(stFixBar,60)};
-STU.close=function(){this.stop();if(!this.el)return;this.el.classList.remove("on");this.open_=false;if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}};
-STU.back=function(){this.stop();
- const _id=this.tool&&this.tool.id;
- if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch(e){}
- /* الكاش التقيل بيتفك، بس الأداة تفضل مسجّلة: لو شيلناها من السجل، السكربت بيتحمّل تاني
-    وهو بيرجع من أوله (if(window.ST...) return) فمش بيتسجل، والنتيجة إن الأداة نفسها مش بتفتح
-    تاني بعد «رجوع» في نفس الجلسة. */
- if(_id){try{STCLIP.free(_id)}catch(e){}}
- this.tool=null;this.el.querySelector("#stEd").classList.remove("on");this.el.classList.remove("hidedash");this.paintGrid()};
-
-STU.ensureLib=function(t){
- if(!t.lib||window[t.lib])return Promise.resolve(true);
- if(!t.libSrc)return Promise.resolve(false);
- return new Promise(res=>{const s=document.createElement("script");s.src=t.libSrc;
-  s.onload=()=>res(true);s.onerror=()=>res(false);document.head.appendChild(s)});
-};
-STU.loadTool=function(id){
- const e=(window.TOOLMAN||[]).find(x=>x.id===id);
- if(!e)return Promise.resolve(false);
- STU._load=STU._load||{};
- if(STU._load[id])return STU._load[id];
- STU._load[id]=new Promise(res=>{
-  const sc=document.createElement("script");sc.src=e.file;sc.async=true;
-  sc.onload=()=>res(!!STC.get(id));
-  sc.onerror=()=>res(false);
-  document.head.appendChild(sc);
- });
- return STU._load[id];
-};
-STU.openTool=function(id){
- const t0=STC.get(id);
- if(!t0||t0.stub){
-  if(typeof toast==="function")toast("بحمّل الأداة…");
-  STU.loadTool(id).then(ok=>{if(STU._load)STU._load[id]=null;
-   if(ok)STU.openTool(id);else if(typeof toast==="function")toast("مش قادر أحمّل الأداة")});
-  return;
- }
- const t=STC.get(id);if(!t)return;
- if(t.lib&&!window[t.lib]){STU.ensureLib(t).then(()=>{STU.openTool(id)});if(typeof toast==="function")toast("بحمّل مكتبة "+t.lib+"…");return}
- this.tool=t;STC.pushRecent(id);
- const d=this.draft(id)||{};
- this.params=JSON.parse(JSON.stringify(d.params||(t.defaults?t.defaults():{})));
- if(!d.params){try{const pw=typeof S!=="undefined"&&S.w,ph=typeof S!=="undefined"&&S.h;if(pw&&ph){const P=this.params;
-   if("w" in P&&"h" in P){const k=Math.min(1,1920/Math.max(pw,ph));P.w=Math.round(pw*k/2)*2;P.h=Math.round(ph*k/2)*2}
-   if(P.fmt&&"fmt" in P){P.fmt=pw>ph*1.2?"cover":ph>pw*1.2?"story":"post"}}}catch(e){}}
- this.dur=d.dur||(this.params.dur||5);
- const el=this.el;
- el.querySelector("#stEd").classList.add("on");el.classList.add("hidedash");stFixBar();setTimeout(stFixBar,80);
- el.querySelector("#stName").textContent=t.name;
- el.querySelector("#stDur").value=this.dur;
- const pv=el.querySelector("#stPv");
- pv.innerHTML="";const cv=document.createElement("canvas");
- let sz={w:1080,h:1080};try{sz=t.size?t.size(this.params):sz}catch(e){}
- this.sz=sz;this.pq=stuPQ(t,sz);
- cv.width=Math.max(2,Math.round(sz.w*this.pq));cv.height=Math.max(2,Math.round(sz.h*this.pq));cv.style.aspectRatio=sz.w+"/"+sz.h;
- pv.appendChild(cv);this.cv=cv;
- const panel=el.querySelector("#stPanel");
- panel.innerHTML=`<div class="ds-card" style="margin:0"><div class="ds-hd"><span class="ds-ic">${t.icon||"◆"}</span><b>${stEsc(t.name)}</b></div>
-   <p class="ds-note" style="margin-top:0">${stEsc(t.help||t.desc||"")}</p><p class="ds-note" id="stPqNote" style="margin:2px 0 8px"></p><div id="stCtl"></div></div>`;
- const host=panel.querySelector("#stCtl");
- const ctx={set:(patch,rebuild)=>{Object.assign(this.params,patch||{});
-   if(rebuild&&this.tool&&this.tool.rebuild)try{this.tool.rebuild(this.params)}catch(e){}
-   if(this.tool&&this.tool.sounds)try{this.sndSync();this.sndPaint&&this.sndPaint()}catch(e){}
-   this.saveDraft();this.paint();
-   /* معاينة المشروع (#cv) مش بتترسم تاني لما باراميتر الأداة يتغير، لأن توقيع الرسم
-      مابيشملش st.params. من غير ده، مقابض الأداة بتبان ميتة في الكادر. */
-   try{if(window.forcePaint)forcePaint()}catch(e){}},
-  get:()=>this.params,rerender:()=>this.paint()};
- if(t.overlay)try{t.overlay(pv,cv,ctx)}catch(e){}
- if(t.ui)try{t.ui(host,ctx)}catch(e){host.innerHTML=`<p class="ds-note">خطأ في بناء الإعدادات: ${stEsc(e.message)}</p>`}
- try{stuSizeCv(this)}catch(e){}
- if(t.sounds){
-  const cfg=STU.sndCfg(t.id);
-  const sc=document.createElement("div");
-  sc.className="ds-card";sc.style.margin="10px 0 0";
-  sc.innerHTML=`<div class="ds-hd"><span class="ds-ic">♪</span><b>صوت الأداة</b></div>
-   <label class="ds-chk" style="margin-top:0"><input type="checkbox" id="stSndOn" ${cfg.on?"checked":""}><span>الصوت شغّال في المعاينة والتصدير</span></label>
-   <label class="ds-lab" style="margin-top:6px">المستوى الكلي <input class="ds-in" type="range" id="stSndG" min="0" max="1.5" step="0.05" value="${cfg.gain}"></label>
+  </div>`;const e=l=>t.querySelector(l);e("#stClose").onclick=()=>s.close(),e("#stBack").onclick=()=>s.back(),e("#stPlay").onclick=()=>s.toggle(),e("#stSeek").oninput=l=>{s.t=+l.target.value/1e3*(s.dur||5);try{s.tool&&s.tool.sounds&&s.sndSync()}catch{}s.paint()},e("#stDur").onchange=l=>{s.dur=Math.max(.5,Math.min(60,+l.target.value||5)),s.saveDraft(),s.paint()},e("#stPng").onclick=()=>s.exportPNG();const r=e("#stTgPv"),c=e("#stTgEx"),b=l=>{try{return localStorage.getItem(l)}catch{return null}},y=(l,d)=>{try{localStorage.setItem(l,d)}catch{}};r&&(r.onclick=()=>{const l=t.classList.toggle("pvoff");r.textContent=l?"\u0625\u0638\u0647\u0627\u0631 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629":"\u0637\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629",y("goby.stPv",l?"0":"1")});const g=l=>{t.classList.toggle("exoff",l),c&&(c.textContent=l?"\u0641\u062A\u062D \u0627\u0644\u062A\u0635\u062F\u064A\u0631":"\u0637\u064A \u0627\u0644\u062A\u0635\u062F\u064A\u0631"),y("goby.stEx",l?"0":"1")};if(c&&(c.onclick=()=>g(!t.classList.contains("exoff")),window.innerWidth<=820&&b("goby.stEx")!=="1"&&g(!0)),e("#stAdd").onclick=()=>s.addToTimeline(),window.STEXPORT){const l=e("#stFr");l.innerHTML=STEXPORT.LIST.map(([a,v])=>`<option value="${a}">${v}</option>`).join("");const d=e("#stExSt"),u=async a=>{const v=["#stExV","#stExA","#stExQ","#stExC","#stExK","#stPng","#stAdd"].map(f=>e(f));v.forEach(f=>f&&(f.disabled=!0));try{s.tool&&s.tool.sounds&&(await s.sndLoad(),s.sndSync())}catch{}try{const f=await a(C=>{d&&(d.textContent="\u0628\u064A\u0635\u062F\u0651\u0631\u2026 "+Math.round(C*100)+"%")});if(d){const C=f&&f.W?f.audioState==="aac"||f.audioState==="pcm"?" + \u0635\u0648\u062A":f.audio?" (\u0627\u0644\u0635\u0648\u062A \u0627\u062A\u0635\u062F\u0651\u0631 \u0644\u0648\u062D\u062F\u0647 \u2014 \u0627\u0644\u0645\u062A\u0635\u0641\u062D \u0645\u0634 \u0628\u064A\u0634\u0641\u0651\u0631 AAC)":" \u0645\u0646 \u063A\u064A\u0631 \u0635\u0648\u062A":"";d.textContent=f&&f.W?"\u062A\u0645: "+f.W+"\xD7"+f.H+(f.codec?" ("+f.codec+")":"")+C:"\u062A\u0645"}typeof toast=="function"&&toast("\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u062E\u0644\u0635")}catch(f){d&&(d.textContent="\u0641\u0634\u0644: "+String(f&&f.message||f).slice(0,100)),typeof toast=="function"&&toast("\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0641\u0634\u0644: "+String(f&&f.message||f).slice(0,100))}finally{v.forEach(f=>f&&(f.disabled=!1))}},i=()=>Object.assign({},s.params,{dur:s.dur});e("#stExV").onclick=()=>u(a=>STEXPORT.exportVideo(s.tool,i(),l.value,a)),e("#stExA").onclick=()=>u(a=>STEXPORT.exportOverlay(s.tool,i(),l.value,"alpha",a));const o=e("#stExQ");o&&(o.onclick=()=>u(a=>STEXPORT.exportOverlay(s.tool,i(),l.value,"qtrle",a))),e("#stExC").onclick=()=>u(a=>STEXPORT.exportOverlay(s.tool,i(),l.value,"chroma",a)),e("#stExK").onclick=()=>u(a=>STEXPORT.exportCamtasia(s.tool,i(),l.value,a))}else["#stFr","#stExV","#stExA","#stExQ","#stExC","#stExK"].forEach(l=>{const d=e(l);d&&(d.style.display="none")});return e("#stSaveP").onclick=()=>s.saveProject(),e("#stSearch").oninput=()=>s.paintGrid(),t.querySelector("#stCat").onclick=l=>{const d=l.target.closest("button");d&&(s.cat=d.dataset.c,s.paintGrid())},t.querySelector("#stGrid").onclick=l=>{const d=l.target.closest("[data-fav]");if(d){const o=d.dataset.fav;STC.setFav(o,!STC.isFav(o)),s.paintGrid();return}const u=l.target.closest("[data-open]");if(u){s.openTool(u.dataset.open);return}const i=l.target.closest(".stc[data-id]");i&&s.openTool(i.dataset.id)},s.el=t,t}s.paintGrid=function(){if(!this.el)return;const t=this.el,n=this.cat||"all",e=(t.querySelector("#stSearch").value||"").trim().toLowerCase(),r=["all"].concat([...new Set(STC.list().map(o=>o.cat))]);t.querySelector("#stCat").innerHTML=r.map(o=>`<button data-c="${o}" class="${o===n?"on":""}">${o==="all"?"\u0643\u0644 \u0627\u0644\u0623\u062F\u0648\u0627\u062A":E(o)}</button>`).join("");let c=STC.list().filter(o=>(n==="all"||o.cat===n)&&(!e||(o.name+" "+o.desc+" "+o.id).toLowerCase().includes(e)));const b=new Set(STC.favs()),y=STC.recent(),g=o=>{const a=y.indexOf(o);return a<0?99:a};c=c.map((o,a)=>({t:o,i:a})).sort((o,a)=>(b.has(a.t.id)?1:0)-(b.has(o.t.id)?1:0)||g(o.t.id)-g(a.t.id)||o.i-a.i).map(o=>o.t);const l=t.querySelector("#stGrid");if(!c.length){l.innerHTML='<p class="ds-note" style="grid-column:1/-1">\u0645\u0641\u064A\u0634 \u0623\u062F\u0627\u0629 \u0628\u0627\u0644\u0627\u0633\u0645 \u062F\u0647.</p>';return}const d=s._paintTok=(s._paintTok||0)+1;l.innerHTML="";let u=0;const i=function(){if(d!==s._paintTok)return;const o=c.slice(u,u+10);u+=10,o.length&&l.insertAdjacentHTML("beforeend",o.map(function(a){return B(a)}).join("")),u<c.length&&(window.requestAnimationFrame||function(a){setTimeout(a,16)})(i)};i()};function L(){try{const t=s.el&&s.el.querySelector(".stbar");if(!t)return;const n=Math.round(t.getBoundingClientRect().height);n>0&&s.el.style.setProperty("--stbarh",n+"px")}catch{}}addEventListener("resize",()=>{clearTimeout(window._stbT),window._stbT=setTimeout(L,120)});s.open=(function(){V(),this.paintGrid(),this.el.classList.add("on"),this.el.classList.remove("hidedash"),this.el.querySelector("#stEd").classList.remove("on"),this.open_=!0,L(),setTimeout(L,60)});s.close=function(){if(this.stop(),!!this.el&&(this.el.classList.remove("on"),this.open_=!1,this.tool&&this.tool.destroy))try{this.tool.destroy()}catch{}};s.back=function(){this.stop();const t=this.tool&&this.tool.id;if(this.tool&&this.tool.destroy)try{this.tool.destroy()}catch{}if(t)try{STCLIP.free(t)}catch{}this.tool=null,this.el.querySelector("#stEd").classList.remove("on"),this.el.classList.remove("hidedash"),this.paintGrid()};s.ensureLib=function(t){return!t.lib||window[t.lib]?Promise.resolve(!0):t.libSrc?new Promise(n=>{const e=document.createElement("script");e.src=t.libSrc,e.onload=()=>n(!0),e.onerror=()=>n(!1),document.head.appendChild(e)}):Promise.resolve(!1)};s.loadTool=function(t){const n=(window.TOOLMAN||[]).find(e=>e.id===t);return n?(s._load=s._load||{},s._load[t]||(s._load[t]=new Promise(e=>{const r=document.createElement("script");r.src=n.file,r.async=!0,r.onload=()=>e(!!STC.get(t)),r.onerror=()=>e(!1),document.head.appendChild(r)})),s._load[t]):Promise.resolve(!1)};s.openTool=function(t){const n=STC.get(t);if(!n||n.stub){typeof toast=="function"&&toast("\u0628\u062D\u0645\u0651\u0644 \u0627\u0644\u0623\u062F\u0627\u0629\u2026"),s.loadTool(t).then(i=>{s._load&&(s._load[t]=null),i?s.openTool(t):typeof toast=="function"&&toast("\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u062D\u0645\u0651\u0644 \u0627\u0644\u0623\u062F\u0627\u0629")});return}const e=STC.get(t);if(!e)return;if(e.lib&&!window[e.lib]){s.ensureLib(e).then(()=>{s.openTool(t)}),typeof toast=="function"&&toast("\u0628\u062D\u0645\u0651\u0644 \u0645\u0643\u062A\u0628\u0629 "+e.lib+"\u2026");return}this.tool=e,STC.pushRecent(t);const r=this.draft(t)||{};if(this.params=JSON.parse(JSON.stringify(r.params||(e.defaults?e.defaults():{}))),!r.params)try{const i=typeof S<"u"&&(0,q.getState)().w,o=typeof S<"u"&&(0,q.getState)().h;if(i&&o){const a=this.params;if("w"in a&&"h"in a){const v=Math.min(1,1920/Math.max(i,o));a.w=Math.round(i*v/2)*2,a.h=Math.round(o*v/2)*2}a.fmt&&"fmt"in a&&(a.fmt=i>o*1.2?"cover":o>i*1.2?"story":"post")}}catch{}this.dur=r.dur||this.params.dur||5;const c=this.el;c.querySelector("#stEd").classList.add("on"),c.classList.add("hidedash"),L(),setTimeout(L,80),c.querySelector("#stName").textContent=e.name,c.querySelector("#stDur").value=this.dur;const b=c.querySelector("#stPv");b.innerHTML="";const y=document.createElement("canvas");let g={w:1080,h:1080};try{g=e.size?e.size(this.params):g}catch{}this.sz=g,this.pq=R(e,g),y.width=Math.max(2,Math.round(g.w*this.pq)),y.height=Math.max(2,Math.round(g.h*this.pq)),y.style.aspectRatio=g.w+"/"+g.h,b.appendChild(y),this.cv=y;const l=c.querySelector("#stPanel");l.innerHTML=`<div class="ds-card" style="margin:0"><div class="ds-hd"><span class="ds-ic">${e.icon||"\u25C6"}</span><b>${E(e.name)}</b></div>
+   <p class="ds-note" style="margin-top:0">${E(e.help||e.desc||"")}</p><p class="ds-note" id="stPqNote" style="margin:2px 0 8px"></p><div id="stCtl"></div></div>`;const d=l.querySelector("#stCtl"),u={set:(i,o)=>{if(Object.assign(this.params,i||{}),o&&this.tool&&this.tool.rebuild)try{this.tool.rebuild(this.params)}catch{}if(this.tool&&this.tool.sounds)try{this.sndSync(),this.sndPaint&&this.sndPaint()}catch{}this.saveDraft(),this.paint();try{window.forcePaint&&forcePaint()}catch{}},get:()=>this.params,rerender:()=>this.paint()};if(e.overlay)try{e.overlay(b,y,u)}catch{}if(e.ui)try{e.ui(d,u)}catch(i){d.innerHTML=`<p class="ds-note">\u062E\u0637\u0623 \u0641\u064A \u0628\u0646\u0627\u0621 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A: ${E(i.message)}</p>`}try{j(this)}catch{}if(e.sounds){const i=s.sndCfg(e.id),o=document.createElement("div");o.className="ds-card",o.style.margin="10px 0 0",o.innerHTML=`<div class="ds-hd"><span class="ds-ic">\u266A</span><b>\u0635\u0648\u062A \u0627\u0644\u0623\u062F\u0627\u0629</b></div>
+   <label class="ds-chk" style="margin-top:0"><input type="checkbox" id="stSndOn" ${i.on?"checked":""}><span>\u0627\u0644\u0635\u0648\u062A \u0634\u063A\u0651\u0627\u0644 \u0641\u064A \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0648\u0627\u0644\u062A\u0635\u062F\u064A\u0631</span></label>
+   <label class="ds-lab" style="margin-top:6px">\u0627\u0644\u0645\u0633\u062A\u0648\u0649 \u0627\u0644\u0643\u0644\u064A <input class="ds-in" type="range" id="stSndG" min="0" max="1.5" step="0.05" value="${i.gain}"></label>
    <div id="stSndRows" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
    <div class="ds-row" style="gap:6px;align-items:center;margin-top:8px">
     <select class="ds-in" id="stSndPick" style="flex:1;min-width:0"></select>
-    <button class="ds-btn" id="stSndAdd" style="flex:none">أضف تأثير</button>
+    <button class="ds-btn" id="stSndAdd" style="flex:none">\u0623\u0636\u0641 \u062A\u0623\u062B\u064A\u0631</button>
    </div>
-   <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" id="stSndTry" style="flex:1">جرّب الأصوات</button></div>
-   <p class="ds-note" id="stSndList" style="margin-bottom:0">بحمّل الأصوات…</p>`;
-  panel.appendChild(sc);
-  const rowsEl=sc.querySelector("#stSndRows"),pickEl=sc.querySelector("#stSndPick"),
-        onEl=sc.querySelector("#stSndOn"),gEl=sc.querySelector("#stSndG"),
-        tryB=sc.querySelector("#stSndTry"),lst=sc.querySelector("#stSndList");
-  const man=()=>(window.SND&&SND.man&&SND.man.events)||{};
-  const lab=id=>{const d=man()[id]||{};return d.label||id};
-  const lib=()=>Object.keys(man()).filter(k=>{const d=man()[k];return d&&d.src&&d.kind!=="loop"})
-   .sort((a,b)=>{const fa=/^foley\//.test(man()[a].src)?0:1,fb=/^foley\//.test(man()[b].src)?0:1;return fa-fb});
-  const fillPick=()=>{if(!pickEl)return;
-   const cur=pickEl.value;
-   pickEl.innerHTML=lib().map(k=>`<option value="${k}">${stEsc(lab(k))}</option>`).join("");
-   if(cur&&lib().indexOf(cur)>=0)pickEl.value=cur};
-  const ANCN={release:"لحظة الفك",swing1:"أول تأرجح",swing2:"تاني تأرجح",spin:"بداية اللفة"};
-  const rowHtml=(k,name,o,isX,atT)=>{
-   const d=man()[k]||{};
-   const cur=o.src||"";
-   const opts=`<option value="">الأصلي (${stEsc(d.label||"")})</option>`+
-     lib().filter(x=>x!==k).map(x=>`<option value="${man()[x].src}" ${cur===man()[x].src?"selected":""}>${stEsc(lab(x))}</option>`).join("");
-   const anc=o.anchor||"release";
-   const ancSel=isX?`<label class="ds-lab" style="margin-top:4px">وقت التركيب
-     <select class="ds-in" data-anchor>${Object.keys(ANCN).map(a=>`<option value="${a}" ${anc===a?"selected":""}>${ANCN[a]}</option>`).join("")}</select></label>`:"";
-   return `<details data-k="${k}" style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px 8px">
+   <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" id="stSndTry" style="flex:1">\u062C\u0631\u0651\u0628 \u0627\u0644\u0623\u0635\u0648\u0627\u062A</button></div>
+   <p class="ds-note" id="stSndList" style="margin-bottom:0">\u0628\u062D\u0645\u0651\u0644 \u0627\u0644\u0623\u0635\u0648\u0627\u062A\u2026</p>`,l.appendChild(o);const a=o.querySelector("#stSndRows"),v=o.querySelector("#stSndPick"),f=o.querySelector("#stSndOn"),C=o.querySelector("#stSndG"),$=o.querySelector("#stSndTry"),_=o.querySelector("#stSndList"),T=()=>window.SND&&SND.man&&SND.man.events||{},M=p=>(T()[p]||{}).label||p,z=()=>Object.keys(T()).filter(p=>{const x=T()[p];return x&&x.src&&x.kind!=="loop"}).sort((p,x)=>{const m=/^foley\//.test(T()[p].src)?0:1,k=/^foley\//.test(T()[x].src)?0:1;return m-k}),G=()=>{if(!v)return;const p=v.value;v.innerHTML=z().map(x=>`<option value="${x}">${E(M(x))}</option>`).join(""),p&&z().indexOf(p)>=0&&(v.value=p)},O={release:"\u0644\u062D\u0638\u0629 \u0627\u0644\u0641\u0643",swing1:"\u0623\u0648\u0644 \u062A\u0623\u0631\u062C\u062D",swing2:"\u062A\u0627\u0646\u064A \u062A\u0623\u0631\u062C\u062D",spin:"\u0628\u062F\u0627\u064A\u0629 \u0627\u0644\u0644\u0641\u0629"},D=(p,x,m,k,w)=>{const h=T()[p]||{},N=m.src||"",F=`<option value="">\u0627\u0644\u0623\u0635\u0644\u064A (${E(h.label||"")})</option>`+z().filter(P=>P!==p).map(P=>`<option value="${T()[P].src}" ${N===T()[P].src?"selected":""}>${E(M(P))}</option>`).join(""),H=m.anchor||"release",I=k?`<label class="ds-lab" style="margin-top:4px">\u0648\u0642\u062A \u0627\u0644\u062A\u0631\u0643\u064A\u0628
+     <select class="ds-in" data-anchor>${Object.keys(O).map(P=>`<option value="${P}" ${H===P?"selected":""}>${O[P]}</option>`).join("")}</select></label>`:"";return`<details data-k="${p}" style="background:rgba(255,255,255,.04);border-radius:9px;padding:6px 8px">
     <summary style="cursor:pointer;font-size:12px;font-weight:700;display:flex;gap:6px;align-items:center">
-     <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${stEsc(name)}</span>
-     ${atT!=null?'<span style="opacity:.55;font-size:11px;font-variant-numeric:tabular-nums">@'+atT.toFixed(2)+'ث</span>':""}
-     ${isX?'<span style="opacity:.6;font-size:11px">مضاف</span>':""}
-     <span style="opacity:.5;font-size:11px">▾</span>
+     <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${E(x)}</span>
+     ${w!=null?'<span style="opacity:.55;font-size:11px;font-variant-numeric:tabular-nums">@'+w.toFixed(2)+"\u062B</span>":""}
+     ${k?'<span style="opacity:.6;font-size:11px">\u0645\u0636\u0627\u0641</span>':""}
+     <span style="opacity:.5;font-size:11px">\u25BE</span>
     </summary>
-    <label class="ds-chk" style="margin-top:6px"><input type="checkbox" data-on ${o.on===0?"":"checked"}><span>شغّال</span></label>
-    <label class="ds-lab" style="margin-top:4px">المستوى <input class="ds-in" type="range" data-gain min="0" max="1.5" step="0.05" value="${o.gain==null?1:o.gain}"></label>
-    <label class="ds-lab" style="margin-top:4px">الصوت <select class="ds-in" data-src>${opts}</select></label>
-    ${ancSel}
+    <label class="ds-chk" style="margin-top:6px"><input type="checkbox" data-on ${m.on===0?"":"checked"}><span>\u0634\u063A\u0651\u0627\u0644</span></label>
+    <label class="ds-lab" style="margin-top:4px">\u0627\u0644\u0645\u0633\u062A\u0648\u0649 <input class="ds-in" type="range" data-gain min="0" max="1.5" step="0.05" value="${m.gain==null?1:m.gain}"></label>
+    <label class="ds-lab" style="margin-top:4px">\u0627\u0644\u0635\u0648\u062A <select class="ds-in" data-src>${F}</select></label>
+    ${I}
     <div class="ds-row" style="gap:6px;align-items:center;margin-top:4px">
-     <label class="ds-lab" style="margin:0;flex:1">إزاحة (ms)<input class="ds-in" type="number" step="20" data-off value="${o.off||0}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">تكرار<input class="ds-in" type="number" min="1" max="8" step="1" data-rep value="${o.rep||1}"></label>
-     <label class="ds-lab" style="margin:0;flex:1">كل (ث)<input class="ds-in" type="number" min="0.05" step="0.05" data-gap value="${o.gap||0.35}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0625\u0632\u0627\u062D\u0629 (ms)<input class="ds-in" type="number" step="20" data-off value="${m.off||0}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u062A\u0643\u0631\u0627\u0631<input class="ds-in" type="number" min="1" max="8" step="1" data-rep value="${m.rep||1}"></label>
+     <label class="ds-lab" style="margin:0;flex:1">\u0643\u0644 (\u062B)<input class="ds-in" type="number" min="0.05" step="0.05" data-gap value="${m.gap||.35}"></label>
     </div>
-    ${isX?'<div class="ds-acts" style="margin-top:6px"><button class="ds-btn" data-del="'+k.slice(2)+'" style="flex:1">شيل التأثير</button></div>':""}
-   </details>`;
-  };
-  STU.sndRows=()=>{
-   if(!rowsEl)return;
-   let r=null;try{r=t.sounds(STU.params,STU.dur)}catch(e){r=null}
-   const base=((r&&r.events)||[]),seen={},rows=[];
-   const anc=(r&&r.anchors)||{};
-   for(const e of base){
-    if(seen[e.id])continue;seen[e.id]=1;
-    const o=(cfg.ev&&cfg.ev[e.id])||{};
-    rows.push(rowHtml(e.id,lab(e.id),o,false,(e.t||0)+(+o.off||0)/1000));
-   }
-   for(const x of (cfg.extra||[]))rows.push(rowHtml("x:"+x.id,lab(x.id)+" · "+(ANCN[x.anchor]||"لحظة الفك"),x,true,anc[x.anchor]));
-   rowsEl.innerHTML=rows.join("")||`<p class="ds-note" style="margin:0">مفيش صوت في الإعدادات دي.</p>`;
-  };
-  STU.sndList=()=>{
-   if(!lst)return;
-   if(!window.SND||!SND.man){lst.textContent="ملف الأصوات لسه ما وصلش";return}
-   const ev=STU.sndEvents(STU.params,STU.dur);
-   if(!ev.length){lst.textContent=cfg.on?"مفيش صوت في الإعدادات دي (كارت ثابت مثلًا)":"الصوت مقفول — التصدير هيطلع من غير صوت";return}
-   lst.textContent=ev.length+" ضربة: "+ev.map(e=>lab(e.id)+" @"+e.t.toFixed(2)+"ث").join(" · ");
-  };
-  STU.sndPaint=()=>{STU.sndRows();STU.sndList();fillPick()};
-  rowsEl.oninput=rowsEl.onchange=e=>{
-   const row=e.target.closest("[data-k]");if(!row)return;
-   const k=row.dataset.k,isX=k.indexOf("x:")===0;
-   const box=isX?(cfg.extra||[]).find(x=>x.id===k.slice(2)):(cfg.ev[k]=cfg.ev[k]||{});
-   if(!box)return;
-   const tg=e.target;
-   if(tg.hasAttribute("data-on"))box.on=tg.checked?1:0;
-   else if(tg.hasAttribute("data-gain"))box.gain=+tg.value;
-   else if(tg.hasAttribute("data-src"))box.src=tg.value||null;
-   else if(tg.hasAttribute("data-off"))box.off=+tg.value||0;
-   else if(tg.hasAttribute("data-rep"))box.rep=Math.max(1,Math.min(8,Math.round(+tg.value||1)));
-   else if(tg.hasAttribute("data-gap"))box.gap=Math.max(.05,+tg.value||.35);
-   else if(tg.hasAttribute("data-anchor"))box.anchor=tg.value;
-   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList();
-  };
-  rowsEl.onclick=e=>{
-   const d=e.target.closest("[data-del]");if(!d)return;
-   cfg.extra=(cfg.extra||[]).filter(x=>x.id!==d.dataset.del);
-   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndPaint();
-  };
-  onEl.onchange=()=>{cfg.on=onEl.checked?1:0;STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList()};
-  gEl.oninput=()=>{cfg.gain=+gEl.value||0;STU.sndSave(t.id,cfg);STU.sndSync();STU.sndList()};
-  sc.querySelector("#stSndAdd").onclick=()=>{
-   const k=pickEl&&pickEl.value;if(!k||!man()[k])return;
-   const id="e"+Date.now().toString(36);
-   const anc=/whoosh|air|wind/i.test(k)?"spin":(/creak|squeak/i.test(k)?"swing1":"release");
-   cfg.extra=(cfg.extra||[]).concat([{id,src:man()[k].src,anchor:anc,on:1,gain:1,off:0,rep:1,gap:.35}]);
-   STU.sndSave(t.id,cfg);STU.sndSync();STU.sndPaint();
-  };
-  tryB.onclick=async()=>{
-   if(!window.SND)return;
-   if(SND.ctx&&SND.ctx.state==="suspended")try{await SND.ctx.resume()}catch(e){}
-   const ev=STU.sndEvents(STU.params,STU.dur);
-   if(!ev.length){STU.sndList();return}
-   const now=SND.ctx?SND.ctx.currentTime:0;
-   for(const e of ev)SND.fire(e.id,{src:e.src,gain:e.gain,when:now+Math.max(0,e.t)});
-  };
-  STU.sndLoad().then(()=>{
-   try{const ids=STU.sndEvents(STU.params,STU.dur).map(e=>e.id);SND.preload([...new Set(ids)])}catch(e){}
-   STU.sndSync();STU.sndPaint();
-  });
- }
- this.t=0;this.paint();
- if(t.init)try{t.init(this.params)}catch(e){}
- // Heavy tools render a ready frame first instead of competing with their controls.
- if(STU_HEAVY[t.id]||t.id==="cpp3d")this.stop();else this.play();
-};
-
-/* ---------- صوت الأدوات: نفس الجدول بيغذّي المعاينة والتصدير ---------- */
-STU.sndCfg=function(id){
- let c=null;try{c=JSON.parse(localStorage.getItem("goby.snd."+id)||"null")}catch(e){c=null}
- if(!c||typeof c!=="object")c={on:1,gain:.8};
- if(c.on==null)c.on=1;if(c.gain==null)c.gain=.8;
- if(!c.ev||typeof c.ev!=="object")c.ev={};
- if(!Array.isArray(c.extra))c.extra=[];
- return c;
-};
-STU.sndSave=function(id,c){try{localStorage.setItem("goby.snd."+id,JSON.stringify(c))}catch(e){}};
-STU.sndLoad=function(){
- if(!window.SND)return Promise.resolve(false);
- if(STU.sndReady)return STU.sndReady;
- STU.sndReady=SND.load("sound/manifest.json").then(m=>true).catch(e=>{STU.sndReady=null;return false});
- return STU.sndReady;
-};
-STU.sndEvents=function(p,dur){
- const t=this.tool;if(!t||!t.sounds||!window.SND)return [];
- const c=this.sndCfg(t.id);if(!c.on)return [];
- let r=null;try{r=t.sounds(p||this.params,dur||this.dur)}catch(e){r=null}
- const base=(r&&r.events)||[],anc=(r&&r.anchors)||{},out=[];
- const add=(id,src,t0,mult,o)=>{
-  const rep=Math.max(1,Math.min(8,Math.round(+o.rep||1))),gap=Math.max(.05,+o.gap||.35),sh=(+o.off||0)/1000;
-  const g=+((mult*(o.gain==null?1:+o.gain)*c.gain)).toFixed(3);
-  for(let k=0;k<rep;k++)out.push({t:Math.max(0,+(t0+k*gap+sh).toFixed(3)),id,src:src||undefined,gain:g});
- };
- for(const e of base){
-  const o=(c.ev&&c.ev[e.id])||{};
-  if(o.on===0)continue;
-  add(e.id,o.src,e.t,(e.gain==null?1:e.gain),o);
- }
- for(const x of (c.extra||[])){
-  if(x.on===0)continue;
-  const t0=anc[x.anchor];
-  if(t0==null)continue;
-  add(x.id,x.src,t0,1,x);
- }
- out.sort((a,b)=>a.t-b.t);
- return out;
-};
-STU.sndSync=function(){
- if(!window.SND)return 0;
- const ev=this.sndEvents(this.params,this.dur);
- SND.schedule(ev,[]);
- return ev.length;
-};
-
-/* مقياس معاينة الأداة: بيتبع نفس اختيار جودة المعاينة بتاع التايم لاين (goby_pq)،
-   وأدوات الـ3D التقيلة بتفتح على نصف الجودة لو المستخدم ما اختارش بنفسه. التصدير دايماً بالحجم الكامل. */
-const STU_HEAVY={char3d:.5,objects3d:.5,world:.5};
-function stuPQ(t,sz){
- try{
-  const cur=+(window.__pqNow||(window.S&&window.S.q)||1);
-  const d=STU_HEAVY[t&&t.id];
-  /* الأدوات التقيلة: المعاينة سقفها دقة الأدوات التقيلة (نص) حتى لو جودة المعاينة كاملة — التصدير بيفضل كامل */
-  if(d)return Math.min((cur>0&&cur<=1)?cur:1,d);
-  if(typeof pqManual==="function"&&pqManual()){return (cur>0&&cur<=1)?cur:1}
-  return (cur>0&&cur<=1)?cur:1;
- }catch(e){return 1}
-}
-function stuSizeCv(st){
- if(!st.cv||!st.sz)return;
- const pq=stuPQ(st.tool,st.sz);st.pq=pq;
- const w=Math.max(2,Math.round(st.sz.w*pq)),h=Math.max(2,Math.round(st.sz.h*pq));
- if(st.cv.width!==w||st.cv.height!==h){st.cv.width=w;st.cv.height=h}
- st.cv.style.aspectRatio=st.sz.w+"/"+st.sz.h;
- const n=st.el&&st.el.querySelector("#stPqNote");
- if(n)n.textContent="معاينة "+w+"×"+h+" ("+Math.round(pq*100)+"% من "+st.sz.w+"×"+st.sz.h+") — التصدير بالحجم الكامل";
-}
-STU.paintNow=function(){
- if(!this.cv||!this.tool)return;
- const cv=this.cv;
- /* تسخين الأداة مرة واحدة قبل أول رسم:
-    char3d بيرندر أول فريم مختلف عن الفريم اللي بيتصدّر لحد ما الموديل يجهز
-    (اتقاس: PSNR 16.34 على نفس المقاس 540×960، وبعد التسخين inf). */
- try{
-  const id=this.tool.id;
-  if(this.tool.primeOne&&this.__warmId!==id&&!this.__warming){
-   this.__warming=id;
-   const self=this,W=cv.width,H=cv.height;
-   Promise.resolve(this.tool.primeOne(Object.assign({},this.params,{w:W,h:H}),this.t||0))
-    .catch(()=>{}).then(()=>{
-     self.__warming=null;self.__warmId=id;
-     /* لو الموديل لسه بيحمّل: نعيد الرسم لحد ما يبقى جاهز، وبعدها نعلّم التسخين كامل */
-     let n=0;
-     const fin=()=>{self.__warmDone=id;try{self.paintNow()}catch(e){}};
-     const tick=()=>{
-      let ready=true;try{ready=self.tool&&self.tool.isReady?self.tool.isReady():true}catch(e){ready=true}
-      try{self.paintNow()}catch(e){}
-      if(ready||n++>240)return fin();
-      setTimeout(tick,250);
-     };
-     tick();
-    });
-  }
- }catch(e){}
- try{this.tool.render(cv,this.params,this.t,{dur:this.dur})}catch(e){console.error("studio render",e)}
- const tm=this.el.querySelector("#stTime");if(tm)tm.textContent=this.t.toFixed(2)+" / "+(this.dur||0).toFixed(2);
- const sk=this.el.querySelector("#stSeek");if(sk&&document.activeElement!==sk)sk.value=String(Math.round(this.t/(this.dur||5)*1000));
-};
-/* الرسم بيتجمّع في فريم واحد: عشر تغييرات ورا بعض = رسمة واحدة، مش عشر رسمات على الـmain thread */
-STU.resize=function(){if(!this.cv||!this.tool)return;const o=this.pq;stuSizeCv(this);if(this.pq!==o)this.paintNow()};
-STU.paint=function(){
- if(!this.cv||!this.tool)return;
- const self=this;
- if(this.__pRaf||this.__pTm)return;
- this.__pRaf=requestAnimationFrame(function(){self.__pRaf=0;if(self.__pTm){clearTimeout(self.__pTm);self.__pTm=0}self.paintNow()});
- this.__pTm=setTimeout(function(){self.__pTm=0;if(self.__pRaf){cancelAnimationFrame(self.__pRaf);self.__pRaf=0}self.paintNow()},200);
-};
-STU.play=function(){this.stop();this.playing=true;
- if(window.SND&&SND.tick&&this.tool&&this.tool.sounds){try{this.sndSync();SND.tick(this.t)}catch(e){}}
- this.el.querySelector("#stPlay").textContent="⏸ إيقاف";
- const t0=performance.now()-this.t*1000;let last=-1e9;
- const step=ts=>{if(!this.playing)return;this.raf=requestAnimationFrame(step);
-  const now=ts||performance.now();
-  // المعاينة مخفية أو الاستوديو مقفول: الوقت بيمشي لكن مفيش رسم
-  if(this.el&&(this.el.classList.contains("pvoff")||!this.el.classList.contains("on")))return;
-  if(now-last<32)return;last=now;
-  this.t=((now-t0)/1000)%(this.dur||5);
-  if(window.SND&&SND.tick)try{SND.tick(this.t)}catch(e){}
-  this.paint()};
- this.raf=requestAnimationFrame(step)};
-STU.stop=function(){this.playing=false;if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;
- if(this.el){const b=this.el.querySelector("#stPlay");if(b)b.textContent="▶ تشغيل"}};
-STU.toggle=function(){this.playing?this.stop():this.play()};
-
-STU.exportPNG=async function(){
- if(!this.cv||!this.tool)return;
- let full=this.cv;
- if(this.sz){full=document.createElement("canvas");full.width=this.sz.w;full.height=this.sz.h}
- this.tool.render(full,this.params,this.t,{dur:this.dur});
- const ok=await stExportPNG(full,"studio-"+(this.tool.id)+"-"+Math.round(this.t*100)+".png");
- if(typeof toast==="function")toast(ok?"اتصدّرت صورة PNG":"التصدير فشل — جرّب تاني");
-};
-STU.saveProject=function(){
- if(!this.tool)return;
- const p={id:this.pid||(this.pid=STC.newId()),tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};
- STC.saveProject(p);STC.write("draft."+this.tool.id,{params:this.params,dur:this.dur});
- if(typeof toast==="function")toast("اتحفظ المشروع: "+this.tool.name);
-};
-STU.addToTimeline=function(){
- if(!this.tool)return;
- if(this.tool.id==="quran"&&!window.QURAN){if(typeof toast==="function")toast("نص القرآن لسه بيتحمّل — استنى ثانية وجرّب تاني");return}
- if(this.tool.id==="cpp3d"){
-  /* مكتبة cpp-3d أداة تأثيرات على عنصر موجود، مش كليب في التايم لاين */
-  if(typeof toast==="function")toast("مكتبة cpp-3d بتتطبّق على العنصر المحدد كتأثير — التوصيل لسه مش جاهز، مش هتحط كليب في المشروع");
-  return;
- }
- if(this.tool.id==="papermorph"){
-  /* Papermorph أداة استيراد: الزرار بيفتح اختيار الفيديو + الترجمة وينفّذ الاستيراد، مش بيحط كليب في المشروع */
-  const v=document.getElementById("pmV"),s=document.getElementById("pmS"),go=document.getElementById("pmGo");
-  const say=m=>{if(typeof toast==="function")toast(m)};
-  if(!v||!s||!go)return say("لوحة Papermorph مش جاهزة");
-  if(!(v.files&&v.files.length)){v.click();return say("اختار فيديو المشهد (MP4) الأول")}
-  if(!(s.files&&s.files.length)){s.click();return say("اختار ملف الترجمة (SRT)")}
-  go.click();return;
- }
- const p={tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};
- const c=STCLIP.addToTimeline(p);
- if(!c){if(typeof toast==="function")toast("مش قادر أضيف — التايم لاين مش جاهز");return}
- this.saveProject();this.close();
-};
+    ${k?'<div class="ds-acts" style="margin-top:6px"><button class="ds-btn" data-del="'+p.slice(2)+'" style="flex:1">\u0634\u064A\u0644 \u0627\u0644\u062A\u0623\u062B\u064A\u0631</button></div>':""}
+   </details>`};s.sndRows=()=>{if(!a)return;let p=null;try{p=e.sounds(s.params,s.dur)}catch{p=null}const x=p&&p.events||[],m={},k=[],w=p&&p.anchors||{};for(const h of x){if(m[h.id])continue;m[h.id]=1;const N=i.ev&&i.ev[h.id]||{};k.push(D(h.id,M(h.id),N,!1,(h.t||0)+(+N.off||0)/1e3))}for(const h of i.extra||[])k.push(D("x:"+h.id,M(h.id)+" \xB7 "+(O[h.anchor]||"\u0644\u062D\u0638\u0629 \u0627\u0644\u0641\u0643"),h,!0,w[h.anchor]));a.innerHTML=k.join("")||'<p class="ds-note" style="margin:0">\u0645\u0641\u064A\u0634 \u0635\u0648\u062A \u0641\u064A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u062F\u064A.</p>'},s.sndList=()=>{if(!_)return;if(!window.SND||!SND.man){_.textContent="\u0645\u0644\u0641 \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u0644\u0633\u0647 \u0645\u0627 \u0648\u0635\u0644\u0634";return}const p=s.sndEvents(s.params,s.dur);if(!p.length){_.textContent=i.on?"\u0645\u0641\u064A\u0634 \u0635\u0648\u062A \u0641\u064A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u062F\u064A (\u0643\u0627\u0631\u062A \u062B\u0627\u0628\u062A \u0645\u062B\u0644\u064B\u0627)":"\u0627\u0644\u0635\u0648\u062A \u0645\u0642\u0641\u0648\u0644 \u2014 \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0647\u064A\u0637\u0644\u0639 \u0645\u0646 \u063A\u064A\u0631 \u0635\u0648\u062A";return}_.textContent=p.length+" \u0636\u0631\u0628\u0629: "+p.map(x=>M(x.id)+" @"+x.t.toFixed(2)+"\u062B").join(" \xB7 ")},s.sndPaint=()=>{s.sndRows(),s.sndList(),G()},a.oninput=a.onchange=p=>{const x=p.target.closest("[data-k]");if(!x)return;const m=x.dataset.k,w=m.indexOf("x:")===0?(i.extra||[]).find(N=>N.id===m.slice(2)):i.ev[m]=i.ev[m]||{};if(!w)return;const h=p.target;h.hasAttribute("data-on")?w.on=h.checked?1:0:h.hasAttribute("data-gain")?w.gain=+h.value:h.hasAttribute("data-src")?w.src=h.value||null:h.hasAttribute("data-off")?w.off=+h.value||0:h.hasAttribute("data-rep")?w.rep=Math.max(1,Math.min(8,Math.round(+h.value||1))):h.hasAttribute("data-gap")?w.gap=Math.max(.05,+h.value||.35):h.hasAttribute("data-anchor")&&(w.anchor=h.value),s.sndSave(e.id,i),s.sndSync(),s.sndList()},a.onclick=p=>{const x=p.target.closest("[data-del]");x&&(i.extra=(i.extra||[]).filter(m=>m.id!==x.dataset.del),s.sndSave(e.id,i),s.sndSync(),s.sndPaint())},f.onchange=()=>{i.on=f.checked?1:0,s.sndSave(e.id,i),s.sndSync(),s.sndList()},C.oninput=()=>{i.gain=+C.value||0,s.sndSave(e.id,i),s.sndSync(),s.sndList()},o.querySelector("#stSndAdd").onclick=()=>{const p=v&&v.value;if(!p||!T()[p])return;const x="e"+Date.now().toString(36),m=/whoosh|air|wind/i.test(p)?"spin":/creak|squeak/i.test(p)?"swing1":"release";i.extra=(i.extra||[]).concat([{id:x,src:T()[p].src,anchor:m,on:1,gain:1,off:0,rep:1,gap:.35}]),s.sndSave(e.id,i),s.sndSync(),s.sndPaint()},$.onclick=async()=>{if(!window.SND)return;if(SND.ctx&&SND.ctx.state==="suspended")try{await SND.ctx.resume()}catch{}const p=s.sndEvents(s.params,s.dur);if(!p.length){s.sndList();return}const x=SND.ctx?SND.ctx.currentTime:0;for(const m of p)SND.fire(m.id,{src:m.src,gain:m.gain,when:x+Math.max(0,m.t)})},s.sndLoad().then(()=>{try{const p=s.sndEvents(s.params,s.dur).map(x=>x.id);SND.preload([...new Set(p)])}catch{}s.sndSync(),s.sndPaint()})}if(this.t=0,this.paint(),e.init)try{e.init(this.params)}catch{}A[e.id]||e.id==="cpp3d"?this.stop():this.play()};s.sndCfg=function(t){let n=null;try{n=JSON.parse(localStorage.getItem("goby.snd."+t)||"null")}catch{n=null}return(!n||typeof n!="object")&&(n={on:1,gain:.8}),n.on==null&&(n.on=1),n.gain==null&&(n.gain=.8),(!n.ev||typeof n.ev!="object")&&(n.ev={}),Array.isArray(n.extra)||(n.extra=[]),n};s.sndSave=function(t,n){try{localStorage.setItem("goby.snd."+t,JSON.stringify(n))}catch{}};s.sndLoad=function(){return window.SND?(s.sndReady||(s.sndReady=SND.load("sound/manifest.json").then(t=>!0).catch(t=>(s.sndReady=null,!1))),s.sndReady):Promise.resolve(!1)};s.sndEvents=function(t,n){const e=this.tool;if(!e||!e.sounds||!window.SND)return[];const r=this.sndCfg(e.id);if(!r.on)return[];let c=null;try{c=e.sounds(t||this.params,n||this.dur)}catch{c=null}const b=c&&c.events||[],y=c&&c.anchors||{},g=[],l=(d,u,i,o,a)=>{const v=Math.max(1,Math.min(8,Math.round(+a.rep||1))),f=Math.max(.05,+a.gap||.35),C=(+a.off||0)/1e3,$=+(o*(a.gain==null?1:+a.gain)*r.gain).toFixed(3);for(let _=0;_<v;_++)g.push({t:Math.max(0,+(i+_*f+C).toFixed(3)),id:d,src:u||void 0,gain:$})};for(const d of b){const u=r.ev&&r.ev[d.id]||{};u.on!==0&&l(d.id,u.src,d.t,d.gain==null?1:d.gain,u)}for(const d of r.extra||[]){if(d.on===0)continue;const u=y[d.anchor];u!=null&&l(d.id,d.src,u,1,d)}return g.sort((d,u)=>d.t-u.t),g};s.sndSync=function(){if(!window.SND)return 0;const t=this.sndEvents(this.params,this.dur);return SND.schedule(t,[]),t.length};const A={char3d:.5,objects3d:.5,world:.5};function R(t,n){try{const e=+(window.__pqNow||(0,q.peekState)()&&(0,q.peekState)().q||1),r=A[t&&t.id];return r?Math.min(e>0&&e<=1?e:1,r):(typeof pqManual=="function"&&pqManual(),e>0&&e<=1?e:1)}catch{return 1}}function j(t){if(!t.cv||!t.sz)return;const n=R(t.tool,t.sz);t.pq=n;const e=Math.max(2,Math.round(t.sz.w*n)),r=Math.max(2,Math.round(t.sz.h*n));(t.cv.width!==e||t.cv.height!==r)&&(t.cv.width=e,t.cv.height=r),t.cv.style.aspectRatio=t.sz.w+"/"+t.sz.h;const c=t.el&&t.el.querySelector("#stPqNote");c&&(c.textContent="\u0645\u0639\u0627\u064A\u0646\u0629 "+e+"\xD7"+r+" ("+Math.round(n*100)+"% \u0645\u0646 "+t.sz.w+"\xD7"+t.sz.h+") \u2014 \u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0628\u0627\u0644\u062D\u062C\u0645 \u0627\u0644\u0643\u0627\u0645\u0644")}s.paintNow=function(){if(!this.cv||!this.tool)return;const t=this.cv;try{const r=this.tool.id;if(this.tool.primeOne&&this.__warmId!==r&&!this.__warming){this.__warming=r;const c=this,b=t.width,y=t.height;Promise.resolve(this.tool.primeOne(Object.assign({},this.params,{w:b,h:y}),this.t||0)).catch(()=>{}).then(()=>{c.__warming=null,c.__warmId=r;let g=0;const l=()=>{c.__warmDone=r;try{c.paintNow()}catch{}},d=()=>{let u=!0;try{u=c.tool&&c.tool.isReady?c.tool.isReady():!0}catch{u=!0}try{c.paintNow()}catch{}if(u||g++>240)return l();setTimeout(d,250)};d()})}}catch{}try{this.tool.render(t,this.params,this.t,{dur:this.dur})}catch(r){console.error("studio render",r)}const n=this.el.querySelector("#stTime");n&&(n.textContent=this.t.toFixed(2)+" / "+(this.dur||0).toFixed(2));const e=this.el.querySelector("#stSeek");e&&document.activeElement!==e&&(e.value=String(Math.round(this.t/(this.dur||5)*1e3)))};s.resize=function(){if(!this.cv||!this.tool)return;const t=this.pq;j(this),this.pq!==t&&this.paintNow()};s.paint=function(){if(!this.cv||!this.tool)return;const t=this;this.__pRaf||this.__pTm||(this.__pRaf=requestAnimationFrame(function(){t.__pRaf=0,t.__pTm&&(clearTimeout(t.__pTm),t.__pTm=0),t.paintNow()}),this.__pTm=setTimeout(function(){t.__pTm=0,t.__pRaf&&(cancelAnimationFrame(t.__pRaf),t.__pRaf=0),t.paintNow()},200))};s.play=function(){if(this.stop(),this.playing=!0,window.SND&&SND.tick&&this.tool&&this.tool.sounds)try{this.sndSync(),SND.tick(this.t)}catch{}this.el.querySelector("#stPlay").textContent="\u23F8 \u0625\u064A\u0642\u0627\u0641";const t=performance.now()-this.t*1e3;let n=-1e9;const e=r=>{if(!this.playing)return;this.raf=requestAnimationFrame(e);const c=r||performance.now();if(!(this.el&&(this.el.classList.contains("pvoff")||!this.el.classList.contains("on")))&&!(c-n<32)){if(n=c,this.t=(c-t)/1e3%(this.dur||5),window.SND&&SND.tick)try{SND.tick(this.t)}catch{}this.paint()}};this.raf=requestAnimationFrame(e)};s.stop=function(){if(this.playing=!1,this.raf&&cancelAnimationFrame(this.raf),this.raf=0,this.el){const t=this.el.querySelector("#stPlay");t&&(t.textContent="\u25B6 \u062A\u0634\u063A\u064A\u0644")}};s.toggle=function(){this.playing?this.stop():this.play()};s.exportPNG=async function(){if(!this.cv||!this.tool)return;let t=this.cv;this.sz&&(t=document.createElement("canvas"),t.width=this.sz.w,t.height=this.sz.h),this.tool.render(t,this.params,this.t,{dur:this.dur});const n=await stExportPNG(t,"studio-"+this.tool.id+"-"+Math.round(this.t*100)+".png");typeof toast=="function"&&toast(n?"\u0627\u062A\u0635\u062F\u0651\u0631\u062A \u0635\u0648\u0631\u0629 PNG":"\u0627\u0644\u062A\u0635\u062F\u064A\u0631 \u0641\u0634\u0644 \u2014 \u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A")};s.saveProject=function(){if(!this.tool)return;const t={id:this.pid||(this.pid=STC.newId()),tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};STC.saveProject(t),STC.write("draft."+this.tool.id,{params:this.params,dur:this.dur}),typeof toast=="function"&&toast("\u0627\u062A\u062D\u0641\u0638 \u0627\u0644\u0645\u0634\u0631\u0648\u0639: "+this.tool.name)};s.addToTimeline=function(){if(!this.tool)return;if(this.tool.id==="quran"&&!window.QURAN){typeof toast=="function"&&toast("\u0646\u0635 \u0627\u0644\u0642\u0631\u0622\u0646 \u0644\u0633\u0647 \u0628\u064A\u062A\u062D\u0645\u0651\u0644 \u2014 \u0627\u0633\u062A\u0646\u0649 \u062B\u0627\u0646\u064A\u0629 \u0648\u062C\u0631\u0651\u0628 \u062A\u0627\u0646\u064A");return}if(this.tool.id==="cpp3d"){typeof toast=="function"&&toast("\u0645\u0643\u062A\u0628\u0629 cpp-3d \u0628\u062A\u062A\u0637\u0628\u0651\u0642 \u0639\u0644\u0649 \u0627\u0644\u0639\u0646\u0635\u0631 \u0627\u0644\u0645\u062D\u062F\u062F \u0643\u062A\u0623\u062B\u064A\u0631 \u2014 \u0627\u0644\u062A\u0648\u0635\u064A\u0644 \u0644\u0633\u0647 \u0645\u0634 \u062C\u0627\u0647\u0632\u060C \u0645\u0634 \u0647\u062A\u062D\u0637 \u0643\u0644\u064A\u0628 \u0641\u064A \u0627\u0644\u0645\u0634\u0631\u0648\u0639");return}if(this.tool.id==="papermorph"){const e=document.getElementById("pmV"),r=document.getElementById("pmS"),c=document.getElementById("pmGo"),b=y=>{typeof toast=="function"&&toast(y)};if(!e||!r||!c)return b("\u0644\u0648\u062D\u0629 Papermorph \u0645\u0634 \u062C\u0627\u0647\u0632\u0629");if(!(e.files&&e.files.length))return e.click(),b("\u0627\u062E\u062A\u0627\u0631 \u0641\u064A\u062F\u064A\u0648 \u0627\u0644\u0645\u0634\u0647\u062F (MP4) \u0627\u0644\u0623\u0648\u0644");if(!(r.files&&r.files.length))return r.click(),b("\u0627\u062E\u062A\u0627\u0631 \u0645\u0644\u0641 \u0627\u0644\u062A\u0631\u062C\u0645\u0629 (SRT)");c.click();return}const t={tool:this.tool.id,params:JSON.parse(JSON.stringify(this.params)),dur:this.dur};if(!STCLIP.addToTimeline(t)){typeof toast=="function"&&toast("\u0645\u0634 \u0642\u0627\u062F\u0631 \u0623\u0636\u064A\u0641 \u2014 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646 \u0645\u0634 \u062C\u0627\u0647\u0632");return}this.saveProject(),this.close()};})();

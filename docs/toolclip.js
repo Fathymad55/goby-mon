@@ -1,3 +1,4 @@
+// @ts-check
 /* toolclip.js — one editing model for every tool in the new shell:
    a tool's output is a real clip on its own track, with move/trim/split/delete from the
    timeline, double-click properties attached to the clip, and a live preview render. */
@@ -13,7 +14,7 @@
     var n = document.getElementById('shnote');
     if (!n) return;
     n.textContent = m; n.style.display = 'block';
-    clearTimeout(toast._t); toast._t = setTimeout(function () { n.style.display = 'none'; }, 2200);
+    clearTimeout((/** @type {any} */ (toast))._t); (/** @type {any} */ (toast))._t = setTimeout(function () { n.style.display = 'none'; }, 2200);
   }
 
   function ensureTrack() {
@@ -97,9 +98,9 @@
     }
     var tool = window.STC && window.STC.get(c.st.tool);
     if (!tool || tool.stub || !tool.render) {
-      if (window.STU && STU.loadTool && !paint._retry) {
-        paint._retry = 1;
-        STU.loadTool(c.st.tool).then(function () { paint._retry = 0; setTimeout(paint, 120); });
+      if (window.STU && STU.loadTool && !(/** @type {any} */ (paint))._retry) {
+        (/** @type {any} */ (paint))._retry = 1;
+        STU.loadTool(c.st.tool).then(function () { (/** @type {any} */ (paint))._retry = 0; setTimeout(paint, 120); });
       }
       return;
     }

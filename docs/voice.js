@@ -1,123 +1,14 @@
-/* ==========================================================
-   voice.js — تبويب «تعليق صوتي» (Gemini TTS بمفتاح المستخدم)
-   مسار واحد بس: نص → صوت جوجل → كليب على مسار الصوت.
-   مفيش محرك محلي ولا كلون صوت ولا أوزان على الجهاز.
-   المفتاح بيتحفظ على جهاز المستخدم في localStorage ومابيتصدّرش في المشروع.
-   ========================================================== */
-(function(){
- if(window.VOICE)return;
- const SK="goby.voice.settings";
- const DEF={voice:"",style:"اقرأ بالعامية المصرية بنبرة وثائقية واضحة",duck:true,duckLevel:0.3};
- const load=()=>{try{return Object.assign({},DEF,JSON.parse(localStorage.getItem(SK)||"{}"))}catch(e){return Object.assign({},DEF)}};
- const save=s=>{try{localStorage.setItem(SK,JSON.stringify(s))}catch(e){}};
- const KEYK="montage_gk";
-
- /* ---------- WAV: ترميز 16-bit PCM من AudioBuffer ---------- */
- function toWav(buf){
-  const ch=buf.numberOfChannels,n=buf.length,sr=buf.sampleRate;
-  const data=new DataView(new ArrayBuffer(44+n*2));
-  const ws=(o,t)=>{for(let i=0;i<t.length;i++)data.setUint8(o+i,t.charCodeAt(i))};
-  ws(0,"RIFF");data.setUint32(4,36+n*2,true);ws(8,"WAVE");ws(12,"fmt ");
-  data.setUint32(16,16,true);data.setUint16(20,1,true);data.setUint16(22,1,true);
-  data.setUint32(24,sr,true);data.setUint32(28,sr*2,true);data.setUint16(32,2,true);data.setUint16(34,16,true);
-  ws(36,"data");data.setUint32(40,n*2,true);
-  const c0=buf.getChannelData(0),c1=ch>1?buf.getChannelData(1):null;
-  for(let i=0;i<n;i++){const v=((c0[i]+(c1?c1[i]:0))/2)*32767;data.setInt16(44+i*2,Math.max(-32768,Math.min(32767,v)),true)}
-  return new Uint8Array(data.buffer);
- }
-
- /* ---------- وطّي الصوت الأصلي تحت الصوت الجديد ---------- */
- function duckUnder(clip,level){
-  const a=clip.start,b=clip.start+clip.dur;let n=0;
-  for(const c of S.clips){
-   if(c===clip||c.type!=="audio")continue;
-   const s2=c.start,e2=c.start+c.dur;
-   if(e2<=a||s2>=b)continue;
-   c.p=c.p||{};c.p.vol=Math.min(c.p.vol??1,level);n++;
-  }
-  return n;
- }
-
- /* ---------- رسائل الخطأ بلغة مفهومة ---------- */
- function why(e,key){
-  const m=String(e&&e.message||e);
-  if(!key)return "محتاج مفتاح Gemini الأول — اطلبه مجانًا من اللينك فوق والصقه وحفظه.";
-  if(/API key not valid|API_KEY_INVALID|400/.test(m))return "المفتاح مش مقبول عند جوجل. اتأكد إنه مفتاح Gemini API من AI Studio وإنه متفعّل.";
-  if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return "خلصت حصة اليوم المجانية لمفتاحك. جرب تاني بعد ما الحصة تتجدد (بتتجدد منتصف الليل بتوقيت المحيط الهادي).";
-  if(/Failed to fetch|NetworkError|network/i.test(m))return "مفيش اتصال بالإنترنت — توليد الصوت بيتم عند جوجل فمحتاج نت.";
-  if(/الرد مفيهوش صوت/.test(m))return "جوجل رجّع رد بدون صوت. جرّب نص أقصر أو صوت تاني.";
-  return m;
- }
-
- /* ---------- الواجهة ---------- */
- function ui(){
-  if(typeof buildGrid!=="function"||buildGrid.__voice)return;
-  const _bg=buildGrid;
-  buildGrid=function(){
-   _bg();
-   if(tab!=="tts")return;
-   const g=document.querySelector("#grid");if(!g)return;
-   const s=load(),hasKey=!!localStorage.getItem(KEYK);
-   g.innerHTML="";
-   const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";
-   d.innerHTML=`<div style="padding:10px;line-height:1.8;font-size:12px;cursor:default">
- <b>1) مفتاحك (Gemini API key)</b>
- <div style="color:var(--mu);font-size:11px">بيتحفظ على جهازك بس (localStorage)، مش بيتبعت لحد غير جوجل. الحالة: <span id="vvKeySt">${hasKey?"محفوظ ✓":"مش محفوظ"}</span></div>
- <input id="ttK" type="password" autocomplete="off" placeholder="الصق المفتاح هنا" style="width:100%">
- <div class="row"><button id="ttKs">حفظ</button><button id="ttKd">مسح المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">اطلب مفتاح مجاني (حسابك)</a></div>
- <b>2) الصوت</b><select id="ttV" style="width:100%">${((typeof GV!=="undefined"&&GV)||[]).map(x=>`<option value="${x[0]}"${s.voice===x[0]?" selected":""}>${x[0]} (${x[1]})${x[0]==="Charon"?" - نفس صوت طارق في نُطق":""}</option>`).join("")}</select>
- <b>3) الأسلوب</b><input id="ttS" value="${s.style.replace(/"/g,"&quot;")}" style="width:100%">
- <b>النص</b><textarea id="ttT" rows="6" style="width:100%" placeholder="اكتب أو الصق النص (بيتقسم تلقائيا عند نهاية الجمل)"></textarea>
- <div style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="vvDuck" ${s.duck?"checked":""} style="width:auto"><span>وطّي الصوت الأصلي تحت الصوت الجديد</span><input id="vvLvl" type="range" min="0" max="1" step="0.05" value="${s.duckLevel}" style="flex:1"><b id="vvLvlV">${Math.round(s.duckLevel*100)}%</b></div>
- <button id="ttG" style="width:100%">ولّد وحط على التايم لاين</button>
+var require=function(p){var M=globalThis.__MODS||(globalThis.__MODS={});var k=String(p||'').replace(/^\.\//,'');return M[k]||(M[k]={})};
+(()=>{var x=require("./store.js"),g=require("./app.js");(function(){if(window.VOICE)return;const y="goby.voice.settings",p={voice:"",style:"\u0627\u0642\u0631\u0623 \u0628\u0627\u0644\u0639\u0627\u0645\u064A\u0629 \u0627\u0644\u0645\u0635\u0631\u064A\u0629 \u0628\u0646\u0628\u0631\u0629 \u0648\u062B\u0627\u0626\u0642\u064A\u0629 \u0648\u0627\u0636\u062D\u0629",duck:!0,duckLevel:.3},f=()=>{try{return Object.assign({},p,JSON.parse(localStorage.getItem(y)||"{}"))}catch{return Object.assign({},p)}},h=n=>{try{localStorage.setItem(y,JSON.stringify(n))}catch{}},v="montage_gk";function C(n){const r=n.numberOfChannels,i=n.length,c=n.sampleRate,o=new DataView(new ArrayBuffer(44+i*2)),t=(e,u)=>{for(let l=0;l<u.length;l++)o.setUint8(e+l,u.charCodeAt(l))};t(0,"RIFF"),o.setUint32(4,36+i*2,!0),t(8,"WAVE"),t(12,"fmt "),o.setUint32(16,16,!0),o.setUint16(20,1,!0),o.setUint16(22,1,!0),o.setUint32(24,c,!0),o.setUint32(28,c*2,!0),o.setUint16(32,2,!0),o.setUint16(34,16,!0),t(36,"data"),o.setUint32(40,i*2,!0);const a=n.getChannelData(0),s=r>1?n.getChannelData(1):null;for(let e=0;e<i;e++){const u=(a[e]+(s?s[e]:0))/2*32767;o.setInt16(44+e*2,Math.max(-32768,Math.min(32767,u)),!0)}return new Uint8Array(o.buffer)}function m(n,r){const i=n.start,c=n.start+n.dur;let o=0;for(const t of(0,x.getState)().clips){if(t===n||t.type!=="audio")continue;const a=t.start;t.start+t.dur<=i||a>=c||(t.p=t.p||{},t.p.vol=Math.min(t.p.vol??1,r),o++)}return o}function b(n,r){const i=String(n&&n.message||n);return r?/API key not valid|API_KEY_INVALID|400/.test(i)?"\u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0645\u0634 \u0645\u0642\u0628\u0648\u0644 \u0639\u0646\u062F \u062C\u0648\u062C\u0644. \u0627\u062A\u0623\u0643\u062F \u0625\u0646\u0647 \u0645\u0641\u062A\u0627\u062D Gemini API \u0645\u0646 AI Studio \u0648\u0625\u0646\u0647 \u0645\u062A\u0641\u0639\u0651\u0644.":/quota|RESOURCE_EXHAUSTED|429/i.test(i)?"\u062E\u0644\u0635\u062A \u062D\u0635\u0629 \u0627\u0644\u064A\u0648\u0645 \u0627\u0644\u0645\u062C\u0627\u0646\u064A\u0629 \u0644\u0645\u0641\u062A\u0627\u062D\u0643. \u062C\u0631\u0628 \u062A\u0627\u0646\u064A \u0628\u0639\u062F \u0645\u0627 \u0627\u0644\u062D\u0635\u0629 \u062A\u062A\u062C\u062F\u062F (\u0628\u062A\u062A\u062C\u062F\u062F \u0645\u0646\u062A\u0635\u0641 \u0627\u0644\u0644\u064A\u0644 \u0628\u062A\u0648\u0642\u064A\u062A \u0627\u0644\u0645\u062D\u064A\u0637 \u0627\u0644\u0647\u0627\u062F\u064A).":/Failed to fetch|NetworkError|network/i.test(i)?"\u0645\u0641\u064A\u0634 \u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0625\u0646\u062A\u0631\u0646\u062A \u2014 \u062A\u0648\u0644\u064A\u062F \u0627\u0644\u0635\u0648\u062A \u0628\u064A\u062A\u0645 \u0639\u0646\u062F \u062C\u0648\u062C\u0644 \u0641\u0645\u062D\u062A\u0627\u062C \u0646\u062A.":/الرد مفيهوش صوت/.test(i)?"\u062C\u0648\u062C\u0644 \u0631\u062C\u0651\u0639 \u0631\u062F \u0628\u062F\u0648\u0646 \u0635\u0648\u062A. \u062C\u0631\u0651\u0628 \u0646\u0635 \u0623\u0642\u0635\u0631 \u0623\u0648 \u0635\u0648\u062A \u062A\u0627\u0646\u064A.":i:"\u0645\u062D\u062A\u0627\u062C \u0645\u0641\u062A\u0627\u062D Gemini \u0627\u0644\u0623\u0648\u0644 \u2014 \u0627\u0637\u0644\u0628\u0647 \u0645\u062C\u0627\u0646\u064B\u0627 \u0645\u0646 \u0627\u0644\u0644\u064A\u0646\u0643 \u0641\u0648\u0642 \u0648\u0627\u0644\u0635\u0642\u0647 \u0648\u062D\u0641\u0638\u0647."}function I(){if(typeof buildGrid!="function"||buildGrid.__voice)return;const n=buildGrid;buildGrid=function(){if(n(),tab!=="tts")return;const r=document.querySelector("#grid");if(!r)return;const i=f(),c=!!localStorage.getItem(v);r.innerHTML="";const o=document.createElement("div");o.className="it",o.style.gridColumn="1/-1",o.innerHTML=`<div style="padding:10px;line-height:1.8;font-size:12px;cursor:default">
+ <b>1) \u0645\u0641\u062A\u0627\u062D\u0643 (Gemini API key)</b>
+ <div style="color:var(--mu);font-size:11px">\u0628\u064A\u062A\u062D\u0641\u0638 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643 \u0628\u0633 (localStorage)\u060C \u0645\u0634 \u0628\u064A\u062A\u0628\u0639\u062A \u0644\u062D\u062F \u063A\u064A\u0631 \u062C\u0648\u062C\u0644. \u0627\u0644\u062D\u0627\u0644\u0629: <span id="vvKeySt">${c?"\u0645\u062D\u0641\u0648\u0638 \u2713":"\u0645\u0634 \u0645\u062D\u0641\u0648\u0638"}</span></div>
+ <input id="ttK" type="password" autocomplete="off" placeholder="\u0627\u0644\u0635\u0642 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0647\u0646\u0627" style="width:100%">
+ <div class="row"><button id="ttKs">\u062D\u0641\u0638</button><button id="ttKd">\u0645\u0633\u062D \u0627\u0644\u0645\u0641\u062A\u0627\u062D</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="padding:6px;color:#9db4ff">\u0627\u0637\u0644\u0628 \u0645\u0641\u062A\u0627\u062D \u0645\u062C\u0627\u0646\u064A (\u062D\u0633\u0627\u0628\u0643)</a></div>
+ <b>2) \u0627\u0644\u0635\u0648\u062A</b><select id="ttV" style="width:100%">${(typeof g.GV<"u"&&g.GV||[]).map(e=>`<option value="${e[0]}"${i.voice===e[0]?" selected":""}>${e[0]} (${e[1]})${e[0]==="Charon"?" - \u0646\u0641\u0633 \u0635\u0648\u062A \u0637\u0627\u0631\u0642 \u0641\u064A \u0646\u064F\u0637\u0642":""}</option>`).join("")}</select>
+ <b>3) \u0627\u0644\u0623\u0633\u0644\u0648\u0628</b><input id="ttS" value="${i.style.replace(/"/g,"&quot;")}" style="width:100%">
+ <b>\u0627\u0644\u0646\u0635</b><textarea id="ttT" rows="6" style="width:100%" placeholder="\u0627\u0643\u062A\u0628 \u0623\u0648 \u0627\u0644\u0635\u0642 \u0627\u0644\u0646\u0635 (\u0628\u064A\u062A\u0642\u0633\u0645 \u062A\u0644\u0642\u0627\u0626\u064A\u0627 \u0639\u0646\u062F \u0646\u0647\u0627\u064A\u0629 \u0627\u0644\u062C\u0645\u0644)"></textarea>
+ <div style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="vvDuck" ${i.duck?"checked":""} style="width:auto"><span>\u0648\u0637\u0651\u064A \u0627\u0644\u0635\u0648\u062A \u0627\u0644\u0623\u0635\u0644\u064A \u062A\u062D\u062A \u0627\u0644\u0635\u0648\u062A \u0627\u0644\u062C\u062F\u064A\u062F</span><input id="vvLvl" type="range" min="0" max="1" step="0.05" value="${i.duckLevel}" style="flex:1"><b id="vvLvlV">${Math.round(i.duckLevel*100)}%</b></div>
+ <button id="ttG" style="width:100%">\u0648\u0644\u0651\u062F \u0648\u062D\u0637 \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646</button>
  <div id="vvSt" style="color:var(--mu);font-size:11px;min-height:18px;margin-top:6px"></div>
- <p style="color:var(--mu);font-size:11px;margin-top:6px">بيولّد بصوت جوجل على السحابة — مفيش أي موديل على جهازك، وبيشتغل على أي جهاز ضعيف. الطبقة المجانية: الحصة اليومية محدودة، وجودل مسموح لها تستخدم نصك وصوتك لتحسين منتجاتها في الطبقة دي. مفيش استنساخ صوت في المسار ده.</p>
- </div>`;
-   g.appendChild(d);
-   const el=id=>d.querySelector("#"+id);
-   const st=t=>{el("vvSt").textContent=t||""};
-   const persist=()=>{const cur=load();cur.voice=el("ttV").value;cur.style=el("ttS").value;cur.duck=el("vvDuck").checked;cur.duckLevel=+el("vvLvl").value;save(cur);return cur};
-   el("ttV").onchange=persist;el("ttS").onchange=persist;el("vvDuck").onchange=persist;
-   el("vvLvl").oninput=()=>{el("vvLvlV").textContent=Math.round(+el("vvLvl").value*100)+"%";persist()};
-   el("ttKs").onclick=()=>{const k=el("ttK").value.trim();
-    if(!k)return st("الصق المفتاح الأول في الخانة فوق.");
-    localStorage.setItem(KEYK,k);el("ttK").value="";el("vvKeySt").textContent="محفوظ ✓";
-    st("اتحفظ المفتاح على جهازك بس.");toast("اتحفظ المفتاح على جهازك")};
-   el("ttKd").onclick=()=>{localStorage.removeItem(KEYK);el("vvKeySt").textContent="مش محفوظ";st("اتمسح المفتاح من جهازك.");toast("اتمسح المفتاح")};
-   el("ttG").onclick=()=>generate(el,st);
-  };
-  buildGrid.__voice=1;window.buildGrid=buildGrid;
- }
-
- /* ---------- التوليد ---------- */
- async function generate(el,st){
-  const txt=(el("ttT").value||"").trim();
-  if(!txt)return st("اكتب النص الأول في خانة النص.");
-  const key=localStorage.getItem(KEYK);
-  if(!key)return st(why(new Error("nokey"),null));
-  const b=el("ttG"),old=b.textContent;
-  b.disabled=true;
-  try{
-   const v=el("ttV").value,style=el("ttS").value.trim(),parts=ttsSplit(txt),bufs=[];
-   for(let i=0;i<parts.length;i++){
-    b.textContent="بيولّد "+(i+1)+"/"+parts.length+" …";
-    st("بيولّد عند جوجل…");
-    bufs.push(await ttsOne(parts[i],v,style,key));
-   }
-   const buf=ttsConcat(bufs),name="تعليق "+v;
-   const clip=addClip({type:"audio",track:"audio",buf,name,dur:buf.duration,p:{vol:1}});
-   let msg="اتضاف على مسار الصوت ("+buf.duration.toFixed(1)+" ث)";
-   if(el("vvDuck").checked){const n=duckUnder(clip,+el("vvLvl").value);req();if(n)msg+=" — وطّينا "+n+" مقطع صوت تحته"}
-   st("تم ✓ "+(clip.dur||buf.duration).toFixed(1)+" ث على التايم لاين");
-   toast(msg);
-  }catch(e){
-   const m=why(e,key);
-   st("فشل: "+m);
-  }
-  b.disabled=false;b.textContent=old;
- }
-
- try{ui()}catch(e){console.error("voice ui",e)}
- window.VOICE={load,save,toWav,duckUnder,generate,DEF};
- try{addEventListener("load",()=>{try{MODS.register("voice",{label:"تعليق صوتي"})}catch(e){}})}catch(e){}
-})();
+ <p style="color:var(--mu);font-size:11px;margin-top:6px">\u0628\u064A\u0648\u0644\u0651\u062F \u0628\u0635\u0648\u062A \u062C\u0648\u062C\u0644 \u0639\u0644\u0649 \u0627\u0644\u0633\u062D\u0627\u0628\u0629 \u2014 \u0645\u0641\u064A\u0634 \u0623\u064A \u0645\u0648\u062F\u064A\u0644 \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643\u060C \u0648\u0628\u064A\u0634\u062A\u063A\u0644 \u0639\u0644\u0649 \u0623\u064A \u062C\u0647\u0627\u0632 \u0636\u0639\u064A\u0641. \u0627\u0644\u0637\u0628\u0642\u0629 \u0627\u0644\u0645\u062C\u0627\u0646\u064A\u0629: \u0627\u0644\u062D\u0635\u0629 \u0627\u0644\u064A\u0648\u0645\u064A\u0629 \u0645\u062D\u062F\u0648\u062F\u0629\u060C \u0648\u062C\u0648\u062F\u0644 \u0645\u0633\u0645\u0648\u062D \u0644\u0647\u0627 \u062A\u0633\u062A\u062E\u062F\u0645 \u0646\u0635\u0643 \u0648\u0635\u0648\u062A\u0643 \u0644\u062A\u062D\u0633\u064A\u0646 \u0645\u0646\u062A\u062C\u0627\u062A\u0647\u0627 \u0641\u064A \u0627\u0644\u0637\u0628\u0642\u0629 \u062F\u064A. \u0645\u0641\u064A\u0634 \u0627\u0633\u062A\u0646\u0633\u0627\u062E \u0635\u0648\u062A \u0641\u064A \u0627\u0644\u0645\u0633\u0627\u0631 \u062F\u0647.</p>
+ </div>`,r.appendChild(o);const t=e=>o.querySelector("#"+e),a=e=>{t("vvSt").textContent=e||""},s=()=>{const e=f();return e.voice=t("ttV").value,e.style=t("ttS").value,e.duck=t("vvDuck").checked,e.duckLevel=+t("vvLvl").value,h(e),e};t("ttV").onchange=s,t("ttS").onchange=s,t("vvDuck").onchange=s,t("vvLvl").oninput=()=>{t("vvLvlV").textContent=Math.round(+t("vvLvl").value*100)+"%",s()},t("ttKs").onclick=()=>{const e=t("ttK").value.trim();if(!e)return a("\u0627\u0644\u0635\u0642 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0627\u0644\u0623\u0648\u0644 \u0641\u064A \u0627\u0644\u062E\u0627\u0646\u0629 \u0641\u0648\u0642.");localStorage.setItem(v,e),t("ttK").value="",t("vvKeySt").textContent="\u0645\u062D\u0641\u0648\u0638 \u2713",a("\u0627\u062A\u062D\u0641\u0638 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643 \u0628\u0633."),toast("\u0627\u062A\u062D\u0641\u0638 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0639\u0644\u0649 \u062C\u0647\u0627\u0632\u0643")},t("ttKd").onclick=()=>{localStorage.removeItem(v),t("vvKeySt").textContent="\u0645\u0634 \u0645\u062D\u0641\u0648\u0638",a("\u0627\u062A\u0645\u0633\u062D \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0645\u0646 \u062C\u0647\u0627\u0632\u0643."),toast("\u0627\u062A\u0645\u0633\u062D \u0627\u0644\u0645\u0641\u062A\u0627\u062D")},t("ttG").onclick=()=>k(t,a)},buildGrid.__voice=1,window.buildGrid=buildGrid}async function k(n,r){const i=(n("ttT").value||"").trim();if(!i)return r("\u0627\u0643\u062A\u0628 \u0627\u0644\u0646\u0635 \u0627\u0644\u0623\u0648\u0644 \u0641\u064A \u062E\u0627\u0646\u0629 \u0627\u0644\u0646\u0635.");const c=localStorage.getItem(v);if(!c)return r(b(new Error("nokey"),null));const o=n("ttG"),t=o.textContent;o.disabled=!0;try{const a=n("ttV").value,s=n("ttS").value.trim(),e=ttsSplit(i),u=[];for(let d=0;d<e.length;d++)o.textContent="\u0628\u064A\u0648\u0644\u0651\u062F "+(d+1)+"/"+e.length+" \u2026",r("\u0628\u064A\u0648\u0644\u0651\u062F \u0639\u0646\u062F \u062C\u0648\u062C\u0644\u2026"),u.push(await ttsOne(e[d],a,s,c));const l=ttsConcat(u),K="\u062A\u0639\u0644\u064A\u0642 "+a,S=addClip({type:"audio",track:"audio",buf:l,name:K,dur:l.duration,p:{vol:1}});let w="\u0627\u062A\u0636\u0627\u0641 \u0639\u0644\u0649 \u0645\u0633\u0627\u0631 \u0627\u0644\u0635\u0648\u062A ("+l.duration.toFixed(1)+" \u062B)";if(n("vvDuck").checked){const d=m(S,+n("vvLvl").value);req(),d&&(w+=" \u2014 \u0648\u0637\u0651\u064A\u0646\u0627 "+d+" \u0645\u0642\u0637\u0639 \u0635\u0648\u062A \u062A\u062D\u062A\u0647")}r("\u062A\u0645 \u2713 "+(S.dur||l.duration).toFixed(1)+" \u062B \u0639\u0644\u0649 \u0627\u0644\u062A\u0627\u064A\u0645 \u0644\u0627\u064A\u0646"),toast(w)}catch(a){const s=b(a,c);r("\u0641\u0634\u0644: "+s)}o.disabled=!1,o.textContent=t}try{I()}catch(n){console.error("voice ui",n)}window.VOICE={load:f,save:h,toWav:C,duckUnder:m,generate:k,DEF:p};try{addEventListener("load",()=>{try{MODS.register("voice",{label:"\u062A\u0639\u0644\u064A\u0642 \u0635\u0648\u062A\u064A"})}catch{}})}catch{}})();})();
