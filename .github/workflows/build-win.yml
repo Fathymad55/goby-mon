@@ -13,33 +13,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      # الباكدج بيتبني من نفس اللي الموقع بيخدمه (docs/)، مش من build.py:
-      # docs/ هو آخر نشر متحقق منه، وفيه كل السكربتات والأصول. build.py بيبني من
-      # المصدر القديم فمش شايف شغل الفرع الحالي.
-      # البيلد الجاهز بييجي في .build/ كملف واحد (249 ملف) وبيتفك على docs/ هنا،
-      # مش على main: الموقع بيفضل على النسخة اللي شغالة، والمثبّت هو اللي بياخد الجديد.
-      - name: Unpack the 0.99.471 app build into docs/
+      # الباكدج بيتبني من المصدر نفسه اللي الموقع بيتبني منه (.src/goby-src.zip):
+      # مفيش نسخة مبنية مرفوعة بإيد، والإصدار والسايت بيطلعوا من نفس البناء.
+      - name: Unpack the source and build the app content
         shell: pwsh
         run: |
-          $zip = ".build/goby-app-0.99.471.zip"
-          if (-not (Test-Path $zip)) { Write-Host "::error::$zip is missing"; exit 1 }
-          $tmp = Join-Path $env:RUNNER_TEMP "appbuild"
-          Expand-Archive $zip -DestinationPath $tmp -Force
-          if (-not (Test-Path (Join-Path $tmp "docs/index.html"))) { Write-Host "::error::docs/index.html is not inside $zip"; exit 1 }
-          Copy-Item (Join-Path $tmp "docs/*") "docs/" -Recurse -Force
-          $n = (Get-ChildItem (Join-Path $tmp "docs") -Recurse -File).Count
-          Write-Host "unpacked $n files into docs/"
-          $raw = Get-Content docs/version.json -Raw
-          $raw = $raw -replace '"version"\s*:\s*"[^"]*"', '"version": "0.99.471"'
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "docs/version.json"), $raw, (New-Object System.Text.UTF8Encoding($false)))
-          Write-Host "docs/version.json now reads $((Get-Content docs/version.json -Raw | ConvertFrom-Json).version)"
-      - name: Use the deployed build (docs/) as the app content
-        shell: bash
-        run: |
-          test -f docs/index.html || { echo "docs/index.html missing"; exit 1; }
-          test -f docs/version.json || { echo "docs/version.json missing"; exit 1; }
-          node electron/sync.js docs
-          node -e "const v=require('./docs/version.json').version;const p=require('./electron/package.json').version;console.log('docs',v,'installer',p);if(v!==p){console.error('version mismatch: docs/version.json != electron/package.json');process.exit(1)}"
+          if (-not (Test-Path .src/goby-src.zip)) { Write-Host "::error::.src/goby-src.zip missing"; exit 1 }
+          Remove-Item .src/work -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force .src/work | Out-Null
+          Expand-Archive .src/goby-src.zip -DestinationPath .src/work -Force
+          Push-Location .src/work
+          foreach ($d in @("assets","data","sound","stock","vendor")) {
+            if (-not (Test-Path "$env:GITHUB_WORKSPACE/$d")) { Write-Host "::error::$d missing at repo root"; Pop-Location; exit 1 }
+            if (Test-Path $d) { Remove-Item $d -Recurse -Force }
+            New-Item -ItemType Junction -Path $d -Target "$env:GITHUB_WORKSPACE/$d" | Out-Null
+          }
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::npm ci failed"; Pop-Location; exit 1 }
+          node build.mjs
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::node build.mjs failed"; Pop-Location; exit 1 }
+          node tests/static-checks.js .
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::static checks failed"; Pop-Location; exit 1 }
+          Pop-Location
+          Write-Host "built files: $((Get-ChildItem .src/work/build -Recurse -File | Measure-Object).Count)"
+          node electron/sync.js "$env:GITHUB_WORKSPACE/.src/work/build"
+          node -e "const v=require('./.src/work/build/version.json').version;const p=require('./electron/package.json').version;console.log('build',v,'installer',p);if(v!==p){console.error('version mismatch: build/version.json != electron/package.json');process.exit(1)}"
       - name: Bundle Python + TTS deps (local speech sidecar)
         shell: pwsh
         run: |
@@ -258,7 +256,6 @@ jobs:
               if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
               else { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) was never created ---" }
             }
-            # الملفين اللي الهارنس بيكتبهم في %TEMP% قبل أي حاجة: إثبات إن الوسيط وصل، وإن الهارنس بدأ.
             foreach ($tf in @((Join-Path $env:TEMP "goby-selftest-start.log"), (Join-Path $env:TEMP "goby-last-argv.txt"))) {
               if (Test-Path $tf) { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) ---"; Get-Content $tf -Tail 40 }
               else { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) was never created ---" }
@@ -270,10 +267,6 @@ jobs:
           Write-Host "self-test exit code: $($p.ExitCode)"
           foreach ($lf in @($appOut, $appErr)) {
             if (Test-Path $lf) { Write-Host "--- $([System.IO.Path]::GetFileName($lf)) (last 60 lines) ---"; Get-Content $lf -Tail 60 }
-          }
-          foreach ($tf in @((Join-Path $env:TEMP "goby-selftest-start.log"), (Join-Path $env:TEMP "goby-last-argv.txt"))) {
-            if (Test-Path $tf) { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) ---"; Get-Content $tf -Tail 40 }
-            else { Write-Host "--- $([System.IO.Path]::GetFileName($tf)) was never created ---" }
           }
           if (Test-Path $dir) {
             Get-ChildItem $dir | ForEach-Object { Write-Host ("{0}  {1:N0} bytes" -f $_.Name, $_.Length) }
