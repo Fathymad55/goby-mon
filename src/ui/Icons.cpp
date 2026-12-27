@@ -320,6 +320,33 @@ void drawIcon(Painter& p, Icon id, int x, int y, int size, uint32_t color) {
             g.line(3, 13, 5, 12);
             g.line(5, 12, 4, 11);
             break;
+        case Icon::Help:
+            g.disc(8, 8, 6, false);
+            g.line(6, 6, 8, 4);
+            g.line(8, 4, 10, 6);
+            g.line(10, 6, 8, 9);
+            g.line(8, 9, 8, 10);
+            g.disc(8, 11.5, 0.8);
+            break;
+        case Icon::Undo:
+            g.line(4, 8, 12, 8);
+            g.line(4, 8, 7, 5);
+            g.line(4, 8, 7, 11);
+            g.line(12, 8, 12, 12);
+            break;
+        case Icon::Redo:
+        case Icon::RedoArrow:
+            g.line(4, 8, 12, 8);
+            g.line(12, 8, 9, 5);
+            g.line(12, 8, 9, 11);
+            g.line(4, 8, 4, 12);
+            break;
+        case Icon::Save:
+            g.box(3, 3, 10, 10);
+            g.line(6, 3, 6, 7);
+            g.line(6, 7, 10, 7);
+            g.line(5, 13, 11, 13);
+            break;
         default:
             break;
     }

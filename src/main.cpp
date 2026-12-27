@@ -2529,6 +2529,8 @@ int main(int argc, char** argv) {
     bool demoM8 = false;
     bool styleSample = false;
     bool styleOld = false;
+    int openMenu = -1;
+    bool demoMenus = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -2550,6 +2552,8 @@ int main(int argc, char** argv) {
         else if (a == "--demo-m8") demoM8 = true;
         else if (a == "--style-sample") styleSample = true;
         else if (a == "--style-old") styleOld = true;
+        else if (a == "--open-menu" && i + 1 < argc) openMenu = atoi(argv[++i]);
+        else if (a == "--demo-menus") demoMenus = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -2602,6 +2606,8 @@ int main(int argc, char** argv) {
     if (demoM6) app.applyDemoM6();
     if (demoM7) app.applyDemoM7();
     if (demoM8) app.applyDemoM8();
+    if (demoMenus) app.applyDemoMenus();
+    if (openMenu >= 0) app.openMenuForCapture(openMenu);
     if (styleOld) {
         app.setOldStyle();
         goby::setTheme(0);

@@ -186,10 +186,15 @@ public:
     // The old look, for a before/after: no section colours, no kind icons.
     void setOldStyle() { style_ = false; }
     void setNewStyle() { style_ = true; }
+    // Opens a menu by index, for a still that has to show the menu.
+    void openMenuForCapture(int i) { openMenu_ = i; }
     bool m7_ = false;
     // M8: the mask stage.
     void applyDemoM8();
     bool m8_ = false;
+    // A short demo of the menus, so the icons can be seen opening and closing.
+    void applyDemoMenus();
+    bool menusDemo_ = false;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
     // Moves the mask's centre, writing a key at the playhead when the mask has

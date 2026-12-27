@@ -20,7 +20,7 @@ enum class Icon {
     // timeline or open in the window.
     ItemVideo, ItemAudio, ItemText, ItemImage, ItemChart,
     SecMedia, SecPreview, SecTimeline, SecInspector, SecTools, SecExport,
-    Mask, Pen,
+    Mask, Pen, Help, Undo, Redo, Save, RedoArrow,
     Count
 };
 

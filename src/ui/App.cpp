@@ -521,6 +521,11 @@ void App::applyDemoM8() {
     activeTab_ = 0;
 }
 
+void App::applyDemoMenus() {
+    applyDemoM8();
+    menusDemo_ = true;
+}
+
 void App::scriptTick(double now) {
     // One action every three seconds, in the order a person would work: land on
     // a clip, open the chart tool, change its type, insert it, then play it back
@@ -529,6 +534,23 @@ void App::scriptTick(double now) {
     double t = now - scriptStart_;
     int step = (int)(t / 3.0);
     if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
+    if (menusDemo_) {
+        // Each menu opens, holds long enough to read, then closes.
+        if (step == scriptStep_) return;
+        scriptStep_ = step;
+        switch (step) {
+            case 1: openMenu_ = 0; break;    // ملف
+            case 2: openMenu_ = -1; break;
+            case 3: openMenu_ = 1; break;    // تحرير
+            case 4: openMenu_ = -1; break;
+            case 5: openMenu_ = 4; break;    // أدوات
+            case 6: openMenu_ = -1; break;
+            case 7: openMenu_ = 5; break;    // تصدير
+            default: break;
+        }
+        dirty_ = true;
+        return;
+    }
     if (m8_) {
         // The mask, in the order it is used: pick the shape, take a preset,
         // soften the edge, put a key down, move it later so the mask follows.
@@ -2821,7 +2843,7 @@ void App::drawHeader(Painter& p, const Layout& L) {
 
     // Mark and project name on the reading side.
     p.fillRoundRect(width_ - 34, 12, 20, 20, 6, kAccent);
-    p.fillRect(width_ - 27, 18, 6, 8, rgb(0x14, 0x18, 0x1d));
+    drawIcon(p, Icon::Play, width_ - 32, 14, 16, theme().accentText);
     int nx = width_ - 44;
     p.textRight("native", nx, 13, 14, kAccent, true);
     nx -= p.textWidth("native", 14, true) + 5;
@@ -2830,12 +2852,17 @@ void App::drawHeader(Painter& p, const Layout& L) {
     p.textRight("مشروع افتكاسات ٠١", nx, 15, 12, kTextDim);
 
     // Menus in the same strip, grouped on the left of the mark.
+    static const Icon menuIcons[7] = {Icon::Folder, Icon::Pen, Icon::Eye, Icon::ItemText,
+                                      Icon::SecTools, Icon::SecExport, Icon::Help};
     int cursor = width_ - 300;
     for (int i = 0; i < (int)menus_.size(); ++i) {
-        int w = p.textWidth(menus_[i].title, 12) + 22;
+        int w = p.textWidth(menus_[i].title, 12) + 40;
         bool open = (openMenu_ == i);
         if (open) p.fillRoundRect(cursor - w, 10, w, 24, 6, kPanelAlt);
-        p.textCentered(menus_[i].title, cursor - w / 2, 15, 12, open ? kText : kTextDim);
+        p.textCentered(menus_[i].title, cursor - w + 16 + (w - 16) / 2, 15, 12,
+                       open ? kText : kTextDim);
+        drawIcon(p, menuIcons[i % 7], cursor - 16, 16, 13, open ? kText : kTextDim);
+        addHot(cursor - w, 10, w, 24, ActNone, false);
         cursor -= w + 2;
     }
 
@@ -2847,6 +2874,62 @@ void App::drawHeader(Painter& p, const Layout& L) {
 void App::drawMenuBar(Painter& p, const Layout& L) {
     (void)p;
     (void)L;   // the menus are drawn inside the header strip
+}
+
+// One icon per action, used by the menus and by any button that runs the same
+// action: the same job always shows the same glyph.
+static Icon iconForAction(int action) {
+    if (action == ActNone) return Icon::Count;
+    switch (action) {
+        case ActSaveProject: case ActSaveTemplate: return Icon::Save;
+        case ActOpenProject: case ActLoadTemplate: return Icon::Folder;
+        case ActExport: case ActExportGif: case ActExportMp3: case ActExportWav:
+        case ActExportLut: case ActExportAss: return Icon::SecExport;
+        case ActSplit: case ActRippleDelete: case ActOpenGap: return Icon::Scissors;
+        case ActDuplicate: case ActCopyFx: case ActPasteFxReplace: case ActPasteFxAdd:
+            return Icon::Copy;
+        case ActDelete: return Icon::Trash;
+        case ActGroup: case ActUngroup: return Icon::Chain;
+        case ActClipLock: return Icon::Lock;
+        case ActAddText: case ActTextEdit: return Icon::ItemText;
+        case ActImportImage: case ActImportStart: return Icon::ItemImage;
+        case ActAddVideoTrack: return Icon::ItemVideo;
+        case ActAddAudioTrack: return Icon::ItemAudio;
+        case ActAddKey: return Icon::Keyframe;
+        case ActFreeze: return Icon::Freeze;
+        case ActSettingsOpen: case ActSetThemeNext: case ActThemeDark: case ActThemeNeutral:
+            return Icon::Settings;
+        case ActZoomFit: return Icon::Fit;
+        case ActZoomIn: return Icon::ZoomIn;
+        case ActZoomOut: return Icon::ZoomOut;
+        case ActSelectAll: case ActClearSel: return Icon::Select;
+        case ActSafeAreas: return Icon::Eye;
+        case ActScopes: return Icon::Waveform;
+        case ActDetectBeats: return Icon::ItemAudio;
+        case ActMaskKey: case ActMaskInvert: case ActMaskClearKeys: return Icon::Mask;
+        case ActToolModuleFirst: return Icon::ItemChart;
+        case ActPlayPause: return Icon::Play;
+        case ActUndo: return Icon::Undo;
+        case ActRedo: return Icon::Redo;
+        case ActAbout: return Icon::Help;
+        case ActToggleSnap: return Icon::Magnet;
+        case ActSrtImport: return Icon::ItemText;
+        case ActMotionPath: return Icon::Pen;
+        case ActCallout: return Icon::ItemText;
+        case ActAnimSavePreset: case ActAnimApplyPreset: return Icon::Keyframe;
+        case ActSwapMedia: return Icon::ItemVideo;
+        case ActTextLong: return Icon::ItemText;
+        default: break;
+    }
+    if (action >= ActMaskShapeFirst && action < ActMaskShapeFirst + 8) return Icon::Mask;
+    if (action >= ActMaskPresetFirst && action < ActMaskPresetFirst + 8) return Icon::Mask;
+    if (action >= ActFadeLibFirst && action < ActFadeLibFirst + 32) return Icon::ItemVideo;
+    if (action >= ActGroupBlendFirst && action < ActGroupBlendFirst + 32) return Icon::Chain;
+    if (action >= ActBlendFirst && action < ActBlendFirst + 17) return Icon::ItemImage;
+    if (action >= ActTextStyleFirst && action < ActTextStyleFirst + 8) return Icon::ItemText;
+    if (action >= ActTransitionFirst && action <= ActTransitionNone) return Icon::ItemVideo;
+    if (action >= ActCamFirst && action < ActCamFirst + 8) return Icon::ItemVideo;
+    return Icon::Count;
 }
 
 void App::drawDropdown(Painter& p, const Layout& L) {
@@ -2861,7 +2944,7 @@ void App::drawDropdown(Painter& p, const Layout& L) {
     int sepH = 9;
     int panelW = 210;
     for (const auto& it : m.items) {
-        int w = p.textWidth(it.label, 13) + 44;
+        int w = p.textWidth(it.label, 13) + 70;
         panelW = std::max(panelW, w);
     }
     int panelH = 8;
@@ -2887,7 +2970,13 @@ void App::drawDropdown(Painter& p, const Layout& L) {
         // frame, so hover is resolved by the caller passing coordinates.
         (void)hovered;
         (void)hx;
-        p.textRight(it.label, px + panelW - 14, iy + 7, 13, it.enabled ? kText : kTextOff);
+        // The icon sits on the reading side of the row, in the column the
+        // panel reserves for it, so every menu lines up the same way.
+        Icon gi = iconForAction(it.action);
+        if (gi != Icon::Count)
+            drawIcon(p, gi, px + panelW - 34, iy + 7, 14,
+                     it.enabled ? kTextDim : rgb(0x4a, 0x52, 0x5c));
+        p.textRight(it.label, px + panelW - 42, iy + 7, 13, it.enabled ? kText : kTextOff);
         addHot(px + 4, iy, panelW - 8, itemH, it.action, it.enabled);
         iy += itemH;
     }

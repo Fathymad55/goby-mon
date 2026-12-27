@@ -766,3 +766,4 @@ tested is what the C++ column says is built and tested, nothing more.
 - Each section carries one colour: media, preview, timeline, inspector, tools, export. Drawn as a three-pixel edge on the panel and as its title colour, from one list (`sectionColor`).
 - Each item kind carries one colour and one glyph: video, audio, text, image, chart. The same glyph and colour appear on the clip badge and on its track head (`itemColor`).
 - Every tool and section icon is drawn in code on a 16-unit grid: no image files, no icon font, identical on both platforms.
+- The header menus carry a glyph each, and every menu row shows the icon of the job it runs, from one action-to-icon map (`iconForAction`), so the same job never shows two different glyphs.
