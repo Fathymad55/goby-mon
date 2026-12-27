@@ -83,3 +83,36 @@ the timeline a chart.
   not a picture of the chart.
 - The other 23 studio tools are still to port; this was the first one, and it is
   now a real tool rather than a placeholder.
+
+## The six fixes he asked for (same stage)
+
+1. **Anti-aliasing on every drawn edge.** Bars are filled by pixel coverage, discs
+   and wedges are sampled at four sub-points, and lines are drawn as a chain of
+   small anti-aliased discs. Test: a bar whose height lands on a fraction has a
+   blended top row (`db533a` over black) and the row below is the full colour.
+2. **Axis numbers.** Column, bar, line and area charts reserve a strip for the
+   value axis and print five steps from 0 to the maximum, on the left for a
+   left-to-right chart and on the right for an Arabic one. Test: the first bar
+   starts 78 px in and the strip carries 494 lit pixels of numbers.
+3. **A colour wheel per row.** One shared control (`src/ui/ColorPicker.{h,cpp}`):
+   a saturation/value square beside a hue strip, with the current colour marked on
+   both. Test: colours round-trip through hue and back within one level, and a
+   click maps to the colour it landed on.
+4. **Typing a row's name.** The name in the panel is a field: click it, type,
+   Return commits, Escape cancels, and the caret is drawn.
+5. **Full-size preview.** A "حجم كامل" button hands the whole preview area to the
+   chart at the frame's own 16:9 proportions, with one way back. Test: the click
+   toggles the tool's full-preview flag and the Back button clears it.
+6. **A picture on the chart clip.** A chart clip now draws a cached 192×108 render
+   of itself in the timeline's body band, the way a video clip shows its frames.
+
+Tests: 105 on Linux and 105 on Windows, 0 failed.
+
+### Still broken in the chart tool
+
+- Pie and donut have a legend but no leader lines to their slices.
+- The big-number type draws one value; a second line under it is not offered.
+- Labels are clipped to the slot width, so a long Arabic label on a narrow chart
+  is cut rather than wrapped.
+- The panel's controls are one row of buttons; a chart with more than six rows
+  needs scrolling in the row editor, which it does not have yet.

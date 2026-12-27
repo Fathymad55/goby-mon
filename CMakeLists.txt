@@ -28,6 +28,7 @@ set(SOURCES
   src/ui/Overlay.cpp
   src/ui/Compositor.cpp
   src/ui/Theme.cpp
+  src/ui/ColorPicker.cpp
   src/ui/Icons.cpp
   src/ui/Strings.cpp
   src/tools/ToolRegistry.cpp

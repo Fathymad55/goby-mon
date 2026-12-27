@@ -221,6 +221,9 @@ private:
     // The rect the open tool's panel occupies. Drawing and input both ask for it,
     // so a click can never land somewhere the panel is not drawn.
     bool toolPanelRect(const Layout& L, int* x, int* y, int* w, int* h) const;
+    // A small picture of a chart clip, drawn once from its own data and cached,
+    // so the clip reads on the timeline like a video clip does.
+    const std::vector<uint32_t>& chartThumbFor(const Clip& c);
     // True when the open tool took this pointer event; the editor then leaves it
     // alone, so a tool click is never also a timeline click.
     bool toolTakesMouse(int x, int y, bool down, bool shift);
@@ -359,6 +362,9 @@ private:
     // code must survive another clip adding its own entry, which is exactly what
     // a rehash used to break.
     std::map<std::string, std::vector<float>> waveCache_;
+    // A small picture of each chart clip, drawn once and reused, so a chart clip
+    // reads on the timeline like a video clip does.
+    std::map<std::string, std::vector<uint32_t>> chartThumbs_;
     // The context an open tool works through. It lives as long as the app, not as
     // long as the click that opened the tool: a tool that kept a pointer to a
     // stack local called through it later, which crashed the editor.

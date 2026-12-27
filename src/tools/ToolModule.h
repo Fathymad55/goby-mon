@@ -64,6 +64,9 @@ public:
     virtual bool onMouse(int x, int y, int button, bool down, bool shift) { return false; }
     virtual bool onMouseMove(int x, int y, bool shift) { return false; }
     virtual bool onKey(int key, char32_t ch, bool shift) { return false; }
+    // True while the tool wants the whole preview area for a full-size look at
+    // what it is making; the editor then gives it that rect instead of the strip.
+    virtual bool wantsFullPreview() const { return false; }
     // Hands the tool's finished result to the editor, which owns the model: the
     // insert button in a tool's panel and a test both come through here.
     virtual bool commitToTimeline() { return false; }

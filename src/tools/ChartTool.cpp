@@ -8,6 +8,7 @@
 
 #include "core/Chart.h"
 #include "platform/Window.h"
+#include "ui/ColorPicker.h"
 #include "ui/Painter.h"
 #include "ui/Strings.h"
 
@@ -35,6 +36,7 @@ enum {
     HotEnterDown, HotEnterUp, HotHoldDown, HotHoldUp, HotExitDown, HotExitUp,
     HotValueDown, HotValueUp,
     HotAddRow, HotDelRow, HotSort, HotInsert,
+    HotColour, HotLabel, HotFullPreview,
 };
 
 class ChartTool : public ToolModule {
@@ -72,6 +74,10 @@ public:
 
     const char* error() const override { return error_.c_str(); }
 
+    // The panel can hand the whole preview area to the chart, so the tool is
+    // judged at the size it will be drawn at rather than in a strip.
+    bool wantsFullPreview() const override { return fullPreview_; }
+
     // ------------------------------------------------------------ the panel
     void drawPanel(void* painter, int x, int y, int w, int h) override {
         if (!painter || !open_) return;
@@ -90,8 +96,38 @@ public:
 
         bool en = std::string(languageCode()) == "en";
 
+        if (fullPreview_) {
+            // The whole preview area, the chart at the frame's own proportions,
+            // and one way back.
+            checker(p, x, y, w, h);
+            int boxW = (int)std::lround(h * 16.0 / 9.0);
+            if (boxW > w) boxW = w;
+            int boxH = (int)std::lround(boxW * 9.0 / 16.0);
+            int bx0 = x + (w - boxW) / 2, by0 = y + (h - boxH) / 2;
+            drawChart(p, chart_, bx0, by0, boxW, boxH, chart_.enterSeconds + chart_.holdSeconds * 0.5);
+            int bw2 = 92;
+            p.fillRoundRect(x + w - bw2 - 10, y + 10, bw2, 24, 3, kBtn);
+            p.textCentered(en ? "Back" : "رجوع", x + w - bw2 / 2 - 10, y + 16, 11, kText);
+            hot_.push_back({x + w - bw2 - 10, y + 10, bw2, 24, HotFullPreview});
+            panelX_ = x;
+            panelY_ = y;
+            panelW_ = w;
+            panelH_ = h;
+            previewX_ = x;
+            previewY_ = y;
+            previewW_ = w;
+            previewH_ = h;
+            return;
+        }
+
         p.fillRect(x, y, w, 24, rgb(0x22, 0x27, 0x2d));
         p.textRight(en ? nameEn() : nameAr(), x + w - pad, y + 5, 12, kText, true);
+        {
+            int bw2 = en ? 78 : 74;
+            p.fillRoundRect(x + pad, y + 3, bw2, 18, 3, kBtn);
+            p.textCentered(en ? "Full size" : "حجم كامل", x + pad + bw2 / 2, y + 6, 10, kText);
+            hot_.push_back({x + pad, y + 3, bw2, 18, HotFullPreview});
+        }
 
         // --- the chart itself, over a checkerboard so a transparent background
         // is visibly transparent rather than assumed.
@@ -101,9 +137,19 @@ public:
         int prevW = std::max(80, w - 2 * pad);
         int prevH = std::max(50, h - 28 - controls);
         checker(p, prevX, prevY, prevW, prevH);
-        // Held state: the panel shows the chart as it looks once it is fully in.
-        double shownAt = chart_.enterSeconds + chart_.holdSeconds * 0.5;
-        drawChart(p, chart_, prevX, prevY, prevW, prevH, shownAt);
+        if (picking_) {
+            // The one colour control: the same wheel the rest of the app uses.
+            int pw = std::min(prevW - 16, 320);
+            int ph = std::max(40, prevH - 16);
+            pickRects_ = drawColorPicker(p, prevX + 8, prevY + 8, pw, ph,
+                                         selected_ >= 0 && selected_ < (int)chart_.rows.size()
+                                             ? rowColor(chart_, selected_)
+                                             : paletteColor(chart_.palette, 0));
+        } else {
+            // Held state: the panel shows the chart as it looks once it is fully in.
+            double shownAt = chart_.enterSeconds + chart_.holdSeconds * 0.5;
+            drawChart(p, chart_, prevX, prevY, prevW, prevH, shownAt);
+        }
         previewX_ = prevX;
         previewY_ = prevY;
         previewW_ = prevW;
@@ -153,11 +199,16 @@ public:
         bx += p.textWidth(T(Str::ChartData), 12) + 8;
         if (selected_ >= 0 && selected_ < (int)chart_.rows.size()) {
             const ChartRow& r = chart_.rows[selected_];
-            p.fillRect(bx, cy + 5, 12, 12, rowColor(chart_, selected_));
-            bx += 18;
-            std::string lab = p.fitText(r.label, 12, 120);
-            p.text(lab, bx, cy + 6, 12, kText);
-            bx += 126;
+            p.fillRect(bx, cy + 5, 14, 14, rowColor(chart_, selected_));
+            p.strokeRect(bx, cy + 5, 14, 14, picking_ ? kAccent : rgb(0x4a, 0x51, 0x59), 1);
+            hot_.push_back({bx, cy + 5, 14, 14, HotColour});
+            bx += 20;
+            std::string shown = typingLabel_ ? (labelBuf_ + "|") : p.fitText(r.label, 12, 120);
+            p.fillRoundRect(bx - 3, cy + 3, 126, 20, 3,
+                            typingLabel_ ? rgb(0x33, 0x3b, 0x44) : rgb(0x24, 0x29, 0x2f));
+            p.text(p.fitText(shown, 12, 120), bx, cy + 6, 12, kText);
+            hot_.push_back({bx - 3, cy + 3, 126, 20, HotLabel});
+            bx += 130;
             char vbuf[32];
             snprintf(vbuf, sizeof vbuf, "%s", formatValue(r.value, chart_.decimals).c_str());
             bx = stepper(p, bx, cy, vbuf, r.value, HotValueDown, HotValueUp, kBtn, kText, kDim);
@@ -180,6 +231,12 @@ public:
                     apply(h.action, shift);
                     return true;
                 }
+            if (picking_ && pickRects_.inside(mx, my)) {
+                if (selected_ >= 0 && selected_ < (int)chart_.rows.size())
+                    setRowColor(chart_, selected_,
+                                colorPickedAt(pickRects_, rowColor(chart_, selected_), mx, my));
+                return true;
+            }
             if (mx >= previewX_ && mx < previewX_ + previewW_ && my >= previewY_ &&
                 my < previewY_ + previewH_) {
                 int row = chartHitRow(chart_, previewX_, previewY_, previewW_, previewH_, mx, my);
@@ -210,6 +267,40 @@ public:
 
     bool onKey(int key, char32_t ch, bool shift) override {
         if (!open_) return false;
+        if (typingLabel_) {
+            if (key == Key::Escape) {
+                typingLabel_ = false;
+                labelBuf_.clear();
+                return true;
+            }
+            if (key == Key::Return) {
+                if (selected_ >= 0 && selected_ < (int)chart_.rows.size())
+                    setLabel(chart_, selected_, labelBuf_);
+                typingLabel_ = false;
+                labelBuf_.clear();
+                return true;
+            }
+            if (key == Key::Delete && !labelBuf_.empty()) {
+                labelBuf_.pop_back();
+                return true;
+            }
+            if (ch >= 32 && ch != 127) {
+                std::string add;
+                char32_t c = ch;
+                if (c < 0x80) add.push_back((char)c);
+                else if (c < 0x800) {
+                    add.push_back((char)(0xC0 | (c >> 6)));
+                    add.push_back((char)(0x80 | (c & 0x3F)));
+                } else {
+                    add.push_back((char)(0xE0 | (c >> 12)));
+                    add.push_back((char)(0x80 | ((c >> 6) & 0x3F)));
+                    add.push_back((char)(0x80 | (c & 0x3F)));
+                }
+                if (labelBuf_.size() < 64) labelBuf_ += add;
+                return true;
+            }
+            return true;
+        }
         int n = (int)chart_.rows.size();
         switch (key) {
             case Key::Return:
@@ -289,6 +380,13 @@ private:
                     selected_ = std::min(selected_, (int)chart_.rows.size() - 1);
                 return;
             case HotSort: sortRowsDescending(chart_); return;
+            case HotColour: picking_ = !picking_; return;
+            case HotFullPreview: fullPreview_ = !fullPreview_; return;
+            case HotLabel:
+                typingLabel_ = true;
+                if (selected_ >= 0 && selected_ < (int)chart_.rows.size())
+                    labelBuf_ = chart_.rows[selected_].label;
+                return;
             case HotInsert: commitToTimeline(); return;
             default: return;
         }
@@ -376,6 +474,11 @@ private:
     }
 
     bool open_ = false;
+    bool picking_ = false;      // the colour wheel is open for the selected row
+    bool fullPreview_ = false;  // the chart is shown at the size it will be drawn
+    bool typingLabel_ = false;  // the selected row's name is being typed
+    std::string labelBuf_;
+    ColorPickerRects pickRects_;
     ToolContext* ctx_ = nullptr;
     Chart chart_;
     std::vector<Hot> hot_;

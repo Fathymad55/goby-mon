@@ -28,6 +28,7 @@
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/Overlay.h"
+#include "ui/ColorPicker.h"
 #include "ui/Painter.h"
 #include "ui/TextShaper.h"
 #include "platform/Paths.h"
@@ -1813,6 +1814,78 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(clearCorner == 0x112233u && filledCorner == 0x204060u,
               "a transparent chart leaves the frame alone and a filled one paints it", cdet9);
 
+        // Every drawn edge is anti-aliased: a bar with a fractional height has a
+        // blended row at its top, not a hard step.
+        {
+            goby::Chart aa;
+            aa.type = goby::ChartType::Column;
+            aa.transparent = false;
+            aa.background = 0xff000000u;
+            aa.showValues = false;
+            aa.showGrid = false;
+            aa.rows = {{"A", 77.0, 0}, {"B", 100.0, 0}};
+            std::vector<uint32_t> aab((size_t)CW * CH, 0xff000000u);
+            goby::Painter aap(aab.data(), CW, CH);
+            aap.setFont(&tf);
+            aap.setShaper(&tsh);
+            goby::drawChart(aap, aa, 0, 0, CW, CH, aa.enterSeconds + 0.2);
+            goby::ChartBar b0 = goby::chartBar(aa, 0, 0, 0, CW, CH);
+            int cx = b0.x + b0.w / 2;
+            int top = -1;
+            for (int y = 0; y < CH; ++y)
+                if ((aab[(size_t)y * CW + cx] & 0x00ffffffu) != 0) {
+                    top = y;
+                    break;
+                }
+            uint32_t edge = top >= 0 ? (aab[(size_t)top * CW + cx] & 0x00ffffffu) : 0;
+            uint32_t solid = (aab[(size_t)(top + 4) * CW + cx] & 0x00ffffffu);
+            uint32_t fill = goby::rowColor(aa, 0);
+            char aadet[200];
+            snprintf(aadet, sizeof aadet, "top row %06x, four rows down %06x, fill %06x", edge, solid,
+                     fill);
+            check(top > 0 && edge != 0 && edge != fill && solid == fill,
+                  "a bar's top edge is blended, not a hard step", aadet);
+        }
+
+        // The value axis carries numbers, and only when the grid is on.
+        {
+            goby::Chart ax;
+            ax.type = goby::ChartType::Column;
+            ax.transparent = false;
+            ax.background = 0xff000000u;
+            ax.showGrid = true;
+            ax.rtl = false;
+            ax.rows = {{"A", 100.0, 0}, {"B", 50.0, 0}};
+            goby::Chart noAx = ax;
+            noAx.showGrid = false;
+            std::vector<uint32_t> withAx((size_t)CW * CH, 0xff000000u);
+            std::vector<uint32_t> noAxBuf((size_t)CW * CH, 0xff000000u);
+            {
+                goby::Painter wp(withAx.data(), CW, CH);
+                wp.setFont(&tf);
+                wp.setShaper(&tsh);
+                goby::drawChart(wp, ax, 0, 0, CW, CH, ax.enterSeconds + 0.2);
+                goby::Painter np(noAxBuf.data(), CW, CH);
+                np.setFont(&tf);
+                np.setShaper(&tsh);
+                goby::drawChart(np, noAx, 0, 0, CW, CH, noAx.enterSeconds + 0.2);
+            }
+            int litWith = 0, litWithout = 0;
+            for (int y = 0; y < CH; ++y)
+                for (int x = 0; x < 70; ++x) {
+                    if ((withAx[(size_t)y * CW + x] & 0x00ffffffu) != 0) ++litWith;
+                    if ((noAxBuf[(size_t)y * CW + x] & 0x00ffffffu) != 0) ++litWithout;
+                }
+            // The axis reserves its own strip, so the bars start further in and the
+            // numbers are the only thing drawn in that strip.
+            int firstBar = goby::chartBar(ax, 0, 0, 0, CW, CH).x;
+            char axdet[200];
+            snprintf(axdet, sizeof axdet, "first bar at %d, %d lit px in the axis strip (%d without)",
+                     firstBar, litWith, litWithout);
+            check(firstBar > 70 && litWith > 100, "the value axis draws its numbers in its own strip",
+                  axdet);
+        }
+
         // Data editing: add, set, sort, move, delete.
         goby::Chart ed = goby::demoChart();
         size_t n0 = ed.rows.size();
@@ -1912,6 +1985,40 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
             check(savedOk && loadedOk && same, "the chart's data is saved with the project", cdet12);
         }
 
+        // The one colour control: hue and saturation round-trip, and a click maps
+        // back to the colour it landed on.
+        {
+            uint32_t samples[3] = {0x00e4573d, 0x003aa6a0, 0x00808080};
+            double worst = 0.0;
+            for (uint32_t c : samples) {
+                goby::Hsv hsv = goby::rgbToHsv(c);
+                uint32_t back = goby::hsvToRgb(hsv);
+                for (int shift = 0; shift <= 16; shift += 8) {
+                    int a = (c >> shift) & 255, b = (back >> shift) & 255;
+                    worst = std::max(worst, (double)std::abs(a - b));
+                }
+            }
+            goby::ColorPickerRects pr;
+            pr.svX = 0;
+            pr.svY = 0;
+            pr.svW = 100;
+            pr.svH = 100;
+            pr.hueX = 110;
+            pr.hueY = 0;
+            pr.hueW = 14;
+            pr.hueH = 100;
+            uint32_t hueTop = goby::colorPickedAt(pr, 0x00808080u, 112, 0);
+            uint32_t svTopRight = goby::colorPickedAt(pr, 0x00808080u, 99, 0);
+            uint32_t svBottom = goby::colorPickedAt(pr, 0x00808080u, 50, 99);
+            char cdet20[220];
+            snprintf(cdet20, sizeof cdet20,
+                     "round trip worst %.1f, hue top %06x, sv corner %06x, sv bottom %06x", worst,
+                     hueTop, svTopRight, svBottom);
+            check(worst <= 1.0 && ((hueTop >> 16) & 255) > 200 && (hueTop & 255) < 60 &&
+                      svTopRight == 0x00ff0000u && svBottom == 0x00000000u,
+                  "the colour control round-trips and maps a click to its colour", cdet20);
+        }
+
         // The tool: its panel draws, a click reaches the control under the
         // pointer, the keyboard reaches the tool, and it hands the editor a
         // chart to insert.
@@ -1940,6 +2047,15 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
             for (uint32_t px : panelBuf)
                 if ((px & 0x00ffffffu) != 0) ++panelLit;
 
+            // The full-size button sits at the panel's top left; the Back button
+            // appears once the chart owns the whole preview.
+            bool fullOn = tool->onMouse(18, 8, 1, true, false);
+            bool fullFlag = tool->wantsFullPreview();
+            tool->drawPanel(&panelPainter, 0, 0, PW, PH);
+            bool fullOff = tool->onMouse(PW - 92 - 10 + 10, 20, 1, true, false);
+            bool fullBack = !tool->wantsFullPreview();
+            tool->drawPanel(&panelPainter, 0, 0, PW, PH);
+
             bool keyed = tool->onKey(goby::Key::Unknown, U'5', false);
             bool commit1 = tool->commitToTimeline();
             bool lineSet = commit1 && handed.type == goby::ChartType::Line;
@@ -1966,6 +2082,11 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
             check(panelLit > 1000 && lineSet && paletteSet && picked && dragged && commit3 &&
                       totalAfter > totalBefore + 5.0 && handedSeconds > 2.0,
                   "the chart tool edits its own chart and hands it to the timeline", tdet4);
+            char fdet[200];
+            snprintf(fdet, sizeof fdet, "full size on %d (%d), back %d (%d)", (int)fullOn,
+                     (int)fullFlag, (int)fullOff, (int)fullBack);
+            check(fullOn && fullFlag && fullOff && fullBack,
+                  "the panel can show the chart at full size and come back", fdet);
             tool->close();
         }
     }

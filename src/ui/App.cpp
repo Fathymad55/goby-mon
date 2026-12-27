@@ -3315,6 +3315,21 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 }
             }
 
+            // A chart clip shows its own picture in the body band, the way a
+            // video clip shows its frames.
+            if (c.type == ClipType::Chart && cw > 40 && bodyH > 12) {
+                const std::vector<uint32_t>& th = chartThumbFor(c);
+                if (!th.empty()) {
+                    int tw2 = std::max(40, bodyH * 16 / 9);
+                    int slots = std::max(1, (cw - 2) / (tw2 + 1));
+                    for (int k = 0; k < slots && k < 3; ++k) {
+                        int tx2 = x0 + 1 + k * (tw2 + 1);
+                        if (tx2 + tw2 > x0 + cw - 1) break;
+                        p.drawImageFit(th.data(), 192, 108, tx2, bodyY, tw2, bodyH);
+                    }
+                }
+            }
+
             // Waveform in the body band, never under the name strip.
             const std::vector<float>& clipPeaks = waveFor(c.srcPath);
             bool hasSound = false;
@@ -3418,10 +3433,36 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     }
 }
 
+const std::vector<uint32_t>& App::chartThumbFor(const Clip& c) {
+    static const std::vector<uint32_t> empty;
+    if (c.type != ClipType::Chart) return empty;
+    auto it = chartThumbs_.find(c.id);
+    if (it != chartThumbs_.end()) return it->second;
+    const int tw = 192, th = 108;
+    std::vector<uint32_t> px((size_t)tw * th, 0xff101418u);
+    Painter tp(px.data(), tw, th);
+    tp.setFont(&font_);
+    tp.setShaper(&shaper_);
+    Chart shown = c.chart;
+    shown.boxW = 0.92;
+    shown.boxH = 0.92;
+    drawChart(tp, shown, 0, 0, tw, th, shown.enterSeconds + shown.holdSeconds * 0.5);
+    auto res = chartThumbs_.emplace(c.id, std::move(px));
+    return res.first->second;
+}
+
 bool App::toolPanelRect(const Layout& L, int* x, int* y, int* w, int* h) const {
     if (openToolModule_ < 0) return false;
     ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
     if (!tool || !tool->isOpen()) return false;
+    if (tool->wantsFullPreview()) {
+        // The tool asked for the whole preview: it gets the frame's own area.
+        *x = L.previewX;
+        *y = L.previewY;
+        *w = L.previewW;
+        *h = L.previewH;
+        return true;
+    }
     int hh = std::min(320, (int)(L.previewH * 0.62));
     if (hh < 120) hh = std::min(L.previewH, 120);
     *x = L.previewX;

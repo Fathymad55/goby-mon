@@ -76,29 +76,67 @@ struct Ink {
         for (int x = std::max(0, x0); x < std::min(w, x1); ++x) px(x, y, color, cov);
     }
 
-    void disc(int cx, int cy, int r, uint32_t color, int cov = 255) {
-        for (int dy = -r; dy <= r; ++dy)
-            for (int dx = -r; dx <= r; ++dx)
-                if (dx * dx + dy * dy <= r * r) px(cx + dx, cy + dy, color, cov);
+    // Anti-aliased disc: each pixel is tested at four sub-points and gets the
+    // coverage it earned, so a curved edge does not come out as stairs.
+    void discAA(double cx, double cy, double r, uint32_t color, int cov = 255) {
+        if (r <= 0.0) return;
+        int x0 = (int)std::floor(cx - r), x1 = (int)std::ceil(cx + r);
+        int y0 = (int)std::floor(cy - r), y1 = (int)std::ceil(cy + r);
+        const double off = 0.25;
+        const double sx[4] = {-off, off, -off, off};
+        const double sy[4] = {-off, -off, off, off};
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                int inside = 0;
+                for (int k = 0; k < 4; ++k) {
+                    double dx = x + 0.5 + sx[k] - cx, dy = y + 0.5 + sy[k] - cy;
+                    if (dx * dx + dy * dy <= r * r) ++inside;
+                }
+                if (inside) px(x, y, color, cov * inside / 4);
+            }
+    }
+
+    // A rectangle with fractional edges: the border pixels get the part of
+    // themselves the rectangle actually covers.
+    void rectAA(double x0, double y0, double x1, double y1, uint32_t color, int cov = 255) {
+        if (x1 <= x0 || y1 <= y0) return;
+        int ix0 = (int)std::floor(x0), ix1 = (int)std::ceil(x1);
+        int iy0 = (int)std::floor(y0), iy1 = (int)std::ceil(y1);
+        for (int y = iy0; y < iy1; ++y) {
+            double oy = std::min(y1, y + 1.0) - std::max(y0, (double)y);
+            if (oy <= 0.0) continue;
+            for (int x = ix0; x < ix1; ++x) {
+                double ox = std::min(x1, x + 1.0) - std::max(x0, (double)x);
+                if (ox <= 0.0) continue;
+                int c = (int)std::lround(ox * oy * 255.0);
+                if (c > 0) px(x, y, color, cov * c / 255);
+            }
+        }
     }
 
     // A pie slice between two angles, in radians, measured from the positive x
     // axis going clockwise (screen y grows downwards). An inner radius above
     // zero leaves the donut's hole open.
-    void wedge(int cx, int cy, double r0, double r1, double a0, double a1,
+    void wedge(double cx, double cy, double r0, double r1, double a0, double a1,
                uint32_t color, int cov) {
         if (r1 <= 0.0) return;
         int ri = (int)std::ceil(r1);
-        int x0 = std::max(0, cx - ri), x1 = std::min(w - 1, cx + ri);
-        int y0 = std::max(0, cy - ri), y1 = std::min(h - 1, cy + ri);
+        int x0 = std::max(0, (int)std::floor(cx - ri)), x1 = std::min(w - 1, (int)std::ceil(cx + ri));
+        int y0 = std::max(0, (int)std::floor(cy - ri)), y1 = std::min(h - 1, (int)std::ceil(cy + ri));
+        const double off = 0.25;
+        const double sx[4] = {-off, off, -off, off};
+        const double sy[4] = {-off, -off, off, off};
         for (int y = y0; y <= y1; ++y) {
             for (int x = x0; x <= x1; ++x) {
-                double dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-                double d = std::sqrt(dx * dx + dy * dy);
-                if (d < r0 || d > r1) continue;
-                double a = std::atan2(dy, dx);
-                if (!angleInside(a, a0, a1)) continue;
-                px(x, y, color, cov);
+                int inside = 0;
+                for (int k = 0; k < 4; ++k) {
+                    double dx = x + 0.5 + sx[k] - cx, dy = y + 0.5 + sy[k] - cy;
+                    double d = std::sqrt(dx * dx + dy * dy);
+                    if (d < r0 || d > r1) continue;
+                    if (!angleInside(std::atan2(dy, dx), a0, a1)) continue;
+                    ++inside;
+                }
+                if (inside) px(x, y, color, cov * inside / 4);
             }
         }
     }
@@ -117,14 +155,12 @@ struct Ink {
     }
 
     void thickLine(int x0, int y0, int x1, int y1, uint32_t color, int thickness, int cov = 255) {
-        int steps = std::max(1, (int)std::hypot(x1 - x0, y1 - y0));
-        int r = std::max(0, thickness / 2);
+        double len = std::hypot((double)(x1 - x0), (double)(y1 - y0));
+        int steps = std::max(1, (int)(len * 2));
+        double r = std::max(0.5, thickness / 2.0);
         for (int i = 0; i <= steps; ++i) {
             double f = (double)i / steps;
-            int x = (int)std::lround(x0 + (x1 - x0) * f);
-            int y = (int)std::lround(y0 + (y1 - y0) * f);
-            if (r == 0) px(x, y, color, cov);
-            else disc(x, y, r, color, cov);
+            discAA(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, r, color, cov);
         }
     }
 };
@@ -135,6 +171,7 @@ struct Layout {
     int pad = 0, lp = 12, vp = 12, titleH = 0, labelBand = 0;
     int plotX = 0, plotY = 0, plotW = 0, plotH = 0, baseline = 0;
     int legendX = 0, legendW = 0;
+    int axisW = 0;                 // room for the numbers on the value axis
     int slot = 0, bw = 0;          // columns
     int rowH = 0, barH = 0, labelW = 0, barSpace = 0, barX = 0;  // horizontal bars
     int cx = 0, cy = 0, r = 0;     // pie and donut
@@ -156,6 +193,22 @@ Layout computeLayout(const Chart& c, int x, int y, int w, int h) {
     L.plotW = std::max(10, w - 2 * L.pad);
     L.plotH = std::max(10, h - 2 * L.pad - L.titleH);
     L.baseline = L.plotY + L.plotH;
+
+    // A value axis needs its own strip: numbers on the left for a left-to-right
+    // chart, on the right when the chart reads right to left.
+    if (c.showGrid && (c.type == ChartType::Column || c.type == ChartType::Bar ||
+                       c.type == ChartType::Line || c.type == ChartType::Area)) {
+        int widest = 0;
+        double maxV0 = 0.0;
+        for (const auto& r : c.rows) maxV0 = std::max(maxV0, r.value);
+        for (int k = 0; k <= 4; ++k) {
+            std::string txt = formatValue(maxV0 * k / 4.0, c.decimals);
+            widest = std::max(widest, (int)std::lround((double)L.lp * 0.62 * (double)txt.size()));
+        }
+        L.axisW = std::min(L.plotW / 3, widest + (int)std::lround(10 * s));
+        L.plotW = std::max(10, L.plotW - L.axisW);
+        if (!c.rtl) L.plotX = x + L.pad + L.axisW;
+    }
 
     int n = std::max(1, (int)c.rows.size());
     L.slot = std::max(4, L.plotW / n);
@@ -439,8 +492,21 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
     int n = (int)c.rows.size();
     double maxV = chartMaxValue(c);
 
+    // The numbers on the value axis, at the same four steps as the grid.
+    auto drawAxis = [&]() {
+        if (!c.showGrid || L.axisW <= 0) return;
+        for (int k = 0; k <= 4; ++k) {
+            double v = maxV * k / 4.0;
+            std::string label = formatValue(v, c.decimals);
+            int ly = L.baseline - L.plotH * k / 4 - L.lp / 2;
+            if (c.rtl) p.text(label, L.plotX + L.plotW + (int)(4 * L.scale), ly, L.lp, dimCol);
+            else p.textRight(label, L.plotX - (int)(4 * L.scale), ly, L.lp, dimCol);
+        }
+    };
+
     switch (c.type) {
         case ChartType::Column: {
+            drawAxis();
             if (c.showGrid && maxV > 0.0) {
                 for (int k = 1; k <= 4; ++k) {
                     int gy = L.baseline - L.plotH * k / 4;
@@ -451,22 +517,24 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                 int col = c.rtl ? n - 1 - i : i;
                 int bx = L.plotX + col * L.slot + (L.slot - L.bw) / 2;
                 double frac = maxV > 0.0 ? std::max(0.0, c.rows[i].value) / maxV : 0.0;
-                int bh = (int)std::lround(frac * L.plotH * prog);
-                int by = L.baseline - bh;
-                int yShift = c.entrance == ChartEntrance::Rise
-                                 ? (int)std::lround((1.0 - prog) * L.plotH * 0.25)
-                                 : 0;
+                double bh = frac * L.plotH * prog;
+                double by = L.baseline - bh;
+                double yShift = c.entrance == ChartEntrance::Rise
+                                    ? (1.0 - prog) * L.plotH * 0.25
+                                    : 0.0;
                 int cov = c.entrance == ChartEntrance::Fade || c.entrance == ChartEntrance::Rise
                               ? (int)(A * prog)
                               : A;
-                int limit = (c.entrance == ChartEntrance::Wipe)
-                                ? L.plotX + (int)std::lround(L.plotW * prog)
-                                : L.plotX + L.plotW;
-                int bwDraw = std::min(bx + L.bw, limit) - bx;
-                if (bwDraw > 0) ink.rect(bx, by + yShift, bwDraw, bh, rowColor(c, i), cov);
+                double limit = (c.entrance == ChartEntrance::Wipe)
+                                   ? L.plotX + L.plotW * prog
+                                   : (double)(L.plotX + L.plotW);
+                double bxEnd = std::min((double)(bx + L.bw), limit);
+                if (bxEnd > bx)
+                    ink.rectAA(bx, by + yShift, bxEnd, by + bh + yShift, rowColor(c, i), cov);
                 if (c.showValues && cov > 60) {
                     std::string v = formatValue(c.rows[i].value, c.decimals);
-                    p.textCentered(v, bx + L.bw / 2, by + yShift - L.vp - (int)(2 * L.scale),
+                    p.textCentered(v, bx + L.bw / 2,
+                                   (int)std::lround(by + yShift) - L.vp - (int)(2 * L.scale),
                                    L.vp, textCol);
                 }
                 std::string lab = p.fitText(c.rows[i].label, L.lp, std::max(8, L.slot - 4));
@@ -475,6 +543,7 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
             break;
         }
         case ChartType::Bar: {
+            drawAxis();
             // The label column takes what the widest label needs, on the side the
             // language reads from, and the bars grow away from it.
             int lw = 0;
@@ -489,10 +558,10 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                 int bandY = L.plotY + i * L.rowH;
                 int by = bandY + (L.rowH - L.barH) / 2;
                 double frac = maxV > 0.0 ? std::max(0.0, c.rows[i].value) / maxV : 0.0;
-                int bw = (int)std::lround(frac * L.barSpace * prog);
-                int bx = c.rtl ? L.barX + L.barSpace - bw : L.barX;
+                double bw = frac * L.barSpace * prog;
+                double bx = c.rtl ? L.barX + L.barSpace - bw : L.barX;
                 int cov = (c.entrance == ChartEntrance::Fade) ? (int)(A * prog) : A;
-                ink.rect(bx, by, bw, L.barH, rowColor(c, i), cov);
+                ink.rectAA(bx, by, bx + bw, by + L.barH, rowColor(c, i), cov);
                 if (c.rtl) {
                     std::string lab = p.fitText(c.rows[i].label, L.lp, lw);
                     p.textRight(lab, x + w - L.pad, by + (L.barH - L.lp) / 2, L.lp, dimCol);
@@ -503,8 +572,11 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                 if (c.showValues) {
                     std::string v = formatValue(c.rows[i].value, c.decimals);
                     int vy = by + (L.barH - L.vp) / 2;
-                    if (c.rtl) p.text(v, bx - p.textWidth(v, L.vp) - (int)(6 * L.scale), vy, L.vp, textCol);
-                    else p.text(v, bx + bw + (int)(6 * L.scale), vy, L.vp, textCol);
+                    if (c.rtl)
+                        p.text(v, (int)std::lround(bx) - p.textWidth(v, L.vp) - (int)(6 * L.scale),
+                               vy, L.vp, textCol);
+                    else
+                        p.text(v, (int)std::lround(bx + bw) + (int)(6 * L.scale), vy, L.vp, textCol);
                 }
             }
             break;
@@ -545,6 +617,7 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
         }
         case ChartType::Line:
         case ChartType::Area: {
+            drawAxis();
             if (n == 0) break;
             int step = n > 1 ? L.plotW / (n - 1) : 0;
             auto pointX = [&](int i) { return L.plotX + (n > 1 ? i * step : L.plotW / 2); };
@@ -577,8 +650,7 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
             }
             for (int i = 0; i < n; ++i) {
                 if (pointX(i) > limit) continue;
-                ink.disc(pointX(i), pointY(i), std::max(2, (int)std::lround(4 * L.scale)),
-                         lineCol, A);
+                ink.discAA(pointX(i), pointY(i), std::max(2.0, 4.0 * L.scale), lineCol, A);
                 std::string lab = p.fitText(c.rows[i].label, L.lp, std::max(8, step));
                 p.textCentered(lab, pointX(i), L.baseline + (int)(4 * L.scale), L.lp, dimCol);
                 if (c.showValues) {
