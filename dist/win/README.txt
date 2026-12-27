@@ -1,10 +1,13 @@
-goby native 0.2.0 - Windows build
+goby native 0.3.0 - Windows build
 =================================
 
 Run: double-click goby-native.exe
 
 Nothing to install. The folder is self-contained: the program, FFmpeg for
 decoding, and the fonts it draws with.
+
+The interface is in Arabic. Text is shaped properly (HarfBuzz) and laid out
+right to left, with Latin names and timecodes kept in their own direction.
 
 Keys
   Space          play / pause
@@ -20,9 +23,8 @@ Mouse
 
 What this build is
   A native C++ program: its own window, its own renderer, no browser engine.
-  Milestone 1: video and audio playback from real files, and a draggable
-  timeline. Not the full editor yet, and the interface is in English - Arabic
-  text needs the shaping work that comes next.
+  Milestone: video and audio playback from real files, and a draggable
+  timeline. Not the full editor yet.
 
   FFmpeg is bundled under the LGPL; see FFMPEG-LICENSE-LGPL.txt.
   goby-native-test.exe is the same program built as a console tool for

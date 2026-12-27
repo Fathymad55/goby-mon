@@ -17,6 +17,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj.d"
   "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj"
   "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj.d"
+  "CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj"
+  "CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj.d"
   "goby-native-test.exe"
   "goby-native-test.pdb"
   "libgoby-native-test.dll.a"

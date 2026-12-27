@@ -174,6 +174,7 @@ CMakeFiles/goby-native-test.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+ /workspace/goby-native/src/ui/TextShaper.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cmath \
  /workspace/mingw64/usr/share/mingw-w64/include/math.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/specfun.h \

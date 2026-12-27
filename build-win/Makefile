@@ -385,6 +385,33 @@ src/ui/Painter.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.s
 .PHONY : src/ui/Painter.cpp.s
 
+src/ui/TextShaper.obj: src/ui/TextShaper.cpp.obj
+.PHONY : src/ui/TextShaper.obj
+
+# target to build an object file
+src/ui/TextShaper.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj
+.PHONY : src/ui/TextShaper.cpp.obj
+
+src/ui/TextShaper.i: src/ui/TextShaper.cpp.i
+.PHONY : src/ui/TextShaper.i
+
+# target to preprocess a source file
+src/ui/TextShaper.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.i
+.PHONY : src/ui/TextShaper.cpp.i
+
+src/ui/TextShaper.s: src/ui/TextShaper.cpp.s
+.PHONY : src/ui/TextShaper.s
+
+# target to generate assembly for a file
+src/ui/TextShaper.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.s
+.PHONY : src/ui/TextShaper.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -422,6 +449,9 @@ help:
 	@echo "... src/ui/Painter.obj"
 	@echo "... src/ui/Painter.i"
 	@echo "... src/ui/Painter.s"
+	@echo "... src/ui/TextShaper.obj"
+	@echo "... src/ui/TextShaper.i"
+	@echo "... src/ui/TextShaper.s"
 .PHONY : help
 
 

@@ -28,7 +28,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
     check(std::fabs(m.duration() - 16.0) < 1e-9, "timeline duration is 16.00s",
           std::to_string(m.duration()));
     goby::Clip* c = m.clipAt(1, 3.0);
-    check(c && c->name == "opening shot", "clipAt(1, 3.0s) hits the first clip",
+    check(c && c->name == "اللقطة الأولى", "clipAt(1, 3.0s) hits the first clip",
           c ? c->name : "null");
     check(m.clipAt(1, 9.0) == nullptr, "clipAt(1, 9.0s) is empty timeline", "");
     goby::Clip& moving = m.tracks[0].clips[0];

@@ -6,6 +6,7 @@
 #include "media/Streams.h"
 #include "platform/Window.h"
 #include "ui/Painter.h"
+#include "ui/TextShaper.h"
 
 #include <atomic>
 #include <chrono>
@@ -66,6 +67,7 @@ private:
     TimelineModel model_;
     Painter* painter_ = nullptr;
     Font font_;
+    TextShaper shaper_;
     uint32_t* fb_ = nullptr;
     int width_ = 1280, height_ = 800;
 

@@ -1,1 +1,1 @@
--I/workspace/goby-native/src -I/workspace/vendor/ft-win/include/freetype2
+-I/workspace/goby-native/src -I/workspace/vendor/ft-win/include/freetype2 -I/workspace/vendor/hb-win/include -I/workspace/vendor/fb-win/include

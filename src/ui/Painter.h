@@ -9,6 +9,8 @@
 
 namespace goby {
 
+class TextShaper;
+
 inline uint32_t rgb(int r, int g, int b) {
     return (uint32_t)((r & 255) << 16 | (g & 255) << 8 | (b & 255));
 }
@@ -23,7 +25,29 @@ inline uint32_t blend(uint32_t dst, uint32_t src, int alpha) {
     return rgb(r, g, b);
 }
 
-class Font;
+// Two font families: an Arabic face for Arabic runs and a Latin face for
+// everything else, each with a bold cut.
+class Font {
+public:
+    enum Slot { ArabicRegular = 0, ArabicBold = 1, LatinRegular = 2, LatinBold = 3, SlotCount = 4 };
+
+    bool load(const std::string& arabicRegular, const std::string& arabicBold,
+              const std::string& latinRegular, const std::string& latinBold);
+    void* face(int slot) const;   // FT_Face
+    int ascent(int px, int slot) const;
+    int lineHeight(int px, int slot) const;
+
+    struct Glyph {
+        int w = 0, h = 0;
+        int bearingX = 0, bearingY = 0;
+        std::vector<uint8_t> bitmap;
+    };
+    const Glyph* glyph(int slot, unsigned int glyphId, int px);
+
+private:
+    void* faces_[SlotCount] = {nullptr, nullptr, nullptr, nullptr};
+    std::unordered_map<uint64_t, Glyph> cache_;
+};
 
 class Painter {
 public:
@@ -41,42 +65,29 @@ public:
     void hline(int x0, int x1, int y, uint32_t color);
     void vline(int x, int y0, int y1, uint32_t color);
 
-    // Scales a packed RGBA frame (top-down) into the given rect with bilinear
-    // filtering, preserving aspect ratio inside the rect.
+    // Scales a packed RGBA frame (top-down) into the given rect, preserving
+    // aspect ratio inside the rect.
     void drawImageFit(const uint32_t* src, int sw, int sh, int dx, int dy, int dw, int dh);
 
     void setFont(Font* f) { font_ = f; }
     Font* font() const { return font_; }
+    void setShaper(TextShaper* s) { shaper_ = s; }
 
-    int textWidth(const std::string& text, int px, bool bold = false) const;
+    // Width of a shaped line, in pixels.
+    int textWidth(const std::string& text, int px, bool bold = false);
     // y is the top of the line; the painter handles the baseline itself.
     void text(const std::string& text, int x, int y, int px, uint32_t color, bool bold = false);
+    // Right-aligned and centred variants, which keep Arabic layout simple.
+    void textRight(const std::string& s, int rightX, int y, int px, uint32_t color, bool bold = false);
+    void textCentered(const std::string& s, int centerX, int y, int px, uint32_t color, bool bold = false);
 
 private:
+    void drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, int px, uint32_t color);
+
     uint32_t* buf_;
     int w_, h_;
     Font* font_ = nullptr;
-};
-
-// FreeType-backed text. Only Latin shaping for now; Arabic shaping (HarfBuzz)
-// is the next milestone, so the first build keeps its chrome in Latin script.
-class Font {
-public:
-    bool load(const std::string& regularPath, const std::string& boldPath);
-    struct Glyph {
-        int w = 0, h = 0;
-        int bearingX = 0, bearingY = 0;
-        int advance = 0;
-        std::vector<uint8_t> bitmap;
-    };
-    const Glyph* glyph(char32_t c, int px, bool bold);
-    int lineHeight(int px, bool bold);
-    int ascent(int px, bool bold);
-
-private:
-    struct Face;
-    Face* faces_[2] = {nullptr, nullptr};
-    std::unordered_map<uint64_t, Glyph> cache_;
+    TextShaper* shaper_ = nullptr;
 };
 
 } // namespace goby

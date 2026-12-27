@@ -1,5 +1,7 @@
 #include "ui/Painter.h"
 
+#include "ui/TextShaper.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -82,8 +84,7 @@ void Painter::drawImageFit(const uint32_t* src, int sw, int sh, int dx, int dy, 
     for (int y = 0; y < th; ++y) {
         int py = oy + y;
         if (py < 0 || py >= h_) continue;
-        double syf = (double)y * sh / th;
-        int sy = std::min(sh - 1, (int)syf);
+        int sy = std::min(sh - 1, (int)((double)y * sh / th));
         uint32_t* row = buf_ + (size_t)py * w_;
         for (int x = 0; x < tw; ++x) {
             int px = ox + x;
@@ -95,109 +96,111 @@ void Painter::drawImageFit(const uint32_t* src, int sw, int sh, int dx, int dy, 
     }
 }
 
-struct Font::Face {
-    FT_Face face = nullptr;
-};
+// ------------------------------------------------------------------- Font
 
-bool Font::load(const std::string& regularPath, const std::string& boldPath) {
+bool Font::load(const std::string& arabicRegular, const std::string& arabicBold,
+                const std::string& latinRegular, const std::string& latinBold) {
     static FT_Library lib = nullptr;
     if (!lib && FT_Init_FreeType(&lib) != 0) return false;
-    const std::string paths[2] = {regularPath, boldPath};
-    for (int i = 0; i < 2; ++i) {
-        auto* f = new Face();
-        if (FT_New_Face(lib, paths[i].c_str(), 0, &f->face) != 0) {
-            delete f;
-            if (i == 0) return false;
-            faces_[1] = faces_[0];
-            continue;
+    const std::string paths[SlotCount] = {arabicRegular, arabicBold, latinRegular, latinBold};
+    for (int i = 0; i < SlotCount; ++i) {
+        FT_Face face = nullptr;
+        if (!paths[i].empty() && FT_New_Face(lib, paths[i].c_str(), 0, &face) == 0) {
+            faces_[i] = face;
+        } else {
+            faces_[i] = faces_[i == 0 ? 0 : 0];  // filled in below
         }
-        faces_[i] = f;
     }
-    if (!faces_[1]) faces_[1] = faces_[0];
+    // Any missing cut falls back to its regular partner, then to Arabic regular.
+    if (!faces_[ArabicRegular]) return false;
+    for (int i = 0; i < SlotCount; ++i)
+        if (!faces_[i]) faces_[i] = faces_[i % 2 == 0 ? ArabicRegular : ArabicBold];
+    if (!faces_[LatinRegular]) faces_[LatinRegular] = faces_[ArabicRegular];
+    if (!faces_[LatinBold]) faces_[LatinBold] = faces_[LatinRegular];
     return true;
 }
 
-const Font::Glyph* Font::glyph(char32_t c, int px, bool bold) {
-    uint64_t key = ((uint64_t)px << 20) ^ ((uint64_t)c << 1) ^ (bold ? 1u : 0u);
+void* Font::face(int slot) const {
+    if (slot < 0 || slot >= SlotCount) return nullptr;
+    return faces_[slot];
+}
+
+int Font::lineHeight(int px, int slot) const {
+    FT_Face f = (FT_Face)face(slot);
+    if (!f) return px + 4;
+    FT_Set_Pixel_Sizes(f, 0, (FT_UInt)px);
+    return (int)(f->size->metrics.height >> 6);
+}
+
+int Font::ascent(int px, int slot) const {
+    FT_Face f = (FT_Face)face(slot);
+    if (!f) return px;
+    FT_Set_Pixel_Sizes(f, 0, (FT_UInt)px);
+    return (int)(f->size->metrics.ascender >> 6);
+}
+
+const Font::Glyph* Font::glyph(int slot, unsigned int glyphId, int px) {
+    uint64_t key = ((uint64_t)slot << 48) ^ ((uint64_t)px << 32) ^ glyphId;
     auto it = cache_.find(key);
     if (it != cache_.end()) return &it->second;
 
-    Face* f = faces_[bold ? 1 : 0];
-    if (!f || !f->face) return nullptr;
-    FT_Set_Pixel_Sizes(f->face, 0, px);
-    if (FT_Load_Char(f->face, c, FT_LOAD_RENDER) != 0) return nullptr;
-    FT_GlyphSlot g = f->face->glyph;
+    FT_Face f = (FT_Face)face(slot);
+    if (!f) return nullptr;
+    FT_Set_Pixel_Sizes(f, 0, (FT_UInt)px);
+    if (FT_Load_Glyph(f, glyphId, FT_LOAD_RENDER) != 0) return nullptr;
+    FT_GlyphSlot g = f->glyph;
 
     Glyph out;
-    out.w = g->bitmap.width;
-    out.h = g->bitmap.rows;
+    out.w = (int)g->bitmap.width;
+    out.h = (int)g->bitmap.rows;
     out.bearingX = g->bitmap_left;
     out.bearingY = g->bitmap_top;
-    out.advance = g->advance.x >> 6;
-    out.bitmap.assign(g->bitmap.buffer, g->bitmap.buffer + out.w * out.h);
+    out.bitmap.assign(g->bitmap.buffer, g->bitmap.buffer + (size_t)out.w * out.h);
     auto res = cache_.emplace(key, std::move(out));
     return &res.first->second;
 }
 
-int Font::lineHeight(int px, bool bold) {
-    Face* f = faces_[bold ? 1 : 0];
-    if (!f || !f->face) return px + 4;
-    FT_Set_Pixel_Sizes(f->face, 0, px);
-    return (int)(f->face->size->metrics.height >> 6);
+// ------------------------------------------------------------------- text
+
+int Painter::textWidth(const std::string& text, int px, bool bold) {
+    if (!shaper_) return (int)text.size() * px / 2;
+    float width = 0;
+    shaper_->shape(text, px, bold, &width);
+    return (int)std::ceil(width);
 }
 
-int Font::ascent(int px, bool bold) {
-    Face* f = faces_[bold ? 1 : 0];
-    if (!f || !f->face) return px;
-    FT_Set_Pixel_Sizes(f->face, 0, px);
-    return (int)(f->face->size->metrics.ascender >> 6);
-}
-
-// Decodes one UTF-8 code point and advances i past it.
-static char32_t nextCodePoint(const std::string& s, size_t& i) {
-    unsigned char c = (unsigned char)s[i];
-    if (c < 0x80) { ++i; return c; }
-    int extra = (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xe ? 2 : (c >> 3) == 0x1e ? 3 : 0;
-    if (extra == 0 || i + extra >= s.size()) { ++i; return c; }
-    char32_t cp = c & (0x3f >> extra);
-    for (int k = 1; k <= extra; ++k) cp = (cp << 6) | ((unsigned char)s[i + k] & 0x3f);
-    i += extra + 1;
-    return cp;
-}
-
-int Painter::textWidth(const std::string& text, int px, bool bold) const {
-    if (!font_) return (int)text.size() * px / 2;
-    int w = 0;
-    for (size_t i = 0; i < text.size();) {
-        char32_t cp = nextCodePoint(text, i);
-        const Font::Glyph* g = const_cast<Font*>(font_)->glyph(cp, px, bold);
-        w += g ? g->advance : px / 2;
+void Painter::drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, int px, uint32_t color) {
+    const Font::Glyph* g = font_ ? font_->glyph(slot, glyphId, px) : nullptr;
+    if (!g) return;
+    for (int gy = 0; gy < g->h; ++gy) {
+        int py = baseline - g->bearingY + gy;
+        if (py < 0 || py >= h_) continue;
+        uint32_t* row = buf_ + (size_t)py * w_;
+        for (int gx = 0; gx < g->w; ++gx) {
+            int pxx = penX + g->bearingX + gx;
+            if (pxx < 0 || pxx >= w_) continue;
+            int a = g->bitmap[(size_t)gy * g->w + gx];
+            if (!a) continue;
+            row[pxx] = blend(row[pxx], color, a);
+        }
     }
-    return w;
 }
 
 void Painter::text(const std::string& text, int x, int y, int px, uint32_t color, bool bold) {
-    if (!font_) return;
-    int baseline = y + font_->ascent(px, bold);
-    int penX = x;
-    for (size_t ci = 0; ci < text.size();) {
-        char32_t cp = nextCodePoint(text, ci);
-        const Font::Glyph* g = font_->glyph(cp, px, bold);
-        if (!g) { penX += px / 2; continue; }
-        for (int gy = 0; gy < g->h; ++gy) {
-            int py = baseline - g->bearingY + gy;
-            if (py < 0 || py >= h_) continue;
-            uint32_t* row = buf_ + (size_t)py * w_;
-            for (int gx = 0; gx < g->w; ++gx) {
-                int pxx = penX + g->bearingX + gx;
-                if (pxx < 0 || pxx >= w_) continue;
-                int a = g->bitmap[(size_t)gy * g->w + gx];
-                if (!a) continue;
-                row[pxx] = blend(row[pxx], color, a);
-            }
-        }
-        penX += g->advance;
-    }
+    if (!font_ || !shaper_) return;
+    int baseline = y + font_->ascent(px, bold ? Font::ArabicBold : Font::ArabicRegular);
+    float width = 0;
+    std::vector<PlacedGlyph> glyphs = shaper_->shape(text, px, bold, &width);
+    for (const auto& g : glyphs)
+        drawGlyph(g.face, g.glyph, x + (int)std::lround(g.x), baseline + (int)std::lround(g.y), px, color);
+}
+
+void Painter::textRight(const std::string& s, int rightX, int y, int px, uint32_t color, bool bold) {
+    text(s, rightX - textWidth(s, px, bold), y, px, color, bold);
+}
+
+void Painter::textCentered(const std::string& s, int centerX, int y, int px, uint32_t color, bool bold) {
+    text(s, centerX - textWidth(s, px, bold) / 2, y, px, color, bold);
 }
 
 } // namespace goby

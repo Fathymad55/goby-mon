@@ -39,12 +39,18 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     height_ = height;
     fb_ = (uint32_t*)calloc((size_t)width * height, 4);
     painter_ = new Painter(fb_, width, height);
-    std::string regular = findAsset("fonts/DejaVuSans.ttf");
-    std::string bold = findAsset("fonts/DejaVuSans-Bold.ttf");
-    if (regular.empty()) regular = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-    if (bold.empty()) bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
-    if (!font_.load(regular, bold)) return false;
+    std::string arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
+    std::string arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
+    std::string laReg = findAsset("fonts/DejaVuSans.ttf");
+    std::string laBold = findAsset("fonts/DejaVuSans-Bold.ttf");
+    if (arReg.empty()) arReg = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+    if (arBold.empty()) arBold = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+    if (laReg.empty()) laReg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+    if (laBold.empty()) laBold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+    if (!font_.load(arReg, arBold, laReg, laBold)) return false;
+    shaper_.setFont(&font_);
     painter_->setFont(&font_);
+    painter_->setShaper(&shaper_);
 
     mediaA_ = mediaA;
     mediaB_ = mediaB;
@@ -309,7 +315,7 @@ void App::drawHeader(Painter& p, const Layout& L) {
     p.text("goby", 44, 12, 15, kText, true);
     p.text("native", 44 + p.textWidth("goby", 15, true) + 5, 12, 15, kAccent, true);
     p.text("eftekasat-cut-01.goby", 150, 14, 13, kTextDim);
-    std::string right = "0.1.0  ·  C++ core  ·  " + std::to_string((int)std::round(zoom_)) + " px/s";
+    std::string right = "0.2.0  ·  نواة C++  ·  " + std::to_string((int)std::round(zoom_)) + " بكسل/ث";
     p.text(right, width_ - p.textWidth(right, 12) - 16, 15, 12, kTextDim);
 }
 
@@ -317,7 +323,7 @@ void App::drawMediaPanel(Painter& p, const Layout& L) {
     int x = 0, y = L.contentTop, w = L.leftW, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(w - 1, y, y + h, kBorder);
-    p.text("MEDIA", 16, y + 14, 11, kTextDim, true);
+    p.text("الوسائط", 16, y + 14, 11, kTextDim, true);
 
     struct Item { std::string name; double dur; uint32_t color; };
     Item items[2] = {{"opening.mp4", 8.0, rgb(0x2b, 0x4a, 0x74)},
@@ -335,7 +341,7 @@ void App::drawMediaPanel(Painter& p, const Layout& L) {
 
     int by = y + h - 46;
     p.fillRoundRect(14, by, w - 28, 30, 6, kPanelAlt);
-    p.text("+  import media", 26, by + 8, 12, kTextDim);
+    p.text("+  إضافة وسائط", 26, by + 8, 12, kTextDim);
 }
 
 void App::drawPreview(Painter& p, const Layout& L) {
@@ -355,8 +361,8 @@ void App::drawPreview(Painter& p, const Layout& L) {
         }
     }
     if (!drew) {
-        p.text("no frame at playhead", vx + vw / 2 - p.textWidth("no frame at playhead", 13) / 2,
-               vy + vh / 2 - 8, 13, rgb(0x3a, 0x42, 0x4e));
+        p.textCentered("لا يوجد إطار عند المؤشر", vx + vw / 2, vy + vh / 2 - 8, 13,
+                       rgb(0x3a, 0x42, 0x4e));
     }
 
     // Overlay: timecode and state pill.
@@ -366,7 +372,7 @@ void App::drawPreview(Painter& p, const Layout& L) {
         p.fillRoundRect(vx + 126, vy + 10, 74, 24, 5, rgb(0x1d, 0x3a, 0x2a));
         p.fillRect(vx + 136, vy + 17, 3, 10, kGreen);
         p.fillRect(vx + 142, vy + 17, 3, 10, kGreen);
-        p.text("playing", vx + 152, vy + 15, 12, rgb(0x9d, 0xe0, 0xb8));
+        p.text("تشغيل", vx + 152, vy + 15, 12, rgb(0x9d, 0xe0, 0xb8));
     }
 }
 
@@ -374,7 +380,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
     int w = L.rightW, x = width_ - w, y = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(x, y, y + h, kBorder);
-    p.text("INSPECTOR", x + 16, y + 14, 11, kTextDim, true);
+    p.text("الخصائص", x + 16, y + 14, 11, kTextDim, true);
 
     Clip* c = nullptr;
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
@@ -382,21 +388,21 @@ void App::drawInspector(Painter& p, const Layout& L) {
         if (selClip_ >= 0 && selClip_ < (int)clips.size()) c = &clips[selClip_];
     }
     if (!c) {
-        p.text("no clip selected", x + 16, y + 40, 12, kTextDim);
+        p.text("لا يوجد مقطع محدد", x + 16, y + 40, 12, kTextDim);
         return;
     }
     p.text(c->name, x + 16, y + 40, 15, kText, true);
     char trackName[8];
     snprintf(trackName, sizeof trackName, "%s", model_.tracks[selTrack_].name.c_str());
-    p.text(std::string("track ") + trackName + (c->kind == TrackKind::Audio ? "  ·  audio" : "  ·  video"),
+    p.text(std::string("المسار ") + trackName + (c->kind == TrackKind::Audio ? "  ·  صوت" : "  ·  فيديو"),
            x + 16, y + 62, 11, kTextDim);
 
     struct Row { std::string label, value; };
     Row rows[4] = {
-        {"start", timecode(c->start)},
-        {"duration", timecode(c->duration)},
-        {"end", timecode(c->start + c->duration)},
-        {"source in", timecode(c->inPoint)},
+        {"البداية", timecode(c->start)},
+        {"المدة", timecode(c->duration)},
+        {"النهاية", timecode(c->start + c->duration)},
+        {"بداية المصدر", timecode(c->inPoint)},
     };
     int ry = y + 92;
     for (auto& r : rows) {
@@ -405,7 +411,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
         p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
         ry += 34;
     }
-    p.text("SOURCE", x + 16, ry + 4, 11, kTextDim, true);
+    p.text("المصدر", x + 16, ry + 4, 11, kTextDim, true);
     std::string src = c->srcPath;
     size_t slash = src.find_last_of('/');
     if (slash != std::string::npos) src = src.substr(slash + 1);
@@ -436,7 +442,7 @@ void App::drawTransport(Painter& p, const Layout& L) {
     // audio meter
     double peak = audio_.peak();
     int mx = bx + 330, my = by + 12;
-    p.text("AUDIO", mx, my - 4, 10, kTextDim);
+    p.text("الصوت", mx, my - 4, 10, kTextDim);
     p.fillRect(mx + 52, my, 120, 10, rgb(0x10, 0x13, 0x18));
     int fill = (int)(std::min(1.0, peak * 1.4) * 120);
     uint32_t c = peak > 0.8 ? rgb(0xe0, 0x7a, 0x4a) : kGreen;
@@ -447,7 +453,7 @@ void App::drawTransport(Painter& p, const Layout& L) {
     p.text("-", zx + 9, zy + 3, 14, kText, true);
     p.fillRoundRect(zx + 30, zy, 26, 24, 5, kPanel);
     p.text("+", zx + 39, zy + 3, 14, kText, true);
-    p.text("zoom", zx + 64, zy + 6, 11, kTextDim);
+    p.text("تكبير", zx + 64, zy + 6, 11, kTextDim);
 }
 
 void App::drawTimeline(Painter& p, const Layout& L) {
@@ -479,7 +485,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
 
         const Track& tr = model_.tracks[i];
         p.text(tr.name, 16, ty + 12, 13, kText, true);
-        p.text(tr.kind == TrackKind::Audio ? "audio" : "video", 16, ty + 32, 10, kTextDim);
+        p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 32, 10, kTextDim);
         p.fillRect(16, ty + 50, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
 
         for (int ci = 0; ci < (int)tr.clips.size(); ++ci) {
@@ -494,7 +500,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             p.fillRect(x0, cy, 3, ch, sel ? rgb(0x9d, 0xc4, 0xff) : rgb(0xff, 0xff, 0xff));
             if (sel) p.strokeRect(x0, cy, cw, ch, rgb(0xb8, 0xd4, 0xff), 2);
             if (cw > 46) {
-                p.text(c.name, x0 + 9, cy + 4, 11, rgb(0xf2, 0xf5, 0xfa));
+                p.textRight(c.name, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
             }
             if (c.kind == TrackKind::Audio) {
                 const std::vector<float>& peaks = (c.srcPath == mediaB_) ? peaksB_ : peaksA_;

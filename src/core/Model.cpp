@@ -58,7 +58,7 @@ TimelineModel TimelineModel::demoProject(const std::string& a, const std::string
 
     Clip c1;
     c1.id = "clip-1";
-    c1.name = "opening shot";
+    c1.name = "اللقطة الأولى";
     c1.srcPath = a;
     c1.start = 0.0;
     c1.duration = 8.0;
@@ -66,7 +66,7 @@ TimelineModel TimelineModel::demoProject(const std::string& a, const std::string
 
     Clip c2;
     c2.id = "clip-2";
-    c2.name = "second shot";
+    c2.name = "اللقطة التانية";
     c2.srcPath = b;
     c2.start = 9.5;
     c2.duration = 6.5;
@@ -74,7 +74,7 @@ TimelineModel TimelineModel::demoProject(const std::string& a, const std::string
 
     Clip c3;
     c3.id = "clip-3";
-    c3.name = "music bed";
+    c3.name = "الموسيقى";
     c3.srcPath = a;
     c3.start = 0.5;
     c3.duration = 15.0;

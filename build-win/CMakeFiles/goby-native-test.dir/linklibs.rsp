@@ -1,1 +1,1 @@
-  -L/workspace/vendor/ft-win/lib  -lfreetype -lwinmm -lgdi32 -luser32 -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 
+  -L/workspace/vendor/ft-win/lib  -L/workspace/vendor/hb-win/lib  -L/workspace/vendor/fb-win/lib  -lfreetype -lharfbuzz -lfribidi -lwinmm -lgdi32 -luser32 -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 

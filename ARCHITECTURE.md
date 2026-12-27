@@ -70,8 +70,17 @@ rects, lines, scaled video frames, FreeType glyphs with a per-(codepoint, size,
 weight) cache. The window backend blits that buffer with `XPutImage`. No GPU,
 no widget toolkit.
 
-Text is UTF-8 aware at the codepoint level. Arabic shaping (HarfBuzz + bidi) is
-the next milestone; until then the chrome is Latin so nothing renders wrong.
+Text goes through `ui/TextShaper`: FriBidi decides the paragraph direction, the
+line is split into script runs, each run is shaped by HarfBuzz against the face
+that owns it (Noto Kufi Arabic for Arabic, DejaVu for Latin and digits), and the
+runs are placed in visual order - reversed for an RTL paragraph, with each
+Arabic run's glyphs already in visual order from HarfBuzz. Glyph ids come from
+HarfBuzz, so joining and letter forms are the font's own.
+
+Simplification to know about: runs are split by script, not by full Unicode
+bidi embedding levels, so nested bidi (Arabic inside Latin inside Arabic, or
+bidirectional overrides) is not handled yet. Every UI string here is a single
+line of Arabic with Latin names or numbers inside it, which this covers.
 
 ## Export path (planned)
 
