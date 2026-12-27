@@ -24,25 +24,92 @@ void drawImageOverlays(const TimelineModel& model, double t, Painter& p, int rx,
     }
 }
 
-void drawTextClip(const Clip& c, Painter& p, int rx, int ry, int rw, int rh) {
+namespace {
+
+// Byte offset of the n-th UTF-8 code point (clamped to the end).
+size_t utf8Prefix(const std::string& s, size_t codePoints) {
+    size_t i = 0, seen = 0;
+    while (i < s.size() && seen < codePoints) {
+        unsigned char c = (unsigned char)s[i];
+        size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 4;
+        i += len;
+        ++seen;
+    }
+    return i > s.size() ? s.size() : i;
+}
+
+size_t utf8Length(const std::string& s) {
+    size_t n = 0;
+    for (size_t i = 0; i < s.size();) {
+        unsigned char c = (unsigned char)s[i];
+        size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : 4;
+        i += len;
+        ++n;
+    }
+    return n;
+}
+
+// Words revealed so far, for the karaoke caption.
+std::string revealWords(const std::string& s, double progress) {
+    size_t words = 0;
+    for (size_t i = 0; i < s.size(); ++i)
+        if (s[i] == ' ') ++words;
+    size_t total = words + 1;
+    size_t show = (size_t)std::ceil(progress * (double)total);
+    if (show >= total) return s;
+    size_t seen = 0, i = 0;
+    while (i < s.size() && seen < show) {
+        if (s[i] == ' ') ++seen;
+        ++i;
+    }
+    return s.substr(0, i);
+}
+
+} // namespace
+
+void drawTextClip(const Clip& c, double progress, Painter& p, int rx, int ry, int rw, int rh) {
     const TextStyle& st = c.text;
     if (st.text.empty() || !p.font() || rh <= 0) return;
     int px = (int)std::lround((double)st.sizePx * (double)rh / 1080.0);
     px = std::max(8, px);
     int lineH = p.font()->lineHeight(px, st.bold ? Font::ArabicBold : Font::ArabicRegular);
+
+    std::string shown = st.text;
+    double posY = st.posY;
+    if (st.anim == TextAnim::Typewriter) {
+        size_t total = utf8Length(st.text);
+        shown = st.text.substr(0, utf8Prefix(st.text, (size_t)std::ceil(progress * (double)total)));
+    } else if (st.anim == TextAnim::Karaoke) {
+        shown = revealWords(st.text, progress);
+    } else if (st.anim == TextAnim::Credits) {
+        posY = 1.05 - progress * 1.15;   // scrolls from below the frame to above it
+    }
+    if (shown.empty()) return;
+
     int cx = rx + (int)std::lround(st.posX * rw);
-    int cy = ry + (int)std::lround(st.posY * rh) - lineH / 2;
+    int cy = ry + (int)std::lround(posY * rh) - lineH / 2;
+
+    // Paper card behind the caption.
+    if (st.paper) {
+        int tw = p.textWidth(shown, px, st.bold);
+        int pad = (int)std::lround(st.paperPad * (double)rh / 1080.0);
+        int bx = cx - tw / 2 - pad, bw = tw + pad * 2;
+        int by = cy - pad / 2, bh = lineH + pad;
+        uint32_t colour = st.paper == 2 ? 0xff1f7a4du : st.paperColor;
+        p.fillRoundRect(bx, by, bw, bh, std::max(4, pad / 2), colour);
+    }
+
     int shadow = (int)std::max(2.0, px * 0.05);
     uint32_t shadowColor = 0xff000000;
     if (st.align == 0) {
-        p.text(st.text, cx + shadow, cy + shadow, px, shadowColor, st.bold);
-        p.text(st.text, cx, cy, px, st.color, st.bold);
+        p.text(shown, cx + shadow, cy + shadow, px, shadowColor, st.bold);
+        p.text(shown, cx, cy, px, st.color, st.bold);
     } else if (st.align == 2) {
-        p.textRight(st.text, cx + shadow, cy + shadow, px, shadowColor, st.bold);
-        p.textRight(st.text, cx, cy, px, st.color, st.bold);
+        p.textRight(shown, cx + shadow, cy + shadow, px, shadowColor, st.bold);
+        p.textRight(shown, cx, cy, px, st.color, st.bold);
     } else {
-        p.textCentered(st.text, cx + shadow, cy + shadow, px, shadowColor, st.bold);
-        p.textCentered(st.text, cx, cy, px, st.color, st.bold);
+        p.textCentered(shown, cx + shadow, cy + shadow, px, shadowColor, st.bold);
+        p.textCentered(shown, cx, cy, px, st.color, st.bold);
     }
 }
 
@@ -55,6 +122,9 @@ void drawTextOverlays(const TimelineModel& model, double t, Painter& p, int rx, 
             if (t < c.start || t >= c.start + c.duration) continue;
             const TextStyle& st = c.text;
             if (st.text.empty()) continue;
+            double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
+            drawTextClip(c, progress, p, rx, ry, rw, rh);
+            continue;
 
             int px = (int)std::lround((double)st.sizePx * (double)rh / 1080.0);
             px = std::max(8, px);

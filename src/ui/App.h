@@ -79,6 +79,17 @@ enum Action {
     ActCamTilt,
     ActCamTravel,
     ActScaleUp, ActScaleDown, ActOpacityUp, ActOpacityDown,
+    ActTextStyleFirst,      // ActTextStyleFirst + n applies preset n
+    ActTextLong,
+    ActSrtImport,
+    ActExportAss,
+    ActSafeAreas,
+    ActSaveTemplate,
+    ActLoadTemplate,
+    ActSwapMedia,
+    ActDialogConfirm,
+    ActDialogFocus,
+    ActDialogCancel,
     ActBlurUp, ActBlurDown, ActGlowUp, ActGlowDown,
 };
 
@@ -95,6 +106,7 @@ public:
     void addImage(const std::string& path, double at, double duration);
     // Demo used by --demo-m2: a cut with a transition and a camera move.
     void applyDemoM2();
+    void applyDemoM3();
 
 private:
     struct Layout {
@@ -208,9 +220,15 @@ private:
     bool pathFocused_ = false;
     void drawExportDialog(Painter& p, const Layout& L);
     void drawImportDialog(Painter& p, const Layout& L);
-    bool importDialog_ = false;
-    std::string importPath_;
-    bool importPathFocused_ = false;
+    // One dialog serves image import, SRT import, a pasted text block and
+    // swapping a clip's media: same field, different job.
+    enum class DialogMode { None, Image, Srt, TextBlock, SwapMedia };
+    DialogMode dialogMode_ = DialogMode::None;
+    std::string dialogPath_;
+    bool dialogFocused_ = false;
+    bool safeAreas_ = false;
+    void openDialog(DialogMode mode);
+    void confirmDialog();
 
     bool playing_ = false;
     double playFrom_ = 0.0;

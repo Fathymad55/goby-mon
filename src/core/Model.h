@@ -33,6 +33,9 @@ struct CameraKey {
 // Text look and placement, stored in project units: sizePx is the font size at
 // a 1080-pixel-tall frame, posX/posY are the centre of the text box as a
 // fraction of the frame.
+// How a caption comes in over its clip.
+enum class TextAnim { None = 0, Typewriter, Karaoke, Credits };
+
 struct TextStyle {
     std::string text = "نص جديد";
     int sizePx = 72;
@@ -41,6 +44,11 @@ struct TextStyle {
     double posX = 0.5;
     double posY = 0.80;
     bool bold = true;
+    uint32_t paper = 0;       // background card behind the text, 0 = none
+    int paperPad = 24;
+    uint32_t paperColor = 0xff101318;
+    int styleId = 0;          // index into the style presets
+    TextAnim anim = TextAnim::None;
 };
 
 struct Clip {
@@ -103,6 +111,13 @@ public:
 
     // Adds a still-image clip. Returns its index, or -1.
     int addImageClip(int trackIndex, Seconds at, Seconds duration, const std::string& path);
+
+    // Text work: presets, auto-splitting a long text into timed clips, SRT in
+    // and ASS out.
+    void applyTextStyle(Clip& c, int styleId);
+    int addTextBlock(int trackIndex, Seconds at, const std::string& text, int charsPerClip,
+                     Seconds clipDuration);
+    int importSrt(int trackIndex, const std::string& path, std::string* error);
 
     // Camera presets write keyframes; the empty vector means no camera move.
     void applyCameraPreset(Clip& c, int preset);

@@ -12,6 +12,7 @@
 
 #include "core/Model.h"
 #include "core/Project.h"
+#include <fstream>
 #include "media/ImageCache.h"
 #include "ui/Compositor.h"
 #include "ui/Overlay.h"
@@ -459,6 +460,122 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         remove(tpath.c_str());
     }
 
+
+    // Text work: styles, auto-split, SRT in, ASS out, caption animations.
+    {
+        std::string tmp5 = ".";
+        if (const char* t5 = std::getenv("TMPDIR")) tmp5 = t5;
+        else if (const char* t5 = std::getenv("TEMP")) tmp5 = t5;
+
+        goby::TimelineModel ts = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int sidx = ts.addTextClip(0, 0.0, 4.0);
+        goby::Clip& tc = ts.tracks[0].clips[sidx];
+        ts.applyTextStyle(tc, 2);   // black card
+        bool styleOk = tc.text.paper != 0 && tc.text.sizePx == 64 && tc.text.paperPad == 28;
+        char sdet[96];
+        snprintf(sdet, sizeof sdet, "size %d, paper %u, pad %d", tc.text.sizePx, tc.text.paper,
+                 tc.text.paperPad);
+        check(styleOk, "a text style preset sets size, card and padding", sdet);
+
+        goby::TimelineModel tb = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::string longText =
+            "ده نص طويل بيتقسم لوحده على أكتر من مقطع في التايم لاين عشان يبقى سهل القراءة "
+            "والمونتاج عليه من غير ما المستخدم يقطعه بإيده";
+        int first = tb.addTextBlock(0, 1.0, longText, 42, 2.5);
+        int textClips = 0;
+        for (const auto& c : tb.tracks[0].clips)
+            if (c.type == goby::ClipType::Text) ++textClips;
+        char bdet2[96];
+        snprintf(bdet2, sizeof bdet2, "%d clips from one paragraph", textClips);
+        check(first >= 0 && textClips >= 3, "a long text splits into timed caption clips", bdet2);
+
+        std::string srtPath = tmp5 + "/goby-test.srt";
+        {
+            FILE* f = fopen(srtPath.c_str(), "wb");
+            if (f) {
+                fprintf(f,
+                        "1\n00:00:01,000 --> 00:00:03,000\nالسطر الأول\n\n"
+                        "2\n00:00:03,500 --> 00:00:05,000\nالسطر التاني\n\n");
+                fclose(f);
+            }
+        }
+        goby::TimelineModel tsrt = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::string srtErr;
+        int cues = tsrt.importSrt(0, srtPath, &srtErr);
+        bool srtOk = cues == 2;
+        double cueStart = 0.0;
+        std::string cueText;
+        for (const auto& c : tsrt.tracks[0].clips)
+            if (c.type == goby::ClipType::Text) {
+                cueStart = c.start;
+                cueText = c.text.text;
+                break;
+            }
+        char srtDet[128];
+        snprintf(srtDet, sizeof srtDet, "%d cues, first at %.2fs", cues, cueStart);
+        check(srtOk && std::fabs(cueStart - 1.0) < 0.01 && cueText == "السطر الأول",
+              "SRT import turns cues into text clips", srtDet);
+
+        std::string assPath = tmp5 + "/goby-test.ass";
+        bool assOk = goby::exportAss(tsrt, assPath);
+        int dialogues = 0;
+        {
+            std::ifstream in(assPath);
+            std::string line;
+            while (std::getline(in, line))
+                if (line.rfind("Dialogue:", 0) == 0) ++dialogues;
+        }
+        char assDet[96];
+        snprintf(assDet, sizeof assDet, "%d dialogue lines", dialogues);
+        check(assOk && dialogues == 2, "ASS export writes one line per caption", assDet);
+        remove(srtPath.c_str());
+        remove(assPath.c_str());
+
+        // Caption animations change the picture over the clip.
+        goby::Font f4;
+        goby::TextShaper s4;
+        std::string arR4 = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string arB4 = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string laR4 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB4 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR4.empty()) arR4 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB4.empty()) arB4 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR4.empty()) laR4 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB4.empty()) laB4 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        f4.load(arR4, arB4, laR4, laB4);
+        s4.setFont(&f4);
+
+        goby::TimelineModel ta = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int aidx = ta.addTextClip(0, 0.0, 4.0);
+        ta.tracks[0].clips[aidx].text.text = "كابشن بيتكتب حرف حرف على الشاشة";
+        ta.tracks[0].clips[aidx].text.anim = goby::TextAnim::Typewriter;
+        ta.tracks[0].clips[aidx].text.posY = 0.5;
+        goby::TimelineModel taPlain = ta;
+        taPlain.removeClip(0, aidx);   // same picture without the caption
+        auto renderTo = [&](const goby::TimelineModel& mm, double at) {
+            std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+            goby::Painter pp(buf.data(), 320, 180);
+            pp.setFont(&f4);
+            pp.setShaper(&s4);
+            goby::Compositor comp;
+            comp.render(mm, at, pp, 320, 180, 30.0);
+            return buf;
+        };
+        auto painted2 = [&](double at) {
+            auto a2 = renderTo(ta, at);
+            auto b2 = renderTo(taPlain, at);
+            int lit = 0;
+            for (size_t i = 0; i < a2.size(); ++i)
+                if ((a2[i] & 0x00ffffffu) != (b2[i] & 0x00ffffffu)) ++lit;
+            return lit;
+        };
+        int early = painted2(0.4);
+        int late = painted2(3.6);
+        char animDet[96];
+        snprintf(animDet, sizeof animDet, "%d px at the start, %d px at the end", early, late);
+        check(late > early + 50, "typewriter reveals more text as the clip plays", animDet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -474,6 +591,7 @@ int main(int argc, char** argv) {
     std::string textOverlay;
     std::string imagePath;
     bool demoM2 = false;
+    bool demoM3 = false;
     double textAt = 0.0;
 
     for (int i = 1; i < argc; ++i) {
@@ -487,6 +605,7 @@ int main(int argc, char** argv) {
         else if (a == "--text-at" && i + 1 < argc) textAt = atof(argv[++i]);
         else if (a == "--image" && i + 1 < argc) imagePath = argv[++i];
         else if (a == "--demo-m2") demoM2 = true;
+        else if (a == "--demo-m3") demoM3 = true;
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
             fprintf(stderr,
@@ -533,6 +652,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     if (demoM2) app.applyDemoM2();
+    if (demoM3) app.applyDemoM3();
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);
     if (autoplay) {

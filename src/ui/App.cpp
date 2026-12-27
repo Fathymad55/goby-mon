@@ -13,6 +13,25 @@
 namespace goby {
 
 namespace {
+void appendUtf8(std::string& out, char32_t cp) {
+    if (cp < 0x80) out.push_back((char)cp);
+    else if (cp < 0x800) {
+        out.push_back((char)(0xC0 | (cp >> 6)));
+        out.push_back((char)(0x80 | (cp & 0x3F)));
+    } else if (cp < 0x10000) {
+        out.push_back((char)(0xE0 | (cp >> 12)));
+        out.push_back((char)(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back((char)(0x80 | (cp & 0x3F)));
+    } else {
+        out.push_back((char)(0xF0 | (cp >> 18)));
+        out.push_back((char)(0x80 | ((cp >> 12) & 0x3F)));
+        out.push_back((char)(0x80 | ((cp >> 6) & 0x3F)));
+        out.push_back((char)(0x80 | (cp & 0x3F)));
+    }
+}
+} // namespace
+
+namespace {
 
 const uint32_t kBg = rgb(0x12, 0x15, 0x1a);
 const uint32_t kPanel = rgb(0x1a, 0x1e, 0x25);
@@ -76,6 +95,9 @@ void App::buildMenus() {
         {"فتح مشروع", ActOpenProject, true},
         {"حفظ المشروع", ActSaveProject, true},
         {"استيراد صورة", ActImportImage, true},
+        {"حفظ كقالب", ActSaveTemplate, true},
+        {"تطبيق قالب", ActLoadTemplate, true},
+        {"تبديل الميديا مع الحركة", ActSwapMedia, true},
         {"فتح مشروع", ActNone, false},
         {"حفظ المشروع", ActNone, false},
         {"", ActNone, false, true},
@@ -96,14 +118,15 @@ void App::buildMenus() {
         {"تكبير التايم لاين", ActZoomIn, true},
         {"تصغير التايم لاين", ActZoomOut, true},
         {"المحاذاة التلقائية", ActToggleSnap, true},
+        {"مساحات آمنة", ActSafeAreas, true},
     }});
     menus_.push_back(Menu{"نصوص", {
         {"إضافة نص", ActAddText, true},
+        {"نص طويل يتقسم", ActTextLong, true},
         {"تحرير النص", ActTextEdit, true},
         {"", ActNone, false, true},
-        {"ستايل الكابشن", ActNone, false},
-        {"كابشن توزيع النص", ActNone, false},
-        {"ملفات SRT", ActNone, false},
+        {"استيراد SRT", ActSrtImport, true},
+        {"تصدير ASS", ActExportAss, true},
     }});
     menus_.push_back(Menu{"أدوات", {
         {"استوديو", ActNone, false},
@@ -250,6 +273,26 @@ void App::applyDemoM2() {
     for (auto& c : model_.tracks[1].clips)
         if (c.type == ClipType::Video) { model_.applyCameraPreset(c, 1); break; }
     seek(model_.tracks[1].clips.empty() ? 0.0 : model_.tracks[1].clips.back().start + 0.4);
+    dirty_ = true;
+}
+
+void App::applyDemoM3() {
+    int track = 0;
+    int a = model_.addTextClip(track, 1.0, 4.0);
+    if (a >= 0) {
+        model_.tracks[track].clips[a].text.text = "كارت أسود بكابشن عربي";
+        model_.applyTextStyle(model_.tracks[track].clips[a], 2);
+        model_.tracks[track].clips[a].name = "كارت أسود بكابشن عربي";
+    }
+    int b = model_.addTextClip(track, 6.0, 4.0);
+    if (b >= 0) {
+        model_.tracks[track].clips[b].text.text = "كابشن أصفر هايلايت";
+        model_.applyTextStyle(model_.tracks[track].clips[b], 1);
+        model_.tracks[track].clips[b].name = "كابشن أصفر هايلايت";
+    }
+    safeAreas_ = true;
+    if (b >= 0) selectClip(track, b);
+    seek(7.0);
     dirty_ = true;
 }
 
@@ -560,6 +603,21 @@ void App::runAction(int action) {
             model_.applyCameraPreset(*c, action - ActCamFirst);
             break;
         }
+        case ActTextStyleFirst:
+        case ActTextStyleFirst + 1:
+        case ActTextStyleFirst + 2:
+        case ActTextStyleFirst + 3:
+        case ActTextStyleFirst + 4:
+        case ActTextStyleFirst + 5:
+        case ActTextStyleFirst + 6:
+        case ActTextStyleFirst + 7: {
+            Clip* c = selectedClip();
+            if (c && c->type == ClipType::Text) {
+                pushUndo();
+                model_.applyTextStyle(*c, action - ActTextStyleFirst);
+            }
+            break;
+        }
         case ActScaleUp:
         case ActScaleDown:
         case ActOpacityUp:
@@ -838,10 +896,15 @@ void App::handleEvent(const InputEvent& ev) {
                     break;   // typing swallows the shortcuts
                 }
             }
-            if (importDialog_ && importPathFocused_) {
-                if (ev.key == Key::Escape) { importDialog_ = false; importPathFocused_ = false; }
-                else if (ev.key == Key::Delete && !importPath_.empty()) importPath_.pop_back();
-                else if (ev.ch >= 0x20 && ev.ch < 0x7f) importPath_.push_back((char)ev.ch);
+            if (dialogMode_ != DialogMode::None && dialogFocused_) {
+                if (ev.key == Key::Escape) { dialogMode_ = DialogMode::None; dialogFocused_ = false; }
+                else if (ev.key == Key::Delete && !dialogPath_.empty()) {
+                    while (!dialogPath_.empty() && ((unsigned char)dialogPath_.back() & 0xC0) == 0x80)
+                        dialogPath_.pop_back();
+                    if (!dialogPath_.empty()) dialogPath_.pop_back();
+                } else if (ev.ch >= 0x20) {
+                    appendUtf8(dialogPath_, ev.ch);
+                }
                 dirty_ = true;
                 break;
             }
@@ -915,7 +978,7 @@ void App::draw() {
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
     if (exportDialog_) drawExportDialog(p, L);
-    if (importDialog_) drawImportDialog(p, L);
+    if (dialogMode_ != DialogMode::None) drawImportDialog(p, L);
     if (exporting_) {
         int w = 420, h = 96, x = (width_ - w) / 2, y = height_ - 150;
         p.fillRect(x, y, w, h, kMenuBg);
@@ -1034,6 +1097,11 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     row("حذف المقطع", "", ActDelete, selTrack_ >= 0, kPlayhead);
 
     bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
+    section("ستايلات النص");
+    static const char* styleNames[8] = {"كابشن أبيض", "كابشن أصفر", "كارت أسود", "عنوان كبير",
+                                        "كريديت", "كاريوكي", "آلة كاتبة", "تظليل أخضر"};
+    for (int i = 0; i < 8; ++i) row(styleNames[i], "", ActTextStyleFirst + i, hasSel, kText);
+
     section("الانتقالات");
     row("تلاشي", "", ActTransitionFade, hasSel, kAccent);
     row("انزلاق يسار", "", ActTransitionSlideL, hasSel, kAccent);
@@ -1077,6 +1145,12 @@ void App::drawPreview(Painter& p, const Layout& L) {
             pp.setShaper(&shaper_);
             comp_.render(model_, currentTime(), pp, ow, oh, 30.0);
             p.drawImageFit(previewBuf_.data(), ow, oh, ox, oy, ow, oh);
+            if (safeAreas_) {
+                int ax = ox + (int)(ow * 0.05), ay = oy + (int)(oh * 0.05);
+                p.strokeRect(ax, ay, (int)(ow * 0.90), (int)(oh * 0.90), rgb(0x60, 0xc8, 0x90));
+                int tx = ox + (int)(ow * 0.10), ty = oy + (int)(oh * 0.10);
+                p.strokeRect(tx, ty, (int)(ow * 0.80), (int)(oh * 0.80), rgb(0xc8, 0xb0, 0x60));
+            }
         }
     }
 
@@ -1412,33 +1486,101 @@ void App::drawExportDialog(Painter& p, const Layout& L) {
     addHot(x + w - 32 - bw2 * 2, by, bw2, 34, ActExportCancel, true);
 }
 
+void App::openDialog(DialogMode mode) {
+    dialogMode_ = mode;
+    dialogFocused_ = true;
+    dialogPath_.clear();
+    if (mode == DialogMode::Image || mode == DialogMode::Srt) {
+        size_t slash = mediaA_.find_last_of("/\\");
+        if (slash != std::string::npos) dialogPath_ = mediaA_.substr(0, slash + 1);
+    }
+    dirty_ = true;
+}
+
+void App::confirmDialog() {
+    DialogMode mode = dialogMode_;
+    std::string value = dialogPath_;
+    dialogMode_ = DialogMode::None;
+    dialogFocused_ = false;
+    int track = -1;
+    for (int i = 0; i < (int)model_.tracks.size(); ++i)
+        if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
+
+    if (mode == DialogMode::Image && track >= 0 && !value.empty()) {
+        pushUndo();
+        int idx = model_.addImageClip(track, currentTime(), 5.0, value);
+        if (idx >= 0) selectClip(track, idx);
+        exportOk_ = true;
+        exportStatus_ = "تم استيراد الصورة";
+    } else if (mode == DialogMode::Srt && track >= 0 && !value.empty()) {
+        pushUndo();
+        std::string err;
+        int n = model_.importSrt(track, value, &err);
+        exportOk_ = n > 0;
+        exportStatus_ = n > 0 ? ("تم استيراد " + std::to_string(n) + " سطر ترجمة") : ("فشل الاستيراد: " + err);
+    } else if (mode == DialogMode::TextBlock && track >= 0 && !value.empty()) {
+        pushUndo();
+        int idx = model_.addTextBlock(track, currentTime(), value, 42, 2.5);
+        if (idx >= 0) selectClip(track, idx);
+        exportOk_ = idx >= 0;
+        exportStatus_ = idx >= 0 ? "تم تقسيم النص إلى مقاطع" : "فشل إضافة النص";
+    } else if (mode == DialogMode::SwapMedia && !value.empty()) {
+        Clip* c = selectedClip();
+        if (c && c->type != ClipType::Text) {
+            pushUndo();
+            c->srcPath = value;
+            size_t slash = value.find_last_of("/\\");
+            c->name = slash == std::string::npos ? value : value.substr(slash + 1);
+            c->type = ClipType::Video;
+            exportOk_ = true;
+            exportStatus_ = "تم تبديل الميديا مع الحفاظ على الحركة";
+            grabFrameAt(currentTime());
+        }
+    }
+    dirty_ = true;
+}
+
 void App::drawImportDialog(Painter& p, const Layout& L) {
+    if (dialogMode_ == DialogMode::None) return;
+    const char* title = "استيراد صورة";
+    const char* hint = "PNG / JPG / WebP — بيتحط عند المؤشر";
+    if (dialogMode_ == DialogMode::Srt) {
+        title = "استيراد ترجمة SRT";
+        hint = "ملف .srt — كل سطر بيبقى مقطع نصي في وقته";
+    } else if (dialogMode_ == DialogMode::TextBlock) {
+        title = "نص طويل يتقسم لوحده";
+        hint = "اكتب أو الصق النص — بيتقسم لمقاطع ٢.٥ ثانية";
+    } else if (dialogMode_ == DialogMode::SwapMedia) {
+        title = "تبديل الميديا مع الحفاظ على الحركة";
+        hint = "مسار الملف الجديد — الحركة والقص بيفضلوا زي ما هما";
+    }
+
     int w = 560, h = 200;
     int x = (width_ - w) / 2, y = (height_ - h) / 2;
     p.fillRectAlpha(0, 0, width_, height_, 0x000000, 150);
     p.fillRect(x, y, w, h, kMenuBg);
     p.strokeRect(x, y, w, h, kBorder);
-    p.textRight("استيراد صورة", x + w - 20, y + 16, 16, kText, true);
+    p.textRight(title, x + w - 20, y + 16, 16, kText, true);
     p.hline(x + 16, x + w - 16, y + 46, kBorder);
 
-    p.textRight("مسار الصورة", x + w - 20, y + 60, 12, kTextDim, true);
+    p.textRight("المسار / النص", x + w - 20, y + 60, 12, kTextDim, true);
     int px = x + 16, pw = w - 36;
-    p.fillRect(px, y + 80, pw, 30, importPathFocused_ ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
-    if (importPathFocused_) p.strokeRect(px, y + 80, pw, 30, kAccent);
-    std::string shown = importPath_;
+    p.fillRect(px, y + 80, pw, 30, dialogFocused_ ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
+    if (dialogFocused_) p.strokeRect(px, y + 80, pw, 30, kAccent);
+    std::string shown = dialogPath_;
     while (p.textWidth(shown, 12) > pw - 16 && shown.size() > 4) shown.erase(0, 1);
     p.text(shown, px + 8, y + 87, 12, kText);
-    addHot(px, y + 80, pw, 30, ActImportFocusPath, true);
-    p.textRight("PNG / JPG / WebP — بيتحط عند المؤشر", x + w - 20, y + 116, 10, kTextDim);
+    addHot(px, y + 80, pw, 30, ActDialogFocus, true);
+    p.textRight(hint, x + w - 20, y + 116, 10, kTextDim);
 
     int by = y + h - 52;
     int bw2 = 120;
     p.fillRoundRect(x + w - 20 - bw2, by, bw2, 34, 7, kAccent);
-    p.textCentered("استورد", x + w - 20 - bw2 / 2, by + 8, 13, rgb(0x0d, 0x12, 0x18), true);
-    addHot(x + w - 20 - bw2, by, bw2, 34, ActImportStart, true);
+    p.textCentered("تم", x + w - 20 - bw2 / 2, by + 8, 13, rgb(0x0d, 0x12, 0x18), true);
+    addHot(x + w - 20 - bw2, by, bw2, 34, ActDialogConfirm, true);
     p.fillRoundRect(x + w - 32 - bw2 * 2, by, bw2, 34, 7, kPanel);
     p.textCentered("إلغاء", x + w - 32 - bw2 - bw2 / 2, by + 8, 13, kText);
-    addHot(x + w - 32 - bw2 * 2, by, bw2, 34, ActImportCancel, true);
+    addHot(x + w - 32 - bw2 * 2, by, bw2, 34, ActDialogCancel, true);
 }
 
 void App::drawAbout(Painter& p, const Layout& L) {

@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
+#include <cmath>
 
 namespace goby {
 namespace {
@@ -79,6 +80,59 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
         return false;
     }
     return true;
+}
+
+namespace {
+
+// ASS times look like 0:00:01.23 (hours:minutes:seconds.centiseconds).
+std::string assTime(double seconds) {
+    if (seconds < 0) seconds = 0;
+    int h = (int)(seconds / 3600);
+    int m = (int)((seconds - h * 3600) / 60);
+    double s = seconds - h * 3600 - m * 60;
+    char buf[32];
+    snprintf(buf, sizeof buf, "%d:%02d:%05.2f", h, m, s);
+    return buf;
+}
+
+std::string assColor(uint32_t rgbValue) {
+    // ASS colours are &HAABBGGRR with AA = 00 meaning opaque.
+    char buf[16];
+    snprintf(buf, sizeof buf, "&H00%02X%02X%02X", rgbValue & 255, (rgbValue >> 8) & 255,
+             (rgbValue >> 16) & 255);
+    return buf;
+}
+
+} // namespace
+
+bool exportAss(const TimelineModel& model, const std::string& path) {
+    std::ofstream f(path, std::ios::binary | std::ios::trunc);
+    if (!f) return false;
+    f << "[Script Info]\nScriptType: v4.00+\nWrapStyle: 0\nScaledBorderAndShadow: yes\n"
+         "PlayResX: 1920\nPlayResY: 1080\n\n[V4+ Styles]\n"
+         "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, "
+         "Italic, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+         "Style: Default,Noto Kufi Arabic,72,&H00FFFFFF,&H00000000,&H00000000,0,0,2,60,60,80,1\n\n"
+         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+    int count = 0;
+    for (const auto& tr : model.tracks) {
+        for (const auto& c : tr.clips) {
+            if (c.type != ClipType::Text || c.text.text.empty()) continue;
+            std::string text = c.text.text;
+            std::string escaped;
+            for (char ch : text) {
+                if (ch == '\n') escaped += "\\N";
+                else escaped += ch;
+            }
+            f << "Dialogue: 0," << assTime(c.start) << "," << assTime(c.start + c.duration)
+              << ",Default,," << (int)std::lround((1.0 - c.text.posX) * 1920.0) << ","
+              << (int)std::lround(c.text.posX * 1920.0) << ","
+              << (int)std::lround((1.0 - c.text.posY) * 1080.0) << ",," << escaped << "\n";
+            ++count;
+        }
+    }
+    f.close();
+    return count > 0;
 }
 
 bool loadProject(const std::string& path, TimelineModel& model, std::string* error) {

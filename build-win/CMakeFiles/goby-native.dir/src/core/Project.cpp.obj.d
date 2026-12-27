@@ -147,4 +147,20 @@ CMakeFiles/goby-native.dir/src/core/Project.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/sstream \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/sstream.tcc
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/sstream.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cmath \
+ /workspace/mingw64/usr/share/mingw-w64/include/math.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/specfun.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/limits \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/gamma.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/special_function_util.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/bessel_function.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/beta_function.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/ell_integral.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/exp_integral.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/hypergeometric.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/legendre_function.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc

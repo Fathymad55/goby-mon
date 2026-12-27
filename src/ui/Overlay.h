@@ -14,8 +14,9 @@ class Painter;
 // Draws every image clip covering t into the same frame rect.
 void drawImageOverlays(const TimelineModel& model, double t, Painter& p, int rx, int ry, int rw, int rh);
 
-// Paints one text clip into the given frame rect.
-void drawTextClip(const Clip& c, Painter& p, int rx, int ry, int rw, int rh);
+// Paints one text clip into the given frame rect. progress (0..1) drives the
+// caption animations (typewriter, karaoke, credits).
+void drawTextClip(const Clip& c, double progress, Painter& p, int rx, int ry, int rw, int rh);
 
 void drawTextOverlays(const TimelineModel& model, double t, Painter& p, int rx, int ry, int rw, int rh);
 

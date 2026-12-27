@@ -135,7 +135,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         shaper_.setFont(p.font());
         lp.setFont(p.font());
         lp.setShaper(&shaper_);
-        drawTextClip(c, lp, 0, 0, w, h);
+        double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
+        drawTextClip(c, progress, lp, 0, 0, w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 uint32_t s = layer_[(size_t)y * w + x];
