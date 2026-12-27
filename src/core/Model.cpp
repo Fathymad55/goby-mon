@@ -7,6 +7,33 @@
 
 namespace goby {
 
+double clipSourceOffset(const Clip& c, double local) {
+    if (local <= 0.0) return 0.0;
+    if (c.speedKeys.empty()) return local * c.speed;
+    // Keys are kept sorted; the rate ramps linearly between them.
+    std::vector<SpeedKey> keys = c.speedKeys;
+    std::sort(keys.begin(), keys.end(),
+              [](const SpeedKey& a, const SpeedKey& b) { return a.t < b.t; });
+    if (keys.front().t > 1e-9) keys.insert(keys.begin(), SpeedKey{0.0, keys.front().speed});
+    double offset = 0.0;
+    double prevT = 0.0;
+    double prevSpeed = keys.front().speed;
+    for (size_t i = 1; i < keys.size(); ++i) {
+        double t1 = std::min(keys[i].t, local);
+        if (t1 > prevT) {
+            double f = (keys[i].t > prevT) ? (t1 - prevT) / (keys[i].t - prevT) : 1.0;
+            double s1 = prevSpeed + (keys[i].speed - prevSpeed) * f;
+            offset += (prevSpeed + s1) * 0.5 * (t1 - prevT);
+            prevSpeed = s1;
+            prevT = t1;
+        }
+        if (local <= keys[i].t) return offset;
+    }
+    // Past the last key: the last rate carries on.
+    offset += prevSpeed * (local - prevT);
+    return offset;
+}
+
 Seconds TimelineModel::duration() const {
     Seconds end = 0.0;
     for (const auto& tr : tracks)

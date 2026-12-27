@@ -85,7 +85,7 @@ const VideoFrame* Compositor::frameFor(const Clip& c, double t, int w, int h, do
         d.lastTime = -1.0;
     }
     // Speed and freeze change which part of the source this frame needs.
-    double localT = c.freeze ? 0.0 : (t - c.start) * c.speed;
+    double localT = c.freeze ? 0.0 : goby::clipSourceOffset(c, t - c.start);
     double want = localT;   // seconds into the clip
     VideoFrame f;
     // Walk the decoder forward to the frame this output frame needs.

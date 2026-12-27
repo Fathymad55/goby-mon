@@ -60,6 +60,13 @@ struct AnimKey {
     double opacity = 1.0;
 };
 
+// One speed key: the playback rate from this point of the clip onwards. Between
+// two keys the rate changes linearly, which is what makes a ramp.
+struct SpeedKey {
+    double t = 0.0;      // seconds into the clip
+    double speed = 1.0;  // 0.1 .. 8
+};
+
 // One camera keyframe: where the frame's centre sits and how far it is zoomed,
 // as fractions of the frame. Times are relative to the clip's start.
 struct CameraKey {
@@ -134,8 +141,10 @@ struct Clip {
     std::vector<CameraKey> camera;
     std::vector<AnimKey> anim;   // transform keyframes; empty = static clip
 
-    // Speed and freeze: the source time is inPoint + (t - start) * speed.
+    // Speed and freeze: the source time is inPoint + the integral of the speed.
+    // With no speedKeys that integral is just (t - start) * speed.
     double speed = 1.0;
+    std::vector<SpeedKey> speedKeys;
     bool freeze = false;
     // Clips that share a group (0 = none) move together, keeping their offsets.
     int group = 0;
@@ -160,6 +169,10 @@ struct Marker {
     double t = 0.0;
     std::string name;
 };
+
+// Seconds into the source that a clip shows at `local` seconds into itself:
+// the integral of the speed curve, so a ramp reads faster and faster.
+double clipSourceOffset(const Clip& c, double local);
 
 class TimelineModel {
 public:

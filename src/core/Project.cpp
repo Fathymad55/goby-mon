@@ -112,6 +112,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.styleId << "\t" << (int)c.text.anim
               << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
               << "\t" << c.text.shape << "\n";
+            for (const auto& k : c.speedKeys)
+                f << "speedkey\t" << num(k.t) << "\t" << num(k.speed) << "\n";
             for (const auto& k : c.camera)
                 f << "camkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
                   << "\t" << num(k.scale) << "\n";
@@ -220,6 +222,12 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 t.hidden = parts[8] == "1";
             }
             loaded.tracks.push_back(t);
+        } else if (parts[0] == "speedkey" && parts.size() >= 3 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            SpeedKey k;
+            k.t = atof(parts[1].c_str());
+            k.speed = atof(parts[2].c_str());
+            loaded.tracks.back().clips.back().speedKeys.push_back(k);
         } else if ((parts[0] == "camkey" || parts[0] == "animkey") && parts.size() >= 5 &&
                    !loaded.tracks.empty() && !loaded.tracks.back().clips.empty()) {
             Clip& c = loaded.tracks.back().clips.back();

@@ -231,6 +231,19 @@ void Painter::drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, 
     }
 }
 
+std::string Painter::fitText(const std::string& text, int px, int maxW, bool bold) {
+    if (maxW <= 4) return std::string();
+    if (textWidth(text, px, bold) <= maxW) return text;
+    std::string out = text;
+    while (!out.empty()) {
+        while (!out.empty() && ((unsigned char)out.back() & 0xC0) == 0x80) out.pop_back();
+        if (!out.empty()) out.pop_back();
+        std::string cand = out + "…";
+        if (textWidth(cand, px, bold) <= maxW) return cand;
+    }
+    return std::string();
+}
+
 void Painter::text(const std::string& text, int x, int y, int px, uint32_t color, bool bold) {
     if (!font_ || !shaper_) return;
     int baseline = y + font_->ascent(px, bold ? Font::ArabicBold : Font::ArabicRegular);

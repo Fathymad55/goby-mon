@@ -127,6 +127,8 @@ enum Action {
     ActToolFirst = ActTrackHideFirst + 32,   // + 0..5 timeline tools
     ActZoomFit = ActToolFirst + 8,
     ActCalloutShapeFirst,                    // + 0..5 callout shapes
+    ActSpeedKeyAdd = ActCalloutShapeFirst + 8,
+    ActSpeedKeyClear,
 };
 
 class App {
@@ -145,6 +147,8 @@ public:
     void applyDemoM3();
     void applyDemoM5();
     void applyDemoM6();
+    // Zooms so the whole project fits the lane width (the ruler's Fit button).
+    void fitZoom();
 
 private:
     struct Layout {

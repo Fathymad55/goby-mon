@@ -1296,6 +1296,35 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(allDifferent, "each callout shape has its own geometry", sdet5);
     }
 
+    // --- labels reserve their own space instead of overlapping
+    {
+        goby::Font lf;
+        std::string la = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string lb = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string lc = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string ld = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (la.empty()) la = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (lb.empty()) lb = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (lc.empty()) lc = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (ld.empty()) ld = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        lf.load(la, lb, lc, ld);
+        goby::TextShaper ls;
+        ls.setFont(&lf);
+        std::vector<uint32_t> fb((size_t)200 * 40, 0);
+        goby::Painter pp(fb.data(), 200, 40);
+        pp.setFont(&lf);
+        pp.setShaper(&ls);
+        std::string longName = "مشهد طويل جدا باسم ما ينفعش يخرج عن مكانه";
+        std::string fitted = pp.fitText(longName, 12, 90);
+        std::string shortName = "قصير";
+        std::string kept = pp.fitText(shortName, 12, 200);
+        char fdet[128];
+        snprintf(fdet, sizeof fdet, "fitted %d px (limit 90), short kept %d", pp.textWidth(fitted, 12),
+                 (int)(kept == shortName));
+        check(!fitted.empty() && pp.textWidth(fitted, 12) <= 90 && kept == shortName,
+              "a label is clipped to the space it is given", fdet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -1381,6 +1410,7 @@ int main(int argc, char** argv) {
     if (demoM3) app.applyDemoM3();
     if (demoM5) app.applyDemoM5();
     if (demoM6) app.applyDemoM6();
+    if (std::getenv("GOBY_FIT")) app.fitZoom();
     if (themeIndex >= 0) goby::setTheme(themeIndex);
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);

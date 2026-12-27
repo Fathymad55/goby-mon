@@ -85,6 +85,11 @@ public:
     Font* font() const { return font_; }
     void setShaper(TextShaper* s) { shaper_ = s; }
 
+    // Fits a label into a reserved width: returns it unchanged when it fits,
+    // otherwise cut with an ellipsis. Every label that shares a row with a badge
+    // or an icon goes through this, so text can never spill onto a neighbour.
+    std::string fitText(const std::string& text, int px, int maxW, bool bold = false);
+
     // Width of a shaped line, in pixels.
     int textWidth(const std::string& text, int px, bool bold = false);
     // y is the top of the line; the painter handles the baseline itself.
