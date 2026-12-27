@@ -1480,6 +1480,136 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(reopens && reg.totalBytesHeld() == 0, "a tool reopens cleanly after closing", tdet3);
     }
 
+    // --- bidi: the visual order of a mixed Arabic/Latin line
+    {
+        goby::Font bf;
+        goby::TextShaper bs;
+        std::string bArR = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string bArB = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string bLaR = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string bLaB = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (bArR.empty()) bArR = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (bArB.empty()) bArB = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (bLaR.empty()) bLaR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (bLaB.empty()) bLaB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        bf.load(bArR, bArB, bLaR, bLaB);
+        bs.setFont(&bf);
+
+        auto runsOf = [&](const std::string& text) { return bs.layoutRuns(text, 24, false); };
+        // «افتكاسات 2026»: the Arabic word on the right, the digits on its left,
+        // and the space between them, not on the far side.
+        std::vector<goby::TextRun> title = runsOf("افتكاسات 2026");
+        bool titleOk = title.size() >= 2;
+        float arabicX = -1, digitsX = -1, digitsW = 0;
+        if (titleOk) {
+            for (const auto& r : title) {
+                if (r.arabic) arabicX = r.x;
+                else if (r.text.find("2026") != std::string::npos) {
+                    digitsX = r.x;
+                    digitsW = r.width;
+                }
+            }
+        }
+        bool noLeadingSpace = true;
+        for (const auto& r : title)
+            if (!r.text.empty() && r.text[0] == ' ') noLeadingSpace = false;
+        char bdet1[260];
+        snprintf(bdet1, sizeof bdet1, "%d runs, arabic at %.1f, digits at %.1f (w %.1f), leading space %d",
+                 (int)title.size(), arabicX, digitsX, digitsW, (int)!noLeadingSpace);
+        check(titleOk && digitsX >= 0 && arabicX >= digitsX + digitsW && noLeadingSpace,
+              "a number after an Arabic word sits to its left, and the space stays with the word",
+              bdet1);
+
+        // «62% نمو»: the percentage stays glued to its number on the left of the
+        // Arabic word.
+        std::vector<goby::TextRun> pct = runsOf("62% نمو");
+        float numX = -1, numEnd = -1, wordX = -1;
+        for (const auto& r : pct) {
+            if (r.arabic) {
+                if (wordX < 0) wordX = r.x;
+            } else if (numX < 0) {
+                numX = r.x;
+                numEnd = r.x + r.width;
+            }
+        }
+        std::string trace;
+        for (const auto& r : pct) {
+            char one[96];
+            snprintf(one, sizeof one, "[%s @%.1f w%.1f]", r.text.c_str(), r.x, r.width);
+            trace += one;
+        }
+        bool pctTogether = false;
+        for (const auto& r : pct)
+            if (r.text.find("62%") != std::string::npos) pctTogether = true;
+        char bdet2[300];
+        snprintf(bdet2, sizeof bdet2, "%d runs: %s", (int)pct.size(), trace.c_str());
+        check(wordX >= 0 && numX >= 0 && numX >= wordX && pctTogether,
+              "a percentage stays with its number, and the number reads first on the right",
+              bdet2);
+
+        // A Latin file name inside an Arabic line keeps its own left-to-right
+        // order and does not get its letters reversed.
+        std::vector<goby::TextRun> fn = runsOf("المشروع goby-final.mp4 جاهز");
+        bool latinRun = false, latinLtr = false;
+        for (const auto& r : fn) {
+            if (!r.arabic && r.text.find("goby") != std::string::npos) {
+                latinRun = true;
+                latinLtr = !r.rtl && r.text.find("goby-final.mp4") != std::string::npos;
+            }
+        }
+        char bdet3[160];
+        snprintf(bdet3, sizeof bdet3, "%d runs, latin run %d, ltr %d", (int)fn.size(), (int)latinRun,
+                 (int)latinLtr);
+        check(latinRun && latinLtr, "a Latin file name in an Arabic line keeps its own order",
+              bdet3);
+
+        // A fully Latin line stays left to right, and an Arabic line stays right
+        // to left: the two directions are both honoured.
+        std::vector<goby::TextRun> latin = runsOf("Export MP4");
+        std::vector<goby::TextRun> arabic = runsOf("تصدير الفيديو");
+        bool latinOk = latin.size() == 1 && !latin[0].rtl && !latin[0].arabic;
+        bool arabicOk = arabic.size() == 1 && arabic[0].rtl && arabic[0].arabic;
+        char bdet4[160];
+        snprintf(bdet4, sizeof bdet4, "latin %d runs rtl=%d, arabic %d runs rtl=%d",
+                 (int)latin.size(), latin.empty() ? -1 : (int)latin[0].rtl, (int)arabic.size(),
+                 arabic.empty() ? -1 : (int)arabic[0].rtl);
+        check(latinOk && arabicOk, "a Latin line and an Arabic line each keep their direction",
+              bdet4);
+
+        // Brackets around a Latin word inside Arabic are drawn mirrored.
+        std::vector<goby::TextRun> br = runsOf("اسم (note) هنا");
+        std::string btrace;
+        for (const auto& r : br) {
+            char one[96];
+            snprintf(one, sizeof one, "[%s @%.1f]", r.text.c_str(), r.x);
+            btrace += one;
+        }
+        // The parentheses are neutral, so in a right-to-left line they belong to
+        // the Arabic side and must end up hugging the Latin word on both sides.
+        // In the drawn order the Latin word sits between the two brackets: the
+        // closing one attached to the Arabic run on its left, the opening one to
+        // the run on its right. HarfBuzz mirrors them for the right-to-left runs.
+        int noteAt = -1;
+        for (int i = 0; i < (int)br.size(); ++i)
+            if (!br[i].arabic && br[i].text == "note") noteAt = i;
+        bool brackets = noteAt > 0 && noteAt + 1 < (int)br.size() &&
+                        !br[noteAt - 1].text.empty() && br[noteAt - 1].text.front() == ')' &&
+                        !br[noteAt + 1].text.empty() && br[noteAt + 1].text.back() == '(';
+        char bdet5[300];
+        snprintf(bdet5, sizeof bdet5, "%d runs: %s", (int)br.size(), btrace.c_str());
+        check(brackets, "brackets hug a Latin word from both sides in an Arabic line", bdet5);
+
+        // The shaper still returns glyphs for the whole line, left to right.
+        float w1 = 0.0f, w2 = 0.0f;
+        auto gl = bs.shape("افتكاسات 2026", 24, false, &w1);
+        auto gl2 = bs.shape("2026", 24, false, &w2);
+        char bdet6[160];
+        snprintf(bdet6, sizeof bdet6, "%d glyphs, width %.1f (digits alone %.1f)", (int)gl.size(), w1,
+                 w2);
+        check(!gl.empty() && w1 > w2 && w2 > 0.0f,
+              "the shaped line is wider than its digits alone", bdet6);
+    }
+
     // --- charts: the data, the picture, the timeline and the tool, end to end
     {
         goby::Font tf;
