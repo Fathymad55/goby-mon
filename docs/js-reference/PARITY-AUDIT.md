@@ -455,10 +455,12 @@ to refine the edges.
 The text engine may offer shortcuts to them, but the effect is one object, so a
 text shadow and an effect shadow can never behave differently.
 
-## The eight approved additions, in build order
+## The approved additions, in four batches
 
 Approved by the user as work, not wishes. Each lands with a real recording and a
 manual test note that lists what is still broken.
+
+### Batch one (eight)
 
 1. **Proxy media and project version history.** First, because everything after
    it is more stable with them: a low-resolution proxy per source so heavy files
@@ -475,33 +477,102 @@ manual test note that lists what is still broken.
 6. **Direct publishing** to YouTube, TikTok and Facebook from inside the app,
    last, because it needs account connections.
 
+### Batch two (sixteen)
+
+Autosave and crash recovery · proxy media · project version history · the
+Eftekasat asset library · the bundled font library · the one text style model ·
+automatic Arabic captions · audio cleanup · music ducking · audio sync ·
+multi-platform export · automatic vertical reframing · thumbnail maker · music
+rights check · screen and voice recording with text-to-speech, scene detection
+and beat detection · publishing. Batch one's items are a subset of these, which
+is why they share one order below.
+
+### Batch three (eight)
+
+1. **Pre-export quality check** — runs over the whole project before a render and
+   reports what would spoil the file: silent or clipped audio, black frames, a
+   gap left in the timeline, a resolution or frame-rate mismatch, a missing
+   source, text outside the safe area.
+2. **Style assistant** — proposes a consistent look for the whole video from the
+   assets and the text that are already in it. It needs both blocks, so it lands
+   after them.
+3. **Media indexing** — every imported file is indexed once (duration, size,
+   format, a thumbnail strip, a spoken-word transcript where it applies) so the
+   app can search and filter without re-reading the files.
+4. **In-project search** — one search box over the index: by file name, by what
+   was said in a clip, by the text of a caption, by marker name.
+5. **English caption translation** — the Arabic captions carry an English track,
+   produced offline and free, both tracks kept in the project and both exportable.
+6. **Platform previews and safe zones** — the frame shown as each platform will
+   crop it (YouTube, TikTok, Reels, Shorts, square) with the safe area drawn on
+   the canvas, so nothing important sits under a platform's own interface.
+7. **Analytics** — what the published videos actually did, in the app.
+8. **Idea generator** — suggestions built from what performed, not from a generic
+   list.
+
+### Batch four (eight)
+
+1. **Production dashboard** — one screen for the channel: what is drafted, what is
+   rendering, what is published, what is next.
+2. **Script assistant** — writes and reworks the script in the user's own voice
+   and format, offline, feeding the caption and text blocks.
+3. **Episode research library** — the sources, quotes and links for an episode,
+   kept with the project.
+4. **Title, description and tag generator per platform** — one video, the right
+   words for each platform's limits and habits.
+5. **Review by link** — a cut sent to someone to watch and comment on without an
+   account.
+6. **Mobile review view** — the same review on a phone, where the user's
+   collaborators actually watch.
+7. **Collaboration with roles** — more than one person in one project, each with
+   their own permissions.
+8. **Template marketplace** — templates shared between users.
+
 ### Two constraints on the captions
 It must run offline like the rest of the app, and everything stays free, so no
 paid service. If an offline Arabic speech model is the only honest way, its
 download size and its speed are stated before building it, and the user decides.
 
-State: none of the eight is built.
+State: none of the approved additions is built.
 
 ## The single execution order
 
-All sixteen approved additions, merged with the port, in the order work actually
-runs. Protective items lead, because they guard the user's work from the first
-day. This document stays the one source of truth for these and the 131 rows, and
-nothing is marked done without its test and its recording.
+Every approved addition, merged with the port, in the order work actually runs.
+Protective items lead, because they guard the user's work from the first day, and
+each later block builds on the one before it. This document stays the one source
+of truth for these and the 131 rows, and nothing is marked done without its test
+and its recording.
 
 1. **Protective:** autosave and crash recovery · proxy media · project version
    history.
 2. **Assets:** the Eftekasat asset library (logo, fonts, recorded effects, intro) ·
    the bundled font library and font manager.
-3. **Text:** the one text style model · automatic Arabic captions with word timing
-   and SRT export (offline, free, with size and speed stated first).
-4. **Audio:** cleanup (silence, breath, loudness target) · music ducking under
+3. **Media indexing and in-project search.** Its own block, straight after the
+   asset library, because the library is what there is to index and search.
+4. **Text:** the one text style model · automatic Arabic captions with word timing
+   and SRT export (offline, free, with size and speed stated first) · the English
+   caption track · the style assistant, last in this block because it needs both
+   the asset library and the text engine.
+5. **Audio:** cleanup (silence, breath, loudness target) · music ducking under
    narration · audio sync.
-5. **Export:** multi-platform output from one project · automatic reframing for
-   vertical · thumbnail maker · music rights check.
-6. **Production habits:** screen recording · voice recording · text-to-speech in
+6. **Export:** multi-platform output from one project · automatic reframing for
+   vertical · thumbnail maker · music rights check · the pre-export quality check ·
+   platform previews and safe zones.
+7. **Production habits:** screen recording · voice recording · text-to-speech in
    the approved voice · scene detection · beat detection.
-7. **Publishing:** YouTube, TikTok and Facebook from inside the app.
+8. **The production dashboard.** It reads the projects, the renders and the
+   published work, so it comes after there is something to show.
+9. **The content pipeline:** the script assistant · the episode research library ·
+   the title, description and tag generator per platform.
+10. **Review:** review by link · the mobile review view. Both need a rendered cut
+    and a project to attach comments to.
+11. **Publishing:** YouTube, TikTok and Facebook from inside the app.
+12. **Analytics and the idea generator.** They depend on published work existing,
+    so they are last of the editor's own features.
+13. **Product work, not editor work:** collaboration with roles · the template
+    marketplace. Neither is part of the editor build: both need accounts, a server
+    and other people using the app, and none of that exists yet. They are recorded
+    here so they are not lost, and they are not scheduled into the editor blocks.
 
 Cross-cutting, done alongside because later blocks inherit them: the shared value
 slider, the colour wheel and eyedropper, the motion control, the canvas tools, the
