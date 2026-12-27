@@ -114,3 +114,36 @@ The table above is the first pass over the README's own feature list. The JS
 modules still need to be read one by one for the final count: the studio tools
 (28), the audio processors (20), the gl-transition list, and the effect library
 each expand into individual rows.
+
+## Studio tools: the work list (block 1)
+
+All 23 tools from `COMPLETE_FEATURE_INVENTORY.md` section 4. The user's
+decision is to move all of them, so each row carries the native approach
+rather than a "different in C++" note. State stays ناقص until the tool
+renders and has its own test.
+
+| # | Tool | JS source | What it does | Native approach | C++ state |
+|---|---|---|---|---|---|
+| 1 | إزالة الخلفية | `st-bgcut.js` | person cutout via MediaPipe | renderer-side person mask; native equivalent needs a model runner (ONNX/TFLite) — plan: own mask via colour/edge heuristics first, model second | ناقص |
+| 2 | كاروسيل 3D | `st-3d` | 3D carousel of cards | software 3D projection in the compositor (rotation + perspective), no GPU dependency | ناقص |
+| 3 | شخصيات 3D | `st-3d` | 3D character | software 3D mesh renderer; heaviest item, later sub-block | ناقص |
+| 4 | إنفوجرافيك ورسوم بيانية | `st-infographic` | bar/line/pie overlays | own chart renderer in Overlay, values + labels, animated growth | ناقص |
+| 5 | شرائح أرقام (تراكب) | `st-numtiles` | number tiles overlay | tile grid with big numbers, counts up over the clip | ناقص |
+| 6 | مقارنة رقمين (تراكب) | `st-numcmp` | two-number comparison | two panels + delta, same renderer as tiles | ناقص |
+| 7 | حزمة أرقام (شاشة كاملة) | `st-numpack` | full-screen number set | full-frame layout of the tile renderer | ناقص |
+| 8 | وش بيتكلام | `st-lipsync` | mouth animation | shape animation driven by audio envelope | ناقص |
+| 9 | خريطة تحليل | `st-map` | analytics map | vector map + markers; needs map data bundled | ناقص |
+| 10 | كتابة يدوية | `st-hand` | handwriting stroke | stroke path reveal of text outlines | ناقص |
+| 11 | مسار على خريطة | `st-route` | route on map | polyline over the map renderer | ناقص |
+| 12 | موشن جرافيك وطقس وإضاءة | `st-motion` | weather/light motion | procedural layers (rain, snow, light rays) in the compositor | ناقص |
+| 13 | مكتبة مجسمات 3D | `st-models` | 3D model library | needs a model format reader; software renderer from the carousel work | ناقص |
+| 14 | Papermorph | `st-paper` | paper morph transitions | shape morph between two cards | ناقص |
+| 15 | جزيئات | `p2d.js` | particle system | particle simulation in the compositor, deterministic per frame | ناقص |
+| 16 | القرآن الكريم | `st-quran` | Quran text cards | text renderer with verse layout + bundled text data | ناقص |
+| 17 | شخصية بعظام (ريج 2D) | `st-rig` | 2D skeleton rig | bone hierarchy + keyframed angles over the shape renderer | ناقص |
+| 18 | تصميمات سوشيال | `st-social` | social post layouts | layout templates on the card renderer | ناقص |
+| 19 | محاكي سوشيال | `st-socialsim` | social simulator | UI mock (feed/post) drawn as vectors + typing animation | ناقص |
+| 20 | مسرح 3D | `st-theatre` | 3D stage | camera + planes in the software 3D renderer | ناقص |
+| 21 | ستيك مان | `st-stick` | stick figure animation | jointed stick figure with keyframed poses | ناقص |
+| 22 | قوالب جاهزة | `st-presets` | ready-made templates | preset library over the studio renderers | ناقص |
+| 23 | شخصية كرتون | `st-toon` | cartoon character | layered vector character with pose keyframes | ناقص |
