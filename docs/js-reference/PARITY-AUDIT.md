@@ -383,6 +383,25 @@ exception is written down here. Current exceptions:
   text changes. No mirroring, no panel moving, no icon order flipping.
 - Numbers and timecode stay in Latin digits in both languages.
 
+## Colour grading: forty grades and an automatic suggestion
+
+Forty ready grades that are genuinely different from each other, not forty
+intensities of one curve: clean neutral, warm nostalgic, cold documentary,
+high-contrast cinema, faded film, night and teal, golden hour, black-and-white
+variants, and grades built to sit under Arabic caption text without fighting it.
+
+- **Automatic grade:** read the clip, judge exposure, white balance and subject,
+  and propose three grades that suit that particular shot, previewed
+  before-and-after on the user's own frame before anything is applied.
+- **Every applied grade stays adjustable:** strength, brightness, contrast,
+  saturation, temperature, and one click back to the original.
+- **Honest when it has nothing:** the suggestion says so rather than forcing a
+  grade onto footage that does not suit one.
+
+None of it counts until it is rendered on real footage and looked at, not
+described. It lands in the colour work, after the colour wheel and the shared
+slider, and it uses the existing grade fields rather than adding a second set.
+
 ## One control per concept (the consistency rule)
 
 Anything with colour: editable from the colour wheel, from a palette, and from an
