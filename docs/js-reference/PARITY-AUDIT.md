@@ -147,3 +147,44 @@ renders and has its own test.
 | 21 | ستيك مان | `st-stick` | stick figure animation | jointed stick figure with keyframed poses | ناقص |
 | 22 | قوالب جاهزة | `st-presets` | ready-made templates | preset library over the studio renderers | ناقص |
 | 23 | شخصية كرتون | `st-toon` | cartoon character | layered vector character with pose keyframes | ناقص |
+
+## Better than the JS build
+
+The user's bar is above parity: the C++ build has to beat the JS app on four
+axes, each with a number behind it. Nothing goes in this section that has not
+been measured on this machine.
+
+### 1. Speed
+
+Measured on the demo project (two clips, 16.0 s of timeline, 480 frames at
+1280x720, libx264):
+
+| Build | Export wall time | Realtime factor |
+|---|---|---|
+| C++ native | **6.27 s** | **2.55x** |
+| JS (Electron/WebCodecs) | not measured yet | — |
+
+Scrub responsiveness is not measured yet. The C++ number will be filled from the
+same project in both builds before the row is claimed.
+
+### 2. Stability
+
+Not measured yet. Needs one large project (clip count and duration stated) run
+through open, edit and export in the C++ build, with the size and duration that
+were actually tested written here.
+
+### 3. Export quality
+
+Not measured yet. The plan is the same source exported through both builds,
+compared with PSNR/SSIM and a frame-by-frame look, at matched codec settings.
+
+### 4. Fully offline
+
+Measured: the binary links no network stack.
+
+- `ldd build/goby-native | grep -icE "curl|ssl|crypto|socket"` → **0**
+- `nm -D build/goby-native | grep -icE "socket|connect|getaddrinfo"` → **0**
+- No HTTP or socket call anywhere in `src/`.
+
+The only child processes the editor starts are the bundled FFmpeg and the file
+manager, both local.
