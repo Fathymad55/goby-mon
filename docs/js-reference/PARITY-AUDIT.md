@@ -415,3 +415,27 @@ a box.
 
 State: not built. Today two families are bundled (IBM Plex Sans Arabic and
 DejaVu Sans) and used through FreeType/HarfBuzz/FriBidi.
+
+## The text engine, one style model
+
+One text style carries all of it, applied identically in the preview and the
+export, in one panel section, saved with the project:
+
+- Fill: solid or gradient, with the gradient's colours, angle and stops.
+- Stroke or outline: colour, width, inside or outside placement, and it must
+  render correctly on Arabic letterforms with their joins, not only on Latin.
+- Glow: colour, radius, intensity.
+- Shadow: colour, offset, blur, spread.
+- Bevel and lighting: angle, depth, highlight and shine.
+- Texture or skin on the glyphs: an image or pattern mapped across the text.
+- Filters on the text as a whole.
+- Blend mode against what is underneath: multiply, screen, overlay and the rest.
+- Hollow text: outline only, with the fill off.
+- Motion: the shared motion control, plus entrance and exit.
+- Font properties: family from the bundled library, weight, size, letter spacing,
+  line spacing, alignment.
+
+A style the renderer cannot honour is not offered at all.
+
+State: today's text has a fill colour, a paper card, a callout shape, a
+shadow-only outline and three caption animations. The rest of the list is work.
