@@ -402,6 +402,34 @@ None of it counts until it is rendered on real footage and looked at, not
 described. It lands in the colour work, after the colour wheel and the shared
 slider, and it uses the existing grade fields rather than adding a second set.
 
+## The colour page (advanced grading)
+
+A real colour page, not more sliders:
+
+- **Node graph:** several grading steps chained in order, each switchable off to
+  see its effect, and the order editable.
+- **Scopes:** waveform, vectorscope, RGB parade and histogram, drawn live from the
+  frame, beside the image rather than replacing it.
+- **Curves:** separate RGB curves, a luma curve and a saturation curve, with
+  draggable points.
+- **Wheels:** lift, gamma and gain, each on its own range, plus a hue and
+  saturation wheel for secondaries.
+- **Qualifier:** select a colour range and grade only that, with a narrow or wide
+  selection and a matte view to see what is caught.
+- **Power windows:** ellipse, rectangle and a hand-drawn mask, each with feathering
+  and motion tracking through the clip.
+- **LUTs:** import and export, with a before-and-after comparison.
+- **Copy a grade** from one clip to another, and reset to the original in one step.
+
+Sequencing, stated honestly rather than promised whole: this is large work and it
+comes after the editor's core blocks. A solid primaries, curves, scopes and LUTs
+implementation on a node chain is worth far more than a shallow version of every
+item, so that is what is built first; the qualifier, power windows and tracking
+follow on the same node object rather than as separate paths.
+
+It extends the existing grade fields (one grade object per clip, one colour
+control) instead of introducing a second grading system.
+
 ## One control per concept (the consistency rule)
 
 Anything with colour: editable from the colour wheel, from a palette, and from an
