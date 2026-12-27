@@ -74,7 +74,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
     for (const auto& tr : model.tracks) {
         f << "track\t" << escape(tr.name) << "\t" << (tr.kind == TrackKind::Audio ? "audio" : "video")
           << "\t" << num(tr.volume) << "\t" << num(tr.pan) << "\t" << (tr.mute ? 1 : 0)
-          << "\t" << (tr.solo ? 1 : 0) << "\n";
+          << "\t" << (tr.solo ? 1 : 0) << "\t" << (tr.locked ? 1 : 0) << "\t"
+          << (tr.hidden ? 1 : 0) << "\n";
         for (const auto& c : tr.clips) {
             const char* type = c.type == ClipType::Text ? "text"
                              : c.type == ClipType::Image ? "image"
@@ -109,7 +110,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << num(c.grade.maskFeather)
               << "\t" << c.text.paper << "\t" << c.text.paperPad << "\t" << c.text.paperColor
               << "\t" << c.text.styleId << "\t" << (int)c.text.anim
-              << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY) << "\n";
+              << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
+              << "\t" << c.text.shape << "\n";
             for (const auto& k : c.camera)
                 f << "camkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
                   << "\t" << num(k.scale) << "\n";
@@ -212,6 +214,10 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 t.pan = atof(parts[4].c_str());
                 t.mute = parts[5] == "1";
                 t.solo = parts[6] == "1";
+            }
+            if (parts.size() >= 9) {
+                t.locked = parts[7] == "1";
+                t.hidden = parts[8] == "1";
             }
             loaded.tracks.push_back(t);
         } else if ((parts[0] == "camkey" || parts[0] == "animkey") && parts.size() >= 5 &&
@@ -318,6 +324,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 c.text.tipX = atof(parts[70].c_str());
                 c.text.tipY = atof(parts[71].c_str());
             }
+            if (parts.size() >= 73) c.text.shape = atoi(parts[72].c_str());
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

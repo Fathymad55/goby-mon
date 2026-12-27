@@ -56,6 +56,44 @@ void Painter::fillRoundRect(int x, int y, int w, int h, int r, uint32_t color) {
     }
 }
 
+void Painter::fillEllipse(int cx, int cy, int rx, int ry, uint32_t color) {
+    if (rx <= 0 || ry <= 0) return;
+    for (int dy = -ry; dy <= ry; ++dy) {
+        double f = 1.0 - (double)(dy * dy) / (double)(ry * ry);
+        if (f < 0.0) continue;
+        int half = (int)std::lround(rx * std::sqrt(f));
+        int y = cy + dy;
+        if (y < 0 || y >= h_) continue;
+        int x0 = std::max(0, cx - half), x1 = std::min(w_ - 1, cx + half);
+        uint32_t* row = buf_ + (size_t)y * w_;
+        for (int x = x0; x <= x1; ++x) row[x] = color;
+    }
+}
+
+void Painter::fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color) {
+    int minY = std::min(y0, std::min(y1, y2)), maxY = std::max(y0, std::max(y1, y2));
+    auto edge = [](int ax, int ay, int bx, int by, int y, double* out) {
+        if (ay == by) return false;
+        if (y < std::min(ay, by) || y > std::max(ay, by)) return false;
+        double f = (double)(y - ay) / (double)(by - ay);
+        *out = ax + (bx - ax) * f;
+        return true;
+    };
+    for (int y = std::max(0, minY); y <= std::min(h_ - 1, maxY); ++y) {
+        double xs[3];
+        int n = 0;
+        if (edge(x0, y0, x1, y1, y, &xs[n])) ++n;
+        if (edge(x1, y1, x2, y2, y, &xs[n])) ++n;
+        if (edge(x2, y2, x0, y0, y, &xs[n])) ++n;
+        if (n < 2) continue;
+        double lo = xs[0], hi = xs[0];
+        for (int i = 1; i < n; ++i) { lo = std::min(lo, xs[i]); hi = std::max(hi, xs[i]); }
+        int a = std::max(0, (int)std::floor(lo)), b = std::min(w_ - 1, (int)std::ceil(hi));
+        uint32_t* row = buf_ + (size_t)y * w_;
+        for (int x = a; x <= b; ++x) row[x] = color;
+    }
+}
+
 void Painter::strokeRect(int x, int y, int w, int h, uint32_t color, int t) {
     fillRect(x, y, w, t, color);
     fillRect(x, y + h - t, w, t, color);

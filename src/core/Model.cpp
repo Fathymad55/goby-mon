@@ -99,8 +99,17 @@ int TimelineModel::addTrack(TrackKind kind) {
     if (kind == TrackKind::Video) snprintf(name, sizeof name, "V%d", videoCount + 1);
     else snprintf(name, sizeof name, "A%d", audioCount + 1);
     t.name = name;
-    tracks.insert(tracks.begin(), t);   // video tracks stack upward, like Camtasia
-    return 0;
+    if (kind == TrackKind::Video) {
+        // Video stacks upward, like Camtasia and Premiere.
+        tracks.insert(tracks.begin(), t);
+        return 0;
+    }
+    // Audio goes under the last video track, never above it.
+    int at = (int)tracks.size();
+    for (int i = 0; i < (int)tracks.size(); ++i)
+        if (tracks[i].kind == TrackKind::Video) at = i + 1;
+    tracks.insert(tracks.begin() + at, t);
+    return at;
 }
 
 namespace {
@@ -495,6 +504,11 @@ bool TimelineModel::moveGroup(int group, Seconds delta) {
         for (auto& c : tr.clips)
             if (c.group == group) { c.start = std::max(0.0, c.start + delta); any = true; }
     return any;
+}
+
+bool TimelineModel::locked(int trackIndex) const {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return false;
+    return tracks[trackIndex].locked;
 }
 
 int TimelineModel::groupSize(int group) const {

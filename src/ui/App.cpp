@@ -170,7 +170,9 @@ App::Layout App::layout() const {
     Layout L;
     // The timeline takes a third of the window at most: the preview keeps the
     // room it needs to stay the biggest thing on screen.
-    L.timelineH = std::max(180, std::min(320, (height_ - L.headerH - L.transportH) * 34 / 100));
+    // The timeline is the main working surface: it takes 44% of the window so a
+    // real stack of tracks is visible without scrolling.
+    L.timelineH = std::max(200, std::min(420, (height_ - L.headerH - L.transportH) * 44 / 100));
     L.timelineTop = height_ - L.statusH - L.timelineH;
     L.transportTop = L.timelineTop - L.transportH;
     L.contentTop = L.headerH + L.menuH;
@@ -203,7 +205,7 @@ int App::xAtTime(double t) const {
 int App::trackAtY(int y, const Layout& L) const {
     int lanesTop = L.timelineTop + L.rulerH;
     if (y < lanesTop) return -1;
-    int idx = (y - lanesTop) / L.trackH;
+    int idx = (y - lanesTop + laneScrollY_) / trackH_;
     if (idx < 0 || idx >= (int)model_.tracks.size()) return -1;
     return idx;
 }
@@ -444,65 +446,106 @@ void App::applyDemoM5() {
 }
 
 void App::applyDemoM6() {
-    // The state the milestone report has to show: thumbnails in the video
-    // clips, taller rows, a motion path with three points, a grouped pair, a
-    // callout with its pointer, an animation bar and the new export dialog.
+    // The professional shape the user pointed at: a stack of tracks with real
+    // heads, clips carrying their own badges, big waveforms and markers.
     applyDemoM5();
-    trackH_ = 78;
+    trackH_ = 38;
     scopes_ = false;
+    activeTool_ = 0;
+
+    // Two more video tracks above, so the stack reads like an edit, not a demo.
+    model_.addTrack(TrackKind::Video);   // becomes the top row
+    // A2..A6 with their own audio clips: the vertical scroll and the fixed head
+    // column only make sense with a real stack.
+    for (int k = 2; k <= 6; ++k) {
+        int ti = model_.addTrack(TrackKind::Audio);
+        Clip c;
+        c.id = "audio-" + std::to_string(k);
+        c.name = k % 2 ? "موسيقى" : "صوت";
+        c.srcPath = mediaA_;
+        c.kind = TrackKind::Audio;
+        c.type = ClipType::Video;   // the file is a video; the track is audio
+        c.start = 0.6 * k;
+        c.duration = 5.0 - 0.3 * k;
+        c.color = 0xff3f9e6b;
+        model_.tracks[ti].clips.push_back(c);
+    }
+
+    // Names follow the real order: video top-down, then audio.
+    {
+        int vn = 0, an = 0;
+        int videos = 0;
+        for (const auto& tr : model_.tracks) if (tr.kind == TrackKind::Video) ++videos;
+        for (auto& tr : model_.tracks) {
+            if (tr.kind == TrackKind::Video) tr.name = "V" + std::to_string(videos - vn++);
+            else tr.name = "A" + std::to_string(++an);
+        }
+    }
+
+    // Motion on the first video clip: three points, and a motion path on screen.
     Clip* first = nullptr;
     for (int ti = 0; ti < (int)model_.tracks.size() && !first; ++ti)
         for (int ci = 0; ci < (int)model_.tracks[ti].clips.size(); ++ci)
-            if (model_.tracks[ti].clips[ci].type == ClipType::Video) {
+            if (model_.tracks[ti].clips[ci].type == ClipType::Video &&
+                model_.tracks[ti].kind == TrackKind::Video) {
                 first = &model_.tracks[ti].clips[ci];
                 break;
             }
     if (first) {
-        // Three points: start left, drift right, settle centre.
         AnimKey a, b, c3;
-        a.t = 0.0; a.posX = 0.34; a.posY = 0.52; a.scale = 1.0; a.opacity = 1.0;
+        a.t = 0.0; a.posX = 0.36; a.posY = 0.52; a.scale = 1.0; a.opacity = 1.0;
         b.t = first->duration * 0.5; b.posX = 0.56; b.posY = 0.44; b.scale = 1.06; b.opacity = 1.0;
         c3.t = first->duration; c3.posX = 0.5; c3.posY = 0.5; c3.scale = 1.12; c3.opacity = 1.0;
         first->anim = {a, b, c3};
-        // Speed on the second video clip, so the badge shows on the timeline.
+        first->speed = 1.5;   // shows the speed badge on the clip
     }
-    // A callout on the upper track, with its pointer aimed at the picture.
-    int track = -1;
+
+    // A callout on the upper video track, with its pointer aimed at the picture.
+    int vtop = -1;
     for (int i = 0; i < (int)model_.tracks.size(); ++i)
-        if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
-    if (track >= 0) {
-        int idx = model_.addTextClip(track, 0.5, 4.0);
+        if (model_.tracks[i].kind == TrackKind::Video) { vtop = i; break; }
+    if (vtop >= 0) {
+        int idx = model_.addTextClip(vtop, 0.5, 4.0);
         if (idx >= 0) {
-            Clip& c = model_.tracks[track].clips[idx];
+            Clip& c = model_.tracks[vtop].clips[idx];
             c.text.text = "افتكاسة جديدة";
             c.text.sizePx = 64;
-            c.text.paper = 0xff101318;
+            c.text.paper = 1;
             c.text.paperColor = 0xff101318;
             c.text.paperPad = 30;
             c.text.posX = 0.5;
             c.text.posY = 0.24;
+            c.text.shape = 2;   // speech bubble
             c.text.tip = 1;
             c.text.tipX = 0.46;
             c.text.tipY = 0.46;
             c.name = c.text.text;
         }
     }
-    // Two grouped clips: dragging one brings the other.
-    if (model_.tracks.size() >= 2 && !model_.tracks[1].clips.empty()) {
-        Clip& v = model_.tracks[1].clips[0];
-        std::vector<std::string> ids{v.id};
-        if (model_.tracks.size() >= 3 && !model_.tracks[2].clips.empty())
-            ids.push_back(model_.tracks[2].clips[0].id);
+
+    // Markers on the ruler, the way an edit carries its beats.
+    model_.markers.clear();
+    for (double mt : {2.0, 6.5, 11.0, 14.0}) model_.markers.push_back(Marker{mt, ""});
+
+    // One grouped pair, so the group mark shows on the clips.
+    if (model_.tracks.size() >= 3 && !model_.tracks[1].clips.empty() && !model_.tracks[2].clips.empty()) {
+        std::vector<std::string> ids{model_.tracks[1].clips[0].id, model_.tracks[2].clips[0].id};
         model_.assignGroup(ids);
     }
-    // The animation preset slot holds something, so "apply" is not a dead end.
     if (first) animPresets_[0] = first->anim;
+
     seek(3.2);
     if (first) {
         int ti2 = -1, ci2 = -1;
         if (model_.findById(first->id, &ti2, &ci2)) selectClip(ti2, ci2);
     }
     showMotionPath_ = true;
+    // The cut tool is armed and its cursor parked over a clip, so the capture
+    // shows the razor exactly where it would cut.
+    activeTool_ = 1;
+    Layout dl = layout();
+    mouseX_ = xAtTime(6.0);
+    mouseY_ = dl.timelineTop + dl.rulerH + 18;
     dirty_ = true;
 }
 
@@ -1353,8 +1396,40 @@ void App::runAction(int action) {
         case ActExportFocusPath:
             pathFocused_ = true;
             break;
+        case ActZoomFit: {
+            double dur = std::max(1.0, model_.duration());
+            double laneW = (double)(width_ - layout().laneX - 24);
+            zoom_ = std::max(4.0, std::min(400.0, laneW / dur));
+            scroll_ = 0.0;
+            break;
+        }
         default:
             break;
+    }
+    // Per-track switches and the tool strip: contiguous ranges of actions.
+    if (action >= ActTrackMuteFirst && action < ActTrackMuteFirst + 32) {
+        int i = action - ActTrackMuteFirst;
+        if (i < (int)model_.tracks.size()) model_.tracks[i].mute = !model_.tracks[i].mute;
+    } else if (action >= ActTrackSoloFirst && action < ActTrackSoloFirst + 32) {
+        int i = action - ActTrackSoloFirst;
+        if (i < (int)model_.tracks.size()) model_.tracks[i].solo = !model_.tracks[i].solo;
+    } else if (action >= ActTrackLockFirst && action < ActTrackLockFirst + 32) {
+        int i = action - ActTrackLockFirst;
+        if (i < (int)model_.tracks.size()) model_.tracks[i].locked = !model_.tracks[i].locked;
+    } else if (action >= ActTrackHideFirst && action < ActTrackHideFirst + 32) {
+        int i = action - ActTrackHideFirst;
+        if (i < (int)model_.tracks.size()) model_.tracks[i].hidden = !model_.tracks[i].hidden;
+    } else if (action >= ActToolFirst && action < ActToolFirst + 8) {
+        activeTool_ = action - ActToolFirst;
+    } else if (action >= ActCalloutShapeFirst && action < ActCalloutShapeFirst + 6) {
+        if (Clip* c = selectedClip()) {
+            if (c->type == ClipType::Text) {
+                pushUndo();
+                c->text.shape = action - ActCalloutShapeFirst;
+                if (c->text.shape != 0 && c->text.paper == 0) c->text.paper = 1;
+                if (c->text.paperColor == 0) c->text.paperColor = 0xff101318;
+            }
+        }
     }
     dirty_ = true;
 }
@@ -1431,8 +1506,11 @@ void App::handleEvent(const InputEvent& ev) {
             if (ev.y >= L.timelineTop && ev.x < L.laneX) {
                 int track = trackAtY(ev.y, L);
                 if (track >= 0 && track < (int)model_.tracks.size()) {
-                    if (ev.shift) model_.tracks[track].solo = !model_.tracks[track].solo;
-                    else model_.tracks[track].mute = !model_.tracks[track].mute;
+                    // The head selects the whole row; the small switches do the rest.
+                    selTrack_ = track;
+                    if (track < (int)model_.tracks.size() && !model_.tracks[track].clips.empty())
+                        selClip_ = 0;
+                    selIds_.clear();
                     dirty_ = true;
                     break;
                 }
@@ -1463,6 +1541,37 @@ void App::handleEvent(const InputEvent& ev) {
                 }
                 double t = timeAtX(ev.x);
                 Clip* hit = model_.clipAt(track, t);
+                if (hit && activeTool_ == 1) {
+                    // Razor: cut exactly where the pointer is. The cut honours
+                    // the magnet, and the tool returns to the arrow unless the
+                    // user holds Shift to keep cutting.
+                    auto& clips = model_.tracks[track].clips;
+                    int idx = (int)(hit - clips.data());
+                    double cutAt = t;
+                    if (snapEnabled_) {
+                        double snapped = model_.snap(t, snapPixels_ / zoom_, hit);
+                        if (std::fabs(snapped - t) > 1e-6) {
+                            cutAt = snapped;
+                            snapLine_ = true;
+                            snapLineT_ = snapped;
+                        }
+                    }
+                    pushUndo();
+                    if (model_.splitClip(track, idx, cutAt)) {
+                        // The half after the cut keeps its own waveform window and
+                        // badges, because split copies the clip and shifts inPoint.
+                        selectClip(track, idx + 1);
+                    }
+                    if (!ev.shift) activeTool_ = 0;
+                    dirty_ = true;
+                    break;
+                }
+                if (hit && model_.locked(track)) {
+                    // A locked track does not move; it still selects.
+                    auto& clips = model_.tracks[track].clips;
+                    selectClip(track, (int)(hit - clips.data()));
+                    break;
+                }
                 if (hit) {
                     auto& clips = model_.tracks[track].clips;
                     int idx = (int)(hit - clips.data());
@@ -1519,6 +1628,8 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::MouseMove: {
+            mouseX_ = ev.x;
+            mouseY_ = ev.y;
             if (drag_ == Drag::None) {
                 int hot = hotAt(ev.x, ev.y);
                 int act = hot >= 0 ? hots_[hot].action : ActNone;
@@ -1742,6 +1853,8 @@ void App::handleEvent(const InputEvent& ev) {
                     break;
                 }
             }
+            if (!ev.ctrl && (ev.ch == 'c' || ev.ch == 'C')) { activeTool_ = 1; dirty_ = true; break; }
+            if (!ev.ctrl && (ev.ch == 'v' || ev.ch == 'V')) { activeTool_ = 0; dirty_ = true; break; }
             if (ev.key == Key::Space) togglePlay();
             else if (ev.key == Key::Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
             else if (ev.key == Key::Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
@@ -2024,6 +2137,12 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     static const char* styleNames[8] = {"كابشن أبيض", "كابشن أصفر", "كارت أسود", "عنوان كبير",
                                         "كريديت", "كاريوكي", "آلة كاتبة", "تظليل أخضر"};
     for (int i = 0; i < 8; ++i) row(styleNames[i], "", ActTextStyleFirst + i, hasSel, kText);
+    }
+
+    if (activeTab_ == 3) {
+    section("شكل الكول أوت");
+    static const char* shapeNames[6] = {"بدون شكل", "كارت", "فقاعة كلام", "سهم", "بيدج", "شريط"};
+    for (int i = 0; i < 6; ++i) row(shapeNames[i], "", ActCalloutShapeFirst + i, hasSel, kAccent);
     }
 
     if (activeTab_ == 2) {
@@ -2480,141 +2599,230 @@ void App::drawTransport(Painter& p, const Layout& L) {
     p.text("تكبير", zx + 64, zy + 6, 11, kTextDim);
 }
 
+namespace {
+
+// Small 12x12 stroke glyphs for the track heads and the tool strip. Drawn with
+// hairlines so they stay legible at any row height.
+void glyphPadlock(goby::Painter& p, int x, int y, uint32_t c, bool closed) {
+    p.strokeRect(x + 2, y + 5, 8, 6, c);
+    if (closed) {
+        p.fillRect(x + 4, y + 2, 1, 3, c);
+        p.fillRect(x + 7, y + 2, 1, 3, c);
+        p.fillRect(x + 4, y + 2, 4, 1, c);
+    } else {
+        p.fillRect(x + 7, y + 2, 1, 3, c);
+        p.fillRect(x + 7, y + 2, 3, 1, c);
+    }
+}
+
+void glyphEye(goby::Painter& p, int x, int y, uint32_t c, bool open) {
+    for (int dx = 0; dx < 10; ++dx) {
+        int dy = (int)(2.0 - 2.0 * (1.0 - std::abs(dx - 5) / 5.0));
+        p.fillRect(x + dx, y + 3 + dy, 1, 1, c);
+        p.fillRect(x + dx, y + 7 - dy, 1, 1, c);
+    }
+    if (open) p.fillRect(x + 4, y + 4, 3, 3, c);
+    else p.fillRect(x + 2, y + 7, 8, 1, c);
+}
+
+void glyphMic(goby::Painter& p, int x, int y, uint32_t c) {
+    p.fillRect(x + 4, y + 2, 3, 6, c);
+    p.fillRect(x + 2, y + 7, 1, 2, c);
+    p.fillRect(x + 8, y + 7, 1, 2, c);
+    p.fillRect(x + 2, y + 9, 7, 1, c);
+}
+
+void glyphMagnet(goby::Painter& p, int x, int y, uint32_t c) {
+    p.fillRect(x + 1, y + 2, 2, 7, c);
+    p.fillRect(x + 7, y + 2, 2, 7, c);
+    p.fillRect(x + 1, y + 8, 8, 2, c);
+    p.fillRect(x + 3, y + 1, 4, 2, c);
+}
+
+} // namespace
+
 void App::drawTimeline(Painter& p, const Layout& L) {
     int top = L.timelineTop;
-    p.fillRect(0, top, width_, L.timelineH, rgb(0x16, 0x1a, 0x20));
-    p.hline(0, width_, top, kBorder);
+    int lanesTop = top + L.rulerH;
+    int lanesBottom = top + L.timelineH;
+    int lanesH = lanesBottom - lanesTop;
+
+    // A neutral grey body with hairline separators: the chrome stays quiet so
+    // the clips carry the colour.
+    p.fillRect(0, top, width_, L.timelineH, rgb(0x1f, 0x21, 0x24));
+    p.hline(0, width_, top, rgb(0x33, 0x36, 0x3a));
 
     // ---- ruler
-    p.fillRect(0, top, width_, L.rulerH, rgb(0x1c, 0x21, 0x29));
+    p.fillRect(0, top, width_, L.rulerH, rgb(0x26, 0x29, 0x2d));
     double pxPerSec = zoom_;
     double step = 1.0;
-    while (step * pxPerSec < 56) step *= 2.0;
+    while (step * pxPerSec < 74) step *= 2.0;
     double first = std::floor(scroll_ / step) * step;
     for (double t = first; t < scroll_ + (width_ - L.laneX) / pxPerSec + step; t += step) {
         int x = xAtTime(t);
         if (x < L.laneX) continue;
-        p.vline(x, top + 6, top + L.rulerH, rgb(0x39, 0x41, 0x4d));
-        p.text(timecode(t).substr(3, 5), x + 4, top + 5, 10, rgb(0x9a, 0xa5, 0xb6));
+        p.vline(x, top + 12, top + L.rulerH, rgb(0x44, 0x48, 0x4e));
+        std::string tc = timecode(t);
+        p.text(step >= 1.0 ? tc.substr(3, 5) : tc.substr(3), x + 4, top + 2, 10, rgb(0xb6, 0xbc, 0xc4));
+    }
+    // Marker flags above the ruler.
+    for (const auto& mk : model_.markers) {
+        int mx = xAtTime(mk.t);
+        if (mx < L.laneX) continue;
+        p.fillRect(mx, top + 2, 1, L.rulerH - 2, rgb(0x7f, 0x8f, 0x9e));
+        p.fillTriangle(mx, top + 2, mx + 7, top + 2, mx, top + 9, rgb(0xd6, 0x8c, 0x5a));
     }
 
-    int lanesTop = top + L.rulerH;
-    int lanesBottom = top + L.timelineH;
-    int lanesH = lanesBottom - lanesTop;
+    // Zoom control at the ruler's right end, with a Fit button.
+    {
+        int bx = width_ - 8;
+        auto chip = [&](const char* label, int action, int w) {
+            bx -= w;
+            p.fillRoundRect(bx, top + 4, w, L.rulerH - 8, 4, rgb(0x2f, 0x33, 0x38));
+            p.textCentered(label, bx + w / 2, top + 7, 11, rgb(0xd2, 0xd7, 0xdd), true);
+            addHot(bx, top + 4, w, L.rulerH - 8, action, true);
+            bx -= 4;
+        };
+        char zl[16];
+        snprintf(zl, sizeof zl, "%.0f%%", zoom_ / 52.0 * 100.0);
+        chip("+", ActZoomIn, 24);
+        chip(zl, ActNone, 46);
+        chip("-", ActZoomOut, 24);
+        chip("ملاءمة", ActZoomFit, 52);
+        bx -= 6;
+        p.fillRect(bx, top + 6, 1, L.rulerH - 12, rgb(0x3c, 0x40, 0x46));
+    }
+
     int contentH = (int)model_.tracks.size() * trackH_;
     int maxScroll = std::max(0, contentH - lanesH);
     laneScrollY_ = std::max(0, std::min(laneScrollY_, maxScroll));
+    p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, rgb(0x1b, 0x1d, 0x20));
 
-    // No dead black under the lanes: the timeline panel runs to the window edge.
-    p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, rgb(0x14, 0x16, 0x1a));
+    // ---- tool strip down the left edge
+    p.fillRect(0, top, L.toolStripW, L.timelineH, rgb(0x24, 0x27, 0x2b));
+    p.vline(L.toolStripW - 1, top, lanesBottom, rgb(0x33, 0x36, 0x3a));
+    {
+        static const char* names[4] = {"سهم", "مشرط", "نص", "يد"};
+        int ty = lanesTop + 6;
+        for (int i = 0; i < 4; ++i) {
+            bool on = activeTool_ == i;
+            p.fillRoundRect(4, ty, L.toolStripW - 8, 26, 4, on ? rgb(0x3d, 0x5a, 0x78) : rgb(0x2b, 0x2e, 0x33));
+            uint32_t ic = on ? rgb(0xea, 0xf1, 0xf8) : rgb(0xa8, 0xb0, 0xba);
+            int cx = L.toolStripW / 2 - 6, cy = ty + 7;
+            if (i == 0) {           // arrow
+                p.fillTriangle(cx + 1, cy, cx + 1, cy + 11, cx + 9, cy + 7, ic);
+                p.fillRect(cx + 2, cy + 7, 3, 3, ic);
+            } else if (i == 1) {    // razor
+                p.fillRect(cx + 1, cy + 1, 2, 6, ic);
+                p.fillRect(cx + 1, cy + 9, 9, 2, ic);
+            } else if (i == 2) {    // text
+                p.fillRect(cx, cy, 11, 2, ic);
+                p.fillRect(cx + 5, cy, 2, 11, ic);
+            } else {                // hand
+                p.fillRect(cx + 2, cy + 3, 7, 8, ic);
+                p.fillRect(cx + 2, cy, 2, 5, ic);
+            }
+            addHot(4, ty, L.toolStripW - 8, 26, ActToolFirst + i, true);
+            (void)names;
+            ty += 30;
+        }
+    }
 
+    // ---- tracks
     for (int i = 0; i < (int)model_.tracks.size(); ++i) {
         int ty = lanesTop + i * trackH_ - laneScrollY_;
-        if (ty + trackH_ < lanesTop || ty > lanesBottom) continue;   // scrolled out of view
-        const Track& tr = model_.tracks[i];
-        // Lanes are clipped by hand: anything above lanesTop or below the panel
-        // would otherwise paint over the ruler and the panels above it.
+        if (ty + trackH_ < lanesTop || ty > lanesBottom) continue;
+        Track& tr = model_.tracks[i];
         int clipTop = std::max(ty, lanesTop);
         int clipBot = std::min(ty + trackH_, lanesBottom);
         if (clipBot <= clipTop) continue;
 
-        p.fillRect(0, clipTop, L.laneX, clipBot - clipTop, kPanel);
+        bool selRow = (selTrack_ == i);
+        p.fillRect(L.toolStripW, clipTop, L.laneX - L.toolStripW, clipBot - clipTop,
+                   selRow ? rgb(0x2e, 0x36, 0x40) : rgb(0x28, 0x2b, 0x30));
         p.fillRect(L.laneX, clipTop, width_ - L.laneX, clipBot - clipTop,
-                   i % 2 == 0 ? rgb(0x18, 0x1d, 0x24) : rgb(0x15, 0x19, 0x1f));
-        p.hline(0, width_, ty + trackH_ - 1, rgb(0x22, 0x28, 0x31));
+                   selRow ? rgb(0x2a, 0x30, 0x38)
+                          : (i % 2 == 0 ? rgb(0x22, 0x25, 0x29) : rgb(0x1f, 0x22, 0x26)));
+        p.hline(0, width_, ty + trackH_ - 1, rgb(0x2c, 0x30, 0x35));
+        if (selRow) p.fillRect(L.toolStripW, ty, 3, trackH_ - 1, kAccent);
 
-        int headType = tr.kind == TrackKind::Audio ? 1 : 0;
-        for (const auto& hc : tr.clips) {
-            if (hc.type == ClipType::Text) { headType = 2; break; }
-            if (hc.type == ClipType::Image) { headType = 3; break; }
-        }
+        // Track head: label, then the switches Premiere puts there.
         if (ty >= lanesTop) {
-            iconTrack(p, 14, ty + 8, headType, kTextDim);
-            p.text(tr.name, 30, ty + 10, 13, kText, true);
-            p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 30, 10, kTextDim);
-            p.fillRect(16, ty + 46, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
-            // Mute and solo badges: click the header to mute, shift-click to solo.
-            int bx = L.laneX - 46;
-            p.fillRoundRect(bx, ty + 8, 18, 16, 4, tr.mute ? rgb(0x6a, 0x2f, 0x33) : kPanelAlt);
-            p.textCentered("M", bx + 9, ty + 10, 10, tr.mute ? rgb(0xf0, 0xb0, 0xb0) : kTextDim, true);
-            p.fillRoundRect(bx + 22, ty + 8, 18, 16, 4, tr.solo ? rgb(0x5c, 0x54, 0x22) : kPanelAlt);
-            p.textCentered("S", bx + 31, ty + 10, 10, tr.solo ? rgb(0xf0, 0xe0, 0xa0) : kTextDim, true);
+            uint32_t kindColor = tr.kind == TrackKind::Audio ? rgb(0x5f, 0xa8, 0x7a) : rgb(0x54, 0x8e, 0xb4);
+            p.fillRoundRect(L.toolStripW + 6, ty + 6, 30, 18, 4, kindColor);
+            p.textCentered(tr.name, L.toolStripW + 21, ty + 8, 11, rgb(0x12, 0x15, 0x18), true);
+            int bx2 = L.toolStripW + 44;
+            auto toggle = [&](int x, bool on, int action) {
+                if (on) p.fillRoundRect(x - 2, ty + 6, 18, 18, 3, rgb(0x46, 0x51, 0x5e));
+                addHot(x - 2, ty + 6, 18, 18, action, true);
+            };
+            glyphPadlock(p, bx2, ty + 8, tr.locked ? rgb(0xf0, 0xc8, 0x8a) : rgb(0x8b, 0x93, 0x9d),
+                         tr.locked);
+            toggle(bx2, tr.locked, ActTrackLockFirst + i);
+            glyphEye(p, bx2 + 20, ty + 8, tr.hidden ? rgb(0x7c, 0x84, 0x8e) : rgb(0xc6, 0xcd, 0xd6),
+                     !tr.hidden);
+            toggle(bx2 + 20, tr.hidden, ActTrackHideFirst + i);
+            p.textCentered("M", bx2 + 44, ty + 8, 11,
+                           tr.mute ? rgb(0xf0, 0xb0, 0xb0) : rgb(0x8b, 0x93, 0x9d), true);
+            toggle(bx2 + 36, tr.mute, ActTrackMuteFirst + i);
+            p.textCentered("S", bx2 + 64, ty + 8, 11,
+                           tr.solo ? rgb(0xf0, 0xe0, 0xa0) : rgb(0x8b, 0x93, 0x9d), true);
+            toggle(bx2 + 56, tr.solo, ActTrackSoloFirst + i);
+            if (tr.kind == TrackKind::Audio)
+                glyphMic(p, bx2 + 78, ty + 9, rgb(0xa8, 0xb0, 0xba));
+            if (trackH_ >= 56) {
+                char info[48];
+                snprintf(info, sizeof info, "%d مقطع", (int)tr.clips.size());
+                p.textRight(info, L.laneX - 10, ty + trackH_ - 16, 10, rgb(0x76, 0x7e, 0x88));
+            }
         }
+
+        if (tr.hidden) continue;   // a hidden track shows its head, not its clips
 
         for (int ci = 0; ci < (int)tr.clips.size(); ++ci) {
             const Clip& c = tr.clips[ci];
             int x0 = xAtTime(c.start);
             int x1 = xAtTime(c.start + c.duration);
             int cw = std::max(6, x1 - x0);
-            int cy = ty + 6, ch = trackH_ - 16;
+            int cy = ty + 4, ch = trackH_ - 10;
             if (cy + ch < lanesTop || cy > lanesBottom) continue;
             bool sel = isSelected(c.id) || (selTrack_ == i && selClip_ == ci);
             uint32_t base = clipColor(theme(),
                                       c.type == ClipType::Audio || c.kind == TrackKind::Audio ? 1
                                       : c.type == ClipType::Text ? 2
                                       : c.type == ClipType::Image ? 3 : 0, i);
-            const Theme& th = theme();
-            if (th.strokeClips) {
-                // Neutral palette: a thin stroke over a translucent fill, so the
-                // lanes stay quiet and only the selection lights up.
-                p.fillRoundRect(x0, cy, cw, ch, 6, base);
-                p.strokeRect(x0, cy, cw, ch, sel ? th.accent : th.border);
-                if (sel) p.strokeRect(x0 + 1, cy + 1, cw - 2, ch - 2, th.accent);
-            } else {
-                p.fillRoundRect(x0, cy, cw, ch, 6, sel ? rgb(0x35, 0x53, 0x77) : base);
-                p.fillRoundRect(x0, cy, 3, ch, 3, sel ? th.accent : rgb(0xd8, 0xe2, 0xee));
-                if (sel) p.strokeRect(x0, cy, cw, ch, th.accent, 2);
-            }
+            if (c.kind == TrackKind::Audio) base = rgb(0x2f, 0x6d, 0x4f);
+            else if (c.type == ClipType::Text) base = rgb(0x5b, 0x45, 0x72);
+            else if (c.type == ClipType::Image) base = rgb(0x6b, 0x55, 0x3a);
+            else base = rgb(0x1f, 0x6a, 0x8c);
+            p.fillRoundRect(x0, cy, cw, ch, 3, sel ? rgb(0x2b, 0x6f, 0x94) : base);
+            p.fillRect(x0, cy, cw, 1, withAlpha(0x00ffffff, 40));
+            if (sel) p.strokeRect(x0, cy, cw, ch, rgb(0xa8, 0xd8, 0xf0), 2);
 
-            // Filmstrip: real frames from the clip's own window, repeated
-            // across the clip, so a video clip reads as video at a glance.
+            // Filmstrip inside video clips.
             if (c.type == ClipType::Video && c.kind == TrackKind::Video && cw > 40 && ch > 20) {
                 const std::vector<Thumb>& strip = thumbStripFor(c);
                 if (!strip.empty()) {
                     const Thumb& t0 = strip.front();
-                    int tw = std::max(20, ch * t0.w / t0.h);
-                    int gap = 2;
-                    int slots = std::max(1, (cw - 4) / (tw + gap));
+                    int tw = std::max(18, (ch - 4) * t0.w / std::max(1, t0.h));
+                    int slots = std::max(1, (cw - 2) / (tw + 1));
                     for (int k = 0; k < slots; ++k) {
-                        int tx2 = x0 + 2 + k * (tw + gap);
-                        if (tx2 + tw > x0 + cw - 2) break;
+                        int tx2 = x0 + 1 + k * (tw + 1);
+                        if (tx2 + tw > x0 + cw - 1) break;
                         const Thumb& t = strip[(size_t)k % strip.size()];
-                        p.drawImageFit(t.px.data(), t.w, t.h, tx2, cy + 1, tw, ch - 2);
+                        p.drawImageFit(t.px.data(), t.w, t.h, tx2, cy + 2, tw, ch - 4);
                     }
                 }
             }
 
             if (!c.anim.empty() && cw > 30) {
-                // Animation bar: the span the keyframes cover, with its ends grabbable.
                 int ax3 = x0 + (int)(c.anim.front().t * zoom_);
                 int bx4 = x0 + (int)(c.anim.back().t * zoom_);
-                p.fillRect(ax3, cy - 6, std::max(4, bx4 - ax3), 4, kAccent);
-                p.fillRect(ax3 - 2, cy - 8, 5, 8, kAccent);
-                p.fillRect(bx4 - 2, cy - 8, 5, 8, kAccent);
+                p.fillRect(ax3, cy - 4, std::max(4, bx4 - ax3), 3, rgb(0xff, 0xc8, 0x5a));
             }
-            if (c.group != 0 && cw > 16) {
-                // A small chain mark: this clip moves with others.
-                int gx = x0 + 6;
-                p.fillRoundRect(gx, cy + ch - 14, 9, 9, 2, withAlpha(0x00ffffff, 90));
-                p.fillRect(gx + 2, cy + ch - 11, 5, 2, 0x00101518);
-            }
-            if (cw > 46) {
-                std::string label = c.name;
-                if (c.freeze) label = "❄ " + label;
-                else if (c.speed > 1.01 || c.speed < 0.99) {
-                    char sp[32];
-                    snprintf(sp, sizeof sp, " %.2fx", c.speed);
-                    label += sp;
-                }
-                p.textRight(label, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
-            }
-            if (cw > 96 && ch > 34) {
-                char dur[24];
-                snprintf(dur, sizeof dur, "%.1fث", c.duration);
-                p.text(dur, x0 + 8, cy + ch - 15, 10, withAlpha(0x00ffffffu, 150) & 0x00ffffffu);
-            }
-            // Waveform for every clip that really has sound: the audio lanes and
-            // the video clips that carry an audio stream too.
+
+            // Waveform: the whole clip height on audio rows, a strip under the
+            // frames on video rows. Both from the file's own audio.
             const std::vector<float>& clipPeaks = waveFor(c.srcPath);
             bool hasSound = false;
             float peakMax = 0.0f;
@@ -2622,61 +2830,88 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 if (v > 0.002f) hasSound = true;
                 if (v > peakMax) peakMax = v;
             }
-            // Quiet footage still gets a readable wave: scale to the loudest
-            // point of the file instead of drawing a flat line.
             if (peakMax > 0.0f) peakMax = 1.0f / peakMax;
             if (hasSound && cw > 12) {
-                const std::vector<float>& peaks = clipPeaks;
-                bool isVideoRow = c.kind != TrackKind::Audio;
-                int laneH = isVideoRow ? std::max(12, ch * 2 / 5) : ch - 8;
-                int baseY = cy + ch - 2;
-                // A dark strip under the wave keeps it readable over the frames.
-                if (isVideoRow) p.fillRect(x0 + 2, baseY - laneH, cw - 4, laneH, withAlpha(0x000000, 130));
-                uint32_t waveColor = isVideoRow ? rgb(0x86, 0xe8, 0xff) : rgb(0x9d, 0xe0, 0xb8);
+                bool audioRow = c.kind == TrackKind::Audio;
+                int laneH = audioRow ? ch - 2 : std::max(12, ch * 2 / 5);
+                int baseY = cy + ch - 1;
+                if (!audioRow) p.fillRect(x0 + 1, baseY - laneH, cw - 2, laneH, withAlpha(0x000000, 130));
                 double fileDur = c.inPoint + c.duration;
                 for (const auto& tr2 : model_.tracks)
                     for (const auto& c2 : tr2.clips)
                         if (c2.srcPath == c.srcPath) fileDur = std::max(fileDur, c2.inPoint + c2.duration);
-                int bars = std::max(1, (cw - 6) / 2);
+                int bars = std::max(1, (cw - 4) / 2);
                 for (int b = 0; b < bars; ++b) {
                     double srcT = c.inPoint + (double)b / bars * c.duration;
-                    size_t pi = peaks.empty() || fileDur <= 0.0
+                    size_t pi = clipPeaks.empty() || fileDur <= 0.0
                                     ? 0
-                                    : (size_t)(srcT / fileDur * peaks.size());
-                    float v = peaks.empty() ? 0.2f : peaks[std::min(peaks.size() - 1, pi)];
+                                    : (size_t)(srcT / fileDur * clipPeaks.size());
+                    float v = clipPeaks.empty() ? 0.2f : clipPeaks[std::min(clipPeaks.size() - 1, pi)];
                     int bh = std::max(1, (int)(std::min(1.0f, v * peakMax) * (laneH - 1)));
-                    p.fillRect(x0 + 3 + b * 2, baseY - bh, 1, bh, waveColor);
+                    p.fillRect(x0 + 2 + b * 2, baseY - bh, 1, bh,
+                               audioRow ? rgb(0x7d, 0xe6, 0xa8) : rgb(0x9a, 0xe8, 0xff));
                 }
+            }
+
+            // Per-clip badges, on the clip itself.
+            {
+                int bx3 = x0 + cw - 4;
+                auto badge = [&](const char* t, uint32_t bg) {
+                    int w = p.textWidth(t, 9, true) + 8;
+                    bx3 -= w;
+                    if (bx3 < x0 + 2) return;
+                    p.fillRoundRect(bx3, cy + 2, w, 12, 3, bg);
+                    p.textCentered(t, bx3 + w / 2, cy + 2, 9, rgb(0x0e, 0x11, 0x14), true);
+                    bx3 -= 2;
+                };
+                if (cw > 70) {
+                    bool graded = std::fabs(c.grade.exposure) > 0.001 || std::fabs(c.grade.saturation) > 0.001 ||
+                                  std::fabs(c.grade.contrast) > 0.001 || c.grade.lumaKey > 0.0 ||
+                                  c.grade.blur > 0.0 || c.grade.vignette > 0.0 || !c.grade.lutPath.empty();
+                    if (graded) badge("fx", rgb(0xb8, 0xd0, 0x8a));
+                    if (!c.anim.empty() || !c.camera.empty()) badge("◇", rgb(0xff, 0xc8, 0x5a));
+                    if (c.freeze) badge("❄", rgb(0xa8, 0xd8, 0xf0));
+                    else if (c.speed > 1.01 || c.speed < 0.99) {
+                        char sp[16];
+                        snprintf(sp, sizeof sp, "%.2fx", c.speed);
+                        badge(sp, rgb(0xc8, 0xc0, 0xff));
+                    }
+                }
+                if (c.group != 0 && cw > 24) {
+                    p.fillRoundRect(x0 + 3, cy + 2, 9, 9, 2, withAlpha(0x00ffffff, 110));
+                    p.fillRect(x0 + 5, cy + 5, 5, 2, 0x00101418);
+                }
+            }
+
+            if (cw > 46) {
+                std::string label = c.name;
+                int labelY = cy + 2;
+                if (c.kind == TrackKind::Audio) labelY = cy + 2;
+                p.textRight(label, x0 + cw - 8, labelY, 11, rgb(0xf2, 0xf6, 0xfa));
+            }
+            if (cw > 110 && ch > 40 && c.type != ClipType::Video) {
+                char dur[24];
+                snprintf(dur, sizeof dur, "%.1fث", c.duration);
+                p.text(dur, x0 + 8, cy + ch - 14, 10, rgb(0xd6, 0xdd, 0xe6));
             }
         }
 
-        // The divider under the track head is the height handle.
         int dy = ty + trackH_ - 1;
-        bool hotRow = (hoverAction_ == ActNone);
         if (dy > lanesTop && dy < lanesBottom)
-            p.hline(0, L.laneX, dy, hotRow ? rgb(0x33, 0x3c, 0x48) : rgb(0x44, 0x52, 0x62));
+            p.hline(L.toolStripW, L.laneX, dy, rgb(0x33, 0x37, 0x3c));
     }
 
     // The strip under the last lane is a button, not dead space.
     {
         int ay = lanesTop + contentH - laneScrollY_;
-        if (ay + 28 < lanesBottom) {
-            p.fillRect(0, ay, L.laneX, 28, kPanel);
-            p.textRight("+ مسار جديد", L.laneX - 14, ay + 7, 11, kTextDim);
-            p.fillRect(L.laneX, ay, width_ - L.laneX, 28, rgb(0x16, 0x19, 0x1e));
-            addHot(0, ay, L.laneX, 28, ActAddVideoTrack, true);
+        if (ay + 26 < lanesBottom) {
+            p.fillRect(L.toolStripW, ay, L.laneX - L.toolStripW, 26, rgb(0x26, 0x29, 0x2d));
+            p.textRight("+ مسار جديد", L.laneX - 12, ay + 6, 11, rgb(0x9c, 0xa4, 0xae));
+            p.fillRect(L.laneX, ay, width_ - L.laneX, 26, rgb(0x1d, 0x20, 0x23));
+            addHot(L.toolStripW, ay, L.laneX - L.toolStripW, 26, ActAddVideoTrack, true);
         }
     }
 
-    // Beat and manual markers.
-    for (const auto& mk : model_.markers) {
-        int mx2 = xAtTime(mk.t);
-        if (mx2 < L.laneX) continue;
-        p.vline(mx2, lanesTop, lanesBottom, rgb(0x6a, 0x8f, 0xc8));
-        p.fillRoundRect(mx2 - 3, lanesTop - 6, 6, 6, 2, rgb(0x6a, 0x8f, 0xc8));
-    }
-
-    // Snapping indicator: a bright line exactly where the clip will land.
     if (snapLine_) {
         int sx = xAtTime(snapLineT_);
         if (sx >= L.laneX) {
@@ -2685,7 +2920,6 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         }
     }
 
-    // Rubber band over the lanes.
     if (drag_ == Drag::Rubber) {
         int bx0 = std::min(bandX0_, bandX1_), bx1 = std::max(bandX0_, bandX1_);
         int by0 = std::max(lanesTop, std::min(bandY0_, bandY1_));
@@ -2694,29 +2928,26 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         p.strokeRect(bx0, by0, std::max(1, bx1 - bx0), std::max(1, by1 - by0), rgb(0x6a, 0xa0, 0xff));
     }
 
-    // Playhead with its time readout, so the position is readable without
-    // looking down at the transport.
+    // Razor cursor: a blade line exactly where the cut will land, snapped the
+    // same way the cut itself snaps.
+    if (activeTool_ == 1 && mouseX_ >= L.laneX && mouseY_ >= lanesTop && mouseY_ <= lanesBottom) {
+        double t = timeAtX(mouseX_);
+        if (snapEnabled_) t = model_.snap(t, snapPixels_ / zoom_, nullptr);
+        int rx2 = xAtTime(t);
+        p.vline(rx2, lanesTop, lanesBottom, rgb(0xff, 0xe0, 0x8a));
+        p.fillRect(rx2 - 1, mouseY_ - 9, 2, 8, rgb(0xff, 0xe0, 0x8a));
+        p.fillRect(rx2 - 5, mouseY_ - 1, 10, 2, rgb(0xff, 0xe0, 0x8a));
+    }
+
     int px = xAtTime(currentTime());
     if (px >= L.laneX) {
-        p.vline(px, top + 4, lanesBottom, kPlayhead);
-        p.fillRoundRect(px - 6, top + 2, 12, 12, 3, kPlayhead);
+        p.vline(px, top + 2, lanesBottom, rgb(0xd8, 0x6a, 0x4a));
+        p.fillTriangle(px - 5, top + 1, px + 5, top + 1, px, top + 9, rgb(0xd8, 0x6a, 0x4a));
         std::string tc = timecode(currentTime());
         int tw = p.textWidth(tc, 11, true) + 12;
         int tx3 = std::min(width_ - tw - 2, px + 8);
-        p.fillRoundRect(tx3, top + 1, tw, 16, 4, withAlpha(kPlayhead, 235));
-        p.textCentered(tc, tx3 + tw / 2, top + 2, 11, rgb(0x10, 0x14, 0x18), true);
-    }
-
-    // Horizontal scrollbar under the lanes, so the visible window is obvious.
-    if (contentH > lanesH) {
-        int barH = 4;
-        int by = lanesBottom - barH;
-        int track = std::max(1, lanesH);
-        int thumbH = std::max(18, track * lanesH / contentH);
-        int thumbY = by - thumbH - 2;
-        (void)thumbY;
-        p.fillRect(L.laneX, lanesBottom - 2, width_ - L.laneX, 2, rgb(0x22, 0x28, 0x31));
-        (void)thumbH;
+        p.fillRoundRect(tx3, lanesTop + 1, tw, 15, 4, withAlpha(rgb(0xd8, 0x6a, 0x4a), 240));
+        p.textCentered(tc, tx3 + tw / 2, lanesTop + 2, 11, rgb(0x14, 0x10, 0x0e), true);
     }
 }
 

@@ -87,6 +87,9 @@ struct TextStyle {
     uint32_t paperColor = 0xff101318;
     int styleId = 0;          // index into the style presets
     TextAnim anim = TextAnim::None;
+    // Callout shape behind the text: 0 none (paper card if paper is set),
+    // 1 card, 2 speech bubble, 3 arrow, 4 badge (ellipse), 5 band.
+    int shape = 0;
     // Callout pointer: 0 none, 1..4 pointing down/up/left/right at a target.
     int tip = 0;
     double tipX = 0.5;        // where the pointer points, in frame fractions
@@ -148,6 +151,8 @@ struct Track {
     double pan = 0.0;      // -1 left .. +1 right
     bool mute = false;
     bool solo = false;
+    bool locked = false;   // clips cannot be moved or trimmed
+    bool hidden = false;   // clips are not drawn and not composited
 };
 
 // Marker on the timeline, from beat detection or placed by hand.
@@ -216,6 +221,8 @@ public:
     int assignGroup(const std::vector<std::string>& ids);
     bool moveGroup(int group, Seconds delta);
     int groupSize(int group) const;
+    // A locked track refuses every edit; the UI asks this before it moves a clip.
+    bool locked(int trackIndex) const;
 
     static TimelineModel demoProject(const std::string& mediaA, const std::string& mediaB);
 };

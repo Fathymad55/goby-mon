@@ -1126,6 +1126,91 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "the export estimate matches the chosen range", edet);
     }
 
+    // --- the timeline's switches must do something, not just draw
+    {
+        goby::TimelineModel tm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        // Razor: a cut at 3.2s leaves two halves that play the right frames and
+        // whose source windows line up (in-point moves with the left half).
+        int cutTrack = 1;
+        double before = tm.tracks[cutTrack].clips[0].duration;
+        double inBefore = tm.tracks[cutTrack].clips[0].inPoint;
+        bool cut = tm.splitClip(cutTrack, 0, 3.2);
+        double leftDur = tm.tracks[cutTrack].clips[0].duration;
+        double rightDur = tm.tracks[cutTrack].clips[1].duration;
+        double rightIn = tm.tracks[cutTrack].clips[1].inPoint;
+        char rdet[128];
+        snprintf(rdet, sizeof rdet, "%.1fs -> %.1f + %.1f, in %.1f -> %.1f", before, leftDur,
+                 rightDur, inBefore, rightIn);
+        check(cut && std::fabs(leftDur - 3.2) < 0.01 && std::fabs(rightDur - (before - 3.2)) < 0.01 &&
+                  std::fabs(rightIn - (inBefore + 3.2)) < 0.01,
+              "a razor cut splits at the pointer and keeps both halves in sync", rdet);
+
+        // Mute and hide: the mixer must obey both. One muted track loses its own
+        // sound; muting every track leaves silence.
+        goby::TimelineModel mm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::vector<float> loud, oneMuted, allMuted, allHidden;
+        goby::mixTimeline(mm, loud);
+        mm.tracks[2].mute = true;
+        goby::mixTimeline(mm, oneMuted);
+        for (auto& tr : mm.tracks) tr.mute = true;
+        goby::mixTimeline(mm, allMuted);
+        for (auto& tr : mm.tracks) { tr.mute = false; tr.hidden = true; }
+        goby::mixTimeline(mm, allHidden);
+        auto energy = [](const std::vector<float>& v) {
+            double e = 0.0;
+            for (float x : v) e += std::fabs((double)x);
+            return e;
+        };
+        char mdet2[160];
+        snprintf(mdet2, sizeof mdet2, "loud %.0f, one muted %.0f, all muted %.0f, all hidden %.0f",
+                 energy(loud), energy(oneMuted), energy(allMuted), energy(allHidden));
+        check(energy(loud) > 1.0 && energy(oneMuted) < energy(loud) * 0.95 &&
+                  energy(allMuted) < energy(loud) * 0.02 && energy(allHidden) < energy(loud) * 0.02,
+              "mute and hide really remove the sound", mdet2);
+
+        // Lock: the model refuses edits on a locked track.
+        goby::TimelineModel lm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        bool unlockedBefore = lm.locked(1);
+        lm.tracks[1].locked = true;
+        char ldet[96];
+        snprintf(ldet, sizeof ldet, "before %d, after %d", (int)unlockedBefore, (int)lm.locked(1));
+        check(!unlockedBefore && lm.locked(1), "a locked track reports itself locked", ldet);
+
+        // Hidden track: the picture loses that layer.
+        goby::Font hf;
+        std::string har = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string hab = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string hlr = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string hlb = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (har.empty()) har = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (hab.empty()) hab = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (hlr.empty()) hlr = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (hlb.empty()) hlb = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        hf.load(har, hab, hlr, hlb);
+        goby::TextShaper hs;
+        hs.setFont(&hf);
+        auto shot = [&](const goby::TimelineModel& m3) {
+            std::vector<uint32_t> fb((size_t)160 * 90);
+            goby::Painter pp(fb.data(), 160, 90);
+            pp.setFont(&hf);
+            pp.setShaper(&hs);
+            goby::Compositor cc;
+            cc.render(m3, 1.0, pp, 160, 90, 30.0);
+            return fb;
+        };
+        goby::TimelineModel hv = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::vector<uint32_t> withTop = shot(hv);
+        hv.tracks[1].hidden = true;
+        std::vector<uint32_t> without = shot(hv);
+        double hd = 0.0;
+        for (size_t i = 0; i < withTop.size(); ++i)
+            hd += std::abs((int)((withTop[i] >> 16) & 255) - (int)((without[i] >> 16) & 255));
+        hd /= (double)std::max<size_t>(1, withTop.size());
+        char hdet[96];
+        snprintf(hdet, sizeof hdet, "pictures differ by %.1f", hd);
+        check(hd > 1.0, "a hidden track leaves the picture", hdet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

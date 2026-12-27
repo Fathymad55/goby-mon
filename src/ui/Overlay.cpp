@@ -89,31 +89,58 @@ void drawTextClip(const Clip& c, double progress, Painter& p, int rx, int ry, in
     int cx = rx + (int)std::lround(st.posX * rw);
     int cy = ry + (int)std::lround(posY * rh) - lineH / 2;
 
-    // Paper card behind the caption.
-    if (st.paper) {
-        int tw = p.textWidth(shown, px, st.bold);
-        int pad = (int)std::lround(st.paperPad * (double)rh / 1080.0);
-        int bx = cx - tw / 2 - pad, bw = tw + pad * 2;
-        int by = cy - pad / 2, bh = lineH + pad;
-        uint32_t colour = st.paper == 2 ? 0xff1f7a4du : st.paperColor;
-        p.fillRoundRect(bx, by, bw, bh, std::max(4, pad / 2), colour);
-        // Callout: a pointer from the card to the thing it is talking about.
-        if (st.tip != 0) {
+    // The shape behind the caption: a card, a speech bubble, an arrow, a badge
+    // or a band. shape 0 with paper set keeps the old card behaviour.
+    int tw = p.textWidth(shown, px, st.bold);
+    int pad = (int)std::lround(st.paperPad * (double)rh / 1080.0);
+    int bx = cx - tw / 2 - pad, bw = tw + pad * 2;
+    int by = cy - pad / 2, bh = lineH + pad;
+    uint32_t colour = st.paper == 2 ? 0xff1f7a4du : st.paperColor;
+    int shape = st.shape;
+    if (shape == 0 && st.paper) shape = 1;
+    int radius = std::max(4, pad / 2);
+    switch (shape) {
+        case 1:   // card
+            p.fillRoundRect(bx, by, bw, bh, radius, colour);
+            break;
+        case 2: { // speech bubble: card plus a tail under it
+            p.fillRoundRect(bx, by, bw, bh, radius, colour);
+            int tx2 = rx + (int)std::lround(st.tipX * rw);
+            int ax = std::max(bx + pad, std::min(bx + bw - pad, tx2));
+            int halfW = std::max(6, pad);
+            p.fillTriangle(ax - halfW, by + bh - 1, ax + halfW, by + bh - 1, ax, by + bh + halfW * 2,
+                           colour);
+            break;
+        }
+        case 3: { // arrow: card plus a shaft and head pointing at the target
+            p.fillRoundRect(bx, by, bw, bh, radius, colour);
             int tx2 = rx + (int)std::lround(st.tipX * rw);
             int ty2 = ry + (int)std::lround(st.tipY * rh);
-            int tipW = std::max(8, pad);
-            int ax = std::max(bx + tipW, std::min(bx + bw - tipW, tx2));
-            int baseY = by + bh;   // pointers leave from the card's bottom edge
-            int steps = std::max(1, std::abs(ty2 - baseY));
-            for (int k = 0; k < steps; ++k) {
-                double f = (double)k / (double)steps;
-                int half = (int)std::lround(tipW * (1.0 - f));
-                int yy = baseY + k;
-                p.fillRect(ax - half, yy, half * 2, 1, colour);
+            int startX = tx2 < cx ? bx : bx + bw;
+            int startY = cy + lineH / 2;
+            int thickness = std::max(3, pad / 2);
+            int dx = tx2 - startX, dy = ty2 - startY;
+            int steps = std::max(1, std::abs(dx));
+            for (int k = 0; k <= steps; ++k) {
+                int xx = startX + dx * k / steps;
+                int yy = startY + dy * k / steps;
+                p.fillRect(xx, yy - thickness / 2, 2, thickness, colour);
             }
+            int head = std::max(7, pad);
+            int dirX = tx2 >= startX ? 1 : -1;
+            p.fillTriangle(tx2, ty2, tx2 - dirX * head, ty2 - head, tx2 - dirX * head, ty2 + head,
+                           colour);
+            break;
         }
+        case 4:   // badge: an ellipse behind the text
+            p.fillEllipse(cx, cy + lineH / 2, bw / 2 + pad / 2, bh / 2 + pad / 2, colour);
+            break;
+        case 5:   // band: a flat bar behind the text only
+            p.fillRect(bx, by + bh / 4, bw, bh / 2 + pad / 4, colour);
+            break;
+        default:
+            break;
     }
-
     int shadow = (int)std::max(2.0, px * 0.05);
     uint32_t shadowColor = 0xff000000;
     if (st.align == 0) {

@@ -62,6 +62,10 @@ public:
     void fillRectAlpha(int x, int y, int w, int h, uint32_t color, int alpha);
     void fillRoundRect(int x, int y, int w, int h, int radius, uint32_t color);
     void strokeRect(int x, int y, int w, int h, uint32_t color, int thickness = 1);
+    // Filled ellipse, used for badge callouts and round shapes.
+    void fillEllipse(int cx, int cy, int rx, int ry, uint32_t color);
+    // Filled triangle, used for pointers and arrow heads.
+    void fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
     void hline(int x0, int x1, int y, uint32_t color);
     void vline(int x, int y0, int y1, uint32_t color);
 

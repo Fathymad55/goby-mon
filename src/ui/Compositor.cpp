@@ -439,6 +439,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
 
 void Compositor::render(const TimelineModel& model, double t, Painter& p, int w, int h, double fps) {
     for (int ti = (int)model.tracks.size() - 1; ti >= 0; --ti) {
+        // A hidden track contributes no picture, in the preview and in the file.
+        if (model.tracks[ti].hidden) continue;
         const auto& clips = model.tracks[ti].clips;
         for (size_t ci = 0; ci < clips.size(); ++ci) {
             const Clip& c = clips[ci];

@@ -128,7 +128,7 @@ void mixTimeline(const TimelineModel& model, std::vector<float>& mix) {
 
     for (const auto& tr : model.tracks) {
         if (tr.kind != TrackKind::Audio && tr.kind != TrackKind::Video) continue;
-        if (tr.mute) continue;
+        if (tr.mute || tr.hidden) continue;
         if (anySolo && !tr.solo) continue;
 
         std::vector<float> bus(frames * kMixChannels, 0.0f);

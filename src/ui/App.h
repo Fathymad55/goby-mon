@@ -119,6 +119,14 @@ enum Action {
     // Kept at the end: the text-style actions are ActTextStyleFirst + n, so
     // inserting earlier would silently shift them onto other actions.
     ActExportGif, ActExportMp3,
+    // Per-track switches: ActTrackXFirst + track index.
+    ActTrackMuteFirst,     // + 0..31
+    ActTrackSoloFirst = ActTrackMuteFirst + 32,
+    ActTrackLockFirst = ActTrackSoloFirst + 32,
+    ActTrackHideFirst = ActTrackLockFirst + 32,
+    ActToolFirst = ActTrackHideFirst + 32,   // + 0..5 timeline tools
+    ActZoomFit = ActToolFirst + 8,
+    ActCalloutShapeFirst,                    // + 0..5 callout shapes
 };
 
 class App {
@@ -147,7 +155,8 @@ private:
         int transportH = 48;   // timeline tools + zoom
         int timelineH = 300;
         int rulerH = 28;
-        int laneX = 124;       // fixed track-header column
+        int toolStripW = 34;   // tool icons down the left edge of the timeline
+        int laneX = 190;       // fixed track-header column (after the tool strip)
         int statusH = 26;      // information strip along the bottom
         int trackH = 60;
         int timelineTop = 0;
@@ -269,6 +278,8 @@ private:
     int heightDragTrack_ = -1;
     int pathKey_ = -1;             // which motion-path point is being dragged
     bool showMotionPath_ = true;
+    int activeTool_ = 0;   // 0 select, 1 razor, 2 text, 3 hand, 4 zoom
+    int mouseX_ = 0, mouseY_ = 0;   // last pointer position, for the razor cursor
     // Three animation presets the user can save and re-apply.
     std::vector<AnimKey> animPresets_[3];
     int animPresetSlot_ = 0;
