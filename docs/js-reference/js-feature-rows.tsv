@@ -1,0 +1,132 @@
+section	feature	js_status	js_evidence
+1. Timeline and editing	Multi-track timeline (video/overlay/text/audio)	Fully functional	`tl2.js`, `tlbars.js`; smoke step 2/5; hand-tested today
+1. Timeline and editing	Split at playhead	Partially functional	`split.js`
+1. Timeline and editing	Trim clip edges	Partially functional	`trimTo()`, `tlgest.js`
+1. Timeline and editing	Ripple delete / ripple trim	Partially functional	`ripple()`; `bRip` button
+1. Timeline and editing	**Slip edit** (Alt+drag)	Partially functional	`edit3.js` `EDIT3.slip`
+1. Timeline and editing	**Slide edit** (Shift+drag)	Partially functional	`edit3.js` mode slip/slide
+1. Timeline and editing	Roll edit	**Missing**	no implementation found
+1. Timeline and editing	Markers (add/edit/delete, saved with project)	Partially functional	`edit4.js`
+1. Timeline and editing	Clip groups + multi-drag	Partially functional	`edit5.js`, `groups.js`
+1. Timeline and editing	Marquee selection	Partially functional	`marq.js`
+1. Timeline and editing	Snapping (clip edges, playhead, markers)	Partially functional	`snap()`; 2 ordering bugs fixed today (0.99.416-418)
+1. Timeline and editing	Drag / scale / rotate on preview	Fully functional	`gbox`/`setProp`; hand-tested today
+1. Timeline and editing	Keyframes (per-parameter, graph editor)	Fully functional	`kf2.js`, `kfx.js`, `kcurve.js`; verified numerically today (imgmotion 1.0005→1.1595)
+1. Timeline and editing	Parent/child animation	Partially functional	`parent.js`
+1. Timeline and editing	Motion paths	Partially functional	`mpath.js`
+1. Timeline and editing	Nested sequences	Experimental	`nested.js`
+1. Timeline and editing	Track lock / hide / per-track effect	Partially functional	`hdrc.js`
+1. Timeline and editing	Track solo	**Missing**	none found
+1. Timeline and editing	Speed change / freeze frame / reverse	Partially functional	`freeze.js`, `speedpanel.js`; `p.speed` in audio path; reverse unverified
+1. Timeline and editing	Undo / redo	Partially functional	`undo()`, `redoStep()` (snapshot based)
+1. Timeline and editing	Frame stepping	Partially functional	`bFwd`/`bBack`
+2. Text, captions, subtitles	Text clips (stroke, glow, gradient, pill, shadow, hollow)	Fully functional	`drawText()`; hand-tested today
+2. Text, captions, subtitles	Word-by-word captions	Fully functional	`capFit`/`capDraw`; timing verified (0.00/0.67/1.47/2.13/2.80/3.20)
+2. Text, captions, subtitles	Arabic shaping + RTL, mixed Arabic/Latin	Fully functional	hand-tested on live 0.99.428 against browser bidi reference
+2. Text, captions, subtitles	Default font Cairo Black (bundled)	Fully functional	`document.fonts.check` true; 610.2 px vs 534.4 fallback
+2. Text, captions, subtitles	Font import (folder / native picker / Android bridge)	Partially functional	`loadFontsFromHandle`, `__fontFromAndroid`
+2. Text, captions, subtitles	Text animation presets	Partially functional	`TANIM`
+2. Text, captions, subtitles	ASS subtitle export	Partially functional	`assx.js`
+2. Text, captions, subtitles	SRT prefs / import	Partially functional	`goby.srt`
+2. Text, captions, subtitles	Auto subtitles (ASR, local model)	Experimental	`asr.js` + `vendor/asr` (108 MB)
+3. Effects and compositing	Per-clip effect stack + menu by clip type	Partially functional	`fxmenu.js`, `fxchain.js`, `fxall.js`
+3. Effects and compositing	Element effects (mirror, glow, shadow, echo, glitch, wave)	Partially functional	`efx.js`
+3. Effects and compositing	Transparent WebM VP9 alpha FX pack	Partially functional	`fxpack.js` (159 KB), `fxpackui.js`
+3. Effects and compositing	GL transitions (gl-transitions, MIT)	Partially functional	`gltrans.js`
+3. Effects and compositing	Chroma key v2 (auto colour, choke, despill)	Partially functional	`ckey.js`
+3. Effects and compositing	Luma key	Partially functional	`lumakey.js`
+3. Effects and compositing	Masks (rect/circle/ellipse/rounded + feather + invert)	Partially functional	`amask.js`
+3. Effects and compositing	Track matte	Partially functional	`matte.js`
+3. Effects and compositing	Person isolation / background removal (MediaPipe, local)	Partially functional	`st-bgcut.js` (worker + OffscreenCanvas), `vmask.js`
+3. Effects and compositing	Colour grade / curves / HSL / LUT export	Partially functional	`grade.js`, `kcurve.js`, `hslsec.js`, `lutx.js`
+3. Effects and compositing	Safe areas overlay	Partially functional	`safeareas.js`, `edit2.js`
+3. Effects and compositing	Image motion presets (7)	Fully functional	`imgmotion.js`; pixel-verified today
+3. Effects and compositing	Particle engine / physics	Partially functional	`p2d.js`, `physx.js`
+4. Studio tools (23 registered via `STC.reg`)	إزالة الخلفية	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	كاروسيل 3D	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	شخصيات 3D	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	إنفوجرافيك ورسوم بيانية	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	شرائح أرقام (تراكب)	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	مقارنة رقمين (تراكب)	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	حزمة أرقام (شاشة كاملة)	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	وش بيتكلم	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	خريطة تحليل	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	كتابة يدوية	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	مسار على خريطة	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	موشن جرافيك وطقس وإضاءة	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	مكتبة مجسمات 3D	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	Papermorph	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	جزيئات	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	القرآن الكريم	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	شخصية بعظام (ريج 2D)	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	تصميمات سوشيال	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	محاكي سوشيال	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	مسرح 3D	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	ستيك مان	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	قوالب جاهزة	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+4. Studio tools (23 registered via `STC.reg`)	شخصية كرتون	Partially functional — registered and reachable, no automated test	`STC.reg` in `st-*.js`
+5. Library tabs (17)	Tab	Status	Evidence
+5. Library tabs (17)	قوالب	Partially functional	`st-templates.js`, `presets-lib.js`
+5. Library tabs (17)	مؤثرات VFX	Partially functional	`fxall.js`, `fxpack.js`
+5. Library tabs (17)	خلفيات (18 plates)	Fully functional	build check "plates 18 files"
+5. Library tabs (17)	نصوص	Fully functional	text presets, inherit default font
+5. Library tabs (17)	عناصر 3D	Partially functional	`models3d.js`, 53 `.glb`
+5. Library tabs (17)	انتقالات	Partially functional	`gltrans.js`
+5. Library tabs (17)	فلاتر	Partially functional	filter registry
+5. Library tabs (17)	مؤثرات	Partially functional	`effects.js`
+5. Library tabs (17)	أصوات (12 CC0 sfx)	Fully functional	build check "sfx 12 files"
+5. Library tabs (17)	أعلام	Partially functional	`vendor/flags`
+5. Library tabs (17)	أيقونات	Partially functional	`icons.js`
+5. Library tabs (17)	تعليق صوتي (TTS)	Experimental	`ttsui.js` + Python sidecar (Supertonic-3)
+5. Library tabs (17)	ترجمة	Fully functional	see §2
+5. Library tabs (17)	سبورة	Partially functional	`wb.js`
+5. Library tabs (17)	موشن	Partially functional	`mg.js`, `a12.js`
+5. Library tabs (17)	قرآن	Experimental	`quran.js` (1.3 MB bundled data)
+5. Library tabs (17)	ميديا	Fully functional	smoke step 2
+6. Audio	20 clip audio processors (EQ 3-band, HP/LP, gate, compressor, limiter, de-esser, normalize, reverb, echo, drive, width, mono, DC, fades, trim)	Partially functional	`audiofx.js` header + `afxworker.js` (off-thread)
+6. Audio	Per-clip pan / normalize / gate / ducking	Partially functional	`edit7.js`
+6. Audio	Copy audio processing between clips	Partially functional	`afxcopy.js`
+6. Audio	Audio mixer panel + master	Partially functional	`audio-panel.js`
+6. Audio	Waveforms	Partially functional	`waveDraw()`
+6. Audio	Volume rubber band on clip	Partially functional	`volband.js`
+6. Audio	Noise reduction	Partially functional	`noise.js`
+6. Audio	Beat detection → markers	Partially functional	`beats.js`
+6. Audio	Audio visualizers (6)	Partially functional	`viz.js`
+6. Audio	Audio export WAV / MP3 / M4A	Partially functional	`exportWav/exportMp3/exportM4a`; WAV verified by ffprobe today
+6. Audio	Pitch shift / time-stretch	**Missing**	none found
+6. Audio	VST3	**Missing**	none found
+7. AI / generation	Image generation (FLUX.1 schnell via Cloudflare Worker)	Fully functional	relay deployed; real JPEG; 9:16 crop 1024×1792 verified
+7. AI / generation	Image motion presets	Fully functional	see §3
+7. AI / generation	Object tracking (rectangle)	Experimental	`objtrack.js`, `otrk-ui.js`
+7. AI / generation	Face puppet / face track (MediaPipe)	Experimental	`facecore.js`, `facepuppet.js`
+7. AI / generation	Scene detection / auto-cut	Partially functional	`scenedet.js`, `autocut.js`
+7. AI / generation	Assistant command bus (local)	Experimental	`assistant.js`, `asstdict.js`, `assistcaps.js`
+7. AI / generation	Smart reframing	**Missing**	none found
+8. Export and project	MP4 (H.264) via own muxer / ffmpeg.wasm	Fully functional	smoke step 4: 1080×1920, 90 frames, audio, ffprobe valid
+8. Export and project	Export profiles (YouTube/Reels/square/WhatsApp/draft/audio-only + custom)	Partially functional	`edit8.js`
+8. Export and project	Resolution up to 4K + custom + ratio lock	Partially functional	`expres.js`
+8. Export and project	MOV / MKV remux	Partially functional	`remux.js`
+8. Export and project	H.265 / VP9 / AV1 / ProRes	Experimental	encoder strings present; no verified output
+8. Export and project	PNG/JPEG sequence → ZIP	Partially functional	`edit10.js`
+8. Export and project	Export size estimate	Partially functional	`sizeest.js`
+8. Export and project	Render queue	Partially functional	`render-queue.js`
+8. Export and project	Export cancel / progress / step log	Fully functional	`expsafe.js`, `expsess.js`; added 0.99.421
+8. Export and project	Import HEVC/MKV/AVI/MOV/WMV/FLV via ffmpeg.wasm	Partially functional	`ffimp.js`
+8. Export and project	Proxy media for preview	Partially functional	`proxy.js`
+8. Export and project	Projects in IndexedDB (new/save/save as/open/duplicate/delete/recent)	Partially functional	`pstore.js`
+8. Export and project	Autosave + recovery	Fully functional	smoke step 5
+8. Export and project	Project format `gobyproj v2` + media embed cap	Partially functional	`saveProj()`
+8. Export and project	Schema migration function	**Missing**	`v:2` written, no `migrate()`
+8. Export and project	Media relink	Partially functional	`relink()`
+8. Export and project	Asset vault (save/restore clip look, JSON import/export)	Partially functional	`edit9.js`
+8. Export and project	Quality modes (economy/balanced/pro)	Partially functional	`qmode.js`
+9. Platform	Windows installer + portable	Fully functional	release v0.99.428
+9. Platform	Windows auto-update	Partially functional	`electron-updater` + `upd-*` IPC, not exercised
+9. Platform	Android APK (WebView)	Fully functional	signed 0.99.428, contents verified
+9. Platform	Web (GitHub Pages)	Fully functional	live 0.99.428, fresh-profile boot verified
+9. Platform	Stale-cache self-heal	Fully functional	build stamp + badge + purge, verified by hand
+9. Platform	Shortcut editor	Partially functional	`edit6.js`
+9. Platform	UI self-audit (dead button detector)	Partially functional	`audit.js`
+9. Platform	Structured logs / crash reporting	Partially functional	`errlog.js`; no crash uploader
+9. Platform	Plugin API	**Missing**	none
+9. Platform	Native C++ engine	**Missing**	none (target of Phase 4)
