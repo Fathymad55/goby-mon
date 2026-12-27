@@ -5,6 +5,7 @@
 #include "core/Model.h"
 #include "media/Streams.h"
 #include "platform/Window.h"
+#include "ui/Compositor.h"
 #include "ui/Painter.h"
 #include "ui/TextShaper.h"
 
@@ -59,6 +60,26 @@ enum Action {
     ActPropDurDown, ActPropDurUp,
     ActPropInDown, ActPropInUp,
     ActTextAlignNext, ActTextColorNext, ActTextPosUp, ActTextPosDown,
+    ActTransitionFirst,   // ActTransitionFirst + n -> TransitionType(n + 1)
+    ActTransitionFade = ActTransitionFirst,
+    ActTransitionSlideL,
+    ActTransitionSlideR,
+    ActTransitionZoomIn,
+    ActTransitionWipeL,
+    ActTransitionIris,
+    ActTransitionBlindsH,
+    ActTransitionSpin,
+    ActTransitionBlur,
+    ActTransitionNone,
+    ActCamFirst,          // ActCamFirst + n -> camera preset n
+    ActCamStill = ActCamFirst,
+    ActCamPush,
+    ActCamPull,
+    ActCamPan,
+    ActCamTilt,
+    ActCamTravel,
+    ActScaleUp, ActScaleDown, ActOpacityUp, ActOpacityDown,
+    ActBlurUp, ActBlurDown, ActGlowUp, ActGlowDown,
 };
 
 class App {
@@ -72,6 +93,8 @@ public:
     // Adds a text layer at a timeline position (used by --text and by the menu).
     void addText(const std::string& text, double at, double duration);
     void addImage(const std::string& path, double at, double duration);
+    // Demo used by --demo-m2: a cut with a transition and a camera move.
+    void applyDemoM2();
 
 private:
     struct Layout {
@@ -157,12 +180,14 @@ private:
 
     int selTrack_ = -1, selClip_ = -1;
 
-    enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight };
+    enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight, Layer };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;
     double dragTrimStart_ = 0.0, dragTrimDuration_ = 0.0, dragTrimIn_ = 0.0;
+    double dragLayerX_ = 0.0, dragLayerY_ = 0.0, dragPosX_ = 0.5, dragPosY_ = 0.5;
+    int previewFrame_[4] = {0, 0, 0, 0};   // x, y, w, h of the picture inside the preview
     bool snapEnabled_ = true;
     bool textEditing_ = false;   // keystrokes go to the selected text clip
     std::vector<TimelineModel> undo_, redo_;
@@ -191,6 +216,8 @@ private:
     double playFrom_ = 0.0;
     std::chrono::steady_clock::time_point wallStart_{};
 
+    Compositor comp_;
+    std::vector<uint32_t> previewBuf_;
     VideoStream video_;
     AudioStream audio_;
     std::thread playerThread_;

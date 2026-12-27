@@ -19,6 +19,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/platform/ProcessWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/WindowWin32.cpp" "CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj.d"
   "/workspace/goby-native/src/ui/App.cpp" "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Compositor.cpp" "CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj.d"
   "/workspace/goby-native/src/ui/Overlay.cpp" "CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.obj.d"
   "/workspace/goby-native/src/ui/Painter.cpp" "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj.d"
   "/workspace/goby-native/src/ui/TextShaper.cpp" "CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj" "gcc" "CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj.d"

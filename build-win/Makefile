@@ -439,6 +439,33 @@ src/ui/App.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/App.cpp.s
 .PHONY : src/ui/App.cpp.s
 
+src/ui/Compositor.obj: src/ui/Compositor.cpp.obj
+.PHONY : src/ui/Compositor.obj
+
+# target to build an object file
+src/ui/Compositor.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj
+.PHONY : src/ui/Compositor.cpp.obj
+
+src/ui/Compositor.i: src/ui/Compositor.cpp.i
+.PHONY : src/ui/Compositor.i
+
+# target to preprocess a source file
+src/ui/Compositor.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.i
+.PHONY : src/ui/Compositor.cpp.i
+
+src/ui/Compositor.s: src/ui/Compositor.cpp.s
+.PHONY : src/ui/Compositor.s
+
+# target to generate assembly for a file
+src/ui/Compositor.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.s
+.PHONY : src/ui/Compositor.cpp.s
+
 src/ui/Overlay.obj: src/ui/Overlay.cpp.obj
 .PHONY : src/ui/Overlay.obj
 
@@ -563,6 +590,9 @@ help:
 	@echo "... src/ui/App.obj"
 	@echo "... src/ui/App.i"
 	@echo "... src/ui/App.s"
+	@echo "... src/ui/Compositor.obj"
+	@echo "... src/ui/Compositor.i"
+	@echo "... src/ui/Compositor.s"
 	@echo "... src/ui/Overlay.obj"
 	@echo "... src/ui/Overlay.i"
 	@echo "... src/ui/Overlay.s"

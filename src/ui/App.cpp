@@ -237,6 +237,22 @@ void App::addImage(const std::string& path, double at, double duration) {
     dirty_ = true;
 }
 
+void App::applyDemoM2() {
+    // Put the second clip on the first clip's track, butt them together and cut
+    // with a fade; give the first clip a camera push.
+    int moved = model_.moveClipToTrack(0, 0, 1);
+    if (moved >= 0) {
+        Clip& c = model_.tracks[1].clips[moved];
+        c.start = model_.tracks[1].clips[0].start + model_.tracks[1].clips[0].duration;
+        c.transition = TransitionType::Fade;
+        c.transitionDuration = 1.2;
+    }
+    for (auto& c : model_.tracks[1].clips)
+        if (c.type == ClipType::Video) { model_.applyCameraPreset(c, 1); break; }
+    seek(model_.tracks[1].clips.empty() ? 0.0 : model_.tracks[1].clips.back().start + 0.4);
+    dirty_ = true;
+}
+
 void App::addText(const std::string& text, double at, double duration) {
     int track = -1;
     for (int i = 0; i < (int)model_.tracks.size(); ++i)
@@ -344,7 +360,6 @@ void App::retargetIfNeeded() {
                 double offset = c.inPoint + (t - c.start);
                 video_.stop();
                 audio_.stop();
-                video_.start(c.srcPath, offset, 640, 360, 30.0);
                 audio_.start(c.srcPath, offset, 48000);
                 {
                     std::lock_guard<std::mutex> lk(frameMutex_);
@@ -514,6 +529,58 @@ void App::runAction(int action) {
             }
             break;
         }
+        case ActTransitionFade:
+        case ActTransitionSlideL:
+        case ActTransitionSlideR:
+        case ActTransitionZoomIn:
+        case ActTransitionWipeL:
+        case ActTransitionIris:
+        case ActTransitionBlindsH:
+        case ActTransitionSpin:
+        case ActTransitionBlur:
+        case ActTransitionNone: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            c->transition = action == ActTransitionNone
+                                ? TransitionType::None
+                                : (TransitionType)(action - ActTransitionFirst + 1);
+            if (c->transitionDuration <= 0.0) c->transitionDuration = 0.6;
+            break;
+        }
+        case ActCamStill:
+        case ActCamPush:
+        case ActCamPull:
+        case ActCamPan:
+        case ActCamTilt:
+        case ActCamTravel: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            model_.applyCameraPreset(*c, action - ActCamFirst);
+            break;
+        }
+        case ActScaleUp:
+        case ActScaleDown:
+        case ActOpacityUp:
+        case ActOpacityDown:
+        case ActBlurUp:
+        case ActBlurDown:
+        case ActGlowUp:
+        case ActGlowDown: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            if (action == ActScaleUp) c->scale = std::min(3.0, c->scale + 0.05);
+            if (action == ActScaleDown) c->scale = std::max(0.1, c->scale - 0.05);
+            if (action == ActOpacityUp) c->opacity = std::min(1.0, c->opacity + 0.1);
+            if (action == ActOpacityDown) c->opacity = std::max(0.0, c->opacity - 0.1);
+            if (action == ActBlurUp) c->motionBlur = std::min(1.0, c->motionBlur + 0.1);
+            if (action == ActBlurDown) c->motionBlur = std::max(0.0, c->motionBlur - 0.1);
+            if (action == ActGlowUp) c->glow = std::min(1.0, c->glow + 0.1);
+            if (action == ActGlowDown) c->glow = std::max(0.0, c->glow - 0.1);
+            break;
+        }
         case ActUndo: undoStep(); break;
         case ActRedo: redoStep(); break;
         case ActSaveProject: saveProjectFile(); break;
@@ -633,6 +700,20 @@ void App::handleEvent(const InputEvent& ev) {
                 }
                 break;
             }
+            if (ev.y < L.timelineTop && ev.x >= previewFrame_[0] &&
+                ev.x < previewFrame_[0] + previewFrame_[2] && ev.y >= previewFrame_[1] &&
+                ev.y < previewFrame_[1] + previewFrame_[3]) {
+                Clip* c = selectedClip();
+                if (c && c->type != ClipType::Audio) {
+                    pushUndo();
+                    drag_ = Drag::Layer;
+                    dragLayerX_ = ev.x;
+                    dragLayerY_ = ev.y;
+                    dragPosX_ = c->posX;
+                    dragPosY_ = c->posY;
+                    break;
+                }
+            }
             if (ev.y >= L.timelineTop) {
                 int track = trackAtY(ev.y, L);
                 if (track < 0) {
@@ -710,6 +791,13 @@ void App::handleEvent(const InputEvent& ev) {
                         c.duration = newEnd - dragTrimStart_;
                     }
                     dragMoved_ = true;
+                    dirty_ = true;
+                }
+            } else if (drag_ == Drag::Layer) {
+                Clip* c = selectedClip();
+                if (c && previewFrame_[2] > 0 && previewFrame_[3] > 0) {
+                    c->posX = dragPosX_ + (ev.x - dragLayerX_) / (double)previewFrame_[2];
+                    c->posY = dragPosY_ + (ev.y - dragLayerY_) / (double)previewFrame_[3];
                     dirty_ = true;
                 }
             } else if (drag_ == Drag::Scrub) {
@@ -945,13 +1033,26 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     row("نسخ المقطع", "", ActDuplicate, selTrack_ >= 0, kGreen);
     row("حذف المقطع", "", ActDelete, selTrack_ >= 0, kPlayhead);
 
+    bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
     section("الانتقالات");
-    row("تلاشي", "قريباً", ActNone, false, kAccent);
-    row("انزلاق", "قريباً", ActNone, false, kAccent);
+    row("تلاشي", "", ActTransitionFade, hasSel, kAccent);
+    row("انزلاق يسار", "", ActTransitionSlideL, hasSel, kAccent);
+    row("انزلاق يمين", "", ActTransitionSlideR, hasSel, kAccent);
+    row("تكبير", "", ActTransitionZoomIn, hasSel, kAccent);
+    row("مسح", "", ActTransitionWipeL, hasSel, kAccent);
+    row("فتحة دائرية", "", ActTransitionIris, hasSel, kAccent);
+    row("ستائر", "", ActTransitionBlindsH, hasSel, kAccent);
+    row("دوران", "", ActTransitionSpin, hasSel, kAccent);
+    row("ضبابي", "", ActTransitionBlur, hasSel, kAccent);
+    row("بدون انتقال", "", ActTransitionNone, hasSel, kAccent);
 
-    section("التأثيرات");
-    row("تكبير تدريجي", "قريباً", ActNone, false, kAccent);
-    row("اهتزاز", "قريباً", ActNone, false, kAccent);
+    section("حركة الكاميرا");
+    row("ثابتة", "", ActCamStill, hasSel, kGreen);
+    row("دفع داخل", "", ActCamPush, hasSel, kGreen);
+    row("سحب خارج", "", ActCamPull, hasSel, kGreen);
+    row("بان", "", ActCamPan, hasSel, kGreen);
+    row("ميل", "", ActCamTilt, hasSel, kGreen);
+    row("نزول اللوح", "", ActCamTravel, hasSel, kGreen);
 }
 
 void App::drawPreview(Painter& p, const Layout& L) {
@@ -962,28 +1063,21 @@ void App::drawPreview(Painter& p, const Layout& L) {
     int vx = x + pad, vy = y + pad, vw = w - 2 * pad, vh = h - 2 * pad;
     p.fillRect(vx, vy, vw, vh, rgb(0x05, 0x06, 0x08));
 
-    bool drew = false;
-    {
-        std::lock_guard<std::mutex> lk(frameMutex_);
-        if (hasFrame_ && frame_.w > 0) {
-            p.drawImageFit(frame_.pixels.data(), frame_.w, frame_.h, vx, vy, vw, vh);
-            drew = true;
-        }
-    }
-    if (!drew) {
-        p.textCentered("لا يوجد إطار عند المؤشر", vx + vw / 2, vy + vh / 2 - 8, 13,
-                       rgb(0x3a, 0x42, 0x4e));
-    }
-
-    // Text layers, drawn over the picture exactly as the exporter draws them
-    // into the file. The frame is 16:9, so the overlay box is the letterboxed
-    // rect inside the preview, not the whole panel.
+    // The preview is the same compositor the exporter runs, so transitions,
+    // camera moves and layer transforms look the same in the file.
     {
         int ow = vw, oh = (int)((double)vw * 9.0 / 16.0);
         if (oh > vh) { oh = vh; ow = (int)((double)vh * 16.0 / 9.0); }
         int ox = vx + (vw - ow) / 2, oy = vy + (vh - oh) / 2;
-        drawImageOverlays(model_, currentTime(), p, ox, oy, ow, oh);
-        drawTextOverlays(model_, currentTime(), p, ox, oy, ow, oh);
+        if (ow > 0 && oh > 0) {
+            previewFrame_[0] = ox; previewFrame_[1] = oy; previewFrame_[2] = ow; previewFrame_[3] = oh;
+            previewBuf_.assign((size_t)ow * oh, 0xff000000u);
+            Painter pp(previewBuf_.data(), ow, oh);
+            pp.setFont(p.font());
+            pp.setShaper(&shaper_);
+            comp_.render(model_, currentTime(), pp, ow, oh, 30.0);
+            p.drawImageFit(previewBuf_.data(), ow, oh, ox, oy, ow, oh);
+        }
     }
 
     p.fillRoundRect(vx + 10, vy + 10, 108, 24, 5, rgb(0x0a, 0x0c, 0x10));
@@ -1079,6 +1173,29 @@ void App::drawInspector(Painter& p, const Layout& L) {
         }
         p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
         ry += 34;
+    }
+
+    // Layer look: size, opacity, motion blur and light.
+    struct Look { std::string label; std::string value; int down, up; };
+    Look looks[4] = {
+        {"المقاس", std::to_string((int)std::lround(c->scale * 100)) + "%", ActScaleDown, ActScaleUp},
+        {"الشفافية", std::to_string((int)std::lround(c->opacity * 100)) + "%", ActOpacityDown, ActOpacityUp},
+        {"موشن بلور", std::to_string((int)std::lround(c->motionBlur * 100)) + "%", ActBlurDown, ActBlurUp},
+        {"إضاءة", std::to_string((int)std::lround(c->glow * 100)) + "%", ActGlowDown, ActGlowUp},
+    };
+    for (auto& r : looks) {
+        p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
+        p.text(r.value, x + 16, ry - 1, 12, kText);
+        int nw = 22;
+        int nx = x + 16 + 76;
+        p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
+        p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
+        addHot(nx, ry - 4, nw, 20, r.down, true);
+        p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
+        p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
+        addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
+        p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+        ry += 30;
     }
 
     // Clip actions, the same operations as the menus and the tools panel.

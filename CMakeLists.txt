@@ -22,6 +22,7 @@ set(SOURCES
   src/ui/App.cpp
   src/ui/TextShaper.cpp
   src/ui/Overlay.cpp
+  src/ui/Compositor.cpp
 )
 
 if(WIN32)

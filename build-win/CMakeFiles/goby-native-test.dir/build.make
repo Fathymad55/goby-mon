@@ -219,11 +219,26 @@ CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.s"
 	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /workspace/goby-native/src/ui/Overlay.cpp -o CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.s
 
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj: CMakeFiles/goby-native-test.dir/flags.make
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj: CMakeFiles/goby-native-test.dir/includes_CXX.rsp
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj: ../src/ui/Compositor.cpp
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj: CMakeFiles/goby-native-test.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj"
+	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj -MF CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj.d -o CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj -c /workspace/goby-native/src/ui/Compositor.cpp
+
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.i"
+	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /workspace/goby-native/src/ui/Compositor.cpp > CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.i
+
+CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.s"
+	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /workspace/goby-native/src/ui/Compositor.cpp -o CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.s
+
 CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj: CMakeFiles/goby-native-test.dir/flags.make
 CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj: CMakeFiles/goby-native-test.dir/includes_CXX.rsp
 CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj: ../src/platform/WindowWin32.cpp
 CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj: CMakeFiles/goby-native-test.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_11) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj"
 	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj -MF CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj.d -o CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj -c /workspace/goby-native/src/platform/WindowWin32.cpp
 
 CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.i: cmake_force
@@ -238,7 +253,7 @@ CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj: CMakeFiles/go
 CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj: CMakeFiles/goby-native-test.dir/includes_CXX.rsp
 CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj: ../src/platform/ProcessWin32.cpp
 CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj: CMakeFiles/goby-native-test.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_12) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj"
 	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj -MF CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj.d -o CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj -c /workspace/goby-native/src/platform/ProcessWin32.cpp
 
 CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.i: cmake_force
@@ -253,7 +268,7 @@ CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj: CMakeFiles/goby
 CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj: CMakeFiles/goby-native-test.dir/includes_CXX.rsp
 CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj: ../src/platform/AudioWin32.cpp
 CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj: CMakeFiles/goby-native-test.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_13) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj"
 	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj -MF CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj.d -o CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj -c /workspace/goby-native/src/platform/AudioWin32.cpp
 
 CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.i: cmake_force
@@ -268,7 +283,7 @@ CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj: CMakeFiles/goby
 CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj: CMakeFiles/goby-native-test.dir/includes_CXX.rsp
 CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj: ../src/platform/PathsWin32.cpp
 CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj: CMakeFiles/goby-native-test.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_14) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Building CXX object CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj"
 	/workspace/mingw64/usr/bin/x86_64-w64-mingw32-g++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj -MF CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj.d -o CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.obj -c /workspace/goby-native/src/platform/PathsWin32.cpp
 
 CMakeFiles/goby-native-test.dir/src/platform/PathsWin32.cpp.i: cmake_force
@@ -291,6 +306,7 @@ goby__native__test_OBJECTS = \
 "CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj" \
 "CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj" \
 "CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.obj" \
+"CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj" \
 "CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj" \
 "CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj" \
 "CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj" \
@@ -309,6 +325,7 @@ goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.obj
+goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/platform/ProcessWin32.cpp.obj
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/src/platform/AudioWin32.cpp.obj
@@ -317,7 +334,7 @@ goby-native-test.exe: CMakeFiles/goby-native-test.dir/build.make
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/linklibs.rsp
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/objects1.rsp
 goby-native-test.exe: CMakeFiles/goby-native-test.dir/link.txt
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_15) "Linking CXX executable goby-native-test.exe"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/workspace/goby-native/build-win/CMakeFiles --progress-num=$(CMAKE_PROGRESS_16) "Linking CXX executable goby-native-test.exe"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/goby-native-test.dir/link.txt --verbose=$(VERBOSE)
 
 # Rule to build all files generated by this target.

@@ -21,6 +21,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/goby-native.dir/src/platform/WindowWin32.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/ui/App.cpp.obj"
   "CMakeFiles/goby-native.dir/src/ui/App.cpp.obj.d"
+  "CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj"
+  "CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj"
   "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj"

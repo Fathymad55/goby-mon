@@ -122,8 +122,7 @@ CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/atomic_base.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/atomic_lockfree_defines.h \
  /workspace/goby-native/src/platform/Paths.h \
- /workspace/goby-native/src/ui/Overlay.h \
- /workspace/goby-native/src/ui/TextShaper.h \
+ /workspace/goby-native/src/ui/Compositor.h \
  /workspace/goby-native/src/media/Streams.h \
  /workspace/goby-native/src/platform/Audio.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/condition_variable \
@@ -167,8 +166,7 @@ CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward/auto_ptr.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/glue_memory_defs.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/execution_defs.h \
- /workspace/goby-native/src/platform/Process.h \
- /workspace/goby-native/src/ui/Painter.h \
+ /workspace/goby-native/src/ui/TextShaper.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/unordered_map \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h \
@@ -177,6 +175,9 @@ CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+ /workspace/goby-native/src/ui/Overlay.h \
+ /workspace/goby-native/src/platform/Process.h \
+ /workspace/goby-native/src/ui/Painter.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \

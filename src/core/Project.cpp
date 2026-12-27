@@ -69,7 +69,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << c.start << "\t" << c.duration << "\t" << c.inPoint << "\t" << c.color << "\t"
               << c.text.sizePx << "\t" << c.text.align << "\t" << c.text.posX << "\t" << c.text.posY
               << "\t" << c.text.color << "\t" << (c.text.bold ? 1 : 0) << "\t" << escape(c.text.text)
-              << "\n";
+              << "\t" << c.posX << "\t" << c.posY << "\t" << c.scale << "\t" << c.opacity
+              << "\t" << c.motionBlur << "\t" << c.glow << "\n";
         }
     }
     f.close();
@@ -121,6 +122,14 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             c.text.color = (unsigned int)strtoul(parts[12].c_str(), nullptr, 10);
             c.text.bold = parts[13] == "1";
             c.text.text = unescape(parts[14]);
+            if (parts.size() >= 21) {
+                c.posX = atof(parts[15].c_str());
+                c.posY = atof(parts[16].c_str());
+                c.scale = atof(parts[17].c_str());
+                c.opacity = atof(parts[18].c_str());
+                c.motionBlur = atof(parts[19].c_str());
+                c.glow = atof(parts[20].c_str());
+            }
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

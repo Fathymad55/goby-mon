@@ -165,7 +165,8 @@ CMakeFiles/goby-native.dir/src/ui/App.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/glue_memory_defs.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/execution_defs.h \
  /workspace/goby-native/src/platform/Window.h \
- /workspace/goby-native/src/ui/Painter.h \
+ /workspace/goby-native/src/ui/Compositor.h \
+ /workspace/goby-native/src/ui/TextShaper.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/unordered_map \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h \
@@ -174,7 +175,7 @@ CMakeFiles/goby-native.dir/src/ui/App.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
- /workspace/goby-native/src/ui/TextShaper.h \
+ /workspace/goby-native/src/ui/Painter.h \
  /workspace/goby-native/src/media/Exporter.h \
  /workspace/goby-native/src/platform/Paths.h \
  /workspace/goby-native/src/core/Project.h \

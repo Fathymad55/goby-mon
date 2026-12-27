@@ -1,6 +1,7 @@
 #include "media/Exporter.h"
 
 #include "platform/Paths.h"
+#include "ui/Compositor.h"
 #include "ui/Overlay.h"
 #include "ui/TextShaper.h"
 
@@ -226,33 +227,13 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     std::vector<uint8_t> yuv((size_t)width * height * 3 / 2);
 
     int frameCount = (int)std::ceil(duration * fps);
-    VideoStream stream;
-    std::string openClipId;
     bool failed = false;
+    Compositor compositor;
 
     for (int i = 0; i < frameCount; ++i) {
         double t = (double)i / fps;
-        for (auto& px : fb) px = 0x00000000;
-
-        const Clip* clip = activeVideo(model, t, nullptr);
-        if (clip && clip->id != openClipId) {
-            stream.stop();
-            stream.start(clip->srcPath, clip->inPoint + (t - clip->start), width, height, fps);
-            openClipId = clip->id;
-        } else if (!clip && !openClipId.empty()) {
-            stream.stop();
-            openClipId.clear();
-        }
-
-        if (clip) {
-            VideoFrame f;
-            if (stream.pull(f) && f.w > 0) painter.drawImageFit(f.pixels.data(), f.w, f.h, 0, 0, width, height);
-        }
-
-        // Text and image layers go on top of the decoded frame, before the
-        // buffer is turned into encoder input.
-        drawImageOverlays(model, t, painter, 0, 0, width, height);
-        drawTextOverlays(model, t, painter, 0, 0, width, height);
+        for (auto& px : fb) px = 0xff000000;
+        compositor.render(model, t, painter, width, height, fps);
 
         for (size_t p = 0; p < fb.size(); ++p) {
             uint32_t c = fb[p];
@@ -260,6 +241,7 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
             rgb[p * 3 + 1] = (uint8_t)((c >> 8) & 255);
             rgb[p * 3 + 2] = (uint8_t)(c & 255);
         }
+
         const uint8_t* payload = rgb.data();
         size_t payloadBytes = rgb.size();
         if (even) {
@@ -291,7 +273,7 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
         if (progress) progress->store((float)(i + 1) / (float)frameCount);
     }
 
-    stream.stop();
+    compositor.reset();
     closeProcess(enc);
     remove(wavPath.c_str());
 

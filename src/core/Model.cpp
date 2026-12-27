@@ -102,6 +102,69 @@ int TimelineModel::addTrack(TrackKind kind) {
     return 0;
 }
 
+void TimelineModel::applyCameraPreset(Clip& c, int preset) {
+    c.camera.clear();
+    double d = c.duration;
+    auto key = [&](double t, double x, double y, double s) {
+        CameraKey k;
+        k.t = t; k.posX = x; k.posY = y; k.scale = s;
+        c.camera.push_back(k);
+    };
+    switch (preset) {
+        case 0:  // still
+            break;
+        case 1:  // push in
+            key(0.0, 0.5, 0.5, 1.0);
+            key(d, 0.5, 0.5, 1.18);
+            break;
+        case 2:  // pull out
+            key(0.0, 0.5, 0.5, 1.18);
+            key(d, 0.5, 0.5, 1.0);
+            break;
+        case 3:  // pan left to right
+            key(0.0, 0.42, 0.5, 1.1);
+            key(d, 0.58, 0.5, 1.1);
+            break;
+        case 4:  // tilt up
+            key(0.0, 0.5, 0.56, 1.12);
+            key(d, 0.5, 0.44, 1.12);
+            break;
+        case 5:  // travel down a tall board
+            key(0.0, 0.5, 0.32, 1.15);
+            key(d, 0.5, 0.68, 1.15);
+            break;
+        default:
+            break;
+    }
+}
+
+void TimelineModel::cameraAt(const Clip& c, double t, double* posX, double* posY, double* scale) const {
+    *posX = c.posX;
+    *posY = c.posY;
+    *scale = c.scale;
+    if (c.camera.empty()) return;
+    double local = t - c.start;
+    const CameraKey* a = &c.camera.front();
+    const CameraKey* b = &c.camera.back();
+    if (local <= a->t) { b = a; }
+    else if (local >= b->t) { a = b; }
+    else {
+        for (size_t i = 0; i + 1 < c.camera.size(); ++i) {
+            if (local >= c.camera[i].t && local <= c.camera[i + 1].t) {
+                a = &c.camera[i];
+                b = &c.camera[i + 1];
+                break;
+            }
+        }
+    }
+    double span = b->t - a->t;
+    double f = span > 1e-6 ? (local - a->t) / span : 0.0;
+    f = f < 0.0 ? 0.0 : (f > 1.0 ? 1.0 : f);
+    *posX = a->posX + (b->posX - a->posX) * f;
+    *posY = a->posY + (b->posY - a->posY) * f;
+    *scale = a->scale + (b->scale - a->scale) * f;
+}
+
 int TimelineModel::moveClipToTrack(int fromTrack, int clipIndex, int toTrack) {
     if (fromTrack < 0 || fromTrack >= (int)tracks.size()) return -1;
     if (toTrack < 0 || toTrack >= (int)tracks.size()) return -1;

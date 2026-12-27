@@ -15,6 +15,21 @@ enum class TrackKind { Video, Audio };
 // track, on any track at all).
 enum class ClipType { Video, Audio, Image, Text };
 
+// Incoming transitions. They run at the start of a clip and need the clip
+// before them on the same track, which is what makes a cut into a move.
+enum class TransitionType {
+    None = 0, Fade, SlideL, SlideR, SlideU, SlideD,
+    ZoomIn, ZoomOut, WipeL, WipeR, WipeD, Iris, BlindsH, BlindsV, Spin, Blur
+};
+
+// One camera keyframe: where the frame's centre sits and how far it is zoomed,
+// as fractions of the frame. Times are relative to the clip's start.
+struct CameraKey {
+    double t = 0.0;
+    double posX = 0.5, posY = 0.5;
+    double scale = 1.0;
+};
+
 // Text look and placement, stored in project units: sizePx is the font size at
 // a 1080-pixel-tall frame, posX/posY are the centre of the text box as a
 // fraction of the frame.
@@ -38,6 +53,20 @@ struct Clip {
     TrackKind kind = TrackKind::Video;
     ClipType type = ClipType::Video;
     TextStyle text;                 // used when type == ClipType::Text
+
+    // Layer transform, in frame fractions, plus how it mixes with what is under it.
+    double posX = 0.5, posY = 0.5;  // centre of the layer
+    double scale = 1.0;
+    double rotation = 0.0;          // degrees
+    double opacity = 1.0;
+    int blend = 0;                  // 0 normal, 1 add, 2 multiply, 3 screen
+    double motionBlur = 0.0;        // 0..1, samples the move across the frame
+    double glow = 0.0;              // 0..1, light falling on the layer
+
+    // Transition into this clip, and the camera move across it.
+    TransitionType transition = TransitionType::None;
+    double transitionDuration = 0.6;
+    std::vector<CameraKey> camera;
     unsigned int color = 0xff4a7fd4;
     double audioPeak = 0.0; // cached for waveform drawing
 };
@@ -74,6 +103,11 @@ public:
 
     // Adds a still-image clip. Returns its index, or -1.
     int addImageClip(int trackIndex, Seconds at, Seconds duration, const std::string& path);
+
+    // Camera presets write keyframes; the empty vector means no camera move.
+    void applyCameraPreset(Clip& c, int preset);
+    // Camera state at a timeline time (interpolated between keyframes).
+    void cameraAt(const Clip& c, double t, double* posX, double* posY, double* scale) const;
 
     // Moves a clip to another track, keeping its timing. Returns its new index.
     int moveClipToTrack(int fromTrack, int clipIndex, int toTrack);

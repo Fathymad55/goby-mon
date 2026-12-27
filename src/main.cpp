@@ -13,6 +13,7 @@
 #include "core/Model.h"
 #include "core/Project.h"
 #include "media/ImageCache.h"
+#include "ui/Compositor.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
 #include "ui/TextShaper.h"
@@ -308,6 +309,156 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         remove(projPath.c_str());
     }
 
+
+    // Transitions and camera moves.
+    {
+        goby::TimelineModel tm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        // Both clips on one track, butted together: that is what a cut is.
+        int onTrack = tm.moveClipToTrack(0, 0, 1);
+        tm.tracks[1].clips[onTrack].start = 8.0;
+        tm.tracks[1].clips[onTrack].transition = goby::TransitionType::Fade;
+        tm.tracks[1].clips[onTrack].transitionDuration = 1.0;
+
+        goby::Font f2;
+        goby::TextShaper s2;
+        std::string arR2 = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string arB2 = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string laR2 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB2 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR2.empty()) arR2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB2.empty()) arB2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR2.empty()) laR2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB2.empty()) laB2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        f2.load(arR2, arB2, laR2, laB2);
+        s2.setFont(&f2);
+
+        auto frame = [&](double at) {
+            std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+            goby::Painter pp(buf.data(), 320, 180);
+            pp.setFont(&f2);
+            pp.setShaper(&s2);
+            goby::Compositor comp;
+            comp.render(tm, at, pp, 320, 180, 30.0);
+            return buf;
+        };
+        auto a = frame(7.6);    // first clip alone
+        auto mid = frame(8.4);  // half way through the fade
+        auto b = frame(9.4);    // second clip alone
+        double da = 0.0, db = 0.0;
+        for (size_t i = 0; i < mid.size(); ++i) {
+            auto px = [](uint32_t v, int sh) { return (int)((v >> sh) & 255); };
+            da += std::abs(px(mid[i], 16) - px(a[i], 16)) + std::abs(px(mid[i], 8) - px(a[i], 8)) +
+                  std::abs(px(mid[i], 0) - px(a[i], 0));
+            db += std::abs(px(mid[i], 16) - px(b[i], 16)) + std::abs(px(mid[i], 8) - px(b[i], 8)) +
+                  std::abs(px(mid[i], 0) - px(b[i], 0));
+        }
+        da /= (double)mid.size() * 3.0;
+        db /= (double)mid.size() * 3.0;
+        char tdet[128];
+        snprintf(tdet, sizeof tdet, "mid-fade differs from both sides by %.1f / %.1f", da, db);
+        check(da > 1.0 && db > 1.0, "a transition blends the outgoing and incoming clip", tdet);
+
+        // Camera preset writes keyframes and the camera moves between them.
+        goby::Clip cam = tm.tracks[1].clips[0];
+        tm.applyCameraPreset(cam, 1);   // push in
+        double x0 = 0, y0 = 0, s0 = 0, x1 = 0, y1 = 0, s1 = 0;
+        tm.cameraAt(cam, cam.start + 0.1, &x0, &y0, &s0);
+        tm.cameraAt(cam, cam.start + cam.duration - 0.1, &x1, &y1, &s1);
+        char cdet[128];
+        snprintf(cdet, sizeof cdet, "scale %.2f -> %.2f over %zu keyframes", s0, s1, cam.camera.size());
+        check(cam.camera.size() == 2 && s1 > s0 + 0.05, "camera preset animates the frame", cdet);
+    }
+
+
+    // Light and motion blur change the picture, and a transition survives the
+    // trip through the encoder.
+    {
+        std::string tmp3 = ".";
+        if (const char* t4 = std::getenv("TMPDIR")) tmp3 = t4;
+        else if (const char* t4 = std::getenv("TEMP")) tmp3 = t4;
+        goby::TimelineModel tm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        goby::Font f3;
+        goby::TextShaper s3;
+        std::string arR3 = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string arB3 = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string laR3 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB3 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR3.empty()) arR3 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB3.empty()) arB3 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR3.empty()) laR3 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB3.empty()) laB3 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        f3.load(arR3, arB3, laR3, laB3);
+        s3.setFont(&f3);
+
+        auto render = [&](const goby::TimelineModel& mm, double at) {
+            std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+            goby::Painter pp(buf.data(), 320, 180);
+            pp.setFont(&f3);
+            pp.setShaper(&s3);
+            goby::Compositor comp;
+            comp.render(mm, at, pp, 320, 180, 30.0);
+            return buf;
+        };
+        auto meanOf = [](const std::vector<uint32_t>& buf) {
+            double sum = 0.0;
+            for (uint32_t v : buf)
+                sum += (((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3.0;
+            return sum / (double)buf.size();
+        };
+
+        goby::TimelineModel dark = tm, lit = tm;
+        lit.tracks[1].clips[0].glow = 0.6;
+        double dDark = meanOf(render(dark, 3.0)), dLit = meanOf(render(lit, 3.0));
+        char gdet[96];
+        snprintf(gdet, sizeof gdet, "mean %.1f -> %.1f", dDark, dLit);
+        check(dLit > dDark + 1.0, "light brightens the frame", gdet);
+
+        goby::TimelineModel still = tm, moving = tm;
+        moving.tracks[1].clips[0].camera.clear();
+        tm.applyCameraPreset(moving.tracks[1].clips[0], 1);
+        moving.tracks[1].clips[0].motionBlur = 1.0;
+        auto sharp = render(still, 3.0);
+        auto smeared = render(moving, 3.0);
+        double diffBlur = 0.0;
+        for (size_t i = 0; i < sharp.size(); ++i)
+            diffBlur += std::abs((int)((sharp[i] >> 16) & 255) - (int)((smeared[i] >> 16) & 255));
+        diffBlur /= (double)sharp.size();
+        char bdet[96];
+        snprintf(bdet, sizeof bdet, "mean difference %.1f from the sharp frame", diffBlur);
+        check(diffBlur > 1.0, "motion blur changes a moving frame", bdet);
+
+        // A transition must survive the export: no black frame where it runs.
+        goby::TimelineModel tex = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int tr = tex.moveClipToTrack(0, 0, 1);
+        tex.tracks[1].clips[tr].start = 4.0;
+        tex.tracks[1].clips[tr].duration = 4.0;
+        tex.tracks[1].clips[tr].transition = goby::TransitionType::SlideL;
+        tex.tracks[1].clips[tr].transitionDuration = 1.0;
+        tex.tracks[2].clips[0].duration = 8.0 - tex.tracks[2].clips[0].start;
+        std::string tpath = tmp3 + "/goby-transition.mp4";
+        std::atomic<float> tp{0.0f};
+        bool tok = goby::exportProject(tex, tpath, 320, 180, 30.0, &tp).ok;
+        int ttotal = 0, tblack = 0;
+        if (tok) {
+            goby::VideoStream vs;
+            if (vs.start(tpath, 0.0, 160, 90, 30.0)) {
+                goby::VideoFrame vf;
+                while (vs.pull(vf)) {
+                    if (vf.w <= 0) break;
+                    double sum = 0.0;
+                    for (uint32_t px : vf.pixels)
+                        sum += (((px >> 16) & 255) + ((px >> 8) & 255) + (px & 255)) / 3.0;
+                    ++ttotal;
+                    if (sum / (double)vf.pixels.size() < 8.0) ++tblack;
+                }
+            }
+        }
+        char tdet2[128];
+        snprintf(tdet2, sizeof tdet2, "%d/%d frames black", tblack, ttotal);
+        check(tok && ttotal > 0 && tblack == 0, "a transition exports without dropping frames", tdet2);
+        remove(tpath.c_str());
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -322,6 +473,7 @@ int main(int argc, char** argv) {
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
+    bool demoM2 = false;
     double textAt = 0.0;
 
     for (int i = 1; i < argc; ++i) {
@@ -334,6 +486,7 @@ int main(int argc, char** argv) {
         else if (a == "--text" && i + 1 < argc) textOverlay = argv[++i];
         else if (a == "--text-at" && i + 1 < argc) textAt = atof(argv[++i]);
         else if (a == "--image" && i + 1 < argc) imagePath = argv[++i];
+        else if (a == "--demo-m2") demoM2 = true;
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
             fprintf(stderr,
@@ -379,6 +532,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;
     }
+    if (demoM2) app.applyDemoM2();
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);
     if (autoplay) {
