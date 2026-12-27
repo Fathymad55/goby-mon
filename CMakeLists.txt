@@ -15,6 +15,7 @@ set(SOURCES
   src/main.cpp
   src/core/Model.cpp
   src/media/Streams.cpp
+  src/media/Exporter.cpp
   src/ui/Painter.cpp
   src/ui/App.cpp
   src/ui/TextShaper.cpp

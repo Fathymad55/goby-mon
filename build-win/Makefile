@@ -196,6 +196,33 @@ src/main.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/main.cpp.s
 .PHONY : src/main.cpp.s
 
+src/media/Exporter.obj: src/media/Exporter.cpp.obj
+.PHONY : src/media/Exporter.obj
+
+# target to build an object file
+src/media/Exporter.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.obj
+.PHONY : src/media/Exporter.cpp.obj
+
+src/media/Exporter.i: src/media/Exporter.cpp.i
+.PHONY : src/media/Exporter.i
+
+# target to preprocess a source file
+src/media/Exporter.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Exporter.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.i
+.PHONY : src/media/Exporter.cpp.i
+
+src/media/Exporter.s: src/media/Exporter.cpp.s
+.PHONY : src/media/Exporter.s
+
+# target to generate assembly for a file
+src/media/Exporter.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Exporter.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.s
+.PHONY : src/media/Exporter.cpp.s
+
 src/media/Streams.obj: src/media/Streams.cpp.obj
 .PHONY : src/media/Streams.obj
 
@@ -428,6 +455,9 @@ help:
 	@echo "... src/main.obj"
 	@echo "... src/main.i"
 	@echo "... src/main.s"
+	@echo "... src/media/Exporter.obj"
+	@echo "... src/media/Exporter.i"
+	@echo "... src/media/Exporter.s"
 	@echo "... src/media/Streams.obj"
 	@echo "... src/media/Streams.i"
 	@echo "... src/media/Streams.s"

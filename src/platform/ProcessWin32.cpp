@@ -58,6 +58,53 @@ bool spawnProcess(const std::vector<std::string>& args, ChildProcess& out) {
     return true;
 }
 
+bool spawnProcessToStdin(const std::vector<std::string>& args, ChildProcess& out) {
+    if (args.empty()) return false;
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof sa;
+    sa.bInheritHandle = TRUE;
+    HANDLE readEnd = nullptr, writeEnd = nullptr;
+    if (!CreatePipe(&readEnd, &writeEnd, &sa, 0)) return false;
+    SetHandleInformation(writeEnd, HANDLE_FLAG_INHERIT, 0);
+
+    std::string cmdline;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i) cmdline += ' ';
+        cmdline += quoteArg(args[i]);
+    }
+    STARTUPINFOA si{};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdInput = readEnd;
+    si.hStdOutput = nullptr;
+    si.hStdError = nullptr;
+    PROCESS_INFORMATION pi{};
+    std::vector<char> mutableCmd(cmdline.begin(), cmdline.end());
+    mutableCmd.push_back('\0');
+    BOOL ok = CreateProcessA(nullptr, mutableCmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
+                             nullptr, nullptr, &si, &pi);
+    CloseHandle(readEnd);
+    if (!ok) { CloseHandle(writeEnd); return false; }
+    CloseHandle(pi.hThread);
+    out.hProcess = pi.hProcess;
+    out.hWrite = writeEnd;
+    return true;
+}
+
+bool writeProcess(ChildProcess& p, const void* data, size_t bytes) {
+    if (!p.hWrite) return false;
+    const char* ptr = (const char*)data;
+    size_t left = bytes;
+    while (left > 0) {
+        DWORD wrote = 0;
+        if (!WriteFile((HANDLE)p.hWrite, ptr, (DWORD)left, &wrote, nullptr)) return false;
+        if (wrote == 0) return false;
+        ptr += wrote;
+        left -= wrote;
+    }
+    return true;
+}
+
 long readProcess(ChildProcess& p, void* buffer, size_t bytes) {
     if (!p.hRead) return 0;
     DWORD got = 0;
@@ -66,6 +113,7 @@ long readProcess(ChildProcess& p, void* buffer, size_t bytes) {
 }
 
 void closeProcess(ChildProcess& p) {
+    if (p.hWrite) { CloseHandle((HANDLE)p.hWrite); p.hWrite = nullptr; }
     if (p.hRead) { CloseHandle((HANDLE)p.hRead); p.hRead = nullptr; }
     if (p.hProcess) {
         WaitForSingleObject((HANDLE)p.hProcess, 2000);

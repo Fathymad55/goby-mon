@@ -1,5 +1,6 @@
 #include "ui/App.h"
 
+#include "media/Exporter.h"
 #include "platform/Paths.h"
 
 #include <algorithm>
@@ -96,7 +97,7 @@ void App::buildMenus() {
         {"استوديو", ActNone, false},
     }});
     menus_.push_back(Menu{"تصدير", {
-        {"تصدير فيديو MP4", ActNone, false},
+        {"تصدير فيديو MP4", ActExport, true},
     }});
     menus_.push_back(Menu{"مساعدة", {
         {"عن البرنامج", ActAbout, true},
@@ -250,7 +251,51 @@ void App::seek(double t) {
     if (wasPlaying) stopPlayback();
     model_.playhead = t;
     if (wasPlaying) startPlayback(t);
+    else grabFrameAt(t);
     dirty_ = true;
+}
+
+// Paused, the preview shows the frame under the playhead - the same frame the
+// exporter writes at that time.
+void App::grabFrameAt(double t) {
+    const Clip* clip = nullptr;
+    for (const auto& track : model_.tracks) {
+        if (track.kind != TrackKind::Video) continue;
+        for (const auto& c : track.clips)
+            if (t >= c.start && t < c.start + c.duration) { clip = &c; break; }
+        if (clip) break;
+    }
+    if (!clip) {
+        std::lock_guard<std::mutex> lk(frameMutex_);
+        hasFrame_ = false;
+        return;
+    }
+    VideoStream oneShot;
+    oneShot.start(clip->srcPath, clip->inPoint + (t - clip->start), 640, 360, 30.0);
+    VideoFrame f;
+    if (oneShot.pull(f)) {
+        std::lock_guard<std::mutex> lk(frameMutex_);
+        frame_ = std::move(f);
+        hasFrame_ = true;
+    }
+    oneShot.stop();
+}
+
+void App::startExport() {
+    if (exporting_) return;
+    if (exportThread_.joinable()) exportThread_.join();
+    exporting_ = true;
+    exportProgress_ = 0.0f;
+    exportOk_ = false;
+    exportStatus_ = "جاري التصدير…";
+    std::string out = executableDir() + "goby-export.mp4";
+    TimelineModel snapshot = model_;
+    exportThread_ = std::thread([this, snapshot, out]() {
+        ExportResult r = exportProject(snapshot, out, 1280, 720, 30.0, &exportProgress_);
+        exportOk_ = r.ok;
+        exportStatus_ = r.ok ? ("تم التصدير: " + r.path) : ("فشل التصدير: " + r.error);
+        exporting_ = false;
+    });
 }
 
 // ------------------------------------------------------------------ actions
@@ -295,6 +340,9 @@ void App::runAction(int action) {
             break;
         case ActAbout:
             aboutOpen_ = !aboutOpen_;
+            break;
+        case ActExport:
+            startExport();
             break;
         default:
             break;
@@ -403,6 +451,7 @@ void App::handleEvent(const InputEvent& ev) {
 }
 
 void App::update() {
+    if (exporting_) dirty_ = true;
     if (!playing_) return;
     double t = clockNow();
     if (t >= model_.duration()) { stopPlayback(); return; }
@@ -428,6 +477,20 @@ void App::draw() {
     drawTimeline(p, L);
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
+    if (exporting_) {
+        int w = 420, h = 96, x = (width_ - w) / 2, y = height_ - 150;
+        p.fillRect(x, y, w, h, kMenuBg);
+        p.strokeRect(x, y, w, h, kBorder);
+        p.textCentered("جاري تصدير الفيديو…", x + w / 2, y + 16, 14, kText, true);
+        p.fillRect(x + 30, y + 52, w - 60, 12, rgb(0x10, 0x13, 0x18));
+        p.fillRect(x + 30, y + 52, (int)((w - 60) * exportProgress_.load()), 12, kAccent);
+        p.textCentered(std::to_string((int)(exportProgress_.load() * 100)) + "%", x + w / 2, y + 68,
+                       11, kTextDim);
+    } else if (!exportStatus_.empty()) {
+        p.fillRect(0, height_ - 26, width_, 26, rgb(0x1b, 0x22, 0x2b));
+        p.textRight(exportStatus_, width_ - 14, height_ - 21, 11,
+                    exportOk_ ? rgb(0xa8, 0xe6, 0xc2) : rgb(0xf0, 0xb0, 0xb0));
+    }
 }
 
 void App::drawHeader(Painter& p, const Layout& L) {

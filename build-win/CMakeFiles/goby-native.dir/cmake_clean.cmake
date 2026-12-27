@@ -3,6 +3,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/main.cpp.obj"
   "CMakeFiles/goby-native.dir/src/main.cpp.obj.d"
+  "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj"
+  "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj"
   "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj"

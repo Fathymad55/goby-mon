@@ -10,6 +10,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/core/Model.cpp" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj.d"
   "/workspace/goby-native/src/main.cpp" "CMakeFiles/goby-native.dir/src/main.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/main.cpp.obj.d"
+  "/workspace/goby-native/src/media/Exporter.cpp" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj.d"
   "/workspace/goby-native/src/media/Streams.cpp" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj.d"
   "/workspace/goby-native/src/platform/AudioWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/PathsWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj.d"

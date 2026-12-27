@@ -34,7 +34,7 @@ std::string ffmpegBinary() {
 // FFmpeg writes a RIFF/WAVE header before the samples. Skip it so the readers
 // see raw PCM. Using the wav muxer instead of raw s16le keeps the app working
 // with both the full FFmpeg build and the small one we ship for Windows.
-static bool skipWavHeader(ChildProcess& proc) {
+bool skipWavHeader(ChildProcess& proc) {
     char hdr[12];
     size_t got = 0;
     while (got < 12) {
@@ -65,7 +65,7 @@ static bool skipWavHeader(ChildProcess& proc) {
     }
 }
 
-static std::string num(double v) {
+std::string num6(double v) {
     char buf[64];
     snprintf(buf, sizeof buf, "%.6f", v);
     return buf;
@@ -80,10 +80,10 @@ bool VideoStream::start(const std::string& path, double startAt, int width, int 
     fps_ = fps;
     std::vector<std::string> args = {
         ffmpegBinary(), "-nostdin", "-loglevel", "error",
-        "-ss", num(startAt), "-i", path,
+        "-ss", num6(startAt), "-i", path,
         "-an",
         "-vf", "scale=" + std::to_string(width) + ":" + std::to_string(height) + ":flags=bilinear",
-        "-r", num(fps),
+        "-r", num6(fps),
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
     };
     auto* proc = new ChildProcess();
@@ -154,7 +154,7 @@ bool AudioStream::start(const std::string& path, double startAt, int sampleRate)
     stop();
     std::vector<std::string> args = {
         ffmpegBinary(), "-nostdin", "-loglevel", "error",
-        "-ss", num(startAt), "-i", path,
+        "-ss", num6(startAt), "-i", path,
         "-vn", "-f", "wav", "-ar", std::to_string(sampleRate), "-ac", "2", "-",
     };
     auto* proc = new ChildProcess();

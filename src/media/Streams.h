@@ -18,6 +18,10 @@ namespace goby {
 
 std::string ffmpegBinary();
 
+struct ChildProcess;
+bool skipWavHeader(ChildProcess& proc);
+std::string num6(double v);
+
 // Normalised peaks for the audio lane, decoded from the real file.
 std::vector<float> decodePeaks(const std::string& path, int buckets);
 

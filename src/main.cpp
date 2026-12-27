@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "core/Model.h"
+#include "media/Exporter.h"
 #include "media/Streams.h"
 
 
@@ -111,6 +112,7 @@ int main(int argc, char** argv) {
     bool autoplay = false;
     bool selftest = false;
     std::string dumpPpm;
+    std::string exportPath;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -118,6 +120,7 @@ int main(int argc, char** argv) {
         else if (a == "--size" && i + 2 < argc) { width = atoi(argv[++i]); height = atoi(argv[++i]); }
         else if (a == "--play") autoplay = true;
         else if (a == "--selftest") selftest = true;
+        else if (a == "--export" && i + 1 < argc) exportPath = argv[++i];
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
             fprintf(stderr,
@@ -131,6 +134,18 @@ int main(int argc, char** argv) {
         return 2;
     }
     if (selftest) return selfTest(mediaA, mediaB);
+    if (!exportPath.empty()) {
+        goby::TimelineModel model = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::atomic<float> progress{0.0f};
+        goby::ExportResult r = goby::exportProject(model, exportPath, 1280, 720, 30.0, &progress);
+        if (!r.ok) {
+            printf("export FAILED: %s\n", r.error.c_str());
+            return 1;
+        }
+        printf("exported %s: %d frames, %.2fs, codec %s\n", r.path.c_str(), r.frames,
+               r.duration, r.codec.c_str());
+        return 0;
+    }
 
     auto windowPtr = goby::createPlatformWindow();
     goby::Window& window = *windowPtr;

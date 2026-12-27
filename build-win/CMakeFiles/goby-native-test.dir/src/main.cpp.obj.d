@@ -192,4 +192,5 @@ CMakeFiles/goby-native-test.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstring \
  /workspace/mingw64/usr/share/mingw-w64/include/string.h \
- /workspace/mingw64/usr/share/mingw-w64/include/sec_api/string_s.h
+ /workspace/mingw64/usr/share/mingw-w64/include/sec_api/string_s.h \
+ /workspace/goby-native/src/media/Exporter.h

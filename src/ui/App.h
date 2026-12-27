@@ -13,6 +13,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <atomic>
 #include <vector>
 
 namespace goby {
@@ -31,6 +32,7 @@ enum Action {
     ActAddVideoTrack,
     ActAddAudioTrack,
     ActAbout,
+    ActExport,
 };
 
 class App {
@@ -147,6 +149,14 @@ private:
 
     std::vector<float> peaksA_, peaksB_;
     std::string mediaA_, mediaB_;
+    std::thread exportThread_;
+    std::atomic<bool> exporting_{false};
+    std::atomic<float> exportProgress_{0.0f};
+    std::string exportStatus_;
+    bool exportOk_ = false;
+    void startExport();
+    void grabFrameAt(double t);
+
     bool quit_ = false;
     bool dirty_ = true;
 };
