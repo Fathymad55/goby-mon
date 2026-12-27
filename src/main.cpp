@@ -1325,6 +1325,59 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "a label is clipped to the space it is given", fdet);
     }
 
+    // --- speed ramp: the source offset follows the curve, not one flat rate
+    {
+        goby::Clip rc;
+        rc.duration = 4.0;
+        rc.speed = 1.0;
+        rc.speedKeys = {goby::SpeedKey{0.0, 0.5}, goby::SpeedKey{4.0, 2.0}};
+        double at2 = goby::clipSourceOffset(rc, 2.0);
+        double at4 = goby::clipSourceOffset(rc, 4.0);
+        char rdet[128];
+        snprintf(rdet, sizeof rdet, "offset at 2s = %.3f (want 1.750), at 4s = %.3f (want 5.000)", at2,
+                 at4);
+        check(std::fabs(at2 - 1.75) < 0.01 && std::fabs(at4 - 5.0) < 0.01,
+              "a speed ramp integrates into the source offset", rdet);
+
+        // The picture really changes: the same clip at the same time shows a
+        // different source frame once the ramp is on.
+        goby::TimelineModel ramp = goby::TimelineModel::demoProject(mediaA, mediaB);
+        goby::TimelineModel flat = ramp;
+        ramp.tracks[1].clips[0].speedKeys = {goby::SpeedKey{0.0, 0.5}, goby::SpeedKey{4.0, 2.0}};
+        auto renderOne2 = [&](const goby::TimelineModel& m5) {
+            std::vector<uint32_t> fb((size_t)160 * 90);
+            goby::Painter pp(fb.data(), 160, 90);
+            goby::Compositor cc;
+            cc.render(m5, 3.0, pp, 160, 90, 30.0);
+            return fb;
+        };
+        std::vector<uint32_t> a5 = renderOne2(flat), b5 = renderOne2(ramp);
+        double d5 = 0.0;
+        for (size_t i = 0; i < a5.size(); ++i)
+            d5 += std::abs((int)((a5[i] >> 16) & 255) - (int)((b5[i] >> 16) & 255));
+        d5 /= (double)std::max<size_t>(1, a5.size());
+        char ddet[96];
+        snprintf(ddet, sizeof ddet, "frames differ by %.1f", d5);
+        check(d5 > 1.0, "a speed ramp changes the frame that is shown", ddet);
+
+        // And the curve survives a save and a load.
+        std::string tmpP = ".";
+        if (const char* t = std::getenv("TMPDIR")) tmpP = t;
+        else if (const char* t = std::getenv("TEMP")) tmpP = t;
+        std::string ppath = tmpP + "/goby-selftest-ramp.goby";
+        std::string perr;
+        goby::TimelineModel before2 = ramp;
+        bool saved = goby::saveProject(before2, ppath, &perr);
+        goby::TimelineModel after2;
+        bool loadedOk = goby::loadProject(ppath, after2, &perr);
+        double keys = after2.tracks.size() > 1 && !after2.tracks[1].clips.empty()
+                          ? (double)after2.tracks[1].clips[0].speedKeys.size()
+                          : -1.0;
+        char pdet[96];
+        snprintf(pdet, sizeof pdet, "%d keys after load", (int)keys);
+        check(saved && loadedOk && (int)keys == 2, "the speed curve is saved with the project", pdet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
