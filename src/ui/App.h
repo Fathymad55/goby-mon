@@ -3,6 +3,8 @@
 #pragma once
 
 #include "core/Model.h"
+#include "core/Settings.h"
+#include "media/Exporter.h"
 #include "media/Streams.h"
 #include "platform/Window.h"
 #include "ui/Compositor.h"
@@ -98,11 +100,25 @@ enum Action {
     ActVignetteUp, ActVignetteDown, ActGrainUp, ActGrainDown, ActPixelUp, ActPixelDown,
     ActScopes,
     ActImportLut,
+    ActAddKey, ActClearKeys, ActBehaviorIn, ActBehaviorOut, ActBehaviorWhile,
+    ActSpeedUp, ActSpeedDown, ActFreeze, ActLumaUp, ActLumaDown,
+    ActCurveShadowsUp, ActCurveShadowsDown, ActCurveMidsUp, ActCurveMidsDown,
+    ActCurveHighlightsUp, ActCurveHighlightsDown,
     ActExportLut,
+    ActRippleDelete, ActOpenGap, ActGroup, ActUngroup, ActSelectAll, ActClearSel,
+    ActAnimSavePreset, ActAnimApplyPreset, ActCallout, ActMotionPath,
+    ActSettingsOpen, ActSettingsClose, ActSettingsFocusAuto, ActSettingsFocusTemp,
+    ActSetCanvasNext, ActSetFpsDown, ActSetFpsUp, ActSetImageDurDown, ActSetImageDurUp,
+    ActSetTextDurDown, ActSetTextDurUp, ActSetAutosaveDown, ActSetAutosaveUp,
+    ActSetSnapDistDown, ActSetSnapDistUp, ActSetThemeNext, ActSetGpu, ActSetSnapToggle,
+    ActExportFormatNext, ActExportQualityNext, ActExportRangeNext, ActExportReveal,
     ActDialogConfirm,
     ActDialogFocus,
     ActDialogCancel,
     ActBlurUp, ActBlurDown, ActGlowUp, ActGlowDown,
+    // Kept at the end: the text-style actions are ActTextStyleFirst + n, so
+    // inserting earlier would silently shift them onto other actions.
+    ActExportGif, ActExportMp3,
 };
 
 class App {
@@ -120,6 +136,7 @@ public:
     void applyDemoM2();
     void applyDemoM3();
     void applyDemoM5();
+    void applyDemoM6();
 
 private:
     struct Layout {
@@ -170,6 +187,7 @@ private:
     void drawInspector(Painter& p, const Layout& L);
     void drawTransport(Painter& p, const Layout& L);
     void drawTimeline(Painter& p, const Layout& L);
+    void drawMotionPath(Painter& p, const Layout& L);
     void drawAbout(Painter& p, const Layout& L);
 
     double timeAtX(int x) const;
@@ -220,17 +238,57 @@ private:
     int inspectorScroll_ = 0;     // pixels scrolled inside the inspector
     void drawStatusBar(Painter& p, const Layout& L);
 
-    enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight, Layer };
+    enum class Drag {
+        None, Clip, Scrub, TrimLeft, TrimRight, Layer, AnimStart, AnimEnd,
+        Rubber,      // marquee over empty lane space: selects every clip it touches
+        TrackHeight, // dragging the divider under a track head
+        PathKey      // dragging one motion-path point in the preview
+    };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;
     double dragTrimStart_ = 0.0, dragTrimDuration_ = 0.0, dragTrimIn_ = 0.0;
     double dragLayerX_ = 0.0, dragLayerY_ = 0.0, dragPosX_ = 0.5, dragPosY_ = 0.5;
+    // Where every clip in the moving selection started, so a multi-drag keeps
+    // the offsets exactly.
+    std::vector<std::pair<std::string, double>> dragSel_;
+    double dragAnchorStart_ = 0.0;
     int previewFrame_[4] = {0, 0, 0, 0};   // x, y, w, h of the picture inside the preview
     bool snapEnabled_ = true;
+    double snapPixels_ = 8.0;      // how close counts as a snap, from the settings
+    Settings settings_;
+
+    // Multi-selection by clip id, so it survives clips moving between tracks.
+    std::vector<std::string> selIds_;
+    int trackH_ = 60;              // row height, dragged from the track heads
+    int laneScrollY_ = 0;          // vertical scroll of the lanes
+    bool snapLine_ = false;        // a snap is in force at snapLineT_
+    double snapLineT_ = 0.0;
+    int bandX0_ = 0, bandY0_ = 0, bandX1_ = 0, bandY1_ = 0;
+    int heightDragTrack_ = -1;
+    int pathKey_ = -1;             // which motion-path point is being dragged
+    bool showMotionPath_ = true;
+    // Three animation presets the user can save and re-apply.
+    std::vector<AnimKey> animPresets_[3];
+    int animPresetSlot_ = 0;
+    bool settingsOpen_ = false;
+    int settingsFocus_ = -1;       // 0 = autosave folder, 1 = temp folder
+    // Thumbnails inside video clips, decoded once per source and time.
+    struct Thumb {
+        int w = 0, h = 0;
+        std::vector<uint32_t> px;
+    };
+    // A strip of real frames per video clip: three seeks spread across the
+    // clip's own in-point window, decoded once and cached.
+    std::unordered_map<std::string, std::vector<Thumb>> thumbStrips_;
+    const std::vector<Thumb>& thumbStripFor(const Clip& c);
     bool textEditing_ = false;   // keystrokes go to the selected text clip
     std::vector<TimelineModel> undo_, redo_;
+    bool isSelected(const std::string& id) const;
+    void selectOnly(const std::string& id);
+    void toggleSelected(const std::string& id);
+    void applySettings();
     std::unordered_map<std::string, std::vector<float>> waveCache_;
     double lastAutoSave_ = 0.0;
 
@@ -240,12 +298,18 @@ private:
     std::vector<Hot> hots_;
     bool aboutOpen_ = false;
 
-    // Export dialog: size preset, frame rate and output path.
+    // Export dialog: size preset, frame rate, format, quality and range.
     bool exportDialog_ = false;
     int exportPreset_ = 1;          // 0 = 1080p, 1 = 720p, 2 = vertical, 3 = square
     int exportFps_ = 30;
     std::string exportPath_;
     bool pathFocused_ = false;
+    int exportFormat_ = 0;          // 0 MP4, 1 WAV, 2 MP3, 3 GIF
+    int exportQuality_ = 2;         // 0 small, 1 medium, 2 high
+    int exportRange_ = 0;           // 0 whole timeline, 1 from the playhead
+    bool exportFinished_ = false;   // last run succeeded: offer "open folder"
+    ExportOptions exportOptions() const;
+    void drawSettingsDialog(Painter& p, const Layout& L);
     void drawExportDialog(Painter& p, const Layout& L);
     void drawImportDialog(Painter& p, const Layout& L);
     // One dialog serves image import, SRT import, a pasted text block and

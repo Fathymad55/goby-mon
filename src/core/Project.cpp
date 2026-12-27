@@ -46,6 +46,14 @@ std::vector<std::string> split(const std::string& line, char sep) {
     return parts;
 }
 
+// Nine significant digits round-trips every value the editor stores, and stays
+// readable in a text file.
+std::string num(double v) {
+    char buf[40];
+    snprintf(buf, sizeof buf, "%.9g", v);
+    return buf;
+}
+
 } // namespace
 
 std::string defaultProjectPath() {
@@ -58,20 +66,56 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
         if (error) *error = "cannot write " + path;
         return false;
     }
-    f << "goby-project\t1\n";
-    f << "playhead\t" << model.playhead << "\n";
+    f << "goby-project\t2\n";
+    f << "playhead\t" << num(model.playhead) << "\n";
+    f << "master\t" << num(model.masterVolume) << "\n";
+    for (const auto& mk : model.markers)
+        f << "marker\t" << num(mk.t) << "\t" << escape(mk.name) << "\n";
     for (const auto& tr : model.tracks) {
-        f << "track\t" << escape(tr.name) << "\t" << (tr.kind == TrackKind::Audio ? "audio" : "video") << "\n";
+        f << "track\t" << escape(tr.name) << "\t" << (tr.kind == TrackKind::Audio ? "audio" : "video")
+          << "\t" << num(tr.volume) << "\t" << num(tr.pan) << "\t" << (tr.mute ? 1 : 0)
+          << "\t" << (tr.solo ? 1 : 0) << "\n";
         for (const auto& c : tr.clips) {
             const char* type = c.type == ClipType::Text ? "text"
                              : c.type == ClipType::Image ? "image"
                              : c.type == ClipType::Audio ? "audio" : "video";
             f << "clip\t" << type << "\t" << escape(c.name) << "\t" << escape(c.srcPath) << "\t"
-              << c.start << "\t" << c.duration << "\t" << c.inPoint << "\t" << c.color << "\t"
-              << c.text.sizePx << "\t" << c.text.align << "\t" << c.text.posX << "\t" << c.text.posY
+              << num(c.start) << "\t" << num(c.duration) << "\t" << num(c.inPoint) << "\t" << c.color << "\t"
+              << c.text.sizePx << "\t" << c.text.align << "\t" << num(c.text.posX) << "\t" << num(c.text.posY)
               << "\t" << c.text.color << "\t" << (c.text.bold ? 1 : 0) << "\t" << escape(c.text.text)
-              << "\t" << c.posX << "\t" << c.posY << "\t" << c.scale << "\t" << c.opacity
-              << "\t" << c.motionBlur << "\t" << c.glow << "\n";
+              << "\t" << num(c.posX) << "\t" << num(c.posY) << "\t" << num(c.scale) << "\t" << num(c.opacity)
+              << "\t" << num(c.motionBlur) << "\t" << num(c.glow);
+            // Everything below was added after the first format, so old files
+            // still load: the reader only takes the columns that are there.
+            f << "\t" << num(c.rotation) << "\t" << c.blend << "\t" << num(c.audioGain)
+              << "\t" << num(c.fadeIn) << "\t" << num(c.fadeOut) << "\t" << num(c.gate)
+              << "\t" << num(c.bass) << "\t" << num(c.treble) << "\t" << num(c.comp)
+              << "\t" << (c.normalize ? 1 : 0) << "\t" << (int)c.transition
+              << "\t" << num(c.transitionDuration) << "\t" << num(c.speed)
+              << "\t" << (c.freeze ? 1 : 0) << "\t" << c.group
+              << "\t" << num(c.grade.exposure) << "\t" << num(c.grade.contrast)
+              << "\t" << num(c.grade.saturation) << "\t" << num(c.grade.temperature)
+              << "\t" << num(c.grade.lift) << "\t" << num(c.grade.gamma) << "\t" << num(c.grade.gain)
+              << "\t" << num(c.grade.keyR) << "\t" << num(c.grade.keyG) << "\t" << num(c.grade.keyB)
+              << "\t" << num(c.grade.keyTolerance) << "\t" << num(c.grade.keySoftness)
+              << "\t" << num(c.grade.blur) << "\t" << num(c.grade.glow)
+              << "\t" << num(c.grade.vignette) << "\t" << num(c.grade.grain)
+              << "\t" << num(c.grade.pixelate) << "\t" << num(c.grade.vhs)
+              << "\t" << escape(c.grade.lutPath) << "\t" << num(c.grade.lumaKey)
+              << "\t" << num(c.grade.curveShadows) << "\t" << num(c.grade.curveMids)
+              << "\t" << num(c.grade.curveHighlights)
+              << "\t" << num(c.grade.maskX) << "\t" << num(c.grade.maskY)
+              << "\t" << num(c.grade.maskW) << "\t" << num(c.grade.maskH)
+              << "\t" << num(c.grade.maskFeather)
+              << "\t" << c.text.paper << "\t" << c.text.paperPad << "\t" << c.text.paperColor
+              << "\t" << c.text.styleId << "\t" << (int)c.text.anim
+              << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY) << "\n";
+            for (const auto& k : c.camera)
+                f << "camkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
+                  << "\t" << num(k.scale) << "\n";
+            for (const auto& k : c.anim)
+                f << "animkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
+                  << "\t" << num(k.scale) << "\t" << num(k.rotation) << "\t" << num(k.opacity) << "\n";
         }
     }
     f.close();
@@ -152,11 +196,44 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             header = true;
         } else if (parts[0] == "playhead" && parts.size() >= 2) {
             loaded.playhead = atof(parts[1].c_str());
+        } else if (parts[0] == "master" && parts.size() >= 2) {
+            loaded.masterVolume = atof(parts[1].c_str());
+        } else if (parts[0] == "marker" && parts.size() >= 3) {
+            Marker mk;
+            mk.t = atof(parts[1].c_str());
+            mk.name = unescape(parts[2]);
+            loaded.markers.push_back(mk);
         } else if (parts[0] == "track" && parts.size() >= 3) {
             Track t;
             t.name = unescape(parts[1]);
             t.kind = parts[2] == "audio" ? TrackKind::Audio : TrackKind::Video;
+            if (parts.size() >= 7) {
+                t.volume = atof(parts[3].c_str());
+                t.pan = atof(parts[4].c_str());
+                t.mute = parts[5] == "1";
+                t.solo = parts[6] == "1";
+            }
             loaded.tracks.push_back(t);
+        } else if ((parts[0] == "camkey" || parts[0] == "animkey") && parts.size() >= 5 &&
+                   !loaded.tracks.empty() && !loaded.tracks.back().clips.empty()) {
+            Clip& c = loaded.tracks.back().clips.back();
+            if (parts[0] == "camkey") {
+                CameraKey k;
+                k.t = atof(parts[1].c_str());
+                k.posX = atof(parts[2].c_str());
+                k.posY = atof(parts[3].c_str());
+                k.scale = atof(parts[4].c_str());
+                c.camera.push_back(k);
+            } else if (parts.size() >= 8) {
+                AnimKey k;
+                k.t = atof(parts[1].c_str());
+                k.posX = atof(parts[2].c_str());
+                k.posY = atof(parts[3].c_str());
+                k.scale = atof(parts[4].c_str());
+                k.rotation = atof(parts[5].c_str());
+                k.opacity = atof(parts[6].c_str());
+                c.anim.push_back(k);
+            }
         } else if (parts[0] == "clip" && parts.size() >= 15 && !loaded.tracks.empty()) {
             Clip c;
             std::string type = parts[1];
@@ -183,6 +260,63 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 c.opacity = atof(parts[18].c_str());
                 c.motionBlur = atof(parts[19].c_str());
                 c.glow = atof(parts[20].c_str());
+            }
+            if (parts.size() >= 36) {
+                c.rotation = atof(parts[21].c_str());
+                c.blend = atoi(parts[22].c_str());
+                c.audioGain = atof(parts[23].c_str());
+                c.fadeIn = atof(parts[24].c_str());
+                c.fadeOut = atof(parts[25].c_str());
+                c.gate = atof(parts[26].c_str());
+                c.bass = atof(parts[27].c_str());
+                c.treble = atof(parts[28].c_str());
+                c.comp = atof(parts[29].c_str());
+                c.normalize = parts[30] == "1";
+                c.transition = (TransitionType)atoi(parts[31].c_str());
+                c.transitionDuration = atof(parts[32].c_str());
+                c.speed = atof(parts[33].c_str());
+                c.freeze = parts[34] == "1";
+                c.group = atoi(parts[35].c_str());
+            }
+            if (parts.size() >= 65) {
+                c.grade.exposure = atof(parts[36].c_str());
+                c.grade.contrast = atof(parts[37].c_str());
+                c.grade.saturation = atof(parts[38].c_str());
+                c.grade.temperature = atof(parts[39].c_str());
+                c.grade.lift = atof(parts[40].c_str());
+                c.grade.gamma = atof(parts[41].c_str());
+                c.grade.gain = atof(parts[42].c_str());
+                c.grade.keyR = atof(parts[43].c_str());
+                c.grade.keyG = atof(parts[44].c_str());
+                c.grade.keyB = atof(parts[45].c_str());
+                c.grade.keyTolerance = atof(parts[46].c_str());
+                c.grade.keySoftness = atof(parts[47].c_str());
+                c.grade.blur = atof(parts[48].c_str());
+                c.grade.glow = atof(parts[49].c_str());
+                c.grade.vignette = atof(parts[50].c_str());
+                c.grade.grain = atof(parts[51].c_str());
+                c.grade.pixelate = atof(parts[52].c_str());
+                c.grade.vhs = atof(parts[53].c_str());
+                c.grade.lutPath = unescape(parts[54]);
+                c.grade.lumaKey = atof(parts[55].c_str());
+                c.grade.curveShadows = atof(parts[56].c_str());
+                c.grade.curveMids = atof(parts[57].c_str());
+                c.grade.curveHighlights = atof(parts[58].c_str());
+                c.grade.maskX = atof(parts[59].c_str());
+                c.grade.maskY = atof(parts[60].c_str());
+                c.grade.maskW = atof(parts[61].c_str());
+                c.grade.maskH = atof(parts[62].c_str());
+                c.grade.maskFeather = atof(parts[63].c_str());
+                c.text.paper = (unsigned int)strtoul(parts[64].c_str(), nullptr, 10);
+            }
+            if (parts.size() >= 72) {
+                c.text.paperPad = atoi(parts[65].c_str());
+                c.text.paperColor = (unsigned int)strtoul(parts[66].c_str(), nullptr, 10);
+                c.text.styleId = atoi(parts[67].c_str());
+                c.text.anim = (TextAnim)atoi(parts[68].c_str());
+                c.text.tip = atoi(parts[69].c_str());
+                c.text.tipX = atof(parts[70].c_str());
+                c.text.tipY = atof(parts[71].c_str());
             }
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +

@@ -6,7 +6,8 @@ complete · **ناقص** = not built yet · **مش منطبق** = does not apply
 build. Source for the JS list: the repo's README, FEATURE-MATRIX.md and
 ROADMAP.md plus its modules (v0.99.468).
 
-Last updated: milestone 5 done (colour and effects).
+Last updated: timeline phase in progress (thumbnails, waveform, motion, groups,
+settings and the new export dialog are in; a few timeline tools are still open).
 
 ## 1. Timeline and editing
 
@@ -21,15 +22,15 @@ Last updated: milestone 5 done (colour and effects).
 | Timeline zoom / scroll | منقول | buttons + mouse wheel |
 | Any layer on any track | منقول | vertical drag between tracks |
 | Markers | منقول | manual + beat markers, drawn on the ruler |
-| Multi-select | ناقص | |
-| Groups | ناقص | |
+| Multi-select | منقول | rubber band on empty lane space, Ctrl-click, group move |
+| Groups | منقول | assign/ungroup from تحرير, a group moves as one |
 | Slip / slide / roll edit | ناقص | |
-| Freeze frame | ناقص | |
-| Speed / speed ramp | ناقص | |
+| Freeze frame | منقول | inspector toggle, tested |
+| Speed | منقول | 0.25x-4x from the inspector; ramps not built |
 | Nested sequences | ناقص | |
 | Undo / redo | منقول | 100 steps, Ctrl+Z / Ctrl+Y |
 | Keyboard shortcuts | جزئي | space, arrows, delete, Ctrl+Z/Y/S/O; no editor UI |
-| Keyframes per property | ناقص | camera keyframes only |
+| Keyframes per property | منقول | position/scale/rotation/opacity keys + motion path in the preview |
 
 ## 2. Clip properties
 
@@ -147,7 +148,7 @@ Last updated: milestone 5 done (colour and effects).
 | Autosave | منقول | writes `.auto`, no restore prompt yet |
 | Templates | جزئي | one slot, media swap keeps motion |
 | Undo history across sessions | ناقص | |
-| Preferences / settings | ناقص | |
+| Preferences / settings | منقول | canvas, fps, default durations, autosave, snapping, theme, temp folder, GPU |
 | Startup screen / recent projects | ناقص | |
 | Themes | منقول | two palettes, one switch |
 

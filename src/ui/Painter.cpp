@@ -181,7 +181,14 @@ void Painter::drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, 
             if (pxx < 0 || pxx >= w_) continue;
             int a = g->bitmap[(size_t)gy * g->w + gx];
             if (!a) continue;
-            row[pxx] = maskMode_ ? withAlpha(0x00ffffffu, a) : blend(row[pxx], color, a);
+            if (layerMode_) {
+                // Text over the card it sits on: blend the colours, but keep
+                // the layer's own alpha at the stronger of the two.
+                int existing = (int)(row[pxx] >> 24);
+                row[pxx] = withAlpha(blend(row[pxx], color, a), std::max(existing, a));
+            } else {
+                row[pxx] = maskMode_ ? withAlpha(0x00ffffffu, a) : blend(row[pxx], color, a);
+            }
         }
     }
 }

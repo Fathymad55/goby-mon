@@ -1,5 +1,7 @@
 #include "media/Exporter.h"
 
+#include "media/GifWriter.h"
+
 #include "platform/Paths.h"
 #include "ui/Compositor.h"
 #include "ui/Overlay.h"
@@ -64,19 +66,46 @@ bool writeWav(const std::string& path, const std::vector<int16_t>& samples, int 
     return true;
 }
 
-// Uses H.264 when the FFmpeg in use has it, otherwise MPEG-4 part 2, which every
-// build carries. Both are real encoded MP4s; H.264 is what we want to ship.
-std::string pickVideoCodec() {
+// The encoder list is asked for once: it costs a process spawn, and every
+// export would otherwise pay for it again.
+const std::string& encoderList() {
+    static std::string all;
+    static bool loaded = false;
+    if (loaded) return all;
+    loaded = true;
     std::vector<std::string> args = {ffmpegBinary(), "-hide_banner", "-encoders"};
     ChildProcess proc;
-    if (!spawnProcess(args, proc)) return "mpeg4";
-    std::string all;
+    if (!spawnProcess(args, proc)) return all;
     char buf[4096];
     long n;
     while ((n = readProcess(proc, buf, sizeof buf)) > 0) all.append(buf, (size_t)n);
     closeProcess(proc);
-    if (all.find(" libx264 ") != std::string::npos || all.find(" libx264\n") != std::string::npos)
-        return "libx264";
+    return all;
+}
+
+bool hasEncoder(const char* name) {
+    const std::string& all = encoderList();
+    std::string needle = std::string(" ") + name + " ";
+    if (all.find(needle) != std::string::npos) return true;
+    needle = std::string(" ") + name + "\n";
+    return all.find(needle) != std::string::npos;
+}
+
+// H.264 when the FFmpeg in use has it, otherwise MPEG-4 part 2, which every
+// build carries. With the GPU switch on, a hardware encoder is tried first and
+// silently skipped when the machine has none: the file still comes out, and
+// the estimate says which encoder was actually used.
+std::string pickVideoCodec(bool gpu, bool* gpuUsed) {
+    if (gpuUsed) *gpuUsed = false;
+    if (gpu) {
+        for (const char* name : {"h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi"}) {
+            if (hasEncoder(name)) {
+                if (gpuUsed) *gpuUsed = true;
+                return name;
+            }
+        }
+    }
+    if (hasEncoder("libx264")) return "libx264";
     return "mpeg4";
 }
 
@@ -120,64 +149,182 @@ void rgbToYuv420p(const uint8_t* rgb, int w, int h, uint8_t* out) {
 
 } // namespace
 
-ExportResult exportProject(const TimelineModel& model, const std::string& outPath, int width,
-                           int height, double fps, std::atomic<float>* progress) {
-    ExportResult result;
-    result.path = outPath;
-    double duration = model.duration();
-    if (duration <= 0.01) { result.error = "empty timeline"; return result; }
-    if (width < 16 || height < 16) { result.error = "bad size"; return result; }
+namespace {
 
-    // 1. Audio: the same mixer the WAV export and the preview meters use.
+// Mixes the timeline and cuts it to the exported range, so an audio-only file
+// matches the picture the video export would have.
+std::vector<int16_t> mixRange(const TimelineModel& model, double start, double end) {
     std::vector<float> mixFloat;
+    if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: mix begin\n");
     mixTimeline(model, mixFloat);
-    std::vector<int16_t> mix(mixFloat.size());
-    for (size_t i = 0; i < mixFloat.size(); ++i) {
+    if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: mix end %zu\n", mixFloat.size());
+    size_t first = (size_t)(std::max(0.0, start) * kSampleRate) * kChannels;
+    size_t last = end > 0.0 ? (size_t)(end * kSampleRate) * kChannels : mixFloat.size();
+    if (first > mixFloat.size()) first = mixFloat.size();
+    if (last > mixFloat.size()) last = mixFloat.size();
+    std::vector<int16_t> out;
+    out.reserve(last > first ? last - first : 0);
+    for (size_t i = first; i < last; ++i) {
         float v = std::max(-1.0f, std::min(1.0f, mixFloat[i]));
-        mix[i] = (int16_t)std::lround(v * 32767.0f);
+        out.push_back((int16_t)std::lround(v * 32767.0f));
+    }
+    return out;
+}
+
+// WAV or MP3 from the mix. MP3 goes through FFmpeg's libmp3lame when the build
+// has it; the caller gets a clear error otherwise rather than a silent WAV.
+bool writeAudioOnly(const ExportOptions& o, const std::vector<int16_t>& samples, ExportResult* result) {
+    std::string wavPath = o.path;
+    if (o.format == ExportFormat::Mp3) wavPath = o.path + ".wav";
+    if (!writeWav(wavPath, samples, kSampleRate, kChannels)) {
+        result->error = "cannot write audio";
+        return false;
+    }
+    if (o.format == ExportFormat::Wav) {
+        result->codec = "pcm_s16le";
+        return true;
+    }
+    if (!hasEncoder("libmp3lame")) {
+        remove(wavPath.c_str());
+        result->error = "this FFmpeg has no MP3 encoder";
+        return false;
+    }
+    std::vector<std::string> args = {ffmpegBinary(), "-y", "-loglevel", "error", "-i", wavPath,
+                                     "-c:a", "libmp3lame", "-b:a", "192k", o.path};
+    ChildProcess proc;
+    bool ok = spawnProcess(args, proc);
+    if (ok) {
+        char buf[1024];
+        while (readProcess(proc, buf, sizeof buf) > 0) { }
+        closeProcess(proc);
+    }
+    remove(wavPath.c_str());
+    if (!ok) {
+        result->error = "cannot start the MP3 encoder";
+        return false;
+    }
+    FILE* f = fopen(o.path.c_str(), "rb");
+    if (!f) {
+        result->error = "the MP3 encoder wrote nothing";
+        return false;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fclose(f);
+    if (size < 512) {
+        result->error = "the MP3 file came out empty";
+        return false;
+    }
+    result->codec = "libmp3lame";
+    return true;
+}
+
+// GIF keeps a 256-colour palette, so it is exported at half the chosen size and
+// never wider than 640: a full-size GIF would be tens of megabytes and play at
+// a crawl.
+void gifSize(int width, int height, int* outW, int* outH) {
+    int w = std::min(width, 640);
+    if (w % 2) --w;
+    int h = (int)std::lround((double)w * height / (double)width);
+    if (h % 2) --h;
+    *outW = w;
+    *outH = std::max(2, h);
+}
+
+} // namespace
+
+ExportEstimate estimateExport(const TimelineModel& model, const ExportOptions& o) {
+    ExportEstimate e;
+    double total = model.duration();
+    double start = std::max(0.0, o.rangeStart);
+    double end = o.rangeEnd > 0.0 ? std::min(o.rangeEnd, total) : total;
+    e.duration = std::max(0.0, end - start);
+    e.fps = o.fps;
+    e.frames = (int)std::ceil(e.duration * o.fps);
+    e.width = o.width;
+    e.height = o.height;
+    bool gpuUsed = false;
+    switch (o.format) {
+        case ExportFormat::Gif: {
+            int gw = 0, gh = 0;
+            gifSize(o.width, o.height, &gw, &gh);
+            e.width = gw;
+            e.height = gh;
+            // Roughly what a 256-colour LZW frame of screen content weighs.
+            e.bytes = (long long)e.frames * (long long)(gw * gh / 6);
+            e.codec = "gif";
+            break;
+        }
+        case ExportFormat::Wav:
+            e.bytes = (long long)(e.duration * kSampleRate * kChannels * 2);
+            e.codec = "pcm_s16le";
+            break;
+        case ExportFormat::Mp3:
+            e.bytes = (long long)(e.duration * 192000 / 8);
+            e.codec = "libmp3lame";
+            break;
+        case ExportFormat::Mp4:
+        default: {
+            double bitsPerSecond = o.quality == 2 ? 8.0e6 : o.quality == 1 ? 4.0e6 : 1.6e6;
+            e.bytes = (long long)(e.duration * (bitsPerSecond + 160000.0) / 8.0);
+            e.codec = pickVideoCodec(o.gpu, &gpuUsed);
+            e.gpuUsed = gpuUsed;
+            break;
+        }
+    }
+    return e;
+}
+
+std::string ExportEstimate::summary() const {
+    char buf[256];
+    long long mb = bytes / (1024 * 1024);
+    double kb = (double)bytes / 1024.0;
+    const char* sizeText = mb > 0 ? "" : "كيلو";
+    if (mb > 0)
+        snprintf(buf, sizeof buf, "%d×%d · %.1f ث · %d إطار · ≈ %lld ميجا", width, height, duration,
+                 frames, mb);
+    else
+        snprintf(buf, sizeof buf, "%d×%d · %.1f ث · %d إطار · ≈ %.0f %s", width, height, duration,
+                 frames, kb, sizeText);
+    return buf;
+}
+
+ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
+                           std::atomic<float>* progress) {
+    ExportResult result;
+    result.path = o.path;
+    if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: export start path=%s\n", o.path.c_str());
+    ExportEstimate est = estimateExport(model, o);
+    if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: estimate dur=%.2f frames=%d\n", est.duration, est.frames);
+    if (est.duration <= 0.01) { result.error = "empty timeline"; return result; }
+    if (o.width < 16 || o.height < 16) { result.error = "bad size"; return result; }
+
+    // Audio first: the same mixer the preview meters and the WAV export use.
+    std::vector<int16_t> mix = mixRange(model, o.rangeStart, o.rangeEnd);
+    if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: mixed %zu samples\n", mix.size());
+    if (o.format == ExportFormat::Wav || o.format == ExportFormat::Mp3) {
+        if (!writeAudioOnly(o, mix, &result)) return result;
+        if (progress) progress->store(1.0f);
+        result.ok = true;
+        result.duration = est.duration;
+        result.frames = 0;
+        return result;
     }
 
-    std::string wavPath = outPath + ".wav";
+    std::string wavPath = o.path + ".wav";
     if (!writeWav(wavPath, mix, kSampleRate, kChannels)) {
         result.error = "cannot write audio";
         return result;
     }
 
-    // 2. Encoder.
-    result.codec = pickVideoCodec();
-    // The bundled Windows FFmpeg is built without x86asm and its swscale
-    // produces corrupted rgb24 -> yuv420p output (verified: identical input
-    // bytes, striped frames). So we do the RGB -> YUV420p conversion here and
-    // hand FFmpeg frames that need no colour conversion at all.
-    const bool even = (width % 2 == 0) && (height % 2 == 0);
-    std::vector<std::string> args = {
-        ffmpegBinary(), "-y", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", even ? "yuv420p" : "rgb24",
-        "-s", std::to_string(width) + "x" + std::to_string(height),
-        // pipe:0 rather than "-": the Windows FFmpeg build only opens the pipe
-        // protocol by that explicit name.
-        "-r", num6(fps), "-i", "pipe:0",
-        "-i", wavPath,
-        // Frames are already YUV420p (BT.601 limited range) when we convert
-        // them, so tell FFmpeg exactly what they are and stop it converting
-        // again.
-        "-c:v", result.codec, "-q:v", "3", "-pix_fmt", "yuv420p",
-        "-colorspace", "smpte170m", "-color_primaries", "smpte170m",
-        "-color_trc", "smpte170m", "-color_range", "tv",
-        "-c:a", "aac", "-b:a", "160k", "-shortest", outPath,
-    };
-    ChildProcess enc;
-    if (!spawnProcessToStdin(args, enc)) {
-        result.error = "cannot start the encoder";
-        return result;
-    }
+    int outW = o.width, outH = o.height;
+    if (o.format == ExportFormat::Gif) gifSize(o.width, o.height, &outW, &outH);
+    const double fps = o.fps;
 
-    // 3. Frames.
-    std::vector<uint32_t> fb((size_t)width * height);
-    Painter painter(fb.data(), width, height);
-
-    // Text layers are drawn with the same shaper the preview uses, so the file
-    // matches what the user saw. Loaded once per export.
+    // Frames are rendered once and go either into the GIF writer or down the
+    // pipe to FFmpeg.
+    std::vector<uint32_t> fb((size_t)outW * outH);
+    Painter painter(fb.data(), outW, outH);
     Font textFont;
     TextShaper textShaper;
     {
@@ -197,56 +344,96 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
             painter.setShaper(&textShaper);
         }
     }
-    std::vector<uint8_t> rgb((size_t)width * height * 3);
-    std::vector<uint8_t> yuv((size_t)width * height * 3 / 2);
-
-    int frameCount = (int)std::ceil(duration * fps);
-    bool failed = false;
     Compositor compositor;
+    const int frameCount = std::max(1, est.frames);
+    const double startAt = std::max(0.0, o.rangeStart);
 
-    for (int i = 0; i < frameCount; ++i) {
-        double t = (double)i / fps;
+    auto renderFrame = [&](int i) {
+        double t = startAt + (double)i / fps;
         for (auto& px : fb) px = 0xff000000;
-        compositor.render(model, t, painter, width, height, fps);
+        compositor.render(model, t, painter, outW, outH, fps);
+    };
 
+    if (o.format == ExportFormat::Gif) {
+        GifWriter gif;
+        if (!gif.open(o.path, outW, outH, (int)std::lround(100.0 / fps))) {
+            remove(wavPath.c_str());
+            result.error = "cannot write the GIF";
+            return result;
+        }
+        for (int i = 0; i < frameCount; ++i) {
+            renderFrame(i);
+            if (!gif.addFrame(fb.data(), outW, outH)) {
+                remove(wavPath.c_str());
+                result.error = "GIF frame failed";
+                return result;
+            }
+            if (progress) progress->store((float)(i + 1) / (float)frameCount);
+        }
+        bool ok = gif.close();
+        compositor.reset();
+        remove(wavPath.c_str());
+        if (!ok) { result.error = "GIF closed empty"; return result; }
+        result.codec = "gif";
+        result.ok = true;
+        result.frames = frameCount;
+        result.duration = est.duration;
+        return result;
+    }
+
+    // MP4.
+    result.codec = pickVideoCodec(o.gpu, nullptr);
+    // The bundled Windows FFmpeg is built without x86asm and its swscale
+    // produces corrupted rgb24 -> yuv420p output (verified: identical input
+    // bytes, striped frames). So we do the RGB -> YUV420p conversion here and
+    // hand FFmpeg frames that need no colour conversion at all.
+    const bool even = (outW % 2 == 0) && (outH % 2 == 0);
+    const char* quality = o.quality == 2 ? "2" : o.quality == 1 ? "5" : "9";
+    const char* audioBitrate = o.quality == 2 ? "160k" : o.quality == 1 ? "128k" : "96k";
+    std::vector<std::string> args = {
+        ffmpegBinary(), "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-pix_fmt", even ? "yuv420p" : "rgb24",
+        "-s", std::to_string(outW) + "x" + std::to_string(outH),
+        // pipe:0 rather than "-": the Windows FFmpeg build only opens the pipe
+        // protocol by that explicit name.
+        "-r", num6(fps), "-i", "pipe:0",
+        "-i", wavPath,
+        // Frames are already YUV420p (BT.601 limited range) when we convert
+        // them, so tell FFmpeg exactly what they are and stop it converting
+        // again.
+        "-c:v", result.codec, "-q:v", quality, "-pix_fmt", "yuv420p",
+        "-colorspace", "smpte170m", "-color_primaries", "smpte170m",
+        "-color_trc", "smpte170m", "-color_range", "tv",
+        "-c:a", "aac", "-b:a", audioBitrate, "-shortest", o.path,
+    };
+    ChildProcess enc;
+    if (!spawnProcessToStdin(args, enc)) {
+        remove(wavPath.c_str());
+        result.error = "cannot start the encoder";
+        return result;
+    }
+
+    std::vector<uint8_t> rgb((size_t)outW * outH * 3);
+    std::vector<uint8_t> yuv((size_t)outW * outH * 3 / 2);
+    bool failed = false;
+    for (int i = 0; i < frameCount; ++i) {
+        renderFrame(i);
         for (size_t p = 0; p < fb.size(); ++p) {
             uint32_t c = fb[p];
             rgb[p * 3 + 0] = (uint8_t)((c >> 16) & 255);
             rgb[p * 3 + 1] = (uint8_t)((c >> 8) & 255);
             rgb[p * 3 + 2] = (uint8_t)(c & 255);
         }
-
         const uint8_t* payload = rgb.data();
         size_t payloadBytes = rgb.size();
         if (even) {
-            rgbToYuv420p(rgb.data(), width, height, yuv.data());
+            rgbToYuv420p(rgb.data(), outW, outH, yuv.data());
             payload = yuv.data();
             payloadBytes = yuv.size();
-        }
-        if (const char* dy = std::getenv("GOBY_DUMP_YUV")) {
-            if (i < 2 && even) {
-                char path[512];
-                snprintf(path, sizeof path, "%s-%d.yuv", dy, i);
-                if (FILE* df = fopen(path, "wb")) {
-                    fwrite(yuv.data(), 1, yuv.size(), df);
-                    fclose(df);
-                }
-            }
-        }
-        if (const char* dw = std::getenv("GOBY_DUMP_WRITE")) {
-            if (i < 2) {
-                char path[512];
-                snprintf(path, sizeof path, "%s-%d.rgb", dw, i);
-                if (FILE* df = fopen(path, "wb")) {
-                    fwrite(rgb.data(), 1, rgb.size(), df);
-                    fclose(df);
-                }
-            }
         }
         if (!writeProcess(enc, payload, payloadBytes)) { failed = true; break; }
         if (progress) progress->store((float)(i + 1) / (float)frameCount);
     }
-
     compositor.reset();
     closeProcess(enc);
     remove(wavPath.c_str());
@@ -254,8 +441,22 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     if (failed) { result.error = "encoder closed early"; return result; }
     result.ok = true;
     result.frames = frameCount;
-    result.duration = duration;
+    result.duration = est.duration;
     return result;
+}
+
+bool revealInFolder(const std::string& path) {
+    std::string dir = path;
+    size_t slash = dir.find_last_of("/\\");
+    if (slash != std::string::npos) dir = dir.substr(0, slash);
+    if (dir.empty()) dir = ".";
+    ChildProcess proc;
+#ifdef _WIN32
+    std::vector<std::string> args = {"explorer.exe", "/select,", path};
+#else
+    std::vector<std::string> args = {"xdg-open", dir};
+#endif
+    return spawnProcess(args, proc);
 }
 
 } // namespace goby

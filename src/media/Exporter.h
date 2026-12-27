@@ -10,6 +10,35 @@
 
 namespace goby {
 
+enum class ExportFormat { Mp4 = 0, Wav, Mp3, Gif };
+
+struct ExportOptions {
+    std::string path;
+    int width = 1920;
+    int height = 1080;
+    double fps = 30.0;
+    int quality = 2;                 // 0 small, 1 medium, 2 high
+    double rangeStart = 0.0;
+    double rangeEnd = 0.0;           // 0 = end of the timeline
+    ExportFormat format = ExportFormat::Mp4;
+    bool gpu = false;                // hardware encoder when the machine has one
+};
+
+// What the user is about to get, before anything is encoded.
+struct ExportEstimate {
+    double duration = 0.0;
+    int frames = 0;
+    int width = 0, height = 0;
+    double fps = 0.0;
+    long long bytes = 0;
+    bool gpuUsed = false;
+    std::string codec;
+    // One line for the dialog: size, length, frames and the rough file size.
+    std::string summary() const;
+};
+
+ExportEstimate estimateExport(const TimelineModel& model, const ExportOptions& o);
+
 struct ExportResult {
     bool ok = false;
     std::string path;
@@ -19,7 +48,11 @@ struct ExportResult {
     std::string error;
 };
 
-ExportResult exportProject(const TimelineModel& model, const std::string& outPath, int width,
-                           int height, double fps, std::atomic<float>* progress);
+ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
+                           std::atomic<float>* progress);
+
+// Opens the file manager with this file selected. Returns false when the
+// platform refuses, so the caller can say so instead of doing nothing.
+bool revealInFolder(const std::string& path);
 
 } // namespace goby

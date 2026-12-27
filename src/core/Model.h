@@ -43,8 +43,21 @@ struct Grade {
     double pixelate = 0.0;
     double vhs = 0.0;
     std::string lutPath;      // .cube 3D LUT applied to this clip
+    double lumaKey = 0.0;     // 0 = off; keys out pixels darker than this
+    double curveShadows = 0.0;   // -1..1 lift of the dark end
+    double curveMids = 0.0;      // -1..1 lift of the midtones
+    double curveHighlights = 0.0; // -1..1 lift of the bright end
     // Simple rectangular mask with feather, in frame fractions. w/h 0 = off.
     double maskX = 0.0, maskY = 0.0, maskW = 0.0, maskH = 0.0, maskFeather = 0.05;
+};
+
+// One animation keyframe for a clip's transform, times relative to the clip.
+struct AnimKey {
+    double t = 0.0;
+    double posX = 0.5, posY = 0.5;
+    double scale = 1.0;
+    double rotation = 0.0;
+    double opacity = 1.0;
 };
 
 // One camera keyframe: where the frame's centre sits and how far it is zoomed,
@@ -74,6 +87,10 @@ struct TextStyle {
     uint32_t paperColor = 0xff101318;
     int styleId = 0;          // index into the style presets
     TextAnim anim = TextAnim::None;
+    // Callout pointer: 0 none, 1..4 pointing down/up/left/right at a target.
+    int tip = 0;
+    double tipX = 0.5;        // where the pointer points, in frame fractions
+    double tipY = 0.9;
 };
 
 struct Clip {
@@ -112,6 +129,13 @@ struct Clip {
     TransitionType transition = TransitionType::None;
     double transitionDuration = 0.6;
     std::vector<CameraKey> camera;
+    std::vector<AnimKey> anim;   // transform keyframes; empty = static clip
+
+    // Speed and freeze: the source time is inPoint + (t - start) * speed.
+    double speed = 1.0;
+    bool freeze = false;
+    // Clips that share a group (0 = none) move together, keeping their offsets.
+    int group = 0;
     unsigned int color = 0xff4a7fd4;
     double audioPeak = 0.0; // cached for waveform drawing
 };
@@ -175,6 +199,23 @@ public:
 
     // Moves a clip to another track, keeping its timing. Returns its new index.
     int moveClipToTrack(int fromTrack, int clipIndex, int toTrack);
+
+    // --- selection, ripple editing and groups -----------------------------
+    Clip* findById(const std::string& id, int* trackIndex = nullptr,
+                   int* clipIndex = nullptr);
+    // Every clip overlapping [t0, t1]; an empty track list means all tracks.
+    std::vector<std::string> clipsInRange(Seconds t0, Seconds t1,
+                                         const std::vector<int>& tracks = {}) const;
+    // Delete and pull the rest of the track left, so no hole is left behind.
+    bool rippleRemoveClip(int trackIndex, int clipIndex);
+    // Push everything at or after `at` right by `gap`, splitting a clip the
+    // playhead sits inside. Returns how many clips moved.
+    int openGap(int trackIndex, Seconds at, Seconds gap);
+    int nextGroupId() const;
+    // Puts every id in one group and returns the group number (0 if no id).
+    int assignGroup(const std::vector<std::string>& ids);
+    bool moveGroup(int group, Seconds delta);
+    int groupSize(int group) const;
 
     static TimelineModel demoProject(const std::string& mediaA, const std::string& mediaB);
 };

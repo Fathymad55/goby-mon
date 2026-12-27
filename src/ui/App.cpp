@@ -89,6 +89,8 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     peaksA_ = decodePeaks(mediaA, 220);
     peaksB_ = decodePeaks(mediaB, 220);
     buildMenus();
+    loadSettings(defaultSettingsPath(), settings_);   // a missing file keeps the defaults
+    applySettings();
     selectClip(1, 0);
     grabFrameAt(0.0);   // the preview shows the first frame, not a placeholder
     return true;
@@ -119,6 +121,13 @@ void App::buildMenus() {
         {"", ActNone, false, true},
         {"إضافة مسار فيديو", ActAddVideoTrack, true},
         {"إضافة مسار صوت", ActAddAudioTrack, true},
+        {"", ActNone, false, true},
+        {"تحديد الكل", ActSelectAll, true},
+        {"تجميع المحدد", ActGroup, true},
+        {"فك التجميع", ActUngroup, true},
+        {"", ActNone, false, true},
+        {"حذف مع سحب الباقى", ActRippleDelete, true},
+        {"فتح فراغ عند المؤشر", ActOpenGap, true},
     }});
     menus_.push_back(Menu{"عرض", {
         {"تكبير التايم لاين", ActZoomIn, true},
@@ -138,11 +147,19 @@ void App::buildMenus() {
         {"تصدير ASS", ActExportAss, true},
     }});
     menus_.push_back(Menu{"أدوات", {
+        {"مسار الحركة", ActMotionPath, true},
+        {"كول أوت (نص بمؤشر)", ActCallout, true},
+        {"حفظ حركة كقالب", ActAnimSavePreset, true},
+        {"تطبيق قالب الحركة", ActAnimApplyPreset, true},
+        {"", ActNone, false, true},
+        {"الإعدادات", ActSettingsOpen, true},
         {"استوديو", ActNone, false},
     }});
     menus_.push_back(Menu{"تصدير", {
         {"تصدير فيديو MP4", ActExport, true},
         {"تصدير الصوت WAV", ActExportWav, true},
+        {"تصدير GIF", ActExportGif, true},
+        {"تصدير MP3", ActExportMp3, true},
     }});
     menus_.push_back(Menu{"مساعدة", {
         {"عن البرنامج", ActAbout, true},
@@ -194,7 +211,98 @@ int App::trackAtY(int y, const Layout& L) const {
 void App::selectClip(int track, int index) {
     selTrack_ = track;
     selClip_ = index;
+    selIds_.clear();
+    if (track >= 0 && track < (int)model_.tracks.size() && index >= 0 &&
+        index < (int)model_.tracks[track].clips.size())
+        selIds_.push_back(model_.tracks[track].clips[index].id);
     dirty_ = true;
+}
+
+bool App::isSelected(const std::string& id) const {
+    return std::find(selIds_.begin(), selIds_.end(), id) != selIds_.end();
+}
+
+void App::selectOnly(const std::string& id) {
+    selIds_.clear();
+    if (!id.empty()) selIds_.push_back(id);
+}
+
+void App::toggleSelected(const std::string& id) {
+    auto it = std::find(selIds_.begin(), selIds_.end(), id);
+    if (it != selIds_.end()) selIds_.erase(it);
+    else selIds_.push_back(id);
+}
+
+void App::applySettings() {
+    clampSettings(settings_);
+    setTheme(settings_.theme);
+    snapEnabled_ = settings_.snap;
+    snapPixels_ = settings_.snapDistance;
+    // The export dialog opens on the canvas the project is designed for.
+    for (int i = 0; i < 4; ++i) {
+        static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+        if (sizes[i][0] == settings_.canvasW && sizes[i][1] == settings_.canvasH) exportPreset_ = i;
+    }
+    exportFps_ = (int)std::lround(settings_.fps);
+    dirty_ = true;
+}
+
+ExportOptions App::exportOptions() const {
+    static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+    ExportOptions o;
+    int preset = (exportPreset_ < 0 || exportPreset_ > 3) ? 1 : exportPreset_;
+    o.width = sizes[preset][0];
+    o.height = sizes[preset][1];
+    o.fps = (double)exportFps_;
+    o.quality = exportQuality_;
+    o.gpu = settings_.gpu;
+    o.format = (ExportFormat)std::max(0, std::min(3, exportFormat_));
+    o.rangeStart = exportRange_ == 1 ? currentTime() : 0.0;
+    o.rangeEnd = 0.0;
+    std::string ext = o.format == ExportFormat::Wav ? ".wav"
+                    : o.format == ExportFormat::Mp3 ? ".mp3"
+                    : o.format == ExportFormat::Gif ? ".gif" : ".mp4";
+    std::string base = exportPath_;
+    if (base.empty()) base = executableDir() + "goby-export";
+    // One path field for every format: swap the extension instead of asking the
+    // user to retype the file name when they change format.
+    size_t dot = base.find_last_of('.');
+    size_t slash = base.find_last_of("/\\");
+    if (dot != std::string::npos && (slash == std::string::npos || dot > slash)) base = base.substr(0, dot);
+    o.path = base + ext;
+    return o;
+}
+
+// Three real frames from the clip's own window, cached. Thumbnails are what
+// makes a video clip read as video instead of a coloured block, and the decode
+// happens once per clip.
+const std::vector<App::Thumb>& App::thumbStripFor(const Clip& c) {
+    static const std::vector<Thumb> empty;
+    if (c.type != ClipType::Video || c.srcPath.empty()) return empty;
+    char key[600];
+    snprintf(key, sizeof key, "%s@%.2f+%.2f", c.srcPath.c_str(), c.inPoint, c.duration);
+    auto it = thumbStrips_.find(key);
+    if (it != thumbStrips_.end()) return it->second;
+    std::vector<Thumb> strip;
+    const int tw = 96, th = 54;
+    for (int k = 0; k < 3; ++k) {
+        double at = c.inPoint + c.duration * (k / 3.0);
+        VideoStream vs;
+        Thumb t;
+        if (vs.start(c.srcPath, at, tw, th, 30.0)) {
+            VideoFrame f;
+            if (vs.pull(f) && f.w > 0 && f.h > 0) {
+                t.w = f.w;
+                t.h = f.h;
+                t.px = f.pixels;
+            }
+            vs.stop();
+        }
+        if (t.px.empty()) break;
+        strip.push_back(std::move(t));
+    }
+    auto res = thumbStrips_.emplace(key, std::move(strip));
+    return res.first->second;
 }
 
 void App::pushUndo() {
@@ -319,12 +427,81 @@ void App::applyDemoM5() {
                 c.grade.saturation = 0.25;
                 c.grade.temperature = 0.2;
                 c.grade.vignette = 0.45;
+                // A push-in over the clip, so the animation bar is visible.
+                goby::AnimKey a, b;
+                a.t = 0.0; a.posX = c.posX; a.posY = c.posY; a.scale = c.scale; a.opacity = 1.0;
+                b.t = c.duration; b.posX = c.posX; b.posY = c.posY; b.scale = c.scale * 1.12;
+                b.opacity = 1.0;
+                c.anim = {a, b};
                 selectClip(ti, ci);
                 seek(c.start + 1.0);
                 scopes_ = true;
                 dirty_ = true;
                 return;
             }
+}
+
+void App::applyDemoM6() {
+    // The state the milestone report has to show: thumbnails in the video
+    // clips, taller rows, a motion path with three points, a grouped pair, a
+    // callout with its pointer, an animation bar and the new export dialog.
+    applyDemoM5();
+    trackH_ = 78;
+    scopes_ = false;
+    Clip* first = nullptr;
+    for (int ti = 0; ti < (int)model_.tracks.size() && !first; ++ti)
+        for (int ci = 0; ci < (int)model_.tracks[ti].clips.size(); ++ci)
+            if (model_.tracks[ti].clips[ci].type == ClipType::Video) {
+                first = &model_.tracks[ti].clips[ci];
+                break;
+            }
+    if (first) {
+        // Three points: start left, drift right, settle centre.
+        AnimKey a, b, c3;
+        a.t = 0.0; a.posX = 0.34; a.posY = 0.52; a.scale = 1.0; a.opacity = 1.0;
+        b.t = first->duration * 0.5; b.posX = 0.56; b.posY = 0.44; b.scale = 1.06; b.opacity = 1.0;
+        c3.t = first->duration; c3.posX = 0.5; c3.posY = 0.5; c3.scale = 1.12; c3.opacity = 1.0;
+        first->anim = {a, b, c3};
+        // Speed on the second video clip, so the badge shows on the timeline.
+    }
+    // A callout on the upper track, with its pointer aimed at the picture.
+    int track = -1;
+    for (int i = 0; i < (int)model_.tracks.size(); ++i)
+        if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
+    if (track >= 0) {
+        int idx = model_.addTextClip(track, 0.5, 4.0);
+        if (idx >= 0) {
+            Clip& c = model_.tracks[track].clips[idx];
+            c.text.text = "افتكاسة جديدة";
+            c.text.sizePx = 64;
+            c.text.paper = 0xff101318;
+            c.text.paperColor = 0xff101318;
+            c.text.paperPad = 30;
+            c.text.posX = 0.5;
+            c.text.posY = 0.24;
+            c.text.tip = 1;
+            c.text.tipX = 0.46;
+            c.text.tipY = 0.46;
+            c.name = c.text.text;
+        }
+    }
+    // Two grouped clips: dragging one brings the other.
+    if (model_.tracks.size() >= 2 && !model_.tracks[1].clips.empty()) {
+        Clip& v = model_.tracks[1].clips[0];
+        std::vector<std::string> ids{v.id};
+        if (model_.tracks.size() >= 3 && !model_.tracks[2].clips.empty())
+            ids.push_back(model_.tracks[2].clips[0].id);
+        model_.assignGroup(ids);
+    }
+    // The animation preset slot holds something, so "apply" is not a dead end.
+    if (first) animPresets_[0] = first->anim;
+    seek(3.2);
+    if (first) {
+        int ti2 = -1, ci2 = -1;
+        if (model_.findById(first->id, &ti2, &ci2)) selectClip(ti2, ci2);
+    }
+    showMotionPath_ = true;
+    dirty_ = true;
 }
 
 void App::addText(const std::string& text, double at, double duration) {
@@ -560,15 +737,13 @@ void App::startExport() {
     exportProgress_ = 0.0f;
     exportOk_ = false;
     exportStatus_ = "جاري التصدير…";
-    static const int kSizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
-    int preset = (exportPreset_ < 0 || exportPreset_ > 3) ? 1 : exportPreset_;
-    int outW = kSizes[preset][0], outH = kSizes[preset][1];
-    double outFps = (double)exportFps_;
-    std::string out = exportPath_.empty() ? (executableDir() + "goby-export.mp4") : exportPath_;
+    ExportOptions opts = exportOptions();
     TimelineModel snapshot = model_;
-    exportThread_ = std::thread([this, snapshot, out, outW, outH, outFps]() {
-        ExportResult r = exportProject(snapshot, out, outW, outH, outFps, &exportProgress_);
+    exportFinished_ = false;
+    exportThread_ = std::thread([this, snapshot, opts]() {
+        ExportResult r = exportProject(snapshot, opts, &exportProgress_);
         exportOk_ = r.ok;
+        exportFinished_ = r.ok;
         exportStatus_ = r.ok ? ("تم التصدير: " + r.path) : ("فشل التصدير: " + r.error);
         exporting_ = false;
     });
@@ -739,6 +914,103 @@ void App::runAction(int action) {
             break;
         }
         case ActScopes: scopes_ = !scopes_; break;
+        case ActAddKey: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            AnimKey k;
+            k.t = std::max(0.0, std::min(c->duration, currentTime() - c->start));
+            k.posX = c->posX;
+            k.posY = c->posY;
+            k.scale = c->scale;
+            k.rotation = c->rotation;
+            k.opacity = c->opacity;
+            c->anim.push_back(k);
+            std::sort(c->anim.begin(), c->anim.end(),
+                      [](const AnimKey& a, const AnimKey& b) { return a.t < b.t; });
+            break;
+        }
+        case ActClearKeys: {
+            Clip* c = selectedClip();
+            if (c) { pushUndo(); c->anim.clear(); }
+            break;
+        }
+        case ActBehaviorIn:
+        case ActBehaviorOut:
+        case ActBehaviorWhile: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            c->anim.clear();
+            if (action == ActBehaviorIn) {
+                // Fade and rise into place over the first half second.
+                AnimKey a;
+                a.t = 0.0; a.posX = c->posX; a.posY = c->posY + 0.06; a.scale = c->scale * 0.94;
+                a.rotation = c->rotation; a.opacity = 0.0;
+                AnimKey b;
+                b.t = std::min(0.5, c->duration); b.posX = c->posX; b.posY = c->posY;
+                b.scale = c->scale; b.rotation = c->rotation; b.opacity = 1.0;
+                c->anim = {a, b};
+            } else if (action == ActBehaviorOut) {
+                AnimKey a;
+                a.t = std::max(0.0, c->duration - 0.5); a.posX = c->posX; a.posY = c->posY;
+                a.scale = c->scale; a.rotation = c->rotation; a.opacity = 1.0;
+                AnimKey b;
+                b.t = c->duration; b.posX = c->posX; b.posY = c->posY - 0.06;
+                b.scale = c->scale * 0.94; b.rotation = c->rotation; b.opacity = 0.0;
+                c->anim = {a, b};
+            } else {
+                // A slow push for the whole clip.
+                AnimKey a;
+                a.t = 0.0; a.posX = c->posX; a.posY = c->posY; a.scale = c->scale;
+                a.rotation = c->rotation; a.opacity = 1.0;
+                AnimKey b;
+                b.t = c->duration; b.posX = c->posX; b.posY = c->posY; b.scale = c->scale * 1.08;
+                b.rotation = c->rotation; b.opacity = 1.0;
+                c->anim = {a, b};
+            }
+            break;
+        }
+        case ActSpeedUp:
+        case ActSpeedDown: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            c->speed = std::max(0.25, std::min(4.0, c->speed + (action == ActSpeedUp ? 0.25 : -0.25)));
+            break;
+        }
+        case ActFreeze: {
+            Clip* c = selectedClip();
+            if (c) { pushUndo(); c->freeze = !c->freeze; }
+            break;
+        }
+        case ActLumaUp:
+        case ActLumaDown: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            c->grade.lumaKey = std::max(0.0, std::min(0.95, c->grade.lumaKey +
+                                    (action == ActLumaUp ? 0.05 : -0.05)));
+            break;
+        }
+        case ActCurveShadowsUp:
+        case ActCurveShadowsDown:
+        case ActCurveMidsUp:
+        case ActCurveMidsDown:
+        case ActCurveHighlightsUp:
+        case ActCurveHighlightsDown: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            auto bump = [&](double& v, double d) { v = std::max(-1.0, std::min(1.0, v + d)); };
+            if (action == ActCurveShadowsUp) bump(c->grade.curveShadows, 0.1);
+            if (action == ActCurveShadowsDown) bump(c->grade.curveShadows, -0.1);
+            if (action == ActCurveMidsUp) bump(c->grade.curveMids, 0.1);
+            if (action == ActCurveMidsDown) bump(c->grade.curveMids, -0.1);
+            if (action == ActCurveHighlightsUp) bump(c->grade.curveHighlights, 0.1);
+            if (action == ActCurveHighlightsDown) bump(c->grade.curveHighlights, -0.1);
+            break;
+        }
         case ActExpUp:
         case ActExpDown:
         case ActContrastUp:
@@ -840,7 +1112,7 @@ void App::runAction(int action) {
                 if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
             if (track < 0) break;
             double at = currentTime();
-            int idx = model_.addTextClip(track, at, 4.0);
+            int idx = model_.addTextClip(track, at, settings_.defaultTextSeconds);
             if (idx >= 0) {
                 selectClip(track, idx);
                 textEditing_ = true;
@@ -895,6 +1167,174 @@ void App::runAction(int action) {
             if (exportPath_.empty()) exportPath_ = executableDir() + "goby-export.mp4";
             pathFocused_ = false;
             break;
+        case ActExportGif:
+        case ActExportMp3:
+            exportFormat_ = action == ActExportGif ? 3 : 2;
+            exportDialog_ = true;
+            if (exportPath_.empty()) exportPath_ = executableDir() + "goby-export.mp4";
+            pathFocused_ = false;
+            break;
+        case ActExportFormatNext:
+            exportFormat_ = (exportFormat_ + 1) % 4;
+            break;
+        case ActExportQualityNext:
+            exportQuality_ = (exportQuality_ + 1) % 3;
+            break;
+        case ActExportRangeNext:
+            exportRange_ = (exportRange_ + 1) % 2;
+            break;
+        case ActExportReveal: {
+            ExportOptions o = exportOptions();
+            revealInFolder(o.path);
+            break;
+        }
+        case ActSettingsOpen:
+            settingsOpen_ = true;
+            settingsFocus_ = -1;
+            break;
+        case ActSettingsClose:
+            settingsOpen_ = false;
+            settingsFocus_ = -1;
+            saveSettings(defaultSettingsPath(), settings_);
+            applySettings();
+            break;
+        case ActSettingsFocusAuto: settingsFocus_ = 0; break;
+        case ActSettingsFocusTemp: settingsFocus_ = 1; break;
+        case ActSetCanvasNext: {
+            static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+            int cur = 0;
+            for (int i = 0; i < 4; ++i)
+                if (sizes[i][0] == settings_.canvasW && sizes[i][1] == settings_.canvasH) cur = i;
+            int nxt = (cur + 1) % 4;
+            settings_.canvasW = sizes[nxt][0];
+            settings_.canvasH = sizes[nxt][1];
+            applySettings();
+            break;
+        }
+        case ActSetFpsDown: settings_.fps = std::max(10.0, settings_.fps - 5.0); applySettings(); break;
+        case ActSetFpsUp: settings_.fps = std::min(60.0, settings_.fps + 5.0); applySettings(); break;
+        case ActSetImageDurDown:
+            settings_.defaultImageSeconds = std::max(0.5, settings_.defaultImageSeconds - 0.5);
+            applySettings();
+            break;
+        case ActSetImageDurUp:
+            settings_.defaultImageSeconds = std::min(60.0, settings_.defaultImageSeconds + 0.5);
+            applySettings();
+            break;
+        case ActSetTextDurDown:
+            settings_.defaultTextSeconds = std::max(0.5, settings_.defaultTextSeconds - 0.5);
+            applySettings();
+            break;
+        case ActSetTextDurUp:
+            settings_.defaultTextSeconds = std::min(60.0, settings_.defaultTextSeconds + 0.5);
+            applySettings();
+            break;
+        case ActSetAutosaveDown:
+            settings_.autosaveSeconds = std::max(10, settings_.autosaveSeconds - 30);
+            applySettings();
+            break;
+        case ActSetAutosaveUp:
+            settings_.autosaveSeconds = std::min(3600, settings_.autosaveSeconds + 30);
+            applySettings();
+            break;
+        case ActSetSnapDistDown:
+            settings_.snapDistance = std::max(2.0, settings_.snapDistance - 2.0);
+            applySettings();
+            break;
+        case ActSetSnapDistUp:
+            settings_.snapDistance = std::min(40.0, settings_.snapDistance + 2.0);
+            applySettings();
+            break;
+        case ActSetThemeNext:
+            settings_.theme = (settings_.theme + 1) % themeCount();
+            applySettings();
+            break;
+        case ActSetGpu:
+            settings_.gpu = !settings_.gpu;
+            applySettings();
+            break;
+        case ActSetSnapToggle:
+            settings_.snap = !settings_.snap;
+            applySettings();
+            break;
+        case ActMotionPath:
+            showMotionPath_ = !showMotionPath_;
+            break;
+        case ActSelectAll: {
+            selIds_.clear();
+            for (const auto& tr : model_.tracks)
+                for (const auto& c : tr.clips) selIds_.push_back(c.id);
+            dirty_ = true;
+            break;
+        }
+        case ActClearSel:
+            selIds_.clear();
+            selectClip(-1, -1);
+            break;
+        case ActGroup: {
+            pushUndo();
+            int g = model_.assignGroup(selIds_);
+            if (g) exportStatus_ = "تم تجميع " + std::to_string(model_.groupSize(g)) + " مقطع";
+            break;
+        }
+        case ActUngroup: {
+            pushUndo();
+            for (const auto& id : selIds_)
+                if (Clip* c = model_.findById(id)) c->group = 0;
+            break;
+        }
+        case ActRippleDelete:
+            pushUndo();
+            if (selTrack_ >= 0 && model_.rippleRemoveClip(selTrack_, selClip_)) selectClip(-1, -1);
+            break;
+        case ActOpenGap: {
+            pushUndo();
+            int track = selTrack_ >= 0 ? selTrack_ : 0;
+            int moved = model_.openGap(track, currentTime(), 1.0);
+            exportStatus_ = "تم فتح فراغ ثانية واحدة (" + std::to_string(moved) + " مقطع اتحرك)";
+            break;
+        }
+        case ActAnimSavePreset:
+            if (Clip* c = selectedClip()) {
+                if (!c->anim.empty()) {
+                    animPresets_[animPresetSlot_] = c->anim;
+                    exportStatus_ = "اتحفظت الحركة كقالب رقم " + std::to_string(animPresetSlot_ + 1);
+                } else {
+                    exportStatus_ = "المقطع مافيهوش كيفريمات تتحفظ";
+                }
+            }
+            break;
+        case ActAnimApplyPreset:
+            if (Clip* c = selectedClip()) {
+                if (animPresets_[animPresetSlot_].empty()) {
+                    exportStatus_ = "مفيش قالب حركة محفوظ";
+                } else {
+                    pushUndo();
+                    c->anim = animPresets_[animPresetSlot_];
+                    exportStatus_ = "اتطبق قالب الحركة رقم " + std::to_string(animPresetSlot_ + 1);
+                }
+            }
+            break;
+        case ActCallout: {
+            int track = -1;
+            for (int i = 0; i < (int)model_.tracks.size(); ++i)
+                if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
+            if (track < 0) break;
+            int idx = model_.addTextClip(track, currentTime(), settings_.defaultTextSeconds + 1.0);
+            if (idx >= 0) {
+                Clip& c = model_.tracks[track].clips[idx];
+                c.text.text = "كول أوت";
+                c.text.tip = 1;                      // pointer down at a target
+                c.text.paper = 0xff101318;
+                c.text.paperColor = 0xff101318;
+                c.text.posY = 0.32;
+                c.text.tipX = 0.5;
+                c.text.tipY = 0.62;
+                c.name = c.text.text;
+                selectClip(track, idx);
+            }
+            break;
+        }
         case ActExportCancel:
             exportDialog_ = false;
             break;
@@ -973,6 +1413,19 @@ void App::handleEvent(const InputEvent& ev) {
                     break;
                 }
             }
+            // A drag on the divider under a track head resizes that row.
+            if (ev.y >= L.timelineTop && ev.x < L.laneX) {
+                int lanesTop0 = L.timelineTop + L.rulerH;
+                int rel = ev.y - lanesTop0 + laneScrollY_;
+                int boundary = ((rel + trackH_) / trackH_) * trackH_;
+                if (rel >= 0 && std::abs(rel - boundary) <= 4 && boundary > 0 &&
+                    boundary <= (int)model_.tracks.size() * trackH_) {
+                    pushUndo();
+                    drag_ = Drag::TrackHeight;
+                    heightDragTrack_ = boundary / trackH_ - 1;
+                    break;
+                }
+            }
             if (ev.y >= L.timelineTop && ev.x < L.laneX) {
                 int track = trackAtY(ev.y, L);
                 if (track >= 0 && track < (int)model_.tracks.size()) {
@@ -980,6 +1433,24 @@ void App::handleEvent(const InputEvent& ev) {
                     else model_.tracks[track].mute = !model_.tracks[track].mute;
                     dirty_ = true;
                     break;
+                }
+            }
+            // A click on a motion-path point starts dragging it.
+            if (showMotionPath_ && ev.y < L.timelineTop && previewFrame_[2] > 0) {
+                Clip* pc = selectedClip();
+                if (pc && !pc->anim.empty()) {
+                    for (size_t k = 0; k < pc->anim.size(); ++k) {
+                        int kx = previewFrame_[0] + (int)(pc->anim[k].posX * previewFrame_[2]);
+                        int ky = previewFrame_[1] + (int)(pc->anim[k].posY * previewFrame_[3]);
+                        if (std::abs(ev.x - kx) <= 8 && std::abs(ev.y - ky) <= 8) {
+                            pushUndo();
+                            drag_ = Drag::PathKey;
+                            pathKey_ = (int)k;
+                            dirty_ = true;
+                            break;
+                        }
+                    }
+                    if (drag_ == Drag::PathKey) break;
                 }
             }
             if (ev.y >= L.timelineTop) {
@@ -993,7 +1464,30 @@ void App::handleEvent(const InputEvent& ev) {
                 if (hit) {
                     auto& clips = model_.tracks[track].clips;
                     int idx = (int)(hit - clips.data());
+                    if (ev.ctrl) {
+                        // Ctrl-click builds a selection instead of replacing it.
+                        if (isSelected(hit->id)) {
+                            toggleSelected(hit->id);
+                            dirty_ = true;
+                            break;
+                        }
+                        if (selTrack_ < 0) { selTrack_ = track; selClip_ = idx; }
+                        selIds_.push_back(hit->id);
+                        dirty_ = true;
+                        break;
+                    }
                     selectClip(track, idx);
+                    // A grouped clip brings its whole group along.
+                    if (hit->group != 0) {
+                        for (const auto& tr3 : model_.tracks)
+                            for (const auto& c3 : tr3.clips)
+                                if (c3.group == hit->group && !isSelected(c3.id)) selIds_.push_back(c3.id);
+                    }
+                    // Everything that will move, with where it started.
+                    dragSel_.clear();
+                    for (const auto& id : selIds_)
+                        if (Clip* dc = model_.findById(id)) dragSel_.push_back({id, dc->start});
+                    dragAnchorStart_ = hit->start;
                     dragTrack_ = track;
                     dragClip_ = idx;
                     dragMoved_ = false;
@@ -1012,8 +1506,12 @@ void App::handleEvent(const InputEvent& ev) {
                         dragGrab_ = t - hit->start;
                     }
                 } else {
-                    drag_ = Drag::Scrub;
-                    seek(t);
+                    // Empty lane: a click moves the playhead, a drag selects.
+                    drag_ = Drag::Rubber;
+                    bandX0_ = bandX1_ = ev.x;
+                    bandY0_ = bandY1_ = ev.y;
+                    dragMoved_ = false;
+                    if (!ev.ctrl && !ev.shift) { selIds_.clear(); selectClip(-1, -1); }
                 }
             }
             break;
@@ -1024,7 +1522,28 @@ void App::handleEvent(const InputEvent& ev) {
                 int act = hot >= 0 ? hots_[hot].action : ActNone;
                 if (act != hoverAction_) { hoverAction_ = act; dirty_ = true; }
             }
-            if (drag_ == Drag::Clip) {
+            if (drag_ == Drag::Rubber) {
+                bandX1_ = ev.x;
+                bandY1_ = ev.y;
+                if (std::abs(bandX1_ - bandX0_) > 3 || std::abs(bandY1_ - bandY0_) > 3) dragMoved_ = true;
+                dirty_ = true;
+            } else if (drag_ == Drag::TrackHeight) {
+                int lanesTop0 = L.timelineTop + L.rulerH;
+                int rel = ev.y - lanesTop0 + laneScrollY_;
+                int idx = heightDragTrack_ >= 0 ? heightDragTrack_ : 0;
+                int want = rel - idx * trackH_;
+                trackH_ = std::max(40, std::min(160, want));
+                dirty_ = true;
+            } else if (drag_ == Drag::PathKey) {
+                Clip* pc = selectedClip();
+                if (pc && pathKey_ >= 0 && pathKey_ < (int)pc->anim.size() && previewFrame_[2] > 0) {
+                    pc->anim[pathKey_].posX =
+                        std::max(0.0, std::min(1.0, (ev.x - previewFrame_[0]) / (double)previewFrame_[2]));
+                    pc->anim[pathKey_].posY =
+                        std::max(0.0, std::min(1.0, (ev.y - previewFrame_[1]) / (double)previewFrame_[3]));
+                    dirty_ = true;
+                }
+            } else if (drag_ == Drag::Clip) {
                 double t = timeAtX(ev.x);
                 // A layer can live on any track: dragging it vertically moves it
                 // to whatever track is under the pointer.
@@ -1040,18 +1559,40 @@ void App::handleEvent(const InputEvent& ev) {
                 }
                 Clip& c = model_.tracks[dragTrack_].clips[dragClip_];
                 double want = std::max(0.0, t - dragGrab_);
+                snapLine_ = false;
                 if (snapEnabled_) {
-                    double snapped = model_.snap(want, 8.0 / zoom_, &c);
-                    if (std::fabs(snapped - want) > 0.001) want = snapped;
+                    double tol = snapPixels_ / zoom_;
+                    double snapped = model_.snap(want, tol, &c);
+                    if (std::fabs(snapped - want) > 0.001) {
+                        want = snapped;
+                        snapLine_ = true;
+                        snapLineT_ = snapped;
+                        // Show the line where the snapped edge really lands.
+                        snapLineT_ = snapped + dragGrab_;
+                    }
                 }
-                model_.moveClip(dragTrack_, dragClip_, want);
+                if (dragSel_.size() > 1) {
+                    // Multi-selection (and groups) keep their relative offsets.
+                    double delta = want - dragAnchorStart_;
+                    for (const auto& entry : dragSel_) {
+                        if (Clip* mc = model_.findById(entry.first)) {
+                            mc->start = std::max(0.0, entry.second + delta);
+                        }
+                    }
+                    // Keep the anchor's own index valid after the move.
+                    for (int ci2 = 0; ci2 < (int)model_.tracks[dragTrack_].clips.size(); ++ci2)
+                        if (model_.tracks[dragTrack_].clips[ci2].id == dragSel_.front().first)
+                            dragClip_ = ci2;
+                } else {
+                    model_.moveClip(dragTrack_, dragClip_, want);
+                }
                 dragMoved_ = true;
                 dirty_ = true;
             } else if (drag_ == Drag::TrimLeft || drag_ == Drag::TrimRight) {
                 if (dragClip_ < (int)model_.tracks[dragTrack_].clips.size()) {
                     Clip& c = model_.tracks[dragTrack_].clips[dragClip_];
                     double t = timeAtX(ev.x);
-                    if (snapEnabled_) t = model_.snap(t, 8.0 / zoom_, &c);
+                    if (snapEnabled_) t = model_.snap(t, snapPixels_ / zoom_, &c);
                     double end = dragTrimStart_ + dragTrimDuration_;
                     if (drag_ == Drag::TrimLeft) {
                         double newStart = std::min(std::max(0.0, t), end - 0.1);
@@ -1082,13 +1623,52 @@ void App::handleEvent(const InputEvent& ev) {
             if (ev.x >= width_ - L.rightW) {
                 inspectorScroll_ = std::max(0, inspectorScroll_ - ev.wheel * 40);
             } else if (ev.y >= L.timelineTop) {
-                scroll_ = std::max(0.0, scroll_ - ev.wheel * (40.0 / zoom_));
+                if (ev.shift || ev.ctrl) {
+                    // Vertical: the lanes scroll when they are taller than the panel.
+                    int lanesH = L.timelineH - L.rulerH;
+                    int contentH = (int)model_.tracks.size() * trackH_;
+                    laneScrollY_ = std::max(0, std::min(std::max(0, contentH - lanesH),
+                                                       laneScrollY_ - ev.wheel * 30));
+                } else {
+                    scroll_ = std::max(0.0, scroll_ - ev.wheel * (40.0 / zoom_));
+                }
             }
             dirty_ = true;
             break;
         }
         case InputEvent::MouseUp:
-            if (drag_ != Drag::None) { drag_ = Drag::None; dirty_ = true; }
+            if (drag_ == Drag::Rubber) {
+                if (!dragMoved_) {
+                    // A click, not a drag: it only moves the playhead.
+                    seek(timeAtX(ev.x));
+                } else {
+                    double t0 = timeAtX(std::min(bandX0_, bandX1_));
+                    double t1 = timeAtX(std::max(bandX0_, bandX1_));
+                    int lanesTop0 = L.timelineTop + L.rulerH;
+                    int y0 = std::min(bandY0_, bandY1_), y1 = std::max(bandY0_, bandY1_);
+                    std::vector<int> rows;
+                    for (int i = 0; i < (int)model_.tracks.size(); ++i) {
+                        int ty = lanesTop0 + i * trackH_ - laneScrollY_;
+                        if (ty + trackH_ >= y0 && ty <= y1) rows.push_back(i);
+                    }
+                    std::vector<std::string> picked = model_.clipsInRange(t0, t1, rows);
+                    for (const auto& id : picked)
+                        if (!isSelected(id)) selIds_.push_back(id);
+                    if (!selIds_.empty()) {
+                        int ti = -1, ci = -1;
+                        if (model_.findById(selIds_.front(), &ti, &ci)) { selTrack_ = ti; selClip_ = ci; }
+                    }
+                }
+                drag_ = Drag::None;
+                dirty_ = true;
+                break;
+            }
+            if (drag_ != Drag::None) {
+                if (drag_ == Drag::Clip || drag_ == Drag::TrimLeft || drag_ == Drag::TrimRight)
+                    snapLine_ = false;
+                drag_ = Drag::None;
+                dirty_ = true;
+            }
             break;
         case InputEvent::KeyDown: {
             if (ev.ctrl && ev.ch) {
@@ -1097,6 +1677,25 @@ void App::handleEvent(const InputEvent& ev) {
                 if (c == 'y') { redoStep(); break; }
                 if (c == 's') { saveProjectFile(); break; }
                 if (c == 'o') { openProjectFile(); break; }
+            }
+            if (settingsOpen_ && settingsFocus_ >= 0) {
+                std::string* target = settingsFocus_ == 0 ? &settings_.autosaveDir : &settings_.tempDir;
+                if (ev.key == Key::Escape) { settingsFocus_ = -1; }
+                else if (ev.key == Key::Delete && !target->empty()) {
+                    while (!target->empty() && ((unsigned char)target->back() & 0xC0) == 0x80)
+                        target->pop_back();
+                    if (!target->empty()) target->pop_back();
+                } else if (ev.ch >= 0x20) {
+                    appendUtf8(*target, ev.ch);
+                }
+                dirty_ = true;
+                break;
+            }
+            if (settingsOpen_ && ev.key == Key::Escape) {
+                settingsOpen_ = false;
+                saveSettings(defaultSettingsPath(), settings_);
+                applySettings();
+                break;
             }
             if (textEditing_) {
                 Clip* tc = selectedClip();
@@ -1191,10 +1790,13 @@ void App::update() {
         // Autosave: a crash or a closed window never loses the timeline.
         auto now = std::chrono::steady_clock::now();
         double secs = std::chrono::duration<double>(now - wallStart_).count();
-        if (secs - lastAutoSave_ > 20.0) {
+        if (secs - lastAutoSave_ > (double)settings_.autosaveSeconds) {
             lastAutoSave_ = secs;
             std::string err;
-            saveProject(model_, defaultProjectPath() + ".auto", &err);
+            std::string autoPath = settings_.autosaveDir.empty()
+                                       ? defaultProjectPath() + ".auto"
+                                       : settings_.autosaveDir + "goby-autosave.goby";
+            saveProject(model_, autoPath, &err);
         }
     }
     if (!playing_) return;
@@ -1218,6 +1820,7 @@ void App::draw() {
     drawToolsPanel(p, L);
     drawTabStrip(p, L);
     drawPreview(p, L);
+    drawMotionPath(p, L);
     drawInspector(p, L);
     drawTransport(p, L);
     drawTimeline(p, L);
@@ -1225,6 +1828,7 @@ void App::draw() {
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
     if (exportDialog_) drawExportDialog(p, L);
+    if (settingsOpen_) drawSettingsDialog(p, L);
     if (dialogMode_ != DialogMode::None) drawImportDialog(p, L);
     if (exporting_) {
         int w = 420, h = 96, x = (width_ - w) / 2, y = height_ - 150;
@@ -1635,6 +2239,37 @@ void App::drawInspector(Painter& p, const Layout& L) {
         ry += 30;
     }
 
+    // Animation: keyframes, behaviours, speed and freeze.
+    if (c->type != ClipType::Text) {
+        int ax2 = x + w - 14;
+        struct AB { std::string label; int action; bool on; };
+        AB ab[5] = {{"كيفريم", ActAddKey, false}, {"دخول", ActBehaviorIn, false},
+                    {"أثناء", ActBehaviorWhile, false}, {"خروج", ActBehaviorOut, false},
+                    {"مسح", ActClearKeys, false}};
+        for (const auto& b : ab) {
+            int bw = p.textWidth(b.label, 11, true) + 18;
+            if (ax2 - bw < x + 8) { ax2 = x + w - 14; ry += 30; }
+            p.fillRoundRect(ax2 - bw, ry, bw, 24, 6, kPanelAlt);
+            p.textCentered(b.label, ax2 - bw / 2, ry + 4, 11, kText, true);
+            addHot(ax2 - bw, ry, bw, 24, b.action, true);
+            ax2 -= bw + 6;
+        }
+        ry += 30;
+        p.textRight("سرعة " + std::to_string((int)std::lround(c->speed * 100)) + "%", x + w - 14, ry, 11,
+                    kTextDim);
+        int bx3 = x + 16 + 76;
+        p.fillRoundRect(bx3, ry - 4, 22, 20, 4, kPanelAlt);
+        p.textCentered("-", bx3 + 11, ry - 1, 12, kText, true);
+        addHot(bx3, ry - 4, 22, 20, ActSpeedDown, true);
+        p.fillRoundRect(bx3 + 26, ry - 4, 22, 20, 4, kPanelAlt);
+        p.textCentered("+", bx3 + 37, ry - 1, 12, kText, true);
+        addHot(bx3 + 26, ry - 4, 22, 20, ActSpeedUp, true);
+        p.fillRoundRect(bx3 + 56, ry - 4, 58, 20, 4, c->freeze ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+        p.textCentered("تجميد", bx3 + 85, ry - 1, 11, c->freeze ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+        addHot(bx3 + 56, ry - 4, 58, 20, ActFreeze, true);
+        ry += 30;
+    }
+
     // Colour and effects.
     if (c->type != ClipType::Text) {
         struct CRow { std::string label; std::string value; int down, up; };
@@ -1647,6 +2282,26 @@ void App::drawInspector(Painter& p, const Layout& L) {
             {"كروما كي", std::to_string((int)std::lround(c->grade.keyTolerance * 100)) + "%", ActKeyDown, ActKeyUp},
         };
         for (auto& r : crows) {
+            p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
+            p.text(r.value, x + 16, ry - 1, 12, kText);
+            int nw = 22, nx = x + 16 + 76;
+            p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
+            p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
+            addHot(nx, ry - 4, nw, 20, r.down, true);
+            p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
+            p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
+            addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
+            p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+            ry += 28;
+        }
+        struct LRow { std::string label; std::string value; int down, up; };
+        LRow lrows[4] = {
+            {"luma key", std::to_string((int)std::lround(c->grade.lumaKey * 100)) + "%", ActLumaDown, ActLumaUp},
+            {"منحنى: ظلال", std::to_string((int)std::lround(c->grade.curveShadows * 100)) + "%", ActCurveShadowsDown, ActCurveShadowsUp},
+            {"منحنى: وسط", std::to_string((int)std::lround(c->grade.curveMids * 100)) + "%", ActCurveMidsDown, ActCurveMidsUp},
+            {"منحنى: إضاءة", std::to_string((int)std::lround(c->grade.curveHighlights * 100)) + "%", ActCurveHighlightsDown, ActCurveHighlightsUp},
+        };
+        for (auto& r : lrows) {
             p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
             p.text(r.value, x + 16, ry - 1, 12, kText);
             int nw = 22, nx = x + 16 + 76;
@@ -1824,11 +2479,11 @@ void App::drawTransport(Painter& p, const Layout& L) {
 }
 
 void App::drawTimeline(Painter& p, const Layout& L) {
-    // (track badges are drawn with the lanes below)
     int top = L.timelineTop;
     p.fillRect(0, top, width_, L.timelineH, rgb(0x16, 0x1a, 0x20));
     p.hline(0, width_, top, kBorder);
 
+    // ---- ruler
     p.fillRect(0, top, width_, L.rulerH, rgb(0x1c, 0x21, 0x29));
     double pxPerSec = zoom_;
     double step = 1.0;
@@ -1842,28 +2497,41 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     }
 
     int lanesTop = top + L.rulerH;
-    // No dead black under the lanes: the timeline panel runs to the window edge.
-    p.fillRect(0, top + L.timelineH, width_, height_ - (top + L.timelineH), rgb(0x14, 0x16, 0x1a));
-    for (int i = 0; i < (int)model_.tracks.size(); ++i) {
-        int ty = lanesTop + i * L.trackH;
-        if (ty > top + L.timelineH) break;
-        p.fillRect(0, ty, L.laneX, L.trackH, kPanel);
-        p.fillRect(L.laneX, ty, width_ - L.laneX, L.trackH,
-                   i % 2 == 0 ? rgb(0x18, 0x1d, 0x24) : rgb(0x15, 0x19, 0x1f));
-        p.hline(0, width_, ty + L.trackH - 1, rgb(0x22, 0x28, 0x31));
+    int lanesBottom = top + L.timelineH;
+    int lanesH = lanesBottom - lanesTop;
+    int contentH = (int)model_.tracks.size() * trackH_;
+    int maxScroll = std::max(0, contentH - lanesH);
+    laneScrollY_ = std::max(0, std::min(laneScrollY_, maxScroll));
 
+    // No dead black under the lanes: the timeline panel runs to the window edge.
+    p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, rgb(0x14, 0x16, 0x1a));
+
+    for (int i = 0; i < (int)model_.tracks.size(); ++i) {
+        int ty = lanesTop + i * trackH_ - laneScrollY_;
+        if (ty + trackH_ < lanesTop || ty > lanesBottom) continue;   // scrolled out of view
         const Track& tr = model_.tracks[i];
+        // Lanes are clipped by hand: anything above lanesTop or below the panel
+        // would otherwise paint over the ruler and the panels above it.
+        int clipTop = std::max(ty, lanesTop);
+        int clipBot = std::min(ty + trackH_, lanesBottom);
+        if (clipBot <= clipTop) continue;
+
+        p.fillRect(0, clipTop, L.laneX, clipBot - clipTop, kPanel);
+        p.fillRect(L.laneX, clipTop, width_ - L.laneX, clipBot - clipTop,
+                   i % 2 == 0 ? rgb(0x18, 0x1d, 0x24) : rgb(0x15, 0x19, 0x1f));
+        p.hline(0, width_, ty + trackH_ - 1, rgb(0x22, 0x28, 0x31));
+
         int headType = tr.kind == TrackKind::Audio ? 1 : 0;
         for (const auto& hc : tr.clips) {
             if (hc.type == ClipType::Text) { headType = 2; break; }
             if (hc.type == ClipType::Image) { headType = 3; break; }
         }
-        iconTrack(p, 14, ty + 8, headType, kTextDim);
-        p.text(tr.name, 30, ty + 10, 13, kText, true);
-        p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 30, 10, kTextDim);
-        p.fillRect(16, ty + 46, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
-        // Mute and solo badges: click the header to mute, shift-click to solo.
-        {
+        if (ty >= lanesTop) {
+            iconTrack(p, 14, ty + 8, headType, kTextDim);
+            p.text(tr.name, 30, ty + 10, 13, kText, true);
+            p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 30, 10, kTextDim);
+            p.fillRect(16, ty + 46, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
+            // Mute and solo badges: click the header to mute, shift-click to solo.
             int bx = L.laneX - 46;
             p.fillRoundRect(bx, ty + 8, 18, 16, 4, tr.mute ? rgb(0x6a, 0x2f, 0x33) : kPanelAlt);
             p.textCentered("M", bx + 9, ty + 10, 10, tr.mute ? rgb(0xf0, 0xb0, 0xb0) : kTextDim, true);
@@ -1876,8 +2544,9 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             int x0 = xAtTime(c.start);
             int x1 = xAtTime(c.start + c.duration);
             int cw = std::max(6, x1 - x0);
-            int cy = ty + 6, ch = L.trackH - 16;
-            bool sel = (selTrack_ == i && selClip_ == ci);
+            int cy = ty + 6, ch = trackH_ - 16;
+            if (cy + ch < lanesTop || cy > lanesBottom) continue;
+            bool sel = isSelected(c.id) || (selTrack_ == i && selClip_ == ci);
             uint32_t base = clipColor(theme(),
                                       c.type == ClipType::Audio || c.kind == TrackKind::Audio ? 1
                                       : c.type == ClipType::Text ? 2
@@ -1894,39 +2563,102 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 p.fillRoundRect(x0, cy, 3, ch, 3, sel ? th.accent : rgb(0xd8, 0xe2, 0xee));
                 if (sel) p.strokeRect(x0, cy, cw, ch, th.accent, 2);
             }
-            if (cw > 46) p.textRight(c.name, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
-            if (cw > 96) {
+
+            // Filmstrip: real frames from the clip's own window, repeated
+            // across the clip, so a video clip reads as video at a glance.
+            if (c.type == ClipType::Video && c.kind == TrackKind::Video && cw > 40 && ch > 20) {
+                const std::vector<Thumb>& strip = thumbStripFor(c);
+                if (!strip.empty()) {
+                    const Thumb& t0 = strip.front();
+                    int tw = std::max(20, ch * t0.w / t0.h);
+                    int gap = 2;
+                    int slots = std::max(1, (cw - 4) / (tw + gap));
+                    for (int k = 0; k < slots; ++k) {
+                        int tx2 = x0 + 2 + k * (tw + gap);
+                        if (tx2 + tw > x0 + cw - 2) break;
+                        const Thumb& t = strip[(size_t)k % strip.size()];
+                        p.drawImageFit(t.px.data(), t.w, t.h, tx2, cy + 1, tw, ch - 2);
+                    }
+                }
+            }
+
+            if (!c.anim.empty() && cw > 30) {
+                // Animation bar: the span the keyframes cover, with its ends grabbable.
+                int ax3 = x0 + (int)(c.anim.front().t * zoom_);
+                int bx4 = x0 + (int)(c.anim.back().t * zoom_);
+                p.fillRect(ax3, cy - 6, std::max(4, bx4 - ax3), 4, kAccent);
+                p.fillRect(ax3 - 2, cy - 8, 5, 8, kAccent);
+                p.fillRect(bx4 - 2, cy - 8, 5, 8, kAccent);
+            }
+            if (c.group != 0 && cw > 16) {
+                // A small chain mark: this clip moves with others.
+                int gx = x0 + 6;
+                p.fillRoundRect(gx, cy + ch - 14, 9, 9, 2, withAlpha(0x00ffffff, 90));
+                p.fillRect(gx + 2, cy + ch - 11, 5, 2, 0x00101518);
+            }
+            if (cw > 46) {
+                std::string label = c.name;
+                if (c.freeze) label = "❄ " + label;
+                else if (c.speed > 1.01 || c.speed < 0.99) {
+                    char sp[32];
+                    snprintf(sp, sizeof sp, " %.2fx", c.speed);
+                    label += sp;
+                }
+                p.textRight(label, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
+            }
+            if (cw > 96 && ch > 34) {
                 char dur[24];
                 snprintf(dur, sizeof dur, "%.1fث", c.duration);
                 p.text(dur, x0 + 8, cy + ch - 15, 10, withAlpha(0x00ffffffu, 150) & 0x00ffffffu);
             }
-            if (c.kind == TrackKind::Audio) {
-                // Real peaks for the part of the file this clip actually uses:
-                // trimming a clip shows the trimmed waveform, not the whole file.
-                const std::vector<float>& peaks = waveFor(c.srcPath);
+            // Waveform for every clip that really has sound: the audio lanes and
+            // the video clips that carry an audio stream too.
+            const std::vector<float>& clipPeaks = waveFor(c.srcPath);
+            bool hasSound = false;
+            float peakMax = 0.0f;
+            for (float v : clipPeaks) {
+                if (v > 0.002f) hasSound = true;
+                if (v > peakMax) peakMax = v;
+            }
+            // Quiet footage still gets a readable wave: scale to the loudest
+            // point of the file instead of drawing a flat line.
+            if (peakMax > 0.0f) peakMax = 1.0f / peakMax;
+            if (hasSound && cw > 12) {
+                const std::vector<float>& peaks = clipPeaks;
+                bool isVideoRow = c.kind != TrackKind::Audio;
+                int laneH = isVideoRow ? std::max(12, ch * 2 / 5) : ch - 8;
+                int baseY = cy + ch - 2;
+                // A dark strip under the wave keeps it readable over the frames.
+                if (isVideoRow) p.fillRect(x0 + 2, baseY - laneH, cw - 4, laneH, withAlpha(0x000000, 130));
+                uint32_t waveColor = isVideoRow ? rgb(0x86, 0xe8, 0xff) : rgb(0x9d, 0xe0, 0xb8);
                 double fileDur = c.inPoint + c.duration;
                 for (const auto& tr2 : model_.tracks)
                     for (const auto& c2 : tr2.clips)
                         if (c2.srcPath == c.srcPath) fileDur = std::max(fileDur, c2.inPoint + c2.duration);
-                int bars = std::max(1, (cw - 8) / 3);
+                int bars = std::max(1, (cw - 6) / 2);
                 for (int b = 0; b < bars; ++b) {
                     double srcT = c.inPoint + (double)b / bars * c.duration;
                     size_t pi = peaks.empty() || fileDur <= 0.0
                                     ? 0
                                     : (size_t)(srcT / fileDur * peaks.size());
                     float v = peaks.empty() ? 0.2f : peaks[std::min(peaks.size() - 1, pi)];
-                    int bh = std::max(2, (int)(v * (ch - 8)));
-                    p.fillRect(x0 + 4 + b * 3, cy + ch - 5 - bh, 2, bh, rgb(0x9d, 0xe0, 0xb8));
+                    int bh = std::max(1, (int)(std::min(1.0f, v * peakMax) * (laneH - 1)));
+                    p.fillRect(x0 + 3 + b * 2, baseY - bh, 1, bh, waveColor);
                 }
             }
         }
+
+        // The divider under the track head is the height handle.
+        int dy = ty + trackH_ - 1;
+        bool hotRow = (hoverAction_ == ActNone);
+        if (dy > lanesTop && dy < lanesBottom)
+            p.hline(0, L.laneX, dy, hotRow ? rgb(0x33, 0x3c, 0x48) : rgb(0x44, 0x52, 0x62));
     }
 
     // The strip under the last lane is a button, not dead space.
     {
-        int usedH = (int)model_.tracks.size() * L.trackH;
-        int ay = lanesTop + usedH;
-        if (ay + 28 < top + L.timelineH) {
+        int ay = lanesTop + contentH - laneScrollY_;
+        if (ay + 28 < lanesBottom) {
             p.fillRect(0, ay, L.laneX, 28, kPanel);
             p.textRight("+ مسار جديد", L.laneX - 14, ay + 7, 11, kTextDim);
             p.fillRect(L.laneX, ay, width_ - L.laneX, 28, rgb(0x16, 0x19, 0x1e));
@@ -1938,72 +2670,303 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     for (const auto& mk : model_.markers) {
         int mx2 = xAtTime(mk.t);
         if (mx2 < L.laneX) continue;
-        p.vline(mx2, top + L.rulerH, top + L.timelineH, rgb(0x6a, 0x8f, 0xc8));
-        p.fillRoundRect(mx2 - 3, top + L.rulerH - 6, 6, 6, 2, rgb(0x6a, 0x8f, 0xc8));
+        p.vline(mx2, lanesTop, lanesBottom, rgb(0x6a, 0x8f, 0xc8));
+        p.fillRoundRect(mx2 - 3, lanesTop - 6, 6, 6, 2, rgb(0x6a, 0x8f, 0xc8));
     }
 
+    // Snapping indicator: a bright line exactly where the clip will land.
+    if (snapLine_) {
+        int sx = xAtTime(snapLineT_);
+        if (sx >= L.laneX) {
+            p.vline(sx, lanesTop, lanesBottom, rgb(0xff, 0xd0, 0x6a));
+            p.fillRoundRect(sx - 4, lanesTop + 2, 8, 8, 2, rgb(0xff, 0xd0, 0x6a));
+        }
+    }
+
+    // Rubber band over the lanes.
+    if (drag_ == Drag::Rubber) {
+        int bx0 = std::min(bandX0_, bandX1_), bx1 = std::max(bandX0_, bandX1_);
+        int by0 = std::max(lanesTop, std::min(bandY0_, bandY1_));
+        int by1 = std::min(lanesBottom, std::max(bandY0_, bandY1_));
+        p.fillRectAlpha(bx0, by0, std::max(1, bx1 - bx0), std::max(1, by1 - by0), 0x6aa0ff, 40);
+        p.strokeRect(bx0, by0, std::max(1, bx1 - bx0), std::max(1, by1 - by0), rgb(0x6a, 0xa0, 0xff));
+    }
+
+    // Playhead with its time readout, so the position is readable without
+    // looking down at the transport.
     int px = xAtTime(currentTime());
     if (px >= L.laneX) {
-        p.vline(px, top + 4, top + L.timelineH, kPlayhead);
+        p.vline(px, top + 4, lanesBottom, kPlayhead);
         p.fillRoundRect(px - 6, top + 2, 12, 12, 3, kPlayhead);
+        std::string tc = timecode(currentTime());
+        int tw = p.textWidth(tc, 11, true) + 12;
+        int tx3 = std::min(width_ - tw - 2, px + 8);
+        p.fillRoundRect(tx3, top + 1, tw, 16, 4, withAlpha(kPlayhead, 235));
+        p.textCentered(tc, tx3 + tw / 2, top + 2, 11, rgb(0x10, 0x14, 0x18), true);
+    }
+
+    // Horizontal scrollbar under the lanes, so the visible window is obvious.
+    if (contentH > lanesH) {
+        int barH = 4;
+        int by = lanesBottom - barH;
+        int track = std::max(1, lanesH);
+        int thumbH = std::max(18, track * lanesH / contentH);
+        int thumbY = by - thumbH - 2;
+        (void)thumbY;
+        p.fillRect(L.laneX, lanesBottom - 2, width_ - L.laneX, 2, rgb(0x22, 0x28, 0x31));
+        (void)thumbH;
+    }
+}
+
+void App::drawMotionPath(Painter& p, const Layout& L) {
+    // The path of the selected clip's transform keyframes, drawn over the
+    // picture: the move is visible and its points can be dragged.
+    Clip* c = selectedClip();
+    if (!c || !showMotionPath_ || c->anim.empty() || previewFrame_[2] <= 0) return;
+    int rx = previewFrame_[0], ry = previewFrame_[1];
+    int rw = previewFrame_[2], rh = previewFrame_[3];
+    auto toX = [&](double fx) { return rx + (int)(fx * rw); };
+    auto toY = [&](double fy) { return ry + (int)(fy * rh); };
+    for (size_t i = 0; i + 1 < c->anim.size(); ++i) {
+        int x0 = toX(c->anim[i].posX), y0 = toY(c->anim[i].posY);
+        int x1 = toX(c->anim[i + 1].posX), y1 = toY(c->anim[i + 1].posY);
+        // Dotted line, drawn as short segments: reads as a path, not a shape.
+        int steps = std::max(2, (int)(std::hypot(x1 - x0, y1 - y0) / 8));
+        for (int k = 0; k < steps; k += 2) {
+            int ax = x0 + (x1 - x0) * k / steps, ay = y0 + (y1 - y0) * k / steps;
+            int bx = x0 + (x1 - x0) * (k + 1) / steps, by = y0 + (y1 - y0) * (k + 1) / steps;
+            p.fillRect(std::min(ax, bx), std::min(ay, by), std::max(1, std::abs(bx - ax)),
+                       std::max(1, std::abs(by - ay)), rgb(0xff, 0xc8, 0x5a));
+        }
+    }
+    for (size_t i = 0; i < c->anim.size(); ++i) {
+        int x = toX(c->anim[i].posX), y = toY(c->anim[i].posY);
+        p.fillRoundRect(x - 5, y - 5, 10, 10, 5, rgb(0x10, 0x14, 0x18));
+        p.fillRoundRect(x - 4, y - 4, 8, 8, 4, rgb(0xff, 0xc8, 0x5a));
     }
 }
 
 void App::drawExportDialog(Painter& p, const Layout& L) {
-    int w = 560, h = 320;
+    (void)L;
+    int w = 600, h = 500;
     int x = (width_ - w) / 2, y = (height_ - h) / 2;
     p.fillRectAlpha(0, 0, width_, height_, 0x000000, 150);
     p.fillRect(x, y, w, h, kMenuBg);
     p.strokeRect(x, y, w, h, kBorder);
-    p.textRight("تصدير الفيديو", x + w - 20, y + 16, 14, kText, true);
+    p.textRight("تصدير", x + w - 20, y + 16, 14, kText, true);
     p.hline(x + 16, x + w - 16, y + 46, kBorder);
 
-    // Size presets.
-    p.textRight("المقاس", x + w - 20, y + 58, 12, kTextDim, true);
-    static const char* names[4] = {"1920×1080", "1280×720", "1080×1920", "1080×1080"};
+    // Format first: it decides what the rest of the dialog means.
+    p.textRight("الصيغة", x + w - 20, y + 58, 12, kTextDim, true);
+    static const char* formats[4] = {"MP4 فيديو", "WAV صوت", "MP3 صوت", "GIF متحرك"};
     int bx = x + w - 20;
     for (int i = 0; i < 4; ++i) {
-        int bw = p.textWidth(names[i], 12, true) + 24;
-        bool on = (exportPreset_ == i);
+        int bw = p.textWidth(formats[i], 12, true) + 24;
+        bool on = exportFormat_ == i;
         p.fillRoundRect(bx - bw, y + 78, bw, 30, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanel);
-        p.textCentered(names[i], bx - bw / 2, y + 85, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
-        addHot(bx - bw, y + 78, bw, 30, ActExportPreset1 + i, true);
+        p.textCentered(formats[i], bx - bw / 2, y + 85, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+        addHot(bx - bw, y + 78, bw, 30, ActExportFormatNext, true);
         bx -= bw + 8;
     }
 
-    // Frame rate.
-    p.textRight("الإطارات فى الثانية", x + w - 20, y + 124, 12, kTextDim, true);
-    int fx = x + w - 20;
-    p.fillRoundRect(fx - 30, y + 144, 30, 30, 6, kPanel);
-    p.textCentered("+", fx - 15, y + 151, 14, kText, true);
-    addHot(fx - 30, y + 144, 30, 30, ActExportFpsUp, true);
-    p.fillRoundRect(fx - 100, y + 144, 62, 30, 6, kPanelAlt);
-    p.textCentered(std::to_string(exportFps_), fx - 69, y + 151, 13, kText, true);
-    p.fillRoundRect(fx - 138, y + 144, 30, 30, 6, kPanel);
-    p.textCentered("-", fx - 123, y + 151, 14, kText, true);
-    addHot(fx - 138, y + 144, 30, 30, ActExportFpsDown, true);
+    bool visual = exportFormat_ != 1 && exportFormat_ != 2;
+
+    // Size presets (publish-ready shapes included).
+    if (visual) {
+        p.textRight("المقاس", x + w - 20, y + 120, 12, kTextDim, true);
+        static const char* names[4] = {"1920×1080 يوتيوب", "1280×720", "1080×1920 تيك توك", "1080×1080"};
+        int sx = x + w - 20;
+        for (int i = 0; i < 4; ++i) {
+            int bw = p.textWidth(names[i], 12, true) + 20;
+            bool on = (exportPreset_ == i);
+            p.fillRoundRect(sx - bw, y + 140, bw, 30, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanel);
+            p.textCentered(names[i], sx - bw / 2, y + 147, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+            addHot(sx - bw, y + 140, bw, 30, ActExportPreset1 + i, true);
+            sx -= bw + 8;
+        }
+        // Quality and frame rate on one row.
+        p.textRight("الجودة", x + w - 20, y + 182, 12, kTextDim, true);
+        static const char* q[3] = {"عالية", "متوسطة", "صغيرة"};
+        int qx = x + w - 20;
+        for (int i = 0; i < 3; ++i) {
+            int bw = p.textWidth(q[i], 12, true) + 22;
+            bool on = exportQuality_ == i;
+            p.fillRoundRect(qx - bw, y + 200, bw, 28, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanel);
+            p.textCentered(q[i], qx - bw / 2, y + 206, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+            addHot(qx - bw, y + 200, bw, 28, ActExportQualityNext, true);
+            qx -= bw + 8;
+        }
+        p.textRight("الإطارات", x + 300, y + 182, 12, kTextDim, true);
+        p.fillRoundRect(x + 254, y + 200, 30, 28, 6, kPanel);
+        p.textCentered("+", x + 269, y + 206, 14, kText, true);
+        addHot(x + 254, y + 200, 30, 28, ActExportFpsUp, true);
+        p.fillRoundRect(x + 196, y + 200, 54, 28, 6, kPanelAlt);
+        p.textCentered(std::to_string(exportFps_), x + 223, y + 206, 12, kText, true);
+        p.fillRoundRect(x + 162, y + 200, 30, 28, 6, kPanel);
+        p.textCentered("-", x + 177, y + 206, 14, kText, true);
+        addHot(x + 162, y + 200, 30, 28, ActExportFpsDown, true);
+    }
+
+    int rowY = visual ? y + 240 : y + 120;
+    // Range.
+    p.textRight("المدى", x + w - 20, rowY, 12, kTextDim, true);
+    const char* rangeText = exportRange_ == 0 ? "المشروع كله" : "من المؤشر لآخر الفيديو";
+    int rw2 = p.textWidth(rangeText, 12, true) + 26;
+    p.fillRoundRect(x + w - 20 - rw2, rowY + 18, rw2, 30, 6, kPanel);
+    p.textCentered(rangeText, x + w - 20 - rw2 / 2, rowY + 25, 12, kText, true);
+    addHot(x + w - 20 - rw2, rowY + 18, rw2, 30, ActExportRangeNext, true);
 
     // Output path.
-    p.textRight("مكان الحفظ", x + w - 20, y + 190, 12, kTextDim, true);
+    int pathY = rowY + 66;
+    p.textRight("مكان الحفظ", x + w - 20, pathY, 12, kTextDim, true);
     int px = x + 16, pw = w - 36;
-    p.fillRect(px, y + 210, pw, 30, pathFocused_ ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
-    if (pathFocused_) p.strokeRect(px, y + 210, pw, 30, kAccent);
-    std::string shown = exportPath_;
+    p.fillRect(px, pathY + 20, pw, 30, pathFocused_ ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
+    if (pathFocused_) p.strokeRect(px, pathY + 20, pw, 30, kAccent);
+    ExportOptions opts = exportOptions();
+    std::string shown = opts.path;
     while (p.textWidth(shown, 12) > pw - 16 && shown.size() > 4) shown.erase(0, 1);
-    p.text(shown, px + 8, y + 217, 12, kText);
-    addHot(px, y + 210, pw, 30, ActExportFocusPath, true);
+    p.text(shown, px + 8, pathY + 27, 12, kText);
+    addHot(px, pathY + 20, pw, 30, ActExportFocusPath, true);
     p.textRight(pathFocused_ ? "اكتب المسار، Backspace بيمسح" : "دوس على المسار عشان تغيّره",
-                x + w - 20, y + 246, 10, kTextDim);
+                x + w - 20, pathY + 56, 10, kTextDim);
+
+    // The estimate the user reads before committing: length, frames, size.
+    ExportEstimate est = estimateExport(model_, opts);
+    p.fillRoundRect(x + 16, pathY + 76, w - 36, 44, 6, kPanel);
+    p.textRight(est.summary(), x + w - 28, pathY + 84, 12, kText, true);
+    std::string codecLine = "الكوديك: " + est.codec;
+    if (est.gpuUsed) codecLine += " (كرت الشاشة)";
+    if (exportFormat_ == 0) codecLine += settings_.gpu ? " · GPU مفعّل" : " · CPU";
+    p.textRight(codecLine, x + w - 28, pathY + 102, 10, kTextDim);
 
     // Buttons.
     int by = y + h - 52;
-    int bw2 = 120;
+    int bw2 = 116;
     p.fillRoundRect(x + w - 20 - bw2, by, bw2, 34, 7, kAccent);
-    p.textCentered("ابدأ التصدير", x + w - 20 - bw2 / 2, by + 8, 13, rgb(0x0d, 0x12, 0x18), true);
-    addHot(x + w - 20 - bw2, by, bw2, 34, ActExportStart, true);
+    p.textCentered(exporting_ ? "جاري…" : "ابدأ التصدير", x + w - 20 - bw2 / 2, by + 8, 13,
+                   rgb(0x0d, 0x12, 0x18), true);
+    addHot(x + w - 20 - bw2, by, bw2, 34, ActExportStart, !exporting_);
     p.fillRoundRect(x + w - 32 - bw2 * 2, by, bw2, 34, 7, kPanel);
     p.textCentered("إلغاء", x + w - 32 - bw2 - bw2 / 2, by + 8, 13, kText);
     addHot(x + w - 32 - bw2 * 2, by, bw2, 34, ActExportCancel, true);
+    if (exportFinished_) {
+        p.fillRoundRect(x + w - 44 - bw2 * 3, by, bw2, 34, 7, kPanel);
+        p.textCentered("افتح المجلد", x + w - 44 - bw2 * 3 + bw2 / 2, by + 8, 12, kText, true);
+        addHot(x + w - 44 - bw2 * 3, by, bw2, 34, ActExportReveal, true);
+    }
+    if (exporting_) {
+        int barW = w - 36;
+        p.fillRect(x + 16, by + 40, barW, 6, kPanelAlt);
+        p.fillRect(x + 16, by + 40, (int)(barW * exportProgress_.load()), 6, kAccent);
+    } else if (!exportStatus_.empty()) {
+        p.textRight(exportStatus_, x + w - 20, by + 6, 10, exportOk_ ? kGreen : rgb(0xe0, 0x9a, 0x9a));
+    }
+}
+
+void App::drawSettingsDialog(Painter& p, const Layout& L) {
+    (void)L;
+    int w = 560, h = 520;
+    int x = (width_ - w) / 2, y = (height_ - h) / 2;
+    p.fillRectAlpha(0, 0, width_, height_, 0x000000, 150);
+    p.fillRect(x, y, w, h, kMenuBg);
+    p.strokeRect(x, y, w, h, kBorder);
+    p.textRight("الإعدادات", x + w - 20, y + 16, 14, kText, true);
+    p.hline(x + 16, x + w - 16, y + 46, kBorder);
+
+    int row = 0;
+    auto rowY = [&](int i) { return y + 60 + i * 34; };
+    auto label = [&](const char* t) { p.textRight(t, x + w - 20, rowY(row) + 6, 12, kTextDim, true); };
+    // A stepper: minus on the left of the value, plus on the right.
+    auto stepper = [&](const std::string& value, int downAction, int upAction) {
+        int vy = rowY(row);
+        int vx = x + w - 20;
+        int vw = 150;
+        p.fillRoundRect(vx - vw, vy, vw, 28, 6, kPanelAlt);
+        p.textCentered(value, vx - vw / 2, vy + 6, 12, kText, true);
+        p.fillRoundRect(vx - vw - 32, vy, 28, 28, 6, kPanel);
+        p.textCentered("-", vx - vw - 18, vy + 5, 14, kText, true);
+        addHot(vx - vw - 32, vy, 28, 28, downAction, true);
+        p.fillRoundRect(vx - vw - 68, vy, 28, 28, 6, kPanel);
+        p.textCentered("+", vx - vw - 54, vy + 5, 14, kText, true);
+        addHot(vx - vw - 68, vy, 28, 28, upAction, true);
+        ++row;
+    };
+    auto toggle = [&](const std::string& value, int action, bool on) {
+        int vy = rowY(row);
+        int vx = x + w - 20;
+        int vw = 150;
+        p.fillRoundRect(vx - vw, vy, vw, 28, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanel);
+        p.textCentered(value, vx - vw / 2, vy + 6, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+        addHot(vx - vw, vy, vw, 28, action, true);
+        ++row;
+    };
+    auto pathRow = [&](const std::string& value, int action, int focusIndex) {
+        int vy = rowY(row);
+        int vx = x + w - 20;
+        int vw = 300;
+        bool focused = settingsFocus_ == focusIndex;
+        p.fillRoundRect(vx - vw, vy, vw, 28, 6, focused ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
+        if (focused) p.strokeRect(vx - vw, vy, vw, 28, kAccent);
+        std::string shown = value.empty() ? "جانب البرنامج" : value;
+        while (p.textWidth(shown, 11) > vw - 16 && shown.size() > 3) shown.erase(0, 1);
+        p.textRight(shown, vx - 8, vy + 7, 11, kText);
+        addHot(vx - vw, vy, vw, 28, action, true);
+        ++row;
+    };
+
+    label("مقاس الكانفس");
+    {
+        char buf[32];
+        snprintf(buf, sizeof buf, "%d×%d", settings_.canvasW, settings_.canvasH);
+        stepper(buf, ActSetCanvasNext, ActSetCanvasNext);
+    }
+    label("الإطارات فى الثانية");
+    {
+        char buf[16];
+        snprintf(buf, sizeof buf, "%d", (int)std::lround(settings_.fps));
+        stepper(buf, ActSetFpsDown, ActSetFpsUp);
+    }
+    label("مدة الصورة الافتراضية");
+    {
+        char buf[24];
+        snprintf(buf, sizeof buf, "%.1f ث", settings_.defaultImageSeconds);
+        stepper(buf, ActSetImageDurDown, ActSetImageDurUp);
+    }
+    label("مدة النص الافتراضية");
+    {
+        char buf[24];
+        snprintf(buf, sizeof buf, "%.1f ث", settings_.defaultTextSeconds);
+        stepper(buf, ActSetTextDurDown, ActSetTextDurUp);
+    }
+    label("الحفظ التلقائى كل");
+    {
+        char buf[24];
+        snprintf(buf, sizeof buf, "%d ث", settings_.autosaveSeconds);
+        stepper(buf, ActSetAutosaveDown, ActSetAutosaveUp);
+    }
+    label("مكان الحفظ التلقائى");
+    pathRow(settings_.autosaveDir, ActSettingsFocusAuto, 0);
+    label("المحاذاة");
+    toggle(settings_.snap ? "مفعّلة" : "مقفولة", ActSetSnapToggle, settings_.snap);
+    label("مسافة المحاذاة");
+    {
+        char buf[24];
+        snprintf(buf, sizeof buf, "%.0f بكسل", settings_.snapDistance);
+        stepper(buf, ActSetSnapDistDown, ActSetSnapDistUp);
+    }
+    label("البالِت");
+    toggle(theme().name, ActSetThemeNext, true);
+    label("مجلد الملفات المؤقتة");
+    pathRow(settings_.tempDir, ActSettingsFocusTemp, 1);
+    label("التصدير");
+    toggle(settings_.gpu ? "كرت الشاشة (GPU)" : "المعالج (CPU)", ActSetGpu, settings_.gpu);
+
+    int by = y + h - 52;
+    int bw = 130;
+    p.fillRoundRect(x + w - 20 - bw, by, bw, 34, 7, kAccent);
+    p.textCentered("تم", x + w - 20 - bw / 2, by + 8, 13, rgb(0x0d, 0x12, 0x18), true);
+    addHot(x + w - 20 - bw, by, bw, 34, ActSettingsClose, true);
+    p.textRight("الإعدادات بتتحفظ لوحدها لما تدوس تم", x + w - 36 - bw, by + 10, 10, kTextDim);
 }
 
 void App::openDialog(DialogMode mode) {

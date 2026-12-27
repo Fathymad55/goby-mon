@@ -132,7 +132,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         else if (const char* t = std::getenv("TEMP")) tmpDir = t;
         std::string out = tmpDir + "/goby-selftest-export.mp4";
         std::atomic<float> prog{0.0f};
-        goby::ExportResult r = goby::exportProject(x, out, 320, 180, 30.0, &prog);
+        goby::ExportResult r = goby::exportProject(x, goby::ExportOptions{out, 320, 180, 30.0}, &prog);
         int total = 0, black = 0, run = 0, longestRun = 0;
         if (r.ok) {
             goby::VideoStream chk;
@@ -213,8 +213,8 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         std::string withText = tmpDir2 + "/goby-text-a.mp4";
         std::string noText = tmpDir2 + "/goby-text-b.mp4";
         std::atomic<float> p1{0.0f}, p2{0.0f};
-        bool ea = goby::exportProject(tx, withText, 320, 180, 30.0, &p1).ok;
-        bool eb = goby::exportProject(plain, noText, 320, 180, 30.0, &p2).ok;
+        bool ea = goby::exportProject(tx, goby::ExportOptions{withText, 320, 180, 30.0}, &p1).ok;
+        bool eb = goby::exportProject(plain, goby::ExportOptions{noText, 320, 180, 30.0}, &p2).ok;
         double diff = 0.0;
         if (ea && eb) {
             auto grab = [&](const std::string& path, double at) {
@@ -335,6 +335,10 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         if (arB2.empty()) arB2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
         if (laR2.empty()) laR2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
         if (laB2.empty()) laB2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        if (arR2.empty()) arR2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB2.empty()) arB2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR2.empty()) laR2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB2.empty()) laB2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
         f2.load(arR2, arB2, laR2, laB2);
         s2.setFont(&f2);
 
@@ -443,7 +447,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         tex.tracks[2].clips[0].duration = 8.0 - tex.tracks[2].clips[0].start;
         std::string tpath = tmp3 + "/goby-transition.mp4";
         std::atomic<float> tp{0.0f};
-        bool tok = goby::exportProject(tex, tpath, 320, 180, 30.0, &tp).ok;
+        bool tok = goby::exportProject(tex, goby::ExportOptions{tpath, 320, 180, 30.0}, &tp).ok;
         int ttotal = 0, tblack = 0;
         if (tok) {
             goby::VideoStream vs;
@@ -824,6 +828,185 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         remove(inv.c_str());
     }
 
+
+    // Animation, speed, freeze, luma key and curves.
+    {
+        goby::Font f6;
+        goby::TextShaper s6;
+        std::string arR6 = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string arB6 = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string laR6 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB6 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR6.empty()) arR6 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB6.empty()) arB6 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR6.empty()) laR6 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB6.empty()) laB6 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        f6.load(arR6, arB6, laR6, laB6);
+        s6.setFont(&f6);
+
+        goby::TimelineModel bm;
+        bm.tracks.push_back(goby::Track{"V1", goby::TrackKind::Video, {}});
+        goby::Clip vc;
+        vc.type = goby::ClipType::Video;
+        vc.srcPath = mediaA;   // real motion, so speed and freeze are visible
+        vc.duration = 6.0;
+        vc.id = "anim-clip";
+        bm.tracks[0].clips.push_back(vc);
+
+        auto renderAt = [&](const goby::TimelineModel& mm, double at) {
+            std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+            goby::Painter pp(buf.data(), 320, 180);
+            pp.setFont(&f6);
+            pp.setShaper(&s6);
+            goby::Compositor comp;
+            comp.render(mm, at, pp, 320, 180, 30.0);
+            return buf;
+        };
+        auto diffOf = [](const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+            double sum = 0.0;
+            for (size_t i = 0; i < a.size(); ++i)
+                sum += std::abs((int)((a[i] >> 16) & 255) - (int)((b[i] >> 16) & 255));
+            return sum / (double)a.size();
+        };
+
+        // Keyframes: a push-in over the clip must change the frame over time.
+        goby::TimelineModel am = bm;
+        goby::AnimKey k1, k2;
+        k1.t = 0.0; k1.scale = 1.0; k1.opacity = 1.0;
+        k2.t = 4.0; k2.scale = 1.35; k2.opacity = 1.0;
+        am.tracks[0].clips[0].anim = {k1, k2};
+        double animDiff = diffOf(renderAt(am, 0.2), renderAt(am, 3.8));
+        char adet2[96];
+        snprintf(adet2, sizeof adet2, "frames differ by %.1f across the keyframes", animDiff);
+        check(animDiff > 2.0, "keyframes animate the layer", adet2);
+
+        // Speed: 2x must show a later part of the source than 1x at the same time.
+        goby::TimelineModel fast = bm;
+        fast.tracks[0].clips[0].speed = 2.0;
+        double speedDiff = diffOf(renderAt(bm, 1.0), renderAt(fast, 1.0));
+        char sdet2[96];
+        snprintf(sdet2, sizeof sdet2, "1x vs 2x differ by %.1f", speedDiff);
+        check(speedDiff > 2.0, "clip speed reads further into the source", sdet2);
+
+        // Freeze: the frame must not change over time.
+        goby::TimelineModel frozen = bm;
+        frozen.tracks[0].clips[0].freeze = true;
+        double freezeDiff = diffOf(renderAt(frozen, 0.5), renderAt(frozen, 3.0));
+        char fdet2[96];
+        snprintf(fdet2, sizeof fdet2, "frozen frames differ by %.1f", freezeDiff);
+        check(freezeDiff < 0.5, "freeze holds one frame for the clip", fdet2);
+
+        // Luma key: dark pixels go, bright pixels stay.
+        goby::TimelineModel lk = bm;
+        lk.tracks[0].clips[0].grade.lumaKey = 0.5;
+        auto before = renderAt(bm, 1.0);
+        auto after = renderAt(lk, 1.0);
+        int removed = 0, kept = 0;
+        for (size_t i = 0; i < before.size(); ++i) {
+            bool wasLit = (before[i] & 0x00ffffffu) != 0;
+            bool isLit = (after[i] & 0x00ffffffu) != 0;
+            if (wasLit && !isLit) ++removed;
+            if (wasLit && isLit) ++kept;
+        }
+        char ldet2[96];
+        snprintf(ldet2, sizeof ldet2, "%d px removed, %d kept", removed, kept);
+        check(removed > 500 && kept > 500, "luma key drops the dark half", ldet2);
+
+        // Curves: lifting the midtones brightens a mid-grey picture.
+        goby::TimelineModel cv = bm;
+        cv.tracks[0].clips[0].grade.curveMids = 0.8;
+        double brightBefore = 0.0, brightAfter = 0.0;
+        for (uint32_t v : renderAt(bm, 1.0)) brightBefore += (v >> 16) & 255;
+        for (uint32_t v : renderAt(cv, 1.0)) brightAfter += (v >> 16) & 255;
+        char cdet2[96];
+        snprintf(cdet2, sizeof cdet2, "red sum %.0f -> %.0f", brightBefore, brightAfter);
+        check(brightAfter > brightBefore + 1000.0, "the midtone curve lifts the picture", cdet2);
+    }
+
+    // --- the timeline as the user reads it: real frames, real wave, callouts
+    {
+        // A callout keeps its own card colour and its own text colour: the old
+        // coverage-only path flattened the whole caption to one colour.
+        goby::TimelineModel cm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int ti = cm.addTextClip(0, 0.0, 6.0);
+        goby::Clip& callout = cm.tracks[0].clips[ti];
+        callout.text.text = "كول أوت";
+        callout.text.sizePx = 180;
+        callout.text.paper = 0xff101318;     // near-black card
+        callout.text.paperColor = 0xff101318;
+        callout.text.color = 0xffffffff;     // white letters
+        callout.text.paperPad = 40;
+        callout.text.posY = 0.5;
+        // A font is what makes a text layer draw at all, exactly as in the app.
+        goby::Font cf2;
+        std::string arR2 = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string arB2 = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string laR2 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB2 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR2.empty()) arR2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB2.empty()) arB2 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR2.empty()) laR2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB2.empty()) laB2 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        cf2.load(arR2, arB2, laR2, laB2);
+        goby::TextShaper csh;
+        csh.setFont(&cf2);
+        auto renderOne = [&](const goby::TimelineModel& m2, double at) {
+            std::vector<uint32_t> fb((size_t)320 * 180);
+            goby::Painter p2(fb.data(), 320, 180);
+            p2.setFont(&cf2);
+            p2.setShaper(&csh);
+            goby::Compositor comp2;
+            comp2.render(m2, at, p2, 320, 180, 30.0);
+            return fb;
+        };
+        int dark = 0, white = 0;
+        for (uint32_t v : renderOne(cm, 1.0)) {
+            int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255;
+            if (r < 40 && g < 40 && b < 40) ++dark;
+            if (r > 200 && g > 200 && b > 200) ++white;
+        }
+        char cdet3[96];
+        snprintf(cdet3, sizeof cdet3, "%d dark px, %d white px", dark, white);
+        check(dark > 400 && white > 40, "a callout draws its card and its text", cdet3);
+
+        // The filmstrip's frames really come from the clip: two different
+        // in-points of the same file must decode to different pictures.
+        auto frameAt = [&](double at, std::vector<uint32_t>* out) {
+            goby::VideoStream vs;
+            if (!vs.start(mediaA, at, 96, 54, 30.0)) return false;
+            goby::VideoFrame f;
+            bool ok = vs.pull(f) && f.w > 0;
+            if (ok) *out = f.pixels;
+            vs.stop();
+            return ok;
+        };
+        std::vector<uint32_t> fa, fb;
+        bool fok = frameAt(0.0, &fa) && frameAt(2.0, &fb);
+        int litA = 0;
+        for (uint32_t v : fa)
+            if ((v & 0x00ffffffu) != 0) ++litA;
+        double fd = 0.0;
+        if (fa.size() == fb.size())
+            for (size_t i = 0; i < fa.size(); ++i)
+                fd += std::abs((int)((fa[i] >> 16) & 255) - (int)((fb[i] >> 16) & 255));
+        fd /= std::max<size_t>(1, fa.size());
+        char tdet3[96];
+        snprintf(tdet3, sizeof tdet3, "%d lit px, frames differ by %.1f", litA, fd);
+        check(fok && litA > 100 && fd > 1.0, "a video clip has real frames to show", tdet3);
+
+        // The waveform comes from the file's own audio, not a decorative shape.
+        std::vector<float> peaks = goby::decodePeaks(mediaA, 200);
+        float mx = 0.0f;
+        int nonZero = 0;
+        for (float v : peaks) {
+            if (v > 0.002f) ++nonZero;
+            if (v > mx) mx = v;
+        }
+        char wdet[96];
+        snprintf(wdet, sizeof wdet, "%d/%zu buckets with sound, max %.3f", nonZero, peaks.size(), mx);
+        check(nonZero > 40 && mx > 0.01f, "the waveform is decoded from the file's audio", wdet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -841,6 +1024,7 @@ int main(int argc, char** argv) {
     bool demoM2 = false;
     bool demoM3 = false;
     bool demoM5 = false;
+    bool demoM6 = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -857,6 +1041,7 @@ int main(int argc, char** argv) {
         else if (a == "--demo-m2") demoM2 = true;
         else if (a == "--demo-m3") demoM3 = true;
         else if (a == "--demo-m5") demoM5 = true;
+        else if (a == "--demo-m6") demoM6 = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -881,7 +1066,7 @@ int main(int argc, char** argv) {
             }
         }
         std::atomic<float> progress{0.0f};
-        goby::ExportResult r = goby::exportProject(model, exportPath, 1280, 720, 30.0, &progress);
+        goby::ExportResult r = goby::exportProject(model, goby::ExportOptions{exportPath, 1280, 720, 30.0}, &progress);
         if (!r.ok) {
             printf("export FAILED: %s\n", r.error.c_str());
             return 1;
@@ -906,6 +1091,7 @@ int main(int argc, char** argv) {
     if (demoM2) app.applyDemoM2();
     if (demoM3) app.applyDemoM3();
     if (demoM5) app.applyDemoM5();
+    if (demoM6) app.applyDemoM6();
     if (themeIndex >= 0) goby::setTheme(themeIndex);
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);

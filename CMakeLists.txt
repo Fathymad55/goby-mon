@@ -15,11 +15,13 @@ set(SOURCES
   src/main.cpp
   src/core/Model.cpp
   src/core/Project.cpp
+  src/core/Settings.cpp
   src/media/Streams.cpp
   src/media/ImageCache.cpp
   src/media/Mixer.cpp
   src/media/Lut.cpp
   src/media/Exporter.cpp
+  src/media/GifWriter.cpp
   src/ui/Painter.cpp
   src/ui/App.cpp
   src/ui/TextShaper.cpp

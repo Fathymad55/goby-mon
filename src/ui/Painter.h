@@ -73,6 +73,11 @@ public:
     // In mask mode glyphs are written as white coverage instead of the text
     // colour, so a caller can composite them over a picture.
     void setMaskMode(bool on) { maskMode_ = on; }
+    // Layer mode: writes the colour with the glyph's coverage as its alpha
+    // instead of blending into what is already there. A caller that paints a
+    // whole text layer (card, pointer and text in their own colours) then
+    // composites that layer once.
+    void setLayerMode(bool on) { layerMode_ = on; }
     Font* font() const { return font_; }
     void setShaper(TextShaper* s) { shaper_ = s; }
 
@@ -91,6 +96,7 @@ private:
     int w_, h_;
     Font* font_ = nullptr;
     bool maskMode_ = false;
+    bool layerMode_ = false;
     TextShaper* shaper_ = nullptr;
 };
 

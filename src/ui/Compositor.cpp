@@ -24,7 +24,8 @@ inline bool gradeNeutral(const Grade& g) {
            g.temperature == 0.0 && g.lift == 0.0 && g.gamma == 1.0 && g.gain == 1.0 &&
            g.keyTolerance <= 0.001 && g.blur <= 0.01 && g.glow <= 0.01 &&
            g.vignette <= 0.01 && g.grain <= 0.01 && g.pixelate <= 0.01 && g.vhs <= 0.01 &&
-           g.maskW <= 0.0 && g.lutPath.empty();
+           g.maskW <= 0.0 && g.lutPath.empty() && g.lumaKey <= 0.001 &&
+           g.curveShadows == 0.0 && g.curveMids == 0.0 && g.curveHighlights == 0.0;
 }
 
 inline uint32_t blendPixel(uint32_t dst, uint32_t src, int a, int mode) {
@@ -83,7 +84,9 @@ const VideoFrame* Compositor::frameFor(const Clip& c, double t, int w, int h, do
         }
         d.lastTime = -1.0;
     }
-    double want = t - c.start;   // seconds into the clip
+    // Speed and freeze change which part of the source this frame needs.
+    double localT = c.freeze ? 0.0 : (t - c.start) * c.speed;
+    double want = localT;   // seconds into the clip
     VideoFrame f;
     // Walk the decoder forward to the frame this output frame needs.
     while (d.lastTime < want - 0.5 / fps) {
@@ -105,6 +108,31 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                           double extraScale, double offX, double offY, double extraRot, int maskType,
                           double maskP, double blur) {
     double cx = c.posX, cy = c.posY, scale = c.scale;
+    double rotDeg = c.rotation, animOpacity = 1.0;
+    if (!c.anim.empty()) {
+        // Animation keyframes drive the layer transform.
+        const AnimKey* a = &c.anim.front();
+        const AnimKey* b = &c.anim.back();
+        double local = t - c.start;
+        if (local <= a->t) b = a;
+        else if (local >= b->t) a = b;
+        else {
+            for (size_t i = 0; i + 1 < c.anim.size(); ++i)
+                if (local >= c.anim[i].t && local <= c.anim[i + 1].t) {
+                    a = &c.anim[i];
+                    b = &c.anim[i + 1];
+                    break;
+                }
+        }
+        double span = b->t - a->t;
+        double f = span > 1e-6 ? (local - a->t) / span : 0.0;
+        f = std::max(0.0, std::min(1.0, f));
+        cx = a->posX + (b->posX - a->posX) * f;
+        cy = a->posY + (b->posY - a->posY) * f;
+        scale = a->scale + (b->scale - a->scale) * f;
+        rotDeg = a->rotation + (b->rotation - a->rotation) * f;
+        animOpacity = a->opacity + (b->opacity - a->opacity) * f;
+    }
     if (!c.camera.empty()) {
         // Camera keyframes override the static transform.
         double kx = c.posX, ky = c.posY, ks = c.scale;
@@ -134,8 +162,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
     cx += offX;
     cy += offY;
     scale *= extraScale;
-    double rot = (c.rotation + extraRot) * 3.14159265358979 / 180.0;
-    double alpha = std::max(0.0, std::min(1.0, c.opacity * extraAlpha));
+    double rot = (rotDeg + extraRot) * 3.14159265358979 / 180.0;
+    double alpha = std::max(0.0, std::min(1.0, c.opacity * animOpacity * extraAlpha));
     int a255 = (int)std::lround(alpha * 255.0);
 
     if (c.type == ClipType::Text) {
@@ -146,7 +174,10 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         shaper_.setFont(p.font());
         lp.setFont(p.font());
         lp.setShaper(&shaper_);
-        lp.setMaskMode(true);   // coverage only: the picture below stays visible
+        // The layer keeps every colour the text draws (the card, its pointer,
+        // the glyphs), so a dark card with white text stays dark: the old
+        // coverage-only path flattened the whole caption to one colour.
+        lp.setLayerMode(true);
         double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
         drawTextClip(c, progress, lp, 0, 0, w, h);
         for (int y = 0; y < h; ++y)
@@ -154,7 +185,7 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 uint32_t s = layer_[(size_t)y * w + x];
                 int cov = (int)(s >> 24);
                 if (cov == 0) continue;
-                s = c.text.color;
+                s &= 0x00ffffffu;
                 if (maskType == 1 && (double)x / w > maskP) continue;
                 if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
                 if (maskType == 2 && (double)y / h > maskP) continue;
@@ -174,7 +205,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
 
     // Fast path: an untransformed layer is just a blit, which keeps playback
     // at full speed.
-    if (gradeNeutral(c.grade) && c.camera.empty() && c.scale == 1.0 && c.rotation == 0.0 &&
+    if (gradeNeutral(c.grade) && c.camera.empty() && c.anim.empty() && c.scale == 1.0 &&
+        c.rotation == 0.0 &&
         c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
         blur == 0.0 && c.blend == 0 && alpha >= 0.999) {
@@ -291,6 +323,29 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 s = rgb((int)std::lround(std::min(255.0, std::max(0.0, r * 255.0))),
                         (int)std::lround(std::min(255.0, std::max(0.0, gg * 255.0))),
                         (int)std::lround(std::min(255.0, std::max(0.0, b * 255.0))));
+            }
+
+            // Luma key: drop the dark (or bright) end of the picture.
+            if (g.lumaKey > 0.001) {
+                int lum = (((s >> 16) & 255) * 299 + ((s >> 8) & 255) * 587 + (s & 255) * 114) / 1000;
+                if (lum < (int)(g.lumaKey * 255.0)) continue;
+            }
+
+            // Curves: three control points on the luminance ramp.
+            if (g.curveShadows != 0.0 || g.curveMids != 0.0 || g.curveHighlights != 0.0) {
+                double r = ((s >> 16) & 255) / 255.0, gg = ((s >> 8) & 255) / 255.0,
+                       b = (s & 255) / 255.0;
+                auto curve = [&](double v) {
+                    // Piecewise linear through (0, shadows), (0.5, mids), (1, highlights).
+                    double p0 = 0.0 + g.curveShadows * 0.25;
+                    double p1 = 0.5 + g.curveMids * 0.25;
+                    double p2 = 1.0 + g.curveHighlights * 0.25;
+                    double out = v < 0.5 ? p0 + (p1 - p0) * (v / 0.5)
+                                         : p1 + (p2 - p1) * ((v - 0.5) / 0.5);
+                    return std::min(1.0, std::max(0.0, out));
+                };
+                s = rgb((int)std::lround(curve(r) * 255.0), (int)std::lround(curve(gg) * 255.0),
+                        (int)std::lround(curve(b) * 255.0));
             }
 
             // 3D LUT, trilinear.

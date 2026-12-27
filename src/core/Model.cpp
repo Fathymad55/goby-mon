@@ -401,4 +401,109 @@ TimelineModel TimelineModel::demoProject(const std::string& a, const std::string
     return m;
 }
 
+// ------------------------------------------------------- selection and ripples
+
+Clip* TimelineModel::findById(const std::string& id, int* trackIndex, int* clipIndex) {
+    for (int ti = 0; ti < (int)tracks.size(); ++ti) {
+        for (int ci = 0; ci < (int)tracks[ti].clips.size(); ++ci) {
+            if (tracks[ti].clips[ci].id != id) continue;
+            if (trackIndex) *trackIndex = ti;
+            if (clipIndex) *clipIndex = ci;
+            return &tracks[ti].clips[ci];
+        }
+    }
+    return nullptr;
+}
+
+std::vector<std::string> TimelineModel::clipsInRange(Seconds t0, Seconds t1,
+                                                     const std::vector<int>& only) const {
+    if (t1 < t0) std::swap(t0, t1);
+    std::vector<std::string> out;
+    for (int ti = 0; ti < (int)tracks.size(); ++ti) {
+        if (!only.empty() && std::find(only.begin(), only.end(), ti) == only.end()) continue;
+        for (const auto& c : tracks[ti].clips) {
+            double cs = c.start, ce = c.start + c.duration;
+            if (ce < t0 || cs > t1) continue;   // no overlap at all
+            out.push_back(c.id);
+        }
+    }
+    return out;
+}
+
+bool TimelineModel::rippleRemoveClip(int trackIndex, int clipIndex) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return false;
+    auto& clips = tracks[trackIndex].clips;
+    if (clipIndex < 0 || clipIndex >= (int)clips.size()) return false;
+    const double at = clips[clipIndex].start;
+    const double len = clips[clipIndex].duration;
+    clips.erase(clips.begin() + clipIndex);
+    for (auto& c : clips) {
+        if (c.start >= at - 1e-9) c.start = std::max(0.0, c.start - len);
+    }
+    return true;
+}
+
+int TimelineModel::openGap(int trackIndex, Seconds at, Seconds gap) {
+    if (gap <= 0.0) return 0;
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return 0;
+    auto& clips = tracks[trackIndex].clips;
+    // A clip the playhead sits inside is cut first, so the gap really opens
+    // where the user pointed instead of jumping over the whole clip.
+    for (int i = 0; i < (int)clips.size(); ++i) {
+        Clip& c = clips[i];
+        if (at > c.start + 1e-6 && at < c.start + c.duration - 1e-6) {
+            splitClip(trackIndex, i, at);
+            break;
+        }
+    }
+    int moved = 0;
+    for (auto& c : clips) {
+        if (c.start >= at - 1e-6) { c.start += gap; ++moved; }
+    }
+    std::sort(clips.begin(), clips.end(),
+              [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    return moved;
+}
+
+int TimelineModel::nextGroupId() const {
+    int best = 0;
+    for (const auto& tr : tracks)
+        for (const auto& c : tr.clips) best = std::max(best, c.group);
+    return best + 1;
+}
+
+int TimelineModel::assignGroup(const std::vector<std::string>& ids) {
+    if (ids.size() < 2) return 0;
+    int g = nextGroupId();
+    for (const auto& id : ids) {
+        Clip* c = findById(id);
+        if (c) c->group = g;
+    }
+    return g;
+}
+
+bool TimelineModel::moveGroup(int group, Seconds delta) {
+    if (group <= 0) return false;
+    double first = 1e9;
+    for (const auto& tr : tracks)
+        for (const auto& c : tr.clips)
+            if (c.group == group) first = std::min(first, c.start);
+    if (first > 1e8) return false;
+    if (first + delta < 0.0) delta = -first;   // never push a group before zero
+    bool any = false;
+    for (auto& tr : tracks)
+        for (auto& c : tr.clips)
+            if (c.group == group) { c.start = std::max(0.0, c.start + delta); any = true; }
+    return any;
+}
+
+int TimelineModel::groupSize(int group) const {
+    int n = 0;
+    if (group <= 0) return 0;
+    for (const auto& tr : tracks)
+        for (const auto& c : tr.clips)
+            if (c.group == group) ++n;
+    return n;
+}
+
 } // namespace goby

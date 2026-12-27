@@ -97,6 +97,21 @@ void drawTextClip(const Clip& c, double progress, Painter& p, int rx, int ry, in
         int by = cy - pad / 2, bh = lineH + pad;
         uint32_t colour = st.paper == 2 ? 0xff1f7a4du : st.paperColor;
         p.fillRoundRect(bx, by, bw, bh, std::max(4, pad / 2), colour);
+        // Callout: a pointer from the card to the thing it is talking about.
+        if (st.tip != 0) {
+            int tx2 = rx + (int)std::lround(st.tipX * rw);
+            int ty2 = ry + (int)std::lround(st.tipY * rh);
+            int tipW = std::max(8, pad);
+            int ax = std::max(bx + tipW, std::min(bx + bw - tipW, tx2));
+            int baseY = by + bh;   // pointers leave from the card's bottom edge
+            int steps = std::max(1, std::abs(ty2 - baseY));
+            for (int k = 0; k < steps; ++k) {
+                double f = (double)k / (double)steps;
+                int half = (int)std::lround(tipW * (1.0 - f));
+                int yy = baseY + k;
+                p.fillRect(ax - half, yy, half * 2, 1, colour);
+            }
+        }
     }
 
     int shadow = (int)std::max(2.0, px * 0.05);
