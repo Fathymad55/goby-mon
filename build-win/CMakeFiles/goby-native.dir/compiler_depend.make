@@ -163,6 +163,199 @@ CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj: ../src/core/Chart.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc
 
+CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj: ../src/core/FadePresets.cpp \
+  ../src/core/FadePresets.h \
+  ../src/core/Model.h \
+  ../src/core/Chart.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++config.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/os_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/cpu_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/pstl_config.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdint.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdint.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/crtdefs.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_mac.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_secapi.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/vadefs.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sdks/_mingw_ddk.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stddef.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stddef.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stringfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/memoryfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/char_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algobase.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/functexcept.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cpp_type_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/type_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/numeric_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_pair.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/move.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/type_traits \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator_base_types.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator_base_funcs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/concept_check.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/debug/assertions.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ptr_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/debug/debug.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/predefined_ops.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/postypes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwchar \
+  /workspace/mingw64/usr/share/mingw-w64/include/wchar.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_stdio_config.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_wstdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_off_t.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_stat64.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/swprintf.inl \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/wchar_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/new_allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/new \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/exception \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception_ptr.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cxxabi_init_exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/typeinfo \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hash_bytes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/nested_exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/localefwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++locale.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/clocale \
+  /workspace/mingw64/usr/share/mingw-w64/include/locale.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdio.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/stdio_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/iosfwd \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/ctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream_insert.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cxxabi_forced.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_function.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward/binders.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_access.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/initializer_list \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/iterator_concepts.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/concepts \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_cmp.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/atomicity.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/gthr.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/gthr-default.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/errno.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sys/types.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/process.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_startup.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed/limits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed/syslimits.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/limits.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/signal.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_signal.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sys/timeb.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/sys/timeb_s.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_compat.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_unistd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/atomic_word.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/alloc_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/alloc_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_construct.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string_view \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/functional_hash.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/string_view.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/string_conversions.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdlib \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/stdlib_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/stdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/malloc.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/std_abs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdio \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cerrno \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_uninitialized.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_vector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_bvector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc \
+  ../src/platform/Paths.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/utility \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_relops.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_heap.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_tempbuf.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/uniform_int_dist.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/limits \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/glue_algorithm_defs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/functional \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tuple \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/array \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/uses_allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/invoke.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/refwrap.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/std_function.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/unordered_map \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/aligned_buffer.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/enable_special_members.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/node_handle.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/execution_defs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cmath \
+  /workspace/mingw64/usr/share/mingw-w64/include/math.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/specfun.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/gamma.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/special_function_util.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/bessel_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/beta_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/ell_integral.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/exp_integral.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/hypergeometric.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/legendre_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/istream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ios \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/system_error \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/error_constants.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/stdexcept \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/streambuf \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/wctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_inline.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ostream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/istream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/codecvt.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/basic_file.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/sstream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/sstream.tcc
+
 CMakeFiles/goby-native.dir/src/core/Model.cpp.obj: ../src/core/Model.cpp \
   ../src/core/Model.h \
   ../src/core/Chart.h \
@@ -848,6 +1041,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: ../src/main.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
   ../src/ui/App.h \
+  ../src/core/FadePresets.h \
   ../src/core/Model.h \
   ../src/core/Chart.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \
@@ -3773,6 +3967,7 @@ CMakeFiles/goby-native.dir/src/tools/ToolRegistry.cpp.obj: ../src/tools/ToolRegi
 
 CMakeFiles/goby-native.dir/src/ui/App.cpp.obj: ../src/ui/App.cpp \
   ../src/ui/App.h \
+  ../src/core/FadePresets.h \
   ../src/core/Model.h \
   ../src/core/Chart.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \
@@ -5598,6 +5793,12 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 ../src/media/Streams.cpp:
 
+/workspace/mingw64/usr/share/mingw-w64/include/concurrencysal.h:
+
+../src/media/Mixer.cpp:
+
+../src/media/Lut.cpp:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/timezoneapi.h:
@@ -5892,6 +6093,8 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/refwrap.h:
 
+../src/core/FadePresets.cpp:
+
 /workspace/mingw64/usr/share/mingw-w64/include/math.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/chrono:
@@ -5966,13 +6169,13 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/beta_function.tcc:
 
-/workspace/mingw64/usr/share/mingw-w64/include/pshpack8.h:
-
-/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream:
-
 ../src/ui/ColorPicker.h:
 
 ../src/platform/Paths.h:
+
+/workspace/mingw64/usr/share/mingw-w64/include/pshpack8.h:
+
+/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream:
 
 ../src/media/ImageCache.h:
 
@@ -6022,9 +6225,9 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 /workspace/mingw64/usr/share/mingw-w64/include/pthread_compat.h:
 
-../src/core/Model.cpp:
-
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h:
+
+../src/core/Model.cpp:
 
 /workspace/mingw64/usr/share/mingw-w64/include/datetimeapi.h:
 
@@ -6092,8 +6295,6 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h:
 
-../src/media/Lut.cpp:
-
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_heap.h:
 
 ../src/ui/App.h:
@@ -6145,6 +6346,8 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 /workspace/mingw64/usr/share/mingw-w64/include/apiset.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc:
+
+../src/core/FadePresets.h:
 
 ../src/core/Model.h:
 
@@ -6209,10 +6412,6 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.tcc:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/atomic:
-
-/workspace/mingw64/usr/share/mingw-w64/include/concurrencysal.h:
-
-../src/media/Mixer.cpp:
 
 /workspace/mingw64/usr/share/mingw-w64/include/profileapi.h:
 

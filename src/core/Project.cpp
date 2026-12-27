@@ -146,6 +146,17 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
             for (const auto& k : c.anim)
                 f << "animkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
                   << "\t" << num(k.scale) << "\t" << num(k.rotation) << "\t" << num(k.opacity) << "\n";
+            if (c.mask.active() || !c.mask.keys.empty() || !c.mask.points.empty()) {
+                f << "mask\t" << (int)c.mask.shape << "\t" << num(c.mask.x) << "\t"
+                  << num(c.mask.y) << "\t" << num(c.mask.w) << "\t" << num(c.mask.h) << "\t"
+                  << num(c.mask.feather) << "\t" << (c.mask.invert ? 1 : 0) << "\t"
+                  << num(c.mask.opacity) << "\n";
+                for (const auto& pt : c.mask.points)
+                    f << "maskpt\t" << num(pt.x) << "\t" << num(pt.y) << "\n";
+                for (const auto& k : c.mask.keys)
+                    f << "maskkey\t" << num(k.t) << "\t" << num(k.x) << "\t" << num(k.y)
+                      << "\t" << num(k.scale) << "\t" << num(k.rotation) << "\n";
+            }
         }
     }
     f.close();
@@ -284,6 +295,36 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             r.value = atof(parts[2].c_str());
             r.color = (unsigned int)strtoul(parts[3].c_str(), nullptr, 10);
             loaded.tracks.back().clips.back().chart.rows.push_back(r);
+        } else if (parts[0] == "mask" && parts.size() >= 9 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            Mask& m = loaded.tracks.back().clips.back().mask;
+            int shape = atoi(parts[1].c_str());
+            if (shape < 0 || shape > (int)MaskShape::Polygon) shape = 0;
+            m.shape = (MaskShape)shape;
+            m.x = atof(parts[2].c_str());
+            m.y = atof(parts[3].c_str());
+            m.w = atof(parts[4].c_str());
+            m.h = atof(parts[5].c_str());
+            m.feather = atof(parts[6].c_str());
+            m.invert = atoi(parts[7].c_str()) != 0;
+            m.opacity = atof(parts[8].c_str());
+            m.points.clear();
+            m.keys.clear();
+        } else if (parts[0] == "maskpt" && parts.size() >= 3 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            MaskPoint pt;
+            pt.x = atof(parts[1].c_str());
+            pt.y = atof(parts[2].c_str());
+            loaded.tracks.back().clips.back().mask.points.push_back(pt);
+        } else if (parts[0] == "maskkey" && parts.size() >= 6 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            MaskKey k;
+            k.t = atof(parts[1].c_str());
+            k.x = atof(parts[2].c_str());
+            k.y = atof(parts[3].c_str());
+            k.scale = atof(parts[4].c_str());
+            k.rotation = atof(parts[5].c_str());
+            loaded.tracks.back().clips.back().mask.keys.push_back(k);
         } else if (parts[0] == "pankey" && parts.size() >= 3 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             PanKey k;
@@ -424,6 +465,19 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
         if (error) *error = "not a goby project";
         return false;
     }
+    // A project from before the mask moved onto the clip still has its old
+    // rectangle in the grade: bring it over once, so it keeps masking.
+    for (auto& tr : loaded.tracks)
+        for (auto& c : tr.clips) {
+            if (!c.mask.active() && c.grade.maskW > 0.0 && c.grade.maskH > 0.0) {
+                c.mask.shape = MaskShape::Rect;
+                c.mask.x = c.grade.maskX;
+                c.mask.y = c.grade.maskY;
+                c.mask.w = c.grade.maskW;
+                c.mask.h = c.grade.maskH;
+                c.mask.feather = c.grade.maskFeather;
+            }
+        }
     model = loaded;
     return true;
 }

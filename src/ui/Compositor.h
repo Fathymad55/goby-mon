@@ -44,7 +44,7 @@ private:
     // blend mode and the transition mask. Text and charts both go through it,
     // so neither grows its own copy of the masking rules.
     void compositeLayer(Painter& p, int w, int h, int a255, int blendMode, int maskType,
-                        double maskP);
+                        double maskP, const Mask* mask = nullptr, double maskLocal = 0.0);
     void drawClip(const Clip& c, double t, Painter& p, int w, int h, double fps, double extraAlpha,
                   double extraScale, double offX, double offY, double extraRot, int maskType,
                   double maskP, double blur);

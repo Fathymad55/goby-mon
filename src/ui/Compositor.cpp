@@ -26,7 +26,7 @@ inline bool gradeNeutral(const Grade& g) {
            g.temperature == 0.0 && g.lift == 0.0 && g.gamma == 1.0 && g.gain == 1.0 &&
            g.keyTolerance <= 0.001 && g.blur <= 0.01 && g.glow <= 0.01 &&
            g.vignette <= 0.01 && g.grain <= 0.01 && g.pixelate <= 0.01 && g.vhs <= 0.01 &&
-           g.maskW <= 0.0 && g.lutPath.empty() && g.lumaKey <= 0.001 &&
+           g.lutPath.empty() && g.lumaKey <= 0.001 &&
            g.curveShadows == 0.0 && g.curveMids == 0.0 && g.curveHighlights == 0.0;
 }
 
@@ -89,7 +89,7 @@ const VideoFrame* Compositor::frameFor(const Clip& c, double t, int w, int h, do
 }
 
 void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMode,
-                                int maskType, double maskP) {
+                                int maskType, double maskP, const Mask* mask, double maskLocal) {
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             uint32_t s = layer_[(size_t)y * w + x];
@@ -104,6 +104,10 @@ void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMod
                 if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
             }
             int eff = a255 * cov / 255;
+            if (mask != nullptr) {
+                eff = (int)(eff * maskCoverage(*mask, (double)x / w, (double)y / h, maskLocal));
+                if (eff <= 0) continue;
+            }
             putPixel(p, (size_t)y * w + x, s, eff, blendMode);
         }
 }
@@ -187,7 +191,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         lp.setLayerMode(true);
         double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
         drawTextClip(c, progress, lp, 0, 0, w, h);
-        compositeLayer(p, w, h, a255, c.blend, maskType, maskP);
+        compositeLayer(p, w, h, a255, c.blend, maskType, maskP,
+                       c.mask.active() ? &c.mask : nullptr, t - c.start);
         return;
     }
 
@@ -207,7 +212,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         int by = (int)std::lround(cy * h - bh / 2.0);
         drawChart(lp, c.chart, bx, by, (int)std::lround(bw), (int)std::lround(bh),
                   t - c.start);
-        compositeLayer(p, w, h, a255, c.blend, maskType, maskP);
+        compositeLayer(p, w, h, a255, c.blend, maskType, maskP,
+                       c.mask.active() ? &c.mask : nullptr, t - c.start);
         return;
     }
 
@@ -220,11 +226,13 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         c.rotation == 0.0 &&
         c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
-        blur == 0.0 && c.blend == 0 && alpha >= 0.999) {
+        blur == 0.0 && c.blend == 0 && alpha >= 0.999 && !c.mask.active()) {
         p.drawImageFit(src->pixels.data(), src->w, src->h, 0, 0, w, h);
         return;
     }
 
+    // A masked clip cuts every pixel it writes, whatever else it draws.
+    const bool maskOn = c.mask.active();
     double sw = src->w, sh = src->h;
     double fit = std::min((double)w / sw, (double)h / sh);
     double drawW = sw * fit * scale, drawH = sh * fit * scale;
@@ -414,22 +422,6 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 s = rgb(r, gg, b);
             }
 
-            // Rectangular mask with feather.
-            if (g.maskW > 0.0 && g.maskH > 0.0) {
-                double nx2 = (double)x / w, ny2 = (double)y / h;
-                double insideX = std::min(nx2 - g.maskX, g.maskX + g.maskW - nx2);
-                double insideY = std::min(ny2 - g.maskY, g.maskY + g.maskH - ny2);
-                double inside = std::min(insideX, insideY);
-                if (inside < 0.0) continue;
-                if (inside < g.maskFeather && g.maskFeather > 1e-4) {
-                    double k = inside / g.maskFeather;
-                    uint32_t under = p.buffer()[(size_t)y * w + x];
-                    s = rgb((int)(((s >> 16) & 255) * k + ((under >> 16) & 255) * (1 - k)),
-                            (int)(((s >> 8) & 255) * k + ((under >> 8) & 255) * (1 - k)),
-                            (int)((s & 255) * k + (under & 255) * (1 - k)));
-                }
-            }
-
             if (maskType == 1 && (double)x / w > maskP) continue;
             if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
             if (maskType == 2 && (double)y / h > maskP) continue;
@@ -442,7 +434,11 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 double cell = maskType == 4 ? (double)y / h * bands : (double)x / w * bands;
                 if (cell - std::floor(cell) > maskP) continue;
             }
-            putPixel(p, (size_t)y * w + x, s, a255, c.blend);
+            int a = a255;
+            if (maskOn) a = (int)(a * maskCoverage(c.mask, (double)x / w, (double)y / h,
+                                                  t - c.start));
+            if (a <= 0) continue;
+            putPixel(p, (size_t)y * w + x, s, a, c.blend);
         }
     }
 }

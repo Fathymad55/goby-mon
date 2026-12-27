@@ -154,6 +154,12 @@ enum Action {
     ActFadeLibFirst = ActAnimPresetApplyFirst + 8,   // + 0..31
     ActGroupBlendFirst = ActFadeLibFirst + 32,       // + blend mode
     ActFadeLibSave = ActGroupBlendFirst + 32,
+    // The mask: a shape, a preset, a key at the playhead.
+    ActMaskShapeFirst = ActFadeLibSave + 4,     // + 0 none, 1 rect, 2 ellipse, 3 pen
+    ActMaskPresetFirst = ActMaskShapeFirst + 8, // + preset
+    ActMaskInvert = ActMaskPresetFirst + 8,
+    ActMaskKey = ActMaskInvert + 4,
+    ActMaskClearKeys = ActMaskKey + 4,
 };
 
 class App {
@@ -176,8 +182,16 @@ public:
     // carries a fade from the shelf.
     void applyDemoM7();
     bool m7_ = false;
+    // M8: the mask stage.
+    void applyDemoM8();
+    bool m8_ = false;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
+    // Moves the mask's centre, writing a key at the playhead when the mask has
+    // motion, so a dragged mask is a keyframed mask.
+    void setMaskCentre(Clip& c, double local, double cx, double cy);
+    // A mask preset: a shape and a box that suit the shot.
+    void applyMaskPreset(Clip& c, int preset);
     // Zooms so the whole project fits the lane width (the ruler's Fit button).
     void fitZoom();
     // A short scripted run of real actions, used to record a stage video: the
@@ -296,6 +310,7 @@ private:
     // The fade shelf: the four built-in pairs, plus whatever the user saved.
     std::vector<FadePreset> fadePresets_;
     int savedPresetCount_ = 0;
+    double maskDragGrabX_ = 0.0, maskDragGrabY_ = 0.0;
     int inspectorContentH_ = 0, inspectorViewH_ = 0;   // measured each frame
     double inspDragGrab_ = 0, inspDragTrackH_ = 1, inspDragMax_ = 0;
     void drawStatusBar(Painter& p, const Layout& L);
@@ -304,7 +319,8 @@ private:
     enum class NumParam {
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
-        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity
+        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
+        MaskFeather, MaskOpacity
     };
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;
@@ -330,7 +346,8 @@ private:
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
         PathKey,     // dragging one motion-path point in the preview
-        InspScroll   // dragging the inspector's scrollbar
+        InspScroll,  // dragging the inspector's scrollbar
+        MaskBox      // dragging the mask inside the program monitor
     };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;

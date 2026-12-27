@@ -486,6 +486,41 @@ void App::applyDemoM7() {
         }
 }
 
+void App::applyDemoM8() {
+    applyDemoM6();
+    m8_ = true;
+    // The mask goes on the clip the picture actually comes from: the topmost
+    // one that covers the playhead, not a lower clip that is covered by it.
+    seek(1.4);
+    for (int i = 0; i < (int)model_.tracks.size(); ++i) {
+        if (model_.tracks[i].kind != TrackKind::Video || model_.tracks[i].hidden) continue;
+        bool picked = false;
+        for (int j = 0; j < (int)model_.tracks[i].clips.size(); ++j) {
+            const Clip& c = model_.tracks[i].clips[j];
+            if (c.type == ClipType::Video && 1.4 >= c.start && 1.4 < c.start + c.duration) {
+                selectClip(i, j);
+                picked = true;
+                break;
+            }
+        }
+        if (picked) break;
+    }
+    // A mask on a layer that is covered by an identical layer below it shows
+    // nothing: for the demo, the masked clip is the only picture.
+    {
+        Clip* sel = selectedClip();
+        for (int i = 0; i < (int)model_.tracks.size(); ++i) {
+            if (model_.tracks[i].kind != TrackKind::Video) continue;
+            bool holds = false;
+            for (const auto& c : model_.tracks[i].clips)
+                if (sel && c.id == sel->id) holds = true;
+            model_.tracks[i].hidden = !holds;
+        }
+    }
+    seek(1.4);
+    activeTab_ = 0;
+}
+
 void App::scriptTick(double now) {
     // One action every three seconds, in the order a person would work: land on
     // a clip, open the chart tool, change its type, insert it, then play it back
@@ -494,6 +529,34 @@ void App::scriptTick(double now) {
     double t = now - scriptStart_;
     int step = (int)(t / 3.0);
     if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
+    if (m8_) {
+        // The mask, in the order it is used: pick the shape, take a preset,
+        // soften the edge, put a key down, move it later so the mask follows.
+        if (step == scriptStep_) return;
+        scriptStep_ = step;
+        switch (step) {
+            case 1: seek(1.4); inspectorScroll_ = 1060; break;
+            // The panel is scrolled to the mask row at every step: a redraw
+            // that clamps the scroll would otherwise leave it at the top.
+            case 2: inspectorScroll_ = 1060; runAction(ActMaskShapeFirst + 2); break;   // بيضاوى
+            case 3: inspectorScroll_ = 1060; runAction(ActMaskPresetFirst + 0); break;  // بورتريه
+            case 4: inspectorScroll_ = 1060; setParam((int)NumParam::MaskFeather, 0.09); break;
+            case 5: inspectorScroll_ = 1060; runAction(ActMaskKey); break;              // مفتاح هنا
+            case 6: {
+                seek(2.9);
+                if (Clip* c = selectedClip())
+                    setMaskCentre(*c, std::max(0.0, std::min(c->duration, currentTime() - c->start)),
+                                  0.62, 0.42);
+                break;
+            }
+            case 7: seek(1.4); break;                             // back to the first key
+            case 8: runAction(ActMaskShapeFirst + 3); break;      // البوليجون
+            case 9: inspectorScroll_ = 0; seek(1.4); break;
+            default: break;
+        }
+        dirty_ = true;
+        return;
+    }
     if (m7_) {
         // The fade shelf and the group mix, in the order a person would use
         // them: pick the clip, put a fade on it, fade the group, mix the group,
@@ -1627,6 +1690,51 @@ void App::runAction(int action) {
             FadeCurve& f = action == ActFadeCurveIn ? c->fadeInCurve : c->fadeOutCurve;
             f = (FadeCurve)(((int)f + 1) % (int)FadeCurve::Count);
         }
+    } else if (action >= ActMaskShapeFirst && action < ActMaskShapeFirst + 8) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            int which = action - ActMaskShapeFirst;
+            c->mask.shape = (MaskShape)which;
+            if (c->mask.shape == MaskShape::Polygon && c->mask.points.size() < 3) {
+                // A pen shape starts as a hexagon the user then drags; an empty
+                // polygon would mask nothing and look broken.
+                c->mask.points.clear();
+                for (int i = 0; i < 6; ++i) {
+                    double a = 3.14159265358979 * 2.0 * i / 6.0;
+                    MaskPoint pt;
+                    pt.x = 0.5 + std::cos(a) * 0.22;
+                    pt.y = 0.5 + std::sin(a) * 0.22;
+                    c->mask.points.push_back(pt);
+                }
+            }
+            exportStatus_ = "الماسك: " + std::to_string(which);
+        }
+    } else if (action >= ActMaskPresetFirst && action < ActMaskPresetFirst + 8) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            applyMaskPreset(*c, action - ActMaskPresetFirst);
+        }
+    } else if (action == ActMaskInvert) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            c->mask.invert = !c->mask.invert;
+        }
+    } else if (action == ActMaskKey) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            double local = std::max(0.0, std::min(c->duration, currentTime() - c->start));
+            MaskKey k = maskAt(c->mask, local);
+            k.t = local;
+            c->mask.keys.push_back(k);
+            std::sort(c->mask.keys.begin(), c->mask.keys.end(),
+                      [](const MaskKey& a, const MaskKey& b) { return a.t < b.t; });
+            exportStatus_ = "مفتاح ماسك عند " + std::to_string((int)local) + " ث";
+        }
+    } else if (action == ActMaskClearKeys) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            c->mask.keys.clear();
+        }
     } else if (action >= ActFadeLibFirst && action < ActFadeLibFirst + 32) {
         int index = action - ActFadeLibFirst;
         if (index >= 0 && index < (int)fadePresets_.size()) {
@@ -1891,6 +1999,17 @@ void App::pasteEffects(bool replace) {
     (void)pasted;
 }
 
+void App::setMaskCentre(Clip& c, double local, double cx, double cy) {
+    goby::moveMaskCentre(c.mask, local, cx, cy);
+    dirty_ = true;
+}
+
+void App::applyMaskPreset(Clip& c, int preset) {
+    goby::applyMaskPreset(c.mask, preset);
+    exportStatus_ = "إعداد ماسك " + std::to_string(preset + 1);
+    dirty_ = true;
+}
+
 // Puts a library pair on every selected clip, so a multi-selection gets the
 // same fade at both ends without opening the numbers.
 void App::applyFadePreset(const FadePreset& fp) {
@@ -2016,6 +2135,24 @@ void App::handleEvent(const InputEvent& ev) {
                 ev.x < previewFrame_[0] + previewFrame_[2] && ev.y >= previewFrame_[1] &&
                 ev.y < previewFrame_[1] + previewFrame_[3]) {
                 Clip* c = selectedClip();
+                if (c && c->type != ClipType::Audio) {
+                    // A click inside the mask moves the mask; outside it moves
+                    // the whole layer, which is how the two stay separate.
+                    if (c->mask.active()) {
+                        double nx = (ev.x - previewFrame_[0]) / (double)previewFrame_[2];
+                        double ny = (ev.y - previewFrame_[1]) / (double)previewFrame_[3];
+                        MaskKey k = maskAt(c->mask, currentTime() - c->start);
+                        double halfW = c->mask.w * 0.5 * k.scale;
+                        double halfH = c->mask.h * 0.5 * k.scale;
+                        if (std::fabs(nx - k.x) <= halfW && std::fabs(ny - k.y) <= halfH) {
+                            pushUndo();
+                            drag_ = Drag::MaskBox;
+                            maskDragGrabX_ = nx - k.x;
+                            maskDragGrabY_ = ny - k.y;
+                            break;
+                        }
+                    }
+                }
                 if (c && c->type != ClipType::Audio) {
                     pushUndo();
                     drag_ = Drag::Layer;
@@ -2316,6 +2453,14 @@ void App::handleEvent(const InputEvent& ev) {
                 dirty_ = true;
             } else if (drag_ == Drag::PathKey) {
                 Clip* pc = selectedClip();
+                Clip* mc = selectedClip();
+                if (drag_ == Drag::MaskBox && mc && previewFrame_[2] > 0 && previewFrame_[3] > 0) {
+                    double nx = (ev.x - previewFrame_[0]) / (double)previewFrame_[2] - maskDragGrabX_;
+                    double ny = (ev.y - previewFrame_[1]) / (double)previewFrame_[3] - maskDragGrabY_;
+                    setMaskCentre(*mc, std::max(0.0, std::min(mc->duration, currentTime() - mc->start)),
+                                  nx, ny);
+                    break;
+                }
                 if (pc && pathKey_ >= 0 && pathKey_ < (int)pc->anim.size() && previewFrame_[2] > 0) {
                     pc->anim[pathKey_].posX =
                         std::max(0.0, std::min(1.0, (ev.x - previewFrame_[0]) / (double)previewFrame_[2]));
@@ -2956,6 +3101,60 @@ void App::drawPreview(Painter& p, const Layout& L) {
                     p.fillRect(bx2 + 4 + i * 4, by2 + 56 - hh, 3, hh, rgb(0x9d, 0xc4, 0xff));
                 }
             }
+            // The mask's outline, so it can be seen and dragged: the shape it
+            // really is, at the moment the playhead is on.
+            {
+                Clip* sel = selectedClip();
+                if (sel && sel->mask.active()) {
+                    MaskKey mk = maskAt(sel->mask, currentTime() - sel->start);
+                    auto px = [&](double fx, double fy) {
+                        double dx = fx - mk.x, dy = fy - mk.y;
+                        double ang = mk.rotation * 3.14159265358979 / 180.0;
+                        double ca = std::cos(ang), sa = std::sin(ang);
+                        double rx = (dx * ca - dy * sa) * mk.scale;
+                        double ry2 = (dx * sa + dy * ca) * mk.scale;
+                        return std::make_pair(ox + (int)std::lround((mk.x + rx) * ow),
+                                              oy + (int)std::lround((mk.y + ry2) * oh));
+                    };
+                    uint32_t ink = rgb(0xf0, 0xc0, 0x60);
+                    if (sel->mask.shape == MaskShape::Rect) {
+                        auto p0 = px(sel->mask.x, sel->mask.y);
+                        auto p1 = px(sel->mask.x + sel->mask.w, sel->mask.y + sel->mask.h);
+                        p.strokeRect(std::min(p0.first, p1.first), std::min(p0.second, p1.second),
+                                     std::abs(p1.first - p0.first), std::abs(p1.second - p0.second), ink);
+                    } else if (sel->mask.shape == MaskShape::Ellipse) {
+                        double cx0 = sel->mask.x + sel->mask.w * 0.5;
+                        double cy0 = sel->mask.y + sel->mask.h * 0.5;
+                        int steps = 48, prevX = 0, prevY = 0;
+                        for (int i = 0; i <= steps; ++i) {
+                            double a = 3.14159265358979 * 2.0 * i / steps;
+                            auto pt = px(cx0 + std::cos(a) * sel->mask.w * 0.5,
+                                         cy0 + std::sin(a) * sel->mask.h * 0.5);
+                            if (i > 0) {
+                                int dxp = pt.first - prevX, dyp = pt.second - prevY;
+                                int n = std::max(1, std::max(std::abs(dxp), std::abs(dyp)));
+                                for (int k = 1; k <= n; ++k)
+                                    p.fillRect(prevX + dxp * k / n, prevY + dyp * k / n, 1, 1, ink);
+                            }
+                            prevX = pt.first;
+                            prevY = pt.second;
+                        }
+                    } else if (sel->mask.shape == MaskShape::Polygon && sel->mask.points.size() >= 3) {
+                        for (size_t i = 0; i < sel->mask.points.size(); ++i) {
+                            auto a2 = px(sel->mask.points[i].x, sel->mask.points[i].y);
+                            auto b2 = px(sel->mask.points[(i + 1) % sel->mask.points.size()].x,
+                                         sel->mask.points[(i + 1) % sel->mask.points.size()].y);
+                            int dxp = b2.first - a2.first, dyp = b2.second - a2.second;
+                            int n = std::max(1, std::max(std::abs(dxp), std::abs(dyp)));
+                            for (int k = 0; k <= n; ++k)
+                                p.fillRect(a2.first + dxp * k / n, a2.second + dyp * k / n, 1, 1, ink);
+                        }
+                    }
+                    // The handle: the centre of the shape.
+                    auto cc = px(sel->mask.x + sel->mask.w * 0.5, sel->mask.y + sel->mask.h * 0.5);
+                    p.fillEllipse(cc.first, cc.second, 3, 3, ink);
+                }
+            }
             if (safeAreas_) {
                 int ax = ox + (int)(ow * 0.05), ay = oy + (int)(oh * 0.05);
                 p.strokeRect(ax, ay, (int)(ow * 0.90), (int)(oh * 0.90), rgb(0x60, 0xc8, 0x90));
@@ -3021,6 +3220,8 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::Pan: *value = c->pan; *lo = -1; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::FadeIn: *value = c->fadeIn; *lo = 0; *hi = 10; *step = 0.05; return true;
         case (int)NumParam::FadeOut: *value = c->fadeOut; *lo = 0; *hi = 10; *step = 0.05; return true;
+        case (int)NumParam::MaskFeather: *value = c->mask.feather; *lo = 0; *hi = 0.3; *step = 0.005; return true;
+        case (int)NumParam::MaskOpacity: *value = c->mask.opacity; *lo = 0; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -3059,6 +3260,8 @@ void App::setParam(int id, double v) {
         case (int)NumParam::GroupOpacity:
             if (c->group != 0) model_.fxFor(c->group).opacity = std::max(0.0, std::min(1.0, v));
             break;
+        case (int)NumParam::MaskFeather: c->mask.feather = std::max(0.0, std::min(0.3, v)); break;
+        case (int)NumParam::MaskOpacity: c->mask.opacity = std::max(0.0, std::min(1.0, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -3466,6 +3669,76 @@ void App::drawInspector(Painter& p, const Layout& L) {
             fx2 -= bw + 6;
         }
         ry += 32;
+    }
+
+    // The mask: a shape, its feather, its presets, and the key that starts its
+    // motion. One mask per clip, drawn by the same function the preview uses.
+    {
+        p.textRight("الماسك", x + w - 14, ry, 11, kTextDim, true);
+        p.hline(x + 14, x + w - 14, ry + 16, rgb(0x25, 0x2b, 0x34));
+        ry += 22;
+        static const char* kShapes[4] = {"بدون", "مستطيل", "بيضاوى", "بوليجون"};
+        int sx = x + w - 14;
+        for (int i = 0; i < 4; ++i) {
+            int bw = p.textWidth(kShapes[i], 10, true) + 14;
+            if (sx - bw < x + 10) {
+                sx = x + w - 14;
+                ry += 24;
+            }
+            bool on = (int)c->mask.shape == i;
+            p.fillRoundRect(sx - bw, ry, bw, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+            p.textCentered(kShapes[i], sx - bw / 2, ry + 4, 10, kText, on);
+            addHot(sx - bw, ry, bw, 21, ActMaskShapeFirst + i, true);
+            sx -= bw + 4;
+        }
+        ry += 26;
+        if (c->mask.active()) {
+            drawSlider(p, x, ry, w - 24, "نعومة الحافة", (int)NumParam::MaskFeather, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "قوة الماسك", (int)NumParam::MaskOpacity, true);
+            ry += 28;
+            static const char* kMaskPre[4] = {"بورتريه", "سينمائى", "دائرة", "شريط"};
+            int px3 = x + w - 14;
+            for (int i = 0; i < 4; ++i) {
+                int bw = p.textWidth(kMaskPre[i], 10, true) + 14;
+                if (px3 - bw < x + 10) {
+                    px3 = x + w - 14;
+                    ry += 24;
+                }
+                p.fillRoundRect(px3 - bw, ry, bw, 21, 4, kPanelAlt);
+                p.textCentered(kMaskPre[i], px3 - bw / 2, ry + 4, 10, kText, true);
+                addHot(px3 - bw, ry, bw, 21, ActMaskPresetFirst + i, true);
+                px3 -= bw + 4;
+            }
+            ry += 26;
+            struct MBtn {
+                const char* label;
+                int action;
+                bool on;
+            };
+            MBtn mb[3] = {{"عكس", ActMaskInvert, c->mask.invert},
+                          {"مفتاح هنا", ActMaskKey, false},
+                          {"مسح الحركة", ActMaskClearKeys, false}};
+            int bx7 = x + w - 14;
+            for (auto& b : mb) {
+                int bw = p.textWidth(b.label, 10, true) + 14;
+                if (bx7 - bw < x + 10) {
+                    bx7 = x + w - 14;
+                    ry += 24;
+                }
+                p.fillRoundRect(bx7 - bw, ry, bw, 21, 4, b.on ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+                p.textCentered(b.label, bx7 - bw / 2, ry + 4, 10, kText, b.on);
+                addHot(bx7 - bw, ry, bw, 21, b.action, true);
+                bx7 -= bw + 4;
+            }
+            ry += 26;
+            if (!c->mask.keys.empty()) {
+                p.textRight(std::to_string((int)c->mask.keys.size()) + " مفتاح حركة", x + w - 14,
+                            ry, 10, kTextDim, true);
+                ry += 20;
+            }
+        }
+        ry += 8;
     }
 
     // Audio controls for this clip.
