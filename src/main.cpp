@@ -1378,6 +1378,38 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(saved && loadedOk && (int)keys == 2, "the speed curve is saved with the project", pdet);
     }
 
+    // --- motion presets: a saved move re-applies to another clip and animates it
+    {
+        goby::TimelineModel pm = goby::TimelineModel::demoProject(mediaA, mediaB);
+        goby::Clip& src = pm.tracks[1].clips[0];
+        goby::AnimKey a, b;
+        a.t = 0.0; a.scale = 1.0; a.posX = 0.4;
+        b.t = 4.0; b.scale = 1.3; b.posX = 0.6;
+        src.anim = {a, b};
+        std::vector<goby::AnimKey> preset = src.anim;   // what "save preset" stores
+        goby::Clip& dst = pm.tracks[0].clips[0];
+        dst.anim.clear();
+        dst.anim = preset;                              // what "apply preset" writes
+
+        auto shotAt = [&](double t) {
+            std::vector<uint32_t> fb((size_t)160 * 90);
+            goby::Painter pp(fb.data(), 160, 90);
+            goby::Compositor cc;
+            cc.render(pm, t, pp, 160, 90, 30.0);
+            return fb;
+        };
+        std::vector<uint32_t> early = shotAt(0.2), late = shotAt(3.8);
+        double moved = 0.0;
+        for (size_t i = 0; i < early.size(); ++i)
+            moved += std::abs((int)((early[i] >> 16) & 255) - (int)((late[i] >> 16) & 255));
+        moved /= (double)std::max<size_t>(1, early.size());
+        char pdet2[128];
+        snprintf(pdet2, sizeof pdet2, "%d keys applied, frames differ by %.1f", (int)dst.anim.size(),
+                 moved);
+        check(dst.anim.size() == preset.size() && dst.anim.size() >= 2 && moved > 1.0,
+              "a saved motion preset animates another clip", pdet2);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

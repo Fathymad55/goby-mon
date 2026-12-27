@@ -129,6 +129,8 @@ enum Action {
     ActCalloutShapeFirst,                    // + 0..5 callout shapes
     ActSpeedKeyAdd = ActCalloutShapeFirst + 8,
     ActSpeedKeyClear,
+    ActAnimPresetSaveFirst,                  // + 0..2 slots
+    ActAnimPresetApplyFirst = ActAnimPresetSaveFirst + 4,
 };
 
 class App {

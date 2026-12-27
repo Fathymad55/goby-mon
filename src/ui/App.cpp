@@ -1420,6 +1420,38 @@ void App::runAction(int action) {
         case ActExportFocusPath:
             pathFocused_ = true;
             break;
+        case ActAnimPresetSaveFirst:
+        case ActAnimPresetSaveFirst + 1:
+        case ActAnimPresetSaveFirst + 2: {
+            int slot = action - ActAnimPresetSaveFirst;
+            if (Clip* c = selectedClip()) {
+                if (c->anim.empty()) {
+                    exportStatus_ = "المقطع مافيهوش كيفريمات تتحفظ";
+                } else {
+                    animPresets_[slot] = c->anim;
+                    animPresetSlot_ = slot;
+                    exportStatus_ = "اتحفظ قالب حركة " + std::to_string(slot + 1) + " (" +
+                                    std::to_string(c->anim.size()) + " كيفريم)";
+                }
+            }
+            break;
+        }
+        case ActAnimPresetApplyFirst:
+        case ActAnimPresetApplyFirst + 1:
+        case ActAnimPresetApplyFirst + 2: {
+            int slot = action - ActAnimPresetApplyFirst;
+            if (Clip* c = selectedClip()) {
+                if (animPresets_[slot].empty()) {
+                    exportStatus_ = "قالب الحركة " + std::to_string(slot + 1) + " فاضى";
+                } else {
+                    pushUndo();
+                    c->anim = animPresets_[slot];
+                    animPresetSlot_ = slot;
+                    exportStatus_ = "اتطبق قالب حركة " + std::to_string(slot + 1) + " على المقطع";
+                }
+            }
+            break;
+        }
         case ActSpeedKeyAdd: {
             Clip* c = selectedClip();
             if (!c) break;
@@ -2175,6 +2207,18 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
 
     bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
     if (activeTab_ == 3) {
+    section("قوالب الحركة");
+    for (int i = 0; i < 3; ++i) {
+        char lbl[64];
+        snprintf(lbl, sizeof lbl, "قالب %d  ·  حفظ (%d كيفريم)", i + 1, (int)animPresets_[i].size());
+        row(lbl, "", ActAnimPresetSaveFirst + i, hasSel, kAccent);
+    }
+    for (int i = 0; i < 3; ++i) {
+        char lbl[64];
+        snprintf(lbl, sizeof lbl, "تطبيق قالب %d", i + 1);
+        row(lbl, "", ActAnimPresetApplyFirst + i, hasSel && !animPresets_[i].empty(),
+            animPresets_[i].empty() ? kTextDim : kText);
+    }
     section("منحنى السرعة");
     row("إضافة كيفريم سرعة عند المؤشر", "", ActSpeedKeyAdd, hasSel, kAccent);
     row("مسح منحنى السرعة", "", ActSpeedKeyClear, hasSel, kTextDim);
