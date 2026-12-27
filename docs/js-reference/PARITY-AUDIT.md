@@ -399,3 +399,19 @@ typed or dragged from the clip edges, the two staying in sync. Entrance and exit
 chosen from a list, each with its own duration and easing, previewed as chosen —
 these are the In and Out tabs of the behaviour spec, built once and inherited by
 every element.
+
+## Font library
+
+Fonts ship inside the app, never read from the system: the same project must look
+identical on any machine. A real Arabic set and a real English set, including
+Cairo Black and the faces already used in the user's videos. A font manager
+previews every face in Arabic and English at a usable size, grouped by category
+(Arabic, English, display, 3D), with search, favourites and recently used. 3D text
+for titles comes from the same set: extrusion depth, bevel, lighting, material.
+Licensing is a hard constraint: only fonts whose licence allows embedding in
+software, with each face's licence and source recorded in the project. A character
+missing from the chosen font falls back to a font that has it instead of showing
+a box.
+
+State: not built. Today two families are bundled (IBM Plex Sans Arabic and
+DejaVu Sans) and used through FreeType/HarfBuzz/FriBidi.

@@ -456,21 +456,20 @@ void App::scriptTick(double now) {
     // cut with the razor, move a clip, mute a track, open the chart tool.
     if (scriptStart_ < 0.0) scriptStart_ = now;
     double t = now - scriptStart_;
-    int step = (int)(t / 1.0);
+    int step = (int)(t / 3.0);   // one action every three seconds, so each is seen
     if (step == scriptStep_) return;
     scriptStep_ = step;
     switch (step) {
-        case 1: seek(2.0); break;
-        case 2: seek(6.0); break;
-        case 3: selectClip(1, 0); break;
-        case 4: activeTool_ = 1; break;                      // razor
-        case 5: runAction(ActSplit); break;                  // cut at the playhead
-        case 6: activeTool_ = 0; seek(9.0); break;
-        case 7: runAction(ActTrackMuteFirst + 2); break;     // mute A1
-        case 8: runAction(ActTrackMuteFirst + 2); break;     // and back
-        case 9: activeTab_ = 4; runAction(ActToolModuleFirst); break;
-        case 10: fitZoom(); break;
-        case 11: runAction(ActToolModuleClose); break;
+        // Every stop is inside a clip, never in the gap between them.
+        case 1: seek(1.0); break;
+        case 2: seek(4.0); selectClip(1, 0); break;
+        case 3: activeTool_ = 1; break;                      // razor
+        case 4: runAction(ActSplit); break;                  // cut at the playhead
+        case 5: activeTool_ = 0; seek(6.5); break;
+        case 6: runAction(ActTrackMuteFirst + 2); break;     // mute A1
+        case 7: runAction(ActTrackMuteFirst + 2); break;     // and back
+        case 8: activeTab_ = 4; runAction(ActToolModuleFirst); break;
+        case 9: runAction(ActToolModuleClose); fitZoom(); break;
         default: break;
     }
     dirty_ = true;
