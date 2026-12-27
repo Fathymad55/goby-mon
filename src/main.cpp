@@ -41,6 +41,24 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
     check(std::fabs(m.moveClip(1, 0, -5.0)) < 1e-9, "moveClip clamps at zero", "");
     (void)moving;
 
+    // Editing operations on the model.
+    goby::TimelineModel e = goby::TimelineModel::demoProject(mediaA, mediaB);
+    double before = e.tracks[1].clips[0].duration;
+    bool split = e.splitClip(1, 0, 4.0);
+    check(split && e.tracks[1].clips.size() == 2, "split makes two clips",
+          std::to_string(e.tracks[1].clips.size()));
+    check(split && std::fabs(e.tracks[1].clips[0].duration + e.tracks[1].clips[1].duration - before) < 1e-6,
+          "split keeps the total duration", "");
+    check(split && std::fabs(e.tracks[1].clips[1].inPoint - 4.0) < 1e-6,
+          "split sets the right part's source in-point", std::to_string(e.tracks[1].clips[1].inPoint));
+    check(!e.splitClip(1, 0, 0.0), "split outside a clip does nothing", "");
+    int dup = e.duplicateClip(1, 0);
+    check(dup == 1 && e.tracks[1].clips.size() == 3, "duplicate inserts a copy after the clip", "");
+    check(e.removeClip(1, 0) && e.tracks[1].clips.size() == 2, "delete removes the clip", "");
+    int tracksBefore = e.trackCount();
+    check(e.addTrack(goby::TrackKind::Video) == 0 && e.trackCount() == tracksBefore + 1,
+          "add track adds one at the top", "");
+
     goby::VideoStream video;
     auto t0 = std::chrono::steady_clock::now();
     bool opened = video.start(mediaA, 0.0, 640, 360, 30.0);

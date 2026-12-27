@@ -14,9 +14,11 @@ namespace {
 const uint32_t kBg = rgb(0x12, 0x15, 0x1a);
 const uint32_t kPanel = rgb(0x1a, 0x1e, 0x25);
 const uint32_t kPanelAlt = rgb(0x21, 0x26, 0x2f);
+const uint32_t kMenuBg = rgb(0x24, 0x2a, 0x34);
 const uint32_t kBorder = rgb(0x2c, 0x33, 0x3e);
 const uint32_t kText = rgb(0xe8, 0xec, 0xf2);
 const uint32_t kTextDim = rgb(0x8a, 0x94, 0xa4);
+const uint32_t kTextOff = rgb(0x5a, 0x63, 0x72);
 const uint32_t kAccent = rgb(0x4a, 0x8f, 0xd4);
 const uint32_t kPlayhead = rgb(0xe8, 0x5d, 0x5d);
 const uint32_t kGreen = rgb(0x3f, 0x9e, 0x6b);
@@ -39,6 +41,7 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     height_ = height;
     fb_ = (uint32_t*)calloc((size_t)width * height, 4);
     painter_ = new Painter(fb_, width, height);
+
     std::string arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
     std::string arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
     std::string laReg = findAsset("fonts/DejaVuSans.ttf");
@@ -57,15 +60,54 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     model_ = TimelineModel::demoProject(mediaA, mediaB);
     peaksA_ = decodePeaks(mediaA, 220);
     peaksB_ = decodePeaks(mediaB, 220);
+    buildMenus();
     selectClip(1, 0);
     return true;
+}
+
+void App::buildMenus() {
+    menus_.clear();
+    menus_.push_back(Menu{"ملف", {
+        {"مشروع جديد", ActNone, false},
+        {"فتح مشروع", ActNone, false},
+        {"حفظ المشروع", ActNone, false},
+        {"", ActNone, false, true},
+        {"خروج", ActQuit, true},
+    }});
+    menus_.push_back(Menu{"تحرير", {
+        {"تقسيم عند المؤشر", ActSplit, true},
+        {"نسخ المقطع", ActDuplicate, true},
+        {"حذف المقطع", ActDelete, true},
+        {"", ActNone, false, true},
+        {"إضافة مسار فيديو", ActAddVideoTrack, true},
+        {"إضافة مسار صوت", ActAddAudioTrack, true},
+    }});
+    menus_.push_back(Menu{"عرض", {
+        {"تكبير التايم لاين", ActZoomIn, true},
+        {"تصغير التايم لاين", ActZoomOut, true},
+        {"المحاذاة التلقائية", ActToggleSnap, true},
+    }});
+    menus_.push_back(Menu{"نصوص", {
+        {"ستايل الكابشن", ActNone, false},
+        {"كابشن توزيع النص", ActNone, false},
+        {"ملفات SRT", ActNone, false},
+    }});
+    menus_.push_back(Menu{"أدوات", {
+        {"استوديو", ActNone, false},
+    }});
+    menus_.push_back(Menu{"تصدير", {
+        {"تصدير فيديو MP4", ActNone, false},
+    }});
+    menus_.push_back(Menu{"مساعدة", {
+        {"عن البرنامج", ActAbout, true},
+    }});
 }
 
 App::Layout App::layout() const {
     Layout L;
     L.timelineTop = height_ - L.timelineH;
     L.transportTop = L.timelineTop - L.transportH;
-    L.contentTop = L.headerH;
+    L.contentTop = L.headerH + L.menuH;
     L.contentBottom = L.transportTop;
     L.previewX = L.leftW;
     L.previewW = width_ - L.leftW - L.rightW;
@@ -106,6 +148,22 @@ void App::selectClip(int track, int index) {
     dirty_ = true;
 }
 
+void App::addHot(int x, int y, int w, int h, int action, bool enabled) {
+    Hot hot;
+    hot.x = x; hot.y = y; hot.w = w; hot.h = h;
+    hot.action = action;
+    hot.enabled = enabled;
+    hots_.push_back(hot);
+}
+
+int App::hotAt(int x, int y) const {
+    for (int i = (int)hots_.size() - 1; i >= 0; --i) {
+        const Hot& h = hots_[i];
+        if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return i;
+    }
+    return -1;
+}
+
 // --------------------------------------------------------------- playback
 
 void App::togglePlay() {
@@ -142,7 +200,6 @@ void App::stopPlayback() {
 void App::retargetIfNeeded() {
     if (!playing_) return;
     double t = clockNow();
-    // Topmost video clip that covers the playhead.
     for (int ti = 0; ti < (int)model_.tracks.size(); ++ti) {
         if (model_.tracks[ti].kind != TrackKind::Video) continue;
         for (auto& c : model_.tracks[ti].clips) {
@@ -196,6 +253,55 @@ void App::seek(double t) {
     dirty_ = true;
 }
 
+// ------------------------------------------------------------------ actions
+
+void App::runAction(int action) {
+    switch (action) {
+        case ActQuit:
+            stopPlayback();
+            quit_ = true;
+            break;
+        case ActPlayPause:
+            togglePlay();
+            break;
+        case ActSplit:
+            if (selTrack_ >= 0 && model_.splitClip(selTrack_, selClip_, currentTime())) {
+                selectClip(selTrack_, selClip_ + 1);
+            }
+            break;
+        case ActDuplicate: {
+            if (selTrack_ < 0) break;
+            int idx = model_.duplicateClip(selTrack_, selClip_);
+            if (idx >= 0) selectClip(selTrack_, idx);
+            break;
+        }
+        case ActDelete:
+            if (selTrack_ >= 0 && model_.removeClip(selTrack_, selClip_)) selectClip(-1, -1);
+            break;
+        case ActZoomIn:
+            zoom_ = std::min(400.0, zoom_ * 1.25);
+            break;
+        case ActZoomOut:
+            zoom_ = std::max(8.0, zoom_ / 1.25);
+            break;
+        case ActToggleSnap:
+            snapEnabled_ = !snapEnabled_;
+            break;
+        case ActAddVideoTrack:
+            model_.addTrack(TrackKind::Video);
+            break;
+        case ActAddAudioTrack:
+            model_.addTrack(TrackKind::Audio);
+            break;
+        case ActAbout:
+            aboutOpen_ = !aboutOpen_;
+            break;
+        default:
+            break;
+    }
+    dirty_ = true;
+}
+
 // ------------------------------------------------------------------ input
 
 void App::handleEvent(const InputEvent& ev) {
@@ -204,39 +310,51 @@ void App::handleEvent(const InputEvent& ev) {
         case InputEvent::MouseDown: {
             if (ev.button != 1) break;
             dirty_ = true;
-            // Transport play button
-            int btnX = L.leftW + 18, btnY = L.transportTop + 10;
-            if (ev.x >= btnX && ev.x <= btnX + 34 && ev.y >= btnY && ev.y <= btnY + 34) {
-                togglePlay();
+            int hot = hotAt(ev.x, ev.y);
+            if (hot >= 0) {
+                const Hot& h = hots_[hot];
+                if (openMenu_ >= 0) openMenu_ = -1;   // a menu item closes its menu
+                if (h.enabled && h.action != ActNone) runAction(h.action);
                 break;
             }
-            // Zoom buttons on the right of the transport bar
-            int zx = width_ - L.rightW + 20, zy = L.transportTop + 12;
-            if (ev.y >= zy && ev.y <= zy + 24) {
-                if (ev.x >= zx && ev.x < zx + 26) { zoom_ = std::max(8.0, zoom_ / 1.25); dirty_ = true; break; }
-                if (ev.x >= zx + 30 && ev.x < zx + 56) { zoom_ = std::min(400.0, zoom_ * 1.25); dirty_ = true; break; }
-            }
-            if (ev.y < L.timelineTop) break;
-            int track = trackAtY(ev.y, L);
-            if (track < 0) {
-                // Ruler: scrub.
-                if (ev.x >= L.laneX) { drag_ = Drag::Scrub; seek(timeAtX(ev.x)); }
+            // Clicking anywhere else closes an open menu.
+            if (openMenu_ >= 0) { openMenu_ = -1; break; }
+
+            if (ev.y < L.headerH) break;
+            if (ev.y < L.contentTop) {
+                // Menu bar: open the menu under the pointer.
+                int cursor = width_ - 14;
+                for (int i = 0; i < (int)menus_.size(); ++i) {
+                    int w = painter_->textWidth(menus_[i].title, 13) + 22;
+                    if (ev.x >= cursor - w && ev.x < cursor) {
+                        openMenu_ = (openMenu_ == i) ? -1 : i;
+                        break;
+                    }
+                    cursor -= w;
+                }
                 break;
             }
-            double t = timeAtX(ev.x);
-            Clip* hit = model_.clipAt(track, t);
-            if (hit) {
-                auto& clips = model_.tracks[track].clips;
-                int idx = (int)(hit - clips.data());
-                selectClip(track, idx);
-                drag_ = Drag::Clip;
-                dragTrack_ = track;
-                dragClip_ = idx;
-                dragGrab_ = t - hit->start;
-                dragMoved_ = false;
-            } else {
-                drag_ = Drag::Scrub;
-                seek(t);
+            if (ev.y >= L.timelineTop) {
+                int track = trackAtY(ev.y, L);
+                if (track < 0) {
+                    if (ev.x >= L.laneX) { drag_ = Drag::Scrub; seek(timeAtX(ev.x)); }
+                    break;
+                }
+                double t = timeAtX(ev.x);
+                Clip* hit = model_.clipAt(track, t);
+                if (hit) {
+                    auto& clips = model_.tracks[track].clips;
+                    int idx = (int)(hit - clips.data());
+                    selectClip(track, idx);
+                    drag_ = Drag::Clip;
+                    dragTrack_ = track;
+                    dragClip_ = idx;
+                    dragGrab_ = t - hit->start;
+                    dragMoved_ = false;
+                } else {
+                    drag_ = Drag::Scrub;
+                    seek(t);
+                }
             }
             break;
         }
@@ -245,8 +363,10 @@ void App::handleEvent(const InputEvent& ev) {
                 double t = timeAtX(ev.x);
                 Clip& c = model_.tracks[dragTrack_].clips[dragClip_];
                 double want = std::max(0.0, t - dragGrab_);
-                double snapped = model_.snap(want, 8.0 / zoom_, &c);
-                if (std::fabs(snapped - want) > 0.001) want = snapped;
+                if (snapEnabled_) {
+                    double snapped = model_.snap(want, 8.0 / zoom_, &c);
+                    if (std::fabs(snapped - want) > 0.001) want = snapped;
+                }
                 model_.moveClip(dragTrack_, dragClip_, want);
                 dragMoved_ = true;
                 dirty_ = true;
@@ -255,22 +375,20 @@ void App::handleEvent(const InputEvent& ev) {
             }
             break;
         }
-        case InputEvent::MouseUp: {
+        case InputEvent::MouseUp:
             if (drag_ != Drag::None) { drag_ = Drag::None; dirty_ = true; }
             break;
-        }
         case InputEvent::KeyDown: {
             if (ev.key == Key::Space) togglePlay();
             else if (ev.key == Key::Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
             else if (ev.key == Key::Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
             else if (ev.key == Key::Home) seek(0);
-            else if (ev.key == Key::Escape) { stopPlayback(); quit_ = true; }
-            else if (ev.key == Key::Delete && selTrack_ >= 0) {
-                auto& clips = model_.tracks[selTrack_].clips;
-                if (selClip_ >= 0 && selClip_ < (int)clips.size()) {
-                    clips.erase(clips.begin() + selClip_);
-                    selectClip(-1, -1);
-                }
+            else if (ev.key == Key::Escape) {
+                if (openMenu_ >= 0) openMenu_ = -1;
+                else if (aboutOpen_) aboutOpen_ = false;
+                else { stopPlayback(); quit_ = true; }
+            } else if (ev.key == Key::Delete) {
+                runAction(ActDelete);
             }
             dirty_ = true;
             break;
@@ -297,51 +415,129 @@ void App::update() {
 void App::draw() {
     if (!dirty_) return;
     dirty_ = false;
+    hots_.clear();
     Layout L = layout();
     Painter& p = *painter_;
     p.clear(kBg);
     drawHeader(p, L);
-    drawMediaPanel(p, L);
+    drawMenuBar(p, L);
+    drawToolsPanel(p, L);
     drawPreview(p, L);
     drawInspector(p, L);
     drawTransport(p, L);
     drawTimeline(p, L);
+    if (openMenu_ >= 0) drawDropdown(p, L);
+    if (aboutOpen_) drawAbout(p, L);
 }
 
 void App::drawHeader(Painter& p, const Layout& L) {
     p.fillRect(0, 0, width_, L.headerH, kPanel);
     p.hline(0, width_, L.headerH - 1, kBorder);
-    p.fillRoundRect(14, 12, 20, 20, 5, kAccent);
-    p.text("goby", 44, 12, 15, kText, true);
-    p.text("native", 44 + p.textWidth("goby", 15, true) + 5, 12, 15, kAccent, true);
-    p.text("eftekasat-cut-01.goby", 150, 14, 13, kTextDim);
-    std::string right = "0.2.0  ·  نواة C++  ·  " + std::to_string((int)std::round(zoom_)) + " بكسل/ث";
-    p.text(right, width_ - p.textWidth(right, 12) - 16, 15, 12, kTextDim);
+    p.fillRoundRect(14, 10, 20, 20, 5, kAccent);
+    p.text("goby", 44, 10, 15, kText, true);
+    p.text("native", 44 + p.textWidth("goby", 15, true) + 5, 10, 15, kAccent, true);
+    p.text("مشروع افتكاسات ٠١", 160, 12, 13, kTextDim);
+    std::string right = "0.4.0  ·  نواة C++";
+    p.text(right, width_ - p.textWidth(right, 12) - 16, 13, 12, kTextDim);
 }
 
-void App::drawMediaPanel(Painter& p, const Layout& L) {
+void App::drawMenuBar(Painter& p, const Layout& L) {
+    int y = L.headerH;
+    p.fillRect(0, y, width_, L.menuH, kPanelAlt);
+    p.hline(0, width_, y + L.menuH - 1, kBorder);
+    int cursor = width_ - 14;
+    for (int i = 0; i < (int)menus_.size(); ++i) {
+        int w = p.textWidth(menus_[i].title, 13) + 22;
+        int x = cursor - w;
+        bool open = (openMenu_ == i);
+        if (open) p.fillRoundRect(x + 2, y + 3, w - 4, L.menuH - 7, 4, rgb(0x31, 0x3a, 0x48));
+        p.text(menus_[i].title, x + 11, y + 6, 13, open ? kText : rgb(0xcf, 0xd6, 0xe0), open);
+        cursor -= w;
+    }
+}
+
+void App::drawDropdown(Painter& p, const Layout& L) {
+    if (openMenu_ < 0 || openMenu_ >= (int)menus_.size()) return;
+    const Menu& m = menus_[openMenu_];
+    // Right edge of the title, computed the same way the menu bar lays out.
+    int cursor = width_ - 14;
+    for (int i = 0; i < openMenu_; ++i) cursor -= p.textWidth(menus_[i].title, 13) + 22;
+    int rightEdge = cursor;
+
+    int itemH = 30;
+    int sepH = 9;
+    int panelW = 210;
+    for (const auto& it : m.items) {
+        int w = p.textWidth(it.label, 13) + 44;
+        panelW = std::max(panelW, w);
+    }
+    int panelH = 8;
+    for (const auto& it : m.items) panelH += it.separator ? sepH : itemH;
+    panelH += 8;
+
+    int px = rightEdge - panelW;
+    int py = L.headerH + L.menuH - 1;
+    p.fillRect(px + 2, py + 3, panelW, panelH, rgb(0x0b, 0x0d, 0x11));
+    p.fillRect(px, py, panelW, panelH, kMenuBg);
+    p.strokeRect(px, py, panelW, panelH, kBorder);
+
+    int iy = py + 8;
+    for (const auto& it : m.items) {
+        if (it.separator) {
+            p.hline(px + 12, px + panelW - 12, iy + 4, rgb(0x36, 0x3f, 0x4d));
+            iy += sepH;
+            continue;
+        }
+        bool hovered = false;
+        int hx = 0;
+        // Reuse the mouse position indirectly: the hot list is rebuilt every
+        // frame, so hover is resolved by the caller passing coordinates.
+        (void)hovered;
+        (void)hx;
+        p.textRight(it.label, px + panelW - 14, iy + 7, 13, it.enabled ? kText : kTextOff);
+        addHot(px + 4, iy, panelW - 8, itemH, it.action, it.enabled);
+        iy += itemH;
+    }
+}
+
+void App::drawToolsPanel(Painter& p, const Layout& L) {
     int x = 0, y = L.contentTop, w = L.leftW, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(w - 1, y, y + h, kBorder);
-    p.text("الوسائط", 16, y + 14, 11, kTextDim, true);
 
-    struct Item { std::string name; double dur; uint32_t color; };
-    Item items[2] = {{"opening.mp4", 8.0, rgb(0x2b, 0x4a, 0x74)},
-                     {"second.mp4", 6.5, rgb(0x6d, 0x3f, 0x2b)}};
-    int iy = y + 38;
-    for (int i = 0; i < 2; ++i) {
-        p.fillRoundRect(14, iy, w - 28, 56, 6, kPanelAlt);
-        p.fillRoundRect(22, iy + 8, 40, 40, 4, items[i].color);
-        p.fillRect(30, iy + 24, 4, 8, kText);
-        p.fillRect(38, iy + 20, 4, 12, kText);
-        p.text(items[i].name, 70, iy + 12, 12, kText);
-        p.text(timecode(items[i].dur), 70, iy + 30, 11, kTextDim);
-        iy += 64;
-    }
+    int cy = y + 10;
+    auto section = [&](const std::string& title) {
+        p.textRight(title, w - 14, cy, 11, kTextDim, true);
+        p.hline(14, w - 14, cy + 18, rgb(0x25, 0x2b, 0x34));
+        cy += 26;
+    };
+    auto row = [&](const std::string& label, const std::string& hint, int action, bool enabled,
+                   uint32_t dotColor) {
+        int rh = 40;
+        if (enabled) p.fillRoundRect(12, cy, w - 24, rh - 6, 6, kPanelAlt);
+        p.fillRoundRect(w - 26, cy + 12, 6, 6, 3, enabled ? dotColor : kTextOff);
+        p.textRight(label, w - 38, cy + 8, 12, enabled ? kText : kTextOff);
+        if (!hint.empty()) p.textRight(hint, w - 38, cy + 24, 10, kTextOff);
+        if (enabled && action != ActNone) addHot(12, cy, w - 24, rh - 6, action, true);
+        cy += rh;
+    };
 
-    int by = y + h - 46;
-    p.fillRoundRect(14, by, w - 28, 30, 6, kPanelAlt);
-    p.text("+  إضافة وسائط", 26, by + 8, 12, kTextDim);
+    section("الوسائط");
+    row("opening.mp4", "00:08.00", ActNone, false, kAccent);
+    row("second.mp4", "00:06.50", ActNone, false, kAccent);
+
+    section("أدوات المقطع");
+    row("تقسيم عند المؤشر", "", ActSplit, selTrack_ >= 0, kGreen);
+    row("نسخ المقطع", "", ActDuplicate, selTrack_ >= 0, kGreen);
+    row("حذف المقطع", "", ActDelete, selTrack_ >= 0, kPlayhead);
+
+    section("الانتقالات");
+    row("تلاشي", "قريباً", ActNone, false, kAccent);
+    row("انزلاق", "قريباً", ActNone, false, kAccent);
+
+    section("التأثيرات");
+    row("تكبير تدريجي", "قريباً", ActNone, false, kAccent);
+    row("اهتزاز", "قريباً", ActNone, false, kAccent);
 }
 
 void App::drawPreview(Painter& p, const Layout& L) {
@@ -365,7 +561,6 @@ void App::drawPreview(Painter& p, const Layout& L) {
                        rgb(0x3a, 0x42, 0x4e));
     }
 
-    // Overlay: timecode and state pill.
     p.fillRoundRect(vx + 10, vy + 10, 108, 24, 5, rgb(0x0a, 0x0c, 0x10));
     p.text(timecode(currentTime()), vx + 20, vy + 15, 13, kText);
     if (playing_) {
@@ -380,7 +575,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
     int w = L.rightW, x = width_ - w, y = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(x, y, y + h, kBorder);
-    p.text("الخصائص", x + 16, y + 14, 11, kTextDim, true);
+    p.textRight("الخصائص", x + w - 14, y + 12, 11, kTextDim, true);
 
     Clip* c = nullptr;
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
@@ -388,14 +583,13 @@ void App::drawInspector(Painter& p, const Layout& L) {
         if (selClip_ >= 0 && selClip_ < (int)clips.size()) c = &clips[selClip_];
     }
     if (!c) {
-        p.text("لا يوجد مقطع محدد", x + 16, y + 40, 12, kTextDim);
+        p.textRight("لا يوجد مقطع محدد", x + w - 14, y + 40, 12, kTextDim);
         return;
     }
-    p.text(c->name, x + 16, y + 40, 15, kText, true);
-    char trackName[8];
-    snprintf(trackName, sizeof trackName, "%s", model_.tracks[selTrack_].name.c_str());
-    p.text(std::string("المسار ") + trackName + (c->kind == TrackKind::Audio ? "  ·  صوت" : "  ·  فيديو"),
-           x + 16, y + 62, 11, kTextDim);
+    p.textRight(c->name, x + w - 14, y + 38, 15, kText, true);
+    p.textRight(std::string("المسار ") + model_.tracks[selTrack_].name +
+                    (c->kind == TrackKind::Audio ? "  ·  صوت" : "  ·  فيديو"),
+                x + w - 14, y + 60, 11, kTextDim);
 
     struct Row { std::string label, value; };
     Row rows[4] = {
@@ -404,18 +598,37 @@ void App::drawInspector(Painter& p, const Layout& L) {
         {"النهاية", timecode(c->start + c->duration)},
         {"بداية المصدر", timecode(c->inPoint)},
     };
-    int ry = y + 92;
+    int ry = y + 88;
     for (auto& r : rows) {
-        p.text(r.label, x + 16, ry, 11, kTextDim);
-        p.text(r.value, x + 110, ry - 1, 12, kText);
+        p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
+        p.text(r.value, x + 16, ry - 1, 12, kText);
         p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
         ry += 34;
     }
-    p.text("المصدر", x + 16, ry + 4, 11, kTextDim, true);
+
+    // Clip actions, the same operations as the menus and the tools panel.
+    ry += 6;
+    p.textRight("أدوات المقطع", x + w - 14, ry, 11, kTextDim, true);
+    ry += 24;
+    struct Btn { std::string label; int action; };
+    Btn buttons[3] = {{"تقسيم", ActSplit}, {"نسخ", ActDuplicate}, {"حذف", ActDelete}};
+    int bx = x + w - 14;
+    for (const auto& b : buttons) {
+        int bw = p.textWidth(b.label, 12, true) + 26;
+        p.fillRoundRect(bx - bw, ry, bw, 28, 6, b.action == ActDelete ? rgb(0x4a, 0x24, 0x26)
+                                                                     : kPanelAlt);
+        p.textCentered(b.label, bx - bw / 2, ry + 6, 12,
+                       b.action == ActDelete ? rgb(0xf0, 0xb0, 0xb0) : kText, true);
+        addHot(bx - bw, ry, bw, 28, b.action, true);
+        bx -= bw + 8;
+    }
+
+    ry += 44;
+    p.textRight("المصدر", x + w - 14, ry, 11, kTextDim, true);
     std::string src = c->srcPath;
-    size_t slash = src.find_last_of('/');
+    size_t slash = src.find_last_of("/\\");
     if (slash != std::string::npos) src = src.substr(slash + 1);
-    p.text(src, x + 16, ry + 24, 12, kText);
+    p.textRight(src, x + w - 14, ry + 20, 12, kText);
 }
 
 void App::drawTransport(Painter& p, const Layout& L) {
@@ -424,13 +637,13 @@ void App::drawTransport(Painter& p, const Layout& L) {
     p.hline(0, width_, y, kBorder);
     p.hline(0, width_, y + L.transportH - 1, kBorder);
 
-    int bx = L.leftW + 18, by = y + 10;
+    int bx = L.leftW + 18, by = y + 9;
     p.fillRoundRect(bx, by, 34, 34, 8, playing_ ? rgb(0x2f, 0x4c, 0x74) : kAccent);
+    addHot(bx, by, 34, 34, ActPlayPause, true);
     if (playing_) {
         p.fillRect(bx + 12, by + 11, 4, 12, kText);
         p.fillRect(bx + 19, by + 11, 4, 12, kText);
     } else {
-        // triangle
         for (int i = 0; i < 12; ++i)
             p.vline(bx + 13 + i, by + 11 + i / 2, by + 23 - i / 2, kText);
     }
@@ -439,20 +652,42 @@ void App::drawTransport(Painter& p, const Layout& L) {
     std::string total = "/ " + timecode(model_.duration());
     p.text(total, bx + 52 + p.textWidth(timecode(currentTime()), 17, true) + 8, by + 12, 12, kTextDim);
 
-    // audio meter
+    // Editing toolbar.
+    struct Btn { std::string label; int action; bool on; bool enabled; };
+    Btn buttons[4] = {
+        {"تقسيم", ActSplit, false, selTrack_ >= 0},
+        {"نسخ", ActDuplicate, false, selTrack_ >= 0},
+        {"حذف", ActDelete, false, selTrack_ >= 0},
+        {"محاذاة", ActToggleSnap, snapEnabled_, true},
+    };
+    int tx = bx + 330;
+    for (const auto& b : buttons) {
+        int bw = p.textWidth(b.label, 12, true) + 24;
+        uint32_t bg = !b.enabled ? rgb(0x1b, 0x1f, 0x26)
+                    : b.on        ? rgb(0x2c, 0x4a, 0x38)
+                                  : kPanel;
+        p.fillRoundRect(tx, by + 5, bw, 26, 6, bg);
+        p.textCentered(b.label, tx + bw / 2, by + 10, 12,
+                       b.enabled ? (b.on ? rgb(0xa8, 0xe6, 0xc2) : kText) : kTextOff, true);
+        if (b.enabled) addHot(tx, by + 5, bw, 26, b.action, true);
+        tx += bw + 8;
+    }
+
     double peak = audio_.peak();
-    int mx = bx + 330, my = by + 12;
+    int mx = tx + 16, my = by + 12;
     p.text("الصوت", mx, my - 4, 10, kTextDim);
-    p.fillRect(mx + 52, my, 120, 10, rgb(0x10, 0x13, 0x18));
-    int fill = (int)(std::min(1.0, peak * 1.4) * 120);
+    p.fillRect(mx + 52, my, 110, 10, rgb(0x10, 0x13, 0x18));
+    int fill = (int)(std::min(1.0, peak * 1.4) * 110);
     uint32_t c = peak > 0.8 ? rgb(0xe0, 0x7a, 0x4a) : kGreen;
     p.fillRect(mx + 52, my, fill, 10, c);
 
     int zx = width_ - L.rightW + 20, zy = y + 12;
     p.fillRoundRect(zx, zy, 26, 24, 5, kPanel);
     p.text("-", zx + 9, zy + 3, 14, kText, true);
+    addHot(zx, zy, 26, 24, ActZoomOut, true);
     p.fillRoundRect(zx + 30, zy, 26, 24, 5, kPanel);
     p.text("+", zx + 39, zy + 3, 14, kText, true);
+    addHot(zx + 30, zy, 26, 24, ActZoomIn, true);
     p.text("تكبير", zx + 64, zy + 6, 11, kTextDim);
 }
 
@@ -461,7 +696,6 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     p.fillRect(0, top, width_, L.timelineH, rgb(0x16, 0x1a, 0x20));
     p.hline(0, width_, top, kBorder);
 
-    // Ruler
     p.fillRect(0, top, width_, L.rulerH, rgb(0x1c, 0x21, 0x29));
     double pxPerSec = zoom_;
     double step = 1.0;
@@ -474,19 +708,19 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         p.text(timecode(t).substr(3, 5), x + 4, top + 5, 10, rgb(0x9a, 0xa5, 0xb6));
     }
 
-    // Tracks
     int lanesTop = top + L.rulerH;
     for (int i = 0; i < (int)model_.tracks.size(); ++i) {
         int ty = lanesTop + i * L.trackH;
+        if (ty > top + L.timelineH) break;
         p.fillRect(0, ty, L.laneX, L.trackH, kPanel);
         p.fillRect(L.laneX, ty, width_ - L.laneX, L.trackH,
                    i % 2 == 0 ? rgb(0x18, 0x1d, 0x24) : rgb(0x15, 0x19, 0x1f));
         p.hline(0, width_, ty + L.trackH - 1, rgb(0x22, 0x28, 0x31));
 
         const Track& tr = model_.tracks[i];
-        p.text(tr.name, 16, ty + 12, 13, kText, true);
-        p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 32, 10, kTextDim);
-        p.fillRect(16, ty + 50, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
+        p.text(tr.name, 16, ty + 10, 13, kText, true);
+        p.text(tr.kind == TrackKind::Audio ? "صوت" : "فيديو", 16, ty + 30, 10, kTextDim);
+        p.fillRect(16, ty + 46, 10, 4, tr.kind == TrackKind::Audio ? kGreen : kAccent);
 
         for (int ci = 0; ci < (int)tr.clips.size(); ++ci) {
             const Clip& c = tr.clips[ci];
@@ -499,29 +733,41 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             p.fillRoundRect(x0, cy, cw, ch, 5, sel ? rgb(0x2e, 0x5b, 0x96) : base);
             p.fillRect(x0, cy, 3, ch, sel ? rgb(0x9d, 0xc4, 0xff) : rgb(0xff, 0xff, 0xff));
             if (sel) p.strokeRect(x0, cy, cw, ch, rgb(0xb8, 0xd4, 0xff), 2);
-            if (cw > 46) {
-                p.textRight(c.name, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
-            }
+            if (cw > 46) p.textRight(c.name, x0 + cw - 9, cy + 5, 11, rgb(0xf2, 0xf5, 0xfa));
             if (c.kind == TrackKind::Audio) {
                 const std::vector<float>& peaks = (c.srcPath == mediaB_) ? peaksB_ : peaksA_;
                 int bars = std::max(1, (cw - 8) / 3);
                 for (int b = 0; b < bars; ++b) {
                     size_t pi = peaks.empty() ? 0 : (size_t)((double)b / bars * peaks.size());
                     float v = peaks.empty() ? 0.2f : peaks[std::min(peaks.size() - 1, pi)];
-                    int bh = (int)(v * (ch - 8));
-                    bh = std::max(2, bh);
+                    int bh = std::max(2, (int)(v * (ch - 8)));
                     p.fillRect(x0 + 4 + b * 3, cy + ch - 5 - bh, 2, bh, rgb(0x9d, 0xe0, 0xb8));
                 }
             }
         }
     }
 
-    // Playhead
     int px = xAtTime(currentTime());
     if (px >= L.laneX) {
         p.vline(px, top + 4, top + L.timelineH, kPlayhead);
         p.fillRoundRect(px - 6, top + 2, 12, 12, 3, kPlayhead);
     }
+}
+
+void App::drawAbout(Painter& p, const Layout& L) {
+    int w = 420, h = 190;
+    int x = (width_ - w) / 2, y = (height_ - h) / 2;
+    p.fillRect(0, 0, width_, height_, rgb(0, 0, 0));
+    p.fillRect(x, y, w, h, kMenuBg);
+    p.strokeRect(x, y, w, h, kBorder);
+    p.textCentered("goby native", x + w / 2, y + 26, 18, kText, true);
+    p.textCentered("0.3.0  ·  محرر فيديو مكتوب بـ++C", x + w / 2, y + 58, 12, kTextDim);
+    p.textCentered("نافذة ومحرك رسم خاص بالبرنامج، بدون متصفح", x + w / 2, y + 82, 12, kTextDim);
+    p.textCentered("HarfBuzz + FriBidi للنص العربي", x + w / 2, y + 104, 12, kTextDim);
+    int bw = 96;
+    p.fillRoundRect(x + w / 2 - bw / 2, y + h - 52, bw, 30, 6, kPanelAlt);
+    p.textCentered("إغلاق", x + w / 2, y + h - 45, 12, kText, true);
+    addHot(x + w / 2 - bw / 2, y + h - 52, bw, 30, ActAbout, true);
 }
 
 } // namespace goby

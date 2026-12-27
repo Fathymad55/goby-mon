@@ -17,6 +17,22 @@
 
 namespace goby {
 
+// Everything the user can trigger from a menu, a toolbar button or a panel row.
+enum Action {
+    ActNone = 0,
+    ActQuit,
+    ActPlayPause,
+    ActSplit,
+    ActDuplicate,
+    ActDelete,
+    ActZoomIn,
+    ActZoomOut,
+    ActToggleSnap,
+    ActAddVideoTrack,
+    ActAddAudioTrack,
+    ActAbout,
+};
+
 class App {
 public:
     bool init(int width, int height, const std::string& mediaA, const std::string& mediaB);
@@ -28,14 +44,15 @@ public:
 
 private:
     struct Layout {
-        int headerH = 44;
-        int leftW = 208;
-        int rightW = 246;
-        int transportH = 48;
-        int timelineH = 296;
+        int headerH = 40;
+        int menuH = 28;
+        int leftW = 236;
+        int rightW = 250;
+        int transportH = 50;
+        int timelineH = 292;
         int rulerH = 26;
         int laneX = 108;
-        int trackH = 62;
+        int trackH = 60;
         int timelineTop = 0;
         int transportTop = 0;
         int contentTop = 0;
@@ -43,13 +60,35 @@ private:
         int previewX = 0, previewW = 0, previewY = 0, previewH = 0;
     };
 
+    // A clickable region registered while drawing, so hit-testing and painting
+    // can never disagree about where a button is.
+    struct Hot {
+        int x = 0, y = 0, w = 0, h = 0;
+        int action = ActNone;
+        bool enabled = true;
+    };
+    struct MenuItem {
+        std::string label;
+        int action = ActNone;
+        bool enabled = true;
+        bool separator = false;
+    };
+    struct Menu {
+        std::string title;
+        std::vector<MenuItem> items;
+    };
+
     Layout layout() const;
+    void buildMenus();
     void drawHeader(Painter& p, const Layout& L);
-    void drawMediaPanel(Painter& p, const Layout& L);
+    void drawMenuBar(Painter& p, const Layout& L);
+    void drawDropdown(Painter& p, const Layout& L);
+    void drawToolsPanel(Painter& p, const Layout& L);
     void drawPreview(Painter& p, const Layout& L);
     void drawInspector(Painter& p, const Layout& L);
     void drawTransport(Painter& p, const Layout& L);
     void drawTimeline(Painter& p, const Layout& L);
+    void drawAbout(Painter& p, const Layout& L);
 
     double timeAtX(int x) const;
     int xAtTime(double t) const;
@@ -63,6 +102,9 @@ private:
     double currentTime() const;
     void playerLoop();
     void retargetIfNeeded();
+    void runAction(int action);
+    int hotAt(int x, int y) const;
+    void addHot(int x, int y, int w, int h, int action, bool enabled = true);
 
     TimelineModel model_;
     Painter* painter_ = nullptr;
@@ -81,6 +123,13 @@ private:
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;
+    bool snapEnabled_ = true;
+
+    std::vector<Menu> menus_;
+    int openMenu_ = -1;
+    int hoverMenu_ = -1;
+    std::vector<Hot> hots_;
+    bool aboutOpen_ = false;
 
     bool playing_ = false;
     double playFrom_ = 0.0;

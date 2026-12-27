@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace goby {
 
@@ -48,6 +49,57 @@ Seconds TimelineModel::moveClip(int trackIndex, int clipIndex, Seconds newStart)
     if (clipIndex < 0 || clipIndex >= (int)clips.size()) return 0.0;
     clips[clipIndex].start = std::max(0.0, newStart);
     return clips[clipIndex].start;
+}
+
+bool TimelineModel::splitClip(int trackIndex, int clipIndex, Seconds at) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return false;
+    auto& clips = tracks[trackIndex].clips;
+    if (clipIndex < 0 || clipIndex >= (int)clips.size()) return false;
+    Clip& c = clips[clipIndex];
+    if (at <= c.start + 0.01 || at >= c.start + c.duration - 0.01) return false;
+
+    Clip right = c;
+    right.id = c.id + "-b";
+    right.start = at;
+    right.duration = c.start + c.duration - at;
+    right.inPoint = c.inPoint + (at - c.start);
+    c.duration = at - c.start;
+    clips.insert(clips.begin() + clipIndex + 1, right);
+    return true;
+}
+
+int TimelineModel::duplicateClip(int trackIndex, int clipIndex) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return -1;
+    auto& clips = tracks[trackIndex].clips;
+    if (clipIndex < 0 || clipIndex >= (int)clips.size()) return -1;
+    Clip copy = clips[clipIndex];
+    copy.id = copy.id + "-copy";
+    copy.start = clips[clipIndex].start + clips[clipIndex].duration;
+    clips.insert(clips.begin() + clipIndex + 1, copy);
+    return clipIndex + 1;
+}
+
+bool TimelineModel::removeClip(int trackIndex, int clipIndex) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return false;
+    auto& clips = tracks[trackIndex].clips;
+    if (clipIndex < 0 || clipIndex >= (int)clips.size()) return false;
+    clips.erase(clips.begin() + clipIndex);
+    return true;
+}
+
+int TimelineModel::addTrack(TrackKind kind) {
+    Track t;
+    t.kind = kind;
+    char name[8];
+    int videoCount = 0, audioCount = 0;
+    for (const auto& tr : tracks) {
+        if (tr.kind == TrackKind::Video) ++videoCount; else ++audioCount;
+    }
+    if (kind == TrackKind::Video) snprintf(name, sizeof name, "V%d", videoCount + 1);
+    else snprintf(name, sizeof name, "A%d", audioCount + 1);
+    t.name = name;
+    tracks.insert(tracks.begin(), t);   // video tracks stack upward, like Camtasia
+    return 0;
 }
 
 TimelineModel TimelineModel::demoProject(const std::string& a, const std::string& b) {

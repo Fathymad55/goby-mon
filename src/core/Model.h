@@ -43,6 +43,12 @@ public:
     // Moves a clip to a new start time, clamped at zero. Returns the applied time.
     Seconds moveClip(int trackIndex, int clipIndex, Seconds newStart);
 
+    // Editing operations. Each returns true when it changed the project.
+    bool splitClip(int trackIndex, int clipIndex, Seconds at);
+    int duplicateClip(int trackIndex, int clipIndex);   // returns the new index, or -1
+    bool removeClip(int trackIndex, int clipIndex);
+    int addTrack(TrackKind kind);                        // returns the new index
+
     static TimelineModel demoProject(const std::string& mediaA, const std::string& mediaB);
 };
 

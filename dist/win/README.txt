@@ -1,10 +1,15 @@
-goby native 0.3.0 - Windows build
+goby native 0.4.0 - Windows build
 =================================
 
 Run: double-click goby-native.exe
 
 Nothing to install. The folder is self-contained: the program, FFmpeg for
 decoding, and the fonts it draws with.
+
+Menus: file, edit, view, text, tools, export, help - laid out right to left.
+Tools panel on the left: media, clip tools, transitions, effects. Clip tools
+that work: split at the playhead, duplicate, delete. The rest are shown greyed
+out because they are not built yet.
 
 The interface is in Arabic. Text is shaped properly (HarfBuzz) and laid out
 right to left, with Latin names and timecodes kept in their own direction.

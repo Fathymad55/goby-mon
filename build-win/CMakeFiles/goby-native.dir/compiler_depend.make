@@ -337,6 +337,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: ../src/main.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+  ../src/ui/TextShaper.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cmath \
   /workspace/mingw64/usr/share/mingw-w64/include/math.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/specfun.h \
@@ -2111,6 +2112,7 @@ CMakeFiles/goby-native.dir/src/ui/App.cpp.obj: ../src/ui/App.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+  ../src/ui/TextShaper.h \
   ../src/platform/Paths.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
@@ -2272,6 +2274,7 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_vector.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_bvector.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc \
+  ../src/ui/TextShaper.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \
@@ -2321,6 +2324,242 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
   /workspace/vendor/ft-win/include/freetype2/freetype/ftmoderr.h \
   /workspace/vendor/ft-win/include/freetype2/freetype/fterrdef.h
 
+CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj: ../src/ui/TextShaper.cpp \
+  ../src/ui/TextShaper.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++config.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/os_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/cpu_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/pstl_config.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stringfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/memoryfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/char_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algobase.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/functexcept.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception_defines.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cpp_type_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/type_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/numeric_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_pair.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/move.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/type_traits \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator_base_types.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator_base_funcs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/concept_check.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/debug/assertions.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ptr_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/debug/debug.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/predefined_ops.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/postypes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwchar \
+  /workspace/mingw64/usr/share/mingw-w64/include/wchar.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_mac.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_secapi.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/vadefs.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sdks/_mingw_ddk.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_stdio_config.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_wstdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_off_t.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_stat64.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/swprintf.inl \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/wchar_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdint.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdint.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/crtdefs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stddef.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stddef.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/new_allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/new \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/exception \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception_ptr.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cxxabi_init_exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/typeinfo \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hash_bytes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/nested_exception.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/localefwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++locale.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/clocale \
+  /workspace/mingw64/usr/share/mingw-w64/include/locale.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdio.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/stdio_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/iosfwd \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/ctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream_insert.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cxxabi_forced.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_function.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/backward/binders.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_access.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/initializer_list \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/iterator_concepts.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/concepts \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_cmp.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/atomicity.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/gthr.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/gthr-default.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/errno.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sys/types.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/process.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_startup.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed/limits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include-fixed/syslimits.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/limits.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/signal.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_signal.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sys/timeb.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/sys/timeb_s.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_compat.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/pthread_unistd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/atomic_word.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/alloc_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/alloc_traits.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_construct.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string_view \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/functional_hash.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/string_view.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/string_conversions.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdlib \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/stdlib_s.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/stdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/malloc.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/std_abs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdio \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cerrno \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_uninitialized.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_vector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_bvector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc \
+  ../src/ui/Painter.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/unordered_map \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/aligned_buffer.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tuple \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/utility \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_relops.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/array \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/uses_allocator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/invoke.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/limits \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/enable_special_members.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/node_handle.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/optional \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
+  /workspace/vendor/ft-win/include/freetype2/ft2build.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/ftheader.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/freetype.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/ftconfig.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/ftoption.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/ftstdlib.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/string.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/string_s.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/setjmp.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdarg.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/stdarg.h \
+  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_stdarg.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/integer-types.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/public-macros.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/config/mac-support.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/fttypes.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/ftsystem.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/ftimage.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/fterrors.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/ftmoderr.h \
+  /workspace/vendor/ft-win/include/freetype2/freetype/fterrdef.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-common.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-config.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-unicode.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-types.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-begindecls.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-enddecls.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-unicode-version.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-flags.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-bidi-types.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-bidi.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-joining-types.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-joining-types-list.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-joining.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-mirroring.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-brackets.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-arabic.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-shape.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-char-sets.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-char-sets-list.h \
+  /workspace/vendor/fb-win/include/fribidi/fribidi-deprecated.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-ft.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-blob.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-common.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-buffer.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-unicode.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-font.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-face.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-map.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-set.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-draw.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-paint.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-deprecated.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-shape.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-shape-plan.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-style.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb-version.h \
+  /workspace/vendor/hb-win/include/harfbuzz/hb.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_heap.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_tempbuf.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/uniform_int_dist.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/glue_algorithm_defs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/functional \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/refwrap.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/std_function.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/execution_defs.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstring
+
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-shape-plan.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-paint.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-set.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-common.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-arabic.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-joining-types.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-mirroring.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-bidi.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-unicode-version.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-enddecls.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-begindecls.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-common.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-face.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi.h:
 
 /workspace/vendor/ft-win/include/freetype2/freetype/ftimage.h:
 
@@ -2382,6 +2621,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/share/mingw-w64/include/bcrypt.h:
 
+/workspace/vendor/hb-win/include/harfbuzz/hb-shape.h:
+
 /workspace/mingw64/usr/share/mingw-w64/include/psdk_inc/_ip_mreq1.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/winsock.h:
@@ -2417,6 +2658,10 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/share/mingw-w64/include/timezoneapi.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/fltwinerror.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-unicode.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/utilapiset.h:
 
@@ -2502,6 +2747,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/pconfigintrin.h:
 
+/workspace/vendor/hb-win/include/harfbuzz/hb-deprecated.h:
+
 /workspace/mingw64/usr/share/mingw-w64/include/pshpack1.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/vpclmulqdqintrin.h:
@@ -2580,6 +2827,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdlib:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-char-sets.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_cmp.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/adxintrin.h:
@@ -2614,9 +2863,15 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/enable_special_members.h:
 
+/workspace/vendor/hb-win/include/harfbuzz/hb-map.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/memory:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-flags.h:
+
 /workspace/mingw64/usr/share/mingw-w64/include/signal.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-unicode.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/process.h:
 
@@ -2654,6 +2909,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 ../src/platform/Window.h:
 
+/workspace/vendor/hb-win/include/harfbuzz/hb-ft.h:
+
 /workspace/mingw64/usr/share/mingw-w64/include/wincon.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx2intrin.h:
@@ -2678,6 +2935,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream_insert.h:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-joining.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/ia32intrin.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/ctype.h:
@@ -2692,6 +2951,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/share/mingw-w64/include/winnt.h:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-char-sets-list.h:
+
 ../src/platform/WindowWin32.cpp:
 
 /workspace/mingw64/usr/share/mingw-w64/include/threadpoolapiset.h:
@@ -2705,10 +2966,6 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/xtestintrin.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/locale.h:
-
-/workspace/mingw64/usr/share/mingw-w64/include/sys/timeb.h:
-
-/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/emmintrin.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++locale.h:
 
@@ -2742,7 +2999,11 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string_view:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-shape.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/beta_function.tcc:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-blob.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/imm.h:
 
@@ -2790,6 +3051,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512bwintrin.h:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-joining-types-list.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/fxsrintrin.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cpp_type_traits.h:
@@ -2797,6 +3060,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/vendor/ft-win/include/freetype2/freetype/config/ftheader.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/time.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-font.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/clocale:
 
@@ -2888,6 +3153,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/popcntintrin.h:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-brackets.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/exception_ptr.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc:
@@ -2908,6 +3175,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/cxxabi_init_exception.h:
 
+../src/ui/TextShaper.cpp:
+
 /workspace/mingw64/usr/share/mingw-w64/include/corecrt_wstdlib.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/f16cintrin.h:
@@ -2921,6 +3190,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/range_access.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/swprintf.inl:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-buffer.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/clwbintrin.h:
 
@@ -2978,9 +3249,13 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512fintrin.h:
 
+/workspace/vendor/hb-win/include/harfbuzz/hb-style.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-version.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/sec_api/sys/timeb_s.h:
 
@@ -3006,6 +3281,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/exp_integral.tcc:
 
+/workspace/vendor/fb-win/include/fribidi/fribidi-types.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdio:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/postypes.h:
@@ -3023,6 +3300,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/share/mingw-w64/include/driverspecs.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-bidi-types.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/atomic_base.h:
 
@@ -3059,6 +3338,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/vendor/ft-win/include/freetype2/freetype/config/ftstdlib.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/shared_ptr_base.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-config.h:
 
 /workspace/mingw64/usr/share/mingw-w64/include/rpcnterr.h:
 
@@ -3118,6 +3399,16 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 
 ../src/ui/Painter.h:
 
+/workspace/mingw64/usr/share/mingw-w64/include/sys/timeb.h:
+
+/workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/emmintrin.h:
+
+../src/ui/TextShaper.h:
+
+/workspace/mingw64/usr/share/mingw-w64/include/winapifamily.h:
+
+/workspace/vendor/hb-win/include/harfbuzz/hb-draw.h:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/fma4intrin.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstring:
@@ -3141,8 +3432,6 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512vbmiintrin.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdarg.h:
-
-/workspace/mingw64/usr/share/mingw-w64/include/winapifamily.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/wbnoinvdintrin.h:
 
@@ -3191,6 +3480,8 @@ CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj: ../src/ui/Painter.cpp \
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512cdintrin.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512vlintrin.h:
+
+/workspace/vendor/fb-win/include/fribidi/fribidi-deprecated.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/avx512vldqintrin.h:
 
