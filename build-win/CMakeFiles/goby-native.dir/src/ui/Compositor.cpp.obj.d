@@ -174,6 +174,7 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/unordered_map.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
  /workspace/goby-native/src/media/ImageCache.h \
+ /workspace/goby-native/src/media/Lut.h \
  /workspace/goby-native/src/ui/Overlay.h \
  /workspace/goby-native/src/ui/Painter.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \

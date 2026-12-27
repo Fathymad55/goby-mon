@@ -195,6 +195,13 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/share/mingw-w64/include/string.h \
  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/string_s.h \
  /workspace/goby-native/src/core/Project.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_heap.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/uniform_int_dist.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/glue_algorithm_defs.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/functional \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/istream \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ios \
@@ -220,6 +227,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
  /workspace/goby-native/src/media/ImageCache.h \
+ /workspace/goby-native/src/media/Lut.h \
  /workspace/goby-native/src/media/Mixer.h \
  /workspace/goby-native/src/ui/Theme.h \
  /workspace/goby-native/src/ui/Overlay.h \

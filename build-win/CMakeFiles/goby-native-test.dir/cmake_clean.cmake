@@ -9,6 +9,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.obj.d"
   "CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.obj"
   "CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.obj.d"
+  "CMakeFiles/goby-native-test.dir/src/media/Lut.cpp.obj"
+  "CMakeFiles/goby-native-test.dir/src/media/Lut.cpp.obj.d"
   "CMakeFiles/goby-native-test.dir/src/media/Mixer.cpp.obj"
   "CMakeFiles/goby-native-test.dir/src/media/Mixer.cpp.obj.d"
   "CMakeFiles/goby-native-test.dir/src/media/Streams.cpp.obj"

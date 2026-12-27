@@ -42,6 +42,7 @@ struct Grade {
     double grain = 0.0;
     double pixelate = 0.0;
     double vhs = 0.0;
+    std::string lutPath;      // .cube 3D LUT applied to this clip
     // Simple rectangular mask with feather, in frame fractions. w/h 0 = off.
     double maskX = 0.0, maskY = 0.0, maskW = 0.0, maskH = 0.0, maskFeather = 0.05;
 };

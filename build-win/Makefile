@@ -277,6 +277,33 @@ src/media/ImageCache.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.s
 .PHONY : src/media/ImageCache.cpp.s
 
+src/media/Lut.obj: src/media/Lut.cpp.obj
+.PHONY : src/media/Lut.obj
+
+# target to build an object file
+src/media/Lut.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Lut.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Lut.cpp.obj
+.PHONY : src/media/Lut.cpp.obj
+
+src/media/Lut.i: src/media/Lut.cpp.i
+.PHONY : src/media/Lut.i
+
+# target to preprocess a source file
+src/media/Lut.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Lut.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Lut.cpp.i
+.PHONY : src/media/Lut.cpp.i
+
+src/media/Lut.s: src/media/Lut.cpp.s
+.PHONY : src/media/Lut.s
+
+# target to generate assembly for a file
+src/media/Lut.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Lut.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Lut.cpp.s
+.PHONY : src/media/Lut.cpp.s
+
 src/media/Mixer.obj: src/media/Mixer.cpp.obj
 .PHONY : src/media/Mixer.obj
 
@@ -626,6 +653,9 @@ help:
 	@echo "... src/media/ImageCache.obj"
 	@echo "... src/media/ImageCache.i"
 	@echo "... src/media/ImageCache.s"
+	@echo "... src/media/Lut.obj"
+	@echo "... src/media/Lut.i"
+	@echo "... src/media/Lut.s"
 	@echo "... src/media/Mixer.obj"
 	@echo "... src/media/Mixer.i"
 	@echo "... src/media/Mixer.s"

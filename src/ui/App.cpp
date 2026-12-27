@@ -3,6 +3,7 @@
 #include "media/Exporter.h"
 #include "platform/Paths.h"
 #include "core/Project.h"
+#include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Overlay.h"
 #include "ui/Theme.h"
@@ -124,6 +125,7 @@ void App::buildMenus() {
         {"تصغير التايم لاين", ActZoomOut, true},
         {"المحاذاة التلقائية", ActToggleSnap, true},
         {"مساحات آمنة", ActSafeAreas, true},
+        {"سكوبس الألوان", ActScopes, true},
         {"بالِت دارك هادي", ActThemeDark, true},
         {"بالِت رمادى محايد", ActThemeNeutral, true},
     }});
@@ -305,6 +307,24 @@ void App::applyDemoM3() {
     if (b >= 0) selectClip(track, b);
     seek(7.0);
     dirty_ = true;
+}
+
+void App::applyDemoM5() {
+    // A graded frame with the scopes on, so the colour tools are visible.
+    for (int ti = 0; ti < (int)model_.tracks.size(); ++ti)
+        for (int ci = 0; ci < (int)model_.tracks[ti].clips.size(); ++ci)
+            if (model_.tracks[ti].clips[ci].type == ClipType::Video) {
+                Clip& c = model_.tracks[ti].clips[ci];
+                c.grade.exposure = 0.25;
+                c.grade.saturation = 0.25;
+                c.grade.temperature = 0.2;
+                c.grade.vignette = 0.45;
+                selectClip(ti, ci);
+                seek(c.start + 1.0);
+                scopes_ = true;
+                dirty_ = true;
+                return;
+            }
 }
 
 void App::addText(const std::string& text, double at, double duration) {
@@ -716,6 +736,61 @@ void App::runAction(int action) {
             int n = addBeatMarkers(model_, *c);
             exportOk_ = n > 0;
             exportStatus_ = "تم إضافة " + std::to_string(n) + " علامة نبض";
+            break;
+        }
+        case ActScopes: scopes_ = !scopes_; break;
+        case ActExpUp:
+        case ActExpDown:
+        case ActContrastUp:
+        case ActContrastDown:
+        case ActSatUp:
+        case ActSatDown:
+        case ActTempUp:
+        case ActTempDown:
+        case ActGammaUp:
+        case ActGammaDown:
+        case ActKeyUp:
+        case ActKeyDown:
+        case ActBlurUp2:
+        case ActBlurDown2:
+        case ActGlowUp2:
+        case ActGlowDown2:
+        case ActVignetteUp:
+        case ActVignetteDown:
+        case ActGrainUp:
+        case ActGrainDown:
+        case ActPixelUp:
+        case ActPixelDown: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            Grade& g = c->grade;
+            auto bump = [&](double& v, double d, double lo, double hi) { v = std::max(lo, std::min(hi, v + d)); };
+            switch (action) {
+                case ActExpUp: bump(g.exposure, 0.1, -2.0, 2.0); break;
+                case ActExpDown: bump(g.exposure, -0.1, -2.0, 2.0); break;
+                case ActContrastUp: bump(g.contrast, 0.05, -1.0, 1.0); break;
+                case ActContrastDown: bump(g.contrast, -0.05, -1.0, 1.0); break;
+                case ActSatUp: bump(g.saturation, 0.05, -1.0, 1.0); break;
+                case ActSatDown: bump(g.saturation, -0.05, -1.0, 1.0); break;
+                case ActTempUp: bump(g.temperature, 0.05, -1.0, 1.0); break;
+                case ActTempDown: bump(g.temperature, -0.05, -1.0, 1.0); break;
+                case ActGammaUp: bump(g.gamma, 0.05, 0.4, 2.5); break;
+                case ActGammaDown: bump(g.gamma, -0.05, 0.4, 2.5); break;
+                case ActKeyUp: bump(g.keyTolerance, 0.05, 0.0, 1.0); break;
+                case ActKeyDown: bump(g.keyTolerance, -0.05, 0.0, 1.0); break;
+                case ActBlurUp2: bump(g.blur, 0.1, 0.0, 1.0); break;
+                case ActBlurDown2: bump(g.blur, -0.1, 0.0, 1.0); break;
+                case ActGlowUp2: bump(g.glow, 0.1, 0.0, 1.0); break;
+                case ActGlowDown2: bump(g.glow, -0.1, 0.0, 1.0); break;
+                case ActVignetteUp: bump(g.vignette, 0.1, 0.0, 1.0); break;
+                case ActVignetteDown: bump(g.vignette, -0.1, 0.0, 1.0); break;
+                case ActGrainUp: bump(g.grain, 0.1, 0.0, 1.0); break;
+                case ActGrainDown: bump(g.grain, -0.1, 0.0, 1.0); break;
+                case ActPixelUp: bump(g.pixelate, 0.1, 0.0, 1.0); break;
+                case ActPixelDown: bump(g.pixelate, -0.1, 0.0, 1.0); break;
+                default: break;
+            }
             break;
         }
         case ActThemeDark: setTheme(0); dirty_ = true; break;
@@ -1408,6 +1483,23 @@ void App::drawPreview(Painter& p, const Layout& L) {
             pp.setShaper(&shaper_);
             comp_.render(model_, currentTime(), pp, ow, oh, 30.0);
             p.drawImageFit(previewBuf_.data(), ow, oh, ox, oy, ow, oh);
+            if (scopes_) {
+                // A small histogram in the corner: what the picture actually holds.
+                int hist[32] = {0};
+                for (uint32_t v : previewBuf_) {
+                    int lum = (int)((((v >> 16) & 255) * 299 + ((v >> 8) & 255) * 587 +
+                                     (v & 255) * 114) / 1000);
+                    ++hist[std::min(31, lum * 32 / 256)];
+                }
+                int maxH = 1;
+                for (int h2 : hist) maxH = std::max(maxH, h2);
+                int bx2 = ox + 10, by2 = oy + oh - 70;
+                p.fillRectAlpha(bx2, by2, 132, 60, 0x000000, 140);
+                for (int i = 0; i < 32; ++i) {
+                    int hh = hist[i] * 52 / maxH;
+                    p.fillRect(bx2 + 4 + i * 4, by2 + 56 - hh, 3, hh, rgb(0x9d, 0xc4, 0xff));
+                }
+            }
             if (safeAreas_) {
                 int ax = ox + (int)(ow * 0.05), ay = oy + (int)(oh * 0.05);
                 p.strokeRect(ax, ay, (int)(ow * 0.90), (int)(oh * 0.90), rgb(0x60, 0xc8, 0x90));
@@ -1541,6 +1633,51 @@ void App::drawInspector(Painter& p, const Layout& L) {
         addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
         p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
         ry += 30;
+    }
+
+    // Colour and effects.
+    if (c->type != ClipType::Text) {
+        struct CRow { std::string label; std::string value; int down, up; };
+        CRow crows[6] = {
+            {"التعريض", std::to_string((int)std::lround(c->grade.exposure * 100)) + "%", ActExpDown, ActExpUp},
+            {"التباين", std::to_string((int)std::lround(c->grade.contrast * 100)) + "%", ActContrastDown, ActContrastUp},
+            {"التشبع", std::to_string((int)std::lround(c->grade.saturation * 100)) + "%", ActSatDown, ActSatUp},
+            {"الحرارة", std::to_string((int)std::lround(c->grade.temperature * 100)) + "%", ActTempDown, ActTempUp},
+            {"جاما", std::to_string((int)std::lround(c->grade.gamma * 100)) + "%", ActGammaDown, ActGammaUp},
+            {"كروما كي", std::to_string((int)std::lround(c->grade.keyTolerance * 100)) + "%", ActKeyDown, ActKeyUp},
+        };
+        for (auto& r : crows) {
+            p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
+            p.text(r.value, x + 16, ry - 1, 12, kText);
+            int nw = 22, nx = x + 16 + 76;
+            p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
+            p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
+            addHot(nx, ry - 4, nw, 20, r.down, true);
+            p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
+            p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
+            addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
+            p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+            ry += 28;
+        }
+        struct FRow { std::string label; double value; int down, up; };
+        FRow frows[5] = {
+            {"بلور", c->grade.blur, ActBlurDown2, ActBlurUp2},
+            {"توهج", c->grade.glow, ActGlowDown2, ActGlowUp2},
+            {"فينييت", c->grade.vignette, ActVignetteDown, ActVignetteUp},
+            {"حبيبات", c->grade.grain, ActGrainDown, ActGrainUp},
+            {"بكسل", c->grade.pixelate, ActPixelDown, ActPixelUp},
+        };
+        int fx2 = x + w - 14;
+        for (auto& r : frows) {
+            int bw = 54;
+            if (fx2 - bw < x + 8) { fx2 = x + w - 14; ry += 30; }
+            bool on = r.value > 0.01;
+            p.fillRoundRect(fx2 - bw, ry, bw, 24, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+            p.textCentered(r.label, fx2 - bw / 2, ry + 4, 11, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+            addHot(fx2 - bw, ry, bw, 24, r.up, true);
+            fx2 -= bw + 6;
+        }
+        ry += 32;
     }
 
     // Audio controls for this clip.
@@ -1907,6 +2044,14 @@ void App::confirmDialog() {
         if (idx >= 0) selectClip(track, idx);
         exportOk_ = idx >= 0;
         exportStatus_ = idx >= 0 ? "تم تقسيم النص إلى مقاطع" : "فشل إضافة النص";
+    } else if (mode == DialogMode::Lut && !value.empty()) {
+        Clip* c = selectedClip();
+        if (c) {
+            pushUndo();
+            c->grade.lutPath = value;
+            exportOk_ = true;
+            exportStatus_ = "تم تطبيق LUT";
+        }
     } else if (mode == DialogMode::SwapMedia && !value.empty()) {
         Clip* c = selectedClip();
         if (c && c->type != ClipType::Text) {
@@ -1933,6 +2078,9 @@ void App::drawImportDialog(Painter& p, const Layout& L) {
     } else if (dialogMode_ == DialogMode::TextBlock) {
         title = "نص طويل يتقسم لوحده";
         hint = "اكتب أو الصق النص — بيتقسم لمقاطع ٢.٥ ثانية";
+    } else if (dialogMode_ == DialogMode::Lut) {
+        title = "استيراد LUT";
+        hint = "ملف .cube — بيتطبق على المقطع المحدد";
     } else if (dialogMode_ == DialogMode::SwapMedia) {
         title = "تبديل الميديا مع الحفاظ على الحركة";
         hint = "مسار الملف الجديد — الحركة والقص بيفضلوا زي ما هما";

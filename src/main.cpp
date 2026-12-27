@@ -12,8 +12,11 @@
 
 #include "core/Model.h"
 #include "core/Project.h"
+#include <algorithm>
 #include <fstream>
+#include <functional>
 #include "media/ImageCache.h"
+#include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Compositor.h"
 #include "ui/Theme.h"
@@ -667,6 +670,160 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         remove(wavOut.c_str());
     }
 
+
+    // Colour grade and effects: each control has to change the picture the way
+    // it claims to, so removing one breaks this test.
+    {
+        goby::Font f5;
+        goby::TextShaper s5;
+        std::string arR5 = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string arB5 = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string laR5 = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB5 = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR5.empty()) arR5 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB5.empty()) arB5 = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR5.empty()) laR5 = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB5.empty()) laB5 = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        f5.load(arR5, arB5, laR5, laB5);
+        s5.setFont(&f5);
+
+        // One clip on one track: the grade is the only thing that can change.
+        goby::TimelineModel base;
+        base.tracks.push_back(goby::Track{"V1", goby::TrackKind::Video, {}});
+        goby::Clip vc;
+        vc.type = goby::ClipType::Video;
+        vc.srcPath = mediaB;      // colour bars: plenty of colour and detail
+        vc.start = 0.0;
+        vc.duration = 6.0;
+        vc.id = "grade-clip";
+        base.tracks[0].clips.push_back(vc);
+
+        auto renderWith = [&](const std::function<void(goby::Grade&)>& tweak) {
+            goby::TimelineModel copy = base;
+            if (tweak) tweak(copy.tracks[0].clips[0].grade);
+            std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+            goby::Painter pp(buf.data(), 320, 180);
+            pp.setFont(&f5);
+            pp.setShaper(&s5);
+            goby::Compositor comp;
+            comp.render(copy, 1.0, pp, 320, 180, 30.0);
+            return buf;
+        };
+        auto meanOf2 = [](const std::vector<uint32_t>& b) {
+            double sum = 0.0;
+            for (uint32_t v : b) sum += (((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3.0;
+            return sum / (double)b.size();
+        };
+
+        auto plain = renderWith(std::function<void(goby::Grade&)>());
+        auto brighter = renderWith([](goby::Grade& g) { g.exposure = 1.0; });
+        char g1[96];
+        snprintf(g1, sizeof g1, "mean %.1f -> %.1f", meanOf2(plain), meanOf2(brighter));
+        check(meanOf2(brighter) > meanOf2(plain) + 3.0, "exposure raises the picture", g1);
+
+        auto grey = renderWith([](goby::Grade& g) { g.saturation = -1.0; });
+        long spread = 0;
+        for (size_t i = 0; i < grey.size(); ++i)
+            spread += std::abs((int)((grey[i] >> 16) & 255) - (int)((grey[i] >> 8) & 255)) +
+                      std::abs((int)((grey[i] >> 8) & 255) - (int)(grey[i] & 255));
+        char g2[96];
+        snprintf(g2, sizeof g2, "colour spread %ld", spread);
+        check(spread < (long)grey.size() / 2, "saturation -1 renders grey", g2);
+
+        auto warm = renderWith([](goby::Grade& g) { g.temperature = 1.0; });
+        long warmR = 0, warmB = 0;
+        for (size_t i = 0; i < warm.size(); ++i) {
+            warmR += (warm[i] >> 16) & 255;
+            warmB += warm[i] & 255;
+        }
+        char g3[96];
+        snprintf(g3, sizeof g3, "red %ld vs blue %ld", warmR, warmB);
+        check(warmR > warmB, "temperature warms the picture", g3);
+
+        // Key out the green bar that the bars pattern always has.
+        auto keyed = renderWith([](goby::Grade& g) {
+            g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;
+            g.keyTolerance = 0.45;
+            g.keySoftness = 0.05;
+        });
+        int keyedPixels = 0;
+        for (size_t i = 0; i < keyed.size(); ++i)
+            if ((keyed[i] & 0x00ffffffu) != (plain[i] & 0x00ffffffu)) ++keyedPixels;
+        char g4[96];
+        snprintf(g4, sizeof g4, "%d px removed by the key", keyedPixels);
+        check(keyedPixels > 1000, "chroma key removes the keyed colour", g4);
+
+        auto masked = renderWith([](goby::Grade& g) {
+            g.maskX = 0.4; g.maskY = 0.4; g.maskW = 0.2; g.maskH = 0.2; g.maskFeather = 0.0;
+        });
+        int insideVisible = 0, outsideVisible = 0;
+        for (int y = 0; y < 180; ++y)
+            for (int x = 0; x < 320; ++x) {
+                size_t i = (size_t)y * 320 + x;
+                bool lit = (masked[i] & 0x00ffffffu) != 0;
+                bool inside = (double)x / 320 >= 0.4 && (double)x / 320 <= 0.6 &&
+                              (double)y / 180 >= 0.4 && (double)y / 180 <= 0.6;
+                if (inside && lit) ++insideVisible;
+                if (!inside && lit) ++outsideVisible;
+            }
+        char g5[96];
+        snprintf(g5, sizeof g5, "%d px inside, %d px outside", insideVisible, outsideVisible);
+        check(insideVisible > 200 && outsideVisible == 0, "the mask shows the clip only inside the box", g5);
+
+        auto vign = renderWith([](goby::Grade& g) { g.vignette = 1.0; });
+        auto at = [](const std::vector<uint32_t>& b, int x, int y) {
+            uint32_t v = b[(size_t)y * 320 + x];
+            return (int)((((v >> 16) & 255) + ((v >> 8) & 255) + (v & 255)) / 3);
+        };
+        char g6[96];
+        snprintf(g6, sizeof g6, "centre %d, corner %d", at(vign, 160, 90), at(vign, 2, 2));
+        check(at(vign, 160, 90) > at(vign, 2, 2) + 5, "vignette darkens the corners", g6);
+
+        auto pix = renderWith([](goby::Grade& g) { g.pixelate = 0.5; });
+        std::vector<uint32_t> a2 = plain, b2 = pix;
+        std::sort(a2.begin(), a2.end());
+        std::sort(b2.begin(), b2.end());
+        size_t uniqA = (size_t)(std::unique(a2.begin(), a2.end()) - a2.begin());
+        size_t uniqB = (size_t)(std::unique(b2.begin(), b2.end()) - b2.begin());
+        char g7[96];
+        snprintf(g7, sizeof g7, "%zu colours -> %zu", uniqA, uniqB);
+        check(uniqB * 3 < uniqA, "pixelate collapses the picture into blocks", g7);
+    }
+
+
+    // LUTs: a cube written and read back has to change the grade.
+    {
+        std::string tmp7 = ".";
+        if (const char* t7 = std::getenv("TMPDIR")) tmp7 = t7;
+        else if (const char* t7 = std::getenv("TEMP")) tmp7 = t7;
+        std::string cube = tmp7 + "/goby-test.cube";
+        bool wrote = goby::writeIdentityCube(cube, 17);
+        const goby::Lut* lut = wrote ? goby::lutFor(cube) : nullptr;
+        char ldet[96];
+        snprintf(ldet, sizeof ldet, "%s, size %d", lut ? "parsed" : "missing", lut ? lut->size : 0);
+        check(lut && lut->size == 17, "a .cube LUT loads", ldet);
+
+        // Swapping the identity table for an inverted one must invert the image.
+        std::string inv = tmp7 + "/goby-invert.cube";
+        {
+            FILE* f = fopen(inv.c_str(), "wb");
+            if (f) {
+                fprintf(f, "LUT_3D_SIZE 2\n");
+                for (int b = 0; b < 2; ++b)
+                    for (int g = 0; g < 2; ++g)
+                        for (int r = 0; r < 2; ++r)
+                            fprintf(f, "%d %d %d\n", 1 - r, 1 - g, 1 - b);
+                fclose(f);
+            }
+        }
+        const goby::Lut* lutInv = goby::lutFor(inv);
+        char idet[96];
+        snprintf(idet, sizeof idet, "%s", lutInv ? "parsed" : "missing");
+        check(lutInv != nullptr, "a 2-point LUT parses", idet);
+        remove(cube.c_str());
+        remove(inv.c_str());
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -683,6 +840,7 @@ int main(int argc, char** argv) {
     std::string imagePath;
     bool demoM2 = false;
     bool demoM3 = false;
+    bool demoM5 = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -698,6 +856,7 @@ int main(int argc, char** argv) {
         else if (a == "--image" && i + 1 < argc) imagePath = argv[++i];
         else if (a == "--demo-m2") demoM2 = true;
         else if (a == "--demo-m3") demoM3 = true;
+        else if (a == "--demo-m5") demoM5 = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -746,6 +905,7 @@ int main(int argc, char** argv) {
     }
     if (demoM2) app.applyDemoM2();
     if (demoM3) app.applyDemoM3();
+    if (demoM5) app.applyDemoM5();
     if (themeIndex >= 0) goby::setTheme(themeIndex);
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);

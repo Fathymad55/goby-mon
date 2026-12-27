@@ -1,11 +1,14 @@
 #include "ui/Compositor.h"
 
 #include "media/ImageCache.h"
+#include "media/Lut.h"
 #include "media/Streams.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cmath>
 
 namespace goby {
@@ -14,6 +17,14 @@ namespace {
 inline double easeOut(double p) {
     double q = 1.0 - p;
     return 1.0 - q * q * q;
+}
+
+inline bool gradeNeutral(const Grade& g) {
+    return g.exposure == 0.0 && g.contrast == 0.0 && g.saturation == 0.0 &&
+           g.temperature == 0.0 && g.lift == 0.0 && g.gamma == 1.0 && g.gain == 1.0 &&
+           g.keyTolerance <= 0.001 && g.blur <= 0.01 && g.glow <= 0.01 &&
+           g.vignette <= 0.01 && g.grain <= 0.01 && g.pixelate <= 0.01 && g.vhs <= 0.01 &&
+           g.maskW <= 0.0 && g.lutPath.empty();
 }
 
 inline uint32_t blendPixel(uint32_t dst, uint32_t src, int a, int mode) {
@@ -163,7 +174,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
 
     // Fast path: an untransformed layer is just a blit, which keeps playback
     // at full speed.
-    if (c.camera.empty() && c.scale == 1.0 && c.rotation == 0.0 && c.opacity >= 0.999 &&
+    if (gradeNeutral(c.grade) && c.camera.empty() && c.scale == 1.0 && c.rotation == 0.0 &&
+        c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
         blur == 0.0 && c.blend == 0 && alpha >= 0.999) {
         p.drawImageFit(src->pixels.data(), src->w, src->h, 0, 0, w, h);
@@ -190,6 +202,41 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
             sx = std::min(src->w - 1, std::max(0, sx));
             sy = std::min(src->h - 1, std::max(0, sy));
             uint32_t s = src->pixels[(size_t)sy * src->w + sx];
+
+            // Grade and effects, applied per sample. Cheap enough for the frame
+            // sizes we render and identical in the preview and the export.
+            const Grade& g = c.grade;
+            if (g.pixelate > 0.01) {
+                double cell = 1.0 + g.pixelate * 40.0;
+                int px2 = (int)(rx / drawW * sw), py2 = (int)(ry / drawH * sh);
+                int bx2 = (int)(px2 / cell) * (int)cell, by2 = (int)(py2 / cell) * (int)cell;
+                bx2 = std::min(src->w - 1, std::max(0, bx2));
+                by2 = std::min(src->h - 1, std::max(0, by2));
+                s = src->pixels[(size_t)by2 * src->w + bx2];
+            }
+            if (g.blur > 0.01) {
+                // A cheap separable-ish blur: average with neighbours along x.
+                int rad = 1 + (int)(g.blur * 6.0);
+                int r = 0, gg = 0, b = 0, n = 0;
+                for (int d = -rad; d <= rad; ++d) {
+                    int sxx = std::min(src->w - 1, std::max(0, sx + d));
+                    uint32_t v = src->pixels[(size_t)sy * src->w + sxx];
+                    r += (v >> 16) & 255;
+                    gg += (v >> 8) & 255;
+                    b += v & 255;
+                    ++n;
+                }
+                s = rgb(r / n, gg / n, b / n);
+            }
+            if (g.vhs > 0.01) {
+                // Horizontal colour split and a scanline darkening.
+                int shift = (int)(g.vhs * 12.0);
+                int sx2 = std::min(src->w - 1, std::max(0, sx + shift));
+                uint32_t s2 = src->pixels[(size_t)sy * src->w + sx2];
+                int r = (s >> 16) & 255, gg = (s >> 8) & 255, b = s2 & 255;
+                if ((y & 3) == 0) { r = r * 3 / 4; gg = gg * 3 / 4; b = b * 3 / 4; }
+                s = rgb(r, gg, b);
+            }
             if (blur > 0.0) {
                 int bx = std::min(src->w - 1, sx + (int)(blur * 6));
                 uint32_t s2 = src->pixels[(size_t)sy * src->w + bx];
@@ -198,6 +245,125 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 int b = ((s & 255) + (s2 & 255)) / 2;
                 s = rgb(r, g, b);
             }
+            // Chroma key: drop the keyed colour, softly.
+            if (g.keyTolerance > 0.001) {
+                double dr = ((s >> 16) & 255) / 255.0 - g.keyR;
+                double dg = ((s >> 8) & 255) / 255.0 - g.keyG;
+                double db = (s & 255) / 255.0 - g.keyB;
+                double dist = std::sqrt(dr * dr + dg * dg + db * db);
+                if (dist < g.keyTolerance) continue;
+                if (dist < g.keyTolerance + g.keySoftness) {
+                    double k = (dist - g.keyTolerance) / std::max(1e-4, g.keySoftness);
+                    int r2 = (s >> 16) & 255, g2 = (s >> 8) & 255, b2 = s & 255;
+                    uint32_t under = p.buffer()[(size_t)y * w + x];
+                    int ur = (under >> 16) & 255, ug = (under >> 8) & 255, ub = under & 255;
+                    s = rgb((int)(r2 * k + ur * (1 - k)), (int)(g2 * k + ug * (1 - k)),
+                            (int)(b2 * k + ub * (1 - k)));
+                }
+            }
+
+            // Grade: exposure, contrast, saturation, temperature, lift/gamma/gain.
+            if (g.exposure != 0.0 || g.contrast != 0.0 || g.saturation != 0.0 ||
+                g.temperature != 0.0 || g.lift != 0.0 || g.gamma != 1.0 || g.gain != 1.0) {
+                double r = ((s >> 16) & 255) / 255.0;
+                double gg = ((s >> 8) & 255) / 255.0;
+                double b = (s & 255) / 255.0;
+                double expo = std::pow(2.0, g.exposure);
+                r *= expo; gg *= expo; b *= expo;
+                r = (r - 0.5) * (1.0 + g.contrast) + 0.5;
+                gg = (gg - 0.5) * (1.0 + g.contrast) + 0.5;
+                b = (b - 0.5) * (1.0 + g.contrast) + 0.5;
+                double lum = 0.299 * r + 0.587 * gg + 0.114 * b;
+                r = lum + (r - lum) * (1.0 + g.saturation);
+                gg = lum + (gg - lum) * (1.0 + g.saturation);
+                b = lum + (b - lum) * (1.0 + g.saturation);
+                r += g.temperature * 0.10;
+                b -= g.temperature * 0.10;
+                r = r * g.gain + g.lift;
+                gg = gg * g.gain + g.lift;
+                b = b * g.gain + g.lift;
+                if (g.gamma != 1.0) {
+                    double inv = 1.0 / std::max(0.05, g.gamma);
+                    r = std::pow(std::max(0.0, r), inv);
+                    gg = std::pow(std::max(0.0, gg), inv);
+                    b = std::pow(std::max(0.0, b), inv);
+                }
+                s = rgb((int)std::lround(std::min(255.0, std::max(0.0, r * 255.0))),
+                        (int)std::lround(std::min(255.0, std::max(0.0, gg * 255.0))),
+                        (int)std::lround(std::min(255.0, std::max(0.0, b * 255.0))));
+            }
+
+            // 3D LUT, trilinear.
+            if (!g.lutPath.empty()) {
+                if (const Lut* lut = lutFor(g.lutPath)) {
+                    double r = ((s >> 16) & 255) / 255.0, gg = ((s >> 8) & 255) / 255.0,
+                           b = (s & 255) / 255.0;
+                    int n = lut->size - 1;
+                    double fr = std::min(1.0, std::max(0.0, r)) * n;
+                    double fg = std::min(1.0, std::max(0.0, gg)) * n;
+                    double fb = std::min(1.0, std::max(0.0, b)) * n;
+                    int r0 = (int)fr, g0 = (int)fg, b0 = (int)fb;
+                    int r1 = std::min(n, r0 + 1), g1 = std::min(n, g0 + 1), b1 = std::min(n, b0 + 1);
+                    double dr = fr - r0, dg = fg - g0, db = fb - b0;
+                    auto at3 = [&](int ri, int gi, int bi, int ch) {
+                        return lut->table[((size_t)(bi * (n + 1) + gi) * (n + 1) + ri) * 3 + ch];
+                    };
+                    double outC[3] = {0, 0, 0};
+                    for (int ch = 0; ch < 3; ++ch) {
+                        double c00 = at3(r0, g0, b0, ch) * (1 - dr) + at3(r1, g0, b0, ch) * dr;
+                        double c10 = at3(r0, g1, b0, ch) * (1 - dr) + at3(r1, g1, b0, ch) * dr;
+                        double c01 = at3(r0, g0, b1, ch) * (1 - dr) + at3(r1, g0, b1, ch) * dr;
+                        double c11 = at3(r0, g1, b1, ch) * (1 - dr) + at3(r1, g1, b1, ch) * dr;
+                        double c0 = c00 * (1 - dg) + c10 * dg;
+                        double c1 = c01 * (1 - dg) + c11 * dg;
+                        outC[ch] = c0 * (1 - db) + c1 * db;
+                    }
+                    s = rgb((int)std::lround(std::min(255.0, std::max(0.0, outC[0] * 255.0))),
+                            (int)std::lround(std::min(255.0, std::max(0.0, outC[1] * 255.0))),
+                            (int)std::lround(std::min(255.0, std::max(0.0, outC[2] * 255.0))));
+                }
+            }
+
+            // Glow: bright parts bleed a little.
+            if (g.glow > 0.01) {
+                int r = (s >> 16) & 255, gg = (s >> 8) & 255, b = s & 255;
+                int lum = (r * 299 + gg * 587 + b * 114) / 1000;
+                int add = (int)(g.glow * std::max(0, lum - 140) * 0.9);
+                s = rgb(std::min(255, r + add), std::min(255, gg + add), std::min(255, b + add));
+            }
+            // Vignette: darken towards the frame edges.
+            if (g.vignette > 0.01) {
+                double dx2 = (double)x / w - 0.5, dy2 = (double)y / h - 0.5;
+                double d2 = std::sqrt(dx2 * dx2 + dy2 * dy2) * 1.41;
+                double k = 1.0 - g.vignette * d2 * d2;
+                s = rgb((int)(((s >> 16) & 255) * k), (int)(((s >> 8) & 255) * k), (int)((s & 255) * k));
+            }
+            // Grain: deterministic noise so the export is repeatable.
+            if (g.grain > 0.01) {
+                uint32_t h2 = (uint32_t)(x * 73856093u ^ y * 19349663u ^ (uint32_t)(t * 1000.0) * 83492791u);
+                int n2 = (int)((h2 % 41) - 20) * (int)(g.grain * 40) / 20;
+                int r = std::min(255, std::max(0, (int)((s >> 16) & 255) + n2));
+                int gg = std::min(255, std::max(0, (int)((s >> 8) & 255) + n2));
+                int b = std::min(255, std::max(0, (int)(s & 255) + n2));
+                s = rgb(r, gg, b);
+            }
+
+            // Rectangular mask with feather.
+            if (g.maskW > 0.0 && g.maskH > 0.0) {
+                double nx2 = (double)x / w, ny2 = (double)y / h;
+                double insideX = std::min(nx2 - g.maskX, g.maskX + g.maskW - nx2);
+                double insideY = std::min(ny2 - g.maskY, g.maskY + g.maskH - ny2);
+                double inside = std::min(insideX, insideY);
+                if (inside < 0.0) continue;
+                if (inside < g.maskFeather && g.maskFeather > 1e-4) {
+                    double k = inside / g.maskFeather;
+                    uint32_t under = p.buffer()[(size_t)y * w + x];
+                    s = rgb((int)(((s >> 16) & 255) * k + ((under >> 16) & 255) * (1 - k)),
+                            (int)(((s >> 8) & 255) * k + ((under >> 8) & 255) * (1 - k)),
+                            (int)((s & 255) * k + (under & 255) * (1 - k)));
+                }
+            }
+
             if (maskType == 1 && (double)x / w > maskP) continue;
             if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
             if (maskType == 2 && (double)y / h > maskP) continue;

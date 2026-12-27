@@ -179,6 +179,7 @@ CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj: \
  /workspace/goby-native/src/media/Exporter.h \
  /workspace/goby-native/src/platform/Paths.h \
  /workspace/goby-native/src/core/Project.h \
+ /workspace/goby-native/src/media/Lut.h \
  /workspace/goby-native/src/media/Mixer.h \
  /workspace/goby-native/src/ui/Overlay.h \
  /workspace/goby-native/src/ui/Theme.h \

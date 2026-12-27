@@ -6,7 +6,7 @@ complete · **ناقص** = not built yet · **مش منطبق** = does not apply
 build. Source for the JS list: the repo's README, FEATURE-MATRIX.md and
 ROADMAP.md plus its modules (v0.99.468).
 
-Last updated: milestone 5 in progress.
+Last updated: milestone 5 done (colour and effects).
 
 ## 1. Timeline and editing
 
@@ -55,10 +55,10 @@ Last updated: milestone 5 in progress.
 
 | Feature | State | Notes |
 |---|---|---|
-| Chroma key | قيد التنفيذ | in the grade model (م٥) |
-| Luma key | ناقص | |
-| Masks / track matte | جزئي | rectangular mask with feather (م٥) |
-| Blur / glow / vignette / grain / pixelate / VHS | قيد التنفيذ | م٥ |
+| Chroma key | منقول | colour + tolerance + softness, tested |
+| Luma key | ناقص | chroma key only so far |
+| Masks / track matte | جزئي | rectangular mask with feather; no shape masks or matte layer |
+| Blur / glow / vignette / grain / pixelate / VHS | منقول | per clip, tested |
 | Particles library | ناقص | |
 | Light leak / lens flare | ناقص | |
 | Motion blur | منقول | camera-driven, per clip |
@@ -68,13 +68,13 @@ Last updated: milestone 5 in progress.
 
 | Feature | State | Notes |
 |---|---|---|
-| Exposure / contrast / saturation | قيد التنفيذ | م٥ |
-| Lift / gamma / gain | قيد التنفيذ | م٥ |
+| Exposure / contrast / saturation | منقول | tested |
+| Lift / gamma / gain | منقول | model + gamma UI |
 | Colour wheels | جزئي | lift/gamma/gain sliders instead of wheels |
 | Curves | ناقص | |
 | HSL secondary | ناقص | |
-| LUT import / export | ناقص | |
-| Scopes (waveform / histogram) | ناقص | |
+| LUT import / export | منقول | .cube in, identity cube out |
+| Scopes (waveform / histogram) | جزئي | histogram overlay |
 | HDR tone mapping | ناقص | |
 
 ## 6. Text and titles

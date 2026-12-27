@@ -18,6 +18,7 @@ set(SOURCES
   src/media/Streams.cpp
   src/media/ImageCache.cpp
   src/media/Mixer.cpp
+  src/media/Lut.cpp
   src/media/Exporter.cpp
   src/ui/Painter.cpp
   src/ui/App.cpp
