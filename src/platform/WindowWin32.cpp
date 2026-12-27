@@ -44,6 +44,25 @@ public:
                                 rc.bottom - rc.top, nullptr, nullptr, inst, this);
         if (!hwnd_) return false;
         SetWindowTextW(hwnd_, wtitle.c_str());
+
+        // Draw into a DIB section and BitBlt it to the window: one conversion
+        // path, no per-frame format juggling in the driver.
+        HDC screen = GetDC(nullptr);
+        memDC_ = CreateCompatibleDC(screen);
+        ReleaseDC(nullptr, screen);
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bi.bmiHeader.biWidth = width;
+        bi.bmiHeader.biHeight = -height;   // top-down
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        dib_ = CreateDIBSection(memDC_, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dib_) return false;
+        SelectObject(memDC_, dib_);
+        dibBits_ = bits;
+
         ShowWindow(hwnd_, SW_SHOW);
         UpdateWindow(hwnd_);
         SetFocus(hwnd_);
@@ -51,6 +70,8 @@ public:
     }
 
     void destroy() override {
+        if (dib_) { DeleteObject(dib_); dib_ = nullptr; }
+        if (memDC_) { DeleteDC(memDC_); memDC_ = nullptr; }
         if (hwnd_) { DestroyWindow(hwnd_); hwnd_ = nullptr; }
         if (installed_) { UnregisterClassA(kClassName, GetModuleHandleW(nullptr)); installed_ = false; }
     }
@@ -71,17 +92,10 @@ public:
     }
 
     void present(const uint32_t* framebuffer) override {
-        if (!hwnd_) return;
+        if (!hwnd_ || !dibBits_) return;
+        memcpy(dibBits_, framebuffer, (size_t)w_ * h_ * 4);
         HDC dc = GetDC(hwnd_);
-        BITMAPINFO bi{};
-        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-        bi.bmiHeader.biWidth = w_;
-        bi.bmiHeader.biHeight = -h_; // top-down
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        bi.bmiHeader.biCompression = BI_RGB;
-        SetDIBitsToDevice(dc, 0, 0, (DWORD)w_, (DWORD)h_, 0, 0, 0, (UINT)h_, framebuffer, &bi,
-                          DIB_RGB_COLORS);
+        BitBlt(dc, 0, 0, w_, h_, memDC_, 0, 0, SRCCOPY);
         ReleaseDC(hwnd_, dc);
     }
 
@@ -151,6 +165,9 @@ private:
     }
 
     HWND hwnd_ = nullptr;
+    HDC memDC_ = nullptr;
+    HBITMAP dib_ = nullptr;
+    void* dibBits_ = nullptr;
     int w_ = 0, h_ = 0;
     bool installed_ = false;
     InputEvent pending_;

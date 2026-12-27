@@ -16,12 +16,15 @@ def convert(src, dst):
     offset = header_size + ncolors * 12
     if version != 7:
         raise SystemExit(f"unsupported xwd version {version}")
-    if bpp not in (24, 32):
-        raise SystemExit(f"unsupported bpp {bpp}")
+    bytes_per_pixel = bpl // width if width else 0
+    if bytes_per_pixel not in (3, 4):
+        raise SystemExit(f"unsupported bpp {bpp} bpl {bpl}")
     px = data[offset:offset + bpl * height]
+    if len(px) < bpl * height:
+        px = px + bytes(bpl * height - len(px))
     endian = "<" if byte_order == 0 else ">"  # XWD: 0 = LSBFirst, 1 = MSBFirst
-    words = struct.unpack(f"{endian}{bpl // (bpp // 8) * height}I", px)
     per_row = bpl // 4
+    words = struct.unpack(f"{endian}{per_row * height}I", px)
 
     def shift_of(mask):
         if mask == 0:
