@@ -365,3 +365,20 @@ verified — container opens, duration matches, stream count right, audio not
 silent — with plain words when it fails.
 
 State: none of the three is built.
+
+## Standing rule: Camtasia is the behavioural reference
+
+For anything that feels off, incomplete or awkward, the answer is to go back to
+Camtasia and do it the way Camtasia does it. When a control's behaviour is in
+question — how a slider feels, what a handle does, what a double-click does,
+where a setting lives, what the default is — the reference is TechSmith's own
+documentation for that control, not something reasonable that was invented here.
+Each block records what it matched.
+
+Where the user has decided differently from Camtasia, his decision wins and the
+exception is written down here. Current exceptions:
+
+- The timeline's time axis stays left-to-right in both languages.
+- The interface keeps exactly the same layout order in both languages; only the
+  text changes. No mirroring, no panel moving, no icon order flipping.
+- Numbers and timecode stay in Latin digits in both languages.
