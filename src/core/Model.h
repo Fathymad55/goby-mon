@@ -68,6 +68,16 @@ struct Clip {
     double rotation = 0.0;          // degrees
     double opacity = 1.0;
     int blend = 0;                  // 0 normal, 1 add, 2 multiply, 3 screen
+    // Audio, applied in the preview and in the exported mix.
+    double audioGain = 1.0;         // 0..2
+    double fadeIn = 0.0;            // seconds
+    double fadeOut = 0.0;           // seconds
+    double gate = 0.0;              // 0..1 noise gate threshold
+    double bass = 0.0;              // dB, -12..12
+    double treble = 0.0;            // dB, -12..12
+    double comp = 0.0;              // 0..1 compression amount
+    bool normalize = false;
+
     double motionBlur = 0.0;        // 0..1, samples the move across the frame
     double glow = 0.0;              // 0..1, light falling on the layer
 
@@ -83,12 +93,24 @@ struct Track {
     std::string name;
     TrackKind kind = TrackKind::Video;
     std::vector<Clip> clips;
+    double volume = 1.0;   // fader, 0..2
+    double pan = 0.0;      // -1 left .. +1 right
+    bool mute = false;
+    bool solo = false;
+};
+
+// Marker on the timeline, from beat detection or placed by hand.
+struct Marker {
+    double t = 0.0;
+    std::string name;
 };
 
 class TimelineModel {
 public:
     std::vector<Track> tracks;
+    std::vector<Marker> markers;
     Seconds playhead = 0.0;
+    double masterVolume = 1.0;
 
     Seconds duration() const;
     Clip* clipAt(int trackIndex, Seconds t);

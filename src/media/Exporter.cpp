@@ -5,6 +5,7 @@
 #include "ui/Overlay.h"
 #include "ui/TextShaper.h"
 
+#include "media/Mixer.h"
 #include "media/Streams.h"
 #include "platform/Process.h"
 #include "ui/Painter.h"
@@ -36,38 +37,6 @@ const Clip* activeVideo(const TimelineModel& model, double t, int* trackIndex) {
         }
     }
     return nullptr;
-}
-
-// Decodes one clip's audio and adds it into the mix at its timeline position.
-void mixClipAudio(const Clip& c, std::vector<int16_t>& mix, double totalSeconds) {
-    std::vector<std::string> args = {
-        ffmpegBinary(), "-nostdin", "-loglevel", "error",
-        "-ss", num6(c.inPoint), "-t", num6(c.duration), "-i", c.srcPath,
-        "-vn", "-ac", std::to_string(kChannels), "-ar", std::to_string(kSampleRate),
-        "-f", "wav", "-",
-    };
-    ChildProcess proc;
-    if (!spawnProcess(args, proc)) return;
-    if (!skipWavHeader(proc)) { closeProcess(proc); return; }
-
-    size_t startFrame = (size_t)std::max(0.0, c.start * kSampleRate);
-    size_t mixFrames = mix.size() / kChannels;
-    std::vector<int16_t> chunk(4096 * kChannels);
-    size_t written = 0;
-    for (;;) {
-        long n = readProcess(proc, chunk.data(), chunk.size() * sizeof(int16_t));
-        if (n <= 0) break;
-        size_t samples = (size_t)n / sizeof(int16_t);
-        for (size_t i = 0; i < samples; ++i) {
-            size_t frame = startFrame + written + i / kChannels;
-            if (frame >= mixFrames) break;
-            int mixed = (int)mix[frame * kChannels + (i % kChannels)] + (int)chunk[i];
-            mix[frame * kChannels + (i % kChannels)] = (int16_t)std::max(-32768, std::min(32767, mixed));
-        }
-        written += samples / kChannels;
-        if (startFrame + written >= mixFrames) break;
-    }
-    closeProcess(proc);
 }
 
 bool writeWav(const std::string& path, const std::vector<int16_t>& samples, int rate, int channels) {
@@ -159,11 +128,14 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     if (duration <= 0.01) { result.error = "empty timeline"; return result; }
     if (width < 16 || height < 16) { result.error = "bad size"; return result; }
 
-    // 1. Audio: every clip contributes at its own position.
-    size_t totalFrames = (size_t)std::ceil(duration * kSampleRate);
-    std::vector<int16_t> mix(totalFrames * kChannels, 0);
-    for (const auto& track : model.tracks)
-        for (const auto& c : track.clips) mixClipAudio(c, mix, duration);
+    // 1. Audio: the same mixer the WAV export and the preview meters use.
+    std::vector<float> mixFloat;
+    mixTimeline(model, mixFloat);
+    std::vector<int16_t> mix(mixFloat.size());
+    for (size_t i = 0; i < mixFloat.size(); ++i) {
+        float v = std::max(-1.0f, std::min(1.0f, mixFloat[i]));
+        mix[i] = (int16_t)std::lround(v * 32767.0f);
+    }
 
     std::string wavPath = outPath + ".wav";
     if (!writeWav(wavPath, mix, kSampleRate, kChannels)) {
@@ -209,8 +181,10 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     Font textFont;
     TextShaper textShaper;
     {
-        std::string arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
-        std::string arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string arReg = findAsset("fonts/Plex-Regular.ttf");
+        std::string arBold = findAsset("fonts/Plex-Bold.ttf");
+        if (arReg.empty()) arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        if (arBold.empty()) arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
         std::string laReg = findAsset("fonts/DejaVuSans.ttf");
         std::string laBold = findAsset("fonts/DejaVuSans-Bold.ttf");
         if (arReg.empty()) arReg = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";

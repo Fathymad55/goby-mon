@@ -13,6 +13,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/main.cpp" "CMakeFiles/goby-native.dir/src/main.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/main.cpp.obj.d"
   "/workspace/goby-native/src/media/Exporter.cpp" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj.d"
   "/workspace/goby-native/src/media/ImageCache.cpp" "CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.obj.d"
+  "/workspace/goby-native/src/media/Mixer.cpp" "CMakeFiles/goby-native.dir/src/media/Mixer.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Mixer.cpp.obj.d"
   "/workspace/goby-native/src/media/Streams.cpp" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj.d"
   "/workspace/goby-native/src/platform/AudioWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/PathsWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj.d"

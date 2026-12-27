@@ -130,17 +130,20 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
     if (c.type == ClipType::Text) {
         // Text goes through the shaper into a scratch layer so opacity and
         // transitions apply to it like any other layer.
-        layer_.assign((size_t)w * h, 0xff000000u);
+        layer_.assign((size_t)w * h, 0x00000000u);
         Painter lp(layer_.data(), w, h);
         shaper_.setFont(p.font());
         lp.setFont(p.font());
         lp.setShaper(&shaper_);
+        lp.setMaskMode(true);   // coverage only: the picture below stays visible
         double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
         drawTextClip(c, progress, lp, 0, 0, w, h);
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 uint32_t s = layer_[(size_t)y * w + x];
-                if ((s & 0x00ffffffu) == 0) continue;
+                int cov = (int)(s >> 24);
+                if (cov == 0) continue;
+                s = c.text.color;
                 if (maskType == 1 && (double)x / w > maskP) continue;
                 if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
                 if (maskType == 2 && (double)y / h > maskP) continue;
@@ -148,8 +151,9 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                     double dx = (double)x / w - 0.5, dy = (double)y / h - 0.5;
                     if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
                 }
+                int eff = a255 * cov / 255;
                 p.buffer()[(size_t)y * w + x] =
-                    blendPixel(p.buffer()[(size_t)y * w + x], s, a255, c.blend);
+                    blendPixel(p.buffer()[(size_t)y * w + x], s, eff, c.blend);
             }
         return;
     }

@@ -160,7 +160,34 @@ CMakeFiles/goby-native.dir/src/core/Model.cpp.obj: ../src/core/Model.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
-  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/istream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ios \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/system_error \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/error_constants.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/stdexcept \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/streambuf \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/wctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_inline.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ostream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/istream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/codecvt.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/basic_file.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc
 
 CMakeFiles/goby-native.dir/src/core/Project.cpp.obj: ../src/core/Project.cpp \
   ../src/core/Project.h \
@@ -310,7 +337,23 @@ CMakeFiles/goby-native.dir/src/core/Project.cpp.obj: ../src/core/Project.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/sstream \
-  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/sstream.tcc
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/sstream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cmath \
+  /workspace/mingw64/usr/share/mingw-w64/include/math.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/specfun.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/limits \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/gamma.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/special_function_util.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/bessel_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/beta_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/ell_integral.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/exp_integral.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/hypergeometric.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/legendre_function.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc
 
 CMakeFiles/goby-native.dir/src/main.cpp.obj: ../src/main.cpp \
   ../src/platform/Window.h \
@@ -508,6 +551,30 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: ../src/main.cpp \
   /workspace/mingw64/usr/share/mingw-w64/include/string.h \
   /workspace/mingw64/usr/share/mingw-w64/include/sec_api/string_s.h \
   ../src/core/Project.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/istream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ios \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/streambuf \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/wctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_inline.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ostream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/istream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/codecvt.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/basic_file.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
   ../src/media/ImageCache.h \
   ../src/ui/Overlay.h \
   ../src/platform/Paths.h \
@@ -4055,11 +4122,11 @@ CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj: ../src/ui/TextShaper.cpp \
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h:
 
-../src/platform/Paths.h:
-
 /workspace/mingw64/usr/share/mingw-w64/include/pshpack8.h:
 
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream:
+
+../src/platform/Paths.h:
 
 ../src/media/ImageCache.h:
 

@@ -87,6 +87,11 @@ enum Action {
     ActSaveTemplate,
     ActLoadTemplate,
     ActSwapMedia,
+    ActGainUp, ActGainDown, ActFadeInUp, ActFadeInDown, ActFadeOutUp, ActFadeOutDown,
+    ActGateUp, ActGateDown, ActBassUp, ActBassDown, ActTrebleUp, ActTrebleDown,
+    ActCompUp, ActCompDown, ActNormalize, ActDetectBeats, ActExportWav,
+    ActMasterUp, ActMasterDown,
+    ActThemeDark, ActThemeNeutral,
     ActDialogConfirm,
     ActDialogFocus,
     ActDialogCancel,
@@ -179,6 +184,12 @@ private:
     void runAction(int action);
     int hotAt(int x, int y) const;
     void addHot(int x, int y, int w, int h, int action, bool enabled = true);
+    // Small stroke icons for the toolbar and the track headers.
+    void iconSplit(Painter& p, int x, int y, uint32_t c);
+    void iconCopy(Painter& p, int x, int y, uint32_t c);
+    void iconTrash(Painter& p, int x, int y, uint32_t c);
+    void iconSnap(Painter& p, int x, int y, uint32_t c);
+    void iconTrack(Painter& p, int x, int y, int type, uint32_t c);
 
     TimelineModel model_;
     Painter* painter_ = nullptr;
@@ -191,6 +202,7 @@ private:
     double scroll_ = 0.0;   // seconds at the left edge of the lanes
 
     int selTrack_ = -1, selClip_ = -1;
+    int hoverAction_ = ActNone;   // which control the pointer is over
 
     enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight, Layer };
     Drag drag_ = Drag::None;

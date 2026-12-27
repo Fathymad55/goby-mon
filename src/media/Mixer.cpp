@@ -1,0 +1,243 @@
+#include "media/Mixer.h"
+
+#include "media/Streams.h"
+#include "platform/Process.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace goby {
+namespace {
+
+// One-pole shelf used for the bass and treble controls.
+struct Tone {
+    float lowState = 0.0f;
+};
+
+} // namespace
+
+bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
+    out.clear();
+    if (c.srcPath.empty() || c.duration <= 0.0) return false;
+    std::vector<std::string> args = {
+        ffmpegBinary(), "-nostdin", "-loglevel", "error",
+        "-ss", num6(c.inPoint), "-t", num6(c.duration), "-i", c.srcPath,
+        "-vn", "-ac", std::to_string(kMixChannels), "-ar", std::to_string(kMixRate),
+        "-f", "wav", "-",
+    };
+    ChildProcess proc;
+    if (!spawnProcess(args, proc)) return false;
+    if (!skipWavHeader(proc)) {
+        closeProcess(proc);
+        return false;
+    }
+    std::vector<int16_t> chunk(8192 * kMixChannels);
+    for (;;) {
+        long n = readProcess(proc, chunk.data(), chunk.size() * sizeof(int16_t));
+        if (n <= 0) break;
+        size_t samples = (size_t)n / sizeof(int16_t);
+        for (size_t i = 0; i < samples; ++i) out.push_back((float)chunk[i] / 32768.0f);
+    }
+    closeProcess(proc);
+    return !out.empty();
+}
+
+void processClipAudio(const Clip& c, std::vector<float>& s) {
+    if (s.empty()) return;
+    const size_t frames = s.size() / kMixChannels;
+
+    // Noise gate: anything under the threshold is pushed down, with a short
+    // release so it does not chatter.
+    if (c.gate > 0.001) {
+        float threshold = (float)c.gate * 0.25f;
+        float env = 0.0f;
+        for (size_t i = 0; i < frames; ++i) {
+            float peak = std::max(std::fabs(s[i * 2]), std::fabs(s[i * 2 + 1]));
+            env = peak > env ? peak : env * 0.9995f;
+            if (env < threshold) {
+                float g = env / std::max(1e-5f, threshold);
+                s[i * 2] *= g;
+                s[i * 2 + 1] *= g;
+            }
+        }
+    }
+
+    // Tone: a one-pole split into low and high bands, each with its own gain.
+    if (std::fabs(c.bass) > 0.01 || std::fabs(c.treble) > 0.01) {
+        float lowGain = std::pow(10.0f, (float)c.bass / 20.0f);
+        float highGain = std::pow(10.0f, (float)c.treble / 20.0f);
+        float low = 0.0f, low2 = 0.0f;
+        for (size_t i = 0; i < frames; ++i) {
+            for (int ch = 0; ch < 2; ++ch) {
+                float x = s[i * 2 + ch];
+                float& state = ch == 0 ? low : low2;
+                state += 0.05f * (x - state);      // ~300 Hz at 48 kHz
+                float lowBand = state;
+                float highBand = x - state;
+                s[i * 2 + ch] = lowBand * lowGain + highBand * highGain;
+            }
+        }
+    }
+
+    // Compression: pull the loud parts down towards a 0.7 ceiling.
+    if (c.comp > 0.001) {
+        float amount = (float)c.comp;
+        for (size_t i = 0; i < s.size(); ++i) {
+            float x = s[i];
+            float ax = std::fabs(x);
+            if (ax > 0.5f) {
+                float target = 0.5f + (ax - 0.5f) * (1.0f - 0.7f * amount);
+                x = x < 0 ? -target : target;
+            }
+            s[i] = x;
+        }
+    }
+
+    // Fades, then the clip's own fader.
+    size_t fadeInFrames = (size_t)std::max(0.0, c.fadeIn * kMixRate);
+    size_t fadeOutFrames = (size_t)std::max(0.0, c.fadeOut * kMixRate);
+    for (size_t i = 0; i < frames; ++i) {
+        float g = (float)c.audioGain;
+        if (fadeInFrames > 0 && i < fadeInFrames) g *= (float)i / (float)fadeInFrames;
+        if (fadeOutFrames > 0 && i + fadeOutFrames > frames)
+            g *= (float)(frames - i) / (float)fadeOutFrames;
+        s[i * 2] *= g;
+        s[i * 2 + 1] *= g;
+    }
+
+    // Normalise: bring the loudest peak up to 0.89 (about -1 dBFS).
+    if (c.normalize) {
+        float peak = 0.0f;
+        for (float v : s) peak = std::max(peak, std::fabs(v));
+        if (peak > 0.001f) {
+            float k = 0.89f / peak;
+            for (float& v : s) v *= k;
+        }
+    }
+}
+
+void mixTimeline(const TimelineModel& model, std::vector<float>& mix) {
+    size_t frames = (size_t)std::ceil(model.duration() * kMixRate);
+    mix.assign(frames * kMixChannels, 0.0f);
+
+    bool anySolo = false;
+    for (const auto& tr : model.tracks)
+        if (tr.solo) anySolo = true;
+
+    for (const auto& tr : model.tracks) {
+        if (tr.kind != TrackKind::Audio && tr.kind != TrackKind::Video) continue;
+        if (tr.mute) continue;
+        if (anySolo && !tr.solo) continue;
+
+        std::vector<float> bus(frames * kMixChannels, 0.0f);
+        bool busUsed = false;
+        for (const auto& c : tr.clips) {
+            if (c.type == ClipType::Text) continue;
+            std::vector<float> samples;
+            if (!decodeClipAudio(c, samples)) continue;
+            processClipAudio(c, samples);
+            size_t startFrame = (size_t)std::max(0.0, c.start * kMixRate);
+            for (size_t i = 0; i + 1 < samples.size(); i += 2) {
+                size_t frame = startFrame + i / 2;
+                if (frame >= frames) break;
+                bus[frame * 2] += samples[i];
+                bus[frame * 2 + 1] += samples[i + 1];
+            }
+            busUsed = true;
+        }
+        if (!busUsed) continue;
+
+        // Fader, pan (constant power) and the master fader on the way out.
+        double vol = tr.volume * model.masterVolume;
+        double pan = std::max(-1.0, std::min(1.0, tr.pan));
+        double leftGain = vol * std::cos((pan + 1.0) * 3.14159265358979 / 4.0);
+        double rightGain = vol * std::sin((pan + 1.0) * 3.14159265358979 / 4.0);
+        for (size_t i = 0; i < frames; ++i) {
+            mix[i * 2] += (float)(bus[i * 2] * leftGain);
+            mix[i * 2 + 1] += (float)(bus[i * 2 + 1] * rightGain);
+        }
+    }
+
+    // Keep the sum inside the format's range without hard clipping the whole mix.
+    for (float& v : mix) v = std::max(-1.0f, std::min(1.0f, v));
+}
+
+bool writeWav16(const std::string& path, const std::vector<float>& samples, int rate, int channels) {
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) return false;
+    uint32_t dataBytes = (uint32_t)(samples.size() * 2);
+    uint32_t byteRate = (uint32_t)(rate * channels * 2);
+    uint16_t blockAlign = (uint16_t)(channels * 2);
+    auto u32 = [&](uint32_t v) { fwrite(&v, 4, 1, f); };
+    auto u16 = [&](uint16_t v) { fwrite(&v, 2, 1, f); };
+    fwrite("RIFF", 1, 4, f);
+    u32(36 + dataBytes);
+    fwrite("WAVEfmt ", 1, 8, f);
+    u32(16);
+    u16(1);
+    u16((uint16_t)channels);
+    u32((uint32_t)rate);
+    u32(byteRate);
+    u16(blockAlign);
+    u16(16);
+    fwrite("data", 1, 4, f);
+    u32(dataBytes);
+    for (float v : samples) {
+        int s = (int)std::lround(std::max(-1.0f, std::min(1.0f, v)) * 32767.0f);
+        int16_t s16 = (int16_t)s;
+        fwrite(&s16, 2, 1, f);
+    }
+    fclose(f);
+    return true;
+}
+
+std::vector<double> detectBeats(const std::vector<float>& samples, int rate) {
+    std::vector<double> beats;
+    if (samples.size() < (size_t)rate) return beats;
+    const size_t hop = (size_t)rate / 100;   // 10 ms windows
+    std::vector<float> energy;
+    for (size_t i = 0; i + hop <= samples.size(); i += hop) {
+        float sum = 0.0f;
+        for (size_t k = 0; k < hop; ++k) sum += samples[i + k] * samples[i + k];
+        energy.push_back(std::sqrt(sum / (float)hop));
+    }
+    if (energy.empty()) return beats;
+
+    // A beat is a local peak clearly above the running average, with a minimum
+    // spacing so a single hit does not register twice.
+    float avg = 0.0f;
+    int sinceLast = 1000;
+    for (size_t i = 0; i < energy.size(); ++i) {
+        avg = avg * 0.96f + energy[i] * 0.04f;
+        if (i > 2 && i + 2 < energy.size() && sinceLast > 18) {
+            bool peak = energy[i] > energy[i - 1] && energy[i] >= energy[i + 1];
+            if (peak && energy[i] > avg * 1.6f && energy[i] > 0.02f) {
+                beats.push_back((double)i * (double)hop / (double)rate);
+                sinceLast = 0;
+            }
+        }
+        ++sinceLast;
+    }
+    return beats;
+}
+
+int addBeatMarkers(TimelineModel& model, const Clip& c) {
+    std::vector<float> samples;
+    if (!decodeClipAudio(c, samples)) return 0;
+    // detectBeats wants one channel; the left channel is enough for tempo.
+    std::vector<float> mono;
+    mono.reserve(samples.size() / 2);
+    for (size_t i = 0; i + 1 < samples.size(); i += 2) mono.push_back(samples[i]);
+    std::vector<double> beats = detectBeats(mono, kMixRate);
+    for (double b : beats) {
+        Marker m;
+        m.t = c.start + b;
+        m.name = "beat";
+        model.markers.push_back(m);
+    }
+    return (int)beats.size();
+}
+
+} // namespace goby

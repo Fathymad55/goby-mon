@@ -70,6 +70,9 @@ public:
     void drawImageFit(const uint32_t* src, int sw, int sh, int dx, int dy, int dw, int dh);
 
     void setFont(Font* f) { font_ = f; }
+    // In mask mode glyphs are written as white coverage instead of the text
+    // colour, so a caller can composite them over a picture.
+    void setMaskMode(bool on) { maskMode_ = on; }
     Font* font() const { return font_; }
     void setShaper(TextShaper* s) { shaper_ = s; }
 
@@ -87,6 +90,7 @@ private:
     uint32_t* buf_;
     int w_, h_;
     Font* font_ = nullptr;
+    bool maskMode_ = false;
     TextShaper* shaper_ = nullptr;
 };
 

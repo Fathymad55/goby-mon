@@ -277,6 +277,33 @@ src/media/ImageCache.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.s
 .PHONY : src/media/ImageCache.cpp.s
 
+src/media/Mixer.obj: src/media/Mixer.cpp.obj
+.PHONY : src/media/Mixer.obj
+
+# target to build an object file
+src/media/Mixer.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Mixer.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Mixer.cpp.obj
+.PHONY : src/media/Mixer.cpp.obj
+
+src/media/Mixer.i: src/media/Mixer.cpp.i
+.PHONY : src/media/Mixer.i
+
+# target to preprocess a source file
+src/media/Mixer.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Mixer.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Mixer.cpp.i
+.PHONY : src/media/Mixer.cpp.i
+
+src/media/Mixer.s: src/media/Mixer.cpp.s
+.PHONY : src/media/Mixer.s
+
+# target to generate assembly for a file
+src/media/Mixer.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Mixer.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Mixer.cpp.s
+.PHONY : src/media/Mixer.cpp.s
+
 src/media/Streams.obj: src/media/Streams.cpp.obj
 .PHONY : src/media/Streams.obj
 
@@ -572,6 +599,9 @@ help:
 	@echo "... src/media/ImageCache.obj"
 	@echo "... src/media/ImageCache.i"
 	@echo "... src/media/ImageCache.s"
+	@echo "... src/media/Mixer.obj"
+	@echo "... src/media/Mixer.i"
+	@echo "... src/media/Mixer.s"
 	@echo "... src/media/Streams.obj"
 	@echo "... src/media/Streams.i"
 	@echo "... src/media/Streams.s"

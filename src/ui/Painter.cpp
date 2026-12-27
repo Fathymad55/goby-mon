@@ -181,7 +181,7 @@ void Painter::drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, 
             if (pxx < 0 || pxx >= w_) continue;
             int a = g->bitmap[(size_t)gy * g->w + gx];
             if (!a) continue;
-            row[pxx] = blend(row[pxx], color, a);
+            row[pxx] = maskMode_ ? withAlpha(0x00ffffffu, a) : blend(row[pxx], color, a);
         }
     }
 }

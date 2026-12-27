@@ -14,7 +14,9 @@
 #include "core/Project.h"
 #include <fstream>
 #include "media/ImageCache.h"
+#include "media/Mixer.h"
 #include "ui/Compositor.h"
+#include "ui/Theme.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
 #include "ui/TextShaper.h"
@@ -576,6 +578,95 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(late > early + 50, "typewriter reveals more text as the clip plays", animDet);
     }
 
+
+    // Audio: clip processing, the track bus and the mixer.
+    {
+        std::string tmp5 = ".";
+        if (const char* t6 = std::getenv("TMPDIR")) tmp5 = t6;
+        else if (const char* t6 = std::getenv("TEMP")) tmp5 = t6;
+        std::vector<float> tone(48000 * 2, 0.5f);   // one second of steady level
+        goby::Clip ac;
+        ac.audioGain = 0.5;
+        goby::processClipAudio(ac, tone);
+        float afterGain = tone[tone.size() - 2];
+        char adet[96];
+        snprintf(adet, sizeof adet, "0.50 -> %.2f with gain 0.5", afterGain);
+        check(std::fabs(afterGain - 0.25f) < 0.01f, "clip gain scales the samples", adet);
+
+        std::vector<float> faded(48000 * 2, 0.8f);
+        goby::Clip fc;
+        fc.fadeIn = 0.5;
+        fc.fadeOut = 0.5;
+        goby::processClipAudio(fc, faded);
+        float atStart = faded[10];
+        float atMiddle = faded[(faded.size() / 2) & ~1u];
+        float atEnd = faded[faded.size() - 2];
+        char fdet[128];
+        snprintf(fdet, sizeof fdet, "start %.2f, middle %.2f, end %.2f", atStart, atMiddle, atEnd);
+        check(atStart < 0.05f && atMiddle > 0.7f && atEnd < 0.05f, "fade in and out shape the clip", fdet);
+
+        std::vector<float> noisy(48000 * 2, 0.0f);
+        for (size_t i = 0; i < noisy.size(); ++i) noisy[i] = 0.02f;   // quiet hiss
+        goby::Clip gc;
+        gc.gate = 0.5;
+        goby::processClipAudio(gc, noisy);
+        float afterGate = 0.0f;
+        for (float v : noisy) afterGate = std::max(afterGate, std::fabs(v));
+        char gdet2[96];
+        snprintf(gdet2, sizeof gdet2, "peak %.3f after the gate", afterGate);
+        check(afterGate < 0.01f, "the noise gate pushes hiss down", gdet2);
+
+        std::vector<float> quiet(48000 * 2, 0.2f);
+        goby::Clip nc;
+        nc.normalize = true;
+        goby::processClipAudio(nc, quiet);
+        float peakAfter = 0.0f;
+        for (float v : quiet) peakAfter = std::max(peakAfter, std::fabs(v));
+        char ndet[96];
+        snprintf(ndet, sizeof ndet, "peak %.2f after normalise", peakAfter);
+        check(std::fabs(peakAfter - 0.89f) < 0.02f, "normalise brings the clip to -1 dBFS", ndet);
+
+        // A click track at 2 beats per second should come back as beats.
+        std::vector<float> clicks((size_t)goby::kMixRate * 4, 0.0f);
+        for (int b = 0; b < 8; ++b) {
+            size_t at2 = (size_t)(b * 0.5 * goby::kMixRate);
+            for (size_t k = 0; k < 400 && at2 + k < clicks.size(); ++k)
+                clicks[at2 + k] = 0.9f * (1.0f - (float)k / 400.0f);
+        }
+        std::vector<double> beats = goby::detectBeats(clicks, goby::kMixRate);
+        char bdet3[96];
+        snprintf(bdet3, sizeof bdet3, "%zu beats found in 8 clicks", beats.size());
+        check(beats.size() >= 6 && beats.size() <= 10, "beat detection finds the click track", bdet3);
+
+        // The mixer honours a muted track and the faders.
+        goby::TimelineModel mm2 = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::vector<float> mixed;
+        goby::mixTimeline(mm2, mixed);
+        double energy = 0.0;
+        for (float v : mixed) energy += std::fabs(v);
+        for (auto& tr : mm2.tracks) tr.mute = true;
+        std::vector<float> muted;
+        goby::mixTimeline(mm2, muted);
+        double mutedEnergy = 0.0;
+        for (float v : muted) mutedEnergy += std::fabs(v);
+        char mdet[128];
+        snprintf(mdet, sizeof mdet, "energy %.1f, muted %.1f", energy, mutedEnergy);
+        check(energy > 100.0 && mutedEnergy == 0.0, "the mixer sums audio and honours mute", mdet);
+
+        std::string wavOut = tmp5 + "/goby-mix.wav";
+        bool wavOk = goby::writeWav16(wavOut, mixed, goby::kMixRate, goby::kMixChannels);
+        long wavBytes = 0;
+        if (FILE* wf = fopen(wavOut.c_str(), "rb")) {
+            fseek(wf, 0, SEEK_END);
+            wavBytes = ftell(wf);
+            fclose(wf);
+        }
+        char wdet[96];
+        snprintf(wdet, sizeof wdet, "%ld bytes for %zu samples", wavBytes, mixed.size());
+        check(wavOk && wavBytes == 44 + (long)mixed.size() * 2, "WAV export writes the whole mix", wdet);
+        remove(wavOut.c_str());
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -592,6 +683,7 @@ int main(int argc, char** argv) {
     std::string imagePath;
     bool demoM2 = false;
     bool demoM3 = false;
+    int themeIndex = -1;
     double textAt = 0.0;
 
     for (int i = 1; i < argc; ++i) {
@@ -606,6 +698,7 @@ int main(int argc, char** argv) {
         else if (a == "--image" && i + 1 < argc) imagePath = argv[++i];
         else if (a == "--demo-m2") demoM2 = true;
         else if (a == "--demo-m3") demoM3 = true;
+        else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
             fprintf(stderr,
@@ -653,6 +746,7 @@ int main(int argc, char** argv) {
     }
     if (demoM2) app.applyDemoM2();
     if (demoM3) app.applyDemoM3();
+    if (themeIndex >= 0) goby::setTheme(themeIndex);
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
     if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);
     if (autoplay) {
