@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <thread>
@@ -100,6 +101,54 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
     double peak = audio.peak();
     audio.stop();
     check(aok && peak > 0.01, "audio pipeline delivers PCM", std::to_string(peak));
+
+
+    // Export a contiguous two-clip project (plus its audio lane) and walk every
+    // frame of the result: a black frame where the timeline has content means
+    // the encoder lost frames, which a single-frame spot check never catches.
+    {
+        goby::TimelineModel x = goby::TimelineModel::demoProject(mediaA, mediaB);
+        x.tracks[0].clips[0].start = x.tracks[1].clips[0].duration;  // butt the clips together
+        // Trim the audio lane to the video so the project ends on picture: the
+        // check is about frames lost where the timeline has content, and an
+        // audio-only tail is meant to be black.
+        x.tracks[2].clips[0].duration = x.tracks[0].clips[0].start + x.tracks[0].clips[0].duration -
+                                        x.tracks[2].clips[0].start;
+        std::string tmpDir = ".";
+        if (const char* t = std::getenv("TMPDIR")) tmpDir = t;
+        else if (const char* t = std::getenv("TEMP")) tmpDir = t;
+        std::string out = tmpDir + "/goby-selftest-export.mp4";
+        std::atomic<float> prog{0.0f};
+        goby::ExportResult r = goby::exportProject(x, out, 320, 180, 30.0, &prog);
+        int total = 0, black = 0, run = 0, longestRun = 0;
+        if (r.ok) {
+            goby::VideoStream chk;
+            if (chk.start(out, 0.0, 160, 90, 30.0)) {
+                goby::VideoFrame cf;
+                while (chk.pull(cf)) {
+                    if (cf.w <= 0) break;
+                    double sum = 0.0;
+                    for (uint32_t px : cf.pixels) sum += (double)(((px >> 16) & 255) + ((px >> 8) & 255) + (px & 255)) / 3.0;
+                    double mean = sum / (double)cf.pixels.size();
+                    ++total;
+                    if (mean < 8.0) {
+                        ++black;
+                        if (++run > longestRun) longestRun = run;
+                    } else {
+                        run = 0;
+                    }
+                }
+            }
+        }
+        double ratio = total > 0 ? (double)black / (double)total : 1.0;
+        double longestSec = longestRun / 30.0;
+        char detail[160];
+        snprintf(detail, sizeof detail, "%d/%d frames black (%.2f%%), longest run %.2fs", black, total,
+                 ratio * 100.0, longestSec);
+        check(r.ok && total > 0 && ratio <= 0.005 && longestSec <= 0.1,
+              "exported file has no black frames where the timeline has content", detail);
+        remove(out.c_str());
+    }
 
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;

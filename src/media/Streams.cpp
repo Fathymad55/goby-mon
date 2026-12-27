@@ -113,12 +113,28 @@ void VideoStream::readerLoop() {
     std::vector<uint8_t> raw(frameBytes);
     std::vector<uint32_t> rgba((size_t)width_ * height_);
     long index = 0;
+    // Diagnostics: GOBY_READ_CHUNK limits each read, GOBY_DUMP_FRAMES writes the
+    // first frames exactly as they arrived so they can be compared byte for byte.
+    size_t readChunk = frameBytes;
+    if (const char* c = std::getenv("GOBY_READ_CHUNK")) {
+        long v = atol(c);
+        if (v > 0) readChunk = (size_t)v;
+    }
+    const char* dumpPath = std::getenv("GOBY_DUMP_FRAMES");
     while (running_) {
         size_t got = 0;
         while (got < frameBytes) {
-            long n = readProcess(*proc, raw.data() + got, frameBytes - got);
+            size_t want = frameBytes - got;
+            if (want > readChunk) want = readChunk;
+            long n = readProcess(*proc, raw.data() + got, want);
             if (n <= 0) { running_ = false; cv_.notify_all(); return; }
             got += (size_t)n;
+        }
+        if (dumpPath && index < 3) {
+            char path[512];
+            snprintf(path, sizeof path, "%s-%ld.rgb", dumpPath, index);
+            FILE* f = fopen(path, "wb");
+            if (f) { fwrite(raw.data(), 1, frameBytes, f); fclose(f); }
         }
         for (size_t i = 0, p = 0; i < rgba.size(); ++i, p += 3)
             rgba[i] = ((uint32_t)raw[p] << 16) | ((uint32_t)raw[p + 1] << 8) | raw[p + 2];

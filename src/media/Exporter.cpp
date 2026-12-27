@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -103,6 +104,44 @@ std::string pickVideoCodec() {
     return "mpeg4";
 }
 
+namespace {
+
+// BT.601 limited-range RGB -> YUV420p, the same matrix FFmpeg's swscale uses
+// for SD/HD content, so colours match what the old pipeline produced.
+void rgbToYuv420p(const uint8_t* rgb, int w, int h, uint8_t* out) {
+    const int ySize = w * h;
+    uint8_t* yp = out;
+    uint8_t* up = out + ySize;
+    uint8_t* vp = up + ySize / 4;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const uint8_t* p = rgb + ((size_t)y * w + x) * 3;
+            int r = p[0], g = p[1], b = p[2];
+            int Y = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
+            yp[(size_t)y * w + x] = (uint8_t)(Y < 0 ? 0 : (Y > 255 ? 255 : Y));
+        }
+    }
+    for (int y = 0; y < h; y += 2) {
+        for (int x = 0; x < w; x += 2) {
+            int rs = 0, gs = 0, bs = 0;
+            for (int dy = 0; dy < 2; ++dy) {
+                for (int dx = 0; dx < 2; ++dx) {
+                    const uint8_t* p = rgb + ((size_t)(y + dy) * w + (x + dx)) * 3;
+                    rs += p[0]; gs += p[1]; bs += p[2];
+                }
+            }
+            int r = rs / 4, g = gs / 4, b = bs / 4;
+            int U = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
+            int V = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
+            size_t i = (size_t)(y / 2) * (w / 2) + (x / 2);
+            up[i] = (uint8_t)(U < 0 ? 0 : (U > 255 ? 255 : U));
+            vp[i] = (uint8_t)(V < 0 ? 0 : (V > 255 ? 255 : V));
+        }
+    }
+}
+
+} // namespace
+
 } // namespace
 
 ExportResult exportProject(const TimelineModel& model, const std::string& outPath, int width,
@@ -127,13 +166,25 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
 
     // 2. Encoder.
     result.codec = pickVideoCodec();
+    // The bundled Windows FFmpeg is built without x86asm and its swscale
+    // produces corrupted rgb24 -> yuv420p output (verified: identical input
+    // bytes, striped frames). So we do the RGB -> YUV420p conversion here and
+    // hand FFmpeg frames that need no colour conversion at all.
+    const bool even = (width % 2 == 0) && (height % 2 == 0);
     std::vector<std::string> args = {
         ffmpegBinary(), "-y", "-loglevel", "error",
-        "-f", "rawvideo", "-pix_fmt", "rgb24",
+        "-f", "rawvideo", "-pix_fmt", even ? "yuv420p" : "rgb24",
         "-s", std::to_string(width) + "x" + std::to_string(height),
-        "-r", num6(fps), "-i", "-",
+        // pipe:0 rather than "-": the Windows FFmpeg build only opens the pipe
+        // protocol by that explicit name.
+        "-r", num6(fps), "-i", "pipe:0",
         "-i", wavPath,
+        // Frames are already YUV420p (BT.601 limited range) when we convert
+        // them, so tell FFmpeg exactly what they are and stop it converting
+        // again.
         "-c:v", result.codec, "-q:v", "3", "-pix_fmt", "yuv420p",
+        "-colorspace", "smpte170m", "-color_primaries", "smpte170m",
+        "-color_trc", "smpte170m", "-color_range", "tv",
         "-c:a", "aac", "-b:a", "160k", "-shortest", outPath,
     };
     ChildProcess enc;
@@ -146,6 +197,7 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     std::vector<uint32_t> fb((size_t)width * height);
     Painter painter(fb.data(), width, height);
     std::vector<uint8_t> rgb((size_t)width * height * 3);
+    std::vector<uint8_t> yuv((size_t)width * height * 3 / 2);
 
     int frameCount = (int)std::ceil(duration * fps);
     VideoStream stream;
@@ -177,7 +229,34 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
             rgb[p * 3 + 1] = (uint8_t)((c >> 8) & 255);
             rgb[p * 3 + 2] = (uint8_t)(c & 255);
         }
-        if (!writeProcess(enc, rgb.data(), rgb.size())) { failed = true; break; }
+        const uint8_t* payload = rgb.data();
+        size_t payloadBytes = rgb.size();
+        if (even) {
+            rgbToYuv420p(rgb.data(), width, height, yuv.data());
+            payload = yuv.data();
+            payloadBytes = yuv.size();
+        }
+        if (const char* dy = std::getenv("GOBY_DUMP_YUV")) {
+            if (i < 2 && even) {
+                char path[512];
+                snprintf(path, sizeof path, "%s-%d.yuv", dy, i);
+                if (FILE* df = fopen(path, "wb")) {
+                    fwrite(yuv.data(), 1, yuv.size(), df);
+                    fclose(df);
+                }
+            }
+        }
+        if (const char* dw = std::getenv("GOBY_DUMP_WRITE")) {
+            if (i < 2) {
+                char path[512];
+                snprintf(path, sizeof path, "%s-%d.rgb", dw, i);
+                if (FILE* df = fopen(path, "wb")) {
+                    fwrite(rgb.data(), 1, rgb.size(), df);
+                    fclose(df);
+                }
+            }
+        }
+        if (!writeProcess(enc, payload, payloadBytes)) { failed = true; break; }
         if (progress) progress->store((float)(i + 1) / (float)frameCount);
     }
 

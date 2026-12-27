@@ -38,8 +38,11 @@ bool spawnProcess(const std::vector<std::string>& args, ChildProcess& out) {
     STARTUPINFOA si{};
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
+    // stderr must not share the pipe: any diagnostic byte would land in the
+    // middle of the frame stream and shift every row after it.
+    HANDLE nulErr = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
     si.hStdOutput = writeEnd;
-    si.hStdError = writeEnd;
+    si.hStdError = nulErr;
     si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
 
     PROCESS_INFORMATION pi{};
@@ -48,6 +51,7 @@ bool spawnProcess(const std::vector<std::string>& args, ChildProcess& out) {
     BOOL ok = CreateProcessA(nullptr, mutableCmd.data(), nullptr, nullptr, TRUE,
                              CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
     CloseHandle(writeEnd);
+    if (nulErr != INVALID_HANDLE_VALUE) CloseHandle(nulErr);
     if (!ok) {
         CloseHandle(readEnd);
         return false;

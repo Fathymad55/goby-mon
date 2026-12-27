@@ -230,7 +230,14 @@ void App::retargetIfNeeded() {
 void App::playerLoop() {
     while (playerRun_) {
         VideoFrame f;
-        if (!video_.pull(f)) break;
+        if (!video_.pull(f)) {
+            // A clip switch stops the stream from retargetIfNeeded(), which
+            // makes pull() return false. That is not the end of playback: keep
+            // the thread alive so the next clip's frames are still consumed.
+            if (!playerRun_) break;
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            continue;
+        }
         double target = playFrom_ + f.time;
         while (playerRun_) {
             if (!playing_) break;
