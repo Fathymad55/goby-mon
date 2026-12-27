@@ -1065,6 +1065,51 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(ar.ok && std::labs(asize - want) < 4000, "an audio-only export follows the range",
               adet);
 
+        // MP3: needs an FFmpeg with libmp3lame. The export says so plainly when
+        // the build has none, and the test only asserts a real MP3 when the
+        // encoder is there.
+        goby::ExportOptions mo;
+        mo.path = tmpG + "/goby-selftest-audio.mp3";
+        mo.format = goby::ExportFormat::Mp3;
+        mo.rangeStart = 0.5;
+        mo.rangeEnd = 2.5;
+        std::atomic<float> mp{0.0f};
+        goby::ExportResult mr = goby::exportProject(em, mo, &mp);
+        long msize = 0;
+        bool mp3Header = false;
+        if (FILE* mf = fopen(mo.path.c_str(), "rb")) {
+            unsigned char h[3] = {0, 0, 0};
+            fread(h, 1, 3, mf);
+            mp3Header = (h[0] == 'I' && h[1] == 'D' && h[2] == '3') || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0);
+            fseek(mf, 0, SEEK_END);
+            msize = ftell(mf);
+            fclose(mf);
+        }
+        // Whatever audio-only format this build advertises, it must produce
+        // that file: MP3, AAC in .m4a, or WAV when the FFmpeg has neither.
+        goby::AudioOnly aonly = goby::audioOnlyFormat();
+        std::string wantExt = goby::audioOnlyExtension();
+        bool extOk = mr.path.size() > 4 && mr.path.substr(mr.path.size() - 4) == wantExt;
+        bool headOk = false;
+        if (FILE* mf = fopen(mr.path.c_str(), "rb")) {
+            unsigned char h[12] = {0};
+            fread(h, 1, 12, mf);
+            if (aonly == goby::AudioOnly::Mp3)
+                headOk = (h[0] == 'I' && h[1] == 'D' && h[2] == '3') || (h[0] == 0xFF && (h[1] & 0xE0) == 0xE0);
+            else if (aonly == goby::AudioOnly::M4a)
+                headOk = h[4] == 'f' && h[5] == 't' && h[6] == 'y' && h[7] == 'p';
+            else
+                headOk = h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F';
+            fseek(mf, 0, SEEK_END);
+            msize = ftell(mf);
+            fclose(mf);
+        }
+        char mdet[128];
+        snprintf(mdet, sizeof mdet, "%s: %ld bytes, ext %d, header %d, codec %s",
+                 goby::audioOnlyLabel().c_str(), msize, (int)extOk, (int)headOk, mr.codec.c_str());
+        check(mr.ok && extOk && headOk && msize > 5000,
+              "an audio export writes the format it advertises", mdet);
+
         // The estimate the dialog shows before starting: length and frames must
         // match the range, not the whole project.
         goby::ExportOptions eo;

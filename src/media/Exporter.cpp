@@ -83,7 +83,7 @@ const std::string& encoderList() {
     return all;
 }
 
-bool hasEncoder(const char* name) {
+bool hasEncoderImpl(const char* name) {
     const std::string& all = encoderList();
     std::string needle = std::string(" ") + name + " ";
     if (all.find(needle) != std::string::npos) return true;
@@ -99,13 +99,13 @@ std::string pickVideoCodec(bool gpu, bool* gpuUsed) {
     if (gpuUsed) *gpuUsed = false;
     if (gpu) {
         for (const char* name : {"h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi"}) {
-            if (hasEncoder(name)) {
+            if (hasEncoderImpl(name)) {
                 if (gpuUsed) *gpuUsed = true;
                 return name;
             }
         }
     }
-    if (hasEncoder("libx264")) return "libx264";
+    if (hasEncoderImpl("libx264")) return "libx264";
     return "mpeg4";
 }
 
@@ -174,23 +174,40 @@ std::vector<int16_t> mixRange(const TimelineModel& model, double start, double e
 // WAV or MP3 from the mix. MP3 goes through FFmpeg's libmp3lame when the build
 // has it; the caller gets a clear error otherwise rather than a silent WAV.
 bool writeAudioOnly(const ExportOptions& o, const std::vector<int16_t>& samples, ExportResult* result) {
-    std::string wavPath = o.path;
-    if (o.format == ExportFormat::Mp3) wavPath = o.path + ".wav";
+    const AudioOnly target = o.format == ExportFormat::Wav ? AudioOnly::Wav : audioOnlyFormat();
+    std::string finalPath = o.path;
+    // The file that lands on disk carries the format that was really written.
+    {
+        size_t dot = finalPath.find_last_of('.');
+        size_t slash = finalPath.find_last_of("/\\");
+        if (dot != std::string::npos && (slash == std::string::npos || dot > slash))
+            finalPath = finalPath.substr(0, dot);
+        finalPath += audioOnlyExtension();
+    }
+    std::string wavPath = o.path + ".wav";
     if (!writeWav(wavPath, samples, kSampleRate, kChannels)) {
         result->error = "cannot write audio";
         return false;
     }
-    if (o.format == ExportFormat::Wav) {
+    result->path = finalPath;
+    if (target == AudioOnly::Wav) {
+        // No audio encoder in this FFmpeg: the WAV itself is the result, so the
+        // option still produces a playable file instead of an error.
+        if (wavPath != finalPath) {
+            // Windows rename will not overwrite, and a previous export leaves a
+            // file with this name behind, so clear the target first.
+            remove(finalPath.c_str());
+            if (rename(wavPath.c_str(), finalPath.c_str()) != 0) {
+                result->error = "cannot name the WAV";
+                return false;
+            }
+        }
         result->codec = "pcm_s16le";
         return true;
     }
-    if (!hasEncoder("libmp3lame")) {
-        remove(wavPath.c_str());
-        result->error = "this FFmpeg has no MP3 encoder";
-        return false;
-    }
     std::vector<std::string> args = {ffmpegBinary(), "-y", "-loglevel", "error", "-i", wavPath,
-                                     "-c:a", "libmp3lame", "-b:a", "192k", o.path};
+                                     "-c:a", target == AudioOnly::Mp3 ? "libmp3lame" : "aac",
+                                     "-b:a", "192k", finalPath};
     ChildProcess proc;
     bool ok = spawnProcess(args, proc);
     if (ok) {
@@ -200,22 +217,22 @@ bool writeAudioOnly(const ExportOptions& o, const std::vector<int16_t>& samples,
     }
     remove(wavPath.c_str());
     if (!ok) {
-        result->error = "cannot start the MP3 encoder";
+        result->error = "cannot start the audio encoder";
         return false;
     }
-    FILE* f = fopen(o.path.c_str(), "rb");
+    FILE* f = fopen(finalPath.c_str(), "rb");
     if (!f) {
-        result->error = "the MP3 encoder wrote nothing";
+        result->error = "the audio encoder wrote nothing";
         return false;
     }
     fseek(f, 0, SEEK_END);
     long size = ftell(f);
     fclose(f);
     if (size < 512) {
-        result->error = "the MP3 file came out empty";
+        result->error = "the audio file came out empty";
         return false;
     }
-    result->codec = "libmp3lame";
+    result->codec = target == AudioOnly::Mp3 ? "libmp3lame" : "aac";
     return true;
 }
 
@@ -232,6 +249,34 @@ void gifSize(int width, int height, int* outW, int* outH) {
 }
 
 } // namespace
+
+bool mp3EncoderAvailable() { return hasEncoderImpl("libmp3lame"); }
+
+AudioOnly audioOnlyFormat() {
+    // Only formats that really encode are offered. The bundled Windows FFmpeg
+    // lists an aac encoder it cannot actually run (an empty file comes out), so
+    // the ladder stops at MP3-or-WAV rather than advertising a broken option.
+    if (hasEncoderImpl("libmp3lame")) return AudioOnly::Mp3;
+    return AudioOnly::Wav;
+}
+
+std::string audioOnlyExtension() {
+    switch (audioOnlyFormat()) {
+        case AudioOnly::Mp3: return ".mp3";
+        case AudioOnly::M4a: return ".m4a";
+        case AudioOnly::Wav:
+        default: return ".wav";
+    }
+}
+
+std::string audioOnlyLabel() {
+    switch (audioOnlyFormat()) {
+        case AudioOnly::Mp3: return "MP3 صوت";
+        case AudioOnly::M4a: return "M4A صوت (AAC)";
+        case AudioOnly::Wav:
+        default: return "WAV صوت";
+    }
+}
 
 ExportEstimate estimateExport(const TimelineModel& model, const ExportOptions& o) {
     ExportEstimate e;
@@ -261,7 +306,8 @@ ExportEstimate estimateExport(const TimelineModel& model, const ExportOptions& o
             break;
         case ExportFormat::Mp3:
             e.bytes = (long long)(e.duration * 192000 / 8);
-            e.codec = "libmp3lame";
+            e.codec = audioOnlyFormat() == AudioOnly::Mp3 ? "libmp3lame"
+                    : audioOnlyFormat() == AudioOnly::M4a ? "aac (.m4a)" : "pcm_s16le (.wav)";
             break;
         case ExportFormat::Mp4:
         default: {

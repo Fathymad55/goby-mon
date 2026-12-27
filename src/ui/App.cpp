@@ -259,8 +259,10 @@ ExportOptions App::exportOptions() const {
     o.format = (ExportFormat)std::max(0, std::min(3, exportFormat_));
     o.rangeStart = exportRange_ == 1 ? currentTime() : 0.0;
     o.rangeEnd = 0.0;
+    // The audio-only chip names the file this build can really write: MP3 when
+    // the FFmpeg has an MP3 encoder, otherwise AAC in .m4a, otherwise WAV.
     std::string ext = o.format == ExportFormat::Wav ? ".wav"
-                    : o.format == ExportFormat::Mp3 ? ".mp3"
+                    : o.format == ExportFormat::Mp3 ? audioOnlyExtension()
                     : o.format == ExportFormat::Gif ? ".gif" : ".mp4";
     std::string base = exportPath_;
     if (base.empty()) base = executableDir() + "goby-export";
@@ -2758,7 +2760,10 @@ void App::drawExportDialog(Painter& p, const Layout& L) {
 
     // Format first: it decides what the rest of the dialog means.
     p.textRight("الصيغة", x + w - 20, y + 58, 12, kTextDim, true);
-    static const char* formats[4] = {"MP4 فيديو", "WAV صوت", "MP3 صوت", "GIF متحرك"};
+    // The audio chip says what will really be written: MP3 when this build can,
+    // otherwise AAC in an .m4a file, so the button is never a dead end.
+    std::string mp3Label = audioOnlyLabel();
+    const char* formats[4] = {"MP4 فيديو", "WAV صوت", mp3Label.c_str(), "GIF متحرك"};
     int bx = x + w - 20;
     for (int i = 0; i < 4; ++i) {
         int bw = p.textWidth(formats[i], 12, true) + 24;

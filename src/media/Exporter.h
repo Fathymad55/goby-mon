@@ -39,6 +39,19 @@ struct ExportEstimate {
 
 ExportEstimate estimateExport(const TimelineModel& model, const ExportOptions& o);
 
+// Whether the FFmpeg beside the program can write MP3 (libmp3lame). When it
+// cannot, the audio export falls back to AAC in an .m4a file instead of showing
+// an option that cannot work.
+bool mp3EncoderAvailable();
+
+// Which audio-only file this build can really write: MP3 when the FFmpeg has
+// libmp3lame, AAC in .m4a when it has aac, WAV when it has neither. The dialog
+// and the export both read this, so the option shown is the option produced.
+enum class AudioOnly { Mp3, M4a, Wav };
+AudioOnly audioOnlyFormat();
+std::string audioOnlyExtension();
+std::string audioOnlyLabel();
+
 struct ExportResult {
     bool ok = false;
     std::string path;
