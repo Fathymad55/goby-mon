@@ -1513,6 +1513,38 @@ void App::handleEvent(const InputEvent& ev) {
         case InputEvent::MouseDown: {
             if (ev.button != 1) break;
             dirty_ = true;
+            // A slider owns its rect: drag on the track, click the field to type.
+            for (int si = (int)sliders_.size() - 1; si >= 0; --si) {
+                const SliderHot& sh = sliders_[si];
+                if (ev.x < sh.x || ev.x >= sh.x + sh.w || ev.y < sh.y || ev.y >= sh.y + sh.h) continue;
+                double v = 0.0, lo = 0.0, hi = 1.0, step = 0.01;
+                if (!getParam(sh.param, &v, &lo, &hi, &step)) break;
+                double now = clockNow();
+                bool dbl = lastClickParam_ == sh.param && lastClickAt_ >= 0.0 && now - lastClickAt_ < 0.35;
+                lastClickParam_ = sh.param;
+                lastClickAt_ = now;
+                if (ev.x < sh.fieldX + sh.fieldW) {
+                    typingParam_ = sh.param;
+                    char buf[32];
+                    snprintf(buf, sizeof buf, "%.2f", v);
+                    typingBuf_ = buf;
+                } else if (dbl) {
+                    // Double-click returns the value the clip was selected with.
+                    pushUndo();
+                    setParam(sh.param, originalParam(sh.param));
+                } else {
+                    pushUndo();
+                    drag_ = Drag::Slider;
+                    sliderParam_ = sh.param;
+                    sliderStartVal_ = v;
+                    sliderLo_ = lo;
+                    sliderHi_ = hi;
+                    sliderStep_ = step;
+                    dragGrab_ = ev.x;
+                }
+                break;
+            }
+            if (drag_ == Drag::Slider || typingParam_ != 0) break;
             int hot = hotAt(ev.x, ev.y);
             if (hot >= 0) {
                 const Hot& h = hots_[hot];
@@ -1706,7 +1738,13 @@ void App::handleEvent(const InputEvent& ev) {
                 int act = hot >= 0 ? hots_[hot].action : ActNone;
                 if (act != hoverAction_) { hoverAction_ = act; dirty_ = true; }
             }
-            if (drag_ == Drag::Rubber) {
+            if (drag_ == Drag::Slider) {
+                int dx = ev.x - (int)dragGrab_;
+                double want = sliderValueFromDrag(sliderStartVal_, sliderLo_, sliderHi_,
+                                                  sliderStep_, dx, ev.shift);
+                setParam(sliderParam_, want);
+                dirty_ = true;
+            } else if (drag_ == Drag::Rubber) {
                 bandX1_ = ev.x;
                 bandY1_ = ev.y;
                 if (std::abs(bandX1_ - bandX0_) > 3 || std::abs(bandY1_ - bandY0_) > 3) dragMoved_ = true;
@@ -1821,7 +1859,13 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::MouseUp:
-            if (drag_ == Drag::Rubber) {
+            if (drag_ == Drag::Slider) {
+                int dx = ev.x - (int)dragGrab_;
+                double want = sliderValueFromDrag(sliderStartVal_, sliderLo_, sliderHi_,
+                                                  sliderStep_, dx, ev.shift);
+                setParam(sliderParam_, want);
+                dirty_ = true;
+            } else if (drag_ == Drag::Rubber) {
                 if (!dragMoved_) {
                     // A click, not a drag: it only moves the playhead.
                     seek(timeAtX(ev.x));
@@ -1861,6 +1905,22 @@ void App::handleEvent(const InputEvent& ev) {
                 if (c == 'y') { redoStep(); break; }
                 if (c == 's') { saveProjectFile(); break; }
                 if (c == 'o') { openProjectFile(); break; }
+            }
+            if (typingParam_ != 0) {
+                if (ev.key == Key::Escape) {
+                    typingParam_ = 0;
+                    typingBuf_.clear();
+                } else if (ev.key == Key::Return) {
+                    if (!typingBuf_.empty()) setParam(typingParam_, atof(typingBuf_.c_str()));
+                    typingParam_ = 0;
+                    typingBuf_.clear();
+                } else if (ev.key == Key::Delete && !typingBuf_.empty()) {
+                    typingBuf_.pop_back();
+                } else if ((ev.ch >= '0' && ev.ch <= '9') || ev.ch == '.' || ev.ch == '-') {
+                    typingBuf_.push_back((char)ev.ch);
+                }
+                dirty_ = true;
+                break;
             }
             if (settingsOpen_ && settingsFocus_ >= 0) {
                 std::string* target = settingsFocus_ == 0 ? &settings_.autosaveDir : &settings_.tempDir;
@@ -1998,6 +2058,7 @@ void App::draw() {
     if (!dirty_) return;
     dirty_ = false;
     hots_.clear();
+    sliders_.clear();
     Layout L = layout();
     Painter& p = *painter_;
     p.clear(kBg);
@@ -2330,6 +2391,162 @@ void App::drawPreview(Painter& p, const Layout& L) {
     }
 }
 
+namespace {
+double sliderValueFromDragImpl(double startValue, double lo, double hi, double step, int dx,
+                               bool fine) {
+    double span = hi - lo;
+    double perPixel = span / 140.0;   // the full range over about 140 px of drag
+    double want = startValue + (double)dx * perPixel * (fine ? 0.1 : 1.0);
+    if (step > 0.0) want = std::round(want / step) * step;
+    return std::max(lo, std::min(hi, want));
+}
+} // namespace
+
+double sliderValueFromDrag(double startValue, double lo, double hi, double step, int dx,
+                           bool fine) {
+    return sliderValueFromDragImpl(startValue, lo, hi, step, dx, fine);
+}
+
+// ---------------------------------------------------- the shared numeric control
+// One widget for every number in the app: a track with a fill, drag to scrub,
+// Shift for a finer step, click the field to type an exact value, double-click
+// to go back to the value the clip had when it was selected.
+
+bool App::getParam(int id, double* value, double* lo, double* hi, double* step) const {
+    Clip* c = const_cast<App*>(this)->selectedClip();
+    if (!c) return false;
+    switch (id) {
+        case (int)NumParam::Start: *value = c->start; *lo = 0; *hi = std::max(30.0, model_.duration()); *step = 0.05; return true;
+        case (int)NumParam::Duration: *value = c->duration; *lo = 0.1; *hi = 600; *step = 0.05; return true;
+        case (int)NumParam::InPoint: *value = c->inPoint; *lo = 0; *hi = 600; *step = 0.05; return true;
+        case (int)NumParam::Scale: *value = c->scale; *lo = 0.05; *hi = 4.0; *step = 0.01; return true;
+        case (int)NumParam::Opacity: *value = c->opacity; *lo = 0.0; *hi = 1.0; *step = 0.01; return true;
+        case (int)NumParam::MotionBlur: *value = c->motionBlur; *lo = 0.0; *hi = 1.0; *step = 0.01; return true;
+        case (int)NumParam::Glow: *value = c->glow; *lo = 0.0; *hi = 1.0; *step = 0.01; return true;
+        case (int)NumParam::Rotation: *value = c->rotation; *lo = -180; *hi = 180; *step = 1.0; return true;
+        case (int)NumParam::Speed: *value = c->speed; *lo = 0.25; *hi = 4.0; *step = 0.05; return true;
+        case (int)NumParam::TextSize: *value = c->text.sizePx; *lo = 8; *hi = 400; *step = 1.0; return true;
+        case (int)NumParam::Exposure: *value = c->grade.exposure; *lo = -2; *hi = 2; *step = 0.01; return true;
+        case (int)NumParam::Contrast: *value = c->grade.contrast; *lo = -1; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::Saturation: *value = c->grade.saturation; *lo = -1; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::Temperature: *value = c->grade.temperature; *lo = -1; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::Gamma: *value = c->grade.gamma; *lo = 0.4; *hi = 2.5; *step = 0.01; return true;
+        case (int)NumParam::Lift: *value = c->grade.lift; *lo = -1; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::Gain: *value = c->grade.gain; *lo = 0.2; *hi = 2.0; *step = 0.01; return true;
+        case (int)NumParam::AudioGain: *value = c->audioGain; *lo = 0; *hi = 2; *step = 0.01; return true;
+        case (int)NumParam::FadeIn: *value = c->fadeIn; *lo = 0; *hi = 10; *step = 0.05; return true;
+        case (int)NumParam::FadeOut: *value = c->fadeOut; *lo = 0; *hi = 10; *step = 0.05; return true;
+        default: return false;
+    }
+}
+
+void App::setParam(int id, double v) {
+    Clip* c = selectedClip();
+    if (!c) return;
+    switch (id) {
+        case (int)NumParam::Start: c->start = std::max(0.0, v); break;
+        case (int)NumParam::Duration: c->duration = std::max(0.1, v); break;
+        case (int)NumParam::InPoint: c->inPoint = std::max(0.0, v); break;
+        case (int)NumParam::Scale: c->scale = std::max(0.05, v); break;
+        case (int)NumParam::Opacity: c->opacity = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::MotionBlur: c->motionBlur = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::Glow: c->glow = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::Rotation: c->rotation = std::max(-180.0, std::min(180.0, v)); break;
+        case (int)NumParam::Speed: c->speed = std::max(0.25, std::min(4.0, v)); break;
+        case (int)NumParam::TextSize: c->text.sizePx = (int)std::lround(std::max(8.0, std::min(400.0, v))); break;
+        case (int)NumParam::Exposure: c->grade.exposure = std::max(-2.0, std::min(2.0, v)); break;
+        case (int)NumParam::Contrast: c->grade.contrast = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Saturation: c->grade.saturation = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Temperature: c->grade.temperature = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Gamma: c->grade.gamma = std::max(0.4, std::min(2.5, v)); break;
+        case (int)NumParam::Lift: c->grade.lift = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Gain: c->grade.gain = std::max(0.2, std::min(2.0, v)); break;
+        case (int)NumParam::AudioGain: c->audioGain = std::max(0.0, std::min(2.0, v)); break;
+        case (int)NumParam::FadeIn: c->fadeIn = std::max(0.0, v); break;
+        case (int)NumParam::FadeOut: c->fadeOut = std::max(0.0, v); break;
+        default: break;
+    }
+    dirty_ = true;
+}
+
+// The value a clip was selected with: double-clicking a slider returns to it.
+double App::originalParam(int id) const {
+    if (undo_.empty()) return 0.0;
+    const TimelineModel& before = undo_.back();
+    if (selTrack_ < 0 || selTrack_ >= (int)before.tracks.size()) return 0.0;
+    if (selClip_ < 0 || selClip_ >= (int)before.tracks[selTrack_].clips.size()) return 0.0;
+    const Clip& c = before.tracks[selTrack_].clips[selClip_];
+    switch (id) {
+        case (int)NumParam::Start: return c.start;
+        case (int)NumParam::Duration: return c.duration;
+        case (int)NumParam::InPoint: return c.inPoint;
+        case (int)NumParam::Scale: return c.scale;
+        case (int)NumParam::Opacity: return c.opacity;
+        case (int)NumParam::MotionBlur: return c.motionBlur;
+        case (int)NumParam::Glow: return c.glow;
+        case (int)NumParam::Rotation: return c.rotation;
+        case (int)NumParam::Speed: return c.speed;
+        case (int)NumParam::TextSize: return (double)c.text.sizePx;
+        case (int)NumParam::Exposure: return c.grade.exposure;
+        case (int)NumParam::Contrast: return c.grade.contrast;
+        case (int)NumParam::Saturation: return c.grade.saturation;
+        case (int)NumParam::Temperature: return c.grade.temperature;
+        case (int)NumParam::Gamma: return c.grade.gamma;
+        case (int)NumParam::Lift: return c.grade.lift;
+        case (int)NumParam::Gain: return c.grade.gain;
+        case (int)NumParam::AudioGain: return c.audioGain;
+        case (int)NumParam::FadeIn: return c.fadeIn;
+        case (int)NumParam::FadeOut: return c.fadeOut;
+        default: return 0.0;
+    }
+}
+
+void App::drawSlider(Painter& p, int x, int y, int w, const std::string& label, int id, bool enabled) {
+    double v = 0.0, lo = 0.0, hi = 1.0, step = 0.01;
+    bool ok = enabled && getParam(id, &v, &lo, &hi, &step);
+    int rowH = 26;
+    p.textRight(label, x + w - 12, y + 6, 11, ok ? kTextDim : kTextOff);
+
+    // The value field on the left: click it to type an exact number.
+    int fieldW = 52;
+    int fx = x + 12;
+    bool typing = typingParam_ == id;
+    p.fillRoundRect(fx, y + 2, fieldW, rowH - 6, 4, typing ? rgb(0x2f, 0x3a, 0x48) : kPanelAlt);
+    if (typing) p.strokeRect(fx, y + 2, fieldW, rowH - 6, kAccent);
+    std::string shown = typing ? typingBuf_ : [&] {
+        char buf[32];
+        if (std::fabs(step - std::round(step)) < 1e-9) snprintf(buf, sizeof buf, "%.0f", v);
+        else snprintf(buf, sizeof buf, "%.2f", v);
+        return std::string(buf);
+    }();
+    p.textCentered(shown + (typing ? "|" : ""), fx + fieldW / 2, y + 6, 11, ok ? kText : kTextOff);
+
+    // The track: fill from the left to the value, stopping before the label so
+    // the two never share pixels.
+    int labelW = p.textWidth(label, 11) + 10;
+    int tx = fx + fieldW + 8;
+    int tw = x + w - 12 - labelW - tx;
+    if (tw < 20) tw = 20;
+    int ty = y + rowH / 2 - 2;
+    p.fillRect(tx, ty, tw, 4, rgb(0x2b, 0x30, 0x38));
+    if (ok && hi > lo) {
+        double f = std::max(0.0, std::min(1.0, (v - lo) / (hi - lo)));
+        p.fillRect(tx, ty, (int)(tw * f), 4, kAccent);
+        p.fillEllipse(tx + (int)(tw * f), ty + 2, 4, 4, rgb(0xe8, 0xef, 0xf7));
+    }
+    if (ok) {
+        SliderHot h;
+        h.x = tx;
+        h.y = y;
+        h.w = tw;
+        h.h = rowH;
+        h.param = id;
+        h.fieldX = fx;
+        h.fieldW = fieldW;
+        sliders_.push_back(h);
+    }
+}
+
 void App::drawInspector(Painter& p, const Layout& L) {
     int w = L.rightW, x = width_ - w, y = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
@@ -2398,53 +2615,30 @@ void App::drawInspector(Painter& p, const Layout& L) {
         textBlockY = 76 + (rowY - ty) + 30;
     }
 
-    struct Row { std::string label, value; int down, up; };
-    Row rows[4] = {
-        {"البداية", timecode(c->start), ActPropStartDown, ActPropStartUp},
-        {"المدة", timecode(c->duration), ActPropDurDown, ActPropDurUp},
-        {"النهاية", timecode(c->start + c->duration), ActNone, ActNone},
-        {"بداية المصدر", timecode(c->inPoint), ActPropInDown, ActPropInUp},
-    };
+    // Start, duration, end and source in-point: the shared slider, not a pair of
+    // buttons, so a value can be dragged or typed.
     int ry = y + 88 + textBlockY;
-    for (auto& r : rows) {
-        p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
-        p.text(r.value, x + 16, ry - 1, 12, kText);
-        if (r.up != ActNone) {
-            int nw = 22;
-            int nx = x + 16 + 76;
-            p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
-            p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
-            addHot(nx, ry - 4, nw, 20, r.down, true);
-            p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
-            p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
-            addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
-        }
-        p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
-        ry += 34;
-    }
+    drawSlider(p, x, ry, w - 24, "البداية (ث)", (int)NumParam::Start);
+    ry += 28;
+    drawSlider(p, x, ry, w - 24, "المدة (ث)", (int)NumParam::Duration);
+    ry += 28;
+    p.textRight("النهاية", x + w - 14, ry + 6, 11, kTextDim);
+    p.text(timecode(c->start + c->duration), x + 16, ry + 5, 12, kText);
+    ry += 26;
+    drawSlider(p, x, ry, w - 24, "بداية المصدر (ث)", (int)NumParam::InPoint);
+    ry += 30;
 
-    // Layer look: size, opacity, motion blur and light.
-    struct Look { std::string label; std::string value; int down, up; };
-    Look looks[4] = {
-        {"المقاس", std::to_string((int)std::lround(c->scale * 100)) + "%", ActScaleDown, ActScaleUp},
-        {"الشفافية", std::to_string((int)std::lround(c->opacity * 100)) + "%", ActOpacityDown, ActOpacityUp},
-        {"موشن بلور", std::to_string((int)std::lround(c->motionBlur * 100)) + "%", ActBlurDown, ActBlurUp},
-        {"إضاءة", std::to_string((int)std::lround(c->glow * 100)) + "%", ActGlowDown, ActGlowUp},
-    };
-    for (auto& r : looks) {
-        p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
-        p.text(r.value, x + 16, ry - 1, 12, kText);
-        int nw = 22;
-        int nx = x + 16 + 76;
-        p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
-        p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
-        addHot(nx, ry - 4, nw, 20, r.down, true);
-        p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
-        p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
-        addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
-        p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
-        ry += 30;
-    }
+    // Layer look: size, opacity, rotation, blur and light, all on the slider.
+    drawSlider(p, x, ry, w - 24, "المقاس", (int)NumParam::Scale, true);
+    ry += 28;
+    drawSlider(p, x, ry, w - 24, "الشفافية", (int)NumParam::Opacity, true);
+    ry += 28;
+    drawSlider(p, x, ry, w - 24, "الدوران (درجة)", (int)NumParam::Rotation, true);
+    ry += 28;
+    drawSlider(p, x, ry, w - 24, "موشن بلور", (int)NumParam::MotionBlur, true);
+    ry += 28;
+    drawSlider(p, x, ry, w - 24, "إضاءة", (int)NumParam::Glow, true);
+    ry += 32;
 
     // Animation: keyframes, behaviours, speed and freeze.
     if (c->type != ClipType::Text) {

@@ -156,6 +156,7 @@ private:
                     case VK_RIGHT: key = Key::Right; break;
                     case VK_HOME: key = Key::Home; break;
                     case VK_ESCAPE: key = Key::Escape; break;
+                    case VK_RETURN: key = Key::Return; break;
                     case VK_DELETE: key = Key::Delete; break;
                     default: break;
                 }

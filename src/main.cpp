@@ -1410,6 +1410,21 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "a saved motion preset animates another clip", pdet2);
     }
 
+    // --- the shared slider: drag maths, finer step, range and quantisation
+    {
+        // 140 px is the full range, so 70 px is half of it.
+        double half = goby::sliderValueFromDrag(0.0, 0.0, 1.0, 0.01, 70, false);
+        double fine = goby::sliderValueFromDrag(0.0, 0.0, 1.0, 0.01, 70, true);
+        double over = goby::sliderValueFromDrag(0.9, 0.0, 1.0, 0.01, 200, false);
+        double snapped = goby::sliderValueFromDrag(0.5, 0.0, 1.0, 0.25, 3, false);
+        char sdet6[160];
+        snprintf(sdet6, sizeof sdet6, "half %.2f, shift %.2f, clamped %.2f, step %.2f", half, fine,
+                 over, snapped);
+        check(std::fabs(half - 0.5) < 0.011 && std::fabs(fine - 0.05) < 0.011 && over <= 1.0 &&
+                  std::fabs(snapped * 4.0 - std::round(snapped * 4.0)) < 1e-6,
+              "the value slider maps a drag to a stepped, clamped value", sdet6);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

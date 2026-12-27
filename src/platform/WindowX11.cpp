@@ -92,6 +92,7 @@ public:
                     else if (ks == XK_Right) key = Key::Right;
                     else if (ks == XK_Home) key = Key::Home;
                     else if (ks == XK_Escape) key = Key::Escape;
+                    else if (ks == XK_Return || ks == XK_KP_Enter) key = Key::Return;
                     else if (ks == XK_Delete || ks == XK_BackSpace) key = Key::Delete;
                     // printable characters still matter for text fields
                     if (key == Key::Unknown && n <= 0) continue;

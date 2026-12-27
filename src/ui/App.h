@@ -22,6 +22,12 @@
 
 namespace goby {
 
+// The arithmetic behind the shared value slider: a horizontal drag maps to a
+// value, Shift makes it ten times finer, and the result lands on the step and
+// inside the range. Kept free so it can be tested without a window.
+double sliderValueFromDrag(double startValue, double lo, double hi, double step, int dx,
+                           bool fine);
+
 // Everything the user can trigger from a menu, a toolbar button or a panel row.
 enum Action {
     ActNone = 0,
@@ -253,8 +259,33 @@ private:
     int inspectorScroll_ = 0;     // pixels scrolled inside the inspector
     void drawStatusBar(Painter& p, const Layout& L);
 
+    // One shared numeric control: every number in the app goes through it.
+    enum class NumParam {
+        None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
+        Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
+        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut
+    };
+    struct SliderHot {
+        int x = 0, y = 0, w = 0, h = 0;
+        int param = 0;
+        int fieldX = 0, fieldW = 0;
+    };
+    std::vector<SliderHot> sliders_;
+    int sliderParam_ = 0;
+    double sliderStartVal_ = 0.0, sliderLo_ = 0.0, sliderHi_ = 1.0, sliderStep_ = 0.01;
+    int typingParam_ = 0;
+    std::string typingBuf_;
+    double lastClickAt_ = -1.0;
+    int lastClickParam_ = 0;
+    bool getParam(int id, double* value, double* lo, double* hi, double* step) const;
+    void setParam(int id, double value);
+    double originalParam(int id) const;
+    // Draws one slider row and registers it for hit-testing.
+    void drawSlider(Painter& p, int x, int y, int w, const std::string& label, int id,
+                    bool enabled = true);
+
     enum class Drag {
-        None, Clip, Scrub, TrimLeft, TrimRight, Layer, AnimStart, AnimEnd,
+        None, Clip, Scrub, TrimLeft, TrimRight, Layer, AnimStart, AnimEnd, Slider,
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
         PathKey      // dragging one motion-path point in the preview
