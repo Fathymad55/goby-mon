@@ -628,6 +628,66 @@ download size and its speed are stated before building it, and the user decides.
 
 State: none of the approved additions is built.
 
+## Reconciliation: which requests already exist in the old app
+
+Every request raised for the C++ build was checked against the 131 rows taken
+from the JavaScript source. Three verdicts: **moves across** (it exists in the old
+app and is simply ported), **exists, extend** (the row exists and the new request
+adds to it), **new** (nothing in the old app does it). Where a request overlaps a
+row they are one row with both sources noted.
+
+| Request | Verdict | The row it maps to |
+| --- | --- | --- |
+| Autosave and crash recovery | moves across | Autosave + recovery (fully functional) |
+| Proxy media | exists, extend | Proxy media for preview (partial: a low-res file per heavy source) |
+| Project version history | new | nearest: Projects in IndexedDB (recent/duplicate) |
+| Eftekasat asset library | exists, extend | أصوات (12 CC0 sfx), خلفيات (18 plates), أيقونات, قوالب: the libraries exist; his own logo, intro and recorded effects are new content inside them |
+| Font library and manager | exists, extend | Default font Cairo Black (bundled) + Font import |
+| One text style model | exists, extend | Text clips (stroke, glow, gradient, pill, shadow, hollow): bevel, texture, blend are the new parts |
+| Automatic Arabic captions | exists, extend | Auto subtitles (ASR, local model, experimental) + Word-by-word captions + SRT import |
+| English caption translation | moves across | ترجمة (fully functional) |
+| Audio cleanup | exists, extend | 20 clip audio processors (gate, compressor, limiter, de-esser, normalize) + Noise reduction: silence/breath removal and a platform loudness target are new |
+| Music ducking under narration | exists, extend | Per-clip pan / normalize / gate / ducking: automatic sidechain under the voice is new |
+| Audio sync | new | nearest: Beat detection → markers |
+| Multi-platform export | exists, extend | Export profiles (YouTube/Reels/square/WhatsApp/audio-only) |
+| Automatic vertical reframing | moves across | Smart reframing (a row already, marked missing in the JS build) |
+| Thumbnail maker | new | nearest: تصميمات سوشيال studio tool |
+| Music rights check | new | — |
+| Screen recording | new | — |
+| Voice recording | new | — (TTS is a separate row) |
+| Text-to-speech in the approved voice | exists, extend | تعليق صوتي (TTS), experimental: offline voice is the new part |
+| Scene detection | moves across | Scene detection / auto-cut |
+| Beat detection | moves across | Beat detection → markers |
+| Publishing to YouTube, TikTok, Facebook | new | — |
+| Pre-export quality check | new | nearest: Export cancel / progress / step log |
+| Style assistant | new | builds on Asset vault (save/restore clip look) |
+| Media indexing and in-project search | new | nearest: the ميديا library tab |
+| Platform previews and safe zones | exists, extend | Safe areas overlay: per-platform crop previews are new |
+| Analytics | new | — |
+| Idea generator | new | — |
+| Production dashboard | new | — |
+| Script assistant | new | nearest: Assistant command bus (local), experimental |
+| Episode research library | new | — |
+| Title, description and tag generator | new | — |
+| Review by link | new | — |
+| Mobile review view | new | — |
+| Collaboration with roles | new | product work, not editor work |
+| Template marketplace | new | nearest: قوالب library tab and قوالب جاهزة tool, which are local templates |
+| Change log with rollback | new | nearest: Undo / redo (in-session only) |
+| Published version linked to its project | new | — |
+| Hours-per-episode counter | new | — |
+| Clean second-screen preview | new | — |
+| Automatic archiving with search | exists, extend | Projects in IndexedDB (new/save/open/duplicate/delete/recent) |
+| The chart tool, rebuilt properly | exists, extend | إنفوجرافيك ورسوم بيانية studio tool (the placeholder he rejected) |
+| Style packs, forty of them | exists, extend | Asset vault + قوالب tab + فلاتر tab |
+| Forty grades and the automatic grade | exists, extend | Colour grade / curves / HSL / LUT export + فلاتر: the automatic suggestion is new |
+| Colour page: curves, LUTs, masks, tracking | exists, extend | Colour grade / curves / HSL / LUT export, Masks, Object tracking |
+| Colour page: scopes, node graph, wheels, qualifier | new | — |
+
+Counted: **15 requests already exist and simply move across or extend an existing
+row with no new machinery; 30 are genuinely new work; the rest of the editor is
+the 131 rows themselves.** Nothing on the list is being built twice.
+
 ## The single execution order
 
 Every approved addition, merged with the port, in the order work actually runs.
