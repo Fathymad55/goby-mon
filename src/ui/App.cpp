@@ -451,6 +451,31 @@ void App::applyDemoM5() {
             }
 }
 
+void App::scriptTick(double now) {
+    // One action per second, in the order a person would work: scrub, select,
+    // cut with the razor, move a clip, mute a track, open the chart tool.
+    if (scriptStart_ < 0.0) scriptStart_ = now;
+    double t = now - scriptStart_;
+    int step = (int)(t / 1.0);
+    if (step == scriptStep_) return;
+    scriptStep_ = step;
+    switch (step) {
+        case 1: seek(2.0); break;
+        case 2: seek(6.0); break;
+        case 3: selectClip(1, 0); break;
+        case 4: activeTool_ = 1; break;                      // razor
+        case 5: runAction(ActSplit); break;                  // cut at the playhead
+        case 6: activeTool_ = 0; seek(9.0); break;
+        case 7: runAction(ActTrackMuteFirst + 2); break;     // mute A1
+        case 8: runAction(ActTrackMuteFirst + 2); break;     // and back
+        case 9: activeTab_ = 4; runAction(ActToolModuleFirst); break;
+        case 10: fitZoom(); break;
+        case 11: runAction(ActToolModuleClose); break;
+        default: break;
+    }
+    dirty_ = true;
+}
+
 void App::fitZoom() {
     double dur = std::max(1.0, model_.duration());
     double laneW = (double)(width_ - layout().laneX - 24);
@@ -2325,7 +2350,7 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
 
     bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
     if (activeTab_ == 3) {
-    section("قوالب الحركة");
+    section(T(Str::SectionMotionPresets));
     for (int i = 0; i < 3; ++i) {
         char lbl[64];
         snprintf(lbl, sizeof lbl, "قالب %d  ·  حفظ (%d كيفريم)", i + 1, (int)animPresets_[i].size());
@@ -2337,20 +2362,20 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
         row(lbl, "", ActAnimPresetApplyFirst + i, hasSel && !animPresets_[i].empty(),
             animPresets_[i].empty() ? kTextDim : kText);
     }
-    section("منحنى السرعة");
+    section(T(Str::SectionSpeedCurve));
     row("إضافة كيفريم سرعة عند المؤشر", "", ActSpeedKeyAdd, hasSel, kAccent);
     row("مسح منحنى السرعة", "", ActSpeedKeyClear, hasSel, kTextDim);
-    section("شكل الكول أوت");
+    section(T(Str::SectionCalloutShape));
     static const char* shapeNames[6] = {"بدون شكل", "كارت", "فقاعة كلام", "سهم", "بيدج", "شريط"};
     for (int i = 0; i < 6; ++i) row(shapeNames[i], "", ActCalloutShapeFirst + i, hasSel, kAccent);
-    section("ستايلات النص");
+    section(T(Str::SectionTextStyles));
     static const char* styleNames[8] = {"كابشن أبيض", "كابشن أصفر", "كارت أسود", "عنوان كبير",
                                         "كريديت", "كاريوكي", "آلة كاتبة", "تظليل أخضر"};
     for (int i = 0; i < 8; ++i) row(styleNames[i], "", ActTextStyleFirst + i, hasSel, kText);
     }
 
     if (activeTab_ == 2) {
-    section("الانتقالات");
+    section(T(Str::SectionTransitions));
     row("تلاشي", "", ActTransitionFade, hasSel, kAccent);
     row("انزلاق يسار", "", ActTransitionSlideL, hasSel, kAccent);
     row("انزلاق يمين", "", ActTransitionSlideR, hasSel, kAccent);
@@ -2384,11 +2409,11 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
                 mod && mod->isOpen() ? kGreen : kText);
         }
         if (openToolModule_ >= 0) {
-            row("إغلاق الأداة (تحرير مواردها)", "", ActToolModuleClose, true, kTextDim);
+            row(T(Str::CloseTool), "", ActToolModuleClose, true, kTextDim);
         }
         section("التصدير");
-        row("تصدير الصوت WAV", "", ActExportWav, true, kGreen);
-        row("تصدير ترجمة ASS", "", ActExportAss, true, kGreen);
+        row(T(Str::ExportWav), "", ActExportWav, true, kGreen);
+        row(T(Str::ExportAss), "", ActExportAss, true, kGreen);
     }
 }
 

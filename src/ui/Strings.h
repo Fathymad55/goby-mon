@@ -35,6 +35,10 @@ enum class Str {
     Play, Pause, Split, Copy, Delete, Snap, Fit, NewTrack,
     // Common dialog words
     Cancel, Start, Ok, Save, Open, Close, Export, SettingsTitle, Language, Arabic, English,
+    // Studio and panels added after the first table
+    CloseTool, StudioCharts, StudioExport, SectionTextStyles, SectionCalloutShape,
+    SectionSpeedCurve, SectionMotionPresets, SectionTransitions, SectionCamera,
+    SectionAudio, SectionColour, SectionEffects, SectionText,
     // Status
     Ready, Exported, ExportFailed, Saved, LoadFailed,
     Count

@@ -161,6 +161,9 @@ public:
     void applyDemoM6();
     // Zooms so the whole project fits the lane width (the ruler's Fit button).
     void fitZoom();
+    // A short scripted run of real actions, used to record a stage video: the
+    // app does exactly what a person would do, on a real clip.
+    void scriptTick(double nowSeconds);
 
 private:
     struct Layout {
@@ -321,7 +324,9 @@ private:
     int pathKey_ = -1;             // which motion-path point is being dragged
     bool showMotionPath_ = true;
     int activeTool_ = 0;   // 0 select, 1 razor, 2 text, 3 hand, 4 zoom
-    int openToolModule_ = -1;   // index of the tool module whose panel is open
+    int openToolModule_ = -1;
+    double scriptStart_ = -1.0;
+    int scriptStep_ = -1;   // index of the tool module whose panel is open
     int mouseX_ = 0, mouseY_ = 0;   // last pointer position, for the razor cursor
     // Three animation presets the user can save and re-apply.
     std::vector<AnimKey> animPresets_[3];

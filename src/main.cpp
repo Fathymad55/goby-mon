@@ -1572,9 +1572,15 @@ int main(int argc, char** argv) {
     }
 
     bool dumped = false;
+    const bool scripted = std::getenv("GOBY_SCRIPT") != nullptr;
+    auto scriptStart = std::chrono::steady_clock::now();
     while (!app.wantsQuit()) {
         goby::InputEvent ev;
         while (window.poll(ev)) app.handleEvent(ev);
+        if (scripted) {
+            double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - scriptStart).count();
+            app.scriptTick(secs);
+        }
         app.update();
         app.draw();
         window.present(app.framebuffer());
