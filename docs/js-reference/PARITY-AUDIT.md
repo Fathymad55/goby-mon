@@ -235,3 +235,46 @@ One system, not two: the on-preview edit writes the same keyframe values the
 inspector writes, at the playhead, so the panel and the picture always agree in
 both directions. The existing drag-to-move in the preview is the seed; handles,
 the gizmo and the shared keyframe write are the work.
+
+## Canvas tools, to Camtasia's own documentation
+
+The preview becomes a canvas with a mode toolbar. Every action writes the same
+keyframe values the inspector writes, at the playhead.
+
+### Modes above the canvas
+- **Edit** (default): move, resize, rotate.
+- **Corner Pin**: drag the four corners independently for a perspective/3D pin,
+  so media can be fitted inside another object such as a device frame.
+- **Pan**: when zoomed in, drag to move the visible area; Space+drag does the same
+  from any mode. Canvas editing is off while panning and the original position and
+  size are kept.
+- **Crop**: blue handles trim the media; dragging inside the frame repositions the
+  content within it.
+- **Zoom** with a Fit option that shows the whole video without changing the
+  project's dimensions; a detached canvas for a second monitor; full-screen that
+  Esc exits.
+
+### On the canvas
+- Drag to move, white handles to resize, a centre handle to rotate around the
+  anchor point, blue handles to crop.
+- Snapping guides while dragging, to the frame edges, the centre and other
+  elements' edges, with a toggle to turn snapping off.
+- Optional canvas ruler with draggable guides.
+- Shift-click multi-selects; the selection moves, resizes and rotates together.
+- Z-order follows the track order; right-click Arrange changes it.
+- Double-clicking an element opens its properties.
+
+### Shortcuts to match exactly
+- Corner drag keeps the aspect ratio; Shift+corner drag overrides it; Ctrl+corner
+  drag keeps the aspect around the centre point.
+- Shift+Ctrl+drag rotates freely in 3D.
+- Alt+drag on handles crops from inside any mode.
+- Ctrl+wheel resizes the selected element.
+- Arrow keys nudge one pixel; Shift+arrows nudge ten.
+- Ctrl+= / Ctrl+- or the wheel zoom the canvas; Alt+C centres it; Ctrl+0 or
+  Shift+F scales to fill; Alt+Z goes to 100%.
+- A shortcut toggles canvas snapping.
+- Esc leaves full-screen.
+
+State: not built. The existing preview drag-to-move is the seed; modes, handles,
+the gizmo, guides and the shortcut map are the work.
