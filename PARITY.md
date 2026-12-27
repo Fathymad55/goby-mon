@@ -173,3 +173,15 @@ the same jobs with the OS, FFmpeg binaries and its own renderer.
 
 Multicam, pitch shift independent of speed, per-track automation in the JS
 sense, true sidechain ducking, workspace layouts, plugin API / VST3, ProRes.
+
+## Next phases, in the order agreed with the user
+
+1. Callout shape library (cards, arrows, speech shapes) with their own test each.
+2. Speed ramp (variable speed inside one clip), not just a single speed value.
+3. A picker for the three motion presets (menu entries exist; the UI is missing).
+4. The rest of the timeline look: track heads, ruler detail, clip look, trim handles, playhead, zoom.
+5. Windows FFmpeg built with libmp3lame (and a working AAC encoder), so the audio-only
+   export is real MP3 on Windows instead of WAV with a swapped label. The bundled build
+   has neither: libmp3lame is absent and its aac encoder writes an empty file.
+6. The full parity table, item by item, with no "differs in C++" entry for anything that
+   can actually be built.
