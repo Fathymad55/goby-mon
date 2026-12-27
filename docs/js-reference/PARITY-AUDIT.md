@@ -36,7 +36,7 @@ here is marked complete on assumption.
 | VFX alpha library (WebM VP9 alpha) | ناقص | needs an alpha-video decoder path |
 | Chroma key | منقول | |
 | Luma key | منقول | tested |
-| Masks | جزئي | rectangular mask with feather; no freeform shapes |
+| Masks | كامل (بدون تتبع) | rectangle, ellipse and a pen polygon, feather, invert, mask opacity, four presets, keyframed mask motion, one cut path shared by footage, text and charts, saved with the project. Object tracking is not built yet |
 | Track matte | ناقص | |
 | Particles | ناقص | |
 | "Drawn in code" effect library | ناقص | |
