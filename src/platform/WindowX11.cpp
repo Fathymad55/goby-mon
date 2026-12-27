@@ -94,6 +94,9 @@ public:
                     else if (ks == XK_Escape) key = Key::Escape;
                     else if (ks == XK_Return || ks == XK_KP_Enter) key = Key::Return;
                     else if (ks == XK_Delete || ks == XK_BackSpace) key = Key::Delete;
+                    else if (ks == XK_Tab) key = Key::Tab;
+                    else if (ks == XK_Up) key = Key::Up;
+                    else if (ks == XK_Down) key = Key::Down;
                     // printable characters still matter for text fields
                     if (key == Key::Unknown && n <= 0) continue;
                     ev.type = InputEvent::KeyDown;

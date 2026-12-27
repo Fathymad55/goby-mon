@@ -158,6 +158,9 @@ private:
                     case VK_ESCAPE: key = Key::Escape; break;
                     case VK_RETURN: key = Key::Return; break;
                     case VK_DELETE: key = Key::Delete; break;
+                    case VK_TAB: key = Key::Tab; break;
+                    case VK_UP: key = Key::Up; break;
+                    case VK_DOWN: key = Key::Down; break;
                     default: break;
                 }
                 bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;

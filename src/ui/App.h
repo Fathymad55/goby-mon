@@ -16,6 +16,7 @@
 #include <unordered_map>
 #include <chrono>
 #include <mutex>
+#include <map>
 #include <string>
 #include <thread>
 #include <atomic>
@@ -217,6 +218,12 @@ private:
     void drawTimeline(Painter& p, const Layout& L);
     void drawMotionPath(Painter& p, const Layout& L);
     void drawToolPanel(Painter& p, const Layout& L);
+    // The rect the open tool's panel occupies. Drawing and input both ask for it,
+    // so a click can never land somewhere the panel is not drawn.
+    bool toolPanelRect(const Layout& L, int* x, int* y, int* w, int* h) const;
+    // True when the open tool took this pointer event; the editor then leaves it
+    // alone, so a tool click is never also a timeline click.
+    bool toolTakesMouse(int x, int y, bool down, bool shift);
     void drawAbout(Painter& p, const Layout& L);
 
     double timeAtX(int x) const;
@@ -348,7 +355,14 @@ private:
     void selectOnly(const std::string& id);
     void toggleSelected(const std::string& id);
     void applySettings();
-    std::unordered_map<std::string, std::vector<float>> waveCache_;
+    // A map, not an unordered_map: the waveform reference handed to the drawing
+    // code must survive another clip adding its own entry, which is exactly what
+    // a rehash used to break.
+    std::map<std::string, std::vector<float>> waveCache_;
+    // The context an open tool works through. It lives as long as the app, not as
+    // long as the click that opened the tool: a tool that kept a pointer to a
+    // stack local called through it later, which crashed the editor.
+    ToolContext toolCtx_;
     double lastAutoSave_ = 0.0;
 
     std::vector<Menu> menus_;

@@ -9,6 +9,11 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#ifndef _WIN32
+#include <execinfo.h>
+#include <csignal>
+#include <unistd.h>
+#endif
 
 #include "core/Model.h"
 #include "core/Project.h"
@@ -1475,11 +1480,385 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(reopens && reg.totalBytesHeld() == 0, "a tool reopens cleanly after closing", tdet3);
     }
 
+    // --- charts: the data, the picture, the timeline and the tool, end to end
+    {
+        goby::Font tf;
+        goby::TextShaper tsh;
+        std::string cArR = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string cArB = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string cLaR = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string cLaB = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (cArR.empty()) cArR = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (cArB.empty()) cArB = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (cLaR.empty()) cLaR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (cLaB.empty()) cLaB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        tf.load(cArR, cArB, cLaR, cLaB);
+        tsh.setFont(&tf);
+
+        goby::Chart ch = goby::demoChart();
+        bool paletteDistinct = goby::paletteColor(0, 0) != goby::paletteColor(0, 1) &&
+                               goby::paletteColor(0, 0) != goby::paletteColor(1, 0);
+        uint32_t fromPalette = goby::rowColor(ch, 1);
+        ch.palette = 3;
+        uint32_t fromOther = goby::rowColor(ch, 1);
+        goby::setRowColor(ch, 1, 0x00123456u);
+        uint32_t own = goby::rowColor(ch, 1);
+        char cdet1[200];
+        snprintf(cdet1, sizeof cdet1, "%d palettes, %06x/%06x -> %06x, own %06x",
+                 goby::paletteCount(), fromPalette, fromOther, own, own);
+        check(goby::paletteCount() == 6 && paletteDistinct && fromPalette != fromOther &&
+                  own == 0x00123456u,
+              "a chart row takes its palette colour, and its own colour overrides it", cdet1);
+
+        std::string v62 = goby::formatValue(62, 0), vk = goby::formatValue(1240, 0),
+                    vm = goby::formatValue(3.4e6, 0);
+        char cdet2[128];
+        snprintf(cdet2, sizeof cdet2, "%s / %s / %s", v62.c_str(), vk.c_str(), vm.c_str());
+        check(v62 == "62" && vk == "1.2k" && vm == "3.4M",
+              "chart values print compact and in Latin digits", cdet2);
+
+        // Seconds on screen: in, hold, out, with a real ease.
+        goby::Chart tm = goby::demoChart();
+        double atZero = goby::chartProgress(tm, 0.0);
+        double halfway = goby::chartProgress(tm, tm.enterSeconds * 0.5);
+        double atEnter = goby::chartProgress(tm, tm.enterSeconds);
+        double holdAlpha = goby::chartAlpha(tm, tm.enterSeconds + tm.holdSeconds * 0.5);
+        double endAlpha = goby::chartAlpha(tm, goby::chartSeconds(tm));
+        double e25 = goby::easeProgress(goby::ChartEase::EaseOut, 0.25);
+        double e50 = goby::easeProgress(goby::ChartEase::EaseOut, 0.5);
+        double e75 = goby::easeProgress(goby::ChartEase::EaseOut, 0.75);
+        char cdet3[200];
+        snprintf(cdet3, sizeof cdet3, "t0 %.2f, half %.2f, in %.2f, alpha %.2f -> %.2f, ease %.2f/%.2f/%.2f",
+                 atZero, halfway, atEnter, holdAlpha, endAlpha, e25, e50, e75);
+        check(atZero == 0.0 && halfway > 0.5 && atEnter == 1.0 && holdAlpha == 1.0 &&
+                  endAlpha == 0.0 && e25 < e50 && e50 < e75 && e50 > 0.5,
+              "a chart has seconds on screen: in, hold, out, with an ease", cdet3);
+
+        // The column chart draws a taller bar for a bigger value, in pixels.
+        const int CW = 400, CH = 300;
+        goby::Chart bars;
+        bars.type = goby::ChartType::Column;
+        bars.transparent = false;
+        bars.background = 0xff000000u;
+        bars.backgroundAlpha = 255;
+        bars.rows = {{"A", 100.0, 0}, {"B", 25.0, 0}};
+        auto barPixels = [&](const std::vector<uint32_t>& buf, int row) {
+            goby::ChartBar b = goby::chartBar(bars, row, 0, 0, CW, CH);
+            int lit = 0;
+            for (int y = b.y; y < b.y + b.h; ++y)
+                if ((buf[(size_t)y * CW + b.x + b.w / 2] & 0x00ffffffu) != 0) ++lit;
+            return lit;
+        };
+        std::vector<uint32_t> barBuf((size_t)CW * CH, 0xff000000u);
+        {
+            goby::Painter bp(barBuf.data(), CW, CH);
+            bp.setFont(&tf);
+            bp.setShaper(&tsh);
+            goby::drawChart(bp, bars, 0, 0, CW, CH, bars.enterSeconds + 0.2);
+        }
+        int big = barPixels(barBuf, 0), small = barPixels(barBuf, 1);
+        char cdet4[160];
+        snprintf(cdet4, sizeof cdet4, "100 -> %dpx, 25 -> %dpx", big, small);
+        check(big > small && small > 0 && big >= 3 * small,
+              "a column is drawn at its value's height, four times the smaller one", cdet4);
+
+        // The entrance actually grows the bar.
+        std::vector<uint32_t> earlyBuf((size_t)CW * CH, 0xff000000u);
+        {
+            goby::Painter ep(earlyBuf.data(), CW, CH);
+            ep.setFont(&tf);
+            ep.setShaper(&tsh);
+            goby::drawChart(ep, bars, 0, 0, CW, CH, bars.enterSeconds * 0.12);
+        }
+        int early = barPixels(earlyBuf, 0);
+        char cdet5[128];
+        snprintf(cdet5, sizeof cdet5, "early %dpx, held %dpx", early, big);
+        check(early > 0 && early < big / 2, "the entrance grows the bar over its own seconds", cdet5);
+
+        // Right-to-left: the first row sits on the right, as Arabic reads.
+        goby::Chart rtlChart = bars;
+        rtlChart.rtl = true;
+        goby::Chart ltrChart = bars;
+        ltrChart.rtl = false;
+        int rtlX = goby::chartBar(rtlChart, 0, 0, 0, CW, CH).x;
+        int ltrX = goby::chartBar(ltrChart, 0, 0, 0, CW, CH).x;
+        char cdet6[128];
+        snprintf(cdet6, sizeof cdet6, "rtl x=%d, ltr x=%d of %d", rtlX, ltrX, CW);
+        check(rtlX > CW / 2 && ltrX < CW / 2, "right-to-left order puts the first row on the right",
+              cdet6);
+
+        // Pie and donut: the slices add up, and the donut leaves its hole open.
+        goby::Chart pie;
+        pie.type = goby::ChartType::Pie;
+        pie.showValues = false;
+        pie.transparent = false;
+        pie.background = 0xff000000u;
+        pie.rows = {{"A", 50.0, 0}, {"B", 30.0, 0}, {"C", 20.0, 0}};
+        auto slices = goby::pieSlices(pie);
+        double sweepSum = 0.0;
+        for (const auto& sl : slices) sweepSum += sl.sweep;
+        bool proportional = slices.size() == 3 && std::fabs(slices[0].sweep / (2 * 3.14159265358979) - 0.5) < 0.01;
+        std::vector<uint32_t> pieBuf((size_t)CW * CH, 0xff000000u);
+        {
+            goby::Painter pp2(pieBuf.data(), CW, CH);
+            pp2.setFont(&tf);
+            pp2.setShaper(&tsh);
+            goby::drawChart(pp2, pie, 0, 0, CW, CH, pie.enterSeconds + 0.2);
+        }
+        uint32_t pieCentre = pieBuf[(size_t)(CH / 2) * CW + CW / 2] & 0x00ffffffu;
+        goby::Chart donut = pie;
+        donut.type = goby::ChartType::Donut;
+        std::vector<uint32_t> donutBuf((size_t)CW * CH, 0xff000000u);
+        {
+            goby::Painter dp(donutBuf.data(), CW, CH);
+            dp.setFont(&tf);
+            dp.setShaper(&tsh);
+            goby::drawChart(dp, donut, 0, 0, CW, CH, donut.enterSeconds + 0.2);
+        }
+        uint32_t donutCentre = donutBuf[(size_t)(CH / 2) * CW + CW / 2] & 0x00ffffffu;
+        uint32_t donutRing = donutBuf[(size_t)(CH / 2) * CW + CW / 2 + 90] & 0x00ffffffu;
+        char cdet7[200];
+        snprintf(cdet7, sizeof cdet7, "%d slices sum %.4f, pie centre %06x, donut centre %06x ring %06x",
+                 (int)slices.size(), sweepSum, pieCentre, donutCentre, donutRing);
+        check(proportional && std::fabs(sweepSum - 2 * 3.14159265358979) < 1e-6 &&
+                  pieCentre != 0 && donutCentre == 0 && donutRing != 0,
+              "pie slices are proportional and a donut keeps its hole open", cdet7);
+
+        // Area fills under the line; a line does not.
+        goby::Chart area;
+        area.type = goby::ChartType::Area;
+        area.transparent = false;
+        area.background = 0xff000000u;
+        area.showValues = false;
+        area.rows = {{"A", 100.0, 0}, {"B", 100.0, 0}};
+        goby::Chart lineChart = area;
+        lineChart.type = goby::ChartType::Line;
+        std::vector<uint32_t> areaBuf((size_t)CW * CH, 0xff000000u);
+        std::vector<uint32_t> lineBuf((size_t)CW * CH, 0xff000000u);
+        {
+            goby::Painter ap(areaBuf.data(), CW, CH);
+            ap.setFont(&tf);
+            ap.setShaper(&tsh);
+            goby::drawChart(ap, area, 0, 0, CW, CH, area.enterSeconds + 0.2);
+            goby::Painter lp2(lineBuf.data(), CW, CH);
+            lp2.setFont(&tf);
+            lp2.setShaper(&tsh);
+            goby::drawChart(lp2, lineChart, 0, 0, CW, CH, lineChart.enterSeconds + 0.2);
+        }
+        // Just above the baseline, in the middle: filled by an area, empty for a line.
+        int probe = (CH - 25) * CW + CW / 2;
+        uint32_t areaUnder = areaBuf[probe] & 0x00ffffffu;
+        uint32_t lineUnder = lineBuf[probe] & 0x00ffffffu;
+        char cdet8[128];
+        snprintf(cdet8, sizeof cdet8, "area %06x, line %06x", areaUnder, lineUnder);
+        check(areaUnder != 0 && lineUnder == 0, "an area chart fills under the line and a line does not",
+              cdet8);
+
+        // Transparent background leaves the frame alone; a filled one paints it.
+        goby::Chart clearChart = bars;
+        clearChart.transparent = true;
+        std::vector<uint32_t> clearBuf((size_t)CW * CH, 0xff112233u);
+        {
+            goby::Painter cp(clearBuf.data(), CW, CH);
+            cp.setFont(&tf);
+            cp.setShaper(&tsh);
+            goby::drawChart(cp, clearChart, 0, 0, CW, CH, clearChart.enterSeconds + 0.2);
+        }
+        goby::Chart filledChart = bars;
+        filledChart.transparent = false;
+        filledChart.background = 0xff204060u;
+        filledChart.backgroundAlpha = 255;
+        std::vector<uint32_t> filledBuf((size_t)CW * CH, 0xff112233u);
+        {
+            goby::Painter fp2(filledBuf.data(), CW, CH);
+            fp2.setFont(&tf);
+            fp2.setShaper(&tsh);
+            goby::drawChart(fp2, filledChart, 0, 0, CW, CH, filledChart.enterSeconds + 0.2);
+        }
+        uint32_t clearCorner = clearBuf[2] & 0x00ffffffu;
+        uint32_t filledCorner = filledBuf[2] & 0x00ffffffu;
+        char cdet9[128];
+        snprintf(cdet9, sizeof cdet9, "transparent corner %06x, filled corner %06x", clearCorner,
+                 filledCorner);
+        check(clearCorner == 0x112233u && filledCorner == 0x204060u,
+              "a transparent chart leaves the frame alone and a filled one paints it", cdet9);
+
+        // Data editing: add, set, sort, move, delete.
+        goby::Chart ed = goby::demoChart();
+        size_t n0 = ed.rows.size();
+        bool added = goby::addRow(ed, "new", 12.0);
+        bool setv = goby::setValue(ed, (int)ed.rows.size() - 1, 44.0);
+        bool setl = goby::setLabel(ed, 0, "renamed");
+        goby::sortRowsDescending(ed);
+        bool sorted = true;
+        for (size_t i = 0; i + 1 < ed.rows.size(); ++i)
+            if (ed.rows[i].value < ed.rows[i + 1].value) sorted = false;
+        bool moved = goby::moveRow(ed, 0, 1);
+        bool removed = goby::removeRow(ed, 0);
+        char cdet10[200];
+        snprintf(cdet10, sizeof cdet10, "%zu rows, add %d set %d label %d sorted %d move %d del %d, now %zu",
+                 n0, (int)added, (int)setv, (int)setl, (int)sorted, (int)moved, (int)removed,
+                 ed.rows.size());
+        check(added && setv && setl && sorted && moved && removed && ed.rows.size() == n0,
+              "the chart's data is editable: add, set, sort, move, delete", cdet10);
+
+        // A chart clip on the timeline draws in the program monitor, and stops
+        // when its seconds are over.
+        goby::TimelineModel cm;
+        cm.addTrack(goby::TrackKind::Video);
+        int ci = cm.addChartClip(0, 0.0, 3.0, bars);
+        bool clipOk = ci >= 0 && cm.tracks[0].clips[ci].type == goby::ClipType::Chart;
+        goby::Compositor comp;
+        std::vector<uint32_t> f1((size_t)320 * 180, 0xff000000u);
+        std::vector<uint32_t> f2((size_t)320 * 180, 0xff000000u);
+        {
+            goby::Painter p1(f1.data(), 320, 180);
+            p1.setFont(&tf);
+            p1.setShaper(&tsh);
+            comp.render(cm, 1.2, p1, 320, 180, 30.0);
+            goby::Painter p2(f2.data(), 320, 180);
+            p2.setFont(&tf);
+            p2.setShaper(&tsh);
+            comp.render(cm, 4.5, p2, 320, 180, 30.0);
+        }
+        int litHeld = 0, litAfter = 0;
+        for (uint32_t px : f1)
+            if ((px & 0x00ffffffu) != 0) ++litHeld;
+        for (uint32_t px : f2)
+            if ((px & 0x00ffffffu) != 0) ++litAfter;
+        char cdet11[160];
+        snprintf(cdet11, sizeof cdet11, "clip %d, held %d px, after its end %d px", ci, litHeld, litAfter);
+        check(clipOk && litHeld > 500 && litAfter == 0,
+              "a chart clip renders in the program monitor and stops at its end", cdet11);
+
+        // A chart over real footage: the same renderer, on a track that already
+        // has video on it, which is how it is used.
+        {
+            goby::TimelineModel dm = goby::TimelineModel::demoProject(mediaA, mediaB);
+            dm.addChartClip(0, 2.0, 3.0, bars);
+            std::vector<uint32_t> dv((size_t)320 * 180, 0xff000000u);
+            goby::Painter dp2(dv.data(), 320, 180);
+            dp2.setFont(&tf);
+            dp2.setShaper(&tsh);
+            comp.render(dm, 2.5, dp2, 320, 180, 30.0);
+            int lit = 0;
+            for (uint32_t px : dv)
+                if ((px & 0x00ffffffu) != 0) ++lit;
+            char ddet[128];
+            snprintf(ddet, sizeof ddet, "%d px over the footage", lit);
+            check(lit > 500, "a chart draws over footage on the same track", ddet);
+        }
+
+        // The project keeps the chart: reopening draws the same picture.
+        {
+            goby::TimelineModel pm;
+            pm.addTrack(goby::TrackKind::Video);
+            goby::Chart cc = goby::demoChart();
+            cc.type = goby::ChartType::Donut;
+            cc.palette = 4;
+            cc.title = "عنوان";
+            cc.rows[1].color = 0x00abcdefu;
+            pm.addChartClip(0, 1.0, 4.0, cc);
+            std::string tmpd = ".";
+            if (const char* t = std::getenv("TMPDIR")) tmpd = t;
+            else if (const char* t = std::getenv("TEMP")) tmpd = t;
+            std::string cpath = tmpd + "/goby-selftest-chart.goby";
+            std::string cerr;
+            bool savedOk = goby::saveProject(pm, cpath, &cerr);
+            goby::TimelineModel back;
+            bool loadedOk = goby::loadProject(cpath, back, &cerr);
+            bool same = loadedOk && back.tracks[0].clips.size() == 1 &&
+                        back.tracks[0].clips[0].type == goby::ClipType::Chart &&
+                        back.tracks[0].clips[0].chart.type == goby::ChartType::Donut &&
+                        back.tracks[0].clips[0].chart.palette == 4 &&
+                        back.tracks[0].clips[0].chart.title == "عنوان" &&
+                        back.tracks[0].clips[0].chart.rows.size() == cc.rows.size() &&
+                        std::fabs(back.tracks[0].clips[0].chart.rows[2].value - cc.rows[2].value) < 1e-6 &&
+                        back.tracks[0].clips[0].chart.rows[1].color == 0x00abcdefu;
+            char cdet12[200];
+            snprintf(cdet12, sizeof cdet12, "saved %d loaded %d, %zu rows, title %s",
+                     (int)savedOk, (int)loadedOk, back.tracks[0].clips.empty() ? 0 : back.tracks[0].clips[0].chart.rows.size(),
+                     back.tracks[0].clips.empty() ? "" : back.tracks[0].clips[0].chart.title.c_str());
+            check(savedOk && loadedOk && same, "the chart's data is saved with the project", cdet12);
+        }
+
+        // The tool: its panel draws, a click reaches the control under the
+        // pointer, the keyboard reaches the tool, and it hands the editor a
+        // chart to insert.
+        {
+            goby::ToolRegistry& reg = goby::ToolRegistry::instance();
+            goby::Chart handed;
+            int commits = 0;
+            double handedSeconds = 0.0;
+            goby::ToolContext tc;
+            tc.addChartClip = [&](const goby::Chart& handedChart, double secs) {
+                handed = handedChart;
+                handedSeconds = secs;
+                ++commits;
+                return true;
+            };
+            tc.report = [](const std::string&, bool) {};
+            std::string terr;
+            goby::ToolModule* tool = reg.open(0, tc, &terr);
+            const int PW = 700, PH = 300;
+            std::vector<uint32_t> panelBuf((size_t)PW * PH, 0xff000000u);
+            goby::Painter panelPainter(panelBuf.data(), PW, PH);
+            panelPainter.setFont(&tf);
+            panelPainter.setShaper(&tsh);
+            tool->drawPanel(&panelPainter, 0, 0, PW, PH);
+            int panelLit = 0;
+            for (uint32_t px : panelBuf)
+                if ((px & 0x00ffffffu) != 0) ++panelLit;
+
+            bool keyed = tool->onKey(goby::Key::Unknown, U'5', false);
+            bool commit1 = tool->commitToTimeline();
+            bool lineSet = commit1 && handed.type == goby::ChartType::Line;
+
+            // The second palette swatch sits at x 37..61 on the palette row.
+            bool clicked = tool->onMouse(45, 250, 1, true, false);
+            bool commit2 = tool->commitToTimeline();
+            bool paletteSet = commit2 && handed.palette == 1;
+
+            // A click in the preview picks a bar, and a drag up raises its value.
+            double totalBefore = 0.0;
+            for (const auto& r : handed.rows) totalBefore += r.value;
+            bool picked = tool->onMouse(350, 200, 1, true, false);
+            bool dragged = tool->onMouseMove(350, 150, false);
+            tool->onMouse(350, 150, 1, false, false);
+            bool commit3 = tool->commitToTimeline();
+            double totalAfter = 0.0;
+            for (const auto& r : handed.rows) totalAfter += r.value;
+            char tdet4[220];
+            snprintf(tdet4, sizeof tdet4,
+                     "panel %d px, key %d type %d, click %d palette %d, pick %d drag %d, %.1f -> %.1f, %.1fs",
+                     panelLit, (int)keyed, (int)lineSet, (int)clicked, (int)paletteSet, (int)picked,
+                     (int)dragged, totalBefore, totalAfter, handedSeconds);
+            check(panelLit > 1000 && lineSet && paletteSet && picked && dragged && commit3 &&
+                      totalAfter > totalBefore + 5.0 && handedSeconds > 2.0,
+                  "the chart tool edits its own chart and hands it to the timeline", tdet4);
+            tool->close();
+        }
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
 
+#ifndef _WIN32
+// Debug-only: GOBY_TRACE=1 prints a backtrace on a crash instead of a bare
+// signal, which is how a null call gets located without a debugger.
+static void traceHandler(int) {
+    void* frames[40];
+    int n = backtrace(frames, 40);
+    backtrace_symbols_fd(frames, n, 2);
+    _exit(139);
+}
+#endif
+
 int main(int argc, char** argv) {
+#ifndef _WIN32
+    if (std::getenv("GOBY_TRACE")) signal(SIGSEGV, traceHandler);
+#endif
     setvbuf(stdout, nullptr, _IONBF, 0);  // unbuffered: a kill still shows what ran
     std::string mediaA, mediaB;
     int width = 1280, height = 800;

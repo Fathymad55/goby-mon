@@ -10,6 +10,8 @@
 //    panel while every other tool keeps working.
 #pragma once
 
+#include "core/Chart.h"
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -32,6 +34,9 @@ struct ToolContext {
     std::function<double()> playhead;
     // Adds a text clip with the given text and duration at the playhead.
     std::function<bool(const std::string& text, double duration)> addTextClip;
+    // Adds a chart clip with this chart at the playhead. A tool never writes the
+    // timeline itself: the editor owns the model, the tool hands it a value.
+    std::function<bool(const Chart& chart, double duration)> addChartClip;
     // Reports a message in the status bar.
     std::function<void(const std::string& message, bool isError)> report;
 };
@@ -53,6 +58,15 @@ public:
     virtual size_t bytesHeld() const = 0;
     // Draws its own panel inside the given rect. Called only while open.
     virtual void drawPanel(void* painter, int x, int y, int w, int h) = 0;
+    // Optional input inside the tool's own panel. The editor routes pointer and
+    // key events that land in the panel rect to the open tool and does nothing
+    // else with them, so a tool cannot fight the editor for the same click.
+    virtual bool onMouse(int x, int y, int button, bool down, bool shift) { return false; }
+    virtual bool onMouseMove(int x, int y, bool shift) { return false; }
+    virtual bool onKey(int key, char32_t ch, bool shift) { return false; }
+    // Hands the tool's finished result to the editor, which owns the model: the
+    // insert button in a tool's panel and a test both come through here.
+    virtual bool commitToTimeline() { return false; }
     // Last error, empty when healthy.
     virtual const char* error() const = 0;
     // A tool that threw once is disabled until it is reset.

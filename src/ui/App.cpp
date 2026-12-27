@@ -452,24 +452,40 @@ void App::applyDemoM5() {
 }
 
 void App::scriptTick(double now) {
-    // One action per second, in the order a person would work: scrub, select,
-    // cut with the razor, move a clip, mute a track, open the chart tool.
+    // One action every three seconds, in the order a person would work: land on
+    // a clip, open the chart tool, change its type, insert it, then play it back
+    // so the entrance and the exit are both seen.
     if (scriptStart_ < 0.0) scriptStart_ = now;
     double t = now - scriptStart_;
-    int step = (int)(t / 3.0);   // one action every three seconds, so each is seen
+    int step = (int)(t / 3.0);
     if (step == scriptStep_) return;
     scriptStep_ = step;
+    auto toolKey = [this](char32_t ch) {
+        ToolModule* tm2 = openToolModule_ >= 0 ? ToolRegistry::instance().get(openToolModule_) : nullptr;
+        if (tm2 && tm2->isOpen()) tm2->onKey(0, ch, false);
+    };
+    const char* capEnv = getenv("GOBY_SCRIPT_MAX");
+    if (capEnv && step > atoi(capEnv)) return;
     switch (step) {
         // Every stop is inside a clip, never in the gap between them.
-        case 1: seek(1.0); break;
-        case 2: seek(4.0); selectClip(1, 0); break;
-        case 3: activeTool_ = 1; break;                      // razor
-        case 4: runAction(ActSplit); break;                  // cut at the playhead
-        case 5: activeTool_ = 0; seek(6.5); break;
-        case 6: runAction(ActTrackMuteFirst + 2); break;     // mute A1
-        case 7: runAction(ActTrackMuteFirst + 2); break;     // and back
-        case 8: activeTab_ = 4; runAction(ActToolModuleFirst); break;
-        case 9: runAction(ActToolModuleClose); fitZoom(); break;
+        case 1: seek(1.0); selectClip(1, 0); break;
+        case 2: activeTab_ = 4; runAction(ActToolModuleFirst); break;   // the chart tool
+        case 3: toolKey(U'2'); break;                                   // horizontal bars
+        case 4: toolKey(U'3'); break;                                   // pie
+        case 5: toolKey(U'4'); break;                                   // donut
+        case 6: toolKey(U'1'); break;                                   // back to columns
+        case 7: {
+            ToolModule* tm3 = openToolModule_ >= 0 ? ToolRegistry::instance().get(openToolModule_) : nullptr;
+            if (tm3 && tm3->isOpen()) tm3->commitToTimeline();
+            break;
+        }
+        case 8:
+            runAction(ActToolModuleClose);
+            fitZoom();
+            seek(0.4);
+            if (!playing_) runAction(ActPlayPause);
+            break;
+        case 9: if (playing_) runAction(ActPlayPause); break;
         default: break;
     }
     dirty_ = true;
@@ -1520,7 +1536,9 @@ void App::runAction(int action) {
     }
     if (action >= ActToolModuleFirst && action < ActToolModuleFirst + 32) {
         int index = action - ActToolModuleFirst;
-        ToolContext ctx;
+        // The tool keeps this reference, so it is the app's own context and not a
+        // local that dies when this branch returns.
+        ToolContext& ctx = toolCtx_;
         ctx.model = &model_;
         ctx.selectedClip = [this]() { return selectedClip(); };
         ctx.playhead = [this]() { return currentTime(); };
@@ -1533,6 +1551,22 @@ void App::runAction(int action) {
             if (idx < 0) return false;
             model_.tracks[track].clips[idx].text.text = text;
             model_.tracks[track].clips[idx].name = text;
+            return true;
+        };
+        ctx.addChartClip = [this](const Chart& chart, double dur) {
+            int track = -1;
+            for (int i = 0; i < (int)model_.tracks.size(); ++i)
+                if (model_.tracks[i].kind == TrackKind::Video && !model_.tracks[i].locked) {
+                    track = i;
+                    break;
+                }
+            if (track < 0) return false;
+            pushUndo();
+            int idx = model_.addChartClip(track, currentTime(), dur, chart);
+            if (idx < 0) return false;
+            selTrack_ = track;
+            selClip_ = idx;
+            selIds_.clear();
             return true;
         };
         ctx.report = [this](const std::string& message, bool isError) {
@@ -1591,6 +1625,9 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1) break;
+            // An open tool owns its panel: a click there is the tool's, and the
+            // editor does not also treat it as a click on the timeline.
+            if (toolTakesMouse(ev.x, ev.y, true, ev.shift)) break;
             dirty_ = true;
             // A slider owns its rect: drag on the track, click the field to type.
             for (int si = (int)sliders_.size() - 1; si >= 0; --si) {
@@ -1813,6 +1850,13 @@ void App::handleEvent(const InputEvent& ev) {
         case InputEvent::MouseMove: {
             mouseX_ = ev.x;
             mouseY_ = ev.y;
+            if (openToolModule_ >= 0) {
+                ToolModule* t = ToolRegistry::instance().get(openToolModule_);
+                if (t && t->isOpen() && t->onMouseMove(ev.x, ev.y, ev.shift)) {
+                    dirty_ = true;
+                    break;
+                }
+            }
             if (drag_ == Drag::None) {
                 int hot = hotAt(ev.x, ev.y);
                 int act = hot >= 0 ? hots_[hot].action : ActNone;
@@ -1939,6 +1983,10 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::MouseUp:
+            if (openToolModule_ >= 0) {
+                ToolModule* t = ToolRegistry::instance().get(openToolModule_);
+                if (t && t->isOpen()) t->onMouse(ev.x, ev.y, ev.button, false, ev.shift);
+            }
             if (drag_ == Drag::Slider) {
                 int dx = ev.x - (int)dragGrab_;
                 double want = sliderValueFromDrag(sliderStartVal_, sliderLo_, sliderHi_,
@@ -1979,6 +2027,13 @@ void App::handleEvent(const InputEvent& ev) {
             }
             break;
         case InputEvent::KeyDown: {
+            if (openToolModule_ >= 0) {
+                ToolModule* t = ToolRegistry::instance().get(openToolModule_);
+                if (t && t->isOpen() && t->onKey(ev.key, ev.ch, ev.shift)) {
+                    dirty_ = true;
+                    break;
+                }
+            }
             if (ev.ctrl && ev.ch) {
                 char c = (char)(ev.ch | 0x20);
                 if (c == 'z') { undoStep(); break; }
@@ -3207,7 +3262,9 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             // before the name, so the name gets exactly the space that is left.
             int badgesW = 0;
             {
-                struct Badge { const char* text; uint32_t bg; Icon icon; };
+                // The text is owned: a badge used to point at a local buffer that
+                // had already gone out of scope by the time it was drawn.
+                struct Badge { std::string text; uint32_t bg; Icon icon; };
                 std::vector<Badge> list;
                 if (cw > 70) {
                     bool graded = std::fabs(c.grade.exposure) > 0.001 ||
@@ -3361,17 +3418,41 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     }
 }
 
-void App::drawToolPanel(Painter& p, const Layout& L) {
-    if (openToolModule_ < 0) return;
+bool App::toolPanelRect(const Layout& L, int* x, int* y, int* w, int* h) const {
+    if (openToolModule_ < 0) return false;
     ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
-    if (!tool || !tool->isOpen()) return;
+    if (!tool || !tool->isOpen()) return false;
+    int hh = std::min(320, (int)(L.previewH * 0.62));
+    if (hh < 120) hh = std::min(L.previewH, 120);
+    *x = L.previewX;
+    *y = L.previewY + L.previewH - hh;
+    *w = L.previewW;
+    *h = hh;
+    return true;
+}
+
+bool App::toolTakesMouse(int x, int y, bool down, bool shift) {
+    Layout L = layout();
+    int px, py, pw, ph;
+    if (!toolPanelRect(L, &px, &py, &pw, &ph)) return false;
+    if (x < px || x >= px + pw || y < py || y >= py + ph) return false;
+    ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
+    if (!tool) return false;
+    dirty_ = true;
+    tool->onMouse(x, y, 1, down, shift);
+    return true;
+}
+
+void App::drawToolPanel(Painter& p, const Layout& L) {
+    int x = 0, y = 0, w = 0, h = 0;
+    if (!toolPanelRect(L, &x, &y, &w, &h)) return;
+    ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
+    if (!tool) return;
     // The panel sits along the bottom of the preview, inside the app, so the
     // tool works where the user is looking.
-    int h = std::min(240, L.previewH / 2);
-    int y = L.previewY + L.previewH - h;
-    p.fillRect(L.previewX, y, L.previewW, h, rgb(0x1d, 0x21, 0x26));
-    p.hline(L.previewX, L.previewX + L.previewW, y, rgb(0x33, 0x37, 0x3c));
-    tool->drawPanel(&p, L.previewX, y, L.previewW, h);
+    p.fillRect(x, y, w, h, rgb(0x1d, 0x21, 0x26));
+    p.hline(x, x + w, y, rgb(0x33, 0x37, 0x3c));
+    tool->drawPanel(&p, x, y, w, h);
 }
 
 void App::drawMotionPath(Painter& p, const Layout& L) {

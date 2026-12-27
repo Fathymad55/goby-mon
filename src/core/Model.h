@@ -1,6 +1,8 @@
 // Timeline model: the editor's data, with no UI or media dependency.
 #pragma once
 
+#include "core/Chart.h"
+
 #include <string>
 #include <vector>
 
@@ -13,7 +15,7 @@ enum class TrackKind { Video, Audio };
 // What a clip actually is. A track no longer implies the clip's type: a text or
 // image clip can sit on any video track (and, once every layer drags onto every
 // track, on any track at all).
-enum class ClipType { Video, Audio, Image, Text };
+enum class ClipType { Video, Audio, Image, Text, Chart };
 
 // Incoming transitions. They run at the start of a clip and need the clip
 // before them on the same track, which is what makes a cut into a move.
@@ -113,6 +115,7 @@ struct Clip {
     TrackKind kind = TrackKind::Video;
     ClipType type = ClipType::Video;
     TextStyle text;                 // used when type == ClipType::Text
+    Chart chart;                    // used when type == ClipType::Chart
 
     // Layer transform, in frame fractions, plus how it mixes with what is under it.
     double posX = 0.5, posY = 0.5;  // centre of the layer
@@ -199,6 +202,9 @@ public:
 
     // Adds a text clip on a track at a timeline position. Returns its index, or -1.
     int addTextClip(int trackIndex, Seconds at, Seconds duration);
+
+    // Adds a chart clip, with the chart it draws. Returns its index, or -1.
+    int addChartClip(int trackIndex, Seconds at, Seconds duration, const Chart& chart);
 
     // Adds a still-image clip. Returns its index, or -1.
     int addImageClip(int trackIndex, Seconds at, Seconds duration, const std::string& path);

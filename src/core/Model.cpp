@@ -378,6 +378,27 @@ int TimelineModel::addTextClip(int trackIndex, Seconds at, Seconds duration) {
     return -1;
 }
 
+int TimelineModel::addChartClip(int trackIndex, Seconds at, Seconds duration, const Chart& chart) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return -1;
+    if (duration <= 0.0) return -1;
+    Clip c;
+    c.type = ClipType::Chart;
+    c.kind = tracks[trackIndex].kind;
+    c.chart = chart;
+    c.start = std::max(0.0, at);
+    c.duration = duration;
+    c.name = chart.title;
+    c.color = 0xffc9a227;
+    c.id = "chart-" + std::to_string((long)(c.start * 1000)) + "-" +
+           std::to_string(tracks[trackIndex].clips.size());
+    tracks[trackIndex].clips.push_back(c);
+    std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
+              [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    for (int i = 0; i < (int)tracks[trackIndex].clips.size(); ++i)
+        if (tracks[trackIndex].clips[i].id == c.id) return i;
+    return -1;
+}
+
 int TimelineModel::addImageClip(int trackIndex, Seconds at, Seconds duration, const std::string& path) {
     if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return -1;
     if (duration <= 0.0 || path.empty()) return -1;

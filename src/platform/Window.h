@@ -10,7 +10,7 @@ namespace goby {
 // Logical keys, mapped from each platform's own codes by its backend.
 namespace Key {
 enum { Unknown = 0, Space = 1, Left = 2, Right = 3, Home = 4, Escape = 5, Delete = 6,
-       Return = 7 };
+       Return = 7, Tab = 8, Up = 9, Down = 10 };
 }
 
 struct InputEvent {

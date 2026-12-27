@@ -36,6 +36,11 @@ private:
     TextShaper shaper_;
     VideoFrame frameScratch_;
     const VideoFrame* frameFor(const Clip& c, double t, int w, int h, double fps);
+    // Composites the scratch layer onto the frame with the clip's alpha, its
+    // blend mode and the transition mask. Text and charts both go through it,
+    // so neither grows its own copy of the masking rules.
+    void compositeLayer(Painter& p, int w, int h, int a255, int blendMode, int maskType,
+                        double maskP);
     void drawClip(const Clip& c, double t, Painter& p, int w, int h, double fps, double extraAlpha,
                   double extraScale, double offX, double offY, double extraRot, int maskType,
                   double maskP, double blur);

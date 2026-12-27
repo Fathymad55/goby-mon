@@ -79,6 +79,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
         for (const auto& c : tr.clips) {
             const char* type = c.type == ClipType::Text ? "text"
                              : c.type == ClipType::Image ? "image"
+                             : c.type == ClipType::Chart ? "chart"
                              : c.type == ClipType::Audio ? "audio" : "video";
             f << "clip\t" << type << "\t" << escape(c.name) << "\t" << escape(c.srcPath) << "\t"
               << num(c.start) << "\t" << num(c.duration) << "\t" << num(c.inPoint) << "\t" << c.color << "\t"
@@ -112,6 +113,23 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.styleId << "\t" << (int)c.text.anim
               << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
               << "\t" << c.text.shape << "\n";
+            if (c.type == ClipType::Chart) {
+                // The chart's own data: its type, its colours, its timing and
+                // its rows, so a reopened project draws the same picture.
+                const Chart& ch = c.chart;
+                f << "chart\t" << (int)ch.type << "\t" << ch.palette << "\t"
+                  << (ch.transparent ? 1 : 0) << "\t" << ch.background << "\t"
+                  << ch.backgroundAlpha << "\t" << ch.labelPx << "\t" << ch.valuePx << "\t"
+                  << (ch.showValues ? 1 : 0) << "\t" << (ch.showGrid ? 1 : 0) << "\t"
+                  << (ch.rtl ? 1 : 0) << "\t" << ch.decimals << "\t" << num(ch.boxW) << "\t"
+                  << num(ch.boxH) << "\t" << num(ch.enterSeconds) << "\t"
+                  << num(ch.holdSeconds) << "\t" << num(ch.exitSeconds) << "\t"
+                  << (int)ch.ease << "\t" << (int)ch.entrance << "\t"
+                  << escape(ch.title) << "\n";
+                for (const auto& r : ch.rows)
+                    f << "chartrow\t" << escape(r.label) << "\t" << num(r.value) << "\t"
+                      << r.color << "\n";
+            }
             for (const auto& k : c.speedKeys)
                 f << "speedkey\t" << num(k.t) << "\t" << num(k.speed) << "\n";
             for (const auto& k : c.camera)
@@ -222,6 +240,36 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 t.hidden = parts[8] == "1";
             }
             loaded.tracks.push_back(t);
+        } else if (parts[0] == "chart" && parts.size() >= 20 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            Chart& ch = loaded.tracks.back().clips.back().chart;
+            ch.type = (ChartType)atoi(parts[1].c_str());
+            ch.palette = atoi(parts[2].c_str());
+            ch.transparent = parts[3] == "1";
+            ch.background = (unsigned int)strtoul(parts[4].c_str(), nullptr, 10);
+            ch.backgroundAlpha = atoi(parts[5].c_str());
+            ch.labelPx = atoi(parts[6].c_str());
+            ch.valuePx = atoi(parts[7].c_str());
+            ch.showValues = parts[8] == "1";
+            ch.showGrid = parts[9] == "1";
+            ch.rtl = parts[10] == "1";
+            ch.decimals = atoi(parts[11].c_str());
+            ch.boxW = atof(parts[12].c_str());
+            ch.boxH = atof(parts[13].c_str());
+            ch.enterSeconds = atof(parts[14].c_str());
+            ch.holdSeconds = atof(parts[15].c_str());
+            ch.exitSeconds = atof(parts[16].c_str());
+            ch.ease = (ChartEase)atoi(parts[17].c_str());
+            ch.entrance = (ChartEntrance)atoi(parts[18].c_str());
+            ch.title = unescape(parts[19]);
+            ch.rows.clear();
+        } else if (parts[0] == "chartrow" && parts.size() >= 4 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            ChartRow r;
+            r.label = unescape(parts[1]);
+            r.value = atof(parts[2].c_str());
+            r.color = (unsigned int)strtoul(parts[3].c_str(), nullptr, 10);
+            loaded.tracks.back().clips.back().chart.rows.push_back(r);
         } else if (parts[0] == "speedkey" && parts.size() >= 3 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             SpeedKey k;
@@ -253,6 +301,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             std::string type = parts[1];
             c.type = type == "text" ? ClipType::Text
                    : type == "image" ? ClipType::Image
+                   : type == "chart" ? ClipType::Chart
                    : type == "audio" ? ClipType::Audio : ClipType::Video;
             c.name = unescape(parts[2]);
             c.srcPath = unescape(parts[3]);

@@ -119,6 +119,20 @@ const Entry kStrings[] = {
     {"فشل التصدير", "Export failed"},
     {"تم الحفظ", "Saved"},
     {"فشل الفتح", "Could not open"},
+
+    {"إدراج فى التايم لاين", "Insert on the timeline"},
+    {"صف جديد", "Add row"},
+    {"حذف الصف", "Delete row"},
+    {"ترتيب", "Sort"},
+    {"مفرغ", "Transparent"},
+    {"بخلفية", "Filled"},
+    {"من اليمين", "Right to left"},
+    {"شبكة", "Grid"},
+    {"دخول", "In"},
+    {"ثبات", "Hold"},
+    {"خروج", "Out"},
+    {"ثوانى", "sec"},
+    {"البيانات", "Data"},
 };
 
 const int kCount = (int)(sizeof(kStrings) / sizeof(kStrings[0]));

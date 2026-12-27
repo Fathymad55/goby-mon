@@ -3,6 +3,7 @@
 #include "media/ImageCache.h"
 #include "media/Lut.h"
 #include "media/Streams.h"
+#include "core/Chart.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
 
@@ -104,6 +105,27 @@ const VideoFrame* Compositor::frameFor(const Clip& c, double t, int w, int h, do
     return &frameScratch_;
 }
 
+void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMode,
+                                int maskType, double maskP) {
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            uint32_t s = layer_[(size_t)y * w + x];
+            int cov = (int)(s >> 24);
+            if (cov == 0) continue;
+            s &= 0x00ffffffu;
+            if (maskType == 1 && (double)x / w > maskP) continue;
+            if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
+            if (maskType == 2 && (double)y / h > maskP) continue;
+            if (maskType == 3) {
+                double dx = (double)x / w - 0.5, dy = (double)y / h - 0.5;
+                if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
+            }
+            int eff = a255 * cov / 255;
+            p.buffer()[(size_t)y * w + x] =
+                blendPixel(p.buffer()[(size_t)y * w + x], s, eff, blendMode);
+        }
+}
+
 void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, double fps, double extraAlpha,
                           double extraScale, double offX, double offY, double extraRot, int maskType,
                           double maskP, double blur) {
@@ -180,23 +202,27 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         lp.setLayerMode(true);
         double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
         drawTextClip(c, progress, lp, 0, 0, w, h);
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
-                uint32_t s = layer_[(size_t)y * w + x];
-                int cov = (int)(s >> 24);
-                if (cov == 0) continue;
-                s &= 0x00ffffffu;
-                if (maskType == 1 && (double)x / w > maskP) continue;
-                if (maskType == 6 && (double)x / w < 1.0 - maskP) continue;
-                if (maskType == 2 && (double)y / h > maskP) continue;
-                if (maskType == 3) {
-                    double dx = (double)x / w - 0.5, dy = (double)y / h - 0.5;
-                    if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
-                }
-                int eff = a255 * cov / 255;
-                p.buffer()[(size_t)y * w + x] =
-                    blendPixel(p.buffer()[(size_t)y * w + x], s, eff, c.blend);
-            }
+        compositeLayer(p, w, h, a255, c.blend, maskType, maskP);
+        return;
+    }
+
+    if (c.type == ClipType::Chart) {
+        // The chart is drawn from its own data every frame, through the same
+        // renderer the tool panel uses, into a scratch layer so opacity and
+        // transitions apply to it like any other layer.
+        layer_.assign((size_t)w * h, 0x00000000u);
+        Painter lp(layer_.data(), w, h);
+        shaper_.setFont(p.font());
+        lp.setFont(p.font());
+        lp.setShaper(&shaper_);
+        lp.setLayerMode(true);
+        double bw = std::max(0.06, c.chart.boxW) * (double)w * scale;
+        double bh = std::max(0.06, c.chart.boxH) * (double)h * scale;
+        int bx = (int)std::lround(cx * w - bw / 2.0);
+        int by = (int)std::lround(cy * h - bh / 2.0);
+        drawChart(lp, c.chart, bx, by, (int)std::lround(bw), (int)std::lround(bh),
+                  t - c.start);
+        compositeLayer(p, w, h, a255, c.blend, maskType, maskP);
         return;
     }
 

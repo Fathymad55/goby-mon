@@ -82,6 +82,9 @@ public:
     // whole text layer (card, pointer and text in their own colours) then
     // composites that layer once.
     void setLayerMode(bool on) { layerMode_ = on; }
+    // Read by renderers that paint into the layer themselves (the chart does),
+    // so their pixels carry coverage like the glyphs do.
+    bool layerMode() const { return layerMode_; }
     Font* font() const { return font_; }
     void setShaper(TextShaper* s) { shaper_ = s; }
 

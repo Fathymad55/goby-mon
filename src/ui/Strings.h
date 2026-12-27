@@ -41,6 +41,9 @@ enum class Str {
     SectionAudio, SectionColour, SectionEffects, SectionText,
     // Status
     Ready, Exported, ExportFailed, Saved, LoadFailed,
+    // The chart tool's panel
+    ChartInsert, ChartAddRow, ChartDelRow, ChartSortRows, ChartTransparent, ChartFilled,
+    ChartRtl, ChartGrid, ChartEnter, ChartHold, ChartExit, ChartSeconds, ChartData,
     Count
 };
 

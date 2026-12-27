@@ -31,6 +31,7 @@ set(SOURCES
   src/ui/Icons.cpp
   src/ui/Strings.cpp
   src/tools/ToolRegistry.cpp
+  src/core/Chart.cpp
   src/tools/ChartTool.cpp
 )
 
