@@ -4,6 +4,7 @@
 
 #include "core/Model.h"
 #include "core/Settings.h"
+#include "tools/ToolModule.h"
 #include "media/Exporter.h"
 #include "media/Streams.h"
 #include "platform/Window.h"
@@ -136,6 +137,8 @@ enum Action {
     ActSpeedKeyAdd = ActCalloutShapeFirst + 8,
     ActSpeedKeyClear,
     ActSetLanguageNext,
+    ActToolModuleFirst,          // + index of a registered tool
+    ActToolModuleClose = ActToolModuleFirst + 32,
     ActAnimPresetSaveFirst,                  // + 0..2 slots
     ActAnimPresetApplyFirst = ActAnimPresetSaveFirst + 4,
 };
@@ -210,6 +213,7 @@ private:
     void drawTransport(Painter& p, const Layout& L);
     void drawTimeline(Painter& p, const Layout& L);
     void drawMotionPath(Painter& p, const Layout& L);
+    void drawToolPanel(Painter& p, const Layout& L);
     void drawAbout(Painter& p, const Layout& L);
 
     double timeAtX(int x) const;
@@ -317,6 +321,7 @@ private:
     int pathKey_ = -1;             // which motion-path point is being dragged
     bool showMotionPath_ = true;
     int activeTool_ = 0;   // 0 select, 1 razor, 2 text, 3 hand, 4 zoom
+    int openToolModule_ = -1;   // index of the tool module whose panel is open
     int mouseX_ = 0, mouseY_ = 0;   // last pointer position, for the razor cursor
     // Three animation presets the user can save and re-apply.
     std::vector<AnimKey> animPresets_[3];

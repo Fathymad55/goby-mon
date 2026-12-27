@@ -554,6 +554,12 @@ void App::applyDemoM6() {
         int ti2 = -1, ci2 = -1;
         if (model_.findById(first->id, &ti2, &ci2)) selectClip(ti2, ci2);
     }
+    // Optional: open the studio tab and the first registered tool, so the tool
+    // module system can be shown (and captured) in the running app.
+    if (std::getenv("GOBY_TOOL")) {
+        activeTab_ = 4;
+        runAction(ActToolModuleFirst);
+    }
     showMotionPath_ = true;
     // The cut tool is armed and its cursor parked over a clip, so the capture
     // shows the razor exactly where it would cut.
@@ -1488,6 +1494,44 @@ void App::runAction(int action) {
         default:
             break;
     }
+    if (action >= ActToolModuleFirst && action < ActToolModuleFirst + 32) {
+        int index = action - ActToolModuleFirst;
+        ToolContext ctx;
+        ctx.model = &model_;
+        ctx.selectedClip = [this]() { return selectedClip(); };
+        ctx.playhead = [this]() { return currentTime(); };
+        ctx.addTextClip = [this](const std::string& text, double dur) {
+            int track = -1;
+            for (int i = 0; i < (int)model_.tracks.size(); ++i)
+                if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
+            if (track < 0) return false;
+            int idx = model_.addTextClip(track, currentTime(), dur);
+            if (idx < 0) return false;
+            model_.tracks[track].clips[idx].text.text = text;
+            model_.tracks[track].clips[idx].name = text;
+            return true;
+        };
+        ctx.report = [this](const std::string& message, bool isError) {
+            exportOk_ = !isError;
+            exportStatus_ = message;
+        };
+        std::string err;
+        ToolModule* tool = ToolRegistry::instance().open(index, ctx, &err);
+        if (tool && tool->isOpen()) {
+            openToolModule_ = index;
+        } else {
+            openToolModule_ = -1;
+            exportOk_ = false;
+            exportStatus_ = err.empty() ? "الأداة ما فتحتش" : err;
+        }
+    } else if (action == ActToolModuleClose) {
+        if (openToolModule_ >= 0) {
+            ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
+            if (tool) tool->close();
+        }
+        openToolModule_ = -1;
+    }
+
     // Per-track switches and the tool strip: contiguous ranges of actions.
     if (action >= ActTrackMuteFirst && action < ActTrackMuteFirst + 32) {
         int i = action - ActTrackMuteFirst;
@@ -2080,6 +2124,7 @@ void App::draw() {
     drawTabStrip(p, L);
     drawPreview(p, L);
     drawMotionPath(p, L);
+    drawToolPanel(p, L);
     drawInspector(p, L);
     drawTransport(p, L);
     drawTimeline(p, L);
@@ -2327,10 +2372,20 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     }
 
     if (activeTab_ == 4) {
-        section("الاستوديو");
-        row("كروت وإنفوجرافيك", "", ActNone, false, kTextDim);
-        row("خرائط وسوشيال", "", ActNone, false, kTextDim);
-        row("سبورة وكتابة يدوية", "", ActNone, false, kTextDim);
+        // The studio list is the tool registry: a tool that registers itself
+        // appears here with no change to the editor.
+        section(T(Str::TabStudio));
+        ToolRegistry& reg = ToolRegistry::instance();
+        for (int i = 0; i < reg.count() && i < 8; ++i) {
+            ToolModule* mod = reg.get(i);
+            const char* name = mod ? (std::string(languageCode()) == "en" ? mod->nameEn() : mod->nameAr())
+                                   : reg.idAt(i);
+            row(name, mod && mod->isOpen() ? "•" : "", ActToolModuleFirst + i, true,
+                mod && mod->isOpen() ? kGreen : kText);
+        }
+        if (openToolModule_ >= 0) {
+            row("إغلاق الأداة (تحرير مواردها)", "", ActToolModuleClose, true, kTextDim);
+        }
         section("التصدير");
         row("تصدير الصوت WAV", "", ActExportWav, true, kGreen);
         row("تصدير ترجمة ASS", "", ActExportAss, true, kGreen);
@@ -3280,6 +3335,19 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         p.vline(px, top + 2, lanesBottom, rgb(0xd8, 0x6a, 0x4a));
         p.fillTriangle(px - 5, top + 1, px + 5, top + 1, px, top + 9, rgb(0xd8, 0x6a, 0x4a));
     }
+}
+
+void App::drawToolPanel(Painter& p, const Layout& L) {
+    if (openToolModule_ < 0) return;
+    ToolModule* tool = ToolRegistry::instance().get(openToolModule_);
+    if (!tool || !tool->isOpen()) return;
+    // The panel sits along the bottom of the preview, inside the app, so the
+    // tool works where the user is looking.
+    int h = std::min(240, L.previewH / 2);
+    int y = L.previewY + L.previewH - h;
+    p.fillRect(L.previewX, y, L.previewW, h, rgb(0x1d, 0x21, 0x26));
+    p.hline(L.previewX, L.previewX + L.previewW, y, rgb(0x33, 0x37, 0x3c));
+    tool->drawPanel(&p, L.previewX, y, L.previewW, h);
 }
 
 void App::drawMotionPath(Painter& p, const Layout& L) {

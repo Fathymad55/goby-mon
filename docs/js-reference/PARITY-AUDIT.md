@@ -335,3 +335,33 @@ options sit in a collapsed "Advanced" disclosure inside each section.
 
 State: not built. Today's settings dialog is a single flat list of eleven rows;
 this replaces it.
+
+## Memory control, GPU acceleration, export reliability
+
+Recorded as work, from the user's own words.
+
+### Memory
+A user-set ceiling on the preview cache and on how many rendered frames are kept,
+with a live readout of what is in use. A clear-cache button. On approaching the
+ceiling the app evicts the oldest frames and lowers the cache by itself instead
+of failing; the test drives the cache to the limit and asserts it stays under and
+playback continues.
+
+### GPU
+Detect the GPU at startup and enumerate the hardware encoders that really exist
+(NVENC, Quick Sync, AMF, VideoToolbox), showing only those. An explicit Hardware
+or Software choice in export settings, the hardware option naming its encoder.
+A failed hardware encode falls back to software and finishes, saying so in the
+export log. The log states which encoder produced the file. Preview compositing
+uses the GPU where it helps and falls back cleanly where it does not.
+
+### Export reliability
+Staged export with resumable progress; a remaining-time estimate from measured
+throughput; a test that compares a preview frame with the exported frame at the
+same time; a warning before starting when the settings would produce an enormous
+file or a visibly poor one, with the settings editable there; the editor stays
+usable during a long export; and no success is reported until the written file is
+verified — container opens, duration matches, stream count right, audio not
+silent — with plain words when it fails.
+
+State: none of the three is built.

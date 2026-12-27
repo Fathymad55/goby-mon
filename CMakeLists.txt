@@ -28,6 +28,10 @@ set(SOURCES
   src/ui/Overlay.cpp
   src/ui/Compositor.cpp
   src/ui/Theme.cpp
+  src/ui/Icons.cpp
+  src/ui/Strings.cpp
+  src/tools/ToolRegistry.cpp
+  src/tools/ChartTool.cpp
 )
 
 if(WIN32)

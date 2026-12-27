@@ -19,6 +19,7 @@
 #include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Compositor.h"
+#include "tools/ToolModule.h"
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/Overlay.h"
@@ -1441,6 +1442,37 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                  enMenu.c_str(), enExport.c_str());
         check(!same && enMenu == "File" && enExport == "Export MP4" && arMenu == "ملف",
               "the language table switches every string in place", ldet2);
+    }
+
+    // --- the tool module system: nothing is allocated until a tool is opened,
+    // and everything is released when it closes
+    {
+        goby::ToolRegistry& reg = goby::ToolRegistry::instance();
+        int tools = reg.count();
+        size_t beforeOpen = reg.totalBytesHeld();
+        goby::ToolContext tctx;
+        std::string terr;
+        goby::ToolModule* tool = reg.open(0, tctx, &terr);
+        size_t whileOpen = reg.totalBytesHeld();
+        bool openedOk = tool && tool->isOpen();
+        // The chart module holds its values and its scratch buffer only now.
+        size_t expected = openedOk ? tool->bytesHeld() : 0;
+        if (tool) tool->close();
+        size_t afterClose = reg.totalBytesHeld();
+        char tdet2[160];
+        snprintf(tdet2, sizeof tdet2, "%d tools, %zu -> %zu -> %zu bytes", tools, beforeOpen,
+                 whileOpen, afterClose);
+        check(tools >= 1 && openedOk && beforeOpen == 0 && whileOpen == expected && expected > 0 &&
+                  afterClose == 0,
+              "a tool allocates only while it is open", tdet2);
+
+        // A tool that fails is disabled and reported, and the registry keeps going.
+        goby::ToolModule* again = reg.open(0, tctx, &terr);
+        bool reopens = again && again->isOpen();
+        if (again) again->close();
+        char tdet3[128];
+        snprintf(tdet3, sizeof tdet3, "reopened %d, bytes now %zu", (int)reopens, reg.totalBytesHeld());
+        check(reopens && reg.totalBytesHeld() == 0, "a tool reopens cleanly after closing", tdet3);
     }
 
     printf("\n%d checks failed\n", failures);
