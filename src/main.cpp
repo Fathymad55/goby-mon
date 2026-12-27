@@ -1007,6 +1007,80 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(nonZero > 40 && mx > 0.01f, "the waveform is decoded from the file's audio", wdet);
     }
 
+    // --- export formats: GIF, audio-only WAV, and the range estimate
+    {
+        goby::TimelineModel em = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::string tmpG = ".";
+        if (const char* t = std::getenv("TMPDIR")) tmpG = t;
+        else if (const char* t = std::getenv("TEMP")) tmpG = t;
+
+        // GIF: our own encoder, so it works without an FFmpeg that has a GIF
+        // muxer. A real GIF starts with "GIF89a" and ends with the 0x3B trailer.
+        goby::ExportOptions go;
+        go.path = tmpG + "/goby-selftest.gif";
+        go.width = 160;
+        go.height = 90;
+        go.fps = 8.0;
+        go.format = goby::ExportFormat::Gif;
+        go.rangeStart = 0.0;
+        go.rangeEnd = 2.0;
+        std::atomic<float> gp{0.0f};
+        goby::ExportResult gr = goby::exportProject(em, go, &gp);
+        long gsize = 0;
+        bool gifHeader = false, gifTrailer = false;
+        if (FILE* gf = fopen(go.path.c_str(), "rb")) {
+            char head[6] = {0};
+            fread(head, 1, 6, gf);
+            gifHeader = std::string(head, 6) == "GIF89a";
+            fseek(gf, 0, SEEK_END);
+            gsize = ftell(gf);
+            fseek(gf, -1, SEEK_END);
+            gifTrailer = fgetc(gf) == 0x3B;
+            fclose(gf);
+        }
+        char gdet[96];
+        snprintf(gdet, sizeof gdet, "%ld bytes, header %d, trailer %d", gsize, (int)gifHeader,
+                 (int)gifTrailer);
+        check(gr.ok && gifHeader && gifTrailer && gsize > 2000, "a GIF export writes a real GIF",
+              gdet);
+
+        // Audio only: a WAV whose length matches the exported range.
+        goby::ExportOptions ao;
+        ao.path = tmpG + "/goby-selftest-audio.wav";
+        ao.format = goby::ExportFormat::Wav;
+        ao.rangeStart = 1.0;
+        ao.rangeEnd = 3.0;
+        std::atomic<float> ap{0.0f};
+        goby::ExportResult ar = goby::exportProject(em, ao, &ap);
+        long asize = 0;
+        if (FILE* af = fopen(ao.path.c_str(), "rb")) {
+            fseek(af, 0, SEEK_END);
+            asize = ftell(af);
+            fclose(af);
+        }
+        // 2 seconds of 48 kHz stereo 16-bit, plus the 44-byte header.
+        long want = (long)(2.0 * 48000 * 2 * 2) + 44;
+        char adet[96];
+        snprintf(adet, sizeof adet, "%ld bytes (wanted about %ld)", asize, want);
+        check(ar.ok && std::labs(asize - want) < 4000, "an audio-only export follows the range",
+              adet);
+
+        // The estimate the dialog shows before starting: length and frames must
+        // match the range, not the whole project.
+        goby::ExportOptions eo;
+        eo.width = 1280;
+        eo.height = 720;
+        eo.fps = 25.0;
+        eo.rangeStart = 4.0;
+        eo.rangeEnd = 9.0;
+        goby::ExportEstimate est = goby::estimateExport(em, eo);
+        char edet[96];
+        snprintf(edet, sizeof edet, "%.2fs, %d frames, %lld bytes", est.duration, est.frames,
+                 est.bytes);
+        check(std::fabs(est.duration - 5.0) < 0.01 && est.frames == 125 && est.bytes > 100000,
+              "the export estimate matches the chosen range", edet);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
