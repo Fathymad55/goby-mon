@@ -481,3 +481,32 @@ paid service. If an offline Arabic speech model is the only honest way, its
 download size and its speed are stated before building it, and the user decides.
 
 State: none of the eight is built.
+
+## The single execution order
+
+All sixteen approved additions, merged with the port, in the order work actually
+runs. Protective items lead, because they guard the user's work from the first
+day. This document stays the one source of truth for these and the 131 rows, and
+nothing is marked done without its test and its recording.
+
+1. **Protective:** autosave and crash recovery · proxy media · project version
+   history.
+2. **Assets:** the Eftekasat asset library (logo, fonts, recorded effects, intro) ·
+   the bundled font library and font manager.
+3. **Text:** the one text style model · automatic Arabic captions with word timing
+   and SRT export (offline, free, with size and speed stated first).
+4. **Audio:** cleanup (silence, breath, loudness target) · music ducking under
+   narration · audio sync.
+5. **Export:** multi-platform output from one project · automatic reframing for
+   vertical · thumbnail maker · music rights check.
+6. **Production habits:** screen recording · voice recording · text-to-speech in
+   the approved voice · scene detection · beat detection.
+7. **Publishing:** YouTube, TikTok and Facebook from inside the app.
+
+Cross-cutting, done alongside because later blocks inherit them: the shared value
+slider, the colour wheel and eyedropper, the motion control, the canvas tools, the
+properties panel with its effect tray, the module system for tools and effects,
+memory ceilings, GPU detection and resumable export.
+
+State: the port's 131 rows and this list are both open work. What is built and
+tested is what the C++ column says is built and tested, nothing more.
