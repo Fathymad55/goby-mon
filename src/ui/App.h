@@ -183,6 +183,9 @@ public:
     void applyDemoM7();
     // Shown only when the build is asked for the proposal (--style-sample).
     void showStyleSheet() { styleSheet_ = true; }
+    // The old look, for a before/after: no section colours, no kind icons.
+    void setOldStyle() { style_ = false; }
+    void setNewStyle() { style_ = true; }
     bool m7_ = false;
     // M8: the mask stage.
     void applyDemoM8();
@@ -197,6 +200,11 @@ public:
     // The style proposal: every icon, every section colour and the palette on
     // one card over the real window, so it can be judged before it is applied.
     void drawStyleSheet(Painter& p);
+    // A panel's section colour, drawn as a hairline along the edge it opens on
+    // and used for its title. One call per panel, so a section cannot end up
+    // with two colours.
+    void drawSectionEdge(Painter& p, int x, int y, int w, int h, int section, int side);
+    bool style_ = true;
     bool styleSheet_ = false;
     // Zooms so the whole project fits the lane width (the ruler's Fit button).
     void fitZoom();

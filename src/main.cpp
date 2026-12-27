@@ -2528,6 +2528,7 @@ int main(int argc, char** argv) {
     bool demoM7 = false;
     bool demoM8 = false;
     bool styleSample = false;
+    bool styleOld = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -2548,6 +2549,7 @@ int main(int argc, char** argv) {
         else if (a == "--demo-m7") demoM7 = true;
         else if (a == "--demo-m8") demoM8 = true;
         else if (a == "--style-sample") styleSample = true;
+        else if (a == "--style-old") styleOld = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -2600,6 +2602,10 @@ int main(int argc, char** argv) {
     if (demoM6) app.applyDemoM6();
     if (demoM7) app.applyDemoM7();
     if (demoM8) app.applyDemoM8();
+    if (styleOld) {
+        app.setOldStyle();
+        goby::setTheme(0);
+    }
     if (styleSample) {
         app.showStyleSheet();
         goby::setTheme(2);   // the calm palette the sheet proposes

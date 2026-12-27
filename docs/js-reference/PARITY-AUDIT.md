@@ -759,3 +759,10 @@ memory ceilings, GPU detection and resumable export.
 
 State: the port's 131 rows and this list are both open work. What is built and
 tested is what the C++ column says is built and tested, nothing more.
+
+## Look: icons and palette (applied)
+
+- One palette drives the whole window: background, panels, borders, text, accent, playhead. The calm palette is the default theme; the dark and neutral ones stay selectable.
+- Each section carries one colour: media, preview, timeline, inspector, tools, export. Drawn as a three-pixel edge on the panel and as its title colour, from one list (`sectionColor`).
+- Each item kind carries one colour and one glyph: video, audio, text, image, chart. The same glyph and colour appear on the clip badge and on its track head (`itemColor`).
+- Every tool and section icon is drawn in code on a 16-unit grid: no image files, no icon font, identical on both platforms.

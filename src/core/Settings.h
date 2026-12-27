@@ -21,7 +21,7 @@ struct Settings {
     bool snap = true;
     double snapDistance = 8.0;   // pixels
     // Interface.
-    int theme = 0;
+    int theme = 2;   // the calm palette is the default look
     std::string language = "ar";
     std::string tempDir;
     // Encoding: prefer a hardware encoder when the machine has one.

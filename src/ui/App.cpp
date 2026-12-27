@@ -538,7 +538,8 @@ void App::scriptTick(double now) {
             case 1: seek(1.4); inspectorScroll_ = 1060; break;
             // The panel is scrolled to the mask row at every step: a redraw
             // that clamps the scroll would otherwise leave it at the top.
-            case 2: inspectorScroll_ = 1060; runAction(ActMaskShapeFirst + 2); break;   // بيضاوى
+            case 2: setNewStyle(); goby::setTheme(2);
+                    inspectorScroll_ = 1060; runAction(ActMaskShapeFirst + 2); break;   // بيضاوى
             case 3: inspectorScroll_ = 1060; runAction(ActMaskPresetFirst + 0); break;  // بورتريه
             case 4: inspectorScroll_ = 1060; setParam((int)NumParam::MaskFeather, 0.09); break;
             case 5: inspectorScroll_ = 1060; runAction(ActMaskKey); break;              // مفتاح هنا
@@ -2896,6 +2897,17 @@ void App::drawDropdown(Painter& p, const Layout& L) {
 // which colour each section carries, and what the palette is. Drawn over the
 // real window with the proposed theme already on, so it is judged as it will
 // look, not as a separate picture.
+void App::drawSectionEdge(Painter& p, int x, int y, int w, int h, int section, int side) {
+    if (!style_) return;
+    uint32_t col = goby::sectionColor(section);
+    // A three-pixel line where the panel meets the rest of the window, plus a
+    // wash of the same colour behind its title: enough to tell the sections
+    // apart without colouring the whole panel.
+    if (side == 0) p.fillRect(x, y, 3, h, col);            // left edge
+    else if (side == 1) p.fillRect(x + w - 3, y, 3, h, col);  // right edge
+    else p.fillRect(x, y, w, 3, col);                      // top edge
+}
+
 void App::drawStyleSheet(Painter& p) {
     int w = 980, h = 512;
     int x = (width_ - w) / 2, y = (height_ - h) / 2;
@@ -3008,6 +3020,7 @@ void App::drawStyleSheet(Painter& p) {
 }
 
 void App::drawStatusBar(Painter& p, const Layout& L) {
+    drawSectionEdge(p, 0, L.contentBottom, width_, 0, 5, 2);
     int y = height_ - L.statusH;
     p.fillRect(0, y, width_, L.statusH, kPanelAlt);
     p.hline(0, width_, y, kBorder);
@@ -3062,7 +3075,9 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     p.fillRect(0, L.contentTop, L.leftW, 30, kPanelAlt);
     p.hline(0, L.leftW, L.contentTop + 29, kBorder);
     p.fillRoundRect(L.leftW - 26, L.contentTop + 9, 12, 12, 3, kAccent);
-    p.textRight("الوسائط والأدوات", L.leftW - 34, L.contentTop + 8, 12, kText, true);
+    drawSectionEdge(p, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop, 0, 0);
+    p.textRight("الوسائط والأدوات", L.leftW - 34, L.contentTop + 8, 12,
+                style_ ? goby::sectionColor(0) : kText, true);
     int x = 0, y = L.contentTop, w = L.leftW, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(w - 1, y, y + h, kBorder);
@@ -3175,7 +3190,9 @@ void App::drawPreview(Painter& p, const Layout& L) {
     p.fillRect(x, y, w, h, kBg);
     p.fillRect(x, y, w, 30, kPanelAlt);
     p.hline(x, x + w, y + 29, kBorder);
-    p.textRight("المعاينة", x + w - 14, y + 8, 12, kText, true);
+    drawSectionEdge(p, x, y, w, h, 1, 2);
+    p.textRight("المعاينة", x + w - 14, y + 8, 12,
+                style_ ? goby::sectionColor(1) : kText, true);
     p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kAccent);
     y += 30;
     h -= 30;
@@ -3470,7 +3487,9 @@ void App::drawInspector(Painter& p, const Layout& L) {
     p.fillRect(x, y0, w, 30, kPanelAlt);
     p.hline(x, x + w, y0 + 29, kBorder);
     p.fillRoundRect(x + 12, y0 + 9, 12, 12, 3, kGreen);
-    p.textRight("الخصائص", x + w - 14, y0 + 8, 12, kText, true);
+    drawSectionEdge(p, x, y0, w, h, 3, 0);
+    p.textRight("الخصائص", x + w - 14, y0 + 8, 12,
+                style_ ? goby::sectionColor(3) : kText, true);
     const int bodyTop = y0 + 30;
     int y = bodyTop - inspectorScroll_;
 
@@ -4201,13 +4220,14 @@ void App::drawTimeline(Painter& p, const Layout& L) {
 
     // A neutral grey body with hairline separators: the chrome stays quiet so
     // the clips carry the colour.
-    p.fillRect(0, top, width_, L.timelineH, rgb(0x1f, 0x21, 0x24));
-    p.hline(0, width_, top, rgb(0x33, 0x36, 0x3a));
+    p.fillRect(0, top, width_, L.timelineH, theme().panel);
+    p.hline(0, width_, top, theme().border);
+    drawSectionEdge(p, 0, top, width_, 0, 2, 2);
 
     // ---- ruler, in two reserved bands: marker flags above, timecode labels
     // below. A flag and a label can never share a pixel because they never share
     // a row.
-    p.fillRect(0, top, width_, L.rulerH, rgb(0x26, 0x29, 0x2d));
+    p.fillRect(0, top, width_, L.rulerH, theme().panelAlt);
     int markerBand = top + 1, markerBandH = 11;
     int labelBand = top + markerBandH + 1;
     int labelBandH = L.rulerH - markerBandH - 2;
@@ -4272,17 +4292,17 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     int contentH = (int)model_.tracks.size() * trackH_;
     int maxScroll = std::max(0, contentH - lanesH);
     laneScrollY_ = std::max(0, std::min(laneScrollY_, maxScroll));
-    p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, rgb(0x1b, 0x1d, 0x20));
+    p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, theme().bg);
 
     // ---- tool strip down the left edge
-    p.fillRect(0, top, L.toolStripW, L.timelineH, rgb(0x24, 0x27, 0x2b));
+    p.fillRect(0, top, L.toolStripW, L.timelineH, theme().panelAlt);
     p.vline(L.toolStripW - 1, top, lanesBottom, rgb(0x33, 0x36, 0x3a));
     {
         static const char* names[4] = {"سهم", "مشرط", "نص", "يد"};
         int ty = lanesTop + 6;
         for (int i = 0; i < 4; ++i) {
             bool on = activeTool_ == i;
-            p.fillRoundRect(4, ty, L.toolStripW - 8, 26, 4, on ? rgb(0x3d, 0x5a, 0x78) : rgb(0x2b, 0x2e, 0x33));
+            p.fillRoundRect(4, ty, L.toolStripW - 8, 26, 4, on ? rgb(0x3d, 0x5a, 0x78) : theme().border);
             uint32_t ic = on ? rgb(0xea, 0xf1, 0xf8) : rgb(0xa8, 0xb0, 0xba);
             static const Icon toolIcons[4] = {Icon::Select, Icon::Razor, Icon::Text, Icon::Hand};
             drawIcon(p, toolIcons[i], L.toolStripW / 2 - 8, ty + 5, 16, ic);
@@ -4321,6 +4341,13 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             p.fillRoundRect(labelX, ty + 4, labelW, 18, 4, kindColor);
             std::string tn = p.fitText(tr.name, 10, labelW - 6, true);
             p.textCentered(tn, labelX + labelW / 2, ty + 6, 10, rgb(0x12, 0x15, 0x18), true);
+            // The kind of thing the row holds, drawn from the same item icon the
+            // clip badge uses, so the row and its clips agree.
+            if (style_) {
+                Icon kicon = tr.kind == TrackKind::Audio ? Icon::ItemAudio : Icon::ItemVideo;
+                drawIcon(p, kicon, labelX + labelW + 2, ty + 7, 12,
+                         tr.kind == TrackKind::Audio ? goby::itemColor(1) : goby::itemColor(0));
+            }
             auto swatch = [&](bool on) {
                 if (on) p.fillRoundRect(colX - 2, ty + 4, 18, 18, 3, rgb(0x46, 0x51, 0x5e));
             };
@@ -4394,6 +4421,19 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 // had already gone out of scope by the time it was drawn.
                 struct Badge { std::string text; uint32_t bg; Icon icon; };
                 std::vector<Badge> list;
+                if (style_) {
+                    // The kind first, so it is the leftmost badge and reads like
+                    // a label on the clip rather than another status.
+                    int kindIdx = c.type == ClipType::Text ? 2
+                                : c.type == ClipType::Image ? 3
+                                : c.type == ClipType::Chart ? 4
+                                : c.kind == TrackKind::Audio ? 1 : 0;
+                    Icon kicon = c.type == ClipType::Text ? Icon::ItemText
+                               : c.type == ClipType::Image ? Icon::ItemImage
+                               : c.type == ClipType::Chart ? Icon::ItemChart
+                               : c.kind == TrackKind::Audio ? Icon::ItemAudio : Icon::ItemVideo;
+                    list.push_back({"", goby::itemColor(kindIdx), kicon});
+                }
                 if (cw > 70) {
                     bool graded = std::fabs(c.grade.exposure) > 0.001 ||
                                   std::fabs(c.grade.saturation) > 0.001 ||
@@ -4524,7 +4564,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     {
         int ay = lanesTop + contentH - laneScrollY_;
         if (ay + 26 < lanesBottom) {
-            p.fillRect(L.toolStripW, ay, L.laneX - L.toolStripW, 26, rgb(0x26, 0x29, 0x2d));
+            p.fillRect(L.toolStripW, ay, L.laneX - L.toolStripW, 26, theme().panelAlt);
             p.textRight("+ مسار جديد", L.laneX - 12, ay + 6, 11, rgb(0x9c, 0xa4, 0xae));
             p.fillRect(L.laneX, ay, width_ - L.laneX, 26, rgb(0x1d, 0x20, 0x23));
             addHot(L.toolStripW, ay, L.laneX - L.toolStripW, 26, ActAddVideoTrack, true);
