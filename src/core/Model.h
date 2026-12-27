@@ -22,6 +22,30 @@ enum class TransitionType {
     ZoomIn, ZoomOut, WipeL, WipeR, WipeD, Iris, BlindsH, BlindsV, Spin, Blur
 };
 
+// Colour grade and keying for one clip, applied in the compositor.
+struct Grade {
+    double exposure = 0.0;    // -2..2 stops
+    double contrast = 0.0;    // -1..1
+    double saturation = 0.0;  // -1..1
+    double temperature = 0.0; // -1 cool .. 1 warm
+    double lift = 0.0;        // shadows
+    double gamma = 1.0;       // 0.4..2.5
+    double gain = 1.0;        // highlights
+    // Chroma key: key on the green channel by default.
+    double keyR = 0.0, keyG = 1.0, keyB = 0.0;
+    double keyTolerance = 0.0;   // 0 = off
+    double keySoftness = 0.15;
+    // Effects, each 0 = off.
+    double blur = 0.0;
+    double glow = 0.0;
+    double vignette = 0.0;
+    double grain = 0.0;
+    double pixelate = 0.0;
+    double vhs = 0.0;
+    // Simple rectangular mask with feather, in frame fractions. w/h 0 = off.
+    double maskX = 0.0, maskY = 0.0, maskW = 0.0, maskH = 0.0, maskFeather = 0.05;
+};
+
 // One camera keyframe: where the frame's centre sits and how far it is zoomed,
 // as fractions of the frame. Times are relative to the clip's start.
 struct CameraKey {
@@ -80,6 +104,8 @@ struct Clip {
 
     double motionBlur = 0.0;        // 0..1, samples the move across the frame
     double glow = 0.0;              // 0..1, light falling on the layer
+
+    Grade grade;
 
     // Transition into this clip, and the camera move across it.
     TransitionType transition = TransitionType::None;
