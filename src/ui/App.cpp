@@ -493,6 +493,7 @@ void App::scriptTick(double now) {
     if (scriptStart_ < 0.0) scriptStart_ = now;
     double t = now - scriptStart_;
     int step = (int)(t / 3.0);
+    if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
     if (m7_) {
         // The fade shelf and the group mix, in the order a person would use
         // them: pick the clip, put a fade on it, fade the group, mix the group,
@@ -501,16 +502,25 @@ void App::scriptTick(double now) {
         scriptStep_ = step;
         switch (step) {
             case 1: seek(1.2); break;
-            case 2: runAction(ActFadeLibFirst + 0); break;        // تلاشي ناعم
+            case 2:
+                // Bottom of the inspector, where the shelf and the group row
+                // are: a control changed off-screen is not shown.
+                inspectorScroll_ = 5000;
+                runAction(ActFadeLibFirst + 0);                   // تلاشي ناعم
+                break;
             case 3: runAction(ActFadeLibFirst + 3); break;        // خروج طويل
             case 4: setParam((int)NumParam::GroupOpacity, 0.45); break;
             case 5: runAction(ActGroupBlendFirst + 3); break;     // شاشة
             case 6: runAction(ActFadeLibSave); break;             // save this pair
-            case 7: setParam((int)NumParam::GroupOpacity, 1.0);
-                    runAction(ActGroupBlendFirst + 0);
-                    if (!playing_) runAction(ActPlayPause);
-                    break;
-            case 8: if (playing_) runAction(ActPlayPause); break;
+            case 7:
+                // Back to a clean group, and along the timeline so the fade the
+                // shelf put on the clip is seen on the picture itself.
+                setParam((int)NumParam::GroupOpacity, 1.0);
+                runAction(ActGroupBlendFirst + 0);
+                seek(2.6);
+                break;
+            case 8: seek(4.1); break;
+            case 9: inspectorScroll_ = 0; seek(1.6); break;
             default: break;
         }
         dirty_ = true;
