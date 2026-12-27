@@ -559,6 +559,18 @@ lighting preset, a motion preset, a default transition and a caption style.
   mood, then everything he saved himself, with categories, search, favourites, and
   a clear mark of which pack a project uses and whether it has drifted from it.
 
+The library ships with about forty complete packs, not forty colour swatches,
+spread across the jobs he actually does: four documentary, four film-review and
+retro-cinema, three facts-and-archive paper, three songs and lyrics, four
+explainer and news, five vertical social, four dark cinematic, four light and
+minimal, four bold and high-energy, four retro and vintage, and three where the
+Arabic type is the hero. His own series styles sit above all of them.
+
+Each pack has to look designed. A default font on a tinted background is filler
+and does not ship: the forty are judged side by side as a set, any that read as
+interchangeable are cut, and every one is previewed on his own footage before it
+is offered.
+
 It lands with the assets and text blocks, because it needs the font library, the
 colour control and the one text style model to exist first.
 
