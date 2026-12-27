@@ -19,6 +19,7 @@
 #include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Compositor.h"
+#include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
@@ -1423,6 +1424,23 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(std::fabs(half - 0.5) < 0.011 && std::fabs(fine - 0.05) < 0.011 && over <= 1.0 &&
                   std::fabs(snapped * 4.0 - std::round(snapped * 4.0)) < 1e-6,
               "the value slider maps a drag to a stepped, clamped value", sdet6);
+    }
+
+    // --- localisation: one table, both languages, switched in place
+    {
+        goby::setLanguage("ar");
+        std::string arMenu = goby::T(goby::Str::MenuFile);
+        std::string arExport = goby::T(goby::Str::ExportMp4);
+        goby::setLanguage("en");
+        std::string enMenu = goby::T(goby::Str::MenuFile);
+        std::string enExport = goby::T(goby::Str::ExportMp4);
+        bool same = arMenu == enMenu;
+        goby::setLanguage("ar");   // leave the app in its default
+        char ldet2[160];
+        snprintf(ldet2, sizeof ldet2, "%s/%s -> %s/%s", arMenu.c_str(), arExport.c_str(),
+                 enMenu.c_str(), enExport.c_str());
+        check(!same && enMenu == "File" && enExport == "Export MP4" && arMenu == "ملف",
+              "the language table switches every string in place", ldet2);
     }
 
     printf("\n%d checks failed\n", failures);

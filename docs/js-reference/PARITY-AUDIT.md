@@ -303,3 +303,35 @@ different inspector per type.
 
 State: not built. Today's inspector is a fixed set of rows per clip type; the
 stack, the tray, the toggles and the tabs replace it.
+
+## Settings and export, to Camtasia's documentation
+
+Two dialogs, not one. Both are recorded here as work, and every control in them
+must reach real behaviour: a setting the engine cannot honour is hidden or greyed
+with its reason, never accepted and ignored.
+
+### Project settings
+Canvas dimensions with presets plus custom width/height and an aspect lock,
+editing frame rate, and the project audio level. Separate from export.
+
+### Export dialog
+A preset dropdown on one side, Custom on the other. Ready presets: YouTube 1080p,
+vertical 1080x1920 for TikTok and reels, plain MP4, GIF, audio only, WebM. Custom
+exposes container and codec, dimensions ("use editing dimensions" or a custom
+size), frame rate 1-60 or Automatic, encoding mode with a quality percentage,
+keyframe interval in seconds, H.264 profile and level, colour mode, and audio
+bitrate. Then the production name, the output folder, and an "organise produced
+files into a subfolder" toggle. Presets can be saved with a name and a
+description, reused and edited later.
+
+### The settings window
+Sections: General, Project, Export, Shortcuts, Appearance, Audio, Performance.
+Each section has its own reset-to-defaults. A search field jumps to any option by
+name across all sections, in both languages. Shortcuts are editable in the app
+with the current binding shown, conflict detection and a per-shortcut reset,
+covering the canvas and timeline shortcuts. The whole set exports and imports as
+a file. Every option persists and applies immediately where it can. Advanced
+options sit in a collapsed "Advanced" disclosure inside each section.
+
+State: not built. Today's settings dialog is a single flat list of eleven rows;
+this replaces it.

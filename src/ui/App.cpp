@@ -5,6 +5,8 @@
 #include "core/Project.h"
 #include "media/Lut.h"
 #include "media/Mixer.h"
+#include "ui/Icons.h"
+#include "ui/Strings.h"
 #include "ui/Overlay.h"
 #include "ui/Theme.h"
 
@@ -98,71 +100,71 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
 
 void App::buildMenus() {
     menus_.clear();
-    menus_.push_back(Menu{"ملف", {
-        {"مشروع جديد", ActNone, false},
-        {"فتح مشروع", ActOpenProject, true},
-        {"حفظ المشروع", ActSaveProject, true},
-        {"استيراد صورة", ActImportImage, true},
-        {"حفظ كقالب", ActSaveTemplate, true},
-        {"تطبيق قالب", ActLoadTemplate, true},
-        {"تبديل الميديا مع الحركة", ActSwapMedia, true},
-        {"فتح مشروع", ActNone, false},
-        {"حفظ المشروع", ActNone, false},
+    menus_.push_back(Menu{T(Str::MenuFile), {
+        {T(Str::NewProject), ActNone, false},
+        {T(Str::OpenProject), ActOpenProject, true},
+        {T(Str::SaveProject), ActSaveProject, true},
+        {T(Str::ImportImage), ActImportImage, true},
+        {T(Str::SaveTemplate), ActSaveTemplate, true},
+        {T(Str::ApplyTemplate), ActLoadTemplate, true},
+        {T(Str::SwapMedia), ActSwapMedia, true},
+        {T(Str::OpenProject), ActNone, false},
+        {T(Str::SaveProject), ActNone, false},
         {"", ActNone, false, true},
-        {"خروج", ActQuit, true},
+        {T(Str::Quit), ActQuit, true},
     }});
-    menus_.push_back(Menu{"تحرير", {
-        {"تراجع", ActUndo, true},
-        {"إعادة", ActRedo, true},
+    menus_.push_back(Menu{T(Str::MenuEdit), {
+        {T(Str::Undo), ActUndo, true},
+        {T(Str::Redo), ActRedo, true},
         {"", ActNone, false, true},
-        {"تقسيم عند المؤشر", ActSplit, true},
-        {"نسخ المقطع", ActDuplicate, true},
-        {"حذف المقطع", ActDelete, true},
+        {T(Str::SplitAtPlayhead), ActSplit, true},
+        {T(Str::DuplicateClip), ActDuplicate, true},
+        {T(Str::DeleteClip), ActDelete, true},
         {"", ActNone, false, true},
-        {"إضافة مسار فيديو", ActAddVideoTrack, true},
-        {"إضافة مسار صوت", ActAddAudioTrack, true},
+        {T(Str::AddVideoTrack), ActAddVideoTrack, true},
+        {T(Str::AddAudioTrack), ActAddAudioTrack, true},
         {"", ActNone, false, true},
-        {"تحديد الكل", ActSelectAll, true},
-        {"تجميع المحدد", ActGroup, true},
-        {"فك التجميع", ActUngroup, true},
+        {T(Str::SelectAll), ActSelectAll, true},
+        {T(Str::GroupSelected), ActGroup, true},
+        {T(Str::Ungroup), ActUngroup, true},
         {"", ActNone, false, true},
-        {"حذف مع سحب الباقى", ActRippleDelete, true},
-        {"فتح فراغ عند المؤشر", ActOpenGap, true},
+        {T(Str::RippleDelete), ActRippleDelete, true},
+        {T(Str::OpenGap), ActOpenGap, true},
     }});
-    menus_.push_back(Menu{"عرض", {
-        {"تكبير التايم لاين", ActZoomIn, true},
-        {"تصغير التايم لاين", ActZoomOut, true},
-        {"المحاذاة التلقائية", ActToggleSnap, true},
-        {"مساحات آمنة", ActSafeAreas, true},
-        {"سكوبس الألوان", ActScopes, true},
-        {"بالِت دارك هادي", ActThemeDark, true},
-        {"بالِت رمادى محايد", ActThemeNeutral, true},
+    menus_.push_back(Menu{T(Str::MenuView), {
+        {T(Str::ZoomIn), ActZoomIn, true},
+        {T(Str::ZoomOut), ActZoomOut, true},
+        {T(Str::SnapAuto), ActToggleSnap, true},
+        {T(Str::SafeAreas), ActSafeAreas, true},
+        {T(Str::Scopes), ActScopes, true},
+        {T(Str::ThemeDark), ActThemeDark, true},
+        {T(Str::ThemeNeutral), ActThemeNeutral, true},
     }});
-    menus_.push_back(Menu{"نصوص", {
-        {"إضافة نص", ActAddText, true},
-        {"نص طويل يتقسم", ActTextLong, true},
-        {"تحرير النص", ActTextEdit, true},
+    menus_.push_back(Menu{T(Str::MenuText), {
+        {T(Str::AddText), ActAddText, true},
+        {T(Str::LongText), ActTextLong, true},
+        {T(Str::EditText), ActTextEdit, true},
         {"", ActNone, false, true},
-        {"استيراد SRT", ActSrtImport, true},
-        {"تصدير ASS", ActExportAss, true},
+        {T(Str::ImportSrt), ActSrtImport, true},
+        {T(Str::ExportAss), ActExportAss, true},
     }});
-    menus_.push_back(Menu{"أدوات", {
-        {"مسار الحركة", ActMotionPath, true},
-        {"كول أوت (نص بمؤشر)", ActCallout, true},
-        {"حفظ حركة كقالب", ActAnimSavePreset, true},
-        {"تطبيق قالب الحركة", ActAnimApplyPreset, true},
+    menus_.push_back(Menu{T(Str::MenuTools), {
+        {T(Str::MotionPath), ActMotionPath, true},
+        {T(Str::Callout), ActCallout, true},
+        {T(Str::SaveMotionPreset), ActAnimSavePreset, true},
+        {T(Str::ApplyMotionPreset), ActAnimApplyPreset, true},
         {"", ActNone, false, true},
-        {"الإعدادات", ActSettingsOpen, true},
-        {"استوديو", ActNone, false},
+        {T(Str::Settings), ActSettingsOpen, true},
+        {T(Str::Studio), ActNone, false},
     }});
-    menus_.push_back(Menu{"تصدير", {
-        {"تصدير فيديو MP4", ActExport, true},
-        {"تصدير الصوت WAV", ActExportWav, true},
-        {"تصدير GIF", ActExportGif, true},
-        {"تصدير MP3", ActExportMp3, true},
+    menus_.push_back(Menu{T(Str::MenuExport), {
+        {T(Str::ExportMp4), ActExport, true},
+        {T(Str::ExportWav), ActExportWav, true},
+        {T(Str::ExportGif), ActExportGif, true},
+        {T(Str::ExportMp3), ActExportMp3, true},
     }});
-    menus_.push_back(Menu{"مساعدة", {
-        {"عن البرنامج", ActAbout, true},
+    menus_.push_back(Menu{T(Str::MenuHelp), {
+        {T(Str::About), ActAbout, true},
     }});
 }
 
@@ -237,6 +239,10 @@ void App::toggleSelected(const std::string& id) {
 
 void App::applySettings() {
     clampSettings(settings_);
+    // The language table is read by every draw, so this is the whole switch:
+    // rebuild the menus and let the next frame paint in the new language.
+    setLanguage(settings_.language.c_str());
+    buildMenus();
     setTheme(settings_.theme);
     snapEnabled_ = settings_.snap;
     snapPixels_ = settings_.snapDistance;
@@ -1314,6 +1320,11 @@ void App::runAction(int action) {
             settings_.snapDistance = std::min(40.0, settings_.snapDistance + 2.0);
             applySettings();
             break;
+        case ActSetLanguageNext:
+            settings_.language = settings_.language == "ar" ? "en" : "ar";
+            applySettings();
+            saveSettings(defaultSettingsPath(), settings_);
+            break;
         case ActSetThemeNext:
             settings_.theme = (settings_.theme + 1) % themeCount();
             applySettings();
@@ -1557,7 +1568,8 @@ void App::handleEvent(const InputEvent& ev) {
 
             if (ev.y < L.headerH) break;
             if (ev.y >= L.contentTop && ev.y < L.contentTop + 38 && ev.x < L.leftW) {
-                static const char* names2[5] = {"الوسائط", "الأدوات", "الانتقالات", "النصوص", "الاستوديو"};
+                const char* names2[5] = {T(Str::TabMedia), T(Str::TabTools), T(Str::TabTransitions),
+                                         T(Str::TabTexts), T(Str::TabStudio)};
                 int tx2 = L.leftW - 10;
                 for (int i = 0; i < 5; ++i) {
                     int tw2 = painter_->textWidth(names2[i], 12, true) + 22;
@@ -2587,7 +2599,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
         }
         ty += 58;
         struct Btn { std::string label; int action; };
-        Btn tb[5] = {{"تحرير النص", ActTextEdit}, {"حجم +", ActTextBigger}, {"حجم -", ActTextSmaller},
+        Btn tb[5] = {{T(Str::EditText), ActTextEdit}, {"حجم +", ActTextBigger}, {"حجم -", ActTextSmaller},
                      {"محاذاة", ActTextAlignNext}, {"لون", ActTextColorNext}};
         int bx2 = x + w - 14;
         int rowY = ty;
@@ -2645,7 +2657,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
         int ax2 = x + w - 14;
         struct AB { std::string label; int action; bool on; };
         AB ab[5] = {{"كيفريم", ActAddKey, false}, {"دخول", ActBehaviorIn, false},
-                    {"أثناء", ActBehaviorWhile, false}, {"خروج", ActBehaviorOut, false},
+                    {"أثناء", ActBehaviorWhile, false}, {T(Str::Quit), ActBehaviorOut, false},
                     {"مسح", ActClearKeys, false}};
         for (const auto& b : ab) {
             int bw = p.textWidth(b.label, 11, true) + 18;
@@ -2807,11 +2819,9 @@ void App::drawTransport(Painter& p, const Layout& L) {
     p.fillRoundRect(bx, by, 34, 34, 8, playing_ ? rgb(0x2f, 0x4c, 0x74) : kAccent);
     addHot(bx, by, 34, 34, ActPlayPause, true);
     if (playing_) {
-        p.fillRect(bx + 12, by + 11, 4, 12, kText);
-        p.fillRect(bx + 19, by + 11, 4, 12, kText);
+        drawIcon(p, Icon::Pause, bx + 9, by + 9, 16, kText);
     } else {
-        for (int i = 0; i < 12; ++i)
-            p.vline(bx + 13 + i, by + 11 + i / 2, by + 23 - i / 2, kText);
+        drawIcon(p, Icon::Play, bx + 9, by + 9, 16, kText);
     }
 
     p.text(timecode(currentTime()), bx + 50, by + 8, 14, kText, true);
@@ -2837,10 +2847,10 @@ void App::drawTransport(Painter& p, const Layout& L) {
         p.fillRoundRect(tx, by + 5, bw, 26, 7, bg);
         uint32_t fg = b.enabled ? (b.on ? rgb(0xa8, 0xe6, 0xc2) : kText) : kTextOff;
         switch (b.icon) {
-            case 0: iconSplit(p, tx + 10, by + 12, fg); break;
-            case 1: iconCopy(p, tx + 10, by + 12, fg); break;
-            case 2: iconTrash(p, tx + 10, by + 12, fg); break;
-            default: iconSnap(p, tx + 10, by + 12, fg); break;
+            case 0: drawIcon(p, Icon::Scissors, tx + 6, by + 8, 16, fg); break;
+            case 1: drawIcon(p, Icon::Copy, tx + 6, by + 8, 16, fg); break;
+            case 2: drawIcon(p, Icon::Trash, tx + 6, by + 8, 16, fg); break;
+            default: drawIcon(p, Icon::Magnet, tx + 6, by + 8, 16, fg); break;
         }
         p.text(b.label, tx + 28, by + 12, 12, fg, true);
         if (b.enabled) addHot(tx, by + 5, bw, 26, b.action, true);
@@ -3012,20 +3022,8 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             bool on = activeTool_ == i;
             p.fillRoundRect(4, ty, L.toolStripW - 8, 26, 4, on ? rgb(0x3d, 0x5a, 0x78) : rgb(0x2b, 0x2e, 0x33));
             uint32_t ic = on ? rgb(0xea, 0xf1, 0xf8) : rgb(0xa8, 0xb0, 0xba);
-            int cx = L.toolStripW / 2 - 6, cy = ty + 7;
-            if (i == 0) {           // arrow
-                p.fillTriangle(cx + 1, cy, cx + 1, cy + 11, cx + 9, cy + 7, ic);
-                p.fillRect(cx + 2, cy + 7, 3, 3, ic);
-            } else if (i == 1) {    // razor
-                p.fillRect(cx + 1, cy + 1, 2, 6, ic);
-                p.fillRect(cx + 1, cy + 9, 9, 2, ic);
-            } else if (i == 2) {    // text
-                p.fillRect(cx, cy, 11, 2, ic);
-                p.fillRect(cx + 5, cy, 2, 11, ic);
-            } else {                // hand
-                p.fillRect(cx + 2, cy + 3, 7, 8, ic);
-                p.fillRect(cx + 2, cy, 2, 5, ic);
-            }
+            static const Icon toolIcons[4] = {Icon::Select, Icon::Razor, Icon::Text, Icon::Hand};
+            drawIcon(p, toolIcons[i], L.toolStripW / 2 - 8, ty + 5, 16, ic);
             addHot(4, ty, L.toolStripW - 8, 26, ActToolFirst + i, true);
             (void)names;
             ty += 30;
@@ -3064,27 +3062,28 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             auto swatch = [&](bool on) {
                 if (on) p.fillRoundRect(colX - 2, ty + 4, 18, 18, 3, rgb(0x46, 0x51, 0x5e));
             };
-            glyphPadlock(p, colX, ty + 7, tr.locked ? rgb(0xf0, 0xc8, 0x8a) : rgb(0x8b, 0x93, 0x9d),
-                         tr.locked);
+            drawIcon(p, tr.locked ? Icon::Lock : Icon::Unlock, colX, ty + 5, 14,
+                     tr.locked ? rgb(0xf0, 0xc8, 0x8a) : rgb(0x8b, 0x93, 0x9d));
             swatch(tr.locked);
             addHot(colX - 2, ty + 4, 18, 18, ActTrackLockFirst + i, true);
             colX += pitch;
-            glyphEye(p, colX, ty + 7, tr.hidden ? rgb(0x7c, 0x84, 0x8e) : rgb(0xc6, 0xcd, 0xd6),
-                     !tr.hidden);
+            drawIcon(p, tr.hidden ? Icon::EyeOff : Icon::Eye, colX, ty + 5, 14,
+                     tr.hidden ? rgb(0x7c, 0x84, 0x8e) : rgb(0xc6, 0xcd, 0xd6));
             swatch(tr.hidden);
             addHot(colX - 2, ty + 4, 18, 18, ActTrackHideFirst + i, true);
             colX += pitch;
-            p.textCentered("M", colX + 7, ty + 6, 11,
-                           tr.mute ? rgb(0xf0, 0xb0, 0xb0) : rgb(0x8b, 0x93, 0x9d), true);
+            drawIcon(p, tr.mute ? Icon::SpeakerOff : Icon::Speaker, colX, ty + 5, 14,
+                     tr.mute ? rgb(0xf0, 0xb0, 0xb0) : rgb(0x8b, 0x93, 0x9d));
             swatch(tr.mute);
             addHot(colX - 2, ty + 4, 18, 18, ActTrackMuteFirst + i, true);
             colX += pitch;
-            p.textCentered("S", colX + 7, ty + 6, 11,
-                           tr.solo ? rgb(0xf0, 0xe0, 0xa0) : rgb(0x8b, 0x93, 0x9d), true);
+            drawIcon(p, Icon::Headphones, colX, ty + 5, 14,
+                     tr.solo ? rgb(0xf0, 0xe0, 0xa0) : rgb(0x8b, 0x93, 0x9d));
             swatch(tr.solo);
             addHot(colX - 2, ty + 4, 18, 18, ActTrackSoloFirst + i, true);
             colX += pitch;
-            if (tr.kind == TrackKind::Audio) glyphMic(p, colX, ty + 7, rgb(0xa8, 0xb0, 0xba));
+            if (tr.kind == TrackKind::Audio)
+                drawIcon(p, Icon::Mic, colX, ty + 5, 14, rgb(0xa8, 0xb0, 0xba));
             colX += 16;
             if (trackH_ >= 46 && colX < L.laneX - 20) {
                 char info[32];
@@ -3118,16 +3117,18 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             // Reserved bands inside the clip: a name strip on top, the picture
             // and the waveform below it. Nothing is painted on top of anything
             // else, at any zoom.
-            int nameH = std::min(14, std::max(10, ch / 2));
+            int nameH = std::min(13, std::max(10, ch / 3));
             int bodyY = cy + nameH;
             int bodyH = ch - nameH;
-            p.fillRect(x0 + 1, cy + 1, cw - 2, nameH - 1, withAlpha(0x000000, 90));
+            // A light wash behind the name, not a black bar: the clip's own colour
+            // has to stay readable under it.
+            p.fillRect(x0 + 1, cy + 1, cw - 2, nameH - 1, withAlpha(0x000000, 28));
 
             // Badges live at the right end of the name strip and are placed
             // before the name, so the name gets exactly the space that is left.
             int badgesW = 0;
             {
-                struct Badge { const char* text; uint32_t bg; };
+                struct Badge { const char* text; uint32_t bg; Icon icon; };
                 std::vector<Badge> list;
                 if (cw > 70) {
                     bool graded = std::fabs(c.grade.exposure) > 0.001 ||
@@ -3135,23 +3136,28 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                                   std::fabs(c.grade.contrast) > 0.001 || c.grade.lumaKey > 0.0 ||
                                   c.grade.blur > 0.0 || c.grade.vignette > 0.0 ||
                                   !c.grade.lutPath.empty();
-                    if (graded) list.push_back({"fx", rgb(0xb8, 0xd0, 0x8a)});
-                    if (!c.anim.empty() || !c.camera.empty()) list.push_back({"◇", rgb(0xff, 0xc8, 0x5a)});
-                    if (c.freeze) list.push_back({"❄", rgb(0xa8, 0xd8, 0xf0)});
+                    if (graded) list.push_back({"", rgb(0xb8, 0xd0, 0x8a), Icon::Fx});
+                    if (!c.anim.empty() || !c.camera.empty())
+                        list.push_back({"", rgb(0xff, 0xc8, 0x5a), Icon::Keyframe});
+                    if (c.freeze) list.push_back({"", rgb(0xa8, 0xd8, 0xf0), Icon::Freeze});
                     else if (c.speed > 1.01 || c.speed < 0.99 || !c.speedKeys.empty()) {
                         char sp[16];
                         snprintf(sp, sizeof sp, "%.2fx", c.speed);
-                        list.push_back({sp, rgb(0xc8, 0xc0, 0xff)});
+                        list.push_back({sp, rgb(0xc8, 0xc0, 0xff), Icon::Speed});
                     }
-                    if (c.group != 0) list.push_back({"⛓", rgb(0xd0, 0xd6, 0xdd)});
+                    if (c.group != 0) list.push_back({"", rgb(0xd0, 0xd6, 0xdd), Icon::Chain});
                 }
                 int bx3 = x0 + cw - 4;
                 for (auto it = list.rbegin(); it != list.rend(); ++it) {
-                    int w = p.textWidth(it->text, 9, true) + 7;
+                    int textW = it->text[0] ? p.textWidth(it->text, 9, true) + 2 : 0;
+                    int iconW = nameH - 6;
+                    int w = iconW + textW + 5;
                     if (bx3 - w < x0 + 4) break;
                     bx3 -= w;
                     p.fillRoundRect(bx3, cy + 1, w, nameH - 2, 3, it->bg);
-                    p.textCentered(it->text, bx3 + w / 2, cy + 2, 9, rgb(0x0e, 0x11, 0x14), true);
+                    drawIcon(p, it->icon, bx3 + 3, cy + 2, iconW, rgb(0x0e, 0x11, 0x14));
+                    if (it->text[0])
+                        p.text(it->text, bx3 + 4 + iconW, cy + 2, 9, rgb(0x0e, 0x11, 0x14), true);
                     bx3 -= 2;
                     badgesW += w + 2;
                 }
@@ -3515,6 +3521,8 @@ void App::drawSettingsDialog(Painter& p, const Layout& L) {
         snprintf(buf, sizeof buf, "%.0f بكسل", settings_.snapDistance);
         stepper(buf, ActSetSnapDistDown, ActSetSnapDistUp);
     }
+    label(T(Str::Language));
+    toggle(settings_.language == "ar" ? T(Str::Arabic) : T(Str::English), ActSetLanguageNext, true);
     label("البالِت");
     toggle(theme().name, ActSetThemeNext, true);
     label("مجلد الملفات المؤقتة");
