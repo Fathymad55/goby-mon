@@ -48,18 +48,43 @@ const Theme kNeutral = {
     /*clipVideo*/ rgb(0x4c, 0x5a, 0x66),
     /*clipAudio*/ rgb(0x4c, 0x60, 0x54),
     /*clipText*/ rgb(0x5a, 0x54, 0x66),
-    /*clipImage*/ rgb(0x64, 0x5c, 0x4e),
+    /*clipImage*/ rgb(0x66, 0x5e, 0x50),
     true,
 };
 
-const Theme* gThemes[2] = {&kDark, &kNeutral};
+// 3. Calm: one quiet palette for the whole window. Every section gets its own
+//    muted hue so a panel is recognisable at a glance, and nothing shouts: the
+//    brightest thing on screen stays the picture and the playhead.
+const Theme kCalm = {
+    "هادى",
+    /*bg*/ rgb(0x16, 0x19, 0x1e),
+    /*panel*/ rgb(0x1d, 0x21, 0x27),
+    /*panelAlt*/ rgb(0x25, 0x2a, 0x32),
+    /*menuBg*/ rgb(0x22, 0x27, 0x2e),
+    /*border*/ rgb(0x31, 0x38, 0x42),
+    /*text*/ rgb(0xe3, 0xe8, 0xee),
+    /*textDim*/ rgb(0x93, 0x9e, 0xab),
+    /*textOff*/ rgb(0x62, 0x6c, 0x79),
+    /*accent*/ rgb(0x6e, 0x9f, 0xc9),
+    /*accentText*/ rgb(0x12, 0x16, 0x1b),
+    /*playhead*/ rgb(0xc4, 0x8a, 0x6a),
+    /*green*/ rgb(0x6f, 0x9e, 0x86),
+    /*previewBg*/ rgb(0x12, 0x15, 0x19),
+    /*clipVideo*/ rgb(0x45, 0x6f, 0x82),
+    /*clipAudio*/ rgb(0x45, 0x7d, 0x66),
+    /*clipText*/ rgb(0x61, 0x59, 0x80),
+    /*clipImage*/ rgb(0x76, 0x68, 0x52),
+    false,
+};
+
+const Theme* gThemes[3] = {&kDark, &kNeutral, &kCalm};
 int gCurrent = 0;
 
 } // namespace
 
 const Theme& theme() { return *gThemes[gCurrent]; }
-void setTheme(int index) { if (index >= 0 && index < 2) gCurrent = index; }
-int themeCount() { return 2; }
+void setTheme(int index) { if (index >= 0 && index < 3) gCurrent = index; }
+int themeCount() { return 3; }
 
 uint32_t clipColor(const Theme& t, int type, int trackIndex) {
     uint32_t base = type == 1 ? t.clipAudio : type == 2 ? t.clipText : type == 3 ? t.clipImage : t.clipVideo;
@@ -69,6 +94,33 @@ uint32_t clipColor(const Theme& t, int type, int trackIndex) {
     int g = (int)((base >> 8) & 255) + shift;
     int b = (int)(base & 255) + shift / 2;
     return rgb(r > 255 ? 255 : r, g > 255 ? 255 : g, b > 255 ? 255 : b);
+}
+
+// The colour each section of the window carries in the calm palette. One list,
+// so a section can never be two colours in two places.
+uint32_t sectionColor(int section) {
+    switch (section) {
+        case 0: return rgb(0x7f, 0xa6, 0xc6);   // الوسائط
+        case 1: return rgb(0x8c, 0xb6, 0xa4);   // المعاينة
+        case 2: return rgb(0xc4, 0xa6, 0x82);   // التايم لاين
+        case 3: return rgb(0xa8, 0x9d, 0xc4);   // الخصائص
+        case 4: return rgb(0xc4, 0xb2, 0x84);   // الأدوات
+        default: return rgb(0xc4, 0x92, 0x8c);  // التصدير
+    }
+}
+
+// The colour each kind of item carries, from the clip families the theme
+// already sets, so an item is never one colour in the timeline and another in a
+// menu.
+uint32_t itemColor(int kind) {
+    const Theme& t = theme();
+    switch (kind) {
+        case 0: return t.clipVideo;
+        case 1: return t.clipAudio;
+        case 2: return t.clipText;
+        case 3: return t.clipImage;
+        default: return rgb(0xa8, 0x84, 0x3e);  // chart
+    }
 }
 
 } // namespace goby

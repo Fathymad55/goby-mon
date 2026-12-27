@@ -34,6 +34,11 @@ const Theme& theme();
 void setTheme(int index);
 int themeCount();
 
+// The colour a section of the window carries, and the colour an item kind
+// carries. Both lists live in one place so a colour cannot mean two things.
+uint32_t sectionColor(int section);
+uint32_t itemColor(int kind);
+
 // A clip's colour, nudged per track so neighbours read apart without shouting.
 uint32_t clipColor(const Theme& t, int type, int trackIndex);
 

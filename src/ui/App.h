@@ -181,6 +181,8 @@ public:
     // M7: the same edit, with a group that has its own mix and a clip that
     // carries a fade from the shelf.
     void applyDemoM7();
+    // Shown only when the build is asked for the proposal (--style-sample).
+    void showStyleSheet() { styleSheet_ = true; }
     bool m7_ = false;
     // M8: the mask stage.
     void applyDemoM8();
@@ -192,6 +194,10 @@ public:
     void setMaskCentre(Clip& c, double local, double cx, double cy);
     // A mask preset: a shape and a box that suit the shot.
     void applyMaskPreset(Clip& c, int preset);
+    // The style proposal: every icon, every section colour and the palette on
+    // one card over the real window, so it can be judged before it is applied.
+    void drawStyleSheet(Painter& p);
+    bool styleSheet_ = false;
     // Zooms so the whole project fits the lane width (the ruler's Fit button).
     void fitZoom();
     // A short scripted run of real actions, used to record a stage video: the

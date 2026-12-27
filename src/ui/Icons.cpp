@@ -239,6 +239,87 @@ void drawIcon(Painter& p, Icon id, int x, int y, int size, uint32_t color) {
             g.line(11, 3, 11, 13);
             g.line(13, 7, 13, 9);
             break;
+        // Item kinds. Each one is the object itself, not a letter: a strip of
+        // film, a wave, a letter, a picture, a rising bar.
+        case Icon::ItemVideo:
+            g.box(2, 4, 12, 8);
+            g.line(5, 4, 5, 12);
+            g.line(11, 4, 11, 12);
+            g.line(2, 8, 14, 8);
+            break;
+        case Icon::ItemAudio:
+            g.line(3, 8, 4, 8);
+            g.line(6, 4, 6, 12);
+            g.line(8, 2, 8, 14);
+            g.line(10, 5, 10, 11);
+            g.line(12, 7, 12, 9);
+            break;
+        case Icon::ItemText:
+            g.line(3, 3, 13, 3);
+            g.line(8, 3, 8, 13);
+            g.line(6, 13, 10, 13);
+            break;
+        case Icon::ItemImage:
+            g.box(2, 4, 12, 9);
+            g.disc(5, 7, 1.3);
+            g.line(3, 12, 7, 8);
+            g.line(7, 8, 10, 11);
+            g.line(10, 11, 12, 9);
+            break;
+        case Icon::ItemChart:
+            g.line(2, 13, 14, 13);
+            g.line(4, 13, 4, 9);
+            g.line(7, 13, 7, 5);
+            g.line(10, 13, 10, 7);
+            g.line(13, 13, 13, 3);
+            break;
+        // Sections. A simple shape each, so the eye learns them once.
+        case Icon::SecMedia:
+            g.box(2, 3, 12, 10);
+            g.line(2, 6, 14, 6);
+            g.line(6, 3, 6, 13);
+            break;
+        case Icon::SecPreview:
+            g.box(1, 4, 14, 8);
+            g.tri(6, 6, 6, 10, 10, 8);
+            break;
+        case Icon::SecTimeline:
+            g.line(1, 5, 15, 5);
+            g.line(1, 9, 15, 9);
+            g.line(1, 12, 15, 12);
+            g.line(4, 3, 4, 13);
+            break;
+        case Icon::SecInspector:
+            g.box(3, 2, 10, 12);
+            g.line(5, 5, 11, 5);
+            g.line(5, 8, 11, 8);
+            g.line(5, 11, 9, 11);
+            break;
+        case Icon::SecTools:
+            g.line(4, 3, 11, 10);
+            g.line(11, 3, 4, 10);
+            g.line(2, 13, 6, 13);
+            break;
+        case Icon::SecExport:
+            g.line(8, 2, 8, 9);
+            g.line(5, 6, 8, 2);
+            g.line(11, 6, 8, 2);
+            g.line(3, 11, 13, 11);
+            g.line(3, 11, 3, 14);
+            g.line(13, 11, 13, 14);
+            g.line(3, 14, 13, 14);
+            break;
+        // The mask and the pen.
+        case Icon::Mask:
+            g.box(2, 3, 12, 10);
+            g.disc(8, 8, 3.2, false);
+            break;
+        case Icon::Pen:
+            g.line(3, 13, 11, 4);
+            g.line(11, 4, 13, 3);
+            g.line(3, 13, 5, 12);
+            g.line(5, 12, 4, 11);
+            break;
         default:
             break;
     }
