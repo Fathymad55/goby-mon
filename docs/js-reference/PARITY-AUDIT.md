@@ -543,6 +543,25 @@ is why they share one order below.
 5. **Automatic archiving of old projects with search** — finished projects move to
    an archive on their own and are found again by search.
 
+### Style packs: the editing-preset library
+
+One object bundles a whole look: a named colour palette (the rest of the pack
+refers to the names, never to hard-coded values), a background (colour, gradient,
+texture or image), a font pair with the sizes and spacing the pack expects, a
+lighting preset, a motion preset, a default transition and a caption style.
+
+- Applying a pack sets the look for a project or for one scene.
+- Any part of it can be overridden locally without detaching the rest: changing
+  the colour does not silently drop the pack's fonts.
+- Any project's current look can be saved as a new named pack.
+- A pack previews on the user's own footage, not on a generic sample.
+- The library is ordered his own series styles first, then ready-made packs by
+  mood, then everything he saved himself, with categories, search, favourites, and
+  a clear mark of which pack a project uses and whether it has drifted from it.
+
+It lands with the assets and text blocks, because it needs the font library, the
+colour control and the one text style model to exist first.
+
 ### Two constraints on the captions
 It must run offline like the rest of the app, and everything stays free, so no
 paid service. If an offline Arabic speech model is the only honest way, its
@@ -561,7 +580,7 @@ and its recording.
 1. **Protective:** autosave and crash recovery · proxy media · project version
    history with its change log and rollback.
 2. **Assets:** the Eftekasat asset library (logo, fonts, recorded effects, intro) ·
-   the bundled font library and font manager.
+   the bundled font library and font manager · the style-pack library.
 3. **Media indexing, in-project search and the project archive.** Its own block,
    straight after the asset library, because the library is what there is to index
    and search; the archive is the same index pointed at finished projects.
