@@ -688,6 +688,27 @@ Counted: **15 requests already exist and simply move across or extend an existin
 row with no new machinery; 30 are genuinely new work; the rest of the editor is
 the 131 rows themselves.** Nothing on the list is being built twice.
 
+## Free audio editing on the timeline
+
+Real audio work, not mute and volume:
+
+- **Cutting on the waveform:** split and trim an audio clip freely, with fade
+  handles at the clip's head and tail dragged directly on the clip.
+- **Gain envelope:** points placed anywhere along the clip, with the waveform
+  redrawn to show the result.
+- **Copy, paste and overlap** between audio clips, on any track, consistent with
+  the free-dragging rule for every clip type.
+- **Filters from the same effect tray as everything else:** multi-band EQ,
+  compressor, limiter, noise reduction, de-esser, reverb, pitch and speed change.
+  This is the reconciliation case he warned about: the old app already has about
+  twenty processors, so they are moved and extended, never written twice. There
+  is one EQ, not an old one and a new one.
+- **Solo an audio clip** to hear it alone, and a real loudness meter in LUFS so the
+  mix can be judged against the platform target before export.
+
+Sample-accurate editing is the requirement: a cut a few milliseconds off is
+audible, so the audio path stays exact rather than approximate.
+
 ## The single execution order
 
 Every approved addition, merged with the port, in the order work actually runs.
