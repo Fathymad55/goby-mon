@@ -382,3 +382,20 @@ exception is written down here. Current exceptions:
 - The interface keeps exactly the same layout order in both languages; only the
   text changes. No mirroring, no panel moving, no icon order flipping.
 - Numbers and timecode stay in Latin digits in both languages.
+
+## One control per concept (the consistency rule)
+
+Anything with colour: editable from the colour wheel, from a palette, and from an
+eyedropper that samples the canvas. Anything with motion: path, duration, speed
+and easing editable. Any text: family, weight, size, letter spacing, line spacing,
+alignment, outline, shadow and a background behind the text. Any drawn line or
+stroke: colour, width and style. Every element on the timeline behaves the same
+way — one colour control, one motion control, one text control — and a tool never
+brings its own private version of a control the app already has.
+
+Transparent or filled background with fill colour and opacity, and a real alpha
+channel on export where the container supports it. Time on screen in seconds,
+typed or dragged from the clip edges, the two staying in sync. Entrance and exit
+chosen from a list, each with its own duration and easing, previewed as chosen —
+these are the In and Out tabs of the behaviour spec, built once and inherited by
+every element.
