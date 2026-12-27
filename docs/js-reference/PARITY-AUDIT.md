@@ -454,3 +454,30 @@ to refine the edges.
 
 The text engine may offer shortcuts to them, but the effect is one object, so a
 text shadow and an effect shadow can never behave differently.
+
+## The eight approved additions, in build order
+
+Approved by the user as work, not wishes. Each lands with a real recording and a
+manual test note that lists what is still broken.
+
+1. **Proxy media and project version history.** First, because everything after
+   it is more stable with them: a low-resolution proxy per source so heavy files
+   scrub smoothly, and a saved history of the project's versions that can be
+   reopened.
+2. **The Eftekasat asset library.** Alongside the font block: the logo, the
+   fonts, the real recorded sound effects and the intro, shipped inside the app.
+3. **Automatic Arabic captions** with word timing and SRT export, after the text
+   engine exists.
+4. **Audio cleanup** (silence and breath removal, loudness to a platform target)
+   and **automatic music ducking under narration**, in the audio block.
+5. **One-project multi-platform export**: horizontal for YouTube, vertical for
+   TikTok and reels, square, with automatic reframing for the vertical.
+6. **Direct publishing** to YouTube, TikTok and Facebook from inside the app,
+   last, because it needs account connections.
+
+### Two constraints on the captions
+It must run offline like the rest of the app, and everything stays free, so no
+paid service. If an offline Arabic speech model is the only honest way, its
+download size and its speed are stated before building it, and the user decides.
+
+State: none of the eight is built.
