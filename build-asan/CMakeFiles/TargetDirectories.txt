@@ -1,0 +1,3 @@
+/workspace/goby-native/build-asan/CMakeFiles/goby-native.dir
+/workspace/goby-native/build-asan/CMakeFiles/edit_cache.dir
+/workspace/goby-native/build-asan/CMakeFiles/rebuild_cache.dir

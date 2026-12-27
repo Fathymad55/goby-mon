@@ -98,6 +98,42 @@ double clipSourceOffset(const Clip& c, double local) {
     return offset;
 }
 
+std::string TimelineModel::newClipId(const std::string& prefix) const {
+    auto taken = [this](const std::string& id) {
+        for (const auto& tr : tracks)
+            for (const auto& c : tr.clips)
+                if (c.id == id) return true;
+        return false;
+    };
+    int n = 1;
+    std::string id;
+    do {
+        id = prefix + "-" + std::to_string(n++);
+    } while (taken(id));
+    return id;
+}
+
+GroupFx& TimelineModel::fxFor(int group) {
+    for (auto& g : groupFx)
+        if (g.group == group) return g;
+    GroupFx g;
+    g.group = group;
+    groupFx.push_back(g);
+    return groupFx.back();
+}
+
+const GroupFx* TimelineModel::findFx(int group) const {
+    for (const auto& g : groupFx)
+        if (g.group == group) return &g;
+    return nullptr;
+}
+
+// True when the group asks for anything other than "each clip on its own".
+bool TimelineModel::groupHasMix(int group) const {
+    const GroupFx* g = findFx(group);
+    return g && (g->opacity < 0.999 || g->blend != 0);
+}
+
 Seconds TimelineModel::duration() const {
     Seconds end = 0.0;
     for (const auto& tr : tracks)
@@ -165,7 +201,7 @@ int TimelineModel::duplicateClip(int trackIndex, int clipIndex) {
     auto& clips = tracks[trackIndex].clips;
     if (clipIndex < 0 || clipIndex >= (int)clips.size()) return -1;
     Clip copy = clips[clipIndex];
-    copy.id = copy.id + "-copy";
+    copy.id = newClipId(copy.id + "-copy");
     copy.start = clips[clipIndex].start + clips[clipIndex].duration;
     clips.insert(clips.begin() + clipIndex + 1, copy);
     return clipIndex + 1;
@@ -432,8 +468,7 @@ int TimelineModel::addTextClip(int trackIndex, Seconds at, Seconds duration) {
     c.duration = duration;
     c.name = "نص";
     c.color = 0xffb07ad4;
-    c.id = "text-" + std::to_string((long)(c.start * 1000)) + "-" +
-           std::to_string(tracks[trackIndex].clips.size());
+    c.id = newClipId("text");
     tracks[trackIndex].clips.push_back(c);
     std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
               [](const Clip& a, const Clip& b) { return a.start < b.start; });
@@ -453,8 +488,7 @@ int TimelineModel::addChartClip(int trackIndex, Seconds at, Seconds duration, co
     c.duration = duration;
     c.name = chart.title;
     c.color = 0xffc9a227;
-    c.id = "chart-" + std::to_string((long)(c.start * 1000)) + "-" +
-           std::to_string(tracks[trackIndex].clips.size());
+    c.id = newClipId("chart");
     tracks[trackIndex].clips.push_back(c);
     std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
               [](const Clip& a, const Clip& b) { return a.start < b.start; });
@@ -475,8 +509,7 @@ int TimelineModel::addImageClip(int trackIndex, Seconds at, Seconds duration, co
     size_t slash = path.find_last_of("/\\");
     c.name = slash == std::string::npos ? path : path.substr(slash + 1);
     c.color = 0xff4a9e7f;
-    c.id = "img-" + std::to_string((long)(c.start * 1000)) + "-" +
-           std::to_string(tracks[trackIndex].clips.size());
+    c.id = newClipId("img");
     tracks[trackIndex].clips.push_back(c);
     std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
               [](const Clip& a, const Clip& b) { return a.start < b.start; });

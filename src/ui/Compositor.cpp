@@ -104,8 +104,7 @@ void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMod
                 if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
             }
             int eff = a255 * cov / 255;
-            p.buffer()[(size_t)y * w + x] =
-                blendPixel(p.buffer()[(size_t)y * w + x], s, eff, blendMode);
+            putPixel(p, (size_t)y * w + x, s, eff, blendMode);
         }
 }
 
@@ -443,13 +442,20 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 double cell = maskType == 4 ? (double)y / h * bands : (double)x / w * bands;
                 if (cell - std::floor(cell) > maskP) continue;
             }
-            p.buffer()[(size_t)y * w + x] =
-                blendPixel(p.buffer()[(size_t)y * w + x], s, a255, c.blend);
+            putPixel(p, (size_t)y * w + x, s, a255, c.blend);
         }
     }
 }
 
 void Compositor::render(const TimelineModel& model, double t, Painter& p, int w, int h, double fps) {
+    // A group with its own mix is drawn once, where its first clip comes up in
+    // the stack; its other clips are skipped here because drawGroup took them.
+    std::vector<int> mixed;
+    auto alreadyDrawn = [&mixed](int g) {
+        for (int d : mixed)
+            if (d == g) return true;
+        return false;
+    };
     for (int ti = (int)model.tracks.size() - 1; ti >= 0; --ti) {
         // A hidden track contributes no picture, in the preview and in the file.
         if (model.tracks[ti].hidden) continue;
@@ -458,93 +464,194 @@ void Compositor::render(const TimelineModel& model, double t, Painter& p, int w,
             const Clip& c = clips[ci];
             if (c.type == ClipType::Audio) continue;
             if (t < c.start || t >= c.start + c.duration) continue;
-
-            double local = t - c.start;
-            // The clip that ends where this one starts plays under the move.
-            // Found by timing, not by position in the vector, so an unsorted
-            // track still gets the right partner.
-            const Clip* prev = nullptr;
-            for (const auto& cand : clips)
-                if (&cand != &c && cand.start < c.start &&
-                    (!prev || cand.start > prev->start))
-                    prev = &cand;
-            bool inTransition = c.transition != TransitionType::None &&
-                                local < c.transitionDuration && prev != nullptr;
-            if (!inTransition) {
-                if (c.motionBlur > 0.01 && !c.camera.empty()) {
-                    // Sample the move either side of this frame and average it:
-                    // the smear a real shutter would leave.
-                    double dt = c.motionBlur * 0.5 / fps * 4.0;
-                    drawClip(c, t - dt, p, w, h, fps, 0.34, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
-                    drawClip(c, t, p, w, h, fps, 0.33, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
-                    drawClip(c, t + dt, p, w, h, fps, 0.33, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
-                } else {
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
-                }
-                addGlow(p, w, h, c.glow);
+            if (c.group != 0 && model.groupHasMix(c.group)) {
+                if (alreadyDrawn(c.group)) continue;
+                drawGroup(model, c.group, *model.findFx(c.group), t, p, w, h, fps);
+                mixed.push_back(c.group);
                 continue;
             }
-
-            double prevT = prev->start + (t - c.start) + (prev->duration - c.transitionDuration);
-            if (prev->type != ClipType::Audio && prevT < prev->start + prev->duration)
-                drawClip(*prev, std::max(prev->start, prevT), p, w, h, fps, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
-
-            double pr = std::max(0.0, std::min(1.0, local / std::max(0.01, c.transitionDuration)));
-            double e = easeOut(pr);
-            const double glowAmount = c.glow;
-            switch (c.transition) {
-                case TransitionType::Fade:
-                    drawClip(c, t, p, w, h, fps, pr, 1.0, 0, 0, 0, 0, 0, 0);
-                    break;
-                case TransitionType::SlideL:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, -(1 - e), 0, 0, 0, 0, 0);
-                    break;
-                case TransitionType::SlideR:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, (1 - e), 0, 0, 0, 0, 0);
-                    break;
-                case TransitionType::SlideU:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, -(1 - e), 0, 0, 0, 0);
-                    break;
-                case TransitionType::SlideD:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, (1 - e), 0, 0, 0, 0);
-                    break;
-                case TransitionType::ZoomIn:
-                    drawClip(c, t, p, w, h, fps, pr, 0.55 + 0.45 * e, 0, 0, 0, 0, 0, 0);
-                    break;
-                case TransitionType::ZoomOut:
-                    drawClip(c, t, p, w, h, fps, pr, 1.6 - 0.6 * e, 0, 0, 0, 0, 0, 0);
-                    break;
-                case TransitionType::WipeL:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 1, e, 0);
-                    break;
-                case TransitionType::WipeR:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 6, e, 0);
-                    break;
-                case TransitionType::WipeD:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 2, e, 0);
-                    break;
-                case TransitionType::Iris:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 3, e, 0);
-                    break;
-                case TransitionType::BlindsH:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 4, e, 0);
-                    break;
-                case TransitionType::BlindsV:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 5, e, 0);
-                    break;
-                case TransitionType::Spin:
-                    drawClip(c, t, p, w, h, fps, pr, 0.4 + 0.6 * e, 0, 0, -(1 - e) * 90, 0, 0, 0);
-                    break;
-                case TransitionType::Blur:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 0, 0, (1 - pr) * 1.5);
-                    break;
-                default:
-                    drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 0, 0, 0);
-                    break;
-            }
-            addGlow(p, w, h, glowAmount);
+            drawOne(clips, c, t, p, w, h, fps);
         }
     }
 }
+
+void Compositor::drawOne(const std::vector<Clip>& clips, const Clip& c, double t, Painter& p,
+                         int w, int h, double fps) {
+        double local = t - c.start;
+        // The clip that ends where this one starts plays under the move.
+        // Found by timing, not by position in the vector, so an unsorted
+        // track still gets the right partner.
+        const Clip* prev = nullptr;
+        for (const auto& cand : clips)
+            if (&cand != &c && cand.start < c.start &&
+                (!prev || cand.start > prev->start))
+                prev = &cand;
+        bool inTransition = c.transition != TransitionType::None &&
+                            local < c.transitionDuration && prev != nullptr;
+        if (!inTransition) {
+            if (c.motionBlur > 0.01 && !c.camera.empty()) {
+                // Sample the move either side of this frame and average it:
+                // the smear a real shutter would leave.
+                double dt = c.motionBlur * 0.5 / fps * 4.0;
+                drawClip(c, t - dt, p, w, h, fps, 0.34, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
+                drawClip(c, t, p, w, h, fps, 0.33, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
+                drawClip(c, t + dt, p, w, h, fps, 0.33, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
+            } else {
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
+            }
+            glow(p, w, h, c.glow);
+            return;
+        }
+
+        double prevT = prev->start + (t - c.start) + (prev->duration - c.transitionDuration);
+        if (prev->type != ClipType::Audio && prevT < prev->start + prev->duration)
+            drawClip(*prev, std::max(prev->start, prevT), p, w, h, fps, 1.0, 1.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0);
+
+        double pr = std::max(0.0, std::min(1.0, local / std::max(0.01, c.transitionDuration)));
+        double e = easeOut(pr);
+        const double glowAmount = c.glow;
+        switch (c.transition) {
+            case TransitionType::Fade:
+                drawClip(c, t, p, w, h, fps, pr, 1.0, 0, 0, 0, 0, 0, 0);
+                break;
+            case TransitionType::SlideL:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, -(1 - e), 0, 0, 0, 0, 0);
+                break;
+            case TransitionType::SlideR:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, (1 - e), 0, 0, 0, 0, 0);
+                break;
+            case TransitionType::SlideU:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, -(1 - e), 0, 0, 0, 0);
+                break;
+            case TransitionType::SlideD:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, (1 - e), 0, 0, 0, 0);
+                break;
+            case TransitionType::ZoomIn:
+                drawClip(c, t, p, w, h, fps, pr, 0.55 + 0.45 * e, 0, 0, 0, 0, 0, 0);
+                break;
+            case TransitionType::ZoomOut:
+                drawClip(c, t, p, w, h, fps, pr, 1.6 - 0.6 * e, 0, 0, 0, 0, 0, 0);
+                break;
+            case TransitionType::WipeL:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 1, e, 0);
+                break;
+            case TransitionType::WipeR:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 6, e, 0);
+                break;
+            case TransitionType::WipeD:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 2, e, 0);
+                break;
+            case TransitionType::Iris:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 3, e, 0);
+                break;
+            case TransitionType::BlindsH:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 4, e, 0);
+                break;
+            case TransitionType::BlindsV:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 5, e, 0);
+                break;
+            case TransitionType::Spin:
+                drawClip(c, t, p, w, h, fps, pr, 0.4 + 0.6 * e, 0, 0, -(1 - e) * 90, 0, 0, 0);
+                break;
+            case TransitionType::Blur:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 0, 0, (1 - pr) * 1.5);
+                break;
+            default:
+                drawClip(c, t, p, w, h, fps, 1.0, 1.0, 0, 0, 0, 0, 0, 0);
+                break;
+        }
+        glow(p, w, h, glowAmount);
+}
+
+void Compositor::drawGroup(const TimelineModel& model, int group, const GroupFx& fx, double t,
+                           Painter& p, int w, int h, double fps) {
+    groupAcc_.assign((size_t)w * h, 0u);
+    inGroup_ = true;
+    // Same track order as the plain pass, so the group stacks the way its clips
+    // would have.
+    for (int ti = (int)model.tracks.size() - 1; ti >= 0; --ti) {
+        if (model.tracks[ti].hidden) continue;
+        const auto& clips = model.tracks[ti].clips;
+        for (const auto& c : clips) {
+            if (c.group != group || c.type == ClipType::Audio) continue;
+            if (t < c.start || t >= c.start + c.duration) continue;
+            drawOne(clips, c, t, p, w, h, fps);
+        }
+    }
+    inGroup_ = false;
+    int groupAlpha = (int)std::lround(std::max(0.0, std::min(1.0, fx.opacity)) * 255.0);
+    for (size_t i = 0; i < groupAcc_.size(); ++i) {
+        uint32_t v = groupAcc_[i];
+        int a = (int)(v >> 24);
+        if (a == 0) continue;
+        int r = (int)(((v >> 16) & 255) * 255 / a);
+        int g = (int)(((v >> 8) & 255) * 255 / a);
+        int b = (int)((v & 255) * 255 / a);
+        int eff = a * groupAlpha / 255;
+        p.buffer()[i] = blendPixel(p.buffer()[i], rgb(std::min(255, r), std::min(255, g),
+                                                      std::min(255, b)), eff, fx.blend);
+    }
+}
+
+void Compositor::putPixel(Painter& p, size_t idx, uint32_t s, int a255, int blendMode) {
+    if (!inGroup_) {
+        p.buffer()[idx] = blendPixel(p.buffer()[idx], s, a255, blendMode);
+        return;
+    }
+    if (a255 <= 0) return;
+    // Inside a group the destination is the group's own accumulation: the
+    // clip's blend mode meets what the group has so far, then the result is
+    // laid over it in premultiplied space.
+    uint32_t dst = groupAcc_[idx];
+    int da = (int)(dst >> 24);
+    int dr = 0, dg = 0, db = 0;
+    if (da > 0) {
+        dr = (int)(((dst >> 16) & 255) * 255 / da);
+        dg = (int)(((dst >> 8) & 255) * 255 / da);
+        db = (int)((dst & 255) * 255 / da);
+    }
+    uint32_t mixed = blendPixel(rgb(std::min(255, dr), std::min(255, dg), std::min(255, db)),
+                                s, 255, blendMode);
+    int sr = (int)((mixed >> 16) & 255), sg = (int)((mixed >> 8) & 255), sb = (int)(mixed & 255);
+    int oa = a255 + da * (255 - a255) / 255;
+    int keep = 255 - a255;
+    int orr = sr * a255 / 255 + (int)(((dst >> 16) & 255) * keep / 255);
+    int og = sg * a255 / 255 + (int)(((dst >> 8) & 255) * keep / 255);
+    int ob = sb * a255 / 255 + (int)((dst & 255) * keep / 255);
+    groupAcc_[idx] = ((uint32_t)std::min(255, oa) << 24) | ((uint32_t)std::min(255, orr) << 16) |
+                     ((uint32_t)std::min(255, og) << 8) | (uint32_t)std::min(255, ob);
+}
+
+void Compositor::glow(Painter& p, int w, int h, double amount) {
+    if (amount <= 0.01) return;
+    if (!inGroup_) {
+        addGlow(p, w, h, amount);
+        return;
+    }
+    // Inside a group the light lands on the group's own pixels, not on the
+    // frame under it.
+    double cx = w * 0.5, cy = h * 0.45;
+    double maxR = std::sqrt(cx * cx + cy * cy);
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            size_t i = (size_t)y * w + x;
+            uint32_t v = groupAcc_[i];
+            int a = (int)(v >> 24);
+            if (a == 0) continue;
+            double dx = x - cx, dy = y - cy;
+            double r = std::sqrt(dx * dx + dy * dy) / maxR;
+            double f = amount * (1.0 - r) * (1.0 - r) * 90.0;
+            if (f <= 0.5) continue;
+            int rr = (int)(((v >> 16) & 255) * 255 / a) + (int)f;
+            int gg = (int)(((v >> 8) & 255) * 255 / a) + (int)f;
+            int bb = (int)((v & 255) * 255 / a) + (int)f;
+            rr = std::min(255, rr) * a / 255;
+            gg = std::min(255, gg) * a / 255;
+            bb = std::min(255, bb) * a / 255;
+            groupAcc_[i] = ((uint32_t)a << 24) | ((uint32_t)rr << 16) | ((uint32_t)gg << 8) |
+                           (uint32_t)bb;
+        }
+}
+
 
 } // namespace goby

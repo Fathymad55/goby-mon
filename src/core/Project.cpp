@@ -71,6 +71,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
     f << "master\t" << num(model.masterVolume) << "\n";
     for (const auto& mk : model.markers)
         f << "marker\t" << num(mk.t) << "\t" << escape(mk.name) << "\n";
+    for (const auto& g : model.groupFx)
+        f << "groupfx\t" << g.group << "\t" << num(g.opacity) << "\t" << g.blend << "\n";
     for (const auto& tr : model.tracks) {
         f << "track\t" << escape(tr.name) << "\t" << (tr.kind == TrackKind::Audio ? "audio" : "video")
           << "\t" << num(tr.volume) << "\t" << num(tr.pan) << "\t" << (tr.mute ? 1 : 0)
@@ -269,6 +271,12 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             ch.entrance = (ChartEntrance)atoi(parts[18].c_str());
             ch.title = unescape(parts[19]);
             ch.rows.clear();
+        } else if (parts[0] == "groupfx" && parts.size() >= 4) {
+            GroupFx g;
+            g.group = atoi(parts[1].c_str());
+            g.opacity = atof(parts[2].c_str());
+            g.blend = atoi(parts[3].c_str());
+            loaded.groupFx.push_back(g);
         } else if (parts[0] == "chartrow" && parts.size() >= 4 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             ChartRow r;

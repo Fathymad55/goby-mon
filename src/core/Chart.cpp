@@ -235,6 +235,38 @@ Layout computeLayout(const Chart& c, int x, int y, int w, int h) {
 
 } // namespace
 
+// A label that does not fit is wrapped at a space onto a second line instead of
+// being cut: an Arabic label cut in the middle reads as a mistake.
+std::vector<std::string> wrapLabel(Painter& p, const std::string& text, int px, int maxW) {
+    std::vector<std::string> out;
+    if (maxW <= 4 || text.empty()) {
+        out.push_back(text);
+        return out;
+    }
+    if (p.textWidth(text, px) <= maxW) {
+        out.push_back(text);
+        return out;
+    }
+    size_t best = std::string::npos;
+    int bestW = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != ' ') continue;
+        std::string head = text.substr(0, i);
+        int w = p.textWidth(head, px);
+        if (w <= maxW && (best == std::string::npos || w > bestW)) {
+            best = i;
+            bestW = w;
+        }
+    }
+    if (best == std::string::npos) {
+        out.push_back(p.fitText(text, px, maxW));
+        return out;
+    }
+    out.push_back(text.substr(0, best));
+    out.push_back(p.fitText(text.substr(best + 1), px, maxW));
+    return out;
+}
+
 // ------------------------------------------------------------------ palettes
 
 int paletteCount() { return 6; }
@@ -537,8 +569,12 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                                    (int)std::lround(by + yShift) - L.vp - (int)(2 * L.scale),
                                    L.vp, textCol);
                 }
-                std::string lab = p.fitText(c.rows[i].label, L.lp, std::max(8, L.slot - 4));
-                p.textCentered(lab, bx + L.bw / 2, L.baseline + (int)(4 * L.scale), L.lp, dimCol);
+                std::vector<std::string> lines =
+                    wrapLabel(p, c.rows[i].label, L.lp, std::max(8, L.slot - 4));
+                for (size_t li = 0; li < lines.size() && li < 2; ++li)
+                    p.textCentered(lines[li], bx + L.bw / 2,
+                                   L.baseline + (int)(4 * L.scale) + (int)li * (L.lp + 1), L.lp,
+                                   dimCol);
             }
             break;
         }
@@ -562,12 +598,12 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                 double bx = c.rtl ? L.barX + L.barSpace - bw : L.barX;
                 int cov = (c.entrance == ChartEntrance::Fade) ? (int)(A * prog) : A;
                 ink.rectAA(bx, by, bx + bw, by + L.barH, rowColor(c, i), cov);
-                if (c.rtl) {
-                    std::string lab = p.fitText(c.rows[i].label, L.lp, lw);
-                    p.textRight(lab, x + w - L.pad, by + (L.barH - L.lp) / 2, L.lp, dimCol);
-                } else {
-                    std::string lab = p.fitText(c.rows[i].label, L.lp, lw);
-                    p.text(lab, L.plotX, by + (L.barH - L.lp) / 2, L.lp, dimCol);
+                std::vector<std::string> lines = wrapLabel(p, c.rows[i].label, L.lp, lw);
+                for (size_t li = 0; li < lines.size() && li < 2; ++li) {
+                    int ly2 = by + (L.barH - L.lp) / 2 + (int)li * (L.lp + 1) -
+                              (lines.size() > 1 ? L.lp / 2 : 0);
+                    if (c.rtl) p.textRight(lines[li], x + w - L.pad, ly2, L.lp, dimCol);
+                    else p.text(lines[li], L.plotX, ly2, L.lp, dimCol);
                 }
                 if (c.showValues) {
                     std::string v = formatValue(c.rows[i].value, c.decimals);
@@ -591,6 +627,23 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
                 double e = c.rtl ? s - sweep : s + sweep;
                 int cov = (c.entrance == ChartEntrance::Fade) ? (int)(A * prog) : A;
                 ink.wedge(L.cx, L.cy, hole, L.r, s, e, rowColor(c, i), cov);
+            }
+            // A leader from each slice to its legend row: with a dozen slices the
+            // colour alone is not enough to tell which is which.
+            if (L.legendW > 0 && !slices.empty()) {
+                int lineH0 = std::max(L.lp + 6, (int)std::lround(L.lp * 1.9));
+                int top0 = L.cy - (n * lineH0) / 2;
+                for (int i = 0; i < (int)slices.size(); ++i) {
+                    double mid = slices[i].start + (c.rtl ? -1.0 : 1.0) * slices[i].sweep * 0.5;
+                    double ex = L.cx + std::cos(mid) * (L.r + 2);
+                    double ey = L.cy + std::sin(mid) * (L.r + 2);
+                    int ly = top0 + i * lineH0 + L.lp / 2;
+                    int anchorX = c.rtl ? L.legendX + L.legendW : L.legendX;
+                    ink.hline(std::min((int)ex, anchorX), std::max((int)ex, anchorX), ly,
+                              withAlpha(rowColor(c, i), 150), (int)(A * 0.8));
+                    ink.thickLine((int)ex, (int)ey, (int)ex + (c.rtl ? 6 : -6), ly,
+                                  withAlpha(rowColor(c, i), 150), 1, (int)(A * 0.8));
+                }
             }
             if (c.showValues && L.legendW > 0) {
                 int lineH = std::max(L.lp + 6, (int)std::lround(L.lp * 1.9));
@@ -663,14 +716,26 @@ void drawChart(Painter& p, const Chart& c, int x, int y, int w, int h, double t)
         }
         case ChartType::BigNumber: {
             if (n == 0) break;
-            int bigPx = (int)std::lround(h * 0.40 * (0.55 + 0.45 * prog));
-            std::string v = formatValue(c.rows[0].value, c.decimals);
-            uint32_t col = rowColor(c, 0);
-            p.textCentered(p.fitText(v, bigPx, L.plotW, true), x + w / 2, L.plotY + L.plotH / 2 - bigPx,
-                           bigPx, col, true);
-            std::string lab = p.fitText(c.rows[0].label, L.lp, L.plotW);
-            p.textCentered(lab, x + w / 2, L.plotY + L.plotH / 2 + (int)(6 * L.scale), L.lp,
-                           textCol);
+            // Every row gets its own number: one big figure, the rest smaller
+            // under it, so a big-number card can carry three or four facts.
+            int shownRows = std::min(n, 4);
+            int bigPx = (int)std::lround(h * (shownRows > 1 ? 0.26 : 0.40) * (0.55 + 0.45 * prog));
+            int smallPx = (int)std::lround(bigPx * 0.62);
+            int gap = (int)std::lround(h * 0.02);
+            int totalH = bigPx + (int)(L.lp * 1.3) + (shownRows - 1) * (smallPx + L.lp + gap);
+            int cy0 = L.plotY + (L.plotH - totalH) / 2;
+            for (int i = 0; i < shownRows; ++i) {
+                int px2 = i == 0 ? bigPx : smallPx;
+                std::string v = formatValue(c.rows[i].value, c.decimals);
+                p.textCentered(p.fitText(v, px2, L.plotW, true), x + w / 2, cy0, px2,
+                               rowColor(c, i), true);
+                cy0 += px2 + (int)(L.lp * 0.2);
+                std::vector<std::string> lines = wrapLabel(p, c.rows[i].label, L.lp, L.plotW);
+                for (size_t li = 0; li < lines.size() && li < 2; ++li)
+                    p.textCentered(lines[li], x + w / 2, cy0, L.lp, textCol),
+                        cy0 += L.lp + 1;
+                cy0 += gap;
+            }
             break;
         }
         default: break;

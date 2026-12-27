@@ -12,6 +12,11 @@ namespace goby {
 
 class Painter;
 
+// A label too wide for its slot comes back as two lines instead of being cut.
+std::vector<std::string> wrapLabel(Painter& p, const std::string& text, int px, int maxW);
+
+class Painter;
+
 enum class ChartType { Column = 0, Bar, Pie, Donut, Line, Area, BigNumber, Count };
 enum class ChartEase { Linear = 0, EaseOut, EaseInOut, Count };
 enum class ChartEntrance { Grow = 0, Rise, Fade, Wipe, Count };

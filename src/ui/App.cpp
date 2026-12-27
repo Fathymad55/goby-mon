@@ -3,6 +3,7 @@
 #include "media/Exporter.h"
 #include "platform/Paths.h"
 #include "core/Project.h"
+#include "core/FadePresets.h"
 #include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Icons.h"
@@ -16,6 +17,14 @@
 #include <cstring>
 
 namespace goby {
+
+// The seventeen mixes, named once: the clip's mix row and the group's mix row
+// both read this list, so a mode can never mean two things.
+static const char* kBlendNames[17] = {"عادى",   "إضافة", "ضرب",   "شاشة",  "أوفرلاى",
+                                      "ضوء ناعم", "ضوء قوى", "دودج", "بيرن", "أغمق",
+                                      "أفتح",  "فرق",   "استبعاد", "تدرج", "تشبع",
+                                      "لون",   "إضاءة"};
+
 
 namespace {
 void appendUtf8(std::string& out, char32_t cp) {
@@ -92,6 +101,10 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     peaksB_ = decodePeaks(mediaB, 220);
     buildMenus();
     loadSettings(defaultSettingsPath(), settings_);   // a missing file keeps the defaults
+    // The fade shelf is per install, not per project, so a saved pair is
+    // there for the next video too.
+    fadePresets_ = defaultFadePresets();
+    loadFadePresets(defaultFadePresetsPath(), fadePresets_);
     applySettings();
     selectClip(1, 0);
     grabFrameAt(0.0);   // the preview shows the first frame, not a placeholder
@@ -503,7 +516,7 @@ void App::applyDemoM6() {
     // The professional shape the user pointed at: a stack of tracks with real
     // heads, clips carrying their own badges, big waveforms and markers.
     applyDemoM5();
-    trackH_ = 38;
+    trackH_ = 54;
     scopes_ = false;
     activeTab_ = 3;   // the text tab, where the callout shapes live
     activeTool_ = 0;
@@ -1559,6 +1572,37 @@ void App::runAction(int action) {
             FadeCurve& f = action == ActFadeCurveIn ? c->fadeInCurve : c->fadeOutCurve;
             f = (FadeCurve)(((int)f + 1) % (int)FadeCurve::Count);
         }
+    } else if (action >= ActFadeLibFirst && action < ActFadeLibFirst + 32) {
+        int index = action - ActFadeLibFirst;
+        if (index >= 0 && index < (int)fadePresets_.size()) {
+            const FadePreset& fp = fadePresets_[index];
+            pushUndo();
+            applyFadePreset(fp);
+            exportStatus_ = "انتقال: " + fp.name;
+        }
+    } else if (action == ActFadeLibSave) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            FadePreset fp;
+            ++savedPresetCount_;
+            fp.name = fadePresetSafeName(c->name);
+            if (fp.name.empty()) fp.name = "مخصص";
+            fp.name += " " + std::to_string(savedPresetCount_);
+            fp.audio = c->kind == TrackKind::Audio || c->type == ClipType::Audio;
+            fp.in = c->fadeIn;
+            fp.out = c->fadeOut;
+            fp.curve = c->fadeInCurve;
+            fadePresets_.push_back(fp);
+            saveFadePresets(defaultFadePresetsPath(), fadePresets_);
+            exportStatus_ = "تم حفظ الانتقال في المكتبة: " + fp.name;
+        }
+    } else if (action >= ActGroupBlendFirst && action < ActGroupBlendFirst + 32) {
+        Clip* c = selectedClip();
+        if (c && c->group != 0) {
+            pushUndo();
+            model_.fxFor(c->group).blend = action - ActGroupBlendFirst;
+            exportStatus_ = "دمج المجموعة: " + std::to_string(action - ActGroupBlendFirst);
+        }
     } else if (action >= ActFadePresetShort && action <= ActFadePresetSoft) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -1675,7 +1719,9 @@ EnvBands envBandsFor(int y0, int ch, bool vol, bool pan, bool speed) {
     int nameH = std::min(13, std::max(10, ch / 3));
     int bodyH = ch - nameH;
     if (count == 0 || bodyH < 12) return b;
-    int bandH = std::max(6, std::min(15, bodyH / (count + 1)));
+    // The strips take the clip's body when they are shown: a point you cannot
+    // hit is not a control.
+    int bandH = std::max(8, std::min(18, bodyH / count));
     int y = y0 + ch - bandH * count;
     int idx = 0;
     if (vol) { b.on[0] = true; b.y[0] = y + idx * bandH; b.h[0] = bandH; ++idx; }
@@ -1790,6 +1836,28 @@ void App::pasteEffects(bool replace) {
     (void)pasted;
 }
 
+// Puts a library pair on every selected clip, so a multi-selection gets the
+// same fade at both ends without opening the numbers.
+void App::applyFadePreset(const FadePreset& fp) {
+    auto applyTo = [&fp](Clip& c) { applyFadeTo(c, fp); };
+    int done = 0;
+    if (!selIds_.empty()) {
+        for (const auto& id : selIds_)
+            if (Clip* c = model_.findById(id)) {
+                if (c->locked) continue;
+                applyTo(*c);
+                ++done;
+            }
+    }
+    if (done == 0) {
+        if (Clip* c = selectedClip()) {
+            if (c->locked) return;
+            applyTo(*c);
+        }
+    }
+    dirty_ = true;
+}
+
 void App::handleEvent(const InputEvent& ev) {
     Layout L = layout();
     switch (ev.type) {
@@ -1828,6 +1896,29 @@ void App::handleEvent(const InputEvent& ev) {
                     sliderStep_ = step;
                     dragGrab_ = ev.x;
                 }
+                break;
+            }
+            // The inspector's scrollbar is a control: grab it and it follows.
+            if (ev.x >= width_ - 12 && ev.y >= L.contentTop + 30 &&
+                inspectorContentH_ > inspectorViewH_) {
+                int maxS = std::max(0, inspectorContentH_ - inspectorViewH_);
+                int trackY = L.contentTop + 34, trackH = inspectorViewH_ - 8;
+                int barH = std::max(30, trackH * inspectorViewH_ / std::max(1, inspectorContentH_));
+                int barY = trackY + (trackH - barH) * inspectorScroll_ / maxS;
+                if (ev.y >= barY && ev.y < barY + barH) {
+                    drag_ = Drag::InspScroll;
+                    inspDragGrab_ = ev.y - barY;
+                    inspDragTrackH_ = trackH - barH;
+                    inspDragMax_ = maxS;
+                } else {
+                    drag_ = Drag::InspScroll;
+                    inspDragGrab_ = barH / 2;
+                    inspDragTrackH_ = trackH - barH;
+                    inspDragMax_ = maxS;
+                    inspectorScroll_ = std::max(0, std::min(maxS,
+                        (ev.y - trackY - barH / 2) * maxS / std::max(1, trackH - barH)));
+                }
+                dirty_ = true;
                 break;
             }
             if (drag_ == Drag::Slider || typingParam_ != 0) break;
@@ -2145,7 +2236,12 @@ void App::handleEvent(const InputEvent& ev) {
                     break;
                 }
             }
-            if (drag_ == Drag::Slider) {
+            if (drag_ == Drag::InspScroll) {
+                int off = ev.y - (int)inspDragGrab_ - (L.contentTop + 34);
+                inspectorScroll_ = std::max(0, std::min((int)inspDragMax_,
+                    off * (int)inspDragMax_ / std::max(1, (int)inspDragTrackH_)));
+                dirty_ = true;
+            } else if (drag_ == Drag::Slider) {
                 int dx = ev.x - (int)dragGrab_;
                 double want = sliderValueFromDrag(sliderStartVal_, sliderLo_, sliderHi_,
                                                   sliderStep_, dx, ev.shift);
@@ -2250,7 +2346,8 @@ void App::handleEvent(const InputEvent& ev) {
         }
         case InputEvent::Wheel: {
             if (ev.x >= width_ - L.rightW) {
-                inspectorScroll_ = std::max(0, inspectorScroll_ - ev.wheel * 40);
+                int maxS = std::max(0, inspectorContentH_ - inspectorViewH_);
+                inspectorScroll_ = std::max(0, std::min(maxS, inspectorScroll_ - ev.wheel * 40));
             } else if (ev.y >= L.timelineTop) {
                 if (ev.shift || ev.ctrl) {
                     // Vertical: the lanes scroll when they are taller than the panel.
@@ -2869,6 +2966,12 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::Pan: *value = c->pan; *lo = -1; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::FadeIn: *value = c->fadeIn; *lo = 0; *hi = 10; *step = 0.05; return true;
         case (int)NumParam::FadeOut: *value = c->fadeOut; *lo = 0; *hi = 10; *step = 0.05; return true;
+        case (int)NumParam::GroupOpacity: {
+            const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
+            *value = fx ? fx->opacity : 1.0;
+            *lo = 0; *hi = 1; *step = 0.01;
+            return true;
+        }
         default: return false;
     }
 }
@@ -2898,6 +3001,9 @@ void App::setParam(int id, double v) {
         case (int)NumParam::Pan: c->pan = std::max(-1.0, std::min(1.0, v)); break;
         case (int)NumParam::FadeIn: c->fadeIn = std::max(0.0, v); break;
         case (int)NumParam::FadeOut: c->fadeOut = std::max(0.0, v); break;
+        case (int)NumParam::GroupOpacity:
+            if (c->group != 0) model_.fxFor(c->group).opacity = std::max(0.0, std::min(1.0, v));
+            break;
         default: break;
     }
     dirty_ = true;
@@ -2983,18 +3089,16 @@ void App::drawSlider(Painter& p, int x, int y, int w, const std::string& label, 
 }
 
 void App::drawInspector(Painter& p, const Layout& L) {
-    int w = L.rightW, x = width_ - w, y = L.contentTop, h = L.contentBottom - L.contentTop;
-    p.fillRect(x, y, w, h, kPanel);
-    p.vline(x, y, y + h, kBorder);
-    p.fillRect(x, y, w, 30, kPanelAlt);
-    y -= inspectorScroll_;
-    p.hline(x, x + w, y + 29, kBorder);
-    p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kGreen);
-    p.textRight("الخصائص", x + w - 14, y + 8, 12, kText, true);
-    if (inspectorScroll_ > 0) {
-        // A hairline scroll indicator: the panel scrolls with the wheel.
-        p.fillRect(x + w - 3, y + 40, 2, 60, kAccent);
-    }
+    int w = L.rightW, x = width_ - w, y0 = L.contentTop, h = L.contentBottom - L.contentTop;
+    p.fillRect(x, y0, w, h, kPanel);
+    p.vline(x, y0, y0 + h, kBorder);
+    // The title bar stays put; only the body below it scrolls.
+    p.fillRect(x, y0, w, 30, kPanelAlt);
+    p.hline(x, x + w, y0 + 29, kBorder);
+    p.fillRoundRect(x + 12, y0 + 9, 12, 12, 3, kGreen);
+    p.textRight("الخصائص", x + w - 14, y0 + 8, 12, kText, true);
+    const int bodyTop = y0 + 30;
+    int y = bodyTop - inspectorScroll_;
 
     Clip* c = nullptr;
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
@@ -3139,14 +3243,10 @@ void App::drawInspector(Painter& p, const Layout& L) {
         p.textRight("الدمج", x + w - 14, ry, 11, kTextDim, true);
         p.hline(x + 14, x + w - 14, ry + 16, rgb(0x25, 0x2b, 0x34));
         ry += 22;
-        static const char* kBlend[17] = {"عادى",   "إضافة", "ضرب",   "شاشة",  "أوفرلاى",
-                                         "ضوء ناعم", "ضوء قوى", "دودج", "بيرن", "أغمق",
-                                         "أفتح",  "فرق",   "استبعاد", "تدرج", "تشبع",
-                                         "لون",   "إضاءة"};
         int bx5 = x + w - 14;
         int used5 = 0;
         for (int i = 0; i < 17; ++i) {
-            int bw5 = p.textWidth(kBlend[i], 10) + 14;
+            int bw5 = p.textWidth(kBlendNames[i], 10) + 14;
             if (used5 && bx5 - bw5 < x + 10) {
                 bx5 = x + w - 14;
                 ry += 24;
@@ -3154,12 +3254,45 @@ void App::drawInspector(Painter& p, const Layout& L) {
             }
             bool on = c->blend == i;
             p.fillRoundRect(bx5 - bw5, ry, bw5, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
-            p.textCentered(kBlend[i], bx5 - bw5 / 2, ry + 4, 10, kText, on);
+            p.textCentered(kBlendNames[i], bx5 - bw5 / 2, ry + 4, 10, kText, on);
             addHot(bx5 - bw5, ry, bw5, 21, ActBlendFirst + i, true);
             bx5 -= bw5 + 4;
             ++used5;
         }
         ry += 30;
+    }
+
+    // The group as one element: its opacity and its mix, on top of each clip's
+    // own. Three captions grouped then faded to half go to half together.
+    if (c->group != 0) {
+        const GroupFx* gfx = model_.findFx(c->group);
+        double gop = gfx ? gfx->opacity : 1.0;
+        int gbl = gfx ? gfx->blend : 0;
+        p.textRight("المجموعة " + std::to_string(c->group) + " · " +
+                        std::to_string(model_.groupSize(c->group)) + " مقاطع",
+                    x + w - 14, ry, 11, kTextDim, true);
+        p.hline(x + 14, x + w - 14, ry + 16, rgb(0x25, 0x2b, 0x34));
+        ry += 22;
+        drawSlider(p, x, ry, w - 24, "شفافية المجموعة", (int)NumParam::GroupOpacity, true);
+        ry += 28;
+        int gx = x + w - 14;
+        int usedG = 0;
+        for (int i = 0; i < 17; ++i) {
+            int bw = p.textWidth(kBlendNames[i], 10) + 14;
+            if (usedG && gx - bw < x + 10) {
+                gx = x + w - 14;
+                ry += 24;
+                usedG = 0;
+            }
+            bool on = gbl == i;
+            p.fillRoundRect(gx - bw, ry, bw, 21, 4, on ? rgb(0x5f, 0x4a, 0x86) : kPanelAlt);
+            p.textCentered(kBlendNames[i], gx - bw / 2, ry + 4, 10, kText, on);
+            addHot(gx - bw, ry, bw, 21, ActGroupBlendFirst + i, true);
+            gx -= bw + 4;
+            ++usedG;
+        }
+        ry += 30;
+        (void)gop;
     }
 
     // Effects between elements: copy the whole stack, paste it over or on top.
@@ -3305,6 +3438,41 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
             ry += 30;
         }
+        // The fade shelf: the presets filed under this clip's kind, then the
+        // chip that saves the current pair for next time.
+        {
+            bool audioShelf = c->kind == TrackKind::Audio || c->type == ClipType::Audio;
+            p.textRight(audioShelf ? "انتقالات الصوت" : "انتقالات الصورة", x + w - 14, ry, 11,
+                        kTextDim, true);
+            ry += 22;
+            int chipX = x + w - 14;
+            int shown = 0;
+            for (int i = 0; i < (int)fadePresets_.size() && shown < 10; ++i) {
+                const FadePreset& fp = fadePresets_[i];
+                if (fp.audio != audioShelf) continue;
+                int cw = p.textWidth(fp.name, 10, true) + 18;
+                if (chipX - cw < x + 10) {
+                    chipX = x + w - 14;
+                    ry += 26;
+                }
+                bool on = std::fabs(c->fadeIn - fp.in) < 0.001 &&
+                          std::fabs(c->fadeOut - fp.out) < 0.001 && c->fadeInCurve == fp.curve;
+                p.fillRoundRect(chipX - cw, ry, cw, 22, 5, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+                p.textCentered(fp.name, chipX - cw / 2, ry + 4, 10, kText, on);
+                addHot(chipX - cw, ry, cw, 22, ActFadeLibFirst + i, true);
+                chipX -= cw + 5;
+                ++shown;
+            }
+            if (chipX - 88 < x + 10) {
+                chipX = x + w - 14;
+                ry += 26;
+            }
+            p.fillRoundRect(chipX - 88, ry, 88, 22, 5, rgb(0x2c, 0x4a, 0x38));
+            p.textCentered("حفظ بالمكتبة", chipX - 44, ry + 4, 10, rgb(0xa8, 0xe6, 0xc2), true);
+            addHot(chipX - 88, ry, 88, 22, ActFadeLibSave, true);
+            ry += 30;
+        }
+
         int bw3 = 78;
         p.fillRoundRect(x + w - 14 - bw3, ry, bw3, 26, 6, c->normalize ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
         p.textCentered("تطبيع", x + w - 14 - bw3 / 2, ry + 5, 12,
@@ -3339,6 +3507,20 @@ void App::drawInspector(Painter& p, const Layout& L) {
     size_t slash = src.find_last_of("/\\");
     if (slash != std::string::npos) src = src.substr(slash + 1);
     p.textRight(src, x + w - 14, ry + 20, 12, kText);
+
+    // How far the body runs, so the wheel stops at the end and the thumb is
+    // the right size. The body is clipped: nothing spills over the title bar.
+    inspectorContentH_ = ry + 30 + inspectorScroll_ - bodyTop;
+    inspectorViewH_ = h - 30;
+    int maxS = std::max(0, inspectorContentH_ - inspectorViewH_);
+    if (inspectorScroll_ > maxS) inspectorScroll_ = maxS;
+    if (maxS > 0) {
+        int trackY = bodyTop + 4, trackH = inspectorViewH_ - 8;
+        int barH = std::max(30, trackH * inspectorViewH_ / std::max(1, inspectorContentH_));
+        int barY = trackY + (trackH - barH) * inspectorScroll_ / maxS;
+        p.fillRoundRect(x + w - 8, trackY, 5, trackH, 2, rgb(0x1b, 0x20, 0x27));
+        p.fillRoundRect(x + w - 8, barY, 5, barH, 2, rgb(0x4a, 0x54, 0x62));
+    }
 }
 
 void App::drawTransport(Painter& p, const Layout& L) {

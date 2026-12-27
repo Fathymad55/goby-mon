@@ -2,11 +2,24 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: \
  /workspace/goby-native/src/ui/Compositor.cpp \
  /workspace/goby-native/src/ui/Compositor.h \
  /workspace/goby-native/src/core/Model.h \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string \
+ /workspace/goby-native/src/core/Chart.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++config.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/os_defines.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/cpu_defines.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/pstl/pstl_config.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdint.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/stdint.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/crtdefs.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/corecrt.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/_mingw.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/_mingw_mac.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/_mingw_secapi.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/vadefs.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/sdks/_mingw_ddk.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stddef.h \
+ /workspace/mingw64/usr/share/mingw-w64/include/stddef.h \
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/string \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stringfwd.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/memoryfwd.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/char_traits.h \
@@ -30,24 +43,12 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/postypes.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwchar \
  /workspace/mingw64/usr/share/mingw-w64/include/wchar.h \
- /workspace/mingw64/usr/share/mingw-w64/include/corecrt.h \
- /workspace/mingw64/usr/share/mingw-w64/include/_mingw.h \
- /workspace/mingw64/usr/share/mingw-w64/include/_mingw_mac.h \
- /workspace/mingw64/usr/share/mingw-w64/include/_mingw_secapi.h \
- /workspace/mingw64/usr/share/mingw-w64/include/vadefs.h \
- /workspace/mingw64/usr/share/mingw-w64/include/sdks/_mingw_ddk.h \
  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_stdio_config.h \
  /workspace/mingw64/usr/share/mingw-w64/include/corecrt_wstdlib.h \
  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_off_t.h \
  /workspace/mingw64/usr/share/mingw-w64/include/_mingw_stat64.h \
  /workspace/mingw64/usr/share/mingw-w64/include/swprintf.inl \
  /workspace/mingw64/usr/share/mingw-w64/include/sec_api/wchar_s.h \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stdint.h \
- /workspace/mingw64/usr/share/mingw-w64/include/stdint.h \
- /workspace/mingw64/usr/share/mingw-w64/include/crtdefs.h \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/stddef.h \
- /workspace/mingw64/usr/share/mingw-w64/include/stddef.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/allocator.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++allocator.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ext/new_allocator.h \
@@ -175,7 +176,7 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
  /workspace/goby-native/src/media/ImageCache.h \
  /workspace/goby-native/src/media/Lut.h \
- /workspace/goby-native/src/ui/Overlay.h \
+ /workspace/goby-native/src/ui/Blend.h \
  /workspace/goby-native/src/ui/Painter.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
@@ -198,4 +199,5 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
- /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc
+ /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc \
+ /workspace/goby-native/src/ui/Overlay.h

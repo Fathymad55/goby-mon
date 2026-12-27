@@ -197,6 +197,15 @@ struct Track {
     bool hidden = false;   // clips are not drawn and not composited
 };
 
+// How a whole group mixes with the picture under it. The group's clips are
+// drawn together first and the result meets the frame once, so opacity 0.5 on a
+// group of three captions fades the set, not each caption separately.
+struct GroupFx {
+    int group = 0;
+    double opacity = 1.0;
+    int blend = 0;
+};
+
 // Marker on the timeline, from beat detection or placed by hand.
 struct Marker {
     double t = 0.0;
@@ -220,10 +229,22 @@ class TimelineModel {
 public:
     std::vector<Track> tracks;
     std::vector<Marker> markers;
+    std::vector<GroupFx> groupFx;
     Seconds playhead = 0.0;
     double masterVolume = 1.0;
 
     Seconds duration() const;
+
+    // A clip id nothing else in the project uses. Ids were built from the
+    // track's own clip count, so two clips on two tracks could share one and
+    // a selection or a group could grab the wrong clip.
+    std::string newClipId(const std::string& prefix) const;
+
+    // A group's mix. Asking for one that has none creates a neutral entry, so
+    // the editor can adjust it; findFx answers null and never creates.
+    GroupFx& fxFor(int group);
+    const GroupFx* findFx(int group) const;
+    bool groupHasMix(int group) const;
     Clip* clipAt(int trackIndex, Seconds t);
     int trackCount() const { return (int)tracks.size(); }
 

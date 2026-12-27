@@ -33,6 +33,10 @@ private:
     };
     std::unordered_map<std::string, Decoder> decoders_;
     std::vector<uint32_t> layer_;
+    // A group's clips accumulate here (premultiplied, alpha in the top byte)
+    // before the group meets the frame in one mix.
+    std::vector<uint32_t> groupAcc_;
+    bool inGroup_ = false;
     TextShaper shaper_;
     VideoFrame frameScratch_;
     const VideoFrame* frameFor(const Clip& c, double t, int w, int h, double fps);
@@ -44,6 +48,17 @@ private:
     void drawClip(const Clip& c, double t, Painter& p, int w, int h, double fps, double extraAlpha,
                   double extraScale, double offX, double offY, double extraRot, int maskType,
                   double maskP, double blur);
+    // One clip at time t, with its incoming transition: the single path the
+    // plain pass and the group pass both take.
+    void drawOne(const std::vector<Clip>& clips, const Clip& c, double t, Painter& p, int w, int h,
+                 double fps);
+    // A whole group as one layer, then that layer mixed into the frame.
+    void drawGroup(const TimelineModel& model, int group, const GroupFx& fx, double t, Painter& p,
+                   int w, int h, double fps);
+    // Every visual pixel goes through here, so a group can hold its clips back
+    // until the group is complete.
+    void putPixel(Painter& p, size_t idx, uint32_t s, int a255, int blendMode);
+    void glow(Painter& p, int w, int h, double amount);
 };
 
 } // namespace goby

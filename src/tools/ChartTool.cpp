@@ -36,7 +36,7 @@ enum {
     HotEnterDown, HotEnterUp, HotHoldDown, HotHoldUp, HotExitDown, HotExitUp,
     HotValueDown, HotValueUp,
     HotAddRow, HotDelRow, HotSort, HotInsert,
-    HotColour, HotLabel, HotFullPreview,
+    HotColour, HotLabel, HotFullPreview, HotRowPrev, HotRowNext,
 };
 
 class ChartTool : public ToolModule {
@@ -209,6 +209,19 @@ public:
             p.text(p.fitText(shown, 12, 120), bx, cy + 6, 12, kText);
             hot_.push_back({bx - 3, cy + 3, 126, 20, HotLabel});
             bx += 130;
+            // Walk the rows: with more than the six that fit, this is the scroll.
+            for (int step = 0; step < 2; ++step) {
+                p.fillRoundRect(bx, cy + 3, 20, 20, 3, kBtn);
+                p.textCentered(step == 0 ? "\u25c0" : "\u25b6", bx + 10, cy + 6, 10, kText);
+                hot_.push_back({bx, cy + 3, 20, 20, step == 0 ? HotRowPrev : HotRowNext});
+                bx += 22;
+            }
+            {
+                char pos[24];
+                snprintf(pos, sizeof pos, "%d/%d", selected_ + 1, (int)chart_.rows.size());
+                p.text(pos, bx, cy + 6, 10, kDim);
+                bx += p.textWidth(pos, 10) + 8;
+            }
             char vbuf[32];
             snprintf(vbuf, sizeof vbuf, "%s", formatValue(r.value, chart_.decimals).c_str());
             bx = stepper(p, bx, cy, vbuf, r.value, HotValueDown, HotValueUp, kBtn, kText, kDim);
@@ -381,6 +394,13 @@ private:
                 return;
             case HotSort: sortRowsDescending(chart_); return;
             case HotColour: picking_ = !picking_; return;
+            case HotRowPrev:
+                if (!chart_.rows.empty())
+                    selected_ = (selected_ + (int)chart_.rows.size() - 1) % (int)chart_.rows.size();
+                return;
+            case HotRowNext:
+                if (!chart_.rows.empty()) selected_ = (selected_ + 1) % (int)chart_.rows.size();
+                return;
             case HotFullPreview: fullPreview_ = !fullPreview_; return;
             case HotLabel:
                 typingLabel_ = true;

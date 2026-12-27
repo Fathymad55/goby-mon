@@ -2,6 +2,7 @@
 // model (core), the decoders (media) and a platform window, and owns no OS code.
 #pragma once
 
+#include "core/FadePresets.h"
 #include "core/Model.h"
 #include "core/Settings.h"
 #include "tools/ToolModule.h"
@@ -148,6 +149,11 @@ enum Action {
     ActToolModuleClose = ActToolModuleFirst + 32,
     ActAnimPresetSaveFirst,                  // + 0..2 slots
     ActAnimPresetApplyFirst = ActAnimPresetSaveFirst + 4,
+    // A fade from the library, by index, and the button that saves the current
+    // pair as a new one. After every fixed action so nothing shifts.
+    ActFadeLibFirst = ActAnimPresetApplyFirst + 8,   // + 0..31
+    ActGroupBlendFirst = ActFadeLibFirst + 32,       // + blend mode
+    ActFadeLibSave = ActGroupBlendFirst + 32,
 };
 
 class App {
@@ -166,6 +172,8 @@ public:
     void applyDemoM3();
     void applyDemoM5();
     void applyDemoM6();
+    // Puts a library fade pair on the selection.
+    void applyFadePreset(const FadePreset& fp);
     // Zooms so the whole project fits the lane width (the ruler's Fit button).
     void fitZoom();
     // A short scripted run of real actions, used to record a stage video: the
@@ -281,13 +289,18 @@ private:
     int activeTab_ = 1;           // tab strip above the left panel
     double tabAnim_ = 1.0;        // animated position of the tab indicator
     int inspectorScroll_ = 0;     // pixels scrolled inside the inspector
+    // The fade shelf: the four built-in pairs, plus whatever the user saved.
+    std::vector<FadePreset> fadePresets_;
+    int savedPresetCount_ = 0;
+    int inspectorContentH_ = 0, inspectorViewH_ = 0;   // measured each frame
+    double inspDragGrab_ = 0, inspDragTrackH_ = 1, inspDragMax_ = 0;
     void drawStatusBar(Painter& p, const Layout& L);
 
     // One shared numeric control: every number in the app goes through it.
     enum class NumParam {
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
-        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan
+        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity
     };
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;
@@ -312,7 +325,8 @@ private:
         None, Clip, Scrub, TrimLeft, TrimRight, Layer, AnimStart, AnimEnd, Slider,
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
-        PathKey      // dragging one motion-path point in the preview
+        PathKey,     // dragging one motion-path point in the preview
+        InspScroll   // dragging the inspector's scrollbar
     };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;

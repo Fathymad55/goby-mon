@@ -142,6 +142,33 @@ goby-native-test/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/build
 .PHONY : goby-native-test/fast
 
+src/core/Chart.obj: src/core/Chart.cpp.obj
+.PHONY : src/core/Chart.obj
+
+# target to build an object file
+src/core/Chart.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Chart.cpp.obj
+.PHONY : src/core/Chart.cpp.obj
+
+src/core/Chart.i: src/core/Chart.cpp.i
+.PHONY : src/core/Chart.i
+
+# target to preprocess a source file
+src/core/Chart.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Chart.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Chart.cpp.i
+.PHONY : src/core/Chart.cpp.i
+
+src/core/Chart.s: src/core/Chart.cpp.s
+.PHONY : src/core/Chart.s
+
+# target to generate assembly for a file
+src/core/Chart.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Chart.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Chart.cpp.s
+.PHONY : src/core/Chart.cpp.s
+
 src/core/Model.obj: src/core/Model.cpp.obj
 .PHONY : src/core/Model.obj
 
@@ -196,6 +223,33 @@ src/core/Project.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Project.cpp.s
 .PHONY : src/core/Project.cpp.s
 
+src/core/Settings.obj: src/core/Settings.cpp.obj
+.PHONY : src/core/Settings.obj
+
+# target to build an object file
+src/core/Settings.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Settings.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Settings.cpp.obj
+.PHONY : src/core/Settings.cpp.obj
+
+src/core/Settings.i: src/core/Settings.cpp.i
+.PHONY : src/core/Settings.i
+
+# target to preprocess a source file
+src/core/Settings.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Settings.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Settings.cpp.i
+.PHONY : src/core/Settings.cpp.i
+
+src/core/Settings.s: src/core/Settings.cpp.s
+.PHONY : src/core/Settings.s
+
+# target to generate assembly for a file
+src/core/Settings.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Settings.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Settings.cpp.s
+.PHONY : src/core/Settings.cpp.s
+
 src/main.obj: src/main.cpp.obj
 .PHONY : src/main.obj
 
@@ -249,6 +303,33 @@ src/media/Exporter.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Exporter.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.s
 .PHONY : src/media/Exporter.cpp.s
+
+src/media/GifWriter.obj: src/media/GifWriter.cpp.obj
+.PHONY : src/media/GifWriter.obj
+
+# target to build an object file
+src/media/GifWriter.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/GifWriter.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/GifWriter.cpp.obj
+.PHONY : src/media/GifWriter.cpp.obj
+
+src/media/GifWriter.i: src/media/GifWriter.cpp.i
+.PHONY : src/media/GifWriter.i
+
+# target to preprocess a source file
+src/media/GifWriter.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/GifWriter.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/GifWriter.cpp.i
+.PHONY : src/media/GifWriter.cpp.i
+
+src/media/GifWriter.s: src/media/GifWriter.cpp.s
+.PHONY : src/media/GifWriter.s
+
+# target to generate assembly for a file
+src/media/GifWriter.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/GifWriter.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/GifWriter.cpp.s
+.PHONY : src/media/GifWriter.cpp.s
 
 src/media/ImageCache.obj: src/media/ImageCache.cpp.obj
 .PHONY : src/media/ImageCache.obj
@@ -466,6 +547,60 @@ src/platform/WindowWin32.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.s
 .PHONY : src/platform/WindowWin32.cpp.s
 
+src/tools/ChartTool.obj: src/tools/ChartTool.cpp.obj
+.PHONY : src/tools/ChartTool.obj
+
+# target to build an object file
+src/tools/ChartTool.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ChartTool.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ChartTool.cpp.obj
+.PHONY : src/tools/ChartTool.cpp.obj
+
+src/tools/ChartTool.i: src/tools/ChartTool.cpp.i
+.PHONY : src/tools/ChartTool.i
+
+# target to preprocess a source file
+src/tools/ChartTool.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ChartTool.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ChartTool.cpp.i
+.PHONY : src/tools/ChartTool.cpp.i
+
+src/tools/ChartTool.s: src/tools/ChartTool.cpp.s
+.PHONY : src/tools/ChartTool.s
+
+# target to generate assembly for a file
+src/tools/ChartTool.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ChartTool.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ChartTool.cpp.s
+.PHONY : src/tools/ChartTool.cpp.s
+
+src/tools/ToolRegistry.obj: src/tools/ToolRegistry.cpp.obj
+.PHONY : src/tools/ToolRegistry.obj
+
+# target to build an object file
+src/tools/ToolRegistry.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ToolRegistry.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ToolRegistry.cpp.obj
+.PHONY : src/tools/ToolRegistry.cpp.obj
+
+src/tools/ToolRegistry.i: src/tools/ToolRegistry.cpp.i
+.PHONY : src/tools/ToolRegistry.i
+
+# target to preprocess a source file
+src/tools/ToolRegistry.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ToolRegistry.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ToolRegistry.cpp.i
+.PHONY : src/tools/ToolRegistry.cpp.i
+
+src/tools/ToolRegistry.s: src/tools/ToolRegistry.cpp.s
+.PHONY : src/tools/ToolRegistry.s
+
+# target to generate assembly for a file
+src/tools/ToolRegistry.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/tools/ToolRegistry.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/tools/ToolRegistry.cpp.s
+.PHONY : src/tools/ToolRegistry.cpp.s
+
 src/ui/App.obj: src/ui/App.cpp.obj
 .PHONY : src/ui/App.obj
 
@@ -493,6 +628,33 @@ src/ui/App.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/App.cpp.s
 .PHONY : src/ui/App.cpp.s
 
+src/ui/ColorPicker.obj: src/ui/ColorPicker.cpp.obj
+.PHONY : src/ui/ColorPicker.obj
+
+# target to build an object file
+src/ui/ColorPicker.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/ColorPicker.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/ColorPicker.cpp.obj
+.PHONY : src/ui/ColorPicker.cpp.obj
+
+src/ui/ColorPicker.i: src/ui/ColorPicker.cpp.i
+.PHONY : src/ui/ColorPicker.i
+
+# target to preprocess a source file
+src/ui/ColorPicker.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/ColorPicker.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/ColorPicker.cpp.i
+.PHONY : src/ui/ColorPicker.cpp.i
+
+src/ui/ColorPicker.s: src/ui/ColorPicker.cpp.s
+.PHONY : src/ui/ColorPicker.s
+
+# target to generate assembly for a file
+src/ui/ColorPicker.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/ColorPicker.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/ColorPicker.cpp.s
+.PHONY : src/ui/ColorPicker.cpp.s
+
 src/ui/Compositor.obj: src/ui/Compositor.cpp.obj
 .PHONY : src/ui/Compositor.obj
 
@@ -519,6 +681,33 @@ src/ui/Compositor.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Compositor.cpp.s
 .PHONY : src/ui/Compositor.cpp.s
+
+src/ui/Icons.obj: src/ui/Icons.cpp.obj
+.PHONY : src/ui/Icons.obj
+
+# target to build an object file
+src/ui/Icons.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Icons.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Icons.cpp.obj
+.PHONY : src/ui/Icons.cpp.obj
+
+src/ui/Icons.i: src/ui/Icons.cpp.i
+.PHONY : src/ui/Icons.i
+
+# target to preprocess a source file
+src/ui/Icons.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Icons.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Icons.cpp.i
+.PHONY : src/ui/Icons.cpp.i
+
+src/ui/Icons.s: src/ui/Icons.cpp.s
+.PHONY : src/ui/Icons.s
+
+# target to generate assembly for a file
+src/ui/Icons.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Icons.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Icons.cpp.s
+.PHONY : src/ui/Icons.cpp.s
 
 src/ui/Overlay.obj: src/ui/Overlay.cpp.obj
 .PHONY : src/ui/Overlay.obj
@@ -573,6 +762,33 @@ src/ui/Painter.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Painter.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Painter.cpp.s
 .PHONY : src/ui/Painter.cpp.s
+
+src/ui/Strings.obj: src/ui/Strings.cpp.obj
+.PHONY : src/ui/Strings.obj
+
+# target to build an object file
+src/ui/Strings.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Strings.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Strings.cpp.obj
+.PHONY : src/ui/Strings.cpp.obj
+
+src/ui/Strings.i: src/ui/Strings.cpp.i
+.PHONY : src/ui/Strings.i
+
+# target to preprocess a source file
+src/ui/Strings.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Strings.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Strings.cpp.i
+.PHONY : src/ui/Strings.cpp.i
+
+src/ui/Strings.s: src/ui/Strings.cpp.s
+.PHONY : src/ui/Strings.s
+
+# target to generate assembly for a file
+src/ui/Strings.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Strings.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Strings.cpp.s
+.PHONY : src/ui/Strings.cpp.s
 
 src/ui/TextShaper.obj: src/ui/TextShaper.cpp.obj
 .PHONY : src/ui/TextShaper.obj
@@ -638,18 +854,27 @@ help:
 	@echo "... rebuild_cache"
 	@echo "... goby-native"
 	@echo "... goby-native-test"
+	@echo "... src/core/Chart.obj"
+	@echo "... src/core/Chart.i"
+	@echo "... src/core/Chart.s"
 	@echo "... src/core/Model.obj"
 	@echo "... src/core/Model.i"
 	@echo "... src/core/Model.s"
 	@echo "... src/core/Project.obj"
 	@echo "... src/core/Project.i"
 	@echo "... src/core/Project.s"
+	@echo "... src/core/Settings.obj"
+	@echo "... src/core/Settings.i"
+	@echo "... src/core/Settings.s"
 	@echo "... src/main.obj"
 	@echo "... src/main.i"
 	@echo "... src/main.s"
 	@echo "... src/media/Exporter.obj"
 	@echo "... src/media/Exporter.i"
 	@echo "... src/media/Exporter.s"
+	@echo "... src/media/GifWriter.obj"
+	@echo "... src/media/GifWriter.i"
+	@echo "... src/media/GifWriter.s"
 	@echo "... src/media/ImageCache.obj"
 	@echo "... src/media/ImageCache.i"
 	@echo "... src/media/ImageCache.s"
@@ -674,18 +899,33 @@ help:
 	@echo "... src/platform/WindowWin32.obj"
 	@echo "... src/platform/WindowWin32.i"
 	@echo "... src/platform/WindowWin32.s"
+	@echo "... src/tools/ChartTool.obj"
+	@echo "... src/tools/ChartTool.i"
+	@echo "... src/tools/ChartTool.s"
+	@echo "... src/tools/ToolRegistry.obj"
+	@echo "... src/tools/ToolRegistry.i"
+	@echo "... src/tools/ToolRegistry.s"
 	@echo "... src/ui/App.obj"
 	@echo "... src/ui/App.i"
 	@echo "... src/ui/App.s"
+	@echo "... src/ui/ColorPicker.obj"
+	@echo "... src/ui/ColorPicker.i"
+	@echo "... src/ui/ColorPicker.s"
 	@echo "... src/ui/Compositor.obj"
 	@echo "... src/ui/Compositor.i"
 	@echo "... src/ui/Compositor.s"
+	@echo "... src/ui/Icons.obj"
+	@echo "... src/ui/Icons.i"
+	@echo "... src/ui/Icons.s"
 	@echo "... src/ui/Overlay.obj"
 	@echo "... src/ui/Overlay.i"
 	@echo "... src/ui/Overlay.s"
 	@echo "... src/ui/Painter.obj"
 	@echo "... src/ui/Painter.i"
 	@echo "... src/ui/Painter.s"
+	@echo "... src/ui/Strings.obj"
+	@echo "... src/ui/Strings.i"
+	@echo "... src/ui/Strings.s"
 	@echo "... src/ui/TextShaper.obj"
 	@echo "... src/ui/TextShaper.i"
 	@echo "... src/ui/TextShaper.s"
