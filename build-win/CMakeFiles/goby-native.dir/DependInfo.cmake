@@ -9,14 +9,17 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/core/Model.cpp" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj.d"
+  "/workspace/goby-native/src/core/Project.cpp" "CMakeFiles/goby-native.dir/src/core/Project.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Project.cpp.obj.d"
   "/workspace/goby-native/src/main.cpp" "CMakeFiles/goby-native.dir/src/main.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/main.cpp.obj.d"
   "/workspace/goby-native/src/media/Exporter.cpp" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Exporter.cpp.obj.d"
+  "/workspace/goby-native/src/media/ImageCache.cpp" "CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.obj.d"
   "/workspace/goby-native/src/media/Streams.cpp" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/media/Streams.cpp.obj.d"
   "/workspace/goby-native/src/platform/AudioWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/AudioWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/PathsWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/PathsWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/ProcessWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/ProcessWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/ProcessWin32.cpp.obj.d"
   "/workspace/goby-native/src/platform/WindowWin32.cpp" "CMakeFiles/goby-native.dir/src/platform/WindowWin32.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/platform/WindowWin32.cpp.obj.d"
   "/workspace/goby-native/src/ui/App.cpp" "CMakeFiles/goby-native.dir/src/ui/App.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/App.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Overlay.cpp" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj.d"
   "/workspace/goby-native/src/ui/Painter.cpp" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj.d"
   "/workspace/goby-native/src/ui/TextShaper.cpp" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj.d"
   )

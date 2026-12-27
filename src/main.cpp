@@ -11,6 +11,12 @@
 #include <thread>
 
 #include "core/Model.h"
+#include "core/Project.h"
+#include "media/ImageCache.h"
+#include "ui/Overlay.h"
+#include "ui/Painter.h"
+#include "ui/TextShaper.h"
+#include "platform/Paths.h"
 #include "media/Exporter.h"
 #include "media/Streams.h"
 
@@ -150,6 +156,158 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         remove(out.c_str());
     }
 
+
+    // Text clips: the model, the painter, and the export path.
+    {
+        goby::TimelineModel tx = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int idx = tx.addTextClip(0, 1.0, 3.0);
+        bool clipOk = idx >= 0 && tx.tracks[0].clips[idx].type == goby::ClipType::Text &&
+                      std::fabs(tx.tracks[0].clips[idx].duration - 3.0) < 1e-9;
+        tx.tracks[0].clips[idx].text.text = "افتكاسات";
+        check(clipOk, "text clip lands on the track as a text layer", std::to_string(idx));
+
+        goby::Font tf;
+        goby::TextShaper tsh;
+        std::string arR = goby::findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string arB = goby::findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string laR = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string laB = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arR.empty()) arR = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arB.empty()) arB = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laR.empty()) laR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laB.empty()) laB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        bool fontOk = tf.load(arR, arB, laR, laB);
+        tsh.setFont(&tf);
+
+        auto painted = [&](double at) {
+            std::vector<uint32_t> buf((size_t)640 * 360, 0xff000000u);
+            goby::Painter pp(buf.data(), 640, 360);
+            pp.setFont(&tf);
+            pp.setShaper(&tsh);
+            goby::drawTextOverlays(tx, at, pp, 0, 0, 640, 360);
+            int lit = 0;
+            for (uint32_t px : buf)
+                if ((px & 0x00ffffffu) != 0) ++lit;
+            return lit;
+        };
+        int outside = painted(0.2);   // before the clip starts
+        int inside = painted(2.0);    // in the middle of the clip
+        char tdetail[96];
+        snprintf(tdetail, sizeof tdetail, "%d px inside, %d px outside", inside, outside);
+        check(fontOk && outside == 0 && inside > 200,
+              "text layer paints inside its clip and nowhere else", tdetail);
+
+        // The export path draws the same layer: a file with text differs from
+        // one without, at the frame where the text is on screen.
+        goby::TimelineModel plain = goby::TimelineModel::demoProject(mediaA, mediaB);
+        std::string tmpDir2 = ".";
+        if (const char* t2 = std::getenv("TMPDIR")) tmpDir2 = t2;
+        else if (const char* t2 = std::getenv("TEMP")) tmpDir2 = t2;
+        std::string withText = tmpDir2 + "/goby-text-a.mp4";
+        std::string noText = tmpDir2 + "/goby-text-b.mp4";
+        std::atomic<float> p1{0.0f}, p2{0.0f};
+        bool ea = goby::exportProject(tx, withText, 320, 180, 30.0, &p1).ok;
+        bool eb = goby::exportProject(plain, noText, 320, 180, 30.0, &p2).ok;
+        double diff = 0.0;
+        if (ea && eb) {
+            auto grab = [&](const std::string& path, double at) {
+                goby::VideoStream vs;
+                std::vector<uint32_t> out;
+                if (!vs.start(path, at, 320, 180, 30.0)) return out;
+                goby::VideoFrame vf;
+                if (vs.pull(vf) && vf.w > 0) out = vf.pixels;
+                vs.stop();
+                return out;
+            };
+            auto a = grab(withText, 2.0);
+            auto b = grab(noText, 2.0);
+            if (!a.empty() && a.size() == b.size()) {
+                double sum = 0.0;
+                for (size_t i = 0; i < a.size(); ++i) {
+                    int dr = (int)((a[i] >> 16) & 255) - (int)((b[i] >> 16) & 255);
+                    int dg = (int)((a[i] >> 8) & 255) - (int)((b[i] >> 8) & 255);
+                    int db = (int)(a[i] & 255) - (int)(b[i] & 255);
+                    sum += (std::abs(dr) + std::abs(dg) + std::abs(db)) / 3.0;
+                }
+                diff = sum / (double)a.size();
+            }
+        }
+        char edetail[128];
+        snprintf(edetail, sizeof edetail, "mean difference %.2f between text and no-text exports", diff);
+        check(ea && eb && diff > 1.0, "exported file contains the text layer", edetail);
+        remove(withText.c_str());
+        remove(noText.c_str());
+    }
+
+
+    // Still images, moving a layer between tracks, and the project file.
+    {
+        std::string tmp3 = ".";
+        if (const char* t3 = std::getenv("TMPDIR")) tmp3 = t3;
+        else if (const char* t3 = std::getenv("TEMP")) tmp3 = t3;
+        // A fixture shipped with the project: the minimal Windows FFmpeg build
+        // has no lavfi/colour source, so the test never generates media.
+        std::string png = mediaA.substr(0, mediaA.find_last_of("/\\") + 1) + "test-image.jpg";
+        const goby::VideoFrame* img = goby::ImageCache::instance().load(png);
+        char idetail[128];
+        snprintf(idetail, sizeof idetail, "%dx%d decoded from %s", img ? img->w : 0, img ? img->h : 0,
+                 img ? "png" : "nothing");
+        check(img && img->w > 0, "still image decodes through ffmpeg", idetail);
+
+        goby::TimelineModel mi = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int imgIdx = mi.addImageClip(0, 0.0, 3.0, png);
+        bool imgClipOk = imgIdx >= 0 && mi.tracks[0].clips[imgIdx].type == goby::ClipType::Image &&
+                         std::fabs(mi.tracks[0].clips[imgIdx].duration - 3.0) < 1e-9;
+        check(imgClipOk, "image clip lands on the track as an image layer", std::to_string(imgIdx));
+
+        // The image actually paints into the frame.
+        int litImage = 0;
+        if (img) {
+            std::vector<uint32_t> buf2((size_t)320 * 180, 0xff000000u);
+            goby::Painter ip(buf2.data(), 320, 180);
+            goby::drawImageOverlays(mi, 1.0, ip, 0, 0, 320, 180);
+            for (uint32_t px : buf2)
+                if ((px & 0x00ffffffu) != 0) ++litImage;
+        }
+        check(litImage > 1000, "image layer paints into the frame", std::to_string(litImage) + " px");
+
+        // Any layer, any track.
+        goby::TimelineModel mt = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int moved = mt.moveClipToTrack(1, 0, 0);
+        bool movedOk = moved >= 0 && mt.tracks[0].clips[moved].id == "clip-1" &&
+                       std::fabs(mt.tracks[0].clips[moved].start - 0.0) < 1e-9 &&
+                       mt.tracks[1].clips.empty();
+        check(movedOk, "a layer moves to another track and keeps its timing", std::to_string(moved));
+
+        // Project round-trip: every clip type survives save and load.
+        goby::TimelineModel mp = goby::TimelineModel::demoProject(mediaA, mediaB);
+        int ti2 = mp.addTextClip(0, 2.0, 3.0);
+        mp.tracks[0].clips[ti2].text.text = "افتكاسات تجربة";
+        mp.tracks[0].clips[ti2].text.sizePx = 96;
+        mp.addImageClip(0, 6.0, 2.0, png);
+        std::string projPath = tmp3 + "/goby-test-project.goby";
+        std::string saveErr;
+        bool saved = goby::saveProject(mp, projPath, &saveErr);
+        goby::TimelineModel loaded;
+        std::string loadErr;
+        bool loadedOk = saved && goby::loadProject(projPath, loaded, &loadErr);
+        bool sameShape = loadedOk && loaded.tracks.size() == mp.tracks.size() &&
+                         loaded.tracks[0].clips.size() == mp.tracks[0].clips.size();
+        bool textKept = false, imageKept = false;
+        if (sameShape) {
+            for (const auto& c : loaded.tracks[0].clips) {
+                if (c.type == goby::ClipType::Text && c.text.text == "افتكاسات تجربة" && c.text.sizePx == 96)
+                    textKept = true;
+                if (c.type == goby::ClipType::Image && c.srcPath == png) imageKept = true;
+            }
+        }
+        char pdetail[128];
+        snprintf(pdetail, sizeof pdetail, "%zu tracks, %zu clips back", loaded.tracks.size(),
+                 loaded.tracks.empty() ? 0 : loaded.tracks[0].clips.size());
+        check(sameShape && textKept && imageKept, "project saves and loads with text and image intact", pdetail);
+        remove(projPath.c_str());
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }
@@ -162,6 +320,9 @@ int main(int argc, char** argv) {
     bool selftest = false;
     std::string dumpPpm;
     std::string exportPath;
+    std::string textOverlay;
+    std::string imagePath;
+    double textAt = 0.0;
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -170,6 +331,9 @@ int main(int argc, char** argv) {
         else if (a == "--play") autoplay = true;
         else if (a == "--selftest") selftest = true;
         else if (a == "--export" && i + 1 < argc) exportPath = argv[++i];
+        else if (a == "--text" && i + 1 < argc) textOverlay = argv[++i];
+        else if (a == "--text-at" && i + 1 < argc) textAt = atof(argv[++i]);
+        else if (a == "--image" && i + 1 < argc) imagePath = argv[++i];
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
             fprintf(stderr,
@@ -185,6 +349,13 @@ int main(int argc, char** argv) {
     if (selftest) return selfTest(mediaA, mediaB);
     if (!exportPath.empty()) {
         goby::TimelineModel model = goby::TimelineModel::demoProject(mediaA, mediaB);
+        if (!textOverlay.empty()) {
+            int ti = model.addTextClip(0, textAt, 6.0);
+            if (ti >= 0) {
+                model.tracks[0].clips[ti].text.text = textOverlay;
+                model.tracks[0].clips[ti].name = textOverlay;
+            }
+        }
         std::atomic<float> progress{0.0f};
         goby::ExportResult r = goby::exportProject(model, exportPath, 1280, 720, 30.0, &progress);
         if (!r.ok) {
@@ -208,6 +379,8 @@ int main(int argc, char** argv) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;
     }
+    if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);
+    if (!textOverlay.empty()) app.addText(textOverlay, textAt, 6.0);
     if (autoplay) {
         goby::InputEvent ev;
         ev.type = goby::InputEvent::KeyDown;

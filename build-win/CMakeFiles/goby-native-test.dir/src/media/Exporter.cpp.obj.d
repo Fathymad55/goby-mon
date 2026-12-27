@@ -121,6 +121,9 @@ CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/atomic \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/atomic_base.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/atomic_lockfree_defines.h \
+ /workspace/goby-native/src/platform/Paths.h \
+ /workspace/goby-native/src/ui/Overlay.h \
+ /workspace/goby-native/src/ui/TextShaper.h \
  /workspace/goby-native/src/media/Streams.h \
  /workspace/goby-native/src/platform/Audio.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/condition_variable \

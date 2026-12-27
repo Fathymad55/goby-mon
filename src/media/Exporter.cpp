@@ -1,5 +1,9 @@
 #include "media/Exporter.h"
 
+#include "platform/Paths.h"
+#include "ui/Overlay.h"
+#include "ui/TextShaper.h"
+
 #include "media/Streams.h"
 #include "platform/Process.h"
 #include "ui/Painter.h"
@@ -22,11 +26,13 @@ const int kChannels = 2;
 const Clip* activeVideo(const TimelineModel& model, double t, int* trackIndex) {
     for (int ti = 0; ti < (int)model.tracks.size(); ++ti) {
         if (model.tracks[ti].kind != TrackKind::Video) continue;
-        for (const auto& c : model.tracks[ti].clips)
+        for (const auto& c : model.tracks[ti].clips) {
+            if (c.type != ClipType::Video) continue;
             if (t >= c.start && t < c.start + c.duration) {
                 if (trackIndex) *trackIndex = ti;
                 return &c;
             }
+        }
     }
     return nullptr;
 }
@@ -196,6 +202,26 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
     // 3. Frames.
     std::vector<uint32_t> fb((size_t)width * height);
     Painter painter(fb.data(), width, height);
+
+    // Text layers are drawn with the same shaper the preview uses, so the file
+    // matches what the user saw. Loaded once per export.
+    Font textFont;
+    TextShaper textShaper;
+    {
+        std::string arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
+        std::string arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
+        std::string laReg = findAsset("fonts/DejaVuSans.ttf");
+        std::string laBold = findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (arReg.empty()) arReg = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (arBold.empty()) arBold = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (laReg.empty()) laReg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (laBold.empty()) laBold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        if (textFont.load(arReg, arBold, laReg, laBold)) {
+            textShaper.setFont(&textFont);
+            painter.setFont(&textFont);
+            painter.setShaper(&textShaper);
+        }
+    }
     std::vector<uint8_t> rgb((size_t)width * height * 3);
     std::vector<uint8_t> yuv((size_t)width * height * 3 / 2);
 
@@ -222,6 +248,11 @@ ExportResult exportProject(const TimelineModel& model, const std::string& outPat
             VideoFrame f;
             if (stream.pull(f) && f.w > 0) painter.drawImageFit(f.pixels.data(), f.w, f.h, 0, 0, width, height);
         }
+
+        // Text and image layers go on top of the decoded frame, before the
+        // buffer is turned into encoder input.
+        drawImageOverlays(model, t, painter, 0, 0, width, height);
+        drawTextOverlays(model, t, painter, 0, 0, width, height);
 
         for (size_t p = 0; p < fb.size(); ++p) {
             uint32_t c = fb[p];

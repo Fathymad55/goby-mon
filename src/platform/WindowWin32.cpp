@@ -145,10 +145,23 @@ private:
                     case VK_DELETE: key = Key::Delete; break;
                     default: break;
                 }
-                if (key == Key::Unknown) return 0;
+                bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+                if (key == Key::Unknown) {
+                    // Ctrl+letter shortcuts (Ctrl+Z and friends) have no WM_CHAR,
+                    // so pass the letter through as a character event.
+                    if (!ctrl) return 0;
+                    if (wp < 'A' || wp > 'Z') return 0;
+                    InputEvent ce;
+                    ce.type = InputEvent::KeyDown;
+                    ce.ctrl = true;
+                    ce.ch = (char32_t)(wp - 'A' + 'a');
+                    self->pending_ = ce;
+                    return 0;
+                }
                 InputEvent e;
                 e.type = InputEvent::KeyDown;
                 e.key = key;
+                e.ctrl = ctrl;
                 e.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 self->pending_ = e;
                 return 0;
@@ -157,6 +170,8 @@ private:
                 InputEvent e;
                 e.type = InputEvent::KeyDown;
                 e.ch = (char32_t)wp;
+                e.ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+                e.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
                 if (wp == 8) e.key = Key::Delete;      // backspace
                 if (wp == 13) e.key = Key::Unknown;
                 self->pending_ = e;

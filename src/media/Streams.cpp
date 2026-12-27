@@ -78,14 +78,18 @@ bool VideoStream::start(const std::string& path, double startAt, int width, int 
     width_ = width;
     height_ = height;
     fps_ = fps;
-    std::vector<std::string> args = {
-        ffmpegBinary(), "-nostdin", "-loglevel", "error",
-        "-ss", num6(startAt), "-i", path,
+    std::vector<std::string> args = {ffmpegBinary(), "-nostdin", "-loglevel", "error"};
+    // A still image is a one-frame file: asking FFmpeg to seek even to 0 makes
+    // it jump past the only frame and produce nothing, so no seek at all.
+    if (startAt > 0.0) {
+        args.push_back("-ss");
+        args.push_back(num6(startAt));
+    }
+    args.insert(args.end(), {"-i", path,
         "-an",
         "-vf", "scale=" + std::to_string(width) + ":" + std::to_string(height) + ":flags=bilinear",
         "-r", num6(fps),
-        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-    };
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-"});
     auto* proc = new ChildProcess();
     if (!spawnProcess(args, *proc)) { delete proc; return false; }
     proc_ = proc;

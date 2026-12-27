@@ -19,6 +19,7 @@ struct InputEvent {
     int key = Key::Unknown;
     char32_t ch = 0;        // printable character for text fields, 0 if none
     bool shift = false;
+    bool ctrl = false;
 };
 
 class Window {

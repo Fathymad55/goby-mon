@@ -169,6 +169,33 @@ src/core/Model.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Model.cpp.s
 .PHONY : src/core/Model.cpp.s
 
+src/core/Project.obj: src/core/Project.cpp.obj
+.PHONY : src/core/Project.obj
+
+# target to build an object file
+src/core/Project.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Project.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Project.cpp.obj
+.PHONY : src/core/Project.cpp.obj
+
+src/core/Project.i: src/core/Project.cpp.i
+.PHONY : src/core/Project.i
+
+# target to preprocess a source file
+src/core/Project.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Project.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Project.cpp.i
+.PHONY : src/core/Project.cpp.i
+
+src/core/Project.s: src/core/Project.cpp.s
+.PHONY : src/core/Project.s
+
+# target to generate assembly for a file
+src/core/Project.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/Project.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Project.cpp.s
+.PHONY : src/core/Project.cpp.s
+
 src/main.obj: src/main.cpp.obj
 .PHONY : src/main.obj
 
@@ -222,6 +249,33 @@ src/media/Exporter.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/Exporter.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/Exporter.cpp.s
 .PHONY : src/media/Exporter.cpp.s
+
+src/media/ImageCache.obj: src/media/ImageCache.cpp.obj
+.PHONY : src/media/ImageCache.obj
+
+# target to build an object file
+src/media/ImageCache.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.obj
+.PHONY : src/media/ImageCache.cpp.obj
+
+src/media/ImageCache.i: src/media/ImageCache.cpp.i
+.PHONY : src/media/ImageCache.i
+
+# target to preprocess a source file
+src/media/ImageCache.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.i
+.PHONY : src/media/ImageCache.cpp.i
+
+src/media/ImageCache.s: src/media/ImageCache.cpp.s
+.PHONY : src/media/ImageCache.s
+
+# target to generate assembly for a file
+src/media/ImageCache.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/media/ImageCache.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/media/ImageCache.cpp.s
+.PHONY : src/media/ImageCache.cpp.s
 
 src/media/Streams.obj: src/media/Streams.cpp.obj
 .PHONY : src/media/Streams.obj
@@ -385,6 +439,33 @@ src/ui/App.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/App.cpp.s
 .PHONY : src/ui/App.cpp.s
 
+src/ui/Overlay.obj: src/ui/Overlay.cpp.obj
+.PHONY : src/ui/Overlay.obj
+
+# target to build an object file
+src/ui/Overlay.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.obj
+.PHONY : src/ui/Overlay.cpp.obj
+
+src/ui/Overlay.i: src/ui/Overlay.cpp.i
+.PHONY : src/ui/Overlay.i
+
+# target to preprocess a source file
+src/ui/Overlay.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.i
+.PHONY : src/ui/Overlay.cpp.i
+
+src/ui/Overlay.s: src/ui/Overlay.cpp.s
+.PHONY : src/ui/Overlay.s
+
+# target to generate assembly for a file
+src/ui/Overlay.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Overlay.cpp.s
+.PHONY : src/ui/Overlay.cpp.s
+
 src/ui/Painter.obj: src/ui/Painter.cpp.obj
 .PHONY : src/ui/Painter.obj
 
@@ -452,12 +533,18 @@ help:
 	@echo "... src/core/Model.obj"
 	@echo "... src/core/Model.i"
 	@echo "... src/core/Model.s"
+	@echo "... src/core/Project.obj"
+	@echo "... src/core/Project.i"
+	@echo "... src/core/Project.s"
 	@echo "... src/main.obj"
 	@echo "... src/main.i"
 	@echo "... src/main.s"
 	@echo "... src/media/Exporter.obj"
 	@echo "... src/media/Exporter.i"
 	@echo "... src/media/Exporter.s"
+	@echo "... src/media/ImageCache.obj"
+	@echo "... src/media/ImageCache.i"
+	@echo "... src/media/ImageCache.s"
 	@echo "... src/media/Streams.obj"
 	@echo "... src/media/Streams.i"
 	@echo "... src/media/Streams.s"
@@ -476,6 +563,9 @@ help:
 	@echo "... src/ui/App.obj"
 	@echo "... src/ui/App.i"
 	@echo "... src/ui/App.s"
+	@echo "... src/ui/Overlay.obj"
+	@echo "... src/ui/Overlay.i"
+	@echo "... src/ui/Overlay.s"
 	@echo "... src/ui/Painter.obj"
 	@echo "... src/ui/Painter.i"
 	@echo "... src/ui/Painter.s"

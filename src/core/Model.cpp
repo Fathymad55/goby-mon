@@ -102,6 +102,65 @@ int TimelineModel::addTrack(TrackKind kind) {
     return 0;
 }
 
+int TimelineModel::moveClipToTrack(int fromTrack, int clipIndex, int toTrack) {
+    if (fromTrack < 0 || fromTrack >= (int)tracks.size()) return -1;
+    if (toTrack < 0 || toTrack >= (int)tracks.size()) return -1;
+    if (fromTrack == toTrack) return clipIndex;
+    auto& from = tracks[fromTrack].clips;
+    if (clipIndex < 0 || clipIndex >= (int)from.size()) return -1;
+    Clip moved = from[clipIndex];
+    from.erase(from.begin() + clipIndex);
+    moved.kind = tracks[toTrack].kind;
+    auto& to = tracks[toTrack].clips;
+    to.push_back(moved);
+    std::sort(to.begin(), to.end(), [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    for (int i = 0; i < (int)to.size(); ++i)
+        if (to[i].id == moved.id) return i;
+    return -1;
+}
+
+int TimelineModel::addTextClip(int trackIndex, Seconds at, Seconds duration) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return -1;
+    if (duration <= 0.0) return -1;
+    Clip c;
+    c.type = ClipType::Text;
+    c.kind = tracks[trackIndex].kind;
+    c.start = std::max(0.0, at);
+    c.duration = duration;
+    c.name = "نص";
+    c.color = 0xffb07ad4;
+    c.id = "text-" + std::to_string((long)(c.start * 1000)) + "-" +
+           std::to_string(tracks[trackIndex].clips.size());
+    tracks[trackIndex].clips.push_back(c);
+    std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
+              [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    for (int i = 0; i < (int)tracks[trackIndex].clips.size(); ++i)
+        if (tracks[trackIndex].clips[i].id == c.id) return i;
+    return -1;
+}
+
+int TimelineModel::addImageClip(int trackIndex, Seconds at, Seconds duration, const std::string& path) {
+    if (trackIndex < 0 || trackIndex >= (int)tracks.size()) return -1;
+    if (duration <= 0.0 || path.empty()) return -1;
+    Clip c;
+    c.type = ClipType::Image;
+    c.kind = tracks[trackIndex].kind;
+    c.srcPath = path;
+    c.start = std::max(0.0, at);
+    c.duration = duration;
+    size_t slash = path.find_last_of("/\\");
+    c.name = slash == std::string::npos ? path : path.substr(slash + 1);
+    c.color = 0xff4a9e7f;
+    c.id = "img-" + std::to_string((long)(c.start * 1000)) + "-" +
+           std::to_string(tracks[trackIndex].clips.size());
+    tracks[trackIndex].clips.push_back(c);
+    std::sort(tracks[trackIndex].clips.begin(), tracks[trackIndex].clips.end(),
+              [](const Clip& a, const Clip& b) { return a.start < b.start; });
+    for (int i = 0; i < (int)tracks[trackIndex].clips.size(); ++i)
+        if (tracks[trackIndex].clips[i].id == c.id) return i;
+    return -1;
+}
+
 TimelineModel TimelineModel::demoProject(const std::string& a, const std::string& b) {
     TimelineModel m;
     m.tracks.push_back(Track{"V2", TrackKind::Video, {}});

@@ -96,6 +96,10 @@ public:
                         if (c >= 0x20 && c < 0x7f) ev.ch = (char32_t)c;
                     }
                     ev.shift = (e.xkey.state & ShiftMask) != 0;
+                    ev.ctrl = (e.xkey.state & ControlMask) != 0;
+                    // Ctrl+letter: XLookupString yields a control code, so take
+                    // the letter from the keysym instead.
+                    if (ev.ctrl && ks >= XK_a && ks <= XK_z) ev.ch = (char32_t)ks;
                     return true;
                 }
                 case ClientMessage:

@@ -9,6 +9,7 @@
 #include "ui/TextShaper.h"
 
 #include <atomic>
+#include <unordered_map>
 #include <chrono>
 #include <mutex>
 #include <string>
@@ -31,6 +32,10 @@ enum Action {
     ActToggleSnap,
     ActAddVideoTrack,
     ActAddAudioTrack,
+    ActAddText,
+    ActTextEdit,
+    ActTextBigger,
+    ActTextSmaller,
     ActAbout,
     ActExport,
     ActExportStart,
@@ -42,6 +47,18 @@ enum Action {
     ActExportFpsDown,
     ActExportFpsUp,
     ActExportFocusPath,
+    ActImportImage,
+    ActImportFocusPath,
+    ActImportStart,
+    ActImportCancel,
+    ActUndo,
+    ActRedo,
+    ActSaveProject,
+    ActOpenProject,
+    ActPropStartDown, ActPropStartUp,
+    ActPropDurDown, ActPropDurUp,
+    ActPropInDown, ActPropInUp,
+    ActTextAlignNext, ActTextColorNext, ActTextPosUp, ActTextPosDown,
 };
 
 class App {
@@ -52,6 +69,9 @@ public:
     void draw();
     uint32_t* framebuffer() { return fb_; }
     bool wantsQuit() const { return quit_; }
+    // Adds a text layer at a timeline position (used by --text and by the menu).
+    void addText(const std::string& text, double at, double duration);
+    void addImage(const std::string& path, double at, double duration);
 
 private:
     struct Layout {
@@ -105,6 +125,14 @@ private:
     int xAtTime(double t) const;
     int trackAtY(int y, const Layout& L) const;
     void selectClip(int track, int index);
+    Clip* selectedClip();
+    void appendTextCodepoint(char32_t cp);
+    void pushUndo();
+    void undoStep();
+    void redoStep();
+    void saveProjectFile();
+    void openProjectFile();
+    const std::vector<float>& waveFor(const std::string& path);
     void seek(double t);
     void togglePlay();
     void startPlayback(double from);
@@ -129,12 +157,17 @@ private:
 
     int selTrack_ = -1, selClip_ = -1;
 
-    enum class Drag { None, Clip, Scrub };
+    enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;
+    double dragTrimStart_ = 0.0, dragTrimDuration_ = 0.0, dragTrimIn_ = 0.0;
     bool snapEnabled_ = true;
+    bool textEditing_ = false;   // keystrokes go to the selected text clip
+    std::vector<TimelineModel> undo_, redo_;
+    std::unordered_map<std::string, std::vector<float>> waveCache_;
+    double lastAutoSave_ = 0.0;
 
     std::vector<Menu> menus_;
     int openMenu_ = -1;
@@ -149,6 +182,10 @@ private:
     std::string exportPath_;
     bool pathFocused_ = false;
     void drawExportDialog(Painter& p, const Layout& L);
+    void drawImportDialog(Painter& p, const Layout& L);
+    bool importDialog_ = false;
+    std::string importPath_;
+    bool importPathFocused_ = false;
 
     bool playing_ = false;
     double playFrom_ = 0.0;

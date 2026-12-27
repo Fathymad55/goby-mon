@@ -14,11 +14,14 @@ include_directories(${CMAKE_SOURCE_DIR}/src)
 set(SOURCES
   src/main.cpp
   src/core/Model.cpp
+  src/core/Project.cpp
   src/media/Streams.cpp
+  src/media/ImageCache.cpp
   src/media/Exporter.cpp
   src/ui/Painter.cpp
   src/ui/App.cpp
   src/ui/TextShaper.cpp
+  src/ui/Overlay.cpp
 )
 
 if(WIN32)
