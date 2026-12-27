@@ -278,3 +278,28 @@ keyframe values the inspector writes, at the playhead.
 
 State: not built. The existing preview drag-to-move is the seed; modes, handles,
 the gizmo, guides and the shortcut map are the work.
+
+## The properties panel, to Camtasia's own documentation
+
+One panel serves media, annotations, behaviours, effects and assets, instead of a
+different inspector per type.
+
+- Selecting media on the timeline shows its properties. Each clip carries an
+  effects tray on the clip itself; clicking an effect there selects it (it turns
+  yellow on the clip) and its properties appear in the panel.
+- Every applied effect, behaviour and transition has an enable/disable toggle. A
+  disabled one is **not applied** in the preview and **not applied** in the
+  export. That is the point of the control, so it has to be real.
+- Each one can be deleted with an X in the panel, and Ctrl+Z brings it back. Each
+  has a reset-to-defaults button.
+- Effects stack: several on one clip, listed in order, scrolling when they
+  overflow.
+- An effect's duration is dragged from its handles on the clip in the timeline,
+  not only in the panel.
+- Every parameter is a value slider plus a number field, using the shared control.
+- Behaviours get three tabs: In, During and Out, each with its own properties.
+- A Quick Properties tab for assets, so text, logos and colours are editable from
+  the same place.
+
+State: not built. Today's inspector is a fixed set of rows per clip type; the
+stack, the tray, the toggles and the tabs replace it.
