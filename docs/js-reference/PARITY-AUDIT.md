@@ -455,7 +455,7 @@ to refine the edges.
 The text engine may offer shortcuts to them, but the effect is one object, so a
 text shadow and an effect shadow can never behave differently.
 
-## The approved additions, in four batches
+## The approved additions, in five batches
 
 Approved by the user as work, not wishes. Each lands with a real recording and a
 manual test note that lists what is still broken.
@@ -528,6 +528,21 @@ is why they share one order below.
    their own permissions.
 8. **Template marketplace** — templates shared between users.
 
+### Batch five (five)
+
+1. **Change log with rollback** — every change to the project is listed with what
+   changed and when, and any entry can be rolled back. It extends the version
+   history rather than sitting beside it.
+2. **Linking each published version back to its project** — a published video
+   knows which project and which version of it produced it, so the file on the
+   platform can always be traced back to the timeline that made it.
+3. **Hours-per-episode counter** — how long each episode actually took, from first
+   edit to publish, kept per episode and totalled for the channel.
+4. **Clean second-screen preview** — the picture alone, full screen on a second
+   display, with no panels and no interface.
+5. **Automatic archiving of old projects with search** — finished projects move to
+   an archive on their own and are found again by search.
+
 ### Two constraints on the captions
 It must run offline like the rest of the app, and everything stays free, so no
 paid service. If an offline Arabic speech model is the only honest way, its
@@ -544,11 +559,12 @@ of truth for these and the 131 rows, and nothing is marked done without its test
 and its recording.
 
 1. **Protective:** autosave and crash recovery · proxy media · project version
-   history.
+   history with its change log and rollback.
 2. **Assets:** the Eftekasat asset library (logo, fonts, recorded effects, intro) ·
    the bundled font library and font manager.
-3. **Media indexing and in-project search.** Its own block, straight after the
-   asset library, because the library is what there is to index and search.
+3. **Media indexing, in-project search and the project archive.** Its own block,
+   straight after the asset library, because the library is what there is to index
+   and search; the archive is the same index pointed at finished projects.
 4. **Text:** the one text style model · automatic Arabic captions with word timing
    and SRT export (offline, free, with size and speed stated first) · the English
    caption track · the style assistant, last in this block because it needs both
@@ -559,14 +575,17 @@ and its recording.
    vertical · thumbnail maker · music rights check · the pre-export quality check ·
    platform previews and safe zones.
 7. **Production habits:** screen recording · voice recording · text-to-speech in
-   the approved voice · scene detection · beat detection.
-8. **The production dashboard.** It reads the projects, the renders and the
-   published work, so it comes after there is something to show.
+   the approved voice · scene detection · beat detection · the clean second-screen
+   preview.
+8. **The production dashboard**, with the hours-per-episode counter. It reads the
+   projects, the renders and the published work, so it comes after there is
+   something to show.
 9. **The content pipeline:** the script assistant · the episode research library ·
    the title, description and tag generator per platform.
 10. **Review:** review by link · the mobile review view. Both need a rendered cut
     and a project to attach comments to.
-11. **Publishing:** YouTube, TikTok and Facebook from inside the app.
+11. **Publishing:** YouTube, TikTok and Facebook from inside the app, with each
+    published version linked back to the project and version that made it.
 12. **Analytics and the idea generator.** They depend on published work existing,
     so they are last of the editor's own features.
 13. **Product work, not editor work:** collaboration with roles · the template
