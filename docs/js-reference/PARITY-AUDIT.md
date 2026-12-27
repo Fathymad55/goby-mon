@@ -439,3 +439,18 @@ A style the renderer cannot honour is not offered at all.
 
 State: today's text has a fill colour, a paper card, a callout shape, a
 shadow-only outline and three caption animations. The rest of the list is work.
+
+## Effects are standalone tools, not text properties
+
+Lighting, glow, motion blur, shadow and background removal are effects of their
+own in the effects tray, applicable to any element — text, image, video, shape and
+the output of a studio tool — each with an enable toggle, its own values, and the
+same stacking and duration rules as every other effect.
+
+Lighting and glow are genuinely different: lighting shades the element with a
+direction and an intensity; glow emits around its edges. Background removal works
+on a video or image clip and produces a real alpha result that exports, with a way
+to refine the edges.
+
+The text engine may offer shortcuts to them, but the effect is one object, so a
+text shadow and an effect shadow can never behave differently.
