@@ -188,3 +188,37 @@ Measured: the binary links no network stack.
 
 The only child processes the editor starts are the bundled FFmpeg and the file
 manager, both local.
+
+## Beyond parity: the four shared upgrades
+
+Requested on top of the port. These are new work, not parity rows, and they land
+in the order below so later blocks inherit them instead of repeating them.
+
+### A. One numeric control, used everywhere
+
+Every number in the app becomes the same widget: a slider with a visible track
+fill, drag to scrub, click into the field to type an exact value, Shift for a
+finer step, double-click to reset to the value the clip started with. It replaces
+the current +/- button pairs in the inspector and the dialogs.
+
+### B. Colour wheels
+
+Lift / gamma / gain as three wheels (the standard set), plus a hue/saturation
+wheel for the secondary range. Drawn in the painter, driven by the same numeric
+control where a number is the better input.
+
+### C. Full grading
+
+HSL secondary (pick a hue range, grade only that) and tone mapping, on top of the
+exposure/contrast/saturation/temperature/lift/gamma/gain and curves that already
+ship.
+
+### D. 3D control on any element
+
+X, Y and Z rotation plus perspective and depth, applied to text, images, shapes
+and the studio tools' output, not only to video. This needs the software 3D
+projection that the studio block also wants, so the projection lands there first
+and every layer type reads it.
+
+State: none of the four is built yet; each is added to the table as its block
+lands, with its own test.
