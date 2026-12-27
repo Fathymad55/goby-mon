@@ -181,6 +181,7 @@ CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj: \
  /workspace/goby-native/src/core/Project.h \
  /workspace/goby-native/src/media/Mixer.h \
  /workspace/goby-native/src/ui/Overlay.h \
+ /workspace/goby-native/src/ui/Theme.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/algorithmfwd.h \

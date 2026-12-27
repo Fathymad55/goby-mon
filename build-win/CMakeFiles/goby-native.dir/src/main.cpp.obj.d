@@ -221,6 +221,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
  /workspace/goby-native/src/media/ImageCache.h \
  /workspace/goby-native/src/media/Mixer.h \
+ /workspace/goby-native/src/ui/Theme.h \
  /workspace/goby-native/src/ui/Overlay.h \
  /workspace/goby-native/src/platform/Paths.h \
  /workspace/goby-native/src/media/Exporter.h

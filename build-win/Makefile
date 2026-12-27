@@ -574,6 +574,33 @@ src/ui/TextShaper.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/TextShaper.cpp.s
 .PHONY : src/ui/TextShaper.cpp.s
 
+src/ui/Theme.obj: src/ui/Theme.cpp.obj
+.PHONY : src/ui/Theme.obj
+
+# target to build an object file
+src/ui/Theme.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Theme.cpp.obj
+.PHONY : src/ui/Theme.cpp.obj
+
+src/ui/Theme.i: src/ui/Theme.cpp.i
+.PHONY : src/ui/Theme.i
+
+# target to preprocess a source file
+src/ui/Theme.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Theme.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Theme.cpp.i
+.PHONY : src/ui/Theme.cpp.i
+
+src/ui/Theme.s: src/ui/Theme.cpp.s
+.PHONY : src/ui/Theme.s
+
+# target to generate assembly for a file
+src/ui/Theme.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Theme.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Theme.cpp.s
+.PHONY : src/ui/Theme.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -632,6 +659,9 @@ help:
 	@echo "... src/ui/TextShaper.obj"
 	@echo "... src/ui/TextShaper.i"
 	@echo "... src/ui/TextShaper.s"
+	@echo "... src/ui/Theme.obj"
+	@echo "... src/ui/Theme.i"
+	@echo "... src/ui/Theme.s"
 .PHONY : help
 
 

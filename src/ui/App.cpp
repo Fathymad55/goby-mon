@@ -149,6 +149,9 @@ void App::buildMenus() {
 
 App::Layout App::layout() const {
     Layout L;
+    // The timeline takes a third of the window at most: the preview keeps the
+    // room it needs to stay the biggest thing on screen.
+    L.timelineH = std::max(200, std::min(320, (height_ - L.headerH - L.transportH) * 38 / 100));
     L.timelineTop = height_ - L.timelineH;
     L.transportTop = L.timelineTop - L.transportH;
     L.contentTop = L.headerH + L.menuH;
@@ -858,11 +861,21 @@ void App::handleEvent(const InputEvent& ev) {
             if (openMenu_ >= 0) { openMenu_ = -1; break; }
 
             if (ev.y < L.headerH) break;
-            if (ev.y < L.contentTop) {
-                // Menu bar: open the menu under the pointer.
-                int cursor = width_ - 14;
+            if (ev.y >= L.contentTop && ev.y < L.contentTop + 38 && ev.x < L.leftW) {
+                static const char* names2[5] = {"الوسائط", "الأدوات", "الانتقالات", "النصوص", "الاستوديو"};
+                int tx2 = L.leftW - 10;
+                for (int i = 0; i < 5; ++i) {
+                    int tw2 = painter_->textWidth(names2[i], 12, true) + 22;
+                    if (ev.x >= tx2 - tw2 && ev.x < tx2) { activeTab_ = i; dirty_ = true; break; }
+                    tx2 -= tw2 + 4;
+                }
+                break;
+            }
+            if (ev.y < L.headerH) {
+                // Menus live in the header strip.
+                int cursor = width_ - 300;
                 for (int i = 0; i < (int)menus_.size(); ++i) {
-                    int w = painter_->textWidth(menus_[i].title, 13) + 22;
+                    int w = painter_->textWidth(menus_[i].title, 12) + 22;
                     if (ev.x >= cursor - w && ev.x < cursor) {
                         openMenu_ = (openMenu_ == i) ? -1 : i;
                         break;
@@ -1070,6 +1083,19 @@ void App::handleEvent(const InputEvent& ev) {
 void App::update() {
     if (exporting_) dirty_ = true;
     {
+        // Hover fades in over ~130 ms instead of snapping.
+        double target = hoverAction_ != ActNone ? 1.0 : 0.0;
+        if (std::fabs(hoverAlpha_ - target) > 0.01) {
+            double step = 1.0 / 8.0;   // ~8 frames at 60 Hz
+            hoverAlpha_ += (target > hoverAlpha_) ? step : -step;
+            hoverAlpha_ = std::max(0.0, std::min(1.0, hoverAlpha_));
+            dirty_ = true;
+        } else if (hoverAlpha_ != target) {
+            hoverAlpha_ = target;
+            dirty_ = true;
+        }
+    }
+    {
         // Autosave: a crash or a closed window never loses the timeline.
         auto now = std::chrono::steady_clock::now();
         double secs = std::chrono::duration<double>(now - wallStart_).count();
@@ -1098,6 +1124,7 @@ void App::draw() {
     drawHeader(p, L);
     drawMenuBar(p, L);
     drawToolsPanel(p, L);
+    drawTabStrip(p, L);
     drawPreview(p, L);
     drawInspector(p, L);
     drawTransport(p, L);
@@ -1125,35 +1152,44 @@ void App::draw() {
 void App::drawHeader(Painter& p, const Layout& L) {
     p.fillRect(0, 0, width_, L.headerH, kPanel);
     p.hline(0, width_, L.headerH - 1, kBorder);
-    p.fillRoundRect(14, 10, 20, 20, 5, kAccent);
-    p.text("goby", 44, 10, 15, kText, true);
-    p.text("native", 44 + p.textWidth("goby", 15, true) + 5, 10, 15, kAccent, true);
-    p.text("مشروع افتكاسات ٠١", 160, 12, 13, kTextDim);
-    std::string right = "0.4.0  ·  نواة C++";
-    p.text(right, width_ - p.textWidth(right, 12) - 16, 13, 12, kTextDim);
+    drawPanelShadow(p, 0, 0, width_, L.headerH - 1);
+
+    // Mark and project name on the reading side.
+    p.fillRoundRect(width_ - 34, 12, 20, 20, 6, kAccent);
+    p.fillRect(width_ - 27, 18, 6, 8, rgb(0x14, 0x18, 0x1d));
+    int nx = width_ - 44;
+    p.textRight("native", nx, 13, 14, kAccent, true);
+    nx -= p.textWidth("native", 14, true) + 5;
+    p.textRight("goby", nx, 13, 14, kText, true);
+    nx -= p.textWidth("goby", 14, true) + 18;
+    p.textRight("مشروع افتكاسات ٠١", nx, 15, 12, kTextDim);
+
+    // Menus in the same strip, grouped on the left of the mark.
+    int cursor = width_ - 300;
+    for (int i = 0; i < (int)menus_.size(); ++i) {
+        int w = p.textWidth(menus_[i].title, 12) + 22;
+        bool open = (openMenu_ == i);
+        if (open) p.fillRoundRect(cursor - w, 10, w, 24, 6, kPanelAlt);
+        p.textCentered(menus_[i].title, cursor - w / 2, 15, 12, open ? kText : kTextDim);
+        cursor -= w + 2;
+    }
+
+    // Status on the far left.
+    std::string status = std::to_string((int)std::lround(zoom_)) + "px/ث";
+    p.text(status, 16, 15, 11, kTextOff);
 }
 
 void App::drawMenuBar(Painter& p, const Layout& L) {
-    int y = L.headerH;
-    p.fillRect(0, y, width_, L.menuH, kPanelAlt);
-    p.hline(0, width_, y + L.menuH - 1, kBorder);
-    int cursor = width_ - 14;
-    for (int i = 0; i < (int)menus_.size(); ++i) {
-        int w = p.textWidth(menus_[i].title, 13) + 22;
-        int x = cursor - w;
-        bool open = (openMenu_ == i);
-        if (open) p.fillRoundRect(x + 2, y + 3, w - 4, L.menuH - 7, 4, rgb(0x31, 0x3a, 0x48));
-        p.text(menus_[i].title, x + 11, y + 6, 13, open ? kText : rgb(0xcf, 0xd6, 0xe0), open);
-        cursor -= w;
-    }
+    (void)p;
+    (void)L;   // the menus are drawn inside the header strip
 }
 
 void App::drawDropdown(Painter& p, const Layout& L) {
     if (openMenu_ < 0 || openMenu_ >= (int)menus_.size()) return;
     const Menu& m = menus_[openMenu_];
-    // Right edge of the title, computed the same way the menu bar lays out.
-    int cursor = width_ - 14;
-    for (int i = 0; i < openMenu_; ++i) cursor -= p.textWidth(menus_[i].title, 13) + 22;
+    // Right edge of the title, computed the same way the header lays out.
+    int cursor = width_ - 300;
+    for (int i = 0; i < openMenu_; ++i) cursor -= p.textWidth(menus_[i].title, 12) + 22;
     int rightEdge = cursor;
 
     int itemH = 30;
@@ -1192,7 +1228,41 @@ void App::drawDropdown(Painter& p, const Layout& L) {
     }
 }
 
+void App::drawPanelShadow(Painter& p, int x, int y, int w, int h) {
+    // Two soft lines under a panel edge: enough to lift it off the background
+    // without drawing a heavy border.
+    p.hline(x, x + w, y + h, withAlpha(0x000000u, 70));
+    p.hline(x, x + w, y + h + 1, withAlpha(0x000000u, 35));
+}
+
+void App::drawTabStrip(Painter& p, const Layout& L) {
+    static const char* names[5] = {"الوسائط", "الأدوات", "الانتقالات", "النصوص", "الاستوديو"};
+    int y = L.contentTop + 30;
+    p.fillRect(0, y, L.leftW, 38, kPanelAlt);
+    p.hline(0, L.leftW, y + 37, kBorder);
+    int x = L.leftW - 10;
+    for (int i = 0; i < 5; ++i) {
+        int w = p.textWidth(names[i], 12, true) + 22;
+        bool on = (activeTab_ == i);
+        if (on) {
+            p.fillRect(x - w, y + 4, w, 30, kPanelAlt);
+            p.fillRect(x - w, y + 32, w, 3, kAccent);
+        }
+        p.textCentered(names[i], x - w / 2, y + 12, 12, on ? kText : kTextDim, on);
+        int hot = ActNone;
+        (void)hot;
+        // Tab hits are handled in the mouse code by index; register a marker.
+        addHot(x - w, y + 4, w, 30, ActNone, false);
+        x -= w + 4;
+    }
+}
+
 void App::drawToolsPanel(Painter& p, const Layout& L) {
+    // Panel header: icon, title, hairline. Same on both side panels.
+    p.fillRect(0, L.contentTop, L.leftW, 30, kPanelAlt);
+    p.hline(0, L.leftW, L.contentTop + 29, kBorder);
+    p.fillRoundRect(L.leftW - 26, L.contentTop + 9, 12, 12, 3, kAccent);
+    p.textRight("الوسائط والأدوات", L.leftW - 34, L.contentTop + 8, 12, kText, true);
     int x = 0, y = L.contentTop, w = L.leftW, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(w - 1, y, y + h, kBorder);
@@ -1215,20 +1285,31 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     };
 
     section("الوسائط");
-    row("opening.mp4", "00:08.00", ActNone, false, kAccent);
-    row("second.mp4", "00:06.50", ActNone, false, kAccent);
+    if (activeTab_ == 0) {
+        row("opening.mp4", "00:08.00", ActNone, false, kAccent);
+        row("second.mp4", "00:06.50", ActNone, false, kAccent);
+        row("test-image.jpg", "صورة", ActNone, false, kAccent);
+    }
 
-    section("أدوات المقطع");
-    row("تقسيم عند المؤشر", "", ActSplit, selTrack_ >= 0, kGreen);
-    row("نسخ المقطع", "", ActDuplicate, selTrack_ >= 0, kGreen);
-    row("حذف المقطع", "", ActDelete, selTrack_ >= 0, kPlayhead);
+    if (activeTab_ == 1) {
+        section("أدوات المقطع");
+        row("تقسيم عند المؤشر", "", ActSplit, selTrack_ >= 0, kGreen);
+        row("نسخ المقطع", "", ActDuplicate, selTrack_ >= 0, kGreen);
+        row("حذف المقطع", "", ActDelete, selTrack_ >= 0, kPlayhead);
+        row("استيراد صورة", "", ActImportImage, true, kGreen);
+        row("استيراد SRT", "", ActSrtImport, true, kGreen);
+        row("نص طويل يتقسم", "", ActTextLong, true, kGreen);
+    }
 
     bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
+    if (activeTab_ == 3) {
     section("ستايلات النص");
     static const char* styleNames[8] = {"كابشن أبيض", "كابشن أصفر", "كارت أسود", "عنوان كبير",
                                         "كريديت", "كاريوكي", "آلة كاتبة", "تظليل أخضر"};
     for (int i = 0; i < 8; ++i) row(styleNames[i], "", ActTextStyleFirst + i, hasSel, kText);
+    }
 
+    if (activeTab_ == 2) {
     section("الانتقالات");
     row("تلاشي", "", ActTransitionFade, hasSel, kAccent);
     row("انزلاق يسار", "", ActTransitionSlideL, hasSel, kAccent);
@@ -1248,11 +1329,30 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
     row("بان", "", ActCamPan, hasSel, kGreen);
     row("ميل", "", ActCamTilt, hasSel, kGreen);
     row("نزول اللوح", "", ActCamTravel, hasSel, kGreen);
+    }
+
+    if (activeTab_ == 4) {
+        section("الاستوديو");
+        row("كروت وإنفوجرافيك", "", ActNone, false, kTextDim);
+        row("خرائط وسوشيال", "", ActNone, false, kTextDim);
+        row("سبورة وكتابة يدوية", "", ActNone, false, kTextDim);
+        section("التصدير");
+        row("تصدير الصوت WAV", "", ActExportWav, true, kGreen);
+        row("تصدير ترجمة ASS", "", ActExportAss, true, kGreen);
+    }
 }
 
 void App::drawPreview(Painter& p, const Layout& L) {
     int x = L.previewX, y = L.previewY, w = L.previewW, h = L.previewH;
-    p.fillRect(x, y, w, h, kPanel);
+    p.fillRect(x, y, w, h, kBg);
+    p.fillRect(x, y, w, 30, kPanelAlt);
+    p.hline(x, x + w, y + 29, kBorder);
+    p.textRight("المعاينة", x + w - 14, y + 8, 12, kText, true);
+    p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kAccent);
+    y += 30;
+    h -= 30;
+    p.vline(x, y - 30, y + h, kBorder);
+    p.vline(x + w - 1, y - 30, y + h, kBorder);
 
     int pad = 22;
     int vx = x + pad, vy = y + pad, vw = w - 2 * pad, vh = h - 2 * pad;
@@ -1295,7 +1395,10 @@ void App::drawInspector(Painter& p, const Layout& L) {
     int w = L.rightW, x = width_ - w, y = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(x, y, y + h, kBorder);
-    p.textRight("الخصائص", x + w - 14, y + 12, 12, kTextDim, true);
+    p.fillRect(x, y, w, 30, kPanelAlt);
+    p.hline(x, x + w, y + 29, kBorder);
+    p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kGreen);
+    p.textRight("الخصائص", x + w - 14, y + 8, 12, kText, true);
 
     Clip* c = nullptr;
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
@@ -1492,7 +1595,7 @@ void App::drawTransport(Painter& p, const Layout& L) {
     int tx = bx + 330;
     for (const auto& b : buttons) {
         int bw = p.textWidth(b.label, 12, true) + 42;
-        bool hover = b.enabled && hoverAction_ == b.action;
+        bool hover = b.enabled && hoverAction_ == b.action && hoverAlpha_ > 0.5;
         uint32_t bg = !b.enabled ? kPanel
                     : b.on        ? (hover ? rgb(0x35, 0x57, 0x41) : rgb(0x2c, 0x4a, 0x38))
                     : hover       ? kPanelAlt

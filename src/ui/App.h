@@ -115,14 +115,14 @@ public:
 
 private:
     struct Layout {
-        int headerH = 40;
-        int menuH = 28;
-        int leftW = 236;
-        int rightW = 250;
-        int transportH = 50;
-        int timelineH = 292;
-        int rulerH = 26;
-        int laneX = 108;
+        int headerH = 44;      // one strip: mark, project, menus, status
+        int menuH = 0;         // menus live inside the header now
+        int leftW = 248;       // media panel
+        int rightW = 268;      // inspector
+        int transportH = 48;   // timeline tools + zoom
+        int timelineH = 300;
+        int rulerH = 28;
+        int laneX = 124;       // fixed track-header column
         int trackH = 60;
         int timelineTop = 0;
         int transportTop = 0;
@@ -155,6 +155,8 @@ private:
     void drawMenuBar(Painter& p, const Layout& L);
     void drawDropdown(Painter& p, const Layout& L);
     void drawToolsPanel(Painter& p, const Layout& L);
+    void drawTabStrip(Painter& p, const Layout& L);
+    void drawPanelShadow(Painter& p, int x, int y, int w, int h);
     void drawPreview(Painter& p, const Layout& L);
     void drawInspector(Painter& p, const Layout& L);
     void drawTransport(Painter& p, const Layout& L);
@@ -203,6 +205,8 @@ private:
 
     int selTrack_ = -1, selClip_ = -1;
     int hoverAction_ = ActNone;   // which control the pointer is over
+    double hoverAlpha_ = 0.0;     // 0..1, animated so hover fades in
+    int activeTab_ = 1;           // tab strip above the left panel
 
     enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight, Layer };
     Drag drag_ = Drag::None;

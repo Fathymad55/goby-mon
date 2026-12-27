@@ -24,6 +24,7 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/ui/Overlay.cpp" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj.d"
   "/workspace/goby-native/src/ui/Painter.cpp" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj.d"
   "/workspace/goby-native/src/ui/TextShaper.cpp" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Theme.cpp" "CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj.d"
   )
 
 # Targets to which this target links.
