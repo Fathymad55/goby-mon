@@ -28,6 +28,7 @@
 #include "ui/Strings.h"
 #include "ui/Theme.h"
 #include "ui/Overlay.h"
+#include "ui/Blend.h"
 #include "ui/ColorPicker.h"
 #include "ui/Painter.h"
 #include "ui/TextShaper.h"
@@ -610,6 +611,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
 
         std::vector<float> faded(48000 * 2, 0.8f);
         goby::Clip fc;
+        fc.duration = 1.0;   // the clip is one second long, like its audio
         fc.fadeIn = 0.5;
         fc.fadeOut = 0.5;
         goby::processClipAudio(fc, faded);
@@ -619,6 +621,84 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         char fdet[128];
         snprintf(fdet, sizeof fdet, "start %.2f, middle %.2f, end %.2f", atStart, atMiddle, atEnd);
         check(atStart < 0.05f && atMiddle > 0.7f && atEnd < 0.05f, "fade in and out shape the clip", fdet);
+
+        // Pan: the clip's own balance, then the envelope that moves it across the
+        // stereo field inside one clip.
+        std::vector<float> panBuf(48000 * 2, 0.5f);
+        goby::Clip pclip;
+        pclip.duration = 1.0;
+        pclip.pan = -1.0;
+        goby::processClipAudio(pclip, panBuf);
+        float hardLeftL = panBuf[20000 * 2], hardLeftR = panBuf[20000 * 2 + 1];
+        std::vector<float> panBuf2(48000 * 2, 0.5f);
+        goby::Clip pclip2;
+        pclip2.duration = 1.0;
+        pclip2.panKeys.push_back({0.0, -1.0});
+        pclip2.panKeys.push_back({1.0, 1.0});
+        goby::processClipAudio(pclip2, panBuf2);
+        float earlyL = panBuf2[12000 * 2], earlyR = panBuf2[12000 * 2 + 1];
+        float lateL = panBuf2[36000 * 2], lateR = panBuf2[36000 * 2 + 1];
+        char pandet[240];
+        snprintf(pandet, sizeof pandet, "hard left L %.2f R %.2f, envelope %.2f/%.2f then %.2f/%.2f",
+                 hardLeftL, hardLeftR, earlyL, earlyR, lateL, lateR);
+        check(std::fabs(hardLeftL - 0.5f) < 0.02f && hardLeftR < 0.02f && earlyL > earlyR + 0.1f &&
+                  lateR > lateL + 0.1f,
+              "a clip's pan and its envelope move the sound across the field", pandet);
+
+        // The four fade curves are different shapes, not one shape at four speeds.
+        double linHalf = goby::fadeCurveValue(goby::FadeCurve::Linear, 0.5);
+        double inHalf = goby::fadeCurveValue(goby::FadeCurve::EaseIn, 0.5);
+        double outHalf = goby::fadeCurveValue(goby::FadeCurve::EaseOut, 0.5);
+        double sHalf = goby::fadeCurveValue(goby::FadeCurve::SCurve, 0.5);
+        double inQuarter = goby::fadeCurveValue(goby::FadeCurve::EaseIn, 0.25);
+        char curvedet[200];
+        snprintf(curvedet, sizeof curvedet,
+                 "linear %.2f, ease-in %.2f, ease-out %.2f, s %.2f, in at 25%% %.2f", linHalf, inHalf,
+                 outHalf, sHalf, inQuarter);
+        check(std::fabs(linHalf - 0.5) < 0.001 && inHalf < 0.3 && outHalf > 0.7 &&
+                  std::fabs(sHalf - 0.5) < 0.001 && inQuarter < 0.1,
+              "each fade curve is its own shape", curvedet);
+
+        // A fade shapes the picture with the same curve, so a clip's picture and
+        // its sound fade together.
+        goby::Clip vfade;
+        vfade.duration = 2.0;
+        vfade.fadeIn = 0.5;
+        vfade.fadeOut = 0.5;
+        vfade.fadeInCurve = goby::FadeCurve::EaseIn;
+        double gStart = goby::fadeGainAt(vfade, 0.0);
+        double gQuarter = goby::fadeGainAt(vfade, 0.25);
+        double gMiddle = goby::fadeGainAt(vfade, 1.0);
+        char vfdet[160];
+        snprintf(vfdet, sizeof vfdet, "start %.2f, quarter %.2f, middle %.2f", gStart, gQuarter,
+                 gMiddle);
+        check(gStart < 0.01 && gQuarter < 0.3 && gMiddle > 0.99,
+              "a fade dims the picture with its curve", vfdet);
+
+        // The blend modes: each one does what it says on known colours.
+        uint32_t grey = 0x00808080u;
+        uint32_t half = 0x00808080u;
+        uint32_t white = 0x00ffffffu;
+        uint32_t black = 0x00000000u;
+        auto chan = [](uint32_t c) { return (int)(c & 255); };
+        int normalV = chan(goby::blendPixel(grey, white, 255, 0));
+        int multiplyV = chan(goby::blendPixel(grey, half, 255, 2));
+        int screenV = chan(goby::blendPixel(grey, half, 255, 3));
+        int overlayV = chan(goby::blendPixel(half, half, 255, 4));
+        int darkenV = chan(goby::blendPixel(white, half, 255, 9));
+        int lightenV = chan(goby::blendPixel(black, half, 255, 10));
+        int diffV = chan(goby::blendPixel(white, half, 255, 11));
+        int dodgeV = (int)((goby::blendPixel(grey, half, 255, 7) >> 16) & 255);
+        int halfAlpha = chan(goby::blendPixel(black, white, 128, 0));
+        char bldet[280];
+        snprintf(bldet, sizeof bldet,
+                 "normal %d, multiply %d, screen %d, overlay %d, darken %d, lighten %d, diff %d, dodge %d, half alpha %d",
+                 normalV, multiplyV, screenV, overlayV, darkenV, lightenV, diffV, dodgeV,
+                 halfAlpha);
+        check(normalV == 255 && std::abs(multiplyV - 64) <= 1 && screenV > 190 && overlayV > 60 &&
+                  darkenV == 128 && lightenV == 128 && diffV == 127 && dodgeV == 255 &&
+                  halfAlpha >= 126 && halfAlpha <= 129,
+              "every blend mode computes its own result", bldet);
 
         std::vector<float> noisy(48000 * 2, 0.0f);
         for (size_t i = 0; i < noisy.size(); ++i) noisy[i] = 0.02f;   // quiet hiss

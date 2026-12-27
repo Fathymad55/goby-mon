@@ -112,7 +112,9 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.paper << "\t" << c.text.paperPad << "\t" << c.text.paperColor
               << "\t" << c.text.styleId << "\t" << (int)c.text.anim
               << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
-              << "\t" << c.text.shape << "\n";
+              << "\t" << c.text.shape
+              << "\t" << num(c.pan) << "\t" << (int)c.fadeInCurve << "\t" << (int)c.fadeOutCurve
+              << "\t" << (c.locked ? 1 : 0) << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -130,6 +132,10 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
                     f << "chartrow\t" << escape(r.label) << "\t" << num(r.value) << "\t"
                       << r.color << "\n";
             }
+            for (const auto& k : c.panKeys)
+                f << "pankey\t" << num(k.t) << "\t" << num(k.pan) << "\n";
+            for (const auto& k : c.volKeys)
+                f << "volkey\t" << num(k.t) << "\t" << num(k.gain) << "\n";
             for (const auto& k : c.speedKeys)
                 f << "speedkey\t" << num(k.t) << "\t" << num(k.speed) << "\n";
             for (const auto& k : c.camera)
@@ -270,6 +276,18 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             r.value = atof(parts[2].c_str());
             r.color = (unsigned int)strtoul(parts[3].c_str(), nullptr, 10);
             loaded.tracks.back().clips.back().chart.rows.push_back(r);
+        } else if (parts[0] == "pankey" && parts.size() >= 3 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            PanKey k;
+            k.t = atof(parts[1].c_str());
+            k.pan = atof(parts[2].c_str());
+            loaded.tracks.back().clips.back().panKeys.push_back(k);
+        } else if (parts[0] == "volkey" && parts.size() >= 3 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            VolKey k;
+            k.t = atof(parts[1].c_str());
+            k.gain = atof(parts[2].c_str());
+            loaded.tracks.back().clips.back().volKeys.push_back(k);
         } else if (parts[0] == "speedkey" && parts.size() >= 3 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             SpeedKey k;
@@ -382,6 +400,12 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 c.text.tipY = atof(parts[71].c_str());
             }
             if (parts.size() >= 73) c.text.shape = atoi(parts[72].c_str());
+            if (parts.size() >= 77) {
+                c.pan = atof(parts[73].c_str());
+                c.fadeInCurve = (FadeCurve)atoi(parts[74].c_str());
+                c.fadeOutCurve = (FadeCurve)atoi(parts[75].c_str());
+                c.locked = parts[76] == "1";
+            }
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

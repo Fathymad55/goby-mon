@@ -138,6 +138,12 @@ enum Action {
     ActSpeedKeyAdd = ActCalloutShapeFirst + 8,
     ActSpeedKeyClear,
     ActSetLanguageNext,
+    ActStripVolume, ActStripPan, ActStripSpeed,
+    ActFadeCurveIn, ActFadeCurveOut,
+    ActFadePresetShort, ActFadePresetMedium, ActFadePresetLong, ActFadePresetSoft,
+    ActCopyFx, ActPasteFxReplace, ActPasteFxAdd,
+    ActBlendFirst,               // ActBlendFirst + n -> blend mode n
+    ActClipLock,
     ActToolModuleFirst,          // + index of a registered tool
     ActToolModuleClose = ActToolModuleFirst + 32,
     ActAnimPresetSaveFirst,                  // + 0..2 slots
@@ -281,7 +287,7 @@ private:
     enum class NumParam {
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
-        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut
+        Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan
     };
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;
@@ -365,6 +371,25 @@ private:
     // A small picture of each chart clip, drawn once and reused, so a chart clip
     // reads on the timeline like a video clip does.
     std::map<std::string, std::vector<uint32_t>> chartThumbs_;
+    // The three envelope strips, each shown or hidden on its own, and the point
+    // being dragged. One drag at a time, tagged with its kind, so a pan point and
+    // a speed point can never be confused for each other.
+    bool showVolStrip_ = true;
+    bool showPanStrip_ = true;
+    bool showSpeedStrip_ = true;
+    enum class EnvDrag { None, Volume, Pan, Speed };
+    EnvDrag envDrag_ = EnvDrag::None;
+    int envTrack_ = -1, envClip_ = -1, envPoint_ = -1;
+    int fadeDrag_ = 0;   // 1 = fade in handle, 2 = fade out handle
+    // What "copy effects" took, and whether it holds anything.
+    Clip fxClipboard_;
+    bool fxCopied_ = false;
+    void copyEffects();
+    void pasteEffects(bool replace);
+    // Draws the envelope strips and the fade curve inside a clip.
+    void drawClipEnvelopes(Painter& p, const Clip& c, int x0, int y0, int cw, int ch);
+    bool clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx, int my,
+                         EnvDrag* kind, int* point);
     // The context an open tool works through. It lives as long as the app, not as
     // long as the click that opened the tool: a tool that kept a pointer to a
     // stack local called through it later, which crashed the editor.

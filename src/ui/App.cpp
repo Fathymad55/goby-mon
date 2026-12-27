@@ -1534,6 +1534,45 @@ void App::runAction(int action) {
         default:
             break;
     }
+    if (action == ActStripVolume) showVolStrip_ = !showVolStrip_;
+    else if (action == ActStripPan) showPanStrip_ = !showPanStrip_;
+    else if (action == ActStripSpeed) showSpeedStrip_ = !showSpeedStrip_;
+    else if (action >= ActBlendFirst && action < ActBlendFirst + 24) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            c->blend = action - ActBlendFirst;
+        }
+    } else if (action == ActClipLock) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            c->locked = !c->locked;
+        }
+    } else if (action == ActCopyFx) {
+        copyEffects();
+    } else if (action == ActPasteFxReplace) {
+        pasteEffects(true);
+    } else if (action == ActPasteFxAdd) {
+        pasteEffects(false);
+    } else if (action == ActFadeCurveIn || action == ActFadeCurveOut) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            FadeCurve& f = action == ActFadeCurveIn ? c->fadeInCurve : c->fadeOutCurve;
+            f = (FadeCurve)(((int)f + 1) % (int)FadeCurve::Count);
+        }
+    } else if (action >= ActFadePresetShort && action <= ActFadePresetSoft) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            int which = action - ActFadePresetShort;
+            // One tap sets both ends: a length and a shape, audio or picture.
+            static const double kLengths[4] = {0.25, 0.6, 1.5, 1.0};
+            static const FadeCurve kCurves[4] = {FadeCurve::Linear, FadeCurve::SCurve,
+                                                 FadeCurve::EaseOut, FadeCurve::EaseIn};
+            c->fadeIn = std::min(kLengths[which], c->duration * 0.5);
+            c->fadeOut = c->fadeIn;
+            c->fadeInCurve = kCurves[which];
+            c->fadeOutCurve = kCurves[which];
+        }
+    }
     if (action >= ActToolModuleFirst && action < ActToolModuleFirst + 32) {
         int index = action - ActToolModuleFirst;
         // The tool keeps this reference, so it is the app's own context and not a
@@ -1619,6 +1658,137 @@ void App::runAction(int action) {
 }
 
 // ------------------------------------------------------------------ input
+
+namespace {
+
+// Where the three envelope strips sit inside a clip. One definition, used by the
+// drawing and by the hit testing, so a point is always where it looks.
+struct EnvBands {
+    bool on[3] = {false, false, false};   // volume, pan, speed
+    int y[3] = {0, 0, 0};
+    int h[3] = {0, 0, 0};
+};
+
+EnvBands envBandsFor(int y0, int ch, bool vol, bool pan, bool speed) {
+    EnvBands b;
+    int count = (vol ? 1 : 0) + (pan ? 1 : 0) + (speed ? 1 : 0);
+    int nameH = std::min(13, std::max(10, ch / 3));
+    int bodyH = ch - nameH;
+    if (count == 0 || bodyH < 12) return b;
+    int bandH = std::max(6, std::min(15, bodyH / (count + 1)));
+    int y = y0 + ch - bandH * count;
+    int idx = 0;
+    if (vol) { b.on[0] = true; b.y[0] = y + idx * bandH; b.h[0] = bandH; ++idx; }
+    if (pan) { b.on[1] = true; b.y[1] = y + idx * bandH; b.h[1] = bandH; ++idx; }
+    if (speed) { b.on[2] = true; b.y[2] = y + idx * bandH; b.h[2] = bandH; ++idx; }
+    return b;
+}
+
+double envValueFromY(int kind, int my, int by, int bh) {
+    double f = 1.0 - (double)(my - by) / std::max(1, bh - 1);   // 0 at the bottom, 1 at the top
+    f = std::max(0.0, std::min(1.0, f));
+    if (kind == 0) return f * 2.0;                       // volume 0..2
+    if (kind == 1) return f * 2.0 - 1.0;                 // pan -1..1, top = right
+    return 0.1 * std::pow(80.0, f);                      // speed 0.1x..8x, log scale
+}
+
+int envYFromValue(int kind, double v, int by, int bh) {
+    double f = 0.0;
+    if (kind == 0) f = v / 2.0;
+    else if (kind == 1) f = (v + 1.0) / 2.0;
+    else f = std::log(std::max(0.1, v) / 0.1) / std::log(80.0);
+    f = std::max(0.0, std::min(1.0, f));
+    return by + (int)std::lround((1.0 - f) * (bh - 1));
+}
+
+} // namespace
+
+void App::copyEffects() {
+    // The whole stack of an element: its grade, its effects, its blend, its pan
+    // and its fades. One object, so pasting cannot pick up half of it.
+    Clip* c = selectedClip();
+    if (!c) return;
+    fxClipboard_ = Clip();
+    fxClipboard_.grade = c->grade;
+    fxClipboard_.blend = c->blend;
+    fxClipboard_.audioGain = c->audioGain;
+    fxClipboard_.pan = c->pan;
+    fxClipboard_.panKeys = c->panKeys;
+    fxClipboard_.volKeys = c->volKeys;
+    fxClipboard_.fadeIn = c->fadeIn;
+    fxClipboard_.fadeOut = c->fadeOut;
+    fxClipboard_.fadeInCurve = c->fadeInCurve;
+    fxClipboard_.fadeOutCurve = c->fadeOutCurve;
+    fxClipboard_.glow = c->glow;
+    fxClipboard_.motionBlur = c->motionBlur;
+    fxCopied_ = true;
+    exportStatus_ = "تم نسخ التأثيرات";
+}
+
+void App::pasteEffects(bool replace) {
+    if (!fxCopied_) {
+        exportStatus_ = "مفيش تأثيرات منسوخة";
+        return;
+    }
+    // Every selected clip takes it, on any track and of any type: the fields
+    // that do not apply to a type are simply never read by that type.
+    int pasted = 0;
+    auto applyTo = [&](Clip& c) {
+        pushUndo();
+        if (replace) {
+            c.grade = fxClipboard_.grade;
+            c.blend = fxClipboard_.blend;
+            c.audioGain = fxClipboard_.audioGain;
+            c.pan = fxClipboard_.pan;
+            c.panKeys = fxClipboard_.panKeys;
+            c.volKeys = fxClipboard_.volKeys;
+            c.fadeIn = fxClipboard_.fadeIn;
+            c.fadeOut = fxClipboard_.fadeOut;
+            c.fadeInCurve = fxClipboard_.fadeInCurve;
+            c.fadeOutCurve = fxClipboard_.fadeOutCurve;
+            c.glow = fxClipboard_.glow;
+            c.motionBlur = fxClipboard_.motionBlur;
+        } else {
+            // Add: the strongest of each effect wins and nothing the target had is
+            // lost, so a paste never quietly erases work.
+            const Grade& g = fxClipboard_.grade;
+            auto pick = [](double a, double b) { return std::fabs(a) >= std::fabs(b) ? a : b; };
+            c.grade.exposure = pick(c.grade.exposure, g.exposure);
+            c.grade.contrast = pick(c.grade.contrast, g.contrast);
+            c.grade.saturation = pick(c.grade.saturation, g.saturation);
+            c.grade.temperature = pick(c.grade.temperature, g.temperature);
+            c.grade.blur = std::max(c.grade.blur, g.blur);
+            c.grade.glow = std::max(c.grade.glow, g.glow);
+            c.grade.vignette = std::max(c.grade.vignette, g.vignette);
+            c.grade.grain = std::max(c.grade.grain, g.grain);
+            c.grade.pixelate = std::max(c.grade.pixelate, g.pixelate);
+            if (g.keyTolerance > 0.0) c.grade.keyTolerance = std::max(c.grade.keyTolerance, g.keyTolerance);
+            if (!g.lutPath.empty()) c.grade.lutPath = g.lutPath;
+            c.pan = c.pan == 0.0 ? fxClipboard_.pan : c.pan;
+            if (c.volKeys.empty()) c.volKeys = fxClipboard_.volKeys;
+            if (c.panKeys.empty()) c.panKeys = fxClipboard_.panKeys;
+            c.fadeIn = std::max(c.fadeIn, fxClipboard_.fadeIn);
+            c.fadeOut = std::max(c.fadeOut, fxClipboard_.fadeOut);
+            c.glow = std::max(c.glow, fxClipboard_.glow);
+            c.motionBlur = std::max(c.motionBlur, fxClipboard_.motionBlur);
+        }
+        ++pasted;
+    };
+    if (!selIds_.empty()) {
+        for (const auto& id : selIds_) {
+            int ti = -1, ci = -1;
+            if (Clip* c = model_.findById(id, &ti, &ci)) {
+                if (model_.locked(ti)) continue;
+                applyTo(*c);
+            }
+        }
+    } else if (Clip* c = selectedClip()) {
+        if (!c->locked) applyTo(*c);
+    }
+    exportStatus_ = replace ? "تم لزق التأثيرات (استبدال)" : "تم لزق التأثيرات (إضافة)";
+    dirty_ = true;
+    (void)pasted;
+}
 
 void App::handleEvent(const InputEvent& ev) {
     Layout L = layout();
@@ -1828,6 +1998,76 @@ void App::handleEvent(const InputEvent& ev) {
                     dragTrimDuration_ = hit->duration;
                     dragTrimIn_ = hit->inPoint;
                     pushUndo();
+                    // The envelope strips and the fade handles own their part of
+                    // the clip, so a drag on a pan point never also moves the clip.
+                    {
+                        int lanesTop2 = L.timelineTop + L.rulerH;
+                        int ty2 = lanesTop2 + track * trackH_ - laneScrollY_;
+                        int cy2 = ty2 + 4, ch2 = trackH_ - 10;
+                        int x0c = xAtTime(hit->start);
+                        int cw2 = std::max(6, xAtTime(hit->start + hit->duration) - x0c);
+                        if (!hit->locked) {
+                            if (ev.y >= cy2 && ev.y < cy2 + 14) {
+                                if (std::abs(ev.x - x0c) <= 10) {
+                                    fadeDrag_ = 1;
+                                    break;
+                                }
+                                if (std::abs(ev.x - (x0c + cw2)) <= 10) {
+                                    fadeDrag_ = 2;
+                                    break;
+                                }
+                            }
+                            EnvDrag kind = EnvDrag::None;
+                            int pt = -1;
+                            if (clipEnvelopeHit(*hit, x0c, cy2, cw2, ch2, ev.x, ev.y, &kind, &pt)) {
+                                envDrag_ = kind;
+                                envTrack_ = track;
+                                envClip_ = idx;
+                                envPoint_ = pt;
+                                if (pt < 0) {
+                                    // A click with no point under it puts one there,
+                                    // at the height it was clicked.
+                                    double local = (ev.x - x0c) / std::max(1.0, zoom_);
+                                    local = std::max(0.0, std::min(hit->duration, local));
+                                    EnvBands bands = envBandsFor(cy2, ch2, showVolStrip_,
+                                                                 showPanStrip_, showSpeedStrip_);
+                                    int band = kind == EnvDrag::Volume ? 0
+                                               : (kind == EnvDrag::Pan ? 1 : 2);
+                                    double v = envValueFromY(band, ev.y, bands.y[band],
+                                                             bands.h[band]);
+                                    if (kind == EnvDrag::Volume) {
+                                        hit->volKeys.push_back({local, v});
+                                        std::sort(hit->volKeys.begin(), hit->volKeys.end(),
+                                                  [](const VolKey& a, const VolKey& b) {
+                                                      return a.t < b.t;
+                                                  });
+                                        for (size_t k = 0; k < hit->volKeys.size(); ++k)
+                                            if (std::fabs(hit->volKeys[k].t - local) < 1e-6)
+                                                envPoint_ = (int)k;
+                                    } else if (kind == EnvDrag::Pan) {
+                                        hit->panKeys.push_back({local, v});
+                                        std::sort(hit->panKeys.begin(), hit->panKeys.end(),
+                                                  [](const PanKey& a, const PanKey& b) {
+                                                      return a.t < b.t;
+                                                  });
+                                        for (size_t k = 0; k < hit->panKeys.size(); ++k)
+                                            if (std::fabs(hit->panKeys[k].t - local) < 1e-6)
+                                                envPoint_ = (int)k;
+                                    } else {
+                                        hit->speedKeys.push_back({local, v});
+                                        std::sort(hit->speedKeys.begin(), hit->speedKeys.end(),
+                                                  [](const SpeedKey& a, const SpeedKey& b) {
+                                                      return a.t < b.t;
+                                                  });
+                                        for (size_t k = 0; k < hit->speedKeys.size(); ++k)
+                                            if (std::fabs(hit->speedKeys[k].t - local) < 1e-6)
+                                                envPoint_ = (int)k;
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
                     if (std::abs(ev.x - leftX) <= 6) {
                         drag_ = Drag::TrimLeft;
                     } else if (std::abs(ev.x - rightX) <= 6) {
@@ -1861,6 +2101,49 @@ void App::handleEvent(const InputEvent& ev) {
                 int hot = hotAt(ev.x, ev.y);
                 int act = hot >= 0 ? hots_[hot].action : ActNone;
                 if (act != hoverAction_) { hoverAction_ = act; dirty_ = true; }
+            }
+            if (envDrag_ != EnvDrag::None && envPoint_ >= 0 && envTrack_ >= 0 &&
+                envTrack_ < (int)model_.tracks.size()) {
+                auto& clips = model_.tracks[envTrack_].clips;
+                if (envClip_ >= 0 && envClip_ < (int)clips.size()) {
+                    Clip& c2 = clips[envClip_];
+                    Layout L2 = layout();
+                    int lanesTop3 = L2.timelineTop + L2.rulerH;
+                    int ty3 = lanesTop3 + envTrack_ * trackH_ - laneScrollY_;
+                    int cy3 = ty3 + 4, ch3 = trackH_ - 10;
+                    int x0c = xAtTime(c2.start);
+                    int cw3 = std::max(6, xAtTime(c2.start + c2.duration) - x0c);
+                    EnvBands bands = envBandsFor(cy3, ch3, showVolStrip_, showPanStrip_,
+                                                 showSpeedStrip_);
+                    int band = envDrag_ == EnvDrag::Volume ? 0 : (envDrag_ == EnvDrag::Pan ? 1 : 2);
+                    double local = (ev.x - x0c) / std::max(1.0, zoom_);
+                    local = std::max(0.0, std::min(c2.duration, local));
+                    double v = envValueFromY(band, ev.y, bands.y[band], bands.h[band]);
+                    if (envDrag_ == EnvDrag::Volume && envPoint_ < (int)c2.volKeys.size()) {
+                        c2.volKeys[envPoint_].t = local;
+                        c2.volKeys[envPoint_].gain = v;
+                    } else if (envDrag_ == EnvDrag::Pan && envPoint_ < (int)c2.panKeys.size()) {
+                        c2.panKeys[envPoint_].t = local;
+                        c2.panKeys[envPoint_].pan = v;
+                    } else if (envDrag_ == EnvDrag::Speed && envPoint_ < (int)c2.speedKeys.size()) {
+                        c2.speedKeys[envPoint_].t = local;
+                        c2.speedKeys[envPoint_].speed = std::max(0.1, std::min(8.0, v));
+                    }
+                    dirty_ = true;
+                    break;
+                }
+            }
+            if (fadeDrag_ != 0) {
+                if (Clip* c2 = selectedClip()) {
+                    double t2 = timeAtX(ev.x);
+                    if (fadeDrag_ == 1)
+                        c2->fadeIn = std::max(0.0, std::min(c2->duration, t2 - c2->start));
+                    else
+                        c2->fadeOut = std::max(0.0,
+                                               std::min(c2->duration, c2->start + c2->duration - t2));
+                    dirty_ = true;
+                    break;
+                }
             }
             if (drag_ == Drag::Slider) {
                 int dx = ev.x - (int)dragGrab_;
@@ -1983,6 +2266,9 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::MouseUp:
+            envDrag_ = EnvDrag::None;
+            envPoint_ = -1;
+            fadeDrag_ = 0;
             if (openToolModule_ >= 0) {
                 ToolModule* t = ToolRegistry::instance().get(openToolModule_);
                 if (t && t->isOpen()) t->onMouse(ev.x, ev.y, ev.button, false, ev.shift);
@@ -2580,6 +2866,7 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::Lift: *value = c->grade.lift; *lo = -1; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::Gain: *value = c->grade.gain; *lo = 0.2; *hi = 2.0; *step = 0.01; return true;
         case (int)NumParam::AudioGain: *value = c->audioGain; *lo = 0; *hi = 2; *step = 0.01; return true;
+        case (int)NumParam::Pan: *value = c->pan; *lo = -1; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::FadeIn: *value = c->fadeIn; *lo = 0; *hi = 10; *step = 0.05; return true;
         case (int)NumParam::FadeOut: *value = c->fadeOut; *lo = 0; *hi = 10; *step = 0.05; return true;
         default: return false;
@@ -2608,6 +2895,7 @@ void App::setParam(int id, double v) {
         case (int)NumParam::Lift: c->grade.lift = std::max(-1.0, std::min(1.0, v)); break;
         case (int)NumParam::Gain: c->grade.gain = std::max(0.2, std::min(2.0, v)); break;
         case (int)NumParam::AudioGain: c->audioGain = std::max(0.0, std::min(2.0, v)); break;
+        case (int)NumParam::Pan: c->pan = std::max(-1.0, std::min(1.0, v)); break;
         case (int)NumParam::FadeIn: c->fadeIn = std::max(0.0, v); break;
         case (int)NumParam::FadeOut: c->fadeOut = std::max(0.0, v); break;
         default: break;
@@ -2641,6 +2929,7 @@ double App::originalParam(int id) const {
         case (int)NumParam::Lift: return c.grade.lift;
         case (int)NumParam::Gain: return c.grade.gain;
         case (int)NumParam::AudioGain: return c.audioGain;
+        case (int)NumParam::Pan: return c.pan;
         case (int)NumParam::FadeIn: return c.fadeIn;
         case (int)NumParam::FadeOut: return c.fadeOut;
         default: return 0.0;
@@ -2785,6 +3074,115 @@ void App::drawInspector(Painter& p, const Layout& L) {
     ry += 28;
     drawSlider(p, x, ry, w - 24, "إضاءة", (int)NumParam::Glow, true);
     ry += 32;
+
+    // Sound: the pan, the two fades and their shape, on one clip.
+    {
+        p.textRight("الصوت والبان", x + w - 14, ry, 11, kTextDim, true);
+        p.hline(x + 14, x + w - 14, ry + 16, rgb(0x25, 0x2b, 0x34));
+        ry += 24;
+        drawSlider(p, x, ry, w - 24, "بان (شمال - يمين)", (int)NumParam::Pan, true);
+        int panPct = (int)std::lround(c->pan * 100.0);
+        std::string panLabel = panPct == 0 ? "وسط C" : (panPct < 0 ? "شمال L " : "يمين R ") +
+                                                                  std::to_string(std::abs(panPct));
+        p.text(panLabel, x + 16, ry + 2, 11, kText);
+        ry += 26;
+        drawSlider(p, x, ry, w - 24, "تلاشى الدخول (ث)", (int)NumParam::FadeIn, true);
+        ry += 26;
+        drawSlider(p, x, ry, w - 24, "تلاشى الخروج (ث)", (int)NumParam::FadeOut, true);
+        ry += 26;
+        // The shape of each fade, and four presets that set both ends at once.
+        static const char* kCurveNames[4] = {"خط", "بداية هادية", "نهاية هادية", "S"};
+        int bx4 = x + w - 14;
+        int bw4 = 76;
+        p.fillRoundRect(bx4 - bw4, ry - 2, bw4, 22, 5, kPanelAlt);
+        p.textCentered(std::string("دخول: ") + kCurveNames[(int)c->fadeInCurve], bx4 - bw4 / 2, ry + 3,
+                       10, kText);
+        addHot(bx4 - bw4, ry - 2, bw4, 22, ActFadeCurveIn, true);
+        bx4 -= bw4 + 6;
+        p.fillRoundRect(bx4 - bw4, ry - 2, bw4, 22, 5, kPanelAlt);
+        p.textCentered(std::string("خروج: ") + kCurveNames[(int)c->fadeOutCurve], bx4 - bw4 / 2,
+                       ry + 3, 10, kText);
+        addHot(bx4 - bw4, ry - 2, bw4, 22, ActFadeCurveOut, true);
+        ry += 28;
+        struct Preset { const char* label; int action; };
+        Preset presets[4] = {{"قصير", ActFadePresetShort}, {"متوسط", ActFadePresetMedium},
+                             {"طويل", ActFadePresetLong}, {"ناعم", ActFadePresetSoft}};
+        int px4 = x + w - 14;
+        for (const auto& pr : presets) {
+            int pw4 = p.textWidth(pr.label, 10) + 16;
+            p.fillRoundRect(px4 - pw4, ry - 2, pw4, 22, 5, kPanelAlt);
+            p.textCentered(pr.label, px4 - pw4 / 2, ry + 3, 10, kText);
+            addHot(px4 - pw4, ry - 2, pw4, 22, pr.action, true);
+            px4 -= pw4 + 5;
+        }
+        ry += 28;
+        // Which strips are shown, each on its own.
+        int sx4 = x + w - 14;
+        struct Strip { const char* label; int action; bool on; };
+        Strip strips[3] = {{"فوليوم", ActStripVolume, showVolStrip_},
+                           {"بان", ActStripPan, showPanStrip_},
+                           {"سرعة", ActStripSpeed, showSpeedStrip_}};
+        for (const auto& st : strips) {
+            int sw4 = p.textWidth(st.label, 10) + 16;
+            p.fillRoundRect(sx4 - sw4, ry - 2, sw4, 22, 5,
+                            st.on ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+            p.textCentered(st.label, sx4 - sw4 / 2, ry + 3, 10,
+                           st.on ? rgb(0xa8, 0xe6, 0xc2) : kText);
+            addHot(sx4 - sw4, ry - 2, sw4, 22, st.action, true);
+            sx4 -= sw4 + 5;
+        }
+        ry += 28;
+    }
+
+    // Blend: the full list, one button each, applied the moment it is chosen.
+    {
+        p.textRight("الدمج", x + w - 14, ry, 11, kTextDim, true);
+        p.hline(x + 14, x + w - 14, ry + 16, rgb(0x25, 0x2b, 0x34));
+        ry += 22;
+        static const char* kBlend[17] = {"عادى",   "إضافة", "ضرب",   "شاشة",  "أوفرلاى",
+                                         "ضوء ناعم", "ضوء قوى", "دودج", "بيرن", "أغمق",
+                                         "أفتح",  "فرق",   "استبعاد", "تدرج", "تشبع",
+                                         "لون",   "إضاءة"};
+        int bx5 = x + w - 14;
+        int used5 = 0;
+        for (int i = 0; i < 17; ++i) {
+            int bw5 = p.textWidth(kBlend[i], 10) + 14;
+            if (used5 && bx5 - bw5 < x + 10) {
+                bx5 = x + w - 14;
+                ry += 24;
+                used5 = 0;
+            }
+            bool on = c->blend == i;
+            p.fillRoundRect(bx5 - bw5, ry, bw5, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+            p.textCentered(kBlend[i], bx5 - bw5 / 2, ry + 4, 10, kText, on);
+            addHot(bx5 - bw5, ry, bw5, 21, ActBlendFirst + i, true);
+            bx5 -= bw5 + 4;
+            ++used5;
+        }
+        ry += 30;
+    }
+
+    // Effects between elements: copy the whole stack, paste it over or on top.
+    {
+        int bx6 = x + w - 14;
+        struct FxBtn { const char* label; int action; bool on; };
+        FxBtn fxb[3] = {{"نسخ التأثيرات", ActCopyFx, fxCopied_},
+                        {"لزق واستبدل", ActPasteFxReplace, false},
+                        {"لزق وأضف", ActPasteFxAdd, false}};
+        for (const auto& b : fxb) {
+            int bw6 = p.textWidth(b.label, 10) + 16;
+            p.fillRoundRect(bx6 - bw6, ry, bw6, 22, 5, b.on ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+            p.textCentered(b.label, bx6 - bw6 / 2, ry + 4, 10, kText);
+            addHot(bx6 - bw6, ry, bw6, 22, b.action, true);
+            bx6 -= bw6 + 5;
+        }
+        int lw6 = p.textWidth("قفل المقطع", 10) + 16;
+        p.fillRoundRect(x + w - 14 - lw6, ry + 26, lw6, 22, 5,
+                        c->locked ? rgb(0x5a, 0x3d, 0x3d) : kPanelAlt);
+        p.textCentered("قفل المقطع", x + w - 14 - lw6 / 2, ry + 30, 10, kText);
+        addHot(x + w - 14 - lw6, ry + 26, lw6, 22, ActClipLock, true);
+        ry += 56;
+    }
 
     // Animation: keyframes, behaviours, speed and freeze.
     if (c->type != ClipType::Text) {
@@ -3065,6 +3463,110 @@ void glyphMagnet(goby::Painter& p, int x, int y, uint32_t c) {
 
 } // namespace
 
+void App::drawClipEnvelopes(Painter& p, const Clip& c, int x0, int y0, int cw, int ch) {
+    EnvBands b = envBandsFor(y0, ch, showVolStrip_, showPanStrip_, showSpeedStrip_);
+    const uint32_t kVolCol = rgb(0x7d, 0xe6, 0xa8);
+    const uint32_t kPanCol = rgb(0xf0, 0xc2, 0x6a);
+    const uint32_t kSpdCol = rgb(0xb8, 0xa8, 0xf0);
+    for (int kind = 0; kind < 3; ++kind) {
+        if (!b.on[kind]) continue;
+        uint32_t col = kind == 0 ? kVolCol : (kind == 1 ? kPanCol : kSpdCol);
+        p.fillRect(x0 + 1, b.y[kind], cw - 2, b.h[kind], withAlpha(0x000000u, 120));
+        int mid = envYFromValue(kind, kind == 0 ? 1.0 : (kind == 1 ? 0.0 : 1.0), b.y[kind], b.h[kind]);
+        p.hline(x0 + 1, x0 + cw - 1, mid, withAlpha(col, 60));
+        auto valueAt = [&](double local) {
+            if (kind == 0) return volumeAt(c, local);
+            if (kind == 1) return panAt(c, local);
+            double v = c.speed;
+            if (!c.speedKeys.empty()) {
+                v = c.speedKeys.front().speed;
+                for (const auto& k : c.speedKeys)
+                    if (local >= k.t) v = k.speed;
+            }
+            return v;
+        };
+        int steps = std::max(2, std::min(80, cw / 3));
+        int prevX = x0 + 1;
+        int prevY = envYFromValue(kind, valueAt(0.0), b.y[kind], b.h[kind]);
+        for (int i = 1; i <= steps; ++i) {
+            double local = c.duration * i / steps;
+            int px2 = x0 + 1 + (cw - 2) * i / steps;
+            int py2 = envYFromValue(kind, valueAt(local), b.y[kind], b.h[kind]);
+            p.hline(std::min(prevX, px2), std::max(prevX, px2) + 1, py2, col);
+            int lo = std::min(prevY, py2), hi = std::max(prevY, py2);
+            for (int yy = lo; yy <= hi; ++yy) p.fillRect(prevX, yy, 1, 1, col);
+            prevX = px2;
+            prevY = py2;
+        }
+        auto drawPoints = [&](const std::vector<double>& times, const std::vector<double>& values) {
+            for (size_t i = 0; i < times.size() && i < values.size(); ++i) {
+                int px2 = x0 + 1 + (int)std::lround(cw * times[i] / std::max(1e-6, c.duration));
+                int py2 = envYFromValue(kind, values[i], b.y[kind], b.h[kind]);
+                p.fillRect(px2 - 2, py2 - 2, 5, 5, col);
+            }
+        };
+        std::vector<double> ts, vs;
+        if (kind == 0) {
+            for (const auto& k : c.volKeys) { ts.push_back(k.t); vs.push_back(k.gain); }
+        } else if (kind == 1) {
+            for (const auto& k : c.panKeys) { ts.push_back(k.t); vs.push_back(k.pan); }
+        } else {
+            for (const auto& k : c.speedKeys) { ts.push_back(k.t); vs.push_back(k.speed); }
+        }
+        drawPoints(ts, vs);
+    }
+    // The fade curve, drawn over the strips so its length is visible at a glance.
+    int top = y0 + 1;
+    int fadeInPx = (int)std::lround(c.fadeIn * zoom_);
+    int fadeOutPx = (int)std::lround(c.fadeOut * zoom_);
+    if (fadeInPx > 1) {
+        for (int i = 0; i < fadeInPx; ++i) {
+            double t = (double)i / std::max(1, fadeInPx);
+            double g = fadeCurveValue(c.fadeInCurve, t);
+            int yy = top + (int)std::lround((1.0 - g) * (ch - 2));
+            p.fillRect(x0 + i, yy, 1, 2, rgb(0xff, 0xff, 0xff));
+        }
+        p.fillRect(x0, top, 2, 10, rgb(0xff, 0xd0, 0x60));
+    }
+    if (fadeOutPx > 1) {
+        for (int i = 0; i < fadeOutPx; ++i) {
+            double t = (double)i / std::max(1, fadeOutPx);
+            double g = fadeCurveValue(c.fadeOutCurve, t);
+            int yy = top + (int)std::lround((1.0 - g) * (ch - 2));
+            p.fillRect(x0 + cw - 1 - i, yy, 1, 2, rgb(0xff, 0xff, 0xff));
+        }
+        p.fillRect(x0 + cw - 2, top, 2, 10, rgb(0xff, 0xd0, 0x60));
+    }
+}
+
+bool App::clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx, int my,
+                          EnvDrag* kind, int* point) {
+    EnvBands b = envBandsFor(y0, ch, showVolStrip_, showPanStrip_, showSpeedStrip_);
+    for (int k = 0; k < 3; ++k) {
+        if (!b.on[k]) continue;
+        if (my < b.y[k] || my >= b.y[k] + b.h[k]) continue;
+        std::vector<double> times;
+        if (k == 0) {
+            for (const auto& key : c.volKeys) times.push_back(key.t);
+        } else if (k == 1) {
+            for (const auto& key : c.panKeys) times.push_back(key.t);
+        } else {
+            for (const auto& key : c.speedKeys) times.push_back(key.t);
+        }
+        *kind = k == 0 ? EnvDrag::Volume : (k == 1 ? EnvDrag::Pan : EnvDrag::Speed);
+        *point = -1;
+        for (size_t i = 0; i < times.size(); ++i) {
+            int px2 = x0 + 1 + (int)std::lround(cw * times[i] / std::max(1e-6, c.duration));
+            if (std::abs(px2 - mx) <= 5) {
+                *point = (int)i;
+                return true;
+            }
+        }
+        return true;   // a click in the band with no point adds one where it landed
+    }
+    return false;
+}
+
 void App::drawTimeline(Painter& p, const Layout& L) {
     int top = L.timelineTop;
     int lanesTop = top + L.rulerH;
@@ -3329,6 +3831,10 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                     }
                 }
             }
+
+            // The three envelope strips and the fade curve, drawn last so they
+            // sit on top of the picture band and never under the name strip.
+            drawClipEnvelopes(p, c, x0, cy, cw, ch);
 
             // Waveform in the body band, never under the name strip.
             const std::vector<float>& clipPeaks = waveFor(c.srcPath);

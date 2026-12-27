@@ -62,6 +62,23 @@ struct AnimKey {
     double opacity = 1.0;
 };
 
+// How a fade shapes its gain: a straight line, a slow start, a slow end, or an
+// S that is slow at both ends.
+enum class FadeCurve { Linear = 0, EaseIn, EaseOut, SCurve, Count };
+
+// One point on a clip's pan envelope: where the sound sits between the speakers
+// from this moment of the clip onwards. Between two points it moves gradually.
+struct PanKey {
+    double t = 0.0;     // seconds into the clip
+    double pan = 0.0;   // -1 hard left .. +1 hard right
+};
+
+// One point on a clip's volume envelope, in the clip's own gain units.
+struct VolKey {
+    double t = 0.0;
+    double gain = 1.0;   // 0..2
+};
+
 // One speed key: the playback rate from this point of the clip onwards. Between
 // two keys the rate changes linearly, which is what makes a ramp.
 struct SpeedKey {
@@ -127,6 +144,19 @@ struct Clip {
     double audioGain = 1.0;         // 0..2
     double fadeIn = 0.0;            // seconds
     double fadeOut = 0.0;           // seconds
+    FadeCurve fadeInCurve = FadeCurve::Linear;
+    FadeCurve fadeOutCurve = FadeCurve::Linear;
+    // Where the clip sits between the speakers, and its envelope. The track has
+    // its own pan; the two add up, so a clip can sit right inside a track that
+    // leans left.
+    double pan = 0.0;               // -1 left .. +1 right
+    std::vector<PanKey> panKeys;
+    // The volume envelope. With no points the fader is flat, which is what the
+    // strip shows as a straight line.
+    std::vector<VolKey> volKeys;
+    // Locked clips cannot be moved or trimmed by a drag, so a finished element
+    // stays where it was put while the rest of the timeline is worked on.
+    bool locked = false;
     double gate = 0.0;              // 0..1 noise gate threshold
     double bass = 0.0;              // dB, -12..12
     double treble = 0.0;            // dB, -12..12
@@ -173,6 +203,15 @@ struct Marker {
     std::string name;
 };
 
+// The pan a clip asks for at `local` seconds into itself: the envelope when it
+// has points, the static value otherwise.
+double panAt(const Clip& c, double local);
+// The gain a fade curve gives at `p` (0 = start of the fade, 1 = end).
+double fadeCurveValue(FadeCurve curve, double p);
+// The combined fade gain at `local` seconds into the clip, 0..1.
+double fadeGainAt(const Clip& c, double local);
+// The volume a clip asks for at `local` seconds into itself.
+double volumeAt(const Clip& c, double local);
 // Seconds into the source that a clip shows at `local` seconds into itself:
 // the integral of the speed curve, so a ramp reads faster and faster.
 double clipSourceOffset(const Clip& c, double local);

@@ -4,6 +4,7 @@
 #include "media/Lut.h"
 #include "media/Streams.h"
 #include "core/Chart.h"
+#include "ui/Blend.h"
 #include "ui/Overlay.h"
 #include "ui/Painter.h"
 
@@ -27,24 +28,6 @@ inline bool gradeNeutral(const Grade& g) {
            g.vignette <= 0.01 && g.grain <= 0.01 && g.pixelate <= 0.01 && g.vhs <= 0.01 &&
            g.maskW <= 0.0 && g.lutPath.empty() && g.lumaKey <= 0.001 &&
            g.curveShadows == 0.0 && g.curveMids == 0.0 && g.curveHighlights == 0.0;
-}
-
-inline uint32_t blendPixel(uint32_t dst, uint32_t src, int a, int mode) {
-    if (a <= 0) return dst;
-    int sr = (src >> 16) & 255, sg = (src >> 8) & 255, sb = src & 255;
-    int dr = (dst >> 16) & 255, dg = (dst >> 8) & 255, db = dst & 255;
-    int r = sr, g = sg, b = sb;
-    switch (mode) {
-        case 1: r = std::min(255, dr + sr); g = std::min(255, dg + sg); b = std::min(255, db + sb); break;
-        case 2: r = dr * sr / 255; g = dg * sg / 255; b = db * sb / 255; break;
-        case 3: r = 255 - (255 - dr) * (255 - sr) / 255;
-                g = 255 - (255 - dg) * (255 - sg) / 255;
-                b = 255 - (255 - db) * (255 - sb) / 255; break;
-        default: break;
-    }
-    if (a >= 255) return rgb(r, g, b);
-    return rgb((r * a + dr * (255 - a)) / 255, (g * a + dg * (255 - a)) / 255,
-               (b * a + db * (255 - a)) / 255);
 }
 
 // Light falling on the frame: a soft radial brightening from the centre out.
@@ -185,7 +168,10 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
     cy += offY;
     scale *= extraScale;
     double rot = (rotDeg + extraRot) * 3.14159265358979 / 180.0;
-    double alpha = std::max(0.0, std::min(1.0, c.opacity * animOpacity * extraAlpha));
+    // A fade at the clip's edge dims the picture with the same curve the sound
+    // uses, so a clip's fade in and its fade out are one idea, not two.
+    double fade = fadeGainAt(c, t - c.start);
+    double alpha = std::max(0.0, std::min(1.0, c.opacity * animOpacity * extraAlpha * fade));
     int a255 = (int)std::lround(alpha * 255.0);
 
     if (c.type == ClipType::Text) {

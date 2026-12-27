@@ -7,6 +7,70 @@
 
 namespace goby {
 
+double panAt(const Clip& c, double local) {
+    if (c.panKeys.empty()) return c.pan;
+    const PanKey* a = &c.panKeys.front();
+    const PanKey* b = &c.panKeys.back();
+    if (local <= a->t) return a->pan;
+    if (local >= b->t) return b->pan;
+    for (size_t i = 0; i + 1 < c.panKeys.size(); ++i)
+        if (local >= c.panKeys[i].t && local <= c.panKeys[i + 1].t) {
+            a = &c.panKeys[i];
+            b = &c.panKeys[i + 1];
+            break;
+        }
+    double span = b->t - a->t;
+    double f = span > 1e-9 ? (local - a->t) / span : 0.0;
+    f = std::max(0.0, std::min(1.0, f));
+    return a->pan + (b->pan - a->pan) * f;
+}
+
+double fadeCurveValue(FadeCurve curve, double p) {
+    if (p <= 0.0) return 0.0;
+    if (p >= 1.0) return 1.0;
+    switch (curve) {
+        case FadeCurve::EaseIn: return p * p;
+        case FadeCurve::EaseOut: return 1.0 - (1.0 - p) * (1.0 - p);
+        case FadeCurve::SCurve: return p * p * (3.0 - 2.0 * p);
+        case FadeCurve::Linear:
+        default: return p;
+    }
+}
+
+double volumeAt(const Clip& c, double local) {
+    if (c.volKeys.empty()) return c.audioGain;
+    const VolKey* a = &c.volKeys.front();
+    const VolKey* b = &c.volKeys.back();
+    if (local <= a->t) return a->gain;
+    if (local >= b->t) return b->gain;
+    for (size_t i = 0; i + 1 < c.volKeys.size(); ++i)
+        if (local >= c.volKeys[i].t && local <= c.volKeys[i + 1].t) {
+            a = &c.volKeys[i];
+            b = &c.volKeys[i + 1];
+            break;
+        }
+    double span = b->t - a->t;
+    double f = span > 1e-9 ? (local - a->t) / span : 0.0;
+    f = std::max(0.0, std::min(1.0, f));
+    return a->gain + (b->gain - a->gain) * f;
+}
+
+double fadeGainAt(const Clip& c, double local) {
+    double g = 1.0;
+    if (c.fadeIn > 1e-6 && local < c.fadeIn) {
+        double p = local / c.fadeIn;
+        g *= fadeCurveValue(c.fadeInCurve, std::max(0.0, std::min(1.0, p)));
+    }
+    if (c.fadeOut > 1e-6) {
+        double fromEnd = c.duration - local;
+        if (fromEnd < c.fadeOut) {
+            double p = fromEnd / c.fadeOut;
+            g *= fadeCurveValue(c.fadeOutCurve, std::max(0.0, std::min(1.0, p)));
+        }
+    }
+    return std::max(0.0, std::min(1.0, g));
+}
+
 double clipSourceOffset(const Clip& c, double local) {
     if (local <= 0.0) return 0.0;
     if (c.speedKeys.empty()) return local * c.speed;

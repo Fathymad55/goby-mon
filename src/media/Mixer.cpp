@@ -95,16 +95,19 @@ void processClipAudio(const Clip& c, std::vector<float>& s) {
         }
     }
 
-    // Fades, then the clip's own fader.
-    size_t fadeInFrames = (size_t)std::max(0.0, c.fadeIn * kMixRate);
-    size_t fadeOutFrames = (size_t)std::max(0.0, c.fadeOut * kMixRate);
+    // Fades, the clip's own fader, and its pan: the pan follows the clip's
+    // envelope, so the sound can move across the stereo field inside one clip.
+    // A balance law, not a boost: turning toward one side never makes that side
+    // louder than the clip already was, so the mix does not jump when a pan
+    // point moves.
     for (size_t i = 0; i < frames; ++i) {
-        float g = (float)c.audioGain;
-        if (fadeInFrames > 0 && i < fadeInFrames) g *= (float)i / (float)fadeInFrames;
-        if (fadeOutFrames > 0 && i + fadeOutFrames > frames)
-            g *= (float)(frames - i) / (float)fadeOutFrames;
-        s[i * 2] *= g;
-        s[i * 2 + 1] *= g;
+        double local = (double)i / (double)kMixRate;
+        float g = (float)(volumeAt(c, local) * fadeGainAt(c, local));
+        double pan = std::max(-1.0, std::min(1.0, panAt(c, local)));
+        float lg = (float)(g * (pan > 0.0 ? 1.0 - pan : 1.0));
+        float rg = (float)(g * (pan < 0.0 ? 1.0 + pan : 1.0));
+        s[i * 2] *= lg;
+        s[i * 2 + 1] *= rg;
     }
 
     // Normalise: bring the loudest peak up to 0.89 (about -1 dBFS).
