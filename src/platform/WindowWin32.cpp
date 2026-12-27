@@ -134,6 +134,20 @@ private:
                 self->pending_ = e;
                 return 0;
             }
+            case WM_MOUSEWHEEL: {
+                InputEvent e;
+                e.type = InputEvent::Wheel;
+                int delta = GET_WHEEL_DELTA_WPARAM(wp);
+                e.wheel = delta > 0 ? 1 : -1;
+                POINT pt;
+                pt.x = (short)LOWORD(lp);
+                pt.y = (short)HIWORD(lp);
+                ScreenToClient(hwnd, &pt);
+                e.x = pt.x;
+                e.y = pt.y;
+                self->pending_ = e;
+                return 0;
+            }
             case WM_KEYDOWN: {
                 int key = Key::Unknown;
                 switch (wp) {

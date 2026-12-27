@@ -64,6 +64,13 @@ public:
             XNextEvent(dpy, &e);
             switch (e.type) {
                 case ButtonPress:
+                    if (e.xbutton.button == 4 || e.xbutton.button == 5) {
+                        ev.type = InputEvent::Wheel;
+                        ev.x = e.xbutton.x;
+                        ev.y = e.xbutton.y;
+                        ev.wheel = e.xbutton.button == 4 ? 1 : -1;
+                        return true;
+                    }
                     ev.type = InputEvent::MouseDown;
                     ev.x = e.xbutton.x; ev.y = e.xbutton.y; ev.button = e.xbutton.button;
                     return true;

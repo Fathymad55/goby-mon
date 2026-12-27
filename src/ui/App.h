@@ -123,6 +123,7 @@ private:
         int timelineH = 300;
         int rulerH = 28;
         int laneX = 124;       // fixed track-header column
+        int statusH = 26;      // information strip along the bottom
         int trackH = 60;
         int timelineTop = 0;
         int transportTop = 0;
@@ -207,6 +208,9 @@ private:
     int hoverAction_ = ActNone;   // which control the pointer is over
     double hoverAlpha_ = 0.0;     // 0..1, animated so hover fades in
     int activeTab_ = 1;           // tab strip above the left panel
+    double tabAnim_ = 1.0;        // animated position of the tab indicator
+    int inspectorScroll_ = 0;     // pixels scrolled inside the inspector
+    void drawStatusBar(Painter& p, const Layout& L);
 
     enum class Drag { None, Clip, Scrub, TrimLeft, TrimRight, Layer };
     Drag drag_ = Drag::None;

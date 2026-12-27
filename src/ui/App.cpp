@@ -151,8 +151,8 @@ App::Layout App::layout() const {
     Layout L;
     // The timeline takes a third of the window at most: the preview keeps the
     // room it needs to stay the biggest thing on screen.
-    L.timelineH = std::max(200, std::min(320, (height_ - L.headerH - L.transportH) * 38 / 100));
-    L.timelineTop = height_ - L.timelineH;
+    L.timelineH = std::max(180, std::min(320, (height_ - L.headerH - L.transportH) * 34 / 100));
+    L.timelineTop = height_ - L.statusH - L.timelineH;
     L.transportTop = L.timelineTop - L.transportH;
     L.contentTop = L.headerH + L.menuH;
     L.contentBottom = L.transportTop;
@@ -1003,6 +1003,15 @@ void App::handleEvent(const InputEvent& ev) {
             }
             break;
         }
+        case InputEvent::Wheel: {
+            if (ev.x >= width_ - L.rightW) {
+                inspectorScroll_ = std::max(0, inspectorScroll_ - ev.wheel * 40);
+            } else if (ev.y >= L.timelineTop) {
+                scroll_ = std::max(0.0, scroll_ - ev.wheel * (40.0 / zoom_));
+            }
+            dirty_ = true;
+            break;
+        }
         case InputEvent::MouseUp:
             if (drag_ != Drag::None) { drag_ = Drag::None; dirty_ = true; }
             break;
@@ -1083,6 +1092,14 @@ void App::handleEvent(const InputEvent& ev) {
 void App::update() {
     if (exporting_) dirty_ = true;
     {
+        // The tab indicator slides to the active tab instead of jumping.
+        if (std::fabs(tabAnim_ - (double)activeTab_) > 0.01) {
+            double d = (double)activeTab_ - tabAnim_;
+            tabAnim_ += d * 0.35;
+            dirty_ = true;
+        }
+    }
+    {
         // Hover fades in over ~130 ms instead of snapping.
         double target = hoverAction_ != ActNone ? 1.0 : 0.0;
         if (std::fabs(hoverAlpha_ - target) > 0.01) {
@@ -1129,6 +1146,7 @@ void App::draw() {
     drawInspector(p, L);
     drawTransport(p, L);
     drawTimeline(p, L);
+    drawStatusBar(p, L);
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
     if (exportDialog_) drawExportDialog(p, L);
@@ -1228,6 +1246,22 @@ void App::drawDropdown(Painter& p, const Layout& L) {
     }
 }
 
+void App::drawStatusBar(Painter& p, const Layout& L) {
+    int y = height_ - L.statusH;
+    p.fillRect(0, y, width_, L.statusH, kPanelAlt);
+    p.hline(0, width_, y, kBorder);
+    int clips = 0;
+    for (const auto& tr : model_.tracks) clips += (int)tr.clips.size();
+
+    // Right to left: project length, clips, playhead, then the last message.
+    std::string right = "المدة " + timecode(model_.duration()) + "   ·   " +
+                        std::to_string(clips) + " مقطع   ·   المؤشر " + timecode(currentTime());
+    p.textRight(right, width_ - 14, y + 8, 11, kTextDim);
+    std::string left = exportStatus_.empty() ? "جاهز" : exportStatus_;
+    p.text(left, 14, y + 8, 11, exportStatus_.empty() ? kTextOff
+                                                     : (exportOk_ ? kGreen : kPlayhead));
+}
+
 void App::drawPanelShadow(Painter& p, int x, int y, int w, int h) {
     // Two soft lines under a panel edge: enough to lift it off the background
     // without drawing a heavy border.
@@ -1244,9 +1278,11 @@ void App::drawTabStrip(Painter& p, const Layout& L) {
     for (int i = 0; i < 5; ++i) {
         int w = p.textWidth(names[i], 12, true) + 22;
         bool on = (activeTab_ == i);
-        if (on) {
+        double dist = std::fabs(tabAnim_ - (double)i);
+        if (dist < 1.0) {
+            int fade = (int)std::lround((1.0 - dist) * 255);
             p.fillRect(x - w, y + 4, w, 30, kPanelAlt);
-            p.fillRect(x - w, y + 32, w, 3, kAccent);
+            p.fillRectAlpha(x - w, y + 32, w, 3, kAccent, fade);
         }
         p.textCentered(names[i], x - w / 2, y + 12, 12, on ? kText : kTextDim, on);
         int hot = ActNone;
@@ -1396,9 +1432,14 @@ void App::drawInspector(Painter& p, const Layout& L) {
     p.fillRect(x, y, w, h, kPanel);
     p.vline(x, y, y + h, kBorder);
     p.fillRect(x, y, w, 30, kPanelAlt);
+    y -= inspectorScroll_;
     p.hline(x, x + w, y + 29, kBorder);
     p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kGreen);
     p.textRight("الخصائص", x + w - 14, y + 8, 12, kText, true);
+    if (inspectorScroll_ > 0) {
+        // A hairline scroll indicator: the panel scrolls with the wheel.
+        p.fillRect(x + w - 3, y + 40, 2, 60, kAccent);
+    }
 
     Clip* c = nullptr;
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
@@ -1741,6 +1782,18 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                     p.fillRect(x0 + 4 + b * 3, cy + ch - 5 - bh, 2, bh, rgb(0x9d, 0xe0, 0xb8));
                 }
             }
+        }
+    }
+
+    // The strip under the last lane is a button, not dead space.
+    {
+        int usedH = (int)model_.tracks.size() * L.trackH;
+        int ay = lanesTop + usedH;
+        if (ay + 28 < top + L.timelineH) {
+            p.fillRect(0, ay, L.laneX, 28, kPanel);
+            p.textRight("+ مسار جديد", L.laneX - 14, ay + 7, 11, kTextDim);
+            p.fillRect(L.laneX, ay, width_ - L.laneX, 28, rgb(0x16, 0x19, 0x1e));
+            addHot(0, ay, L.laneX, 28, ActAddVideoTrack, true);
         }
     }
 

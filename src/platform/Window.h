@@ -13,13 +13,14 @@ enum { Unknown = 0, Space = 1, Left = 2, Right = 3, Home = 4, Escape = 5, Delete
 }
 
 struct InputEvent {
-    enum Type { NoEvent, MouseDown, MouseUp, MouseMove, KeyDown, WindowClose } type = NoEvent;
+    enum Type { NoEvent, MouseDown, MouseUp, MouseMove, KeyDown, Wheel, WindowClose } type = NoEvent;
     int x = 0, y = 0;
     int button = 0;
     int key = Key::Unknown;
     char32_t ch = 0;        // printable character for text fields, 0 if none
     bool shift = false;
     bool ctrl = false;
+    int wheel = 0;          // +1 up, -1 down
 };
 
 class Window {
