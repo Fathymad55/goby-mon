@@ -3,6 +3,8 @@
 #include "media/Exporter.h"
 #include "platform/Paths.h"
 #include "core/Project.h"
+
+#include <fstream>
 #include "core/FadePresets.h"
 #include "media/Lut.h"
 #include "media/Mixer.h"
@@ -521,9 +523,276 @@ void App::applyDemoM8() {
     activeTab_ = 0;
 }
 
+namespace {
+
+// The kind of file a path is, from its extension: the bin groups by this, and
+// an import decides its track from it.
+int kindForPath(const std::string& path) {
+    std::string ext;
+    size_t dot = path.find_last_of('.');
+    if (dot != std::string::npos) ext = path.substr(dot + 1);
+    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
+    if (ext == "mp3" || ext == "wav" || ext == "m4a" || ext == "wma" || ext == "aac" ||
+        ext == "flac" || ext == "ogg")
+        return 1;
+    if (ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "bmp" || ext == "gif" ||
+        ext == "tif" || ext == "tiff" || ext == "webp")
+        return 2;
+    if (ext == "txt" || ext == "srt" || ext == "ass" || ext == "vtt") return 3;
+    return 0;
+}
+
+std::string fileStem(const std::string& path) {
+    size_t slash = path.find_last_of("/\\");
+    return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+} // namespace
+
+void App::addToBin(const std::string& path, int kind, double duration) {
+    if (path.empty()) return;
+    for (auto& m : mediaBin_) {
+        if (m.path == path) {
+            if (duration > 0.0 && m.duration <= 0.0) m.duration = duration;
+            return;
+        }
+    }
+    MediaItem item;
+    item.path = path;
+    item.name = fileStem(path);
+    item.kind = kind;
+    item.duration = duration;
+    std::ifstream probe(path, std::ios::binary);
+    item.missing = !probe.good();
+    mediaBin_.push_back(item);
+}
+
+// The bin is the project's own files. A file that is imported but not placed
+// yet stays in it, which is what a bin is for.
+void App::refreshMediaBin() {
+    for (auto& m : mediaBin_) m.uses = 0;
+    for (const auto& tr : model_.tracks) {
+        for (const auto& c : tr.clips) {
+            if (c.srcPath.empty()) continue;
+            int kind = c.type == ClipType::Image ? 2
+                     : c.kind == TrackKind::Audio ? 1
+                     : c.type == ClipType::Audio ? 1 : 0;
+            addToBin(c.srcPath, kind, c.duration);
+            for (auto& m : mediaBin_)
+                if (m.path == c.srcPath) ++m.uses;
+        }
+    }
+}
+
+int App::trackForKind(int kind) const {
+    // Video and images want a picture track, sound wants an audio track; the
+    // first unlocked one of that kind wins.
+    TrackKind want = kind == 1 ? TrackKind::Audio : TrackKind::Video;
+    for (int i = 0; i < (int)model_.tracks.size(); ++i)
+        if (model_.tracks[i].kind == want && !model_.tracks[i].locked) return i;
+    return -1;
+}
+
+int App::insertMedia(const std::string& path, int kind, int track, double at) {
+    if (path.empty()) return -1;
+    if (track < 0 || track >= (int)model_.tracks.size()) track = trackForKind(kind);
+    if (track < 0) return -1;
+    if (model_.tracks[track].locked) return -1;
+    at = std::max(0.0, at);
+    int idx = -1;
+    if (kind == 2) {
+        idx = model_.addImageClip(track, at, settings_.defaultImageSeconds, path);
+    } else if (kind == 1) {
+        // Sound goes on as a clip whose track carries the audio.
+        Clip c;
+        c.id = model_.newClipId("audio");
+        c.name = fileStem(path);
+        c.srcPath = path;
+        c.kind = TrackKind::Audio;
+        c.type = ClipType::Video;   // the file is decoded; the track is audio
+        c.start = at;
+        c.duration = 5.0;
+        c.color = 0xff3f9e6b;
+        model_.tracks[track].clips.push_back(c);
+        idx = (int)model_.tracks[track].clips.size() - 1;
+    } else {
+        idx = model_.addImageClip(track, at, 5.0, path);   // same insert, picture kind
+        if (idx >= 0) {
+            model_.tracks[track].clips[idx].type = ClipType::Video;
+            model_.tracks[track].clips[idx].name = fileStem(path);
+        }
+    }
+    if (idx >= 0) {
+        selectClip(track, idx);
+        addToBin(path, kind, model_.tracks[track].clips[idx].duration);
+        refreshMediaBin();
+        dirty_ = true;
+    }
+    return idx;
+}
+
+void App::importPath(const std::string& path) {
+    if (path.empty()) return;
+    int kind = kindForPath(path);
+    if (kind == 3) {
+        // A text or subtitle file becomes timed caption clips.
+        std::string err;
+        int track = trackForKind(0);
+        if (track < 0) return;
+        pushUndo();
+        int n = 0;
+        std::string ext = path.substr(path.find_last_of('.') + 1);
+        for (char& ch : ext) ch = (char)std::tolower((unsigned char)ch);
+        if (ext == "srt") {
+            n = model_.importSrt(track, path, &err);
+        } else {
+            std::ifstream f(path);
+            std::string all, line;
+            while (std::getline(f, line)) {
+                if (!all.empty()) all += "\n";
+                all += line;
+            }
+            if (!all.empty()) {
+                int idx = model_.addTextBlock(track, currentTime(), all, 42, 2.5);
+                n = idx >= 0 ? 1 : 0;
+            }
+        }
+        exportOk_ = n > 0;
+        exportStatus_ = n > 0 ? ("تم الاستيراد: " + std::to_string(n) + " مقطع")
+                              : ("فشل الاستيراد: " + err);
+        addToBin(path, 3, 0.0);
+        refreshMediaBin();
+        dirty_ = true;
+        return;
+    }
+    int track = trackForKind(kind);
+    if (track < 0) {
+        exportOk_ = false;
+        exportStatus_ = "مفيش تراك مناسب للاستيراد";
+        return;
+    }
+    pushUndo();
+    int idx = insertMedia(path, kind, track, currentTime());
+    exportOk_ = idx >= 0;
+    exportStatus_ = idx >= 0 ? ("تم استيراد " + fileStem(path)) : "فشل الاستيراد";
+}
+
+// True when runAction has a branch for this action. The menus are checked
+// against this list, so a menu item that was added without a handler fails a
+// test instead of looking like a working button.
+int App::visibleBinCount() const {
+    if (mediaQuery_.empty()) return (int)mediaBin_.size();
+    int n = 0;
+    for (const auto& m : mediaBin_)
+        if (m.name.find(mediaQuery_) != std::string::npos) ++n;
+    return n;
+}
+
+bool App::everyMenuItemHandled(std::string* missing) const {
+    for (const auto& m : menus_)
+        for (const auto& it : m.items) {
+            if (it.separator || it.action == ActNone) continue;
+            if (!actionHandled(it.action)) {
+                if (missing) *missing = it.label;
+                return false;
+            }
+        }
+    return true;
+}
+
+bool App::actionHandled(int action) const {
+    switch (action) {
+        case ActQuit: case ActPlayPause: case ActSplit: case ActDuplicate: case ActDelete:
+        case ActZoomIn: case ActZoomOut: case ActToggleSnap: case ActAddVideoTrack:
+        case ActAddAudioTrack: case ActAddText: case ActTextEdit: case ActAbout:
+        case ActExport: case ActExportStart: case ActExportCancel: case ActUndo: case ActRedo:
+        case ActSaveProject: case ActOpenProject: case ActImportImage: case ActImportMedia:
+        case ActImportTextFile: case ActSrtImport: case ActTextLong: case ActSwapMedia:
+        case ActImportLut: case ActSafeAreas: case ActExportAss: case ActSaveTemplate:
+        case ActLoadTemplate: case ActBinInsertHere: case ActBinRemove: case ActBinFocusSearch:
+        case ActSettingsOpen: case ActSetThemeNext: case ActThemeDark: case ActThemeNeutral:
+        case ActGroup: case ActUngroup: case ActSelectAll: case ActClearSel:
+        case ActRippleDelete: case ActOpenGap: case ActMotionPath: case ActCallout:
+        case ActAnimSavePreset: case ActAnimApplyPreset: case ActScopes: case ActZoomFit:
+        case ActExportWav: case ActExportGif: case ActExportMp3: case ActClipLock:
+        case ActDetectBeats: case ActMaskKey: case ActMaskClearKeys: case ActMaskInvert:
+        case ActFadeLibSave: case ActNormalize:
+            return true;
+        default: break;
+    }
+    if (action >= ActToolModuleFirst && action < ActToolModuleFirst + 32) return true;
+    if (action >= ActMaskShapeFirst && action < ActMaskShapeFirst + 8) return true;
+    if (action >= ActMaskPresetFirst && action < ActMaskPresetFirst + 8) return true;
+    if (action >= ActFadeLibFirst && action < ActFadeLibFirst + 32) return true;
+    if (action >= ActGroupBlendFirst && action < ActGroupBlendFirst + 32) return true;
+    if (action >= ActBlendFirst && action < ActBlendFirst + 17) return true;
+    if (action >= ActTextStyleFirst && action < ActTextStyleFirst + 8) return true;
+    if (action >= ActTransitionFirst && action <= ActTransitionNone) return true;
+    if (action >= ActCamFirst && action < ActCamFirst + 8) return true;
+    if (action >= ActTrackMuteFirst && action < ActTrackMuteFirst + 32) return true;
+    if (action >= ActTrackSoloFirst && action < ActTrackSoloFirst + 32) return true;
+    if (action >= ActTrackLockFirst && action < ActTrackLockFirst + 32) return true;
+    if (action >= ActTrackHideFirst && action < ActTrackHideFirst + 32) return true;
+    if (action >= ActToolFirst && action < ActToolFirst + 8) return true;
+    return false;
+}
+
+void App::dropPaths(const std::vector<std::string>& paths, int x, int y) {
+    if (paths.empty()) return;
+    Layout L = layout();
+    bool overTimeline = y >= L.timelineTop + L.rulerH && x >= L.laneX;
+    bool overBin = x < L.leftW && y < L.timelineTop;
+    if (!overTimeline) {
+        // On the bin (or anywhere else): the files join the library only.
+        for (const auto& path : paths) addToBin(path, kindForPath(path), 0.0);
+        refreshMediaBin();
+        if (overBin)
+            exportStatus_ = "تم إضافة " + std::to_string(paths.size()) + " ملف للمكتبة";
+        dirty_ = true;
+        return;
+    }
+    // On the timeline: each file becomes a clip where it was dropped, laid one
+    // after another so two files never land on top of each other.
+    int track = trackAtY(y, L);
+    if (track < 0 || track >= (int)model_.tracks.size()) track = -1;
+    double at = timeAtX(x);
+    pushUndo();
+    int placed = 0;
+    for (const auto& path : paths) {
+        int kind = kindForPath(path);
+        if (kind == 3) {
+            importPath(path);
+            ++placed;
+            continue;
+        }
+        int useTrack = track >= 0 ? track : trackForKind(kind);
+        int idx = insertMedia(path, kind, useTrack, at);
+        if (idx >= 0) {
+            ++placed;
+            const Clip& c = model_.tracks[useTrack].clips[idx];
+            at = c.start + c.duration;
+        }
+    }
+    exportOk_ = placed > 0;
+    exportStatus_ = "تم إضافة " + std::to_string(placed) + " ملف من السحب";
+    dirty_ = true;
+}
+
 void App::applyDemoMenus() {
     applyDemoM8();
     menusDemo_ = true;
+}
+
+void App::applyDemoBin() {
+    applyDemoM6();
+    binDemo_ = true;
+    activeTab_ = 0;   // the media bin
+    seek(2.0);
+    // Two more files in the library, brought in the same way a desktop drop
+    // does, so the video shows the real path and not a staged list.
+    std::vector<std::string> extra = {mediaA_, mediaB_};
+    dropPaths(extra, 120, 200);
+    refreshMediaBin();
 }
 
 void App::scriptTick(double now) {
@@ -534,6 +803,76 @@ void App::scriptTick(double now) {
     double t = now - scriptStart_;
     int step = (int)(t / 3.0);
     if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
+    if (binDemo_) {
+        // The bin, used the way a person uses it: drag a file out onto a track,
+        // double-click another, drop two from the desktop, then the row menu.
+        if (step == scriptStep_) return;
+        scriptStep_ = step;
+        Layout L = layout();
+        auto click = [this](int x, int y, int button, bool down) {
+            InputEvent e;
+            e.type = down ? InputEvent::MouseDown : InputEvent::MouseUp;
+            e.x = x;
+            e.y = y;
+            e.button = button;
+            handleEvent(e);
+        };
+        auto move = [this](int x, int y) {
+            InputEvent e;
+            e.type = InputEvent::MouseMove;
+            e.x = x;
+            e.y = y;
+            handleEvent(e);
+        };
+        switch (step) {
+            case 1:
+                if (!binRows_.empty()) {
+                    const BinRow& r = binRows_.front();
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, true);
+                }
+                break;
+            case 2:
+                // Drag it out and drop it on the second video track.
+                move(L.laneX + 260, L.timelineTop + L.rulerH + trackH_ + trackH_ / 2);
+                break;
+            case 3:
+                click(L.laneX + 260, L.timelineTop + L.rulerH + trackH_ + trackH_ / 2, 1, false);
+                break;
+            case 4:
+                // Double-click the next row: it lands at the playhead.
+                if (binRows_.size() > 1) {
+                    const BinRow& r = binRows_[1];
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, true);
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, false);
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, true);
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, false);
+                }
+                break;
+            case 5: {
+                // Two files dropped straight onto the timeline.
+                std::vector<std::string> files = {mediaA_, mediaB_};
+                dropPaths(files, L.laneX + 620, L.timelineTop + L.rulerH + trackH_ / 2);
+                break;
+            }
+            case 6:
+                if (!binRows_.empty()) {
+                    const BinRow& r = binRows_.back();
+                    click(r.x + r.w / 2, r.y + r.h / 2, 3, true);
+                    click(r.x + r.w / 2, r.y + r.h / 2, 3, false);
+                }
+                break;
+            case 7:
+                if (!binRows_.empty()) {
+                    const BinRow& r = binRows_.front();
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, true);
+                    click(r.x + r.w / 2, r.y + r.h / 2, 1, false);
+                }
+                break;
+            default: break;
+        }
+        dirty_ = true;
+        return;
+    }
     if (menusDemo_) {
         // Each menu opens, holds long enough to read, then closes.
         if (step == scriptStep_) return;
@@ -1713,6 +2052,70 @@ void App::runAction(int action) {
             FadeCurve& f = action == ActFadeCurveIn ? c->fadeInCurve : c->fadeOutCurve;
             f = (FadeCurve)(((int)f + 1) % (int)FadeCurve::Count);
         }
+    } else if (action == ActImportImage) {
+        openDialog(DialogMode::Image);
+    } else if (action == ActImportMedia) {
+        openDialog(DialogMode::Media);
+    } else if (action == ActImportTextFile) {
+        openDialog(DialogMode::TextFile);
+    } else if (action == ActSrtImport) {
+        openDialog(DialogMode::Srt);
+    } else if (action == ActTextLong) {
+        openDialog(DialogMode::TextBlock);
+    } else if (action == ActSwapMedia) {
+        openDialog(DialogMode::SwapMedia);
+    } else if (action == ActImportLut) {
+        openDialog(DialogMode::Lut);
+    } else if (action == ActSafeAreas) {
+        safeAreas_ = !safeAreas_;
+        exportStatus_ = safeAreas_ ? "مناطق الأمان ظاهرة" : "مناطق الأمان مخفية";
+        dirty_ = true;
+    } else if (action == ActExportAss) {
+        std::string path = executableDir() + "goby-captions.ass";
+        bool ok = exportAss(model_, path);
+        exportOk_ = ok;
+        exportStatus_ = ok ? ("تم تصدير الترجمة: " + path) : "فشل تصدير الترجمة";
+    } else if (action == ActSaveTemplate) {
+        std::string path = executableDir() + "goby-template.goby";
+        std::string err;
+        bool ok = saveProject(model_, path, &err);
+        exportOk_ = ok;
+        exportStatus_ = ok ? ("تم حفظ القالب: " + path) : ("فشل حفظ القالب: " + err);
+    } else if (action == ActLoadTemplate) {
+        std::string path = executableDir() + "goby-template.goby";
+        std::string err;
+        TimelineModel loaded;
+        if (loadProject(path, loaded, &err)) {
+            pushUndo();
+            model_ = loaded;
+            selTrack_ = selClip_ = -1;
+            selIds_.clear();
+            exportOk_ = true;
+            exportStatus_ = "تم تطبيق القالب";
+            refreshMediaBin();
+        } else {
+            exportOk_ = false;
+            exportStatus_ = "مفيش قالب محفوظ: " + err;
+        }
+        dirty_ = true;
+    } else if (action == ActBinInsertHere) {
+        if (mediaSel_ >= 0 && mediaSel_ < (int)mediaBin_.size()) {
+            const MediaItem& m = mediaBin_[mediaSel_];
+            pushUndo();
+            int idx = insertMedia(m.path, m.kind, trackForKind(m.kind), currentTime());
+            exportOk_ = idx >= 0;
+            exportStatus_ = idx >= 0 ? ("تم إضافة " + m.name + " عند المؤشر") : "فشل الإضافة";
+        }
+    } else if (action == ActBinRemove) {
+        if (mediaSel_ >= 0 && mediaSel_ < (int)mediaBin_.size()) {
+            std::string name = mediaBin_[mediaSel_].name;
+            mediaBin_.erase(mediaBin_.begin() + mediaSel_);
+            mediaSel_ = -1;
+            exportStatus_ = "تم حذف " + name + " من المكتبة";
+            dirty_ = true;
+        }
+    } else if (action == ActBinFocusSearch) {
+        mediaSearchFocus_ = true;
     } else if (action >= ActMaskShapeFirst && action < ActMaskShapeFirst + 8) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -2059,11 +2462,22 @@ void App::handleEvent(const InputEvent& ev) {
     Layout L = layout();
     switch (ev.type) {
         case InputEvent::MouseDown: {
-            if (ev.button != 1) break;
+            if (ev.button != 1 && ev.button != 3) break;
             // An open tool owns its panel: a click there is the tool's, and the
             // editor does not also treat it as a click on the timeline.
             if (toolTakesMouse(ev.x, ev.y, true, ev.shift)) break;
             dirty_ = true;
+            if (binMenuRow_ >= 0) {
+                bool onMenu = false;
+                for (const Hot& h : hots_)
+                    if (h.action == ActBinInsertHere || h.action == ActBinRemove)
+                        if (ev.x >= h.x && ev.x < h.x + h.w && ev.y >= h.y && ev.y < h.y + h.h)
+                            onMenu = true;
+                if (!onMenu) {
+                    binMenuRow_ = -1;
+                    dirty_ = true;
+                }
+            }
             // A slider owns its rect: drag on the track, click the field to type.
             for (int si = (int)sliders_.size() - 1; si >= 0; --si) {
                 const SliderHot& sh = sliders_[si];
@@ -2211,6 +2625,41 @@ void App::handleEvent(const InputEvent& ev) {
                     break;
                 }
             }
+            // The media bin owns clicks on its rows: select, drag out, or the
+            // right button for the row's own menu.
+            if (activeTab_ == 0 && ev.x < L.leftW && ev.y < L.timelineTop) {
+                for (int i = (int)binRows_.size() - 1; i >= 0; --i) {
+                    const BinRow& r = binRows_[i];
+                    if (ev.x < r.x || ev.x >= r.x + r.w || ev.y < r.y || ev.y >= r.y + r.h)
+                        continue;
+                    mediaSel_ = r.index;
+                    if (ev.button == 3) {
+                        binMenuRow_ = r.index;
+                        binMenuX_ = ev.x;
+                        binMenuY_ = ev.y;
+                        dirty_ = true;
+                        break;
+                    }
+                    double now2 = clockNow();
+                    bool dbl = lastBinRow_ == r.index && lastBinClickAt_ >= 0.0 &&
+                               now2 - lastBinClickAt_ < 0.4;
+                    lastBinRow_ = r.index;
+                    lastBinClickAt_ = now2;
+                    if (dbl) {
+                        // A double-click puts it on the timeline at the playhead.
+                        runAction(ActBinInsertHere);
+                    } else {
+                        drag_ = Drag::MediaItem;
+                        dragMedia_ = r.index;
+                        dragLayerX_ = ev.x;
+                        dragLayerY_ = ev.y;
+                    }
+                    dirty_ = true;
+                    break;
+                }
+                if (drag_ == Drag::MediaItem || binMenuRow_ >= 0) break;
+            }
+
             // A click on a motion-path point starts dragging it.
             if (showMotionPath_ && ev.y < L.timelineTop && previewFrame_[2] > 0) {
                 Clip* pc = selectedClip();
@@ -2586,6 +3035,25 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::MouseUp:
+            if (drag_ == Drag::MediaItem) {
+                // Dropped on a lane: a clip at that time on that track. Dropped
+                // anywhere else, the drag simply ends.
+                if (ev.y >= L.timelineTop + L.rulerH && ev.x >= L.laneX &&
+                    dragMedia_ >= 0 && dragMedia_ < (int)mediaBin_.size()) {
+                    int track = trackAtY(ev.y, L);
+                    if (track >= 0 && track < (int)model_.tracks.size()) {
+                        const MediaItem m = mediaBin_[dragMedia_];
+                        pushUndo();
+                        int idx = insertMedia(m.path, m.kind, track, timeAtX(ev.x));
+                        exportOk_ = idx >= 0;
+                        exportStatus_ = idx >= 0 ? ("تم إضافة " + m.name) : "فشل الإضافة";
+                    }
+                }
+                drag_ = Drag::None;
+                dragMedia_ = -1;
+                dirty_ = true;
+                break;
+            }
             envDrag_ = EnvDrag::None;
             envPoint_ = -1;
             fadeDrag_ = 0;
@@ -2633,6 +3101,21 @@ void App::handleEvent(const InputEvent& ev) {
             }
             break;
         case InputEvent::KeyDown: {
+            if (mediaSearchFocus_ && dialogMode_ == DialogMode::None) {
+                if (ev.key == Key::Escape) {
+                    mediaQuery_.clear();
+                    mediaSearchFocus_ = false;
+                } else if (ev.key == Key::Delete) {
+                    mediaQuery_.clear();
+                } else if (ev.key == Key::Return) {
+                    mediaSearchFocus_ = false;
+                } else if (ev.ch && ev.ch >= 0x20) {
+                    // Arabic and Latin both arrive as code points.
+                    mediaQuery_ += (char)ev.ch;
+                }
+                dirty_ = true;
+                break;
+            }
             if (openToolModule_ >= 0) {
                 ToolModule* t = ToolRegistry::instance().get(openToolModule_);
                 if (t && t->isOpen() && t->onKey(ev.key, ev.ch, ev.shift)) {
@@ -2814,6 +3297,22 @@ void App::draw() {
     drawTransport(p, L);
     drawTimeline(p, L);
     drawStatusBar(p, L);
+    if (binMenuRow_ >= 0 && binMenuRow_ < (int)mediaBin_.size()) {
+        const MediaItem& m = mediaBin_[binMenuRow_];
+        const char* items[2] = {"إضافة عند المؤشر", "حذف من المكتبة"};
+        int acts[2] = {ActBinInsertHere, ActBinRemove};
+        int iw = 190, ih = 8 + 2 * 28;
+        int ix = std::min(binMenuX_, width_ - iw - 8);
+        int iy = std::min(binMenuY_, height_ - ih - 8);
+        p.fillRect(ix + 2, iy + 3, iw, ih, rgb(0x0b, 0x0d, 0x11));
+        p.fillRect(ix, iy, iw, ih, kMenuBg);
+        p.strokeRect(ix, iy, iw, ih, kBorder);
+        p.textRight(m.name, ix + iw - 12, iy + 4, 10, kTextDim, true);
+        for (int i = 0; i < 2; ++i) {
+            p.textRight(items[i], ix + iw - 14, iy + 22 + i * 28, 12, kText);
+            addHot(ix + 4, iy + 18 + i * 28, iw - 8, 26, acts[i], true);
+        }
+    }
     if (styleSheet_) drawStyleSheet(p);
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
@@ -3190,9 +3689,71 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
 
     section("الوسائط");
     if (activeTab_ == 0) {
-        row("opening.mp4", "00:08.00", ActNone, false, kAccent);
-        row("second.mp4", "00:06.50", ActNone, false, kAccent);
-        row("test-image.jpg", "صورة", ActNone, false, kAccent);
+        // The bin is the project's own files: what is on the timeline is in the
+        // bin, and what is imported but not placed yet stays too.
+        refreshMediaBin();
+        p.fillRoundRect(12, cy, w - 24, 28, 6, rgb(0x2c, 0x4a, 0x38));
+        drawIcon(p, Icon::Plus, 20, cy + 7, 14, rgb(0xa8, 0xe6, 0xc2));
+        p.textRight("استيراد فيديو أو صوت", w - 30, cy + 7, 12, rgb(0xa8, 0xe6, 0xc2), true);
+        addHot(12, cy, w - 24, 28, ActImportMedia, true);
+        cy += 34;
+
+        p.fillRoundRect(12, cy, w - 24, 26, 6,
+                        mediaSearchFocus_ ? rgb(0x2e, 0x3a, 0x48) : kPanelAlt);
+        p.textRight(mediaQuery_.empty() ? "بحث في المكتبة" : mediaQuery_, w - 22, cy + 6, 11,
+                    mediaQuery_.empty() ? kTextOff : kText);
+        addHot(12, cy, w - 24, 26, ActBinFocusSearch, true);
+        cy += 32;
+
+        binRows_.clear();
+        int shown = 0;
+        for (int i = 0; i < (int)mediaBin_.size(); ++i) {
+            const MediaItem& m = mediaBin_[i];
+            if (!mediaQuery_.empty() && m.name.find(mediaQuery_) == std::string::npos) continue;
+            int rh = 48;
+            if (cy + rh > L.contentBottom) break;
+            bool sel = mediaSel_ == i;
+            p.fillRoundRect(12, cy, w - 24, rh - 6, 6,
+                            sel ? rgb(0x2e, 0x3a, 0x48) : kPanelAlt);
+            int tw = 54, th = 30, tx = w - 76, ty = cy + 5;
+            p.fillRect(tx, ty, tw, th, rgb(0x12, 0x15, 0x19));
+            const std::vector<Thumb>* strip = nullptr;
+            for (const auto& tr : model_.tracks) {
+                for (const auto& c : tr.clips)
+                    if (c.srcPath == m.path && c.type != ClipType::Text) {
+                        strip = &thumbStripFor(c);
+                        break;
+                    }
+                if (strip) break;
+            }
+            if (strip && !strip->empty()) {
+                const Thumb& th0 = strip->front();
+                p.drawImageFit(th0.px.data(), th0.w, th0.h, tx + 1, ty + 1, tw - 2, th - 2);
+            } else {
+                Icon ki = m.kind == 1 ? Icon::ItemAudio : m.kind == 2 ? Icon::ItemImage
+                        : m.kind == 3 ? Icon::ItemText : Icon::ItemVideo;
+                drawIcon(p, ki, tx + tw / 2 - 8, ty + th / 2 - 8, 16, kTextDim);
+            }
+            p.fillRoundRect(tx + tw - 12, ty + th - 12, 11, 11, 2, goby::itemColor(m.kind));
+            p.textRight(m.name, w - 86, cy + 5, 11,
+                        m.missing ? rgb(0xe0, 0x9a, 0x9a) : kText, true);
+            char hint[64];
+            if (m.kind == 3) snprintf(hint, sizeof hint, "نص");
+            else if (m.kind == 2) snprintf(hint, sizeof hint, "صورة");
+            else snprintf(hint, sizeof hint, "%02d:%05.2f", (int)(m.duration / 60), m.duration - (int)(m.duration / 60) * 60);
+            p.textRight(hint, w - 86, cy + 24, 10, kTextDim);
+            p.text(std::to_string(m.uses) + "×", 18, cy + 24, 10,
+                   m.uses > 0 ? kTextDim : kTextOff);
+            if (m.missing) p.fillEllipse(24, cy + 10, 3, 3, rgb(0xe0, 0x9a, 0x9a));
+            binRows_.push_back(BinRow{12, cy, w - 24, rh - 6, i});
+            cy += rh;
+            ++shown;
+        }
+        if (shown == 0) {
+            p.textRight(mediaQuery_.empty() ? "المكتبة فاضية — استورد ملف" : "مفيش نتيجة",
+                        w - 22, cy + 6, 11, kTextOff);
+            cy += 26;
+        }
     }
 
     if (activeTab_ == 1) {
@@ -5017,7 +5578,8 @@ void App::openDialog(DialogMode mode) {
     dialogMode_ = mode;
     dialogFocused_ = true;
     dialogPath_.clear();
-    if (mode == DialogMode::Image || mode == DialogMode::Srt) {
+    if (mode == DialogMode::Image || mode == DialogMode::Srt || mode == DialogMode::Media ||
+        mode == DialogMode::TextFile) {
         size_t slash = mediaA_.find_last_of("/\\");
         if (slash != std::string::npos) dialogPath_ = mediaA_.substr(0, slash + 1);
     }
@@ -5033,7 +5595,9 @@ void App::confirmDialog() {
     for (int i = 0; i < (int)model_.tracks.size(); ++i)
         if (model_.tracks[i].kind == TrackKind::Video) { track = i; break; }
 
-    if (mode == DialogMode::Image && track >= 0 && !value.empty()) {
+    if ((mode == DialogMode::Media || mode == DialogMode::TextFile) && !value.empty()) {
+        importPath(value);
+    } else if (mode == DialogMode::Image && track >= 0 && !value.empty()) {
         pushUndo();
         int idx = model_.addImageClip(track, currentTime(), 5.0, value);
         if (idx >= 0) selectClip(track, idx);
@@ -5091,6 +5655,12 @@ void App::drawImportDialog(Painter& p, const Layout& L) {
     } else if (dialogMode_ == DialogMode::SwapMedia) {
         title = "تبديل الميديا مع الحفاظ على الحركة";
         hint = "مسار الملف الجديد — الحركة والقص بيفضلوا زي ما هما";
+    } else if (dialogMode_ == DialogMode::Media) {
+        title = "استيراد فيديو أو صوت";
+        hint = "مسار الملف — بيتحط عند المؤشر وبيدخل المكتبة";
+    } else if (dialogMode_ == DialogMode::TextFile) {
+        title = "استيراد نص من ملف";
+        hint = "ملف .txt — بيتقسم لمقاطع نصية";
     }
 
     int w = 560, h = 200;

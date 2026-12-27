@@ -4,6 +4,7 @@
 #include "platform/Window.h"
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cstring>
 
@@ -44,6 +45,9 @@ public:
                                 rc.bottom - rc.top, nullptr, nullptr, inst, this);
         if (!hwnd_) return false;
         SetWindowTextW(hwnd_, wtitle.c_str());
+        // File drops: Windows hands the window a WM_DROPFILES with the paths and
+        // the point the pointer was at.
+        DragAcceptFiles(hwnd_, TRUE);
 
         // Draw into a DIB section and BitBlt it to the window: one conversion
         // path, no per-frame format juggling in the driver.
@@ -97,6 +101,13 @@ public:
         HDC dc = GetDC(hwnd_);
         BitBlt(dc, 0, 0, w_, h_, memDC_, 0, 0, SRCCOPY);
         ReleaseDC(hwnd_, dc);
+    }
+
+    bool pollDrop(DropEvent& drop) override {
+        if (drops_.empty()) return false;
+        drop = drops_.front();
+        drops_.erase(drops_.begin());
+        return true;
     }
 
     int width() const override { return w_; }
@@ -195,6 +206,32 @@ private:
                 self->pending_ = e;
                 return 0;
             }
+            case WM_DROPFILES: {
+                HDROP drop = (HDROP)wp;
+                DropEvent out;
+                POINT pt{0, 0};
+                DragQueryPoint(drop, &pt);
+                out.x = pt.x;
+                out.y = pt.y;
+                UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+                for (UINT i = 0; i < count; ++i) {
+                    UINT len = DragQueryFileW(drop, i, nullptr, 0);
+                    if (len == 0) continue;
+                    std::wstring wpath((size_t)len + 1, L'\0');
+                    if (DragQueryFileW(drop, i, wpath.data(), len + 1) == 0) continue;
+                    wpath.resize(len);
+                    int n = WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0,
+                                                nullptr, nullptr);
+                    std::string path((size_t)(n > 0 ? n - 1 : 0), '\0');
+                    if (n > 1)
+                        WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, path.data(), n,
+                                            nullptr, nullptr);
+                    if (!path.empty()) out.paths.push_back(path);
+                }
+                DragFinish(drop);
+                if (!out.paths.empty()) self->drops_.push_back(out);
+                return 0;
+            }
             case WM_PAINT: {
                 PAINTSTRUCT ps;
                 BeginPaint(hwnd, &ps);
@@ -213,6 +250,7 @@ private:
     int w_ = 0, h_ = 0;
     bool installed_ = false;
     InputEvent pending_;
+    std::vector<DropEvent> drops_;
 };
 
 std::unique_ptr<Window> createPlatformWindow() { return std::make_unique<WindowWin32>(); }

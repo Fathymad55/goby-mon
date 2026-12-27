@@ -1040,14 +1040,14 @@ CMakeFiles/goby-native-test.dir/src/main.cpp.obj: ../src/main.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cerrno \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
-  ../src/ui/App.h \
-  ../src/core/FadePresets.h \
-  ../src/core/Model.h \
-  ../src/core/Chart.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_vector.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_bvector.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc \
+  ../src/ui/App.h \
+  ../src/core/FadePresets.h \
+  ../src/core/Model.h \
+  ../src/core/Chart.h \
   ../src/core/Settings.h \
   ../src/tools/ToolModule.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/functional \
@@ -3419,6 +3419,10 @@ CMakeFiles/goby-native-test.dir/src/platform/WindowWin32.cpp.obj: ../src/platfor
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cerrno \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_vector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_bvector.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/vector.tcc \
   /workspace/mingw64/usr/share/mingw-w64/include/windows.h \
   /workspace/mingw64/usr/share/mingw-w64/include/sdkddkver.h \
   /workspace/mingw64/usr/share/mingw-w64/include/excpt.h \
@@ -4158,6 +4162,30 @@ CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj: ../src/ui/App.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_multimap.h \
   ../src/platform/Paths.h \
   ../src/core/Project.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/fstream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/istream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ios \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ios_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_classes.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/streambuf \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cwctype \
+  /workspace/mingw64/usr/share/mingw-w64/include/wctype.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_base.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/streambuf_iterator.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/ctype_inline.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/locale_facets.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_ios.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/ostream \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/ostream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/istream.tcc \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/codecvt.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/basic_file.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/x86_64-w64-mingw32/bits/c++io.h \
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/fstream.tcc \
   ../src/media/Lut.h \
   ../src/media/Mixer.h \
   ../src/ui/Icons.h \

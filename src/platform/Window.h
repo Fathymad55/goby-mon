@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace goby {
 
@@ -24,6 +25,12 @@ struct InputEvent {
     int wheel = 0;          // +1 up, -1 down
 };
 
+// Files dropped on the window from the desktop, and where they landed.
+struct DropEvent {
+    std::vector<std::string> paths;
+    int x = 0, y = 0;      // window coordinates of the drop
+};
+
 class Window {
 public:
     virtual ~Window() = default;
@@ -36,6 +43,9 @@ public:
     virtual int height() const = 0;
     // Keeps the process responsive on platforms that need it between frames.
     virtual void pump() {}
+    // Takes one drop that arrived since the last call. False when there is none,
+    // or when the platform cannot take file drops at all.
+    virtual bool pollDrop(DropEvent& drop) { (void)drop; return false; }
 };
 
 std::unique_ptr<Window> createPlatformWindow();

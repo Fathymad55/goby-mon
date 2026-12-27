@@ -160,6 +160,12 @@ enum Action {
     ActMaskInvert = ActMaskPresetFirst + 8,
     ActMaskKey = ActMaskInvert + 4,
     ActMaskClearKeys = ActMaskKey + 4,
+    // Import, the media bin and the rows that act on a bin item.
+    ActImportMedia,          // video or audio from disk
+    ActImportTextFile,       // a text file into timed caption clips
+    ActBinInsertHere,        // the bin's selection onto the timeline
+    ActBinRemove,            // drop it from the bin, not from the timeline
+    ActBinFocusSearch,
 };
 
 class App {
@@ -183,6 +189,32 @@ public:
     void applyDemoM7();
     // Shown only when the build is asked for the proposal (--style-sample).
     void showStyleSheet() { styleSheet_ = true; }
+    // Test hooks: the bin and the import path, without a window in the way.
+    void refreshMediaBinForTest() { refreshMediaBin(); }
+    int insertMediaForTest(const std::string& path, int kind, int track, double at) {
+        return insertMedia(path, kind, track, at);
+    }
+    void importPathForTest(const std::string& path) { importPath(path); }
+    int visibleBinCount() const;
+    void setMediaQuery(const std::string& q) { mediaQuery_ = q; }
+    std::string lastStatus() const { return exportStatus_; }
+    int clipCountForTest() const {
+        int n = 0;
+        for (const auto& tr : model_.tracks) n += (int)tr.clips.size();
+        return n;
+    }
+    int textClipCountForTest() const {
+        int n = 0;
+        for (const auto& tr : model_.tracks)
+            for (const auto& c : tr.clips)
+                if (c.type == ClipType::Text) ++n;
+        return n;
+    }
+    int modelTracksForTest() const { return (int)model_.tracks.size(); }
+    int trackKindForTest(int i) const {
+        if (i < 0 || i >= (int)model_.tracks.size()) return -1;
+        return model_.tracks[i].kind == TrackKind::Audio ? 1 : 0;
+    }
     // The old look, for a before/after: no section colours, no kind icons.
     void setOldStyle() { style_ = false; }
     void setNewStyle() { style_ = true; }
@@ -194,12 +226,50 @@ public:
     bool m8_ = false;
     // A short demo of the menus, so the icons can be seen opening and closing.
     void applyDemoMenus();
+    // The import and bin stage: a real bin, a drag onto the timeline, a drop
+    // from the desktop and the row menu.
+    void applyDemoBin();
     bool menusDemo_ = false;
+    bool binDemo_ = false;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
     // Moves the mask's centre, writing a key at the playhead when the mask has
     // motion, so a dragged mask is a keyframed mask.
     void setMaskCentre(Clip& c, double local, double cx, double cy);
+    // One file in the media bin: what it is, how long it is, and whether the
+    // file is still on disk.
+    struct MediaItem {
+        std::string path;
+        std::string name;
+        int kind = 0;          // 0 video, 1 audio, 2 image, 3 text
+        double duration = 0.0;
+        bool missing = false;
+        int uses = 0;          // how many clips in the project use it
+    };
+    std::vector<MediaItem> mediaBin_;
+    int mediaSel_ = -1;
+    std::string mediaQuery_;
+    bool mediaSearchFocus_ = false;
+    // Rebuilds the bin from the project, keeping files that were imported but
+    // are not on the timeline yet.
+    void refreshMediaBin();
+    void addToBin(const std::string& path, int kind, double duration);
+    // Puts a bin item on a track at a time; returns the new clip index or -1.
+    int insertMedia(const std::string& path, int kind, int track, double at);
+    // The track a new item of this kind belongs on, or -1.
+    int trackForKind(int kind) const;
+    void importPath(const std::string& path);
+    bool actionHandled(int action) const;
+    // Files dropped from the desktop. Over the timeline each one becomes a clip
+    // at the drop point; over the bin they are only added.
+    void dropPaths(const std::vector<std::string>& paths, int x, int y);
+    // Polls the platform for dropped files, once per frame.
+    void pollDrops();
+    // The bin as the menu and the tests see it.
+    const std::vector<MediaItem>& mediaBin() const { return mediaBin_; }
+    // Test hook: every menu row has a handler, and the first one that does not
+    // is named in `missing`.
+    bool everyMenuItemHandled(std::string* missing) const;
     // A mask preset: a shape and a box that suit the shot.
     void applyMaskPreset(Clip& c, int preset);
     // The style proposal: every icon, every section colour and the palette on
@@ -366,7 +436,8 @@ private:
         TrackHeight, // dragging the divider under a track head
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
-        MaskBox      // dragging the mask inside the program monitor
+        MaskBox,     // dragging the mask inside the program monitor
+        MediaItem    // dragging a file out of the media bin onto a track
     };
     Drag drag_ = Drag::None;
     int dragTrack_ = -1, dragClip_ = -1;
@@ -452,6 +523,16 @@ private:
 
     std::vector<Menu> menus_;
     int openMenu_ = -1;
+    // Right-click menu on a bin row: where it opened, and on which row.
+    int binMenuRow_ = -1;
+    int binMenuX_ = 0, binMenuY_ = 0;
+    int dragMedia_ = -1;
+    // Bin rows as they were drawn, so a click, a drag and a right-click all
+    // resolve to the same item.
+    struct BinRow { int x = 0, y = 0, w = 0, h = 0; int index = -1; };
+    std::vector<BinRow> binRows_;
+    double lastBinClickAt_ = -1.0;
+    int lastBinRow_ = -1;
     int hoverMenu_ = -1;
     std::vector<Hot> hots_;
     bool aboutOpen_ = false;
@@ -472,7 +553,7 @@ private:
     void drawImportDialog(Painter& p, const Layout& L);
     // One dialog serves image import, SRT import, a pasted text block and
     // swapping a clip's media: same field, different job.
-    enum class DialogMode { None, Image, Srt, TextBlock, SwapMedia, Lut };
+    enum class DialogMode { None, Image, Srt, TextBlock, SwapMedia, Lut, Media, TextFile };
     DialogMode dialogMode_ = DialogMode::None;
     std::string dialogPath_;
     bool dialogFocused_ = false;

@@ -766,4 +766,6 @@ tested is what the C++ column says is built and tested, nothing more.
 - Each section carries one colour: media, preview, timeline, inspector, tools, export. Drawn as a three-pixel edge on the panel and as its title colour, from one list (`sectionColor`).
 - Each item kind carries one colour and one glyph: video, audio, text, image, chart. The same glyph and colour appear on the clip badge and on its track head (`itemColor`).
 - Every tool and section icon is drawn in code on a 16-unit grid: no image files, no icon font, identical on both platforms.
+- Import: image, subtitle (SRT), text file and video/audio all open a dialog and land on the timeline; a file dropped from the desktop lands on the timeline at the drop point, or in the bin if dropped on the bin. Every menu row has a handler, and a test fails if one is added without.
+- Media bin: the project's own files with a thumbnail, duration, kind and use count; drag to a track, double-click to place at the playhead, right-click for the row menu, and a search box.
 - The header menus carry a glyph each, and every menu row shows the icon of the job it runs, from one action-to-icon map (`iconForAction`), so the same job never shows two different glyphs.
