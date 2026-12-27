@@ -288,10 +288,14 @@ void App::startExport() {
     exportProgress_ = 0.0f;
     exportOk_ = false;
     exportStatus_ = "جاري التصدير…";
-    std::string out = executableDir() + "goby-export.mp4";
+    static const int kSizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+    int preset = (exportPreset_ < 0 || exportPreset_ > 3) ? 1 : exportPreset_;
+    int outW = kSizes[preset][0], outH = kSizes[preset][1];
+    double outFps = (double)exportFps_;
+    std::string out = exportPath_.empty() ? (executableDir() + "goby-export.mp4") : exportPath_;
     TimelineModel snapshot = model_;
-    exportThread_ = std::thread([this, snapshot, out]() {
-        ExportResult r = exportProject(snapshot, out, 1280, 720, 30.0, &exportProgress_);
+    exportThread_ = std::thread([this, snapshot, out, outW, outH, outFps]() {
+        ExportResult r = exportProject(snapshot, out, outW, outH, outFps, &exportProgress_);
         exportOk_ = r.ok;
         exportStatus_ = r.ok ? ("تم التصدير: " + r.path) : ("فشل التصدير: " + r.error);
         exporting_ = false;
@@ -342,7 +346,25 @@ void App::runAction(int action) {
             aboutOpen_ = !aboutOpen_;
             break;
         case ActExport:
+            exportDialog_ = true;
+            if (exportPath_.empty()) exportPath_ = executableDir() + "goby-export.mp4";
+            pathFocused_ = false;
+            break;
+        case ActExportCancel:
+            exportDialog_ = false;
+            break;
+        case ActExportStart:
+            exportDialog_ = false;
             startExport();
+            break;
+        case ActExportPreset1: exportPreset_ = 0; break;
+        case ActExportPreset2: exportPreset_ = 1; break;
+        case ActExportPreset3: exportPreset_ = 2; break;
+        case ActExportPreset4: exportPreset_ = 3; break;
+        case ActExportFpsDown: exportFps_ = std::max(10, exportFps_ - 5); break;
+        case ActExportFpsUp: exportFps_ = std::min(60, exportFps_ + 5); break;
+        case ActExportFocusPath:
+            pathFocused_ = true;
             break;
         default:
             break;
@@ -427,6 +449,15 @@ void App::handleEvent(const InputEvent& ev) {
             if (drag_ != Drag::None) { drag_ = Drag::None; dirty_ = true; }
             break;
         case InputEvent::KeyDown: {
+            if (exportDialog_) {
+                if (ev.key == Key::Escape) { exportDialog_ = false; dirty_ = true; break; }
+                if (pathFocused_) {
+                    if (ev.key == Key::Delete && !exportPath_.empty()) exportPath_.pop_back();
+                    else if (ev.ch >= 0x20 && ev.ch < 0x7f) exportPath_.push_back((char)ev.ch);
+                    dirty_ = true;
+                    break;
+                }
+            }
             if (ev.key == Key::Space) togglePlay();
             else if (ev.key == Key::Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
             else if (ev.key == Key::Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
@@ -477,6 +508,7 @@ void App::draw() {
     drawTimeline(p, L);
     if (openMenu_ >= 0) drawDropdown(p, L);
     if (aboutOpen_) drawAbout(p, L);
+    if (exportDialog_) drawExportDialog(p, L);
     if (exporting_) {
         int w = 420, h = 96, x = (width_ - w) / 2, y = height_ - 150;
         p.fillRect(x, y, w, h, kMenuBg);
@@ -815,6 +847,63 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         p.vline(px, top + 4, top + L.timelineH, kPlayhead);
         p.fillRoundRect(px - 6, top + 2, 12, 12, 3, kPlayhead);
     }
+}
+
+void App::drawExportDialog(Painter& p, const Layout& L) {
+    int w = 560, h = 320;
+    int x = (width_ - w) / 2, y = (height_ - h) / 2;
+    p.fillRectAlpha(0, 0, width_, height_, 0x000000, 150);
+    p.fillRect(x, y, w, h, kMenuBg);
+    p.strokeRect(x, y, w, h, kBorder);
+    p.textRight("تصدير الفيديو", x + w - 20, y + 16, 16, kText, true);
+    p.hline(x + 16, x + w - 16, y + 46, kBorder);
+
+    // Size presets.
+    p.textRight("المقاس", x + w - 20, y + 58, 12, kTextDim, true);
+    static const char* names[4] = {"1920×1080", "1280×720", "1080×1920", "1080×1080"};
+    int bx = x + w - 20;
+    for (int i = 0; i < 4; ++i) {
+        int bw = p.textWidth(names[i], 12, true) + 24;
+        bool on = (exportPreset_ == i);
+        p.fillRoundRect(bx - bw, y + 78, bw, 30, 6, on ? rgb(0x2c, 0x4a, 0x38) : kPanel);
+        p.textCentered(names[i], bx - bw / 2, y + 85, 12, on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+        addHot(bx - bw, y + 78, bw, 30, ActExportPreset1 + i, true);
+        bx -= bw + 8;
+    }
+
+    // Frame rate.
+    p.textRight("الإطارات فى الثانية", x + w - 20, y + 124, 12, kTextDim, true);
+    int fx = x + w - 20;
+    p.fillRoundRect(fx - 30, y + 144, 30, 30, 6, kPanel);
+    p.textCentered("+", fx - 15, y + 151, 14, kText, true);
+    addHot(fx - 30, y + 144, 30, 30, ActExportFpsUp, true);
+    p.fillRoundRect(fx - 100, y + 144, 62, 30, 6, kPanelAlt);
+    p.textCentered(std::to_string(exportFps_), fx - 69, y + 151, 13, kText, true);
+    p.fillRoundRect(fx - 138, y + 144, 30, 30, 6, kPanel);
+    p.textCentered("-", fx - 123, y + 151, 14, kText, true);
+    addHot(fx - 138, y + 144, 30, 30, ActExportFpsDown, true);
+
+    // Output path.
+    p.textRight("مكان الحفظ", x + w - 20, y + 190, 12, kTextDim, true);
+    int px = x + 16, pw = w - 36;
+    p.fillRect(px, y + 210, pw, 30, pathFocused_ ? rgb(0x2a, 0x33, 0x40) : kPanelAlt);
+    if (pathFocused_) p.strokeRect(px, y + 210, pw, 30, kAccent);
+    std::string shown = exportPath_;
+    while (p.textWidth(shown, 12) > pw - 16 && shown.size() > 4) shown.erase(0, 1);
+    p.text(shown, px + 8, y + 217, 12, kText);
+    addHot(px, y + 210, pw, 30, ActExportFocusPath, true);
+    p.textRight(pathFocused_ ? "اكتب المسار، Backspace بيمسح" : "دوس على المسار عشان تغيّره",
+                x + w - 20, y + 246, 10, kTextDim);
+
+    // Buttons.
+    int by = y + h - 52;
+    int bw2 = 120;
+    p.fillRoundRect(x + w - 20 - bw2, by, bw2, 34, 7, kAccent);
+    p.textCentered("ابدأ التصدير", x + w - 20 - bw2 / 2, by + 8, 13, rgb(0x0d, 0x12, 0x18), true);
+    addHot(x + w - 20 - bw2, by, bw2, 34, ActExportStart, true);
+    p.fillRoundRect(x + w - 32 - bw2 * 2, by, bw2, 34, 7, kPanel);
+    p.textCentered("إلغاء", x + w - 32 - bw2 - bw2 / 2, by + 8, 13, kText);
+    addHot(x + w - 32 - bw2 * 2, by, bw2, 34, ActExportCancel, true);
 }
 
 void App::drawAbout(Painter& p, const Layout& L) {

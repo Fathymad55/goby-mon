@@ -76,14 +76,18 @@ bool spawnProcessToStdin(const std::vector<std::string>& args, ChildProcess& out
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdInput = readEnd;
-    si.hStdOutput = nullptr;
-    si.hStdError = nullptr;
+    // Null handles are not valid std handles for a child; send its output to
+    // the null device so the encoder never trips on a missing handle.
+    HANDLE nul = CreateFileA("NUL", GENERIC_WRITE, FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+    si.hStdOutput = nul;
+    si.hStdError = nul;
     PROCESS_INFORMATION pi{};
     std::vector<char> mutableCmd(cmdline.begin(), cmdline.end());
     mutableCmd.push_back('\0');
     BOOL ok = CreateProcessA(nullptr, mutableCmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
                              nullptr, nullptr, &si, &pi);
     CloseHandle(readEnd);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) { CloseHandle(writeEnd); return false; }
     CloseHandle(pi.hThread);
     out.hProcess = pi.hProcess;

@@ -76,7 +76,9 @@ public:
                     ev.x = e.xmotion.x; ev.y = e.xmotion.y;
                     return true;
                 case KeyPress: {
+                    char buf[8] = {0};
                     KeySym ks = XLookupKeysym(&e.xkey, 0);
+                    int n = XLookupString(&e.xkey, buf, sizeof buf - 1, &ks, nullptr);
                     int key = Key::Unknown;
                     if (ks == XK_space) key = Key::Space;
                     else if (ks == XK_Left) key = Key::Left;
@@ -84,9 +86,15 @@ public:
                     else if (ks == XK_Home) key = Key::Home;
                     else if (ks == XK_Escape) key = Key::Escape;
                     else if (ks == XK_Delete || ks == XK_BackSpace) key = Key::Delete;
-                    if (key == Key::Unknown) continue;
+                    // printable characters still matter for text fields
+                    if (key == Key::Unknown && n <= 0) continue;
                     ev.type = InputEvent::KeyDown;
                     ev.key = key;
+                    ev.ch = 0;
+                    if (n > 0) {
+                        unsigned char c = (unsigned char)buf[0];
+                        if (c >= 0x20 && c < 0x7f) ev.ch = (char32_t)c;
+                    }
                     ev.shift = (e.xkey.state & ShiftMask) != 0;
                     return true;
                 }

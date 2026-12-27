@@ -33,6 +33,15 @@ enum Action {
     ActAddAudioTrack,
     ActAbout,
     ActExport,
+    ActExportStart,
+    ActExportCancel,
+    ActExportPreset1,
+    ActExportPreset2,
+    ActExportPreset3,
+    ActExportPreset4,
+    ActExportFpsDown,
+    ActExportFpsUp,
+    ActExportFocusPath,
 };
 
 class App {
@@ -132,6 +141,14 @@ private:
     int hoverMenu_ = -1;
     std::vector<Hot> hots_;
     bool aboutOpen_ = false;
+
+    // Export dialog: size preset, frame rate and output path.
+    bool exportDialog_ = false;
+    int exportPreset_ = 1;          // 0 = 1080p, 1 = 720p, 2 = vertical, 3 = square
+    int exportFps_ = 30;
+    std::string exportPath_;
+    bool pathFocused_ = false;
+    void drawExportDialog(Painter& p, const Layout& L);
 
     bool playing_ = false;
     double playFrom_ = 0.0;

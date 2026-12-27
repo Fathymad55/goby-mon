@@ -142,7 +142,7 @@ private:
                     case VK_RIGHT: key = Key::Right; break;
                     case VK_HOME: key = Key::Home; break;
                     case VK_ESCAPE: key = Key::Escape; break;
-                    case VK_DELETE: case VK_BACK: key = Key::Delete; break;
+                    case VK_DELETE: key = Key::Delete; break;
                     default: break;
                 }
                 if (key == Key::Unknown) return 0;
@@ -150,6 +150,15 @@ private:
                 e.type = InputEvent::KeyDown;
                 e.key = key;
                 e.shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+                self->pending_ = e;
+                return 0;
+            }
+            case WM_CHAR: {
+                InputEvent e;
+                e.type = InputEvent::KeyDown;
+                e.ch = (char32_t)wp;
+                if (wp == 8) e.key = Key::Delete;      // backspace
+                if (wp == 13) e.key = Key::Unknown;
                 self->pending_ = e;
                 return 0;
             }

@@ -17,6 +17,7 @@ struct InputEvent {
     int x = 0, y = 0;
     int button = 0;
     int key = Key::Unknown;
+    char32_t ch = 0;        // printable character for text fields, 0 if none
     bool shift = false;
 };
 
