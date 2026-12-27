@@ -222,3 +222,16 @@ and every layer type reads it.
 
 State: none of the four is built yet; each is added to the table as its block
 lands, with its own test.
+
+### E. Direct manipulation on the program monitor
+
+The preview becomes an editor: click an element to select it, drag to move,
+corner handles to scale, an edge handle to rotate, and a 3D gizmo in the frame
+for X/Y/Z rotation and depth. Snapping to the frame centre and edges and to other
+elements' edges, with the snap line drawn where it caught. Shift constrains the
+aspect or the axis. Only the selected element shows a bounding box.
+
+One system, not two: the on-preview edit writes the same keyframe values the
+inspector writes, at the playhead, so the panel and the picture always agree in
+both directions. The existing drag-to-move in the preview is the seed; handles,
+the gizmo and the shared keyframe write are the work.
