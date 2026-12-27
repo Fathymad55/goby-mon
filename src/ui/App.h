@@ -172,6 +172,10 @@ public:
     void applyDemoM3();
     void applyDemoM5();
     void applyDemoM6();
+    // M7: the same edit, with a group that has its own mix and a clip that
+    // carries a fade from the shelf.
+    void applyDemoM7();
+    bool m7_ = false;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
     // Zooms so the whole project fits the lane width (the ruler's Fit button).

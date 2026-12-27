@@ -464,6 +464,28 @@ void App::applyDemoM5() {
             }
 }
 
+void App::applyDemoM7() {
+    applyDemoM6();
+    m7_ = true;
+    // The pair the demo already grouped gets a mix of its own, so the group
+    // row in the inspector has something real to show.
+    int g = 0;
+    for (const auto& tr : model_.tracks)
+        for (const auto& c : tr.clips)
+            if (c.group != 0) { g = c.group; break; }
+    if (g != 0) {
+        GroupFx& fx = model_.fxFor(g);
+        fx.opacity = 0.75;
+        fx.blend = 0;
+    }
+    // Land on the clip on the second video track: it is the one inside a group.
+    for (int ti = 0; ti < (int)model_.tracks.size(); ++ti)
+        if (!model_.tracks[ti].clips.empty() && model_.tracks[ti].clips[0].group != 0) {
+            selectClip(ti, 0);
+            break;
+        }
+}
+
 void App::scriptTick(double now) {
     // One action every three seconds, in the order a person would work: land on
     // a clip, open the chart tool, change its type, insert it, then play it back
@@ -471,6 +493,29 @@ void App::scriptTick(double now) {
     if (scriptStart_ < 0.0) scriptStart_ = now;
     double t = now - scriptStart_;
     int step = (int)(t / 3.0);
+    if (m7_) {
+        // The fade shelf and the group mix, in the order a person would use
+        // them: pick the clip, put a fade on it, fade the group, mix the group,
+        // keep the fade for next time.
+        if (step == scriptStep_) return;
+        scriptStep_ = step;
+        switch (step) {
+            case 1: seek(1.2); break;
+            case 2: runAction(ActFadeLibFirst + 0); break;        // تلاشي ناعم
+            case 3: runAction(ActFadeLibFirst + 3); break;        // خروج طويل
+            case 4: setParam((int)NumParam::GroupOpacity, 0.45); break;
+            case 5: runAction(ActGroupBlendFirst + 3); break;     // شاشة
+            case 6: runAction(ActFadeLibSave); break;             // save this pair
+            case 7: setParam((int)NumParam::GroupOpacity, 1.0);
+                    runAction(ActGroupBlendFirst + 0);
+                    if (!playing_) runAction(ActPlayPause);
+                    break;
+            case 8: if (playing_) runAction(ActPlayPause); break;
+            default: break;
+        }
+        dirty_ = true;
+        return;
+    }
     if (step == scriptStep_) return;
     scriptStep_ = step;
     auto toolKey = [this](char32_t ch) {

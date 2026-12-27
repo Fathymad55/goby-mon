@@ -1,6 +1,8 @@
 file(REMOVE_RECURSE
   "CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj"
   "CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj.d"
+  "CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj"
+  "CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj"
   "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj.d"
   "CMakeFiles/goby-native.dir/src/core/Project.cpp.obj"

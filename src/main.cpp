@@ -2360,6 +2360,7 @@ int main(int argc, char** argv) {
     bool demoM3 = false;
     bool demoM5 = false;
     bool demoM6 = false;
+    bool demoM7 = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -2377,6 +2378,7 @@ int main(int argc, char** argv) {
         else if (a == "--demo-m3") demoM3 = true;
         else if (a == "--demo-m5") demoM5 = true;
         else if (a == "--demo-m6") demoM6 = true;
+        else if (a == "--demo-m7") demoM7 = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -2427,6 +2429,7 @@ int main(int argc, char** argv) {
     if (demoM3) app.applyDemoM3();
     if (demoM5) app.applyDemoM5();
     if (demoM6) app.applyDemoM6();
+    if (demoM7) app.applyDemoM7();
     if (std::getenv("GOBY_FIT")) app.fitZoom();
     if (themeIndex >= 0) goby::setTheme(themeIndex);
     if (!imagePath.empty()) app.addImage(imagePath, 0.0, 8.0);

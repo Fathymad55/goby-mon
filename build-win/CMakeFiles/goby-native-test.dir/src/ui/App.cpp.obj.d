@@ -1,6 +1,7 @@
 CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj: \
  /workspace/goby-native/src/ui/App.cpp \
  /workspace/goby-native/src/ui/App.h \
+ /workspace/goby-native/src/core/FadePresets.h \
  /workspace/goby-native/src/core/Model.h \
  /workspace/goby-native/src/core/Chart.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/cstdint \

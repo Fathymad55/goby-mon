@@ -137,6 +137,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/charconv.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/basic_string.tcc \
  /workspace/goby-native/src/ui/App.h \
+ /workspace/goby-native/src/core/FadePresets.h \
  /workspace/goby-native/src/core/Model.h \
  /workspace/goby-native/src/core/Chart.h \
  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/vector \

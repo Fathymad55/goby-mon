@@ -169,6 +169,33 @@ src/core/Chart.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/Chart.cpp.s
 .PHONY : src/core/Chart.cpp.s
 
+src/core/FadePresets.obj: src/core/FadePresets.cpp.obj
+.PHONY : src/core/FadePresets.obj
+
+# target to build an object file
+src/core/FadePresets.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/FadePresets.cpp.obj
+.PHONY : src/core/FadePresets.cpp.obj
+
+src/core/FadePresets.i: src/core/FadePresets.cpp.i
+.PHONY : src/core/FadePresets.i
+
+# target to preprocess a source file
+src/core/FadePresets.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/FadePresets.cpp.i
+.PHONY : src/core/FadePresets.cpp.i
+
+src/core/FadePresets.s: src/core/FadePresets.cpp.s
+.PHONY : src/core/FadePresets.s
+
+# target to generate assembly for a file
+src/core/FadePresets.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/core/FadePresets.cpp.s
+.PHONY : src/core/FadePresets.cpp.s
+
 src/core/Model.obj: src/core/Model.cpp.obj
 .PHONY : src/core/Model.obj
 
@@ -857,6 +884,9 @@ help:
 	@echo "... src/core/Chart.obj"
 	@echo "... src/core/Chart.i"
 	@echo "... src/core/Chart.s"
+	@echo "... src/core/FadePresets.obj"
+	@echo "... src/core/FadePresets.i"
+	@echo "... src/core/FadePresets.s"
 	@echo "... src/core/Model.obj"
 	@echo "... src/core/Model.i"
 	@echo "... src/core/Model.s"

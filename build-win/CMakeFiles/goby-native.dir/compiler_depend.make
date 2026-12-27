@@ -951,6 +951,7 @@ CMakeFiles/goby-native.dir/src/main.cpp.obj: ../src/main.cpp \
   ../src/ui/Strings.h \
   ../src/ui/Theme.h \
   ../src/ui/Overlay.h \
+  ../src/ui/Blend.h \
   ../src/ui/ColorPicker.h \
   ../src/platform/Paths.h
 
@@ -4328,7 +4329,7 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: ../src/ui/Compositor.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/erase_if.h \
   ../src/media/ImageCache.h \
   ../src/media/Lut.h \
-  ../src/ui/Overlay.h \
+  ../src/ui/Blend.h \
   ../src/ui/Painter.h \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/algorithm \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/stl_algo.h \
@@ -4351,7 +4352,8 @@ CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj: ../src/ui/Compositor.cpp \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/modified_bessel_func.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_hermite.tcc \
   /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/poly_laguerre.tcc \
-  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc
+  /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/tr1/riemann_zeta.tcc \
+  ../src/ui/Overlay.h
 
 CMakeFiles/goby-native.dir/src/ui/Icons.cpp.obj: ../src/ui/Icons.cpp \
   ../src/ui/Icons.h \
@@ -5378,8 +5380,6 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 /workspace/mingw64/usr/share/mingw-w64/include/winuser.h:
 
-/workspace/mingw64/usr/share/mingw-w64/include/timezoneapi.h:
-
 /workspace/mingw64/usr/share/mingw-w64/include/fltwinerror.h:
 
 /workspace/vendor/hb-win/include/harfbuzz/hb-unicode.h:
@@ -5596,7 +5596,13 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 
 ../src/platform/AudioWin32.cpp:
 
+../src/media/Streams.cpp:
+
 /workspace/mingw64/usr/lib/gcc/x86_64-w64-mingw32/10-posix/include/c++/bits/hashtable_policy.h:
+
+/workspace/mingw64/usr/share/mingw-w64/include/timezoneapi.h:
+
+../src/ui/Blend.h:
 
 /workspace/vendor/ft-win/include/freetype2/freetype/freetype.h:
 
@@ -6333,5 +6339,3 @@ CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj: ../src/ui/Theme.cpp \
 ../src/media/GifWriter.cpp:
 
 ../src/media/ImageCache.cpp:
-
-../src/media/Streams.cpp:

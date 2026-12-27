@@ -9,6 +9,7 @@ set(CMAKE_DEPENDS_LANGUAGES
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/core/Chart.cpp" "CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Chart.cpp.obj.d"
+  "/workspace/goby-native/src/core/FadePresets.cpp" "CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/FadePresets.cpp.obj.d"
   "/workspace/goby-native/src/core/Model.cpp" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Model.cpp.obj.d"
   "/workspace/goby-native/src/core/Project.cpp" "CMakeFiles/goby-native.dir/src/core/Project.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Project.cpp.obj.d"
   "/workspace/goby-native/src/core/Settings.cpp" "CMakeFiles/goby-native.dir/src/core/Settings.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/core/Settings.cpp.obj.d"
