@@ -1211,6 +1211,91 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(hd > 1.0, "a hidden track leaves the picture", hdet);
     }
 
+    // --- callout shape library: each shape draws its own geometry
+    {
+        goby::Font sf;
+        std::string sa = goby::findAsset("fonts/Plex-Regular.ttf");
+        std::string sb = goby::findAsset("fonts/Plex-Bold.ttf");
+        std::string sl = goby::findAsset("fonts/DejaVuSans.ttf");
+        std::string slb = goby::findAsset("fonts/DejaVuSans-Bold.ttf");
+        if (sa.empty()) sa = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
+        if (sb.empty()) sb = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
+        if (sl.empty()) sl = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+        if (slb.empty()) slb = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+        sf.load(sa, sb, sl, slb);
+        goby::TextShaper ss;
+        ss.setFont(&sf);
+
+        auto shapeShot = [&](int shape, std::vector<uint32_t>* out) {
+            goby::TimelineModel m4;
+            m4.tracks.push_back(goby::Track{"V1", goby::TrackKind::Video, {}});
+            goby::Clip t4;
+            t4.id = "t";
+            t4.type = goby::ClipType::Text;
+            t4.kind = goby::TrackKind::Video;
+            t4.start = 0.0;
+            t4.duration = 4.0;
+            t4.text.text = "كول أوت";
+            t4.text.sizePx = 200;
+            t4.text.posX = 0.5;
+            t4.text.posY = 0.45;
+            t4.text.shape = shape;
+            t4.text.paper = 1;
+            t4.text.paperColor = 0xff101010;   // near-black, easy to count
+            t4.text.paperPad = 40;
+            t4.text.tipX = 0.72;
+            t4.text.tipY = 0.9;
+            m4.tracks[0].clips.push_back(t4);
+            // Mid grey background, so the near-black card is what the count sees.
+            std::vector<uint32_t> fb((size_t)320 * 180, 0xff707070);
+            goby::Painter pp(fb.data(), 320, 180);
+            pp.setFont(&sf);
+            pp.setShaper(&ss);
+            goby::Compositor cc;
+            cc.render(m4, 1.0, pp, 320, 180, 30.0);
+            *out = fb;
+        };
+        auto nearBlack = [](const std::vector<uint32_t>& v) {
+            int n = 0;
+            for (uint32_t c : v) {
+                int r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+                if (r < 28 && g < 28 && b < 28) ++n;
+            }
+            return n;
+        };
+        auto diff = [](const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+            double d = 0.0;
+            for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+                d += std::abs((int)((a[i] >> 16) & 255) - (int)((b[i] >> 16) & 255));
+            return d / (double)std::max<size_t>(1, a.size());
+        };
+        std::vector<uint32_t> shots[6];
+        for (int i = 0; i < 6; ++i) shapeShot(i, &shots[i]);
+        int counts[6];
+        for (int i = 0; i < 6; ++i) counts[i] = nearBlack(shots[i]);
+        // Every shape paints, and each one is its own geometry rather than the
+        // same card under a different name.
+        bool allPaint = true, allDifferent = true;
+        // Shape 0 with a paper set is the plain card by design, so it is shape 1
+        // that the other four have to differ from.
+        double minPair = 1e9;
+        for (int i = 1; i < 6; ++i) {
+            if (counts[i] < 300) allPaint = false;
+            for (int j = i + 1; j < 6; ++j) {
+                double d = diff(shots[i], shots[j]);
+                if (d < minPair) minPair = d;
+                if (d < 0.05) allDifferent = false;
+            }
+        }
+        char sdet4[192];
+        snprintf(sdet4, sizeof sdet4, "px per shape: %d %d %d %d %d %d", counts[0], counts[1],
+                 counts[2], counts[3], counts[4], counts[5]);
+        check(allPaint, "every callout shape draws something", sdet4);
+        char sdet5[96];
+        snprintf(sdet5, sizeof sdet5, "closest pair differs by %.2f", minPair);
+        check(allDifferent, "each callout shape has its own geometry", sdet5);
+    }
+
     printf("\n%d checks failed\n", failures);
     return failures == 0 ? 0 : 1;
 }

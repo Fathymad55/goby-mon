@@ -451,6 +451,7 @@ void App::applyDemoM6() {
     applyDemoM5();
     trackH_ = 38;
     scopes_ = false;
+    activeTab_ = 3;   // the text tab, where the callout shapes live
     activeTool_ = 0;
 
     // Two more video tracks above, so the stack reads like an edit, not a demo.
@@ -2133,16 +2134,13 @@ void App::drawToolsPanel(Painter& p, const Layout& L) {
 
     bool hasSel = selTrack_ >= 0 && selectedClip() != nullptr;
     if (activeTab_ == 3) {
+    section("شكل الكول أوت");
+    static const char* shapeNames[6] = {"بدون شكل", "كارت", "فقاعة كلام", "سهم", "بيدج", "شريط"};
+    for (int i = 0; i < 6; ++i) row(shapeNames[i], "", ActCalloutShapeFirst + i, hasSel, kAccent);
     section("ستايلات النص");
     static const char* styleNames[8] = {"كابشن أبيض", "كابشن أصفر", "كارت أسود", "عنوان كبير",
                                         "كريديت", "كاريوكي", "آلة كاتبة", "تظليل أخضر"};
     for (int i = 0; i < 8; ++i) row(styleNames[i], "", ActTextStyleFirst + i, hasSel, kText);
-    }
-
-    if (activeTab_ == 3) {
-    section("شكل الكول أوت");
-    static const char* shapeNames[6] = {"بدون شكل", "كارت", "فقاعة كلام", "سهم", "بيدج", "شريط"};
-    for (int i = 0; i < 6; ++i) row(shapeNames[i], "", ActCalloutShapeFirst + i, hasSel, kAccent);
     }
 
     if (activeTab_ == 2) {
