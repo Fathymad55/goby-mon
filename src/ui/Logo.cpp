@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace goby {
 namespace {
@@ -16,122 +17,148 @@ uint32_t mix(uint32_t a, uint32_t b, double t) {
            (uint32_t)(ab + (bb - ab) * t);
 }
 
-uint32_t shade(uint32_t c, double f) {  // f > 1 lightens toward white, < 1 darkens
+uint32_t shade(uint32_t c, double f) {
     if (f >= 1.0) return mix(c, 0xffffffu, std::min(1.0, f - 1.0));
     return mix(c, 0x000000u, std::min(1.0, 1.0 - f));
 }
 
-// A soft ellipse drawn row by row, with alpha. Used for the contact shadow,
-// which sits under the mark and stops at its edge instead of spreading out.
-void softEllipse(Painter& p, int cx, int cy, int rx, int ry, int alpha) {
-    if (rx <= 0 || ry <= 0) return;
-    for (int y = -ry; y <= ry; ++y) {
-        double t = (double)y / ry;
-        int w = (int)std::lround(rx * std::sqrt(std::max(0.0, 1.0 - t * t)));
-        if (w > 0) p.fillRectAlpha(cx - w, cy + y, 2 * w, 1, 0x000000, alpha);
-    }
-}
+// One colour per pixel of the mark, built once per size: the extrusion, the lit
+// face and the bevel. No blur, so the edge stays an edge.
+struct Relief {
+    int w = 0, h = 0;
+    std::vector<unsigned char> mask;     // 1 where a letter is
+    std::vector<int> edgeDist;           // 0 on the outline, growing inward
+};
 
-void contactShadow(Painter& p, int cx, int cy, int rx, int ry, int strength) {
-    softEllipse(p, cx, cy + ry / 2, rx, ry, strength * 3 / 5);
-    softEllipse(p, cx, cy, rx * 4 / 5, ry * 3 / 5, strength * 4 / 5);
-}
-
-// A vertical gradient inside a rectangle, one row at a time: the top catches the
-// light and the bottom falls into shade.
-void vgrad(Painter& p, int x, int y, int w, int h, uint32_t top, uint32_t bottom) {
-    for (int i = 0; i < h; ++i)
-        p.fillRect(x, y + i, w, 1, mix(top, bottom, (double)i / std::max(1, h - 1)));
+void buildRelief(Relief& r, int w, int h) {
+    r.w = w;
+    r.h = h;
+    r.edgeDist.assign((size_t)w * h, 99);
+    // Two passes of a simple distance transform: enough to know how far a pixel
+    // is from the outline, which is what the bevel needs.
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            size_t i = (size_t)y * w + x;
+            if (!r.mask[i]) continue;
+            bool border = x == 0 || y == 0 || x == w - 1 || y == h - 1 ||
+                          !r.mask[i - 1] || !r.mask[i + 1] ||
+                          !r.mask[i - w] || !r.mask[i + w];
+            r.edgeDist[i] = border ? 0 : 99;
+        }
+    for (int pass = 1; pass < 6; ++pass)
+        for (int y = 1; y < h - 1; ++y)
+            for (int x = 1; x < w - 1; ++x) {
+                size_t i = (size_t)y * w + x;
+                if (!r.mask[i]) continue;
+                int best = r.edgeDist[i];
+                best = std::min(best, r.edgeDist[i - 1] + 1);
+                best = std::min(best, r.edgeDist[i + 1] + 1);
+                best = std::min(best, r.edgeDist[i - w] + 1);
+                best = std::min(best, r.edgeDist[i + w] + 1);
+                r.edgeDist[i] = best;
+            }
 }
 
 }  // namespace
 
-void drawLogoMark(Painter& p, int x, int y, int size, int variant) {
-    const uint32_t base = 0x2f6fb8u;      // the accent the program already uses
-    const int depth = std::max(2, size / 14);
+void drawLogoMark(Painter& p, const Font& font, TextShaper& shaper, int x, int y, int size) {
+    const uint32_t base = 0x3f7fd0u;      // the accent the interface already uses
+    // A small mark cannot carry the same depth as a big one: the extrusion and
+    // the bevel shrink with the size or the letters turn to mud at 22px.
+    const int depth = size >= 40 ? std::max(2, size / 14) : 1;
+    const int bevelPx = size >= 48 ? 2 : 1;
 
-    if (variant == 2) {
-        // The mark the program used before: one flat rounded tile and a play
-        // triangle. Kept so the before/after is honest.
-        p.fillRoundRect(x, y, size, size, size / 6, base);
-        int t = size / 3;
-        p.fillTriangle(x + size / 2 - t / 3, y + size / 2 - t / 2,
-                       x + size / 2 - t / 3, y + size / 2 + t / 2,
-                       x + size / 2 + t / 2, y + size / 2, 0xffffffu);
-        return;
+    // The letters, drawn once into a scratch mask at the requested size.
+    int bw = (int)std::lround(size * 1.24), bh = (int)std::lround(size * 1.12);
+    std::vector<uint32_t> buf((size_t)bw * bh, 0x00000000u);
+    {
+        Painter bp(buf.data(), bw, bh);
+        bp.setFont(const_cast<Font*>(&font));
+        bp.setShaper(&shaper);
+        int px = std::max(8, (int)std::lround(size * 0.70));
+        // Centre the word on its own box rather than on the font's line box, so
+        // the mark is optically centred at every size.
+        int tw = bp.textWidth("GM", px, true);
+        int ty = (bh - px) / 2 + px / 10;
+        bp.textCentered("GM", bw / 2, ty, px, 0xffffffffu, true);
+        (void)tw;
+    }
+    Relief rel;
+    rel.mask.assign((size_t)bw * bh, 0);
+    // The painter blends into the colour channels and leaves the alpha byte
+    // alone, so the shape is read from the colour, not from the alpha.
+    for (size_t i = 0; i < buf.size(); ++i) rel.mask[i] = (buf[i] & 0x00ffffffu) != 0 ? 1 : 0;
+    buildRelief(rel, bw, bh);
+
+    // The shadow: the same mask, offset, at a low alpha. It is drawn first and
+    // sits under the letters, never around them.
+    for (int sy = 0; sy < bh; ++sy)
+        for (int sx = 0; sx < bw; ++sx) {
+            if (!rel.mask[(size_t)sy * bw + sx]) continue;
+            int a = 48 - std::min(30, rel.edgeDist[(size_t)sy * bw + sx] * 6);
+            if (a > 0) p.fillRectAlpha(x + sx + depth, y + sy + depth + 1, 1, 1, 0x000000, a);
+        }
+
+    // The extrusion: the mask stepped back and down, darkening as it goes, which
+    // is what gives the letters a solid side. At header size there is no room for
+    // a side, so the depth is one dark edge along the bottom instead.
+    if (size < 40) {
+        for (int sy = 0; sy < bh; ++sy)
+            for (int sx = 0; sx < bw; ++sx) {
+                size_t i = (size_t)sy * bw + sx;
+                if (!rel.mask[i]) continue;
+                bool bottom = sy + 1 < bh && !rel.mask[i + bw];
+                if (bottom) p.fillRect(x + sx, y + sy + 1, 1, 1, shade(base, 0.42));
+            }
+    }
+    for (int d = depth; d >= 1 && size >= 40; --d) {
+        uint32_t side = shade(base, 0.46 + 0.02 * (depth - d));
+        for (int sy = 0; sy < bh; ++sy)
+            for (int sx = 0; sx < bw; ++sx)
+                if (rel.mask[(size_t)sy * bw + sx]) p.fillRect(x + sx, y + sy + d, 1, 1, side);
     }
 
-    contactShadow(p, x + size / 2, y + size - depth / 2, size / 2 - 1, size / 8, 70);
-
-    if (variant == 1) {
-        // Round badge: the extrusion is a stack of circles stepping down and
-        // back, so the rim reads as a solid edge rather than a line.
-        int cx = x + size / 2, cy = y + size / 2 - depth;
-        int r = size / 2 - 1;
-        for (int i = depth; i > 0; --i)
-            p.fillEllipse(cx, cy + i, r, r, shade(base, 0.55 - 0.02 * i));
-        p.fillEllipse(cx, cy, r, r, base);
-        // Light from the top left: a bright arc there, a dark one opposite.
-        for (int i = 0; i < std::max(1, size / 32); ++i)
-            p.fillEllipse(cx - i / 2, cy - i / 2, r - i, r - i, mix(base, 0xffffffu, 0.22 - i * 0.05));
-        p.fillEllipse(cx, cy + 1, r - std::max(1, size / 32), r - std::max(1, size / 32),
-                      mix(base, 0x000000u, 0.18));
-        p.textCentered("GM", cx, cy - size / 8, std::max(8, size / 3), 0xf2f6fbu, true);
-        return;
+    // The face: lit from the top left. The bevel is the first two pixels inside
+    // the outline, bright where the light lands and dark opposite it.
+    for (int sy = 0; sy < bh; ++sy) {
+        for (int sx = 0; sx < bw; ++sx) {
+            size_t i = (size_t)sy * bw + sx;
+            if (!rel.mask[i]) continue;
+            double vertical = (double)sy / std::max(1, bh - 1);   // 0 top, 1 bottom
+            double f = 1.45 - 0.66 * vertical;                    // the lit face
+            int d = rel.edgeDist[i];
+            if (d < bevelPx) {
+                // Which side of the letter this pixel is on decides whether the
+                // bevel catches the light or falls into shade.
+                bool lit = (sy > 0 && !rel.mask[i - bw]) || (sx > 0 && !rel.mask[i - 1]);
+                bool dark = (sy < bh - 1 && !rel.mask[i + bw]) || (sx < bw - 1 && !rel.mask[i + 1]);
+                if (lit) f += 0.60 - 0.15 * d;
+                else if (dark) f -= 0.45 - 0.12 * d;
+            }
+            p.fillRect(x + sx, y + sy, 1, 1, shade(base, f));
+        }
     }
-
-    // The tile: extruded body, lit face, bevelled edge.
-    int tile = size - depth;
-    for (int i = depth; i > 0; --i)
-        p.fillRoundRect(x, y + i, tile, tile, std::max(3, size / 6),
-                        shade(base, 0.5 - 0.015 * i));
-    // Face with the light falling from the top left.
-    int r = std::max(3, size / 6);
-    p.fillRoundRect(x, y, tile, tile, r, base);
-    for (int i = 0; i < tile; ++i) {
-        double t = (double)i / std::max(1, tile - 1);
-        double f = 1.16 - 0.34 * t;                 // bright top, darker bottom
-        int inset = (i < r) ? (int)std::lround((r - std::sqrt(std::max(0.0, (double)r * r - (r - i) * (r - i))))) : 0;
-        p.fillRect(x + inset, y + i, tile - 2 * inset, 1, shade(base, f));
-    }
-    // Bevel: a rim that follows the rounded corners. It is light all round and
-    // darker along the bottom and right, which is how a raised edge reads under
-    // one light from the top left.
-    int b = std::max(1, size / 24);
-    p.fillRoundRect(x + b, y + b, tile - 2 * b, tile - 2 * b, std::max(2, r - b),
-                    mix(base, 0xffffffu, 0.34));
-    p.fillRoundRect(x + 2 * b, y + 2 * b, tile - 4 * b, tile - 4 * b, std::max(2, r - 2 * b),
-                    base);
-    p.fillRect(x + r, y + tile - 2 * b, tile - 2 * r, b, mix(base, 0x000000u, 0.30));
-    p.fillRect(x + tile - 2 * b, y + r, b, tile - 2 * r, mix(base, 0x000000u, 0.22));
-
-    // The monogram in relief: a dark edge below and right, a light edge above
-    // and left, then the face colour on top. No blur anywhere.
-    int px = std::max(10, size / 3);
-    int tx = x + tile / 2, ty = y + tile / 2 - px / 2;
-    p.textCentered("GM", tx + 1, ty + 1, px, mix(base, 0x000000u, 0.40), true);
-    p.textCentered("GM", tx - 1, ty - 1, px, mix(base, 0xffffffu, 0.45), true);
-    p.textCentered("GM", tx, ty, px, 0xf4f8ffu, true);
 }
 
-void drawLogoSample(Painter& p, int w, int h) {
+void drawLogoSample(Painter& p, const Font& font, TextShaper& shaper, int w, int h) {
+    // A neutral backdrop so the mark is judged on its own; the mark itself is
+    // drawn with no plate behind it.
     p.fillRect(0, 0, w, h, 0x1b1f25u);
-    p.textCentered("الشكل الحالى", w / 4, 40, 13, 0x9aa4b2u, true);
-    p.textCentered("الشكل المقترح ١", w / 2, 40, 13, 0x9aa4b2u, true);
-    p.textCentered("الشكل المقترح ٢", 3 * w / 4, 40, 13, 0x9aa4b2u, true);
-    int size = std::min(w / 5, h / 3);
-    int cy = h / 2 - size / 2;
-    drawLogoMark(p, w / 4 - size / 2, cy, size, 2);
-    drawLogoMark(p, w / 2 - size / 2, cy, size, 0);
-    drawLogoMark(p, 3 * w / 4 - size / 2, cy, size, 1);
-    // The same two marks small, at the size the header uses, because a mark that
+    int big = std::min(w / 4, h / 3);
+    drawLogoMark(p, font, shaper, w / 2 - big / 2, 120, big);
+
+    // The same mark at the size the header uses, and at 32, because a mark that
     // only works large is not a mark.
-    int small = 22;
-    int sy = cy + size + 40;
-    p.textCentered("بمقاس الهيدر", w / 2, sy - 26, 11, 0x6d7887u);
-    drawLogoMark(p, w / 4 - small / 2, sy, small, 2);
-    drawLogoMark(p, w / 2 - small / 2, sy, small, 0);
-    drawLogoMark(p, 3 * w / 4 - small / 2, sy, small, 1);
+    int sy = 120 + big + 70;
+    p.textCentered("بمقاس الهيدر 22px", w / 2 - 90, sy - 26, 11, 0x6d7887u);
+    drawLogoMark(p, font, shaper, w / 2 - 90 - 11, sy, 22);
+    p.textCentered("32px", w / 2 + 60, sy - 26, 11, 0x6d7887u);
+    drawLogoMark(p, font, shaper, w / 2 + 60 - 16, sy - 4, 32);
+
+    // And on a light backdrop, because a mark has to survive both.
+    p.fillRect(w / 2 - 180, sy + 60, 360, 90, 0xe8edf3u);
+    drawLogoMark(p, font, shaper, w / 2 - 11, sy + 94, 22);
+    drawLogoMark(p, font, shaper, w / 2 + 40, sy + 89, 32);
 }
 
 }  // namespace goby

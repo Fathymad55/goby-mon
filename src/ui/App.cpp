@@ -3477,7 +3477,7 @@ void App::draw() {
     if (logoSample_) {
         // The logo candidates on their own, so the shape is judged on a clean
         // background before anything is applied across the interface.
-        drawLogoSample(p, width_, height_);
+        drawLogoSample(p, font_, shaper_, width_, height_);
         return;
     }
     drawHeader(p, L);

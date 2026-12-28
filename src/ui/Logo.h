@@ -1,6 +1,6 @@
-// The program's mark, drawn the same way the icons are: vector shapes, no image
-// file, crisp at any size. The depth is built from a light direction and a
-// contact shadow only - no glow, no bloom, no haze around the edges.
+// The program's mark: the two letters GM on their own, with real depth. No
+// plate, no ring, no outline: the relief is built from a light direction, a
+// bevel and a contact shadow, and the background stays transparent.
 #pragma once
 
 #include <cstdint>
@@ -8,14 +8,16 @@
 namespace goby {
 
 class Painter;
+class Font;
+class TextShaper;
 
-// 0: a bevelled tile with the monogram in relief.
-// 1: a round badge with a bevel ring and the monogram cut in.
-// 2: the flat tile the program used before, for the before/after comparison.
-void drawLogoMark(Painter& p, int x, int y, int size, int variant);
+// Draws GM with its depth at the given size. The letters are rendered once into
+// a scratch mask, so the extrusion, the bevel and the shadow all come from the
+// same shape and stay sharp at any size.
+void drawLogoMark(Painter& p, const Font& font, TextShaper& shaper, int x, int y, int size);
 
-// The three candidates side by side, with the old mark first, for the sample
-// the user approves before anything is applied across the interface.
-void drawLogoSample(Painter& p, int w, int h);
+// The mark large and at header size, on a transparent-looking backdrop, so it
+// can be judged at both sizes before it is applied.
+void drawLogoSample(Painter& p, const Font& font, TextShaper& shaper, int w, int h);
 
 }  // namespace goby
