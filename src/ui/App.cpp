@@ -1802,6 +1802,44 @@ void App::runAction(int action) {
             }
             break;
         }
+        case ActLightToggle: {
+            if (model_.lights.empty()) model_.lights.push_back(LightSource{});
+            pushUndo();
+            model_.lights[0].enabled = !model_.lights[0].enabled;
+            dirty_ = true;
+            break;
+        }
+        case ActLightReset: {
+            pushUndo();
+            LightSource L;
+            L.enabled = true;
+            if (model_.lights.empty()) model_.lights.push_back(L);
+            else {
+                const double keepX = model_.lights[0].x, keepY = model_.lights[0].y;
+                model_.lights[0] = L;
+                model_.lights[0].x = keepX;
+                model_.lights[0].y = keepY;
+            }
+            dirty_ = true;
+            break;
+        }
+        case ActLightColourFirst:
+        case ActLightColourFirst + 1:
+        case ActLightColourFirst + 2:
+        case ActLightColourFirst + 3:
+        case ActLightColourFirst + 4:
+        case ActLightColourFirst + 5: {
+            static const unsigned int swatches[6] = {0xffffffffu, 0xffffcc88u, 0xffff9955u,
+                                                     0xffff44ccu, 0xff88ccffu, 0xffffe0b0u};
+            int which = action - ActLightColourFirst;
+            if (which < 0 || which > 5) break;
+            if (model_.lights.empty()) model_.lights.push_back(LightSource{});
+            pushUndo();
+            model_.lights[0].color = swatches[which];
+            model_.lights[0].enabled = true;
+            dirty_ = true;
+            break;
+        }
         case ActKeepPitch: {
             Clip* c = selectedClip();
             if (!c) break;
@@ -5033,6 +5071,21 @@ double sliderValueFromDrag(double startValue, double lo, double hi, double step,
 // to go back to the value the clip had when it was selected.
 
 bool App::getParam(int id, double* value, double* lo, double* hi, double* step) const {
+    // The canvas light's rows are the frame's, not a clip's: they answer even
+    // when nothing is selected.
+    if (id == (int)NumParam::LightIntensity || id == (int)NumParam::LightRadius ||
+        id == (int)NumParam::LightSoftness) {
+        LightSource L;
+        if (!model_.lights.empty()) L = model_.lights[0];
+        if (id == (int)NumParam::LightIntensity) {
+            *value = L.intensity; *lo = 0.0; *hi = 2.0; *step = 0.02;
+        } else if (id == (int)NumParam::LightRadius) {
+            *value = L.radius; *lo = 0.05; *hi = 2.0; *step = 0.02;
+        } else {
+            *value = L.softness; *lo = 0.0; *hi = 1.0; *step = 0.02;
+        }
+        return true;
+    }
     Clip* c = const_cast<App*>(this)->selectedClip();
     if (!c) return false;
     switch (id) {
@@ -5083,6 +5136,19 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
 }
 
 void App::setParam(int id, double v) {
+    if (id == (int)NumParam::LightIntensity || id == (int)NumParam::LightRadius ||
+        id == (int)NumParam::LightSoftness) {
+        if (model_.lights.empty()) model_.lights.push_back(LightSource{});
+        if (id == (int)NumParam::LightIntensity)
+            model_.lights[0].intensity = std::max(0.0, std::min(2.0, v));
+        else if (id == (int)NumParam::LightRadius)
+            model_.lights[0].radius = std::max(0.05, std::min(2.0, v));
+        else
+            model_.lights[0].softness = std::max(0.0, std::min(1.0, v));
+        model_.lights[0].enabled = true;
+        dirty_ = true;
+        return;
+    }
     Clip* c = selectedClip();
     if (!c) return;
     switch (id) {
@@ -5132,6 +5198,9 @@ void App::setParam(int id, double v) {
 
 // The value a clip was selected with: double-clicking a slider returns to it.
 double App::originalParam(int id) const {
+    if (id == (int)NumParam::LightIntensity) return 1.0;
+    if (id == (int)NumParam::LightRadius) return 0.75;
+    if (id == (int)NumParam::LightSoftness) return 0.5;
     if (undo_.empty()) return 0.0;
     const TimelineModel& before = undo_.back();
     if (selTrack_ < 0 || selTrack_ >= (int)before.tracks.size()) return 0.0;
@@ -5230,6 +5299,45 @@ void App::drawInspector(Painter& p, const Layout& L) {
     if (selTrack_ >= 0 && selTrack_ < (int)model_.tracks.size()) {
         auto& clips = model_.tracks[selTrack_].clips;
         if (selClip_ >= 0 && selClip_ < (int)clips.size()) c = &clips[selClip_];
+    }
+    // ---- the canvas light: its own section, above the clip's rows, because it
+    // lights the whole frame and not one clip.
+    {
+        const bool hasLight = !model_.lights.empty();
+        const bool on = hasLight && model_.lights[0].enabled;
+        p.textRight("إضاءة الكانفس", x + w - 14, y + 8, 11, kTextDim, true);
+        int chipY = y + 24;
+        int cw2 = 74;
+        p.fillRoundRect(x + w - 14 - cw2, chipY, cw2, 22, 5,
+                        on ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+        p.textCentered(on ? "مفتوحة" : "مقفولة", x + w - 14 - cw2 / 2, chipY + 4, 11,
+                       on ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+        addHot(x + w - 14 - cw2, chipY, cw2, 22, ActLightToggle, true);
+        int rw3 = 64;
+        int rx3 = x + w - 14 - cw2 - 6 - rw3;
+        p.fillRoundRect(rx3, chipY, rw3, 22, 5, kPanelAlt);
+        p.textCentered("رجوع", rx3 + rw3 / 2, chipY + 4, 11, kText, true);
+        addHot(rx3, chipY, rw3, 22, ActLightReset, true);
+        y += 54;
+        if (on) {
+            drawSlider(p, x + 12, y, w - 26, "الشدّة", (int)NumParam::LightIntensity);
+            y += 34;
+            drawSlider(p, x + 12, y, w - 26, "الانتشار", (int)NumParam::LightRadius);
+            y += 34;
+            drawSlider(p, x + 12, y, w - 26, "نعومة الحواف", (int)NumParam::LightSoftness);
+            y += 36;
+            static const unsigned int swatches2[6] = {0xffffffffu, 0xffffcc88u, 0xffff9955u,
+                                                      0xffff44ccu, 0xff88ccffu, 0xffffe0b0u};
+            for (int i = 0; i < 6; ++i) {
+                int sx3 = x + w - 14 - 24 - i * 30;
+                p.fillRoundRect(sx3, y, 22, 18, 4, swatches2[i]);
+                if (hasLight && (model_.lights[0].color & 0xffffffu) == (swatches2[i] & 0xffffffu))
+                    p.strokeRect(sx3 - 1, y - 1, 24, 20, kGreen);
+                addHot(sx3, y, 22, 18, ActLightColourFirst + i, true);
+            }
+            y += 30;
+        }
+        y += 6;
     }
     if (!c) {
         p.textRight("لا يوجد مقطع محدد", x + w - 14, y + 40, 12, kTextDim);

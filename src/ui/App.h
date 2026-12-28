@@ -121,6 +121,7 @@ enum Action {
     ActImportLut,
     ActAddKey, ActClearKeys, ActBehaviorIn, ActBehaviorOut, ActBehaviorWhile,
     ActSpeedUp, ActSpeedDown, ActFreeze, ActKeepPitch, ActLumaUp, ActLumaDown,
+    ActLightToggle, ActLightReset, ActLightColourFirst, ActLightColourLast = ActLightColourFirst + 5,
     ActCurveShadowsUp, ActCurveShadowsDown, ActCurveMidsUp, ActCurveMidsDown,
     ActCurveHighlightsUp, ActCurveHighlightsDown,
     ActExportLut,
@@ -517,6 +518,26 @@ public:
         dirty_ = true;
     }
     double lightXForTest() const { return model_.lights.empty() ? -1.0 : model_.lights[0].x; }
+    // The light's own slider rows, driven the way the slider drives them.
+    void setLightSliderForTest(int which, double v) {
+        int id = which == 0 ? (int)NumParam::LightIntensity
+                            : (which == 1 ? (int)NumParam::LightRadius
+                                          : (int)NumParam::LightSoftness);
+        setParam(id, v);
+        dirty_ = true;
+    }
+    double lightSliderForTest(int which) const {
+        int id = which == 0 ? (int)NumParam::LightIntensity
+                            : (which == 1 ? (int)NumParam::LightRadius
+                                          : (int)NumParam::LightSoftness);
+        double v = 0, lo = 0, hi = 0, st = 0;
+        getParam(id, &v, &lo, &hi, &st);
+        return v;
+    }
+    unsigned int lightColourForTest() const {
+        return model_.lights.empty() ? 0u : model_.lights[0].color;
+    }
+    bool lightOnForTest() const { return !model_.lights.empty() && model_.lights[0].enabled; }
     void applyLightPresetForTest(const goby::Preset& p) {
         if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
         goby::applyLightPreset(p, model_.lights[0]);
@@ -1054,7 +1075,8 @@ private:
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
         MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow,
         KeySpillRange, KeyErode, KeyDespillEdge, KeyDespillWidth, SkinFix,
-        Tint, Highlights, Shadows
+        Tint, Highlights, Shadows,
+        LightIntensity, LightRadius, LightSoftness   // the canvas light's own rows
     };
     private:
     struct SliderHot {

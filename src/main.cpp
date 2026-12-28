@@ -3520,6 +3520,60 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                   "an animated clip paints its inspector rows with every frame",
                                   andet);
 
+                        // The light's settings rows: they exist on screen, they
+                        // drive the light, and reset puts it back.
+                        {
+                            t.setPreviewFullForTest(false);
+                            t.setPreviewZoomForTest(1.0);
+                            t.setProjectSizeForTest(1920, 1080);
+                            t.setLightLookForTest(0.75, 0.5, 0, 0xffffe8c0u);
+                            t.setLightForTest(true, 0.5, 0.5, 0.5);
+                            std::string texts = t.drawnTextsForTest(1280, 800);
+                            bool section = texts.find("إضاءة الكانفس") != std::string::npos;
+                            bool intensityRow = texts.find("الشدّة") != std::string::npos;
+                            bool radiusRow = texts.find("الانتشار") != std::string::npos;
+                            bool softRow = texts.find("نعومة الحواف") != std::string::npos;
+                            t.drawnTextsForTest(1280, 800);
+                            int before3 = t.frameLuminanceForTest();
+                            t.setLightSliderForTest(0, 1.8);
+                            t.drawnTextsForTest(1280, 800);
+                            int after3 = t.frameLuminanceForTest();
+                            double readBack = t.lightSliderForTest(0);
+                            char lpdet[240];
+                            snprintf(lpdet, sizeof lpdet,
+                                     "section %d rows %d/%d/%d, luminance %d -> %d, slider %.2f",
+                                     (int)section, (int)intensityRow, (int)radiusRow,
+                                     (int)softRow, before3, after3, readBack);
+                            check(section && intensityRow && radiusRow && softRow &&
+                                      after3 > before3 && std::fabs(readBack - 1.8) < 0.01,
+                                  "the light's settings rows are on screen and drive the light",
+                                  lpdet);
+                            t.runActionForTest(goby::ActLightToggle);
+                            bool offNow = !t.lightOnForTest();
+                            t.runActionForTest(goby::ActLightToggle);
+                            bool onAgain = t.lightOnForTest();
+                            t.runActionForTest(goby::ActLightColourFirst + 2);
+                            unsigned int col = t.lightColourForTest();
+                            t.runActionForTest(goby::ActLightReset);
+                            double resetI = t.lightSliderForTest(0);
+                            unsigned int resetCol = t.lightColourForTest();
+                            char lcdet[240];
+                            snprintf(lcdet, sizeof lcdet,
+                                     "off %d on %d, colour %08x, reset i %.2f colour %08x",
+                                     (int)offNow, (int)onAgain, col, resetI, resetCol);
+                            check(offNow && onAgain && (col & 0xffffffu) == 0xff9955u &&
+                                      std::fabs(resetI - 1.0) < 0.01 &&
+                                      (resetCol & 0xffffffu) == 0xffe8c0u,
+                                  "the light switches, takes a colour and resets", lcdet);
+                            std::string why2;
+                            int faults2 = t.layoutViolationsForTest(1024, 700, &why2);
+                            char lfdet[200];
+                            snprintf(lfdet, sizeof lfdet, "%d faults%s%s", faults2,
+                                     why2.empty() ? "" : " - ", why2.c_str());
+                            check(faults2 == 0,
+                                  "the light section keeps every text inside its panel", lfdet);
+                        }
+
                         // The preset library: presets are data in a file, not code.
                         {
                             std::vector<goby::Preset> all;
