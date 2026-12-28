@@ -2684,6 +2684,11 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                      (int)mode, (int)took, c->grade.keyR, c->grade.keyG, c->grade.keyB,
                      c->grade.keyTolerance);
             check(picked, "the eyedropper takes the key colour from the picture", edet2);
+            // The name people read is GM, in the window title, the header and
+            // About: one constant, so the three cannot drift apart.
+            check(std::string(t.appNameForTest()) == "GM" &&
+                      std::string(goby::kAppName) == "GM",
+                  "the program shows the name GM", t.appNameForTest());
         } else {
             check(false, "the eyedropper takes the key colour from the picture", "no editor");
         }
@@ -3019,7 +3024,7 @@ int main(int argc, char** argv) {
 
     auto windowPtr = goby::createPlatformWindow();
     goby::Window& window = *windowPtr;
-    if (!window.create(width, height, "goby native")) {
+    if (!window.create(width, height, goby::kAppName)) {
         fprintf(stderr, "goby-native: cannot open a display (set DISPLAY, or run under Xvfb)\n");
         return 1;
     }

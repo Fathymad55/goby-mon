@@ -26,6 +26,10 @@
 
 namespace goby {
 
+// The name the program shows to people. The repository, the files and the
+// targets keep their old names; only what the user reads is GM.
+constexpr const char* kAppName = "GM";
+
 // The arithmetic behind the shared value slider: a horizontal drag maps to a
 // value, Shift makes it ten times finer, and the result lands on the step and
 // inside the range. Kept free so it can be tested without a window.
@@ -266,6 +270,7 @@ public:
         previewBuf_.assign((size_t)w * h, rgb);
     }
     bool pickModeForTest() const { return pickKey_; }
+    const char* appNameForTest() const { return kAppName; }
     // The same setter and getter the panel's slider calls, for the tests.
     bool setParamForTest(int p, double v) {
         double cur = 0.0, lo = 0.0, hi = 1.0, step = 0.01;

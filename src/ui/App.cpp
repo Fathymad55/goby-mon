@@ -3520,10 +3520,8 @@ void App::drawHeader(Painter& p, const Layout& L) {
     p.fillRoundRect(width_ - 34, 12, 20, 20, 6, kAccent);
     drawIcon(p, Icon::Play, width_ - 32, 14, 16, theme().accentText);
     int nx = width_ - 44;
-    p.textRight("native", nx, 13, 14, kAccent, true);
-    nx -= p.textWidth("native", 14, true) + 5;
-    p.textRight("goby", nx, 13, 14, kText, true);
-    nx -= p.textWidth("goby", 14, true) + 18;
+    p.textRight(kAppName, nx, 13, 16, kText, true);
+    nx -= p.textWidth(kAppName, 16, true) + 18;
     p.textRight("مشروع افتكاسات ٠١", nx, 15, 12, kTextDim);
 
     // Menus in the same strip, grouped on the left of the mark.
@@ -5951,7 +5949,7 @@ void App::drawAbout(Painter& p, const Layout& L) {
     p.fillRect(0, 0, width_, height_, rgb(0, 0, 0));
     p.fillRect(x, y, w, h, kMenuBg);
     p.strokeRect(x, y, w, h, kBorder);
-    p.textCentered("goby native", x + w / 2, y + 26, 18, kText, true);
+    p.textCentered(kAppName, x + w / 2, y + 26, 20, kText, true);
     p.textCentered("0.3.0  ·  محرر فيديو مكتوب بـ++C", x + w / 2, y + 58, 12, kTextDim);
     p.textCentered("نافذة ومحرك رسم خاص بالبرنامج، بدون متصفح", x + w / 2, y + 82, 12, kTextDim);
     p.textCentered("HarfBuzz + FriBidi للنص العربي", x + w / 2, y + 104, 12, kTextDim);

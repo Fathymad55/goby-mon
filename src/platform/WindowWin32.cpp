@@ -40,7 +40,7 @@ public:
 
         RECT rc{0, 0, width, height};
         AdjustWindowRect(&rc, WS_OVERLAPPEDWINDOW, FALSE);
-        hwnd_ = CreateWindowExA(0, kClassName, "goby native", WS_OVERLAPPEDWINDOW,
+        hwnd_ = CreateWindowExA(0, kClassName, "GM", WS_OVERLAPPEDWINDOW,
                                 CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
                                 rc.bottom - rc.top, nullptr, nullptr, inst, this);
         if (!hwnd_) return false;
