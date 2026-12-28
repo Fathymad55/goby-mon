@@ -2772,6 +2772,33 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // The canvas toolbar over the preview.
+            for (const auto& cb : canvasBtn_) {
+                if (ev.x < cb.x || ev.x >= cb.x + cb.w || ev.y < cb.y || ev.y >= cb.y + cb.h)
+                    continue;
+                switch (cb.id) {
+                    case 1: canvasTool_ = 0; break;
+                    case 2: canvasTool_ = 1; break;
+                    case 3: zoomPreview(1.0 / 1.25, -1, -1); break;
+                    case 5: zoomPreview(1.25, -1, -1); break;
+                    case 6:   // fit: the whole frame, centred
+                        previewZoom_ = 1.0;
+                        previewPanX_ = previewPanY_ = 0.0;
+                        break;
+                    case 7: {  // actual size: one project pixel per screen pixel
+                        double fitW = (double)previewFrame_[2] / std::max(0.01, previewZoom_);
+                        if (fitW > 1.0) {
+                            previewZoom_ = std::max(0.1, std::min(8.0,
+                                (double)std::max(16, model_.projectWidth) / fitW));
+                            previewPanX_ = previewPanY_ = 0.0;
+                        }
+                        break;
+                    }
+                    default: break;
+                }
+                dirty_ = true;
+                return;
+            }
             // A pan chip is a control: pressing it starts a drag of that layer's
             // pan, and the drag is one undo step.
             for (const auto& pc : panChip_) {
@@ -4329,24 +4356,69 @@ void App::drawPreview(Painter& p, const Layout& L) {
     p.vline(x, y - 30, y + h, kBorder);
     p.vline(x + w - 1, y - 30, y + h, kBorder);
 
+    // ---- the canvas toolbar: the tools that act on the picture, in one row
+    // above it. Every button here changes real state; nothing is decorative.
+    canvasBtn_.clear();
+    {
+        int ty2 = y + 6, tx2 = x + 14;
+        p.fillRect(x + 1, y, w - 2, 30, kPanelAlt);
+        p.hline(x, x + w, y + 30, kBorder);
+        auto chip = [&](int id, const std::string& label, bool on, int minW) {
+            int cw = std::max(minW, p.textWidth(label, 12, true) + 20);
+            bool hover = mouseX_ >= tx2 && mouseX_ < tx2 + cw && mouseY_ >= ty2 &&
+                         mouseY_ < ty2 + 22;
+            p.fillRoundRect(tx2, ty2, cw, 22, 5,
+                            on ? kAccent : (hover ? rgb(0x3a, 0x40, 0x48) : rgb(0x2c, 0x31, 0x37)));
+            p.textCentered(label, tx2 + cw / 2, ty2 + 4, 12, on ? rgb(0x0d, 0x10, 0x14) : kText,
+                           true);
+            canvasBtn_.push_back({id, tx2, ty2, cw, 22});
+            tx2 += cw + 6;
+        };
+        chip(1, "تحديد", canvasTool_ == 0, 52);
+        chip(2, "تحريك", canvasTool_ == 1, 52);
+        tx2 += 10;
+        chip(3, "-", false, 26);
+        char zl[16];
+        snprintf(zl, sizeof zl, "%.0f%%", previewZoom_ * 100.0);
+        chip(4, zl, false, 54);
+        chip(5, "+", false, 26);
+        chip(6, "ملاءمة", false, 58);
+        chip(7, "1:1", false, 44);
+    }
+    y += 30;
+    h -= 30;
+
     int pad = 22;
     int vx = x + pad, vy = y + pad, vw = w - 2 * pad, vh = h - 2 * pad;
     p.fillRect(vx, vy, vw, vh, theme().previewBg);
+    // Everything drawn inside the picture stays inside it, whatever the zoom.
+    p.setClip(vx, vy, vw, vh);
 
     // The preview is the same compositor the exporter runs, so transitions,
     // camera moves and layer transforms look the same in the file.
     {
-        int ow = vw, oh = (int)((double)vw * 9.0 / 16.0);
-        if (oh > vh) { oh = vh; ow = (int)((double)vh * 16.0 / 9.0); }
-        int ox = vx + (vw - ow) / 2, oy = vy + (vh - oh) / 2;
+        double aspect = (double)std::max(16, model_.projectWidth) /
+                        (double)std::max(16, model_.projectHeight);
+        int ow = vw, oh = (int)((double)vw / aspect);
+        if (oh > vh) { oh = vh; ow = (int)((double)vh * aspect); }
+        // Fit is the 100% view; the zoom scales the frame on screen around the
+        // centre and the pan slides it. Neither changes what is rendered.
+        int fitW = ow, fitH = oh;
+        ow = std::max(8, (int)std::lround(fitW * previewZoom_));
+        oh = std::max(8, (int)std::lround(fitH * previewZoom_));
+        int ox = vx + (vw - ow) / 2 + (int)std::lround(previewPanX_);
+        int oy = vy + (vh - oh) / 2 + (int)std::lround(previewPanY_);
         if (ow > 0 && oh > 0) {
             previewFrame_[0] = ox; previewFrame_[1] = oy; previewFrame_[2] = ow; previewFrame_[3] = oh;
-            previewBuf_.assign((size_t)ow * oh, 0xff000000u);
-            Painter pp(previewBuf_.data(), ow, oh);
+            // The frame is always composed at the fitted size; the zoom only
+            // decides how big it is shown. Zooming the view can never change the
+            // resolution of what gets exported.
+            previewBuf_.assign((size_t)fitW * fitH, 0xff000000u);
+            Painter pp(previewBuf_.data(), fitW, fitH);
             pp.setFont(p.font());
             pp.setShaper(&shaper_);
-            comp_.render(model_, currentTime(), pp, ow, oh, 30.0);
-            p.drawImageFit(previewBuf_.data(), ow, oh, ox, oy, ow, oh);
+            comp_.render(model_, currentTime(), pp, fitW, fitH, 30.0);
+            p.drawImageFit(previewBuf_.data(), fitW, fitH, ox, oy, ow, oh);
             if (scopes_) {
                 // A small histogram in the corner: what the picture actually holds.
                 int hist[32] = {0};
@@ -5565,6 +5637,22 @@ bool App::clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx,
 
 // The row height every lane is drawn at. One place owns the range, so the drag,
 // the wheel and the reset can never disagree.
+void App::zoomPreview(double factor, int aroundX, int aroundY) {
+    const double before = previewZoom_;
+    const double after = std::max(0.1, std::min(8.0, before * factor));
+    if (std::fabs(after - before) < 1e-6) return;
+    if (aroundX >= 0 && aroundY >= 0) {
+        // Zoom around the cursor: the pixel under the pointer stays where it is.
+        const double cx = previewFrame_[0] + previewFrame_[2] * 0.5;
+        const double cy = previewFrame_[1] + previewFrame_[3] * 0.5;
+        const double k = after / before;
+        previewPanX_ = (previewPanX_ + (cx - aroundX)) * k - (cx - aroundX);
+        previewPanY_ = (previewPanY_ + (cy - aroundY)) * k - (cy - aroundY);
+    }
+    previewZoom_ = after;
+    dirty_ = true;
+}
+
 void App::nudgeTrackHeight(int steps) {
     trackH_ = std::max(40, std::min(200, trackH_ + steps * 6));
     dirty_ = true;

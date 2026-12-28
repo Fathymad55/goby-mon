@@ -363,6 +363,11 @@ public:
     double masterVolume = 1.0;
 
     Seconds duration() const;
+    // The project's own frame size. The preview and the export both use it, so
+    // a vertical project looks vertical everywhere.
+    int projectWidth = 1920;
+    int projectHeight = 1080;
+
     // The span that actually holds something: the first clip's start and the
     // last clip's end. Exporting, playing and the GIF all work on this, so a
     // timeline that is longer than its content never exports empty time.

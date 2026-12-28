@@ -289,6 +289,17 @@ public:
         draw();
     }
     int trackHeightForTest() const { return trackH_; }
+    double previewZoomForTest() const { return previewZoom_; }
+    int previewFrameWidthForTest() const { return previewFrame_[2]; }
+    int previewFrameHeightForTest() const { return previewFrame_[3]; }
+    void setPreviewZoomForTest(double z) { previewZoom_ = std::max(0.1, std::min(8.0, z)); }
+    int canvasButtonCountForTest() { return (int)canvasBtn_.size(); }
+    size_t previewBufferPixelsForTest() { return previewBuf_.size(); }
+    void setProjectSizeForTest(int w, int h) {
+        model_.projectWidth = w;
+        model_.projectHeight = h;
+        dirty_ = true;
+    }
     void nudgeTrackHeightForTest(int steps) { nudgeTrackHeight(steps); }
     void setTrackHeightForTest(int px) {
         trackH_ = std::max(40, std::min(200, px));
@@ -646,6 +657,14 @@ private:
     // press lands on the control the user sees.
     struct PanChip { int track, x, y, w, h; };
     std::vector<PanChip> panChip_;
+    // The canvas toolbar over the preview, and the view state it drives. The
+    // zoom is a view of the frame, never a change to the frame itself.
+    struct CanvasBtn { int id, x, y, w, h; };
+    std::vector<CanvasBtn> canvasBtn_;
+    double previewZoom_ = 1.0;
+    double previewPanX_ = 0.0, previewPanY_ = 0.0;
+    int canvasTool_ = 0;   // 0 select, 1 pan
+    void zoomPreview(double factor, int aroundX, int aroundY);
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;

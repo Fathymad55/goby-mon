@@ -3281,6 +3281,42 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     char chipdet[80];
                     snprintf(chipdet, sizeof chipdet, "%d chips for %d tracks", chips, rows);
                     check(chips == rows, "every track head carries a pan control", chipdet);
+
+                // The canvas toolbar: its buttons are on screen, and the preview
+                // zoom is a view of the frame, never a change to the frame.
+                {
+                    t.drawnTextsForTest(1600, 900);
+                    int buttons = t.canvasButtonCountForTest();
+                    size_t fitPixels = t.previewBufferPixelsForTest();
+                    t.setPreviewZoomForTest(2.0);
+                    t.drawnTextsForTest(1600, 900);
+                    size_t zoomedPixels = t.previewBufferPixelsForTest();
+                    double z = t.previewZoomForTest();
+                    t.setPreviewZoomForTest(1.0);
+                    char cdet[200];
+                    snprintf(cdet, sizeof cdet, "%d buttons, buffer %zu at fit and %zu at %.1fx",
+                             buttons, fitPixels, zoomedPixels, z);
+                    check(buttons >= 7 && fitPixels > 0 && zoomedPixels == fitPixels,
+                          "the canvas toolbar is there and its zoom never changes the frame size",
+                          cdet);
+                }
+
+                // The project's own size is part of the project, not of the
+                // export dialog: it survives a save and a load.
+                {
+                    goby::TimelineModel pm2 = goby::TimelineModel::demoProject(mediaA, mediaB);
+                    pm2.projectWidth = 1080;
+                    pm2.projectHeight = 1920;
+                    std::string err2;
+                    bool saved = goby::saveProject(pm2, "/tmp/goby-size-test.goby", &err2);
+                    goby::TimelineModel back;
+                    bool loaded = goby::loadProject("/tmp/goby-size-test.goby", back, &err2);
+                    char sdet[160];
+                    snprintf(sdet, sizeof sdet, "saved %d, loaded %d, size %dx%d", (int)saved,
+                             (int)loaded, back.projectWidth, back.projectHeight);
+                    check(saved && loaded && back.projectWidth == 1080 && back.projectHeight == 1920,
+                          "the project size is saved and loaded with the project", sdet);
+                }
                 }
 
             }
