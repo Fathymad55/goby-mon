@@ -30,6 +30,52 @@ inline bool gradeNeutral(const Grade& g) {
            g.curveShadows == 0.0 && g.curveMids == 0.0 && g.curveHighlights == 0.0;
 }
 
+// The canvas lights: each one adds its colour to the frame, falling off with
+// distance from where it sits and blended the way the user chose.
+void applyCanvasLights(const TimelineModel& model, Painter& p, int w, int h) {
+    if (model.lights.empty() || w <= 0 || h <= 0) return;
+    uint32_t* buf = p.buffer();
+    const double diag = std::sqrt((double)w * (double)w + (double)h * (double)h);
+    for (const auto& L : model.lights) {
+        if (!L.enabled || L.intensity <= 0.001) continue;
+        const double cx = L.x * w, cy = L.y * h;
+        const double reach = std::max(1.0, L.radius * diag);
+        const double falloff = 0.5 + 3.0 * (1.0 - std::max(0.0, std::min(1.0, L.softness)));
+        const int lr = (int)((L.color >> 16) & 255);
+        const int lg = (int)((L.color >> 8) & 255);
+        const int lb = (int)(L.color & 255);
+        const int x0 = std::max(0, (int)(cx - reach)), x1 = std::min(w, (int)(cx + reach) + 1);
+        const int y0 = std::max(0, (int)(cy - reach)), y1 = std::min(h, (int)(cy + reach) + 1);
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                const double dx = x - cx, dy = y - cy;
+                const double d = std::sqrt(dx * dx + dy * dy);
+                if (d >= reach) continue;
+                const double fall = std::pow(1.0 - d / reach, falloff) * L.intensity;
+                if (fall <= 0.002) continue;
+                const size_t i = (size_t)y * w + x;
+                const uint32_t v = buf[i];
+                int a[3] = {(int)((v >> 16) & 255), (int)((v >> 8) & 255), (int)(v & 255)};
+                const int light[3] = {(int)(lr * fall), (int)(lg * fall), (int)(lb * fall)};
+                for (int ch = 0; ch < 3; ++ch) {
+                    int base = a[ch], add = std::min(255, light[ch]);
+                    int out = base;
+                    if (L.blend == 1) {           // overlay
+                        out = base < 128 ? (2 * base * add) / 255
+                                         : 255 - (2 * (255 - base) * (255 - add)) / 255;
+                    } else if (L.blend == 2) {    // soft light
+                        out = base + ((2 * add - 255) * (base - (base * base) / 255)) / 255;
+                    } else {                      // screen
+                        out = 255 - ((255 - base) * (255 - add)) / 255;
+                    }
+                    a[ch] = std::max(0, std::min(255, out));
+                }
+                buf[i] = rgb(a[0], a[1], a[2]);
+            }
+        }
+    }
+}
+
 // Light falling on the frame: a soft radial brightening from the centre out.
 void addGlow(Painter& p, int w, int h, double amount) {
     if (amount <= 0.01) return;
@@ -628,6 +674,9 @@ void Compositor::render(const TimelineModel& model, double t, Painter& p, int w,
             drawOne(clips, c, t, p, w, h, fps);
         }
     }
+    // The lights sit on the finished frame, so the preview and the exported
+    // file are lit by the same pass.
+    applyCanvasLights(model, p, w, h);
 }
 
 void Compositor::drawOne(const std::vector<Clip>& clips, const Clip& c, double t, Painter& p,

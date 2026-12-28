@@ -3516,6 +3516,69 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                             check(hasKey && !animShortPath,
                                   "an animated clip paints its inspector rows with every frame",
                                   andet);
+
+                        // The canvas light: a real light on the frame, moved with
+                        // the mouse, brighter when it is stronger.
+                        {
+                            t.setPreviewFullForTest(false);
+                            t.setPreviewZoomForTest(1.0);
+                            t.setProjectSizeForTest(1920, 1080);
+                            auto lum = [](uint32_t c) {
+                                return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 +
+                                        (c & 255) * 114) / 1000;
+                            };
+                            t.setLightForTest(false, 0.2, 0.3, 1.0);
+                            t.drawnTextsForTest(1280, 800);
+                            int fw = t.previewFrameWidthForTest();
+                            int fh = t.previewFrameHeightForTest();
+                            int lx = (int)(0.2 * fw), ly = (int)(0.3 * fh);
+                            // A small patch, not one pixel: the picture under
+                            // the light is not a flat colour.
+                            auto patch = [&](int px, int py) {
+                                int sum = 0;
+                                for (int dy = -2; dy <= 2; ++dy)
+                                    for (int dx = -2; dx <= 2; ++dx)
+                                        sum += lum(t.framePixelAtForTest(px + dx, py + dy));
+                                return sum / 25;
+                            };
+                            // Sampled away from the gizmo itself, which is drawn
+                            // on top of the light's own centre.
+                            const int sx2 = lx + 40, sy2 = ly + 40;
+                            int dark = patch(sx2, sy2);
+                            t.setLightForTest(true, 0.2, 0.3, 0.25);
+                            t.drawnTextsForTest(1280, 800);
+                            int lit = patch(sx2, sy2);
+                            t.setLightForTest(true, 0.2, 0.3, 0.6);
+                            t.drawnTextsForTest(1280, 800);
+                            int litHard = patch(sx2, sy2);
+                            char ldet[240];
+                            snprintf(ldet, sizeof ldet, "off %d, on %d, stronger %d", dark, lit,
+                                     litHard);
+                            check(dark >= 0 && lit > dark + 4 && litHard > lit + 2,
+                                  "the canvas light lights the frame and a stronger one lights it more",
+                                  ldet);
+                            // Dragging it with the mouse moves the light, and the
+                            // bright spot goes with it.
+                            t.setLightForTest(true, 0.2, 0.3, 1.5);
+                            t.drawnTextsForTest(1280, 800);
+                            double x0 = t.lightXForTest(), y0 = t.lightYForTest();
+                            t.lightDragForTest(200, 120);
+                            double x1 = t.lightXForTest(), y1 = t.lightYForTest();
+                            int nx = (int)(x1 * t.previewFrameWidthForTest());
+                            int ny = (int)(y1 * t.previewFrameHeightForTest());
+                            int atNew = lum(t.framePixelAtForTest(nx, ny));
+                            int atOld = lum(t.framePixelAtForTest(lx, ly));
+                            t.undoForTest();
+                            t.drawnTextsForTest(1280, 800);
+                            double x2 = t.lightXForTest();
+                            char mdet[240];
+                            snprintf(mdet, sizeof mdet,
+                                     "light %.2f,%.2f -> %.2f,%.2f (undo %.2f), new %d old %d", x0,
+                                     y0, x1, y1, x2, atNew, atOld);
+                            check(x1 > x0 + 0.1 && y1 > y0 + 0.05 && atNew > atOld &&
+                                      std::fabs(x2 - x0) < 0.01,
+                                  "the light follows the mouse and the move undoes", mdet);
+                        }
                             // And it is really cheaper: the same frame drawn the
                             // two ways, timed.
                             t.setPlayheadForTest(1.0);

@@ -371,11 +371,26 @@ double volumeAt(const Clip& c, double local);
 // the integral of the speed curve, so a ramp reads faster and faster.
 double clipSourceOffset(const Clip& c, double local);
 
+// A light on the canvas: where it sits (0..1 across the frame), its colour, how
+// strong it is, how far it reaches and how soft its edge is. It lights the
+// frame in the same compositor the preview and the export both run.
+struct LightSource {
+    double x = 0.5;
+    double y = 0.35;
+    double intensity = 1.0;   // 0 .. 2
+    unsigned int color = 0xffffe8c0u;
+    double radius = 0.75;     // of the frame's diagonal, 0.05 .. 2
+    double softness = 0.5;    // 0 hard edge .. 1 very soft
+    int blend = 0;            // 0 screen, 1 overlay, 2 soft light
+    bool enabled = false;
+};
+
 class TimelineModel {
 public:
     std::vector<Track> tracks;
     std::vector<Marker> markers;
     std::vector<GroupFx> groupFx;
+    std::vector<LightSource> lights;   // canvas lights, in the order they are lit
     Seconds playhead = 0.0;
     double masterVolume = 1.0;
 

@@ -483,6 +483,58 @@ public:
     }
     int projectWidthForTest() const { return model_.projectWidth; }
     int canvasBgForTest() const { return model_.canvasBg; }
+    // The canvas light: on or off, where it sits, how strong it is.
+    void setLightForTest(bool on, double x, double y, double intensity) {
+        if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
+        model_.lights[0].enabled = on;
+        model_.lights[0].x = x;
+        model_.lights[0].y = y;
+        model_.lights[0].intensity = intensity;
+        dirty_ = true;
+    }
+    void setLightLookForTest(double radius, double softness, int blend, unsigned int colour) {
+        if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
+        model_.lights[0].radius = radius;
+        model_.lights[0].softness = softness;
+        model_.lights[0].blend = blend;
+        model_.lights[0].color = colour;
+        dirty_ = true;
+    }
+    double lightXForTest() const { return model_.lights.empty() ? -1.0 : model_.lights[0].x; }
+    double lightYForTest() const { return model_.lights.empty() ? -1.0 : model_.lights[0].y; }
+    // Dragging the light the way the mouse does: press on it, move, release.
+    void lightDragForTest(int dx, int dy) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        if (model_.lights.empty()) return;
+        int lx = previewFrame_[0] + (int)std::lround(model_.lights[0].x * previewFrame_[2]);
+        int ly = previewFrame_[1] + (int)std::lround(model_.lights[0].y * previewFrame_[3]);
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = lx;
+        down.y = ly;
+        handleEvent(down);
+        InputEvent move = down;
+        move.type = InputEvent::MouseMove;
+        move.x = lx + dx;
+        move.y = ly + dy;
+        handleEvent(move);
+        InputEvent up = move;
+        up.type = InputEvent::MouseUp;
+        handleEvent(up);
+        draw();
+    }
+    // The colour of the frame at a point, after the last draw.
+    uint32_t framePixelAtForTest(int fx, int fy) const {
+        if (previewFrame_[2] <= 0) return 0;
+        int x = previewFrame_[0] + fx;
+        int y = previewFrame_[1] + fy;
+        if (x < 0 || y < 0 || x >= width_ || y >= height_) return 0;
+        return fb_[(size_t)y * (size_t)width_ + (size_t)x];
+    }
     void setPreviewFullForTest(bool on) { previewFull_ = on; dirty_ = true; }
     bool lastDrawPartialForTest() const { return lastDrawPartial_; }
     int inspectorScrollForTest() const { return inspectorScroll_; }
@@ -992,6 +1044,7 @@ private:
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
         TrackPan,    // dragging a track's pan chip left or right
+        Light,       // dragging the canvas light source
         PreviewPan,  // dragging the picture with the pan tool
         LayerMove,   // dragging the selected layer inside the picture
         LayerScale,  // dragging one of its handles

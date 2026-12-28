@@ -2834,6 +2834,19 @@ void App::handleEvent(const InputEvent& ev) {
                     return;
                 }
             }
+            // The light source: pressing on it moves the light, not the layer.
+            if (!model_.lights.empty() && model_.lights[0].enabled && previewFrame_[2] > 0) {
+                int lx = previewFrame_[0] +
+                         (int)std::lround(model_.lights[0].x * previewFrame_[2]);
+                int ly = previewFrame_[1] +
+                         (int)std::lround(model_.lights[0].y * previewFrame_[3]);
+                if (std::abs(ev.x - lx) <= 16 && std::abs(ev.y - ly) <= 16) {
+                    pushUndo();
+                    drag_ = Drag::Light;
+                    dirty_ = true;
+                    return;
+                }
+            }
             // A double click on the picture is the other way into full screen
             // and back, the way a player does it. The second press of the pair
             // is the one that toggles, and it never starts a drag.
@@ -3536,6 +3549,14 @@ void App::handleEvent(const InputEvent& ev) {
                     layerBox(*c, &cx2, &cy2, &hw2, &hh2, &rot2);
                     double a = std::atan2((double)(ev.y - cy2), (double)(ev.x - cx2));
                     c->rotation = dragStartRot_ + (a - dragStartAngle_) * 180.0 / 3.14159265358979;
+                    dirty_ = true;
+                }
+            } else if (drag_ == Drag::Light) {
+                if (!model_.lights.empty() && previewFrame_[2] > 0 && previewFrame_[3] > 0) {
+                    double nx = (double)(ev.x - previewFrame_[0]) / (double)previewFrame_[2];
+                    double ny = (double)(ev.y - previewFrame_[1]) / (double)previewFrame_[3];
+                    model_.lights[0].x = std::max(0.0, std::min(1.0, nx));
+                    model_.lights[0].y = std::max(0.0, std::min(1.0, ny));
                     dirty_ = true;
                 }
             } else if (drag_ == Drag::PreviewPan) {
@@ -4826,6 +4847,24 @@ void App::drawPreview(Painter& p, const Layout& L) {
             // arm, drawn on the picture it belongs to.
             // Canvas guides: thirds, grid and the safe areas. They belong to the
             // view, so they never reach the export.
+            // The canvas light shows itself on the picture: the thing you drag
+            // to put the light where you want it.
+            if (!model_.lights.empty() && model_.lights[0].enabled) {
+                const auto& Lg = model_.lights[0];
+                int gx = ox + (int)std::lround(Lg.x * ow);
+                int gy = oy + (int)std::lround(Lg.y * oh);
+                uint32_t ink = rgb((Lg.color >> 16) & 255, (Lg.color >> 8) & 255, Lg.color & 255);
+                p.fillEllipse(gx, gy, 7, 7, ink);
+                p.fillEllipse(gx, gy, 3, 3, rgb(0xff, 0xff, 0xff));
+                for (int i = 0; i < 8; ++i) {
+                    double a = 3.14159265358979 * 2.0 * i / 8.0;
+                    for (int r = 10; r < 17; ++r) {
+                        int rx = gx + (int)std::lround(std::cos(a) * r);
+                        int ry = gy + (int)std::lround(std::sin(a) * r);
+                        p.fillRect(rx, ry, 2, 2, ink);
+                    }
+                }
+            }
             if (thirds_) {
                 for (int i = 1; i <= 2; ++i) {
                     int gx = ox + ow * i / 3, gy = oy + oh * i / 3;
