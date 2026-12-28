@@ -445,7 +445,7 @@ public:
     void setCanvasOptionForTest(int which) {
         if (which == 0) thirds_ = !thirds_;
         else if (which == 1) grid_ = !grid_;
-        else if (which == 2) canvasBg_ = (canvasBg_ + 1) % 3;
+        else if (which == 2) model_.canvasBg = (model_.canvasBg + 1) % 3;
     }
     int lastSnapCountForTest() const { return lastSnapCount_; }
     void setCanvasDropForTest(int id) { canvasDrop_ = id; dirty_ = true; }
@@ -482,7 +482,7 @@ public:
         dirty_ = true;
     }
     int projectWidthForTest() const { return model_.projectWidth; }
-    int canvasBgForTest() const { return canvasBg_; }
+    int canvasBgForTest() const { return model_.canvasBg; }
     int framebufferPixelsOfColourForTest(uint32_t colour) const {
         int n = 0;
         size_t total = (size_t)width_ * (size_t)height_;
@@ -975,7 +975,6 @@ private:
     // Canvas view options, all off by default so the picture stays clean.
     bool thirds_ = false;
     bool grid_ = false;
-    int canvasBg_ = 0;     // 0 dark, 1 mid, 2 checker
     int canvasDrop_ = -1;  // the canvas options list, -1 when closed
     int canvasDropRect_[4] = {0, 0, 0, 0};  // where that list was drawn
     int inspDropOld_ = -1;

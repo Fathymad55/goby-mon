@@ -3790,15 +3790,21 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     goby::TimelineModel pm2 = goby::TimelineModel::demoProject(mediaA, mediaB);
                     pm2.projectWidth = 1080;
                     pm2.projectHeight = 1920;
+                    pm2.canvasBg = 2;
                     std::string err2;
                     bool saved = goby::saveProject(pm2, "/tmp/goby-size-test.goby", &err2);
                     goby::TimelineModel back;
                     bool loaded = goby::loadProject("/tmp/goby-size-test.goby", back, &err2);
-                    char sdet[160];
-                    snprintf(sdet, sizeof sdet, "saved %d, loaded %d, size %dx%d", (int)saved,
-                             (int)loaded, back.projectWidth, back.projectHeight);
+                    char sdet[200];
+                    snprintf(sdet, sizeof sdet, "saved %d, loaded %d, size %dx%d, canvas bg %d",
+                             (int)saved, (int)loaded, back.projectWidth, back.projectHeight,
+                             back.canvasBg);
                     check(saved && loaded && back.projectWidth == 1080 && back.projectHeight == 1920,
                           "the project size is saved and loaded with the project", sdet);
+                    // The canvas surface belongs to the project too: the one you
+                    // judged the edge on comes back when you reopen the file.
+                    check(saved && loaded && back.canvasBg == 2,
+                          "the canvas background is saved and loaded with the project", sdet);
                 }
                 }
 
@@ -4243,6 +4249,7 @@ int main(int argc, char** argv) {
     bool startCanvasDrop = false;  // --canvas-drop: the canvas options list starts open
     int startThirds = -1;          // --thirds 0/1, --grid 0/1: the guides on or off
     int startGrid = -1;
+    int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -4303,6 +4310,7 @@ int main(int argc, char** argv) {
         else if (a == "--canvas-drop") startCanvasDrop = true;
         else if (a == "--thirds" && i + 1 < argc) startThirds = atoi(argv[++i]);
         else if (a == "--grid" && i + 1 < argc) startGrid = atoi(argv[++i]);
+        else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -4351,6 +4359,7 @@ int main(int argc, char** argv) {
     if (startCanvasDrop) app.setCanvasDropForTest(0);
     if (startThirds >= 0) app.setCanvasGuideForTest(0, startThirds != 0);
     if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
+    for (int i = 0; i < startCanvasBg; ++i) app.setCanvasOptionForTest(2);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;

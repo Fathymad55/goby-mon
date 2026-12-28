@@ -2774,7 +2774,7 @@ bool App::applyCanvasOption(int id) {
         case 20: thirds_ = !thirds_; return true;
         case 21: grid_ = !grid_; return true;
         case 22: safeAreas_ = !safeAreas_; return true;
-        case 23: canvasBg_ = (canvasBg_ + 1) % 3; return true;
+        case 23: model_.canvasBg = (model_.canvasBg + 1) % 3; return true;
         case 24: {
             // Cycle the project size through the four presets. The current size
             // is the only state: no counter to drift.
@@ -4682,8 +4682,8 @@ void App::drawPreview(Painter& p, const Layout& L) {
     // The canvas background is the surface the frame sits on. It belongs to the
     // view, so it is never part of the export: three surfaces to judge an edge
     // against, the theme's own dark, a mid grey, and a light grey.
-    if (canvasBg_ == 1) p.fillRect(vx, vy, vw, vh, rgb(0x4a, 0x4e, 0x54));
-    else if (canvasBg_ == 2) p.fillRect(vx, vy, vw, vh, rgb(0xe6, 0xe6, 0xe6));
+    if (model_.canvasBg == 1) p.fillRect(vx, vy, vw, vh, rgb(0x4a, 0x4e, 0x54));
+    else if (model_.canvasBg == 2) p.fillRect(vx, vy, vw, vh, rgb(0xe6, 0xe6, 0xe6));
     else p.fillRect(vx, vy, vw, vh, theme().previewBg);
     // Everything drawn inside the picture stays inside it, whatever the zoom.
     p.setClip(vx, vy, vw, vh);
@@ -4831,7 +4831,7 @@ void App::drawPreview(Painter& p, const Layout& L) {
         Opt opts[5] = {{"خطوط الأثلاث", 20, thirds_},
                        {"شبكة", 21, grid_},
                        {"مناطق الأمان", 22, safeAreas_},
-                       {"خلفية الكانفس", 23, canvasBg_ != 0},
+                       {"خلفية الكانفس", 23, model_.canvasBg != 0},
                        {"مقاس المشروع", 24, false}};
         for (const auto& o : opts) {
             p.fillRect(ox2 + 2, oy + 3, ow2 - 4, 20,

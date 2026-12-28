@@ -381,6 +381,9 @@ public:
     // a vertical project looks vertical everywhere.
     int projectWidth = 1920;
     int projectHeight = 1080;
+    // The surface the frame sits on in the preview: 0 the theme's dark, 1 mid
+    // grey, 2 light. It belongs to the project, so it is saved with it.
+    int canvasBg = 0;
 
     // The span that actually holds something: the first clip's start and the
     // last clip's end. Exporting, playing and the GIF all work on this, so a

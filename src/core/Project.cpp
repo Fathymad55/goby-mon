@@ -70,6 +70,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
     f << "playhead\t" << num(model.playhead) << "\n";
     f << "master\t" << num(model.masterVolume) << "\n";
     f << "size\t" << model.projectWidth << "\t" << model.projectHeight << "\n";
+    f << "canvasbg\t" << model.canvasBg << "\n";
     for (const auto& mk : model.markers)
         f << "marker\t" << num(mk.t) << "\t" << escape(mk.name) << "\n";
     for (const auto& g : model.groupFx)
@@ -271,6 +272,8 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
         } else if (parts[0] == "size" && parts.size() >= 3) {
             loaded.projectWidth = std::max(16, atoi(parts[1].c_str()));
             loaded.projectHeight = std::max(16, atoi(parts[2].c_str()));
+        } else if (parts[0] == "canvasbg" && parts.size() >= 2) {
+            loaded.canvasBg = std::max(0, std::min(2, atoi(parts[1].c_str())));
         } else if (parts[0] == "master" && parts.size() >= 2) {
             loaded.masterVolume = atof(parts[1].c_str());
         } else if (parts[0] == "marker" && parts.size() >= 3) {
