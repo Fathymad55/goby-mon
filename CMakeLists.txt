@@ -16,6 +16,7 @@ set(SOURCES
   src/core/Model.cpp
   src/core/ColorPresets.cpp
   src/core/Presets.cpp
+  src/core/Versions.cpp
   src/core/Project.cpp
   src/core/Settings.cpp
   src/core/FadePresets.cpp

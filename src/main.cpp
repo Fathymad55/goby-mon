@@ -19,8 +19,10 @@
 #include "core/ColorPresets.h"
 #include "core/Project.h"
 #include "core/Presets.h"
+#include "core/Versions.h"
 #include <algorithm>
 #include <fstream>
+#include <filesystem>
 #include <functional>
 #include "media/ImageCache.h"
 #include "media/Lut.h"
@@ -3534,6 +3536,51 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                       colours2 >= 8 && found2 == 1,
                                   "the preset library is read from a data file and covers the tools",
                                   prdet);
+
+                            // Versions: every autosave leaves a numbered snapshot,
+                            // the newest one loads back, and old ones are dropped.
+                            {
+                                std::string vdir = "/tmp/goby-versions-test";
+                                std::error_code rm;
+                                std::filesystem::remove_all(vdir, rm);
+                                std::string verr;
+                                goby::TimelineModel vm = goby::TimelineModel::demoProject(mediaA, mediaB);
+                                vm.playhead = 1.0;
+                                int v1 = goby::writeVersion(vm, vdir, 3, &verr);
+                                vm.playhead = 2.0;
+                                int v2 = goby::writeVersion(vm, vdir, 3, &verr);
+                                vm.playhead = 3.0;
+                                int v3 = goby::writeVersion(vm, vdir, 3, &verr);
+                                auto listed = goby::listVersions(vdir);
+                                goby::TimelineModel back3;
+                                int got = goby::loadNewestVersion(vdir, back3, &verr);
+                                vm.playhead = 4.0;
+                                goby::writeVersion(vm, vdir, 2, &verr);
+                                auto afterKeep = goby::listVersions(vdir);
+                                char vdet[240];
+                                snprintf(vdet, sizeof vdet,
+                                         "versions %d/%d/%d, listed %d, newest %d playhead %.1f, after keep %d",
+                                         v1, v2, v3, (int)listed.size(), got, back3.playhead,
+                                         (int)afterKeep.size());
+                                check(v1 == 1 && v2 == 2 && v3 == 3 && listed.size() == 3 &&
+                                          got == 3 && std::fabs(back3.playhead - 3.0) < 0.01 &&
+                                          afterKeep.size() == 2,
+                                      "autosave versions are numbered, load back and are pruned",
+                                      vdet);
+
+                                // And the editor itself: a snapshot taken now comes
+                                // back when the work is restored.
+                                t.setPlayheadForTest(1.5);
+                                int wv = t.writeVersionNowForTest();
+                                t.setPlayheadForTest(7.5);
+                                int rv = t.restoreNewestVersionForTest();
+                                double ph = t.playheadForTest();
+                                char rdet2[200];
+                                snprintf(rdet2, sizeof rdet2, "wrote %d, restored %d, playhead %.2f",
+                                         wv, rv, ph);
+                                check(wv >= 1 && rv == wv && std::fabs(ph - 1.5) < 0.02,
+                                      "a snapshot taken in the editor can be restored", rdet2);
+                            }
                             auto lightPresets = goby::presetsInGroup(all, "light", "");
                             if (!lightPresets.empty()) {
                                 t.setLightForTest(false, 0.5, 0.4, 0.0);

@@ -5,6 +5,7 @@
 #include "core/FadePresets.h"
 #include "core/Model.h"
 #include "core/Presets.h"
+#include "core/Versions.h"
 #include "core/Settings.h"
 #include "tools/ToolModule.h"
 #include "media/Exporter.h"
@@ -196,6 +197,7 @@ public:
     bool init(int width, int height, const std::string& mediaA, const std::string& mediaB);
     void handleEvent(const InputEvent& ev);
     bool applyCanvasOption(int id);
+    std::string versionsDir() const;
     void update();
     void draw();
     int layoutAudit(std::string* detail);
@@ -485,6 +487,19 @@ public:
     int projectWidthForTest() const { return model_.projectWidth; }
     int canvasBgForTest() const { return model_.canvasBg; }
     // The canvas light: on or off, where it sits, how strong it is.
+    // The autosave snapshot path, driven from a check instead of waiting for
+    // the timer: write one now, and read the newest one back.
+    int writeVersionNowForTest() {
+        std::string err;
+        return goby::writeVersion(model_, versionsDir(), 20, &err);
+    }
+    int restoreNewestVersionForTest() {
+        pushUndo();
+        std::string err;
+        int which = goby::loadNewestVersion(versionsDir(), model_, &err);
+        dirty_ = true;
+        return which;
+    }
     void setLightForTest(bool on, double x, double y, double intensity) {
         if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
         model_.lights[0].enabled = on;

@@ -5,6 +5,7 @@
 #include "media/Exporter.h"
 #include "platform/Paths.h"
 #include "core/Project.h"
+#include "core/Versions.h"
 
 #include <fstream>
 #include "core/FadePresets.h"
@@ -3928,6 +3929,11 @@ void App::handleEvent(const InputEvent& ev) {
     }
 }
 
+std::string App::versionsDir() const {
+    return settings_.autosaveDir.empty() ? defaultProjectPath() + ".versions"
+                                         : settings_.autosaveDir + "versions";
+}
+
 void App::update() {
     if (exporting_) dirty_ = true;
     {
@@ -3975,6 +3981,9 @@ void App::update() {
                                        ? defaultProjectPath() + ".auto"
                                        : settings_.autosaveDir + "goby-autosave.goby";
             saveProject(model_, autoPath, &err);
+            // And a numbered snapshot, so the session can go back to what it
+            // had a few minutes ago and not only to the last save.
+            writeVersion(model_, versionsDir(), 20, &err);
         }
     }
     if (!playing_) return;
