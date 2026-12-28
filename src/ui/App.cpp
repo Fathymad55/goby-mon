@@ -10,6 +10,7 @@
 #include "media/Mixer.h"
 #include "ui/Icons.h"
 #include "ui/Logo.h"
+#include "ui/Type.h"
 #include "ui/Strings.h"
 #include "ui/Overlay.h"
 #include "ui/Theme.h"
@@ -82,12 +83,18 @@ bool App::init(int width, int height, const std::string& mediaA, const std::stri
     fb_ = (uint32_t*)calloc((size_t)width * height, 4);
     painter_ = new Painter(fb_, width, height);
 
-    std::string arReg = findAsset("fonts/Plex-Regular.ttf");
-    std::string arBold = findAsset("fonts/Plex-Bold.ttf");
+    // One pair, designed to sit together: IBM Plex Sans Arabic and IBM Plex
+    // Sans, both OFL 1.1, so they ship with the program and need no licence.
+    std::string arReg = findAsset("fonts/IBMPlexSansArabic-Regular.ttf");
+    std::string arBold = findAsset("fonts/IBMPlexSansArabic-Bold.ttf");
+    if (arReg.empty()) arReg = findAsset("fonts/Plex-Regular.ttf");
+    if (arBold.empty()) arBold = findAsset("fonts/Plex-Bold.ttf");
     if (arReg.empty()) arReg = findAsset("fonts/NotoKufiArabic-Regular.ttf");
     if (arBold.empty()) arBold = findAsset("fonts/NotoKufiArabic-Bold.ttf");
-    std::string laReg = findAsset("fonts/DejaVuSans.ttf");
-    std::string laBold = findAsset("fonts/DejaVuSans-Bold.ttf");
+    std::string laReg = findAsset("fonts/IBMPlexSans-Regular.ttf");
+    std::string laBold = findAsset("fonts/IBMPlexSans-Bold.ttf");
+    if (laReg.empty()) laReg = findAsset("fonts/DejaVuSans.ttf");
+    if (laBold.empty()) laBold = findAsset("fonts/DejaVuSans-Bold.ttf");
     if (arReg.empty()) arReg = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf";
     if (arBold.empty()) arBold = "/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf";
     if (laReg.empty()) laReg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
@@ -3463,6 +3470,10 @@ void App::draw() {
     Layout L = layout();
     Painter& p = *painter_;
     p.clear(kBg);
+    if (typeSample_) {
+        drawTypeSample(p, width_, height_);
+        return;
+    }
     if (logoSample_) {
         // The logo candidates on their own, so the shape is judged on a clean
         // background before anything is applied across the interface.

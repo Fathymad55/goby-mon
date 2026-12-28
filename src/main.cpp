@@ -2964,6 +2964,7 @@ int main(int argc, char** argv) {
     bool demoBin = false;
     bool demoChroma = false;
     bool logoSample = false;
+    bool typeSample = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -2990,6 +2991,7 @@ int main(int argc, char** argv) {
         else if (a == "--demo-bin") demoBin = true;
         else if (a == "--demo-chroma") demoChroma = true;
         else if (a == "--logo-sample") logoSample = true;
+        else if (a == "--type-sample") typeSample = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -3046,6 +3048,7 @@ int main(int argc, char** argv) {
     if (demoBin) app.applyDemoBin();
     if (demoChroma) { app.applyDemoChroma(); app.startChromaDemo(); }
     if (logoSample) app.showLogoSample();
+    if (typeSample) app.showTypeSample();
     if (openMenu >= 0) app.openMenuForCapture(openMenu);
     if (styleOld) {
         app.setOldStyle();
