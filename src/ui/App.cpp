@@ -2889,6 +2889,14 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // The preset panel owns the whole window while it is open: a click
+            // lands on its rows and never on the picture behind it.
+            if (presetOpen_) {
+                int hot = hotAt(ev.x, ev.y);
+                if (hot >= 0 && hot < (int)hots_.size()) runAction(hots_[hot].action);
+                dirty_ = true;
+                return;
+            }
             // An open canvas options list owns its area: a row applies and the
             // list closes, and a click on the list's own padding is swallowed
             // instead of reaching the layer behind it.
