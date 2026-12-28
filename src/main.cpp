@@ -4521,6 +4521,7 @@ int main(int argc, char** argv) {
     int startGrid = -1;
     int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
     bool startPreviewFull = false; // --preview-full: the picture alone at start
+    bool startKeepPitch = false;   // --keep-pitch: the shot shows the row switched on
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -4583,6 +4584,7 @@ int main(int argc, char** argv) {
         else if (a == "--grid" && i + 1 < argc) startGrid = atoi(argv[++i]);
         else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
         else if (a == "--preview-full") startPreviewFull = true;
+        else if (a == "--keep-pitch") startKeepPitch = true;
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -4633,6 +4635,10 @@ int main(int argc, char** argv) {
     if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
     for (int i = 0; i < startCanvasBg; ++i) app.setCanvasOptionForTest(2);
     if (startPreviewFull) app.setPreviewFullForTest(true);
+    if (startKeepPitch) {
+        app.selectFirstClipForTest();
+        app.runActionForTest(goby::ActKeepPitch);
+    }
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;
