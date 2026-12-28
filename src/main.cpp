@@ -4154,6 +4154,18 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     pm2.canvasBg = 2;
                     pm2.tracks[0].clips[0].speed = 2.0;
                     pm2.tracks[0].clips[0].preservePitch = true;
+                    {
+                        goby::LightSource L;
+                        L.x = 0.25;
+                        L.y = 0.75;
+                        L.intensity = 1.4;
+                        L.color = 0xffffcc88u;
+                        L.radius = 0.9;
+                        L.softness = 0.35;
+                        L.blend = 1;
+                        L.enabled = true;
+                        pm2.lights.push_back(L);
+                    }
                     std::string err2;
                     bool saved = goby::saveProject(pm2, "/tmp/goby-size-test.goby", &err2);
                     goby::TimelineModel back;
@@ -4181,6 +4193,24 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                  ? (int)back.tracks[0].clips[0].preservePitch : -1);
                     check(speedBack, "clip speed and the pitch choice are saved with the project",
                           kpdet2);
+                    // The light is part of the project: where it sits, its colour
+                    // and its look all come back with the file.
+                    bool lightBack = loaded && back.lights.size() == 1 &&
+                                     std::fabs(back.lights[0].x - 0.25) < 0.001 &&
+                                     std::fabs(back.lights[0].y - 0.75) < 0.001 &&
+                                     std::fabs(back.lights[0].intensity - 1.4) < 0.001 &&
+                                     back.lights[0].color == 0xffffcc88u &&
+                                     back.lights[0].blend == 1 && back.lights[0].enabled;
+                    char lgt[200];
+                    snprintf(lgt, sizeof lgt, "%d lights, x %.2f y %.2f i %.2f colour %08x blend %d on %d",
+                             loaded ? (int)back.lights.size() : -1,
+                             back.lights.empty() ? -1.0 : back.lights[0].x,
+                             back.lights.empty() ? -1.0 : back.lights[0].y,
+                             back.lights.empty() ? -1.0 : back.lights[0].intensity,
+                             back.lights.empty() ? 0u : back.lights[0].color,
+                             back.lights.empty() ? -1 : back.lights[0].blend,
+                             back.lights.empty() ? -1 : (int)back.lights[0].enabled);
+                    check(lightBack, "the canvas light is saved and loaded with the project", lgt);
                 }
                 }
 

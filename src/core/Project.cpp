@@ -70,7 +70,10 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
     f << "playhead\t" << num(model.playhead) << "\n";
     f << "master\t" << num(model.masterVolume) << "\n";
     f << "size\t" << model.projectWidth << "\t" << model.projectHeight << "\n";
-    f << "canvasbg\t" << model.canvasBg << "\n";
+    f << "canvasbg\t" << model.canvasBg << "\n";    for (const auto& L : model.lights)
+        f << "light\t" << num(L.x) << "\t" << num(L.y) << "\t" << num(L.intensity) << "\t"
+          << L.color << "\t" << num(L.radius) << "\t" << num(L.softness) << "\t" << L.blend
+          << "\t" << (L.enabled ? 1 : 0) << "\n";
     for (const auto& mk : model.markers)
         f << "marker\t" << num(mk.t) << "\t" << escape(mk.name) << "\n";
     for (const auto& g : model.groupFx)
@@ -273,6 +276,17 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
         } else if (parts[0] == "size" && parts.size() >= 3) {
             loaded.projectWidth = std::max(16, atoi(parts[1].c_str()));
             loaded.projectHeight = std::max(16, atoi(parts[2].c_str()));
+        } else if (parts[0] == "light" && parts.size() >= 9) {
+            LightSource L;
+            L.x = atof(parts[1].c_str());
+            L.y = atof(parts[2].c_str());
+            L.intensity = atof(parts[3].c_str());
+            L.color = (unsigned int)strtoul(parts[4].c_str(), nullptr, 10);
+            L.radius = atof(parts[5].c_str());
+            L.softness = atof(parts[6].c_str());
+            L.blend = atoi(parts[7].c_str());
+            L.enabled = atoi(parts[8].c_str()) != 0;
+            loaded.lights.push_back(L);
         } else if (parts[0] == "canvasbg" && parts.size() >= 2) {
             loaded.canvasBg = std::max(0, std::min(2, atoi(parts[1].c_str())));
         } else if (parts[0] == "master" && parts.size() >= 2) {
