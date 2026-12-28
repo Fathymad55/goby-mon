@@ -818,6 +818,23 @@ void App::applyDemoBin() {
     refreshMediaBin();
 }
 
+void App::setFringeFixForTest(bool on) {
+    Clip* c = selectedClip();
+    if (c == nullptr) return;
+    if (on) {
+        c->grade.keyErode = 2.0;
+        c->grade.keyDespillWidth = 3.0;
+        c->grade.keyDespillEdge = 1.0;
+        c->grade.skinFix = 1.0;
+    } else {
+        c->grade.keyErode = 0.0;
+        c->grade.keyDespillWidth = 0.0;
+        c->grade.keyDespillEdge = 0.0;
+        c->grade.skinFix = 0.0;
+    }
+    dirty_ = true;
+}
+
 void App::applyDemoChroma(int mode) {
     // A green-screen take sitting over a different clip, which is the only way
     // the removal is visible: what is behind it is a second layer.

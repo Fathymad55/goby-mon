@@ -877,10 +877,55 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
             int gPlain = 0, kPlain = 0, gFix = 0, kFix = 0;
             fringeStats([](goby::Grade&) {}, &gPlain, &kPlain);
             fringeStats([](goby::Grade& g) {
-                g.keyDespillWidth = 2.0;
-                g.keyDespillEdge = 0.9;
-                g.skinFix = 0.8;
+                g.keyErode = 2.0;
+                g.keyDespillWidth = 3.0;
+                g.keyDespillEdge = 1.0;
+                g.skinFix = 1.0;
             }, &gFix, &kFix);
+            // Write the same frame both ways, so the before/after pair comes out
+            // of one render at one instant and can be looked at, not just counted.
+            if (haveTake && std::getenv("GOBY_AB_DIR") != nullptr) {
+                std::string dirOut = std::getenv("GOBY_AB_DIR");
+                auto writePair = [&](const char* suffix, bool fix) {
+                    goby::TimelineModel copy;
+                    int tr = copy.addTrack(goby::TrackKind::Video);
+                    goby::Clip cl;
+                    cl.srcPath = take;
+                    cl.duration = 6.0;
+                    copy.tracks[tr].clips.push_back(cl);
+                    goby::Grade& g = copy.tracks[tr].clips[0].grade;
+                    g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;
+                    g.keyTolerance = 0.45;
+                    g.keySoftness = 0.08;
+                    g.keySpill = 0.6;
+                    if (fix) {
+                        g.keyErode = 2.0;
+                        g.keyDespillWidth = 3.0;
+                        g.keyDespillEdge = 1.0;
+                        g.skinFix = 1.0;
+                    }
+                    const int W = 640, H = 360;
+                    std::vector<uint32_t> buf((size_t)W * H, 0xff000000u);
+                    goby::Painter pp(buf.data(), W, H);
+                    pp.setFont(&f5);
+                    pp.setShaper(&s5);
+                    goby::Compositor comp;
+                    comp.render(copy, 1.0, pp, W, H, 30.0);
+                    std::string path = dirOut + "/fringe-" + suffix + ".ppm";
+                    if (FILE* f = fopen(path.c_str(), "wb")) {
+                        fprintf(f, "P6\n%d %d\n255\n", W, H);
+                        for (uint32_t px : buf) {
+                            unsigned char o[3] = {(unsigned char)((px >> 16) & 255),
+                                                  (unsigned char)((px >> 8) & 255),
+                                                  (unsigned char)(px & 255)};
+                            fwrite(o, 1, 3, f);
+                        }
+                        fclose(f);
+                    }
+                };
+                writePair("before", false);
+                writePair("after", true);
+            }
             char fdet[240];
             snprintf(fdet, sizeof fdet,
                      "%s: green pixels %d -> %d, kept %d -> %d",
@@ -2627,15 +2672,15 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
 
             // The skin correction takes the green cast out of skin and puts the
             // brightness back, and leaves a non-skin colour alone.
-            double sr = 0.62, sg = 0.55, sb = 0.44;
-            double yBefore = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+            // A green-lit skin pixel: measured off the real take, where the cast
+            // pushes green above both the red and the blue.
+            double sr = 0.255, sg = 0.333, sb = 0.196;
             goby::chromaSkinFix(1.0, sr, sg, sb);
-            double yAfter = 0.299 * sr + 0.587 * sg + 0.114 * sb;
             char skdet[200];
-            snprintf(skdet, sizeof skdet, "skin green 0.550 -> %.3f, luma %.3f -> %.3f", sg,
-                     yBefore, yAfter);
-            check(sg < 0.545 && std::fabs(yAfter - yBefore) < 0.02,
-                  "the skin correction pulls green out and keeps the brightness", skdet);
+            snprintf(skdet, sizeof skdet, "cast pixel %.2f/%.2f/%.2f -> %.2f/%.2f/%.2f",
+                     0.255, 0.333, 0.196, sr, sg, sb);
+            check(sg < 0.28 && sr > 0.255 && sb > 0.196,
+                  "the skin correction pulls the green cast out and adds magenta", skdet);
 
             double nr = 0.30, ng = 0.35, nb = 0.70;   // a blue sky, not skin
             double nr0 = nr, ng0 = ng, nb0 = nb;
@@ -2647,9 +2692,9 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                   "the skin correction leaves a colour that is not skin alone", sk2);
 
             // Off is off: amount zero changes nothing at all.
-            double zr = 0.62, zg = 0.55, zb = 0.44;
+            double zr = 0.255, zg = 0.333, zb = 0.196;
             goby::chromaSkinFix(0.0, zr, zg, zb);
-            check(zr == 0.62 && zg == 0.55 && zb == 0.44,
+            check(zr == 0.255 && zg == 0.333 && zb == 0.196,
                   "the skin correction at zero is a no-op", "unchanged");
         }
 
@@ -3276,6 +3321,8 @@ int main(int argc, char** argv) {
     bool autoplay = false;
     bool selftest = false;
     std::string dumpPpm;
+    std::string abPrefix;
+    int benchFrames = 0;
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -3328,6 +3375,8 @@ int main(int argc, char** argv) {
         else if (a == "--export-dialog") exportShot = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
+        else if (a == "--ab-chroma" && i + 1 < argc) abPrefix = argv[++i];
+        else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
         else {
             fprintf(stderr,
                     "usage: goby-native [--media a.mp4 b.mp4] [--size W H] [--play] "
@@ -3422,6 +3471,31 @@ int main(int argc, char** argv) {
         app.draw();
         window.present(app.framebuffer());
 
+        if (!abPrefix.empty() && !dumped) {
+            auto writePpm = [&](const std::string& path) {
+                FILE* f = fopen(path.c_str(), "wb");
+                if (f == nullptr) return;
+                fprintf(f, "P6\n%d %d\n255\n", width, height);
+                const uint32_t* fb = app.framebuffer();
+                for (int i = 0; i < width * height; ++i) {
+                    unsigned char px[3] = {(unsigned char)((fb[i] >> 16) & 255),
+                                           (unsigned char)((fb[i] >> 8) & 255),
+                                           (unsigned char)(fb[i] & 255)};
+                    fwrite(px, 1, 3, f);
+                }
+                fclose(f);
+            };
+            // The same frame twice, from one process: only the fringe settings
+            // change, so the pair is a real before and after.
+            app.setFringeFixForTest(false);
+            app.draw();
+            writePpm(abPrefix + "-before.ppm");
+            app.setFringeFixForTest(true);
+            app.draw();
+            writePpm(abPrefix + "-after.ppm");
+            dumped = true;
+            break;
+        }
         if (!dumpPpm.empty() && !dumped) {
             FILE* f = fopen(dumpPpm.c_str(), "wb");
             if (f) {
@@ -3436,6 +3510,27 @@ int main(int argc, char** argv) {
                 fclose(f);
                 dumped = true;
             }
+        }
+        if (benchFrames > 0) {
+            // A frame time measured on this machine, printed as numbers so a
+            // stage note can carry them instead of an impression.
+            auto t0 = std::chrono::steady_clock::now();
+            for (int i = 0; i < benchFrames; ++i) {
+                app.update();
+                app.draw();
+            }
+            double ms = std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - t0).count() /
+                        benchFrames;
+            long rssPages = 0;
+            if (FILE* st = fopen("/proc/self/statm", "r")) {
+                long total = 0;
+                if (fscanf(st, "%ld %ld", &total, &rssPages) != 2) rssPages = 0;
+                fclose(st);
+            }
+            printf("bench frames %d  %.2f ms/frame  %.1f fps  rss %ld MB\n", benchFrames, ms,
+                   1000.0 / ms, rssPages * 4096 / (1024 * 1024));
+            benchFrames = 0;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(6));
     }

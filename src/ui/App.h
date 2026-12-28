@@ -279,6 +279,9 @@ public:
     void setNewStyle() { style_ = true; }
     // Opens a menu by index, for a still that has to show the menu.
     void openMenuForCapture(int i) { openMenu_ = i; }
+    // Turns the fringe work on or off on the selected clip, so a before/after
+    // pair comes out of one process and one frame: nothing else can differ.
+    void setFringeFixForTest(bool on);
     bool m7_ = false;
     // M8: the mask stage.
     void applyDemoM8();

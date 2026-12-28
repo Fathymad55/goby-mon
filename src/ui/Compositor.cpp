@@ -453,7 +453,15 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                     double extra = std::min(1.0, std::max(0.0, c.grade.keyDespillEdge)) * edge;
                     chromaDespill(c.grade, pr, pg, pb, m, extra);
                     // Optional skin correction, after the cast is off the edge.
-                    if (c.grade.skinFix > 0.0) chromaSkinFix(c.grade.skinFix, pr, pg, pb);
+                    if (c.grade.skinFix > 0.0) {
+                        static int traced = 0;
+                        double b4 = pg;
+                        chromaSkinFix(c.grade.skinFix, pr, pg, pb);
+                        if (std::getenv("GOBY_TRACE") && traced < 5 && pg != b4) {
+                            ++traced;
+                            fprintf(stderr, "skinfix g %.3f -> %.3f at %d,%d\n", b4, pg, x, y);
+                        }
+                    }
                     auto byteOf = [](double v) {
                         return (int)std::lround((v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v)) * 255.0);
                     };
