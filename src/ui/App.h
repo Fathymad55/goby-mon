@@ -282,6 +282,12 @@ public:
         height_ = h;
         return layout().timelineH;
     }
+    // A real frame for the benchmark: dirty_ has to be set or draw() returns at
+    // once and the number measures nothing.
+    void drawForBench() {
+        dirty_ = true;
+        draw();
+    }
     int trackHeightForTest() const { return trackH_; }
     int trackCountForTest() const { return (int)model_.tracks.size(); }
     int rulerHeightForTest() const { return layout().rulerH; }

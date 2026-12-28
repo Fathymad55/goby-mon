@@ -3839,7 +3839,7 @@ int main(int argc, char** argv) {
             auto t0 = std::chrono::steady_clock::now();
             for (int i = 0; i < benchFrames; ++i) {
                 app.update();
-                app.draw();
+                app.drawForBench();
             }
             double ms = std::chrono::duration<double, std::milli>(
                             std::chrono::steady_clock::now() - t0).count() /
