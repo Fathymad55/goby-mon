@@ -3425,6 +3425,7 @@ void App::handleEvent(const InputEvent& ev) {
                         dragStartPosX_ + (double)(ev.x - (int)previewPanGrabX_) / (double)ow2));
                     c->posY = std::max(-0.5, std::min(1.5,
                         dragStartPosY_ + (double)(ev.y - (int)previewPanGrabY_) / (double)oh2));
+                    if (!ev.shift) snapLayerPosition(&c->posX, &c->posY, c);
                     dirty_ = true;
                 }
             } else if (drag_ == Drag::LayerScale) {
@@ -5974,6 +5975,47 @@ void App::pinCorners(const Clip& c, int xs[4], int ys[4]) {
     ys[3] = by + (int)std::lround(c.pin[7] * oh);
 }
 
+// Snaps a layer's centre to the canvas centre, its edges, and the centres of
+// the other layers. Returns the position to use and leaves the guide lines for
+// the overlay to draw.
+void App::snapLayerPosition(double* px, double* py, const Clip* self) {
+    const int ow = std::max(1, previewFrame_[2]);
+    const int oh = std::max(1, previewFrame_[3]);
+    const double tol = 8.0;
+    guideX_ = guideY_ = -1;
+    lastSnapCount_ = 0;
+    auto tryX = [&](double cand, int kind) {
+        if (std::fabs(*px - cand) * ow <= tol) {
+            *px = cand;
+            guideX_ = previewFrame_[0] + (int)std::lround(cand * ow);
+            guideKindX_ = kind;
+            ++lastSnapCount_;
+            return true;
+        }
+        return false;
+    };
+    auto tryY = [&](double cand, int kind) {
+        if (std::fabs(*py - cand) * oh <= tol) {
+            *py = cand;
+            guideY_ = previewFrame_[1] + (int)std::lround(cand * oh);
+            guideKindY_ = kind;
+            ++lastSnapCount_;
+            return true;
+        }
+        return false;
+    };
+    // Canvas centre first, then the safe edges, then other layers.
+    if (!tryX(0.5, 0)) { tryX(0.05, 1); }
+    if (!tryY(0.5, 0)) { tryY(0.05, 1); }
+    for (const auto& tr : model_.tracks) {
+        for (const auto& other : tr.clips) {
+            if (&other == self || other.type == ClipType::Audio) continue;
+            if (!tryX(other.posX, 2)) tryX(other.posX, 2);
+            if (!tryY(other.posY, 2)) tryY(other.posY, 2);
+        }
+    }
+}
+
 void App::drawTransformOverlay(Painter& p) {
     Clip* c = selectedClip();
     if (!c || c->type == ClipType::Audio) return;
@@ -6016,6 +6058,13 @@ void App::drawTransformOverlay(Painter& p) {
     layerBox(*c, &cx, &cy, &hw, &hh, &rot);
     int px[8], py[8];
     for (int i = 0; i < 8; ++i) boxHandlePoint(cx, cy, hw, hh, rot, i, &px[i], &py[i]);
+    // The guides only exist while a drag is running: they never stay on the
+    // picture once the pointer is up.
+    if (drag_ == Drag::LayerMove && (guideX_ >= 0 || guideY_ >= 0)) {
+        const uint32_t gcol = rgb(0xf0, 0x9a, 0xd8);
+        if (guideX_ >= 0) p.vline(guideX_, previewFrame_[1], previewFrame_[1] + previewFrame_[3], gcol);
+        if (guideY_ >= 0) p.hline(previewFrame_[0], previewFrame_[0] + previewFrame_[2], guideY_, gcol);
+    }
     const uint32_t line = rgb(0x6f, 0xb2, 0xe0);
     for (int i = 0; i < 4; ++i) {
         int a = i * 2, b = ((i + 1) * 2) % 8;

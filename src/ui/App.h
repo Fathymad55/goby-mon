@@ -438,6 +438,8 @@ public:
         handleEvent(up);
         return kind;
     }
+    int guideXForTest() const { return guideX_; }
+    int lastSnapCountForTest() const { return lastSnapCount_; }
     int previewFrameXForTest() const { return previewFrame_[0]; }
     int previewFrameYForTest() const { return previewFrame_[1]; }
     // A pan drag, driven the way the mouse drives it: press inside the picture,
@@ -862,6 +864,12 @@ private:
     double dragStartCrop_ = 0.0;
     // Where a corner was when the pin drag started, in frame fractions.
     double dragStartPinX_ = 0.0, dragStartPinY_ = 0.0;
+    // Smart guides: where a line is being shown while a layer is dragged, in
+    // screen pixels, and which one the layer snapped to. Cleared when the drag
+    // ends, so nothing stays on the picture.
+    int guideX_ = -1, guideY_ = -1;
+    int guideKindX_ = 0, guideKindY_ = 0;   // 0 centre, 1 edge, 2 other layer
+    int lastSnapCount_ = 0;
     // The four corners of a pinned layer on screen, for drawing and hit-testing.
     void pinCorners(const Clip& c, int xs[4], int ys[4]);
 
@@ -871,6 +879,7 @@ private:
     // The box a layer occupies in the preview, in screen pixels, plus its
     // handles. One function owns the geometry so drawing and hit-testing agree.
     void layerBox(const Clip& c, int* cx, int* cy, int* hw, int* hh, double* rotDeg);
+    void snapLayerPosition(double* px, double* py, const Clip* self);
     int hitLayerHandle(const Clip& c, int mx, int my);
     bool pointInLayer(const Clip& c, int mx, int my);
     Clip* clipUnderPreviewPoint(int mx, int my);
