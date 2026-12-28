@@ -17,11 +17,13 @@ set(SOURCES
   src/core/ColorPresets.cpp
   src/core/Presets.cpp
   src/core/Versions.cpp
+  src/core/Updater.cpp
   src/core/Project.cpp
   src/core/Settings.cpp
   src/core/FadePresets.cpp
   src/core/FadePresets.cpp
   src/media/Streams.cpp
+  src/media/Diag.cpp
   src/media/ImageCache.cpp
   src/media/Mixer.cpp
   src/media/AudioFx.cpp
@@ -75,12 +77,12 @@ if(WIN32)
   add_executable(goby-native WIN32 ${SOURCES})
   # Static runtime: the .exe must not need libstdc++-6.dll or libgcc DLLs.
   target_link_options(goby-native PRIVATE -static -static-libgcc -static-libstdc++)
-  target_link_libraries(goby-native PRIVATE freetype harfbuzz fribidi winmm gdi32 user32 shell32)
+  target_link_libraries(goby-native PRIVATE freetype harfbuzz fribidi winmm gdi32 user32 shell32 ws2_32)
   set_target_properties(goby-native PROPERTIES SUFFIX ".exe")
 
   add_executable(goby-native-test ${SOURCES})
   target_link_options(goby-native-test PRIVATE -static -static-libgcc -static-libstdc++)
-  target_link_libraries(goby-native-test PRIVATE freetype harfbuzz fribidi winmm gdi32 user32 shell32)
+  target_link_libraries(goby-native-test PRIVATE freetype harfbuzz fribidi winmm gdi32 user32 shell32 ws2_32)
   set_target_properties(goby-native-test PROPERTIES SUFFIX ".exe")
 else()
   list(APPEND SOURCES

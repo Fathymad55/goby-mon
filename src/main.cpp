@@ -1,5 +1,7 @@
 // goby-native: entry point. Owns the window, the event loop and nothing else.
 #include "platform/Window.h"
+#include "media/Diag.h"
+#include "platform/Process.h"
 #include "ui/App.h"
 
 #include <chrono>
@@ -20,6 +22,7 @@
 #include "core/Project.h"
 #include "core/Presets.h"
 #include "core/Versions.h"
+#include "core/Updater.h"
 #include <algorithm>
 #include <fstream>
 #include <filesystem>
@@ -4798,6 +4801,81 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
     }
 
     printf("\n%d checks failed\n", failures);
+    // --- self-update: hashing, manifest parsing, and the change plan ---------
+    {
+        std::string abc = goby::sha256Hex("abc", 3);
+        check(abc == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+              "sha256 matches the known vector for \"abc\"", abc.substr(0, 16) + "...");
+        std::string empty = goby::sha256Hex("", 0);
+        check(empty == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              "sha256 of empty input is the known value", empty.substr(0, 16) + "...");
+    }
+    {
+        std::string text =
+            "version=1.0.9\n"
+            "base=http://127.0.0.1:9/goby/\n"
+            "file=goby-native.exe|123|" + goby::sha256Hex("x", 1) + "\n";
+        goby::UpdateManifest man = goby::parseManifest(text);
+        check(man.ok && man.version == "1.0.9" && man.files.size() == 1,
+              "manifest parses version and one file",
+              man.ok ? man.version + " files=" + std::to_string(man.files.size()) : man.error);
+        check(man.ok && man.base == "http://127.0.0.1:9/goby/",
+              "manifest base gets a trailing slash", man.base);
+        goby::UpdateManifest bad = goby::parseManifest("version=1\nfile=nope\n");
+        check(!bad.ok && !bad.error.empty(), "a file line without size/hash is rejected",
+              bad.error);
+    }
+    {
+        // The plan is what decides "download everything" vs "download 1 file":
+        // one file matches what is on disk, one does not.
+        std::error_code ec;
+        std::string dir = (std::filesystem::temp_directory_path(ec) / "goby-update-test").string();
+        std::filesystem::create_directories(dir, ec);
+        std::ofstream(dir + "/same.txt", std::ios::binary) << "same";
+        goby::UpdateManifest man;
+        man.ok = true;
+        man.version = "2.0.0";
+        man.base = "http://127.0.0.1:9/";
+        goby::UpdateFile f1;
+        f1.path = "same.txt";
+        f1.size = 4;
+        f1.sha256 = goby::sha256File(dir + "/same.txt");
+        goby::UpdateFile f2;
+        f2.path = "new.txt";
+        f2.size = 3;
+        f2.sha256 = goby::sha256Hex("new", 3);
+        man.files = {f1, f2};
+        goby::UpdatePlan plan = goby::planUpdate(man, dir);
+        check(plan.changed.size() == 1 && plan.sameCount == 1 && !plan.upToDate,
+              "plan downloads only the file whose hash differs",
+              "changed=" + std::to_string(plan.changed.size()) +
+                  " same=" + std::to_string(plan.sameCount));
+        std::filesystem::remove_all(dir, ec);
+    }
+    {
+        goby::DecodeStats ds = goby::decodeStats(mediaA, 1280, 720, 3);
+        check(ds.ok && ds.frames == 3 && ds.w == 1280 && ds.h == 720,
+              "decode-check reports 3 frames at the requested size",
+              ds.ok ? std::to_string(ds.frames) + " frames " + std::to_string(ds.w) + "x" +
+                          std::to_string(ds.h)
+                    : ds.error);
+        goby::DecodeStats again = goby::decodeStats(mediaA, 1280, 720, 1);
+        check(ds.ok && again.ok && ds.hashFirst == again.hashFirst,
+              "decoding the same file twice gives the same first-frame hash",
+              ds.ok ? std::to_string(ds.hashFirst) : ds.error);
+        check(ds.ok && (ds.meanR + ds.meanG + ds.meanB) > 0,
+              "decoded frame has non-zero colour",
+              std::to_string(ds.meanR) + "," + std::to_string(ds.meanG) + "," +
+                  std::to_string(ds.meanB));
+        std::string info = goby::rendererInfo();
+        check(info.find("renderer=") != std::string::npos &&
+                  info.find("renderer=unknown") == std::string::npos,
+              "renderer-info names the drawing backend", info);
+        std::string ver = goby::ffmpegVersionLine();
+        check(ver.find("ffmpeg") != std::string::npos,
+              "ffmpeg version line is reported", ver.substr(0, 40));
+    }
+
     return failures == 0 ? 0 : 1;
 }
 
@@ -4835,6 +4913,12 @@ int main(int argc, char** argv) {
     int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
     bool startPreviewFull = false; // --preview-full: the picture alone at start
     bool dumpHots = false;         // --dump-hots: print every control and exit
+    bool diag = false;             // --diag: print renderer/decoder facts and exit
+    bool noUpdate = false;         // --no-update: skip the startup update check
+    bool updateOnly = false;       // --update-check: check/apply then exit
+    std::string updateUrl;         // --update-url: manifest to check instead of update.txt
+    std::string decodeCheckPath;   // --decode-check: decode only, no window, print numbers
+    int decodeW = 0, decodeH = 0, decodeFrames = 6;
     bool startKeepPitch = false;   // --keep-pitch: the shot shows the row switched on
     bool startLight = false;       // --light x y: a canvas light for the shot
     double lightX = 0.35, lightY = 0.3;
@@ -4901,6 +4985,13 @@ int main(int argc, char** argv) {
         else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
         else if (a == "--preview-full") startPreviewFull = true;
         else if (a == "--dump-hots") dumpHots = true;
+        else if (a == "--diag") diag = true;
+        else if (a == "--no-update") noUpdate = true;
+        else if (a == "--update-check") updateOnly = true;
+        else if (a == "--update-url" && i + 1 < argc) updateUrl = argv[++i];
+        else if (a == "--decode-check" && i + 1 < argc) decodeCheckPath = argv[++i];
+        else if (a == "--decode-size" && i + 2 < argc) { decodeW = atoi(argv[++i]); decodeH = atoi(argv[++i]); }
+        else if (a == "--decode-frames" && i + 1 < argc) decodeFrames = atoi(argv[++i]);
         else if (a == "--keep-pitch") startKeepPitch = true;
         else if (a == "--light") {
             startLight = true;
@@ -4915,7 +5006,9 @@ int main(int argc, char** argv) {
             return 2;
         }
     }
-    if (mediaA.empty()) {
+    // Diagnostics answer questions about the machine, not about a project, so
+    // they must run without --media.
+    if (mediaA.empty() && decodeCheckPath.empty() && !diag && !updateOnly) {
         fprintf(stderr, "goby-native: --media is required\n");
         return 2;
     }
@@ -4940,9 +5033,78 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    // Self-update runs before the window exists: replacing the running image
+    // has to happen while nothing has it open.
+    std::string appVersion = "1.0.0";
+    {
+        std::string exeDir = goby::executableDir();
+        std::string& version = appVersion;
+        {
+            std::ifstream vf(exeDir + "/version.txt");
+            std::string line;
+            if (vf && std::getline(vf, line) && !line.empty()) version = line;
+        }
+        std::string url = updateUrl;
+        if (url.empty()) {
+            std::ifstream uf(exeDir + "/update.txt");
+            std::string line;
+            if (uf && std::getline(uf, line) && !line.empty()) url = line;
+        }
+        if (!url.empty() && !noUpdate) {
+            goby::UpdateResult ur = goby::runUpdate(url, exeDir, version);
+            if (updateOnly) {
+                printf("update-check from=%s to=%s checked=%d updated=%d files=%d%s%s\n",
+                       ur.fromVersion.c_str(), ur.toVersion.c_str(), (int)ur.checked,
+                       (int)ur.updated, ur.filesReplaced,
+                       ur.error.empty() ? "" : " error=", ur.error.c_str());
+                for (const std::string& f : ur.replaced) printf("update-replaced %s\n", f.c_str());
+                fflush(stdout);
+                return ur.error.empty() ? 0 : 1;
+            }
+            if (ur.updated) {
+                printf("update applied %s -> %s (%d files), restarting\n",
+                       ur.fromVersion.c_str(), ur.toVersion.c_str(), ur.filesReplaced);
+                fflush(stdout);
+                std::string self = goby::executablePath();
+                if (!self.empty()) {
+                    std::vector<std::string> args = {self};
+                    for (int k = 1; k < argc; ++k) args.push_back(argv[k]);
+                    args.push_back("--no-update");
+                    goby::ChildProcess proc;
+                    goby::spawnProcess(args, proc);
+                    goby::closeProcess(proc);
+                }
+                return 0;
+            }
+        }
+    }
+
+    // Diagnostics run without a window on purpose: they must be able to answer
+    // "did the decoder produce the right pixels?" on a machine where the window
+    // cannot even open.
+    if (!decodeCheckPath.empty()) {
+        goby::DecodeStats st = goby::decodeStats(decodeCheckPath, decodeW, decodeH, decodeFrames);
+        printf("%s\n", goby::decodeStatsText(st).c_str());
+        fflush(stdout);
+        return st.ok ? 0 : 1;
+    }
+    if (diag) {
+        printf("diag %s\n", goby::rendererInfo().c_str());
+        printf("diag %s\n", goby::ffmpegVersionLine().c_str());
+        for (const std::string* m : {&mediaA, &mediaB}) {
+            if (m->empty()) continue;
+            goby::DecodeStats st = goby::decodeStats(*m, decodeW, decodeH, decodeFrames);
+            printf("%s\n", goby::decodeStatsText(st).c_str());
+        }
+        fflush(stdout);
+        return 0;
+    }
+
     auto windowPtr = goby::createPlatformWindow();
     goby::Window& window = *windowPtr;
-    if (!window.create(width, height, goby::kAppName)) {
+    // The version rides in the window title so an update is visible without a
+    // dialog: after a self-update the new number is on screen.
+    if (!window.create(width, height, std::string(goby::kAppName) + "  " + appVersion)) {
         fprintf(stderr, "goby-native: cannot open a display (set DISPLAY, or run under Xvfb)\n");
         return 1;
     }
