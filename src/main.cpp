@@ -3296,6 +3296,18 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     char cdet[200];
                     snprintf(cdet, sizeof cdet, "%d buttons, buffer %zu at fit and %zu at %.1fx",
                              buttons, fitPixels, zoomedPixels, z);
+                    // The pan tool moves the view and never the clip.
+                    t.selectFirstClipForTest();
+                    double clipXBefore = t.selectedClipForTest() ? t.selectedClipForTest()->posX : -1.0;
+                    t.panDragForTest(700, 300, 60);
+                    double panAfter = t.previewPanForTest();
+                    double clipXAfter = t.selectedClipForTest() ? t.selectedClipForTest()->posX : -1.0;
+                    char pandet2[200];
+                    snprintf(pandet2, sizeof pandet2, "pan %.0f, clip x %.3f -> %.3f", panAfter,
+                             clipXBefore, clipXAfter);
+                    check(std::fabs(panAfter - 60.0) < 1.0 && std::fabs(clipXAfter - clipXBefore) < 1e-9,
+                          "the pan tool moves the view and leaves the clip where it is", pandet2);
+
                     check(buttons >= 7 && fitPixels > 0 && zoomedPixels == fitPixels,
                           "the canvas toolbar is there and its zoom never changes the frame size",
                           cdet);

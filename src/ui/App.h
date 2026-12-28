@@ -290,6 +290,35 @@ public:
     }
     int trackHeightForTest() const { return trackH_; }
     double previewZoomForTest() const { return previewZoom_; }
+    double previewPanForTest() const { return previewPanX_; }
+    void setCanvasToolForTest(int tool) { canvasTool_ = tool; }
+    // A pan drag, driven the way the mouse drives it: press inside the picture,
+    // move, release. The clip must not move.
+    void panDragForTest(int x0, int y0, int dx) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        canvasTool_ = 1;
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = x0;
+        down.y = y0;
+        handleEvent(down);
+        InputEvent move;
+        move.type = InputEvent::MouseMove;
+        move.x = x0 + dx;
+        move.y = y0;
+        handleEvent(move);
+        InputEvent up;
+        up.type = InputEvent::MouseUp;
+        up.button = 1;
+        up.x = x0 + dx;
+        up.y = y0;
+        handleEvent(up);
+        canvasTool_ = 0;
+    }
     int previewFrameWidthForTest() const { return previewFrame_[2]; }
     int previewFrameHeightForTest() const { return previewFrame_[3]; }
     void setPreviewZoomForTest(double z) { previewZoom_ = std::max(0.1, std::min(8.0, z)); }
@@ -647,6 +676,7 @@ private:
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
         TrackPan,    // dragging a track's pan chip left or right
+        PreviewPan,  // dragging the picture with the pan tool
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
         MaskBox,     // dragging the mask inside the program monitor
@@ -663,6 +693,7 @@ private:
     std::vector<CanvasBtn> canvasBtn_;
     double previewZoom_ = 1.0;
     double previewPanX_ = 0.0, previewPanY_ = 0.0;
+    double previewPanGrabX_ = 0.0, previewPanGrabY_ = 0.0;
     int canvasTool_ = 0;   // 0 select, 1 pan
     void zoomPreview(double factor, int aroundX, int aroundY);
     int dragTrack_ = -1, dragClip_ = -1;

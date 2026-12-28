@@ -2772,6 +2772,15 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // The pan tool moves the view, never the clip: a drag inside the
+            // picture slides what you see and leaves the project untouched.
+            if (canvasTool_ == 1 && ev.y >= L.contentTop && ev.y < L.contentBottom &&
+                ev.x >= L.previewX && ev.x < L.previewX + L.previewW) {
+                drag_ = Drag::PreviewPan;
+                previewPanGrabX_ = ev.x;
+                previewPanGrabY_ = ev.y;
+                return;
+            }
             // The canvas toolbar over the preview.
             for (const auto& cb : canvasBtn_) {
                 if (ev.x < cb.x || ev.x >= cb.x + cb.w || ev.y < cb.y || ev.y >= cb.y + cb.h)
@@ -3266,6 +3275,12 @@ void App::handleEvent(const InputEvent& ev) {
                 int off = ev.y - (int)inspDragGrab_ - (L.contentTop + 34);
                 inspectorScroll_ = std::max(0, std::min((int)inspDragMax_,
                     off * (int)inspDragMax_ / std::max(1, (int)inspDragTrackH_)));
+                dirty_ = true;
+            } else if (drag_ == Drag::PreviewPan) {
+                previewPanX_ += ev.x - previewPanGrabX_;
+                previewPanY_ += ev.y - previewPanGrabY_;
+                previewPanGrabX_ = ev.x;
+                previewPanGrabY_ = ev.y;
                 dirty_ = true;
             } else if (drag_ == Drag::TrackPan) {
                 if (dragTrack_ >= 0 && dragTrack_ < (int)model_.tracks.size()) {
