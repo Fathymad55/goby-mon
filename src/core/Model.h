@@ -38,6 +38,9 @@ struct Grade {
     double keyTolerance = 0.0;   // 0 = off
     double keySoftness = 0.15;
     double keySpill = 0.6;       // 0..1: how much of the key colour's cast is taken off
+    // Grow or shrink the key's edge, in chroma units: positive keeps more of
+    // the picture, negative takes more of it out.
+    double keyGrow = 0.0;
     // Effects, each 0 = off.
     double blur = 0.0;
     double glow = 0.0;
@@ -88,6 +91,9 @@ struct Mask {
     double opacity = 1.0;                         // how much the mask reveals
     MaskAction action = MaskAction::Keep;         // window, cut, dim or restore
     double dimTo = 0.25;                          // alpha left inside when Dim
+    // Grow (positive) or shrink (negative) the edge, in frame fractions, so a
+    // cut can be pushed a little past the fringe or pulled back inside it.
+    double grow = 0.0;
     std::vector<MaskKey> keys;                    // empty = the mask holds still
     bool active() const { return shape != MaskShape::None; }
 };

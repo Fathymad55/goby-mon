@@ -435,7 +435,7 @@ private:
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
-        MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo
+        MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow
     };
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;

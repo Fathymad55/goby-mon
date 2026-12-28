@@ -166,12 +166,14 @@ double maskCoverage(const Mask& m, double x, double y, double local) {
     if (m.shape == MaskShape::Rect) {
         double d = std::min(std::min(px - m.x, m.x + m.w - px),
                             std::min(py - m.y, m.y + m.h - py));
+        d += m.grow;
         cov = m.feather > 1e-6 ? clamp01(d / m.feather) : (d >= 0.0 ? 1.0 : 0.0);
     } else if (m.shape == MaskShape::Ellipse) {
         double rx2 = std::max(1e-6, m.w * 0.5), ry2 = std::max(1e-6, m.h * 0.5);
         double u = (px - cx0) / rx2, v = (py - cy0) / ry2;
         double r = std::sqrt(u * u + v * v);
         double edge = (1.0 - r) * std::min(rx2, ry2);
+        edge += m.grow;
         cov = m.feather > 1e-6 ? clamp01(edge / m.feather) : (edge >= 0.0 ? 1.0 : 0.0);
     } else if (m.shape == MaskShape::Polygon) {
         size_t n = m.points.size();
@@ -186,8 +188,8 @@ double maskCoverage(const Mask& m, double x, double y, double local) {
                     inside = !inside;
                 best = std::min(best, distToSegment(px, py, xi, yi, xj, yj));
             }
-            double edge = inside ? best : -best;
-            cov = m.feather > 1e-6 ? clamp01(edge / m.feather) : (inside ? 1.0 : 0.0);
+            double edge = (inside ? best : -best) + m.grow;
+            cov = m.feather > 1e-6 ? clamp01(edge / m.feather) : (edge >= 0.0 ? 1.0 : 0.0);
         }
     }
     if (m.invert) cov = 1.0 - cov;
@@ -217,7 +219,10 @@ double chromaAlpha(const Grade& gr, double r, double g, double b) {
     chromaComponents(r, g, b, cb, cr);
     chromaComponents(gr.keyR, gr.keyG, gr.keyB, kb, kr);
     double d = std::sqrt((cb - kb) * (cb - kb) + (cr - kr) * (cr - kr)) / 2.0;
-    double tol = gr.keyTolerance;
+    // Positive grow keeps more of the picture (the kept area's edge moves out,
+    // the same sign the mask uses); negative takes more of it out. It moves the
+    // threshold, not the softness.
+    double tol = std::max(0.0, gr.keyTolerance - gr.keyGrow);
     double soft = std::max(1e-4, gr.keySoftness);
     if (d <= tol) return 0.0;
     if (d >= tol + soft) return 1.0;

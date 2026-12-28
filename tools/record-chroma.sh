@@ -9,7 +9,7 @@ FF=/opt/instinct/media/bin/ffmpeg
 OUT=/downloads/goby-native/stage-chroma.mp4
 FRAMES=/workspace/tmp/frames-chroma
 FPS=4
-SECONDS_TO_RUN=32
+SECONDS_TO_RUN=26
 export LD_LIBRARY_PATH=/workspace/goby-native/sysroot/usr/lib/x86_64-linux-gnu
 export GOBY_FFMPEG=/opt/instinct/media/bin/ffmpeg
 

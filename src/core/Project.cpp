@@ -116,7 +116,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
               << "\t" << c.text.shape
               << "\t" << num(c.pan) << "\t" << (int)c.fadeInCurve << "\t" << (int)c.fadeOutCurve
-              << "\t" << (c.locked ? 1 : 0) << "\t" << num(c.grade.keySpill) << "\n";
+              << "\t" << (c.locked ? 1 : 0) << "\t" << num(c.grade.keySpill)
+              << "\t" << num(c.grade.keyGrow) << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -151,7 +152,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
                   << num(c.mask.y) << "\t" << num(c.mask.w) << "\t" << num(c.mask.h) << "\t"
                   << num(c.mask.feather) << "\t" << (c.mask.invert ? 1 : 0) << "\t"
                   << num(c.mask.opacity) << "\t" << (int)c.mask.action << "\t"
-                  << num(c.mask.dimTo) << "\n";
+                  << num(c.mask.dimTo) << "\t" << num(c.mask.grow) << "\n";
                 for (const auto& pt : c.mask.points)
                     f << "maskpt\t" << num(pt.x) << "\t" << num(pt.y) << "\n";
                 for (const auto& k : c.mask.keys)
@@ -329,6 +330,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 m.action = (MaskAction)act;
                 m.dimTo = atof(parts[10].c_str());
             }
+            if (parts.size() >= 12) m.grow = atof(parts[11].c_str());
             m.points.clear();
             m.keys.clear();
         } else if (parts[0] == "maskpt" && parts.size() >= 3 && !loaded.tracks.empty() &&
@@ -518,6 +520,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 c.locked = parts[76] == "1";
             }
             if (parts.size() >= 78) c.grade.keySpill = atof(parts[77].c_str());
+            if (parts.size() >= 79) c.grade.keyGrow = atof(parts[78].c_str());
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

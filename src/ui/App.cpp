@@ -804,18 +804,27 @@ void App::applyDemoChroma() {
     back.id = "chroma-bg";
     back.name = "خلفية";
     back.srcPath = mediaB_;
-    back.duration = 6.0;
+    back.duration = 12.0;
     back.color = 0xff5b7fa8;
     model_.tracks[bg].clips.push_back(back);
+    // A real green-screen take of a person when it is there (hair, shadow and
+    // spill are the point), otherwise the synthetic fixture.
     std::string take = mediaA_;
     size_t slash = take.find_last_of('/');
-    if (slash != std::string::npos) take = take.substr(0, slash + 1) + "greenscreen.mp4";
+    std::string dir = slash != std::string::npos ? take.substr(0, slash + 1) : std::string();
+    take = dir + "gs-person.mp4";
+    FILE* probe = fopen(take.c_str(), "rb");
+    if (probe != nullptr) {
+        fclose(probe);
+    } else {
+        take = dir + "greenscreen.mp4";
+    }
     int fg = model_.addTrack(TrackKind::Video);
     Clip front;
     front.id = "chroma-take";
     front.name = "جرين سكرين";
     front.srcPath = take;
-    front.duration = 6.0;
+    front.duration = 12.0;
     front.color = 0xff3f9e6b;
     model_.tracks[fg].clips.push_back(front);
     selTrack_ = fg;
@@ -833,7 +842,7 @@ void App::scriptTick(double now) {
     double t = now - scriptStart_;
     // The colour-key demo holds each step longer: a key, a spill pass and a
     // hand-drawn region each need a beat to be read in the recording.
-    int step = (int)(t / (chromaDemo_ ? 5.0 : 3.0));
+    int step = (int)(t / (chromaDemo_ ? 4.0 : 3.0));
     if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
     if (chromaDemo_) {
         // The order a person works in: look at the take, switch the key on,
@@ -847,13 +856,14 @@ void App::scriptTick(double now) {
             pushUndo();
             seek(2.0);
             c->grade.keyR = 0.0; c->grade.keyG = 1.0; c->grade.keyB = 0.0;
-            c->grade.keyTolerance = 0.30;
+            c->grade.keyTolerance = 0.50;
             c->grade.keySoftness = 0.10;
+            c->grade.keyGrow = 0.0;
             exportStatus_ = "كروما كى شغالة";
         } else if (step == 2) {
             pushUndo();
             seek(3.0);
-            c->grade.keySpill = 0.95;
+            c->grade.keySpill = 0.90;
             exportStatus_ = "إزالة الانعكاس 95%";
         } else if (step == 3) {
             pushUndo();
@@ -862,7 +872,7 @@ void App::scriptTick(double now) {
             region.shape = MaskShape::Ellipse;
             // Over the subject, not over the empty backdrop: a clean-up region
             // on a spot that is already transparent would show nothing.
-            region.x = 0.27; region.y = 0.32; region.w = 0.24; region.h = 0.36;
+            region.x = 0.30; region.y = 0.55; region.w = 0.26; region.h = 0.30;
             region.feather = 0.03;
             region.action = MaskAction::Remove;
             c->maskLayers.push_back(region);
@@ -880,7 +890,10 @@ void App::scriptTick(double now) {
                 exportStatus_ = "نفس المنطقة: تعتيم بدل الحذف";
             }
         } else if (step == 5) {
-            seek(3.0);
+            // No playback here: in a scripted run the transport clock is not the
+            // wall clock, and the playhead ran past the clip. The steps above
+            // already move the take, so the motion is seen as it is adjusted.
+            seek(4.0);
         }
         return;
     }
@@ -4123,6 +4136,8 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::MaskDimTo: *value = c->mask.dimTo; *lo = 0; *hi = 1; *step = 0.01; return true;
         case (int)NumParam::KeySpill: *value = c->grade.keySpill; *lo = 0; *hi = 1; *step = 0.02; return true;
         case (int)NumParam::KeySoftness: *value = c->grade.keySoftness; *lo = 0.01; *hi = 0.6; *step = 0.01; return true;
+        case (int)NumParam::MaskGrow: *value = c->mask.grow; *lo = -0.08; *hi = 0.08; *step = 0.002; return true;
+        case (int)NumParam::KeyGrow: *value = c->grade.keyGrow; *lo = -0.4; *hi = 0.4; *step = 0.02; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -4166,6 +4181,8 @@ void App::setParam(int id, double v) {
         case (int)NumParam::MaskDimTo: c->mask.dimTo = std::max(0.0, std::min(1.0, v)); break;
         case (int)NumParam::KeySpill: c->grade.keySpill = std::max(0.0, std::min(1.0, v)); break;
         case (int)NumParam::KeySoftness: c->grade.keySoftness = std::max(0.01, std::min(0.6, v)); break;
+        case (int)NumParam::MaskGrow: c->mask.grow = std::max(-0.08, std::min(0.08, v)); break;
+        case (int)NumParam::KeyGrow: c->grade.keyGrow = std::max(-0.4, std::min(0.4, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -4541,6 +4558,8 @@ void App::drawInspector(Painter& p, const Layout& L) {
             ry += 28;
             drawSlider(p, x, ry, w - 24, "إزالة الانعكاس (spill)", (int)NumParam::KeySpill, true);
             ry += 28;
+            drawSlider(p, x, ry, w - 24, "توسيع/تضييق الحد", (int)NumParam::KeyGrow, true);
+            ry += 28;
         }
         struct LRow { std::string label; std::string value; int down, up; };
         LRow lrows[4] = {
@@ -4606,6 +4625,8 @@ void App::drawInspector(Painter& p, const Layout& L) {
         ry += 26;
         if (c->mask.active()) {
             drawSlider(p, x, ry, w - 24, "نعومة الحافة", (int)NumParam::MaskFeather, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "توسيع/تضييق الحد", (int)NumParam::MaskGrow, true);
             ry += 28;
             drawSlider(p, x, ry, w - 24, "قوة الماسك", (int)NumParam::MaskOpacity, true);
             ry += 28;

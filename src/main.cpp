@@ -2627,6 +2627,40 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "the key, the mask actions and the region stack are saved with the clip", pdet);
     }
 
+    // --- growing and shrinking an edge -------------------------------------
+    {
+        goby::Mask m;
+        m.shape = goby::MaskShape::Rect;
+        m.x = 0.25; m.y = 0.25; m.w = 0.5; m.h = 0.5;
+        m.feather = 0.0;
+        double justOutside = goby::maskCoverage(m, 0.22, 0.5, 0.0);
+        double justInside = goby::maskCoverage(m, 0.28, 0.5, 0.0);
+        m.grow = 0.05;
+        double grownOut = goby::maskCoverage(m, 0.22, 0.5, 0.0);
+        m.grow = -0.05;
+        double shrunkIn = goby::maskCoverage(m, 0.28, 0.5, 0.0);
+        m.grow = 0.0;
+        char gdet[200];
+        snprintf(gdet, sizeof gdet, "outside %.1f inside %.1f, grown out %.1f, shrunk in %.1f",
+                 justOutside, justInside, grownOut, shrunkIn);
+        check(justOutside < 0.01 && justInside > 0.99 && grownOut > 0.99 && shrunkIn < 0.01,
+              "a mask edge grows out and shrinks in", gdet);
+
+        goby::Grade key;
+        key.keyR = 0.0; key.keyG = 1.0; key.keyB = 0.0;
+        key.keyTolerance = 0.25;
+        key.keySoftness = 0.10;
+        double offEdge = goby::chromaAlpha(key, 0.20, 0.72, 0.20);
+        key.keyGrow = 0.20;
+        double kept = goby::chromaAlpha(key, 0.20, 0.72, 0.20);
+        key.keyGrow = -0.20;
+        double taken = goby::chromaAlpha(key, 0.20, 0.72, 0.20);
+        char kgdet[160];
+        snprintf(kgdet, sizeof kgdet, "edge %.2f, grown %.2f, shrunk %.2f",
+                 offEdge, kept, taken);
+        check(kept > offEdge + 0.05 && taken < 0.5, "the key's edge grows and shrinks too", kgdet);
+    }
+
     // --- the key and the mask controls from the panel ----------------------
     {
         goby::App t;
