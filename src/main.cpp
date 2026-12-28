@@ -3233,6 +3233,8 @@ int main(int argc, char** argv) {
     bool demoMenus = false;
     bool demoBin = false;
     bool demoChroma = false;
+    bool demoChromaFix = false;
+    bool demoChromaPlain = false;
     bool logoSample = false;
     bool typeSample = false;
     bool exportShot = false;
@@ -3261,6 +3263,8 @@ int main(int argc, char** argv) {
         else if (a == "--demo-menus") demoMenus = true;
         else if (a == "--demo-bin") demoBin = true;
         else if (a == "--demo-chroma") demoChroma = true;
+        else if (a == "--demo-chroma-fix") demoChromaFix = true;
+        else if (a == "--demo-chroma-plain") demoChromaPlain = true;
         else if (a == "--logo-sample") logoSample = true;
         else if (a == "--type-sample") typeSample = true;
         else if (a == "--export-dialog") exportShot = true;
@@ -3318,7 +3322,9 @@ int main(int argc, char** argv) {
     if (demoM8) app.applyDemoM8();
     if (demoMenus) app.applyDemoMenus();
     if (demoBin) app.applyDemoBin();
-    if (demoChroma) { app.applyDemoChroma(); app.startChromaDemo(); }
+    if (demoChroma) { app.applyDemoChroma(0); app.startChromaDemo(); }
+    if (demoChromaFix) { app.applyDemoChroma(2); }
+    if (demoChromaPlain) { app.applyDemoChroma(1); }
     if (logoSample) app.showLogoSample();
     if (typeSample) app.showTypeSample();
     if (exportShot) app.showExportDialogForTest();

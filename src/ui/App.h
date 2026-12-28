@@ -288,7 +288,7 @@ public:
     // The import and bin stage: a real bin, a drag onto the timeline, a drop
     // from the desktop and the row menu.
     void applyDemoBin();
-    void applyDemoChroma();
+    void applyDemoChroma(int mode = 0);
     void startChromaDemo() { chromaDemo_ = true; }
     void showLogoSample() { logoSample_ = true; }
     void showTypeSample() { typeSample_ = true; }

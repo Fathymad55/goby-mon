@@ -818,7 +818,7 @@ void App::applyDemoBin() {
     refreshMediaBin();
 }
 
-void App::applyDemoChroma() {
+void App::applyDemoChroma(int mode) {
     // A green-screen take sitting over a different clip, which is the only way
     // the removal is visible: what is behind it is a second layer.
     model_ = TimelineModel();
@@ -857,6 +857,20 @@ void App::applyDemoChroma() {
     // Scroll the inspector to the colour and mask controls, so the recording
     // shows the settings being changed and not just the picture.
     inspectorScroll_ = 1040;
+    // The same take with and without the fringe work, so a before/after frame
+    // differs in nothing else.
+    Clip* fc = selectedClip();
+    if (fc != nullptr && mode > 0) {
+        fc->grade.keyTolerance = 0.50;
+        fc->grade.keyGrow = 0.08;
+        fc->grade.keySpill = 0.75;
+        {
+            fc->grade.keyErode = 2.0;
+            fc->grade.keyDespillWidth = 2.0;
+            fc->grade.keyDespillEdge = 0.90;
+            fc->grade.skinFix = 0.60;
+        }
+    }
     seek(2.0);
 }
 
@@ -4207,6 +4221,20 @@ void App::drawPreview(Painter& p, const Layout& L) {
     drawSectionEdge(p, x, y, w, h, 1, 2);
     p.textRight("المعاينة", x + w - 14, y + 8, 12,
                 style_ ? goby::sectionColor(1) : kText, true);
+    // The timecode reads large in the panel's own corner: the one number the
+    // eye goes back to while scrubbing, in a single accent colour.
+    {
+        char tc[32];
+        double tNow = currentTime();
+        int hh = (int)(tNow / 3600.0);
+        int mm = (int)((tNow - hh * 3600.0) / 60.0);
+        int ss = (int)(tNow - hh * 3600.0 - mm * 60.0);
+        int ff = (int)((tNow - std::floor(tNow)) * 30.0 + 0.5);
+        snprintf(tc, sizeof tc, "%02d:%02d:%02d:%02d", hh, mm, ss, ff);
+        int tw = p.textWidth(tc, 18, true);
+        p.fillRect(x + 10, y + 3, tw + 16, 24, kPanelAlt);
+        p.text(tc, x + 18, y + 5, 18, kAccent, true);
+    }
     p.fillRoundRect(x + 12, y + 9, 12, 12, 3, kAccent);
     y += 30;
     h -= 30;
@@ -5417,7 +5445,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     // ---- ruler, in two reserved bands: marker flags above, timecode labels
     // below. A flag and a label can never share a pixel because they never share
     // a row.
-    p.fillRect(0, top, width_, L.rulerH, theme().panelAlt);
+    p.fillRect(0, top, width_, L.rulerH, rgb(0x44, 0x41, 0x47));
     int markerBand = top + 1, markerBandH = 11;
     int labelBand = top + markerBandH + 1;
     int labelBandH = L.rulerH - markerBandH - 2;
@@ -5512,11 +5540,12 @@ void App::drawTimeline(Painter& p, const Layout& L) {
         if (clipBot <= clipTop) continue;
 
         bool selRow = (selTrack_ == i);
+        // Neutral dark floor, header and lanes a shade apart: the colour in the
+        // timeline belongs to the clips, not to the ground they sit on.
         p.fillRect(L.toolStripW, clipTop, L.laneX - L.toolStripW, clipBot - clipTop,
-                   selRow ? rgb(0x2e, 0x36, 0x40) : rgb(0x28, 0x2b, 0x30));
+                   selRow ? rgb(0x24, 0x21, 0x26) : rgb(0x1e, 0x1b, 0x21));
         p.fillRect(L.laneX, clipTop, width_ - L.laneX, clipBot - clipTop,
-                   selRow ? rgb(0x2a, 0x30, 0x38)
-                          : (i % 2 == 0 ? rgb(0x22, 0x25, 0x29) : rgb(0x1f, 0x22, 0x26)));
+                   selRow ? rgb(0x20, 0x1d, 0x23) : rgb(0x1a, 0x17, 0x1b));
         p.hline(0, width_, ty + trackH_ - 1, rgb(0x2c, 0x30, 0x35));
         if (selRow) p.fillRect(L.toolStripW, ty, 3, trackH_ - 1, kAccent);
 
@@ -5537,6 +5566,11 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 Icon kicon = tr.kind == TrackKind::Audio ? Icon::ItemAudio : Icon::ItemVideo;
                 drawIcon(p, kicon, labelX + labelW + 2, ty + 7, 12,
                          tr.kind == TrackKind::Audio ? goby::itemColor(1) : goby::itemColor(0));
+            }
+            // The targeted track is marked in the accent, so it is obvious where
+            // a paste or a drop will land.
+            if (selTrack_ == i) {
+                p.fillRect(L.toolStripW, ty, L.laneX - L.toolStripW, 2, kAccent);
             }
             auto swatch = [&](bool on) {
                 if (on) p.fillRoundRect(colX - 2, ty + 4, 18, 18, 3, rgb(0x46, 0x51, 0x5e));
@@ -5581,17 +5615,17 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             int cy = ty + 4, ch = trackH_ - 10;
             if (cy + ch < lanesTop || cy > lanesBottom) continue;
             bool sel = isSelected(c.id) || (selTrack_ == i && selClip_ == ci);
-            uint32_t base = clipColor(theme(),
-                                      c.type == ClipType::Audio || c.kind == TrackKind::Audio ? 1
-                                      : c.type == ClipType::Text ? 2
-                                      : c.type == ClipType::Image ? 3 : 0, i);
-            if (c.kind == TrackKind::Audio) base = rgb(0x2f, 0x6d, 0x4f);
-            else if (c.type == ClipType::Text) base = rgb(0x5b, 0x45, 0x72);
-            else if (c.type == ClipType::Image) base = rgb(0x6b, 0x55, 0x3a);
-            else base = rgb(0x1f, 0x6a, 0x8c);
-            p.fillRoundRect(x0, cy, cw, ch, 3, sel ? rgb(0x2b, 0x6f, 0x94) : base);
-            p.fillRect(x0, cy, cw, 1, withAlpha(0x00ffffff, 40));
-            if (sel) p.strokeRect(x0, cy, cw, ch, rgb(0xa8, 0xd8, 0xf0), 2);
+            // The colour says what the clip is: video, title, compound or audio.
+            // Flat, one pixel of a lighter edge, no rounding and no shadow.
+            uint32_t base;
+            if (c.group != 0) base = rgb(0x33, 0x38, 0x0e);
+            else if (c.kind == TrackKind::Audio) base = rgb(0x2a, 0x5c, 0x42);
+            else if (c.type == ClipType::Text) base = rgb(0x52, 0x05, 0x62);
+            else if (c.type == ClipType::Image) base = rgb(0x3e, 0x3a, 0x22);
+            else base = rgb(0x3e, 0x14, 0x9d);
+            p.fillRect(x0, cy, cw, ch, base);
+            p.strokeRect(x0, cy, cw, ch, withAlpha(0xffffff, 44), 1);
+            if (sel) p.strokeRect(x0, cy, cw, ch, rgb(0xc9, 0xb4, 0xff), 2);
 
             // Reserved bands inside the clip: a name strip on top, the picture
             // and the waveform below it. Nothing is painted on top of anything
@@ -5710,7 +5744,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 for (const auto& tr2 : model_.tracks)
                     for (const auto& c2 : tr2.clips)
                         if (c2.srcPath == c.srcPath) fileDur = std::max(fileDur, c2.inPoint + c2.duration);
-                int bars = std::max(1, (cw - 4) / 2);
+                int bars = std::max(1, cw - 4);
                 for (int b = 0; b < bars; ++b) {
                     double srcT = c.inPoint + (double)b / bars * c.duration;
                     size_t pi = clipPeaks.empty() || fileDur <= 0.0
@@ -5718,8 +5752,8 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                                     : (size_t)(srcT / fileDur * clipPeaks.size());
                     float v = clipPeaks.empty() ? 0.2f : clipPeaks[std::min(clipPeaks.size() - 1, pi)];
                     int bh = std::max(1, (int)(std::min(1.0f, v * peakMax) * (laneH - 1)));
-                    p.fillRect(x0 + 2 + b * 2, baseY - bh, 1, bh,
-                               audioRow ? rgb(0x7d, 0xe6, 0xa8) : rgb(0x9a, 0xe8, 0xff));
+                    p.fillRect(x0 + 2 + b, baseY - bh, 1, bh,
+                               audioRow ? rgb(0xa6, 0xf5, 0xc4) : rgb(0xd6, 0xf4, 0xff));
                 }
             }
 
@@ -5727,8 +5761,21 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             if (cw > 24) {
                 int nameW = cw - 8 - badgesW;
                 std::string label = p.fitText(c.name, 11, nameW);
-                if (!label.empty()) p.textRight(label, x0 + cw - 6 - badgesW, cy + 1, 11,
-                                                rgb(0xf2, 0xf6, 0xfa));
+                if (!label.empty()) p.text(label, x0 + 6, cy + 1, 11, rgb(0xf2, 0xf6, 0xfa));
+            }
+            // A clip that carries a look says so, at its end: fx.
+            {
+                bool hasFx = c.grade.keyTolerance > 0.001 || c.grade.blur > 0.01 ||
+                             c.grade.glow > 0.01 || c.grade.vignette > 0.01 ||
+                             c.grade.grain > 0.01 || c.grade.pixelate > 0.01 ||
+                             c.grade.vhs > 0.01 || !c.grade.lutPath.empty() ||
+                             c.grade.skinFix > 0.001 || c.grade.exposure != 0.0 ||
+                             c.grade.contrast != 0.0 || c.grade.saturation != 0.0;
+                if (hasFx && cw > 44) {
+                    int fxw = p.textWidth("fx", 9, true) + 8;
+                    p.fillRect(x0 + cw - fxw - 1, cy + 1, fxw, nameH - 1, withAlpha(0x000000, 70));
+                    p.textCentered("fx", x0 + cw - fxw / 2 - 1, cy + 1, 9, rgb(0xd8, 0xd2, 0xf5), true);
+                }
             }
             // Duration only when there is a body band with room for it.
             if (cw > 110 && bodyH > 16 && !hasSound) {

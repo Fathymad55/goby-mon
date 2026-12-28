@@ -196,8 +196,9 @@ void Painter::bevel(int x, int y, int w, int h, int radius) {
     if (w <= 2 || h <= 2) return;
     // One pixel, and only at the ends of the edges so a rounded corner does not
     // get a stair-step of light.
-    hline(x + radius, x + w - radius, y, rgb(0x45, 0x4c, 0x56));
-    hline(x + radius, x + w - radius, y + h - 1, rgb(0x14, 0x17, 0x1b));
+    // Flat by design: one faint line on the top edge and nothing else. The
+    // reference interface is flat, so anything more reads as an older program.
+    hline(x + radius, x + w - radius, y, rgb(0x33, 0x38, 0x40));
 }
 
 void Painter::hline(int x0, int x1, int y, uint32_t color) {
