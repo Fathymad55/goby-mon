@@ -97,6 +97,14 @@ void processClipAudio(const Clip& c, std::vector<float>& s) {
 
     // Fades, the clip's own fader, and its pan: the pan follows the clip's
     // envelope, so the sound can move across the stereo field inside one clip.
+    // The clip's own effects rack runs first, on the whole clip at once, so the
+    // reverb and delay tails belong to the clip and follow it when it moves.
+    if (c.fx.anyOn() && s.size() >= 2) {
+        ClipFxChain chain;
+        chain.prepare(kMixRate);
+        chain.process(c.fx, s.data(), s.size() / 2);
+    }
+
     // A balance law, not a boost: turning toward one side never makes that side
     // louder than the clip already was, so the mix does not jump when a pan
     // point moves.

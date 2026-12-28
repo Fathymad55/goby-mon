@@ -1434,6 +1434,180 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                      cL, cR, lL, lR, rL, rR);
             check(cL > 1.0 && std::fabs(cL - cR) < cL * 0.05 && lL > lR * 1.5 && rR > rL * 1.5,
                   "a layer's pan really moves its sound across the mix", pmdet);
+
+        // The clip effects rack. Each effect is measured on a real signal: a
+        // tone or a burst goes in, and the number that comes out has to move the
+        // way that effect moves it. Remove any one and its check fails.
+        {
+            const double rate = 48000.0;
+            const double pi = 3.14159265358979;
+            auto tone = [&](double hz, size_t frames, double amp) {
+                std::vector<float> b(frames * 2, 0.0f);
+                for (size_t i = 0; i < frames; ++i) {
+                    float v = (float)(amp * std::sin(2.0 * pi * hz * (double)i / rate));
+                    b[i * 2] = v;
+                    b[i * 2 + 1] = v;
+                }
+                return b;
+            };
+            auto burst = [&](size_t frames, size_t onFrames, double amp) {
+                std::vector<float> b(frames * 2, 0.0f);
+                for (size_t i = 0; i < onFrames && i < frames; ++i) {
+                    float v = (float)(amp * std::sin(2.0 * pi * 440.0 * (double)i / rate));
+                    b[i * 2] = v;
+                    b[i * 2 + 1] = v;
+                }
+                return b;
+            };
+            auto rms = [](const std::vector<float>& b) {
+                double e = 0.0;
+                for (float x : b) e += (double)x * (double)x;
+                return std::sqrt(e / (double)std::max<size_t>(1, b.size()));
+            };
+            auto windowRms = [&](const std::vector<float>& b, double fromSec, double toSec) {
+                size_t a = (size_t)(fromSec * rate) * 2, z = (size_t)(toSec * rate) * 2;
+                z = std::min(z, b.size());
+                if (a >= z) return 0.0;
+                double e = 0.0;
+                for (size_t i = a; i < z; ++i) e += (double)b[i] * (double)b[i];
+                return std::sqrt(e / (double)(z - a));
+            };
+            auto run = [&](const goby::ClipFx& fx, std::vector<float>& buf) {
+                goby::ClipFxChain ch;
+                ch.prepare(rate);
+                ch.process(fx, buf.data(), buf.size() / 2);
+            };
+
+            // 1. High pass takes the rumble out and leaves the voice band.
+            goby::ClipFx hp;
+            hp.highPassOn = true;
+            hp.highPassHz = 200.0;
+            hp.limiterOn = false;
+            auto lowTone = tone(60.0, 24000, 0.4);
+            double lowBefore = rms(lowTone);
+            run(hp, lowTone);
+            double lowAfter = rms(lowTone);
+            char fxdet[260];
+            snprintf(fxdet, sizeof fxdet, "high pass 60Hz %.3f -> %.3f", lowBefore, lowAfter);
+            check(lowAfter < lowBefore * 0.3, "the high pass filter removes the rumble", fxdet);
+
+            // 2. An EQ band lifts its frequency and only its frequency.
+            goby::ClipFx eq;
+            eq.limiterOn = false;
+            eq.eq[2].on = true;
+            eq.eq[2].kind = 0;
+            eq.eq[2].freq = 1000.0;
+            eq.eq[2].gainDb = 12.0;
+            eq.eq[2].q = 1.0;
+            auto midTone = tone(1000.0, 24000, 0.2);
+            auto otherTone = tone(6000.0, 24000, 0.2);
+            double midBefore = rms(midTone), otherBefore = rms(otherTone);
+            run(eq, midTone);
+            run(eq, otherTone);
+            double midAfter = rms(midTone), otherAfter = rms(otherTone);
+            snprintf(fxdet, sizeof fxdet, "1k %.3f -> %.3f, 6k %.3f -> %.3f", midBefore, midAfter,
+                     otherBefore, otherAfter);
+            check(midAfter > midBefore * 1.8 && otherAfter < otherBefore * 1.3,
+                  "an equalizer band lifts its own frequency", fxdet);
+
+            // 3. A notch takes one frequency out.
+            goby::ClipFx notch;
+            notch.limiterOn = false;
+            notch.eq[1].on = true;
+            notch.eq[1].kind = 6;
+            notch.eq[1].freq = 1000.0;
+            notch.eq[1].q = 4.0;
+            auto notchTone = tone(1000.0, 24000, 0.3);
+            double notchBefore = rms(notchTone);
+            run(notch, notchTone);
+            double notchAfter = rms(notchTone);
+            snprintf(fxdet, sizeof fxdet, "notch 1k %.3f -> %.3f", notchBefore, notchAfter);
+            check(notchAfter < notchBefore * 0.45, "a notch filter removes its frequency", fxdet);
+
+            // 4. Delay puts the sound back where there was silence.
+            goby::ClipFx dly;
+            dly.limiterOn = false;
+            dly.delayOn = true;
+            dly.delayMs = 200.0;
+            dly.delayFeedback = 0.35;
+            dly.delayMix = 0.6;
+            auto dryBurst = burst(48000, 4800, 0.5);      // 100 ms of sound
+            auto wetBurst = dryBurst;
+            double tailBefore = windowRms(dryBurst, 0.25, 0.35);
+            run(dly, wetBurst);
+            double tailAfter = windowRms(wetBurst, 0.25, 0.35);
+            snprintf(fxdet, sizeof fxdet, "tail at 250-350ms %.4f -> %.4f", tailBefore, tailAfter);
+            check(tailAfter > 0.01 && tailAfter > tailBefore * 10.0,
+                  "the delay repeats the sound after its time", fxdet);
+
+            // 5. Reverb leaves a room behind the sound.
+            goby::ClipFx rev;
+            rev.limiterOn = false;
+            rev.reverbOn = true;
+            rev.reverbRoom = 0.8;
+            rev.reverbWet = 0.6;
+            auto dryRoom = burst(96000, 4800, 0.5);
+            auto wetRoom = dryRoom;
+            double roomBefore = windowRms(dryRoom, 0.4, 0.6);
+            run(rev, wetRoom);
+            double roomAfter = windowRms(wetRoom, 0.4, 0.6);
+            snprintf(fxdet, sizeof fxdet, "reverb tail at 400-600ms %.4f -> %.4f", roomBefore,
+                     roomAfter);
+            check(roomAfter > 0.002 && roomAfter > roomBefore * 10.0,
+                  "the reverb leaves a tail after the sound stops", fxdet);
+
+            // 6. The gate closes on a signal under its threshold.
+            goby::ClipFx gate;
+            gate.limiterOn = false;
+            gate.gateOn = true;
+            gate.gateDb = -30.0;
+            auto quiet = tone(300.0, 48000, 0.001);        // about -60 dBFS
+            double quietBefore = rms(quiet);
+            run(gate, quiet);
+            double quietAfter = rms(quiet);
+            snprintf(fxdet, sizeof fxdet, "gate quiet %.5f -> %.5f", quietBefore, quietAfter);
+            check(quietAfter < quietBefore * 0.5, "the noise gate closes under its threshold", fxdet);
+
+            // 7. Denoise pulls a steady hiss down.
+            goby::ClipFx den;
+            den.limiterOn = false;
+            den.denoiseOn = true;
+            den.denoiseAmount = 0.9;
+            auto hiss = tone(9000.0, 96000, 0.02);
+            // Measured on the second half: the follower needs a few
+            // milliseconds to learn the bed before it starts pulling.
+            double hissBefore = windowRms(hiss, 1.0, 2.0);
+            run(den, hiss);
+            double hissAfter = windowRms(hiss, 1.0, 2.0);
+            snprintf(fxdet, sizeof fxdet, "denoise hiss %.4f -> %.4f", hissBefore, hissAfter);
+            check(hissAfter < hissBefore * 0.8, "denoise pulls the noise bed down", fxdet);
+
+            // 8. The compressor pulls the loud part down.
+            goby::ClipFx comp;
+            comp.limiterOn = false;
+            comp.compOn = true;
+            comp.compThresholdDb = -18.0;
+            comp.compRatio = 6.0;
+            comp.compAttackMs = 5.0;
+            comp.compReleaseMs = 80.0;
+            auto loudTone = tone(500.0, 48000, 0.8);
+            double compBefore = rms(loudTone);
+            run(comp, loudTone);
+            double compAfter = rms(loudTone);
+            snprintf(fxdet, sizeof fxdet, "compressor %.3f -> %.3f", compBefore, compAfter);
+            check(compAfter < compBefore * 0.85, "the compressor turns the loud part down", fxdet);
+
+            // 9. The limiter never lets the output past its ceiling.
+            goby::ClipFx lim;
+            lim.limiterOn = true;
+            lim.limiterCeilingDb = -1.0;
+            auto hot = tone(400.0, 48000, 1.5);
+            run(lim, hot);
+            double peak = 0.0;
+            for (float x : hot) peak = std::max(peak, (double)std::fabs(x));
+            snprintf(fxdet, sizeof fxdet, "limiter peak %.3f (ceiling 0.891)", peak);
+            check(peak <= 0.9, "the limiter holds the output under its ceiling", fxdet);
+        }
         }
 
         // Lock: the model refuses edits on a locked track.

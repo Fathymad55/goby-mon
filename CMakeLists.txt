@@ -22,6 +22,7 @@ set(SOURCES
   src/media/Streams.cpp
   src/media/ImageCache.cpp
   src/media/Mixer.cpp
+  src/media/AudioFx.cpp
   src/media/Lut.cpp
   src/media/Exporter.cpp
   src/media/GifWriter.cpp

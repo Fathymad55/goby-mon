@@ -2,6 +2,7 @@
 #pragma once
 
 #include "core/Chart.h"
+#include "../media/AudioFx.h"
 
 #include <string>
 #include <vector>
@@ -242,6 +243,9 @@ struct Clip {
     // its own pan; the two add up, so a clip can sit right inside a track that
     // leans left.
     double pan = 0.0;               // -1 left .. +1 right
+    // The audio effects rack for this clip: cleanup, EQ, dynamics and space,
+    // all off by default so an untouched clip sounds exactly as before.
+    ClipFx fx;
     std::vector<PanKey> panKeys;
     // The volume envelope. With no points the fader is flat, which is what the
     // strip shows as a straight line.
