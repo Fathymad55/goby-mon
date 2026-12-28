@@ -179,6 +179,7 @@ enum Action {
     ActPickKeyColour,        // take the key colour from the picture
     ActKeyOnOff,             // the key on, or off
     ActSkinFixOnOff,         // the skin correction on, or off
+    ActChromaDefaults,       // put the chroma settings back to the tested preset
     // Import, the media bin and the rows that act on a bin item.
     ActImportMedia,          // video or audio from disk
     ActImportTextFile,       // a text file into timed caption clips

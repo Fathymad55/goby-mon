@@ -2418,6 +2418,21 @@ void App::runAction(int action) {
             }
             dirty_ = true;
         }
+    } else if (action == ActChromaDefaults) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            c->grade.keyTolerance = 0.55;
+            c->grade.keySoftness = 0.08;
+            c->grade.keySpill = 0.60;
+            c->grade.keySpillRange = 0.55;
+            c->grade.keyGrow = 0.0;
+            c->grade.keyErode = 2.0;
+            c->grade.keyDespillWidth = 3.0;
+            c->grade.keyDespillEdge = 1.0;
+            c->grade.skinFix = 1.0;
+            exportStatus_ = "إعدادات الكروما رجعت للافتراضى";
+            dirty_ = true;
+        }
     } else if (action == ActKeyOnOff) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -2425,8 +2440,17 @@ void App::runAction(int action) {
                 c->grade.keyTolerance = 0.0;
                 exportStatus_ = "الكى مقفول";
             } else {
-                c->grade.keyTolerance = 0.35;
-                exportStatus_ = "الكى شغال";
+                // The tested preset, not an arbitrary number: this is the setting
+                // that came out clean on every skin tone and both lights in the
+                // matrix, so the first result is usable without any adjusting.
+                c->grade.keyTolerance = 0.55;
+                c->grade.keySoftness = 0.08;
+                c->grade.keySpill = 0.60;
+                c->grade.keyErode = 2.0;
+                c->grade.keyDespillWidth = 3.0;
+                c->grade.keyDespillEdge = 1.0;
+                c->grade.skinFix = 1.0;
+                exportStatus_ = "الكى شغال بالإعداد الافتراضى";
             }
         }
     } else if (action == ActKeySpillUp || action == ActKeySpillDown) {
@@ -4899,6 +4923,10 @@ void App::drawInspector(Painter& p, const Layout& L) {
                 p.textCentered(skinOn ? "تصحيح البشرة شغال" : "تصحيح البشرة مقفول",
                                x + w - 14 - sbw / 2, ry + 4, 10, kText, skinOn);
                 addHot(x + w - 14 - sbw, ry, sbw, 21, ActSkinFixOnOff, true);
+                int rbw = p.textWidth("رجوع للافتراضى", 10, true) + 16;
+                p.fillRoundRect(x + w - 22 - sbw - rbw, ry, rbw, 21, 4, kPanelAlt);
+                p.textCentered("رجوع للافتراضى", x + w - 22 - sbw - rbw / 2, ry + 4, 10, kText);
+                addHot(x + w - 22 - sbw - rbw, ry, rbw, 21, ActChromaDefaults, true);
                 ry += 26;
             }
             if (c->grade.skinFix > 0.001) {

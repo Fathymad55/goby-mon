@@ -926,6 +926,25 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 writePair("before", false);
                 writePair("after", true);
             }
+            // The preset the inspector applies when the key is switched on has
+            // to come out clean on its own: if these numbers drift, this fails.
+            {
+                int gPreset = 0, kPreset = 0;
+                fringeStats([](goby::Grade& g) {
+                    g.keyTolerance = 0.55;
+                    g.keySoftness = 0.08;
+                    g.keySpill = 0.60;
+                    g.keyErode = 2.0;
+                    g.keyDespillWidth = 3.0;
+                    g.keyDespillEdge = 1.0;
+                    g.skinFix = 1.0;
+                }, &gPreset, &kPreset);
+                char pdet[200];
+                snprintf(pdet, sizeof pdet, "preset leaves %d green pixels, keeps %d", gPreset,
+                         kPreset);
+                check(gPreset == 0 && kPreset > kPlain / 2,
+                      "the default chroma preset keys the take clean in one step", pdet);
+            }
             char fdet[240];
             snprintf(fdet, sizeof fdet,
                      "%s: green pixels %d -> %d, kept %d -> %d",
@@ -3322,6 +3341,7 @@ int main(int argc, char** argv) {
     bool selftest = false;
     std::string dumpPpm;
     std::string abPrefix;
+    std::string skinMatrixDir;
     int benchFrames = 0;
     std::string exportPath;
     std::string textOverlay;
@@ -3377,6 +3397,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else if (a == "--ab-chroma" && i + 1 < argc) abPrefix = argv[++i];
         else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
+        else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else {
             fprintf(stderr,
                     "usage: goby-native [--media a.mp4 b.mp4] [--size W H] [--play] "
@@ -3453,6 +3474,116 @@ int main(int argc, char** argv) {
         ev.type = goby::InputEvent::KeyDown;
         ev.key = goby::Key::Space;
         app.handleEvent(ev);
+    }
+
+    if (!skinMatrixDir.empty()) {
+        // Chroma against skin tone and lighting: one real take, graded towards
+        // six skin tones and two lights, keyed with the default settings, then
+        // measured. The variants are simulated from a single real take, because
+        // a six-take shoot is not available here, and the note says so.
+        std::string dir = mediaA;
+        size_t slash = dir.find_last_of('/');
+        dir = slash != std::string::npos ? dir.substr(0, slash + 1) : std::string();
+        std::string take = dir + "gs-person.mp4";
+        struct Case { std::string name; double exposure, temperature, saturation, gain; };
+        struct Tone { const char* name; double exposure, saturation, temperature; };
+        const Tone tones[] = {
+            {"very-light", 1.7, -0.40, 0.02}, {"light", 1.15, -0.22, 0.03},
+            {"medium", 0.65, -0.05, 0.05},    {"warm", 0.30, 0.10, 0.28},
+            {"dark", 0.0, 0.18, 0.10},        {"very-dark", -0.55, 0.32, 0.12},
+        };
+        struct Light { const char* name; double exposure, temperature, gain; };
+        const Light lights[] = {
+            {"bright", 0.25, 0.0, 1.15},
+            {"dim-warm", -0.65, 0.45, 0.85},
+        };
+        std::vector<Case> cases;
+        for (const Tone& t : tones) {
+            for (const Light& l : lights) {
+                Case cs;
+                cs.name = std::string(t.name) + "-" + l.name;
+                cs.exposure = t.exposure + l.exposure;
+                cs.temperature = t.temperature + l.temperature;
+                cs.saturation = t.saturation;
+                cs.gain = l.gain;
+                cases.push_back(cs);
+            }
+        }
+        const int SW = 640, SH = 360;
+        auto renderCase = [&](const Case& cs, bool fix, std::vector<uint32_t>& buf) {
+            goby::TimelineModel m;
+            int tr = m.addTrack(goby::TrackKind::Video);
+            goby::Clip cl;
+            cl.srcPath = take;
+            cl.duration = 6.0;
+            m.tracks[tr].clips.push_back(cl);
+            goby::Grade& g = m.tracks[tr].clips[0].grade;
+            g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;
+            g.keyTolerance = std::getenv("GOBY_KEY_TOL") ? atof(std::getenv("GOBY_KEY_TOL")) : 0.45;
+            g.keySoftness = 0.08;
+            g.keySpill = 0.6;
+            g.exposure = cs.exposure;
+            g.temperature = cs.temperature;
+            g.saturation = cs.saturation;
+            g.gain = cs.gain;
+            if (fix) {
+                g.keyErode = 2.0;
+                g.keyDespillWidth = 3.0;
+                g.keyDespillEdge = 1.0;
+                g.skinFix = 1.0;
+            }
+            buf.assign((size_t)SW * SH, 0xff000000u);
+            goby::Painter pp(buf.data(), SW, SH);
+            goby::Compositor comp;
+            comp.render(m, 1.0, pp, SW, SH, 30.0);
+        };
+        auto writePpm2 = [&](const std::string& path, const std::vector<uint32_t>& buf) {
+            if (FILE* f = fopen(path.c_str(), "wb")) {
+                fprintf(f, "P6\n%d %d\n255\n", SW, SH);
+                for (uint32_t px : buf) {
+                    unsigned char o[3] = {(unsigned char)((px >> 16) & 255),
+                                          (unsigned char)((px >> 8) & 255),
+                                          (unsigned char)(px & 255)};
+                    fwrite(o, 1, 3, f);
+                }
+                fclose(f);
+            }
+        };
+        printf("case\tgreen_before\tgreen_after\tface_luma_before\tface_luma_after\t"
+               "face_green_before\tface_green_after\n");
+        for (const Case& cs : cases) {
+            std::vector<uint32_t> a, b;
+            renderCase(cs, false, a);
+            renderCase(cs, true, b);
+            auto measure = [&](const std::vector<uint32_t>& buf, int* greenPx, double* faceLuma,
+                               double* faceGreen) {
+                int green = 0, faceN = 0;
+                double luma = 0.0, gex = 0.0;
+                for (int y = 0; y < SH; ++y) {
+                    for (int x = 0; x < SW; ++x) {
+                        uint32_t px = buf[(size_t)y * SW + x];
+                        int r = (px >> 16) & 255, g = (px >> 8) & 255, bl = px & 255;
+                        if (g - std::max(r, bl) > 10) ++green;
+                        if (x > 300 && x < 380 && y > 40 && y < 140) {
+                            luma += 0.299 * r + 0.587 * g + 0.114 * bl;
+                            gex += g - std::max(r, bl);
+                            ++faceN;
+                        }
+                    }
+                }
+                *greenPx = green;
+                *faceLuma = faceN ? luma / faceN : 0.0;
+                *faceGreen = faceN ? gex / faceN : 0.0;
+            };
+            int ga = 0, gb = 0;
+            double la = 0, lb = 0, xa = 0, xb = 0;
+            measure(a, &ga, &la, &xa);
+            measure(b, &gb, &lb, &xb);
+            printf("%s\t%d\t%d\t%.1f\t%.1f\t%.1f\t%.1f\n", cs.name.c_str(), ga, gb, la, lb, xa, xb);
+            writePpm2(skinMatrixDir + "/skin-" + cs.name + "-before.ppm", a);
+            writePpm2(skinMatrixDir + "/skin-" + cs.name + "-after.ppm", b);
+        }
+        return 0;
     }
 
     bool dumped = false;
