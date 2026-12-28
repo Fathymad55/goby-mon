@@ -2932,7 +2932,15 @@ void App::handleEvent(const InputEvent& ev) {
                 int boundary = ((rel + trackH_) / trackH_) * trackH_;
                 if (rel >= 0 && std::abs(rel - boundary) <= 4 && boundary > 0 &&
                     boundary <= (int)model_.tracks.size() * trackH_) {
+                    double now = clockNow();
+                    bool dbl = lastClickParam_ == -7 && lastClickAt_ >= 0.0 && now - lastClickAt_ < 0.35;
+                    lastClickParam_ = -7;
+                    lastClickAt_ = now;
                     pushUndo();
+                    if (dbl) {
+                        resetTrackHeight();
+                        break;
+                    }
                     drag_ = Drag::TrackHeight;
                     heightDragTrack_ = boundary / trackH_ - 1;
                     break;
@@ -3356,7 +3364,12 @@ void App::handleEvent(const InputEvent& ev) {
                 int maxS = std::max(0, inspectorContentH_ - inspectorViewH_);
                 inspectorScroll_ = std::max(0, std::min(maxS, inspectorScroll_ - ev.wheel * 40));
             } else if (ev.y >= L.timelineTop) {
-                if (ev.shift || ev.ctrl) {
+                if (ev.ctrl && !ev.shift) {
+                    // Ctrl+wheel over the lanes is the vertical zoom: the rows
+                    // grow so a clip's ends and its effects can be aimed at.
+                    pushUndo();
+                    nudgeTrackHeight(ev.wheel);
+                } else if (ev.shift) {
                     // Vertical: the lanes scroll when they are taller than the panel.
                     int lanesH = L.timelineH - L.rulerH;
                     int contentH = (int)model_.tracks.size() * trackH_;
@@ -5550,6 +5563,19 @@ bool App::clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx,
     return false;
 }
 
+// The row height every lane is drawn at. One place owns the range, so the drag,
+// the wheel and the reset can never disagree.
+void App::nudgeTrackHeight(int steps) {
+    trackH_ = std::max(40, std::min(200, trackH_ + steps * 6));
+    dirty_ = true;
+}
+
+void App::resetTrackHeight() {
+    trackH_ = 54;
+    laneScrollY_ = 0;
+    dirty_ = true;
+}
+
 void App::drawTimeline(Painter& p, const Layout& L) {
     // The transport row above ends with its own clip still set; clearing it here
     // is what lets the ruler numbers, the track names and the clip labels draw.
@@ -5996,6 +6022,16 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             }
         }
 
+        // The divider between rows is the resize handle, and it says so: a
+        // three-dot grip in the head, lit while the pointer is near it.
+        {
+            int dy0 = ty + trackH_ - 1;
+            bool near = std::abs(mouseY_ - dy0) <= 4 && mouseX_ < L.laneX && mouseY_ >= lanesTop;
+            if (near) p.fillRect(L.toolStripW, dy0 - 1, L.laneX - L.toolStripW, 3, rgb(0x5a, 0x8f, 0xb8));
+            for (int g = 0; g < 3; ++g)
+                p.fillRect(L.toolStripW + 10 + g * 5, dy0 - 1, 3, 2,
+                           near ? rgb(0xdf, 0xea, 0xf4) : rgb(0x6a, 0x71, 0x7a));
+        }
         int dy = ty + trackH_ - 1;
         if (dy > lanesTop && dy < lanesBottom)
             p.hline(L.toolStripW, L.laneX, dy, rgb(0x33, 0x37, 0x3c));

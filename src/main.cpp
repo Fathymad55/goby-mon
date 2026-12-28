@@ -3036,6 +3036,40 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 snprintf(odet, sizeof odet, "%d ruler texts under the zoom cluster", of);
                 check(of == 0, "no ruler number runs under the zoom control", odet);
 
+                // Vertical zoom: the rows grow so a clip's ends and its effect
+                // drops can be aimed at, stop at the limits, and reset.
+                {
+                    int base = t.trackHeightForTest();
+                    t.nudgeTrackHeightForTest(10);      // ten steps up
+                    int big = t.trackHeightForTest();
+                    t.nudgeTrackHeightForTest(40);      // past the ceiling
+                    int top = t.trackHeightForTest();
+                    t.nudgeTrackHeightForTest(-60);     // past the floor
+                    int bottom = t.trackHeightForTest();
+                    t.resetTrackHeightForTest();
+                    int reset = t.trackHeightForTest();
+                    char zdet[200];
+                    snprintf(zdet, sizeof zdet, "base %d, ten up %d, ceiling %d, floor %d, reset %d",
+                             base, big, top, bottom, reset);
+                    check(big > base && top == 200 && bottom == 40 && reset == 54,
+                          "the rows zoom vertically within limits and reset", zdet);
+
+                    // At the biggest row height the timeline takes the room it is
+                    // allowed and no more: the preview keeps its share.
+                    t.nudgeTrackHeightForTest(40);
+                    int thBig = t.timelineHeightForTest(1920, 1080);
+                    int rowsBig = t.trackCountForTest();
+                    int perRow = t.trackHeightForTest();
+                    bool capped = thBig <= (1080 - 60) * 62 / 100 + 2;
+                    char zdet2[200];
+                    snprintf(zdet2, sizeof zdet2, "rows %d x %d, timeline %d, cap %d",
+                             rowsBig, perRow, thBig, (1080 - 60) * 62 / 100);
+                    check(perRow == 200 && capped,
+                          "at the biggest vertical zoom the timeline still leaves the preview its room",
+                          zdet2);
+                    t.resetTrackHeightForTest();
+                }
+
                 // Pan is an edit like any other: undo puts it back and redo
                 // brings it forward, for a clip and for a whole layer.
                 {
@@ -3510,6 +3544,7 @@ int main(int argc, char** argv) {
     std::string skinMatrixDir;
     std::string realMatrixDir;
     int benchFrames = 0;
+    int startTrackH = 0;   // --track-h: the row height a capture starts at
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -3564,6 +3599,7 @@ int main(int argc, char** argv) {
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else if (a == "--ab-chroma" && i + 1 < argc) abPrefix = argv[++i];
         else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
+        else if (a == "--track-h" && i + 1 < argc) startTrackH = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -3606,6 +3642,7 @@ int main(int argc, char** argv) {
     }
 
     goby::App app;
+    if (startTrackH > 0) app.setTrackHeightForTest(startTrackH);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;

@@ -289,6 +289,12 @@ public:
         draw();
     }
     int trackHeightForTest() const { return trackH_; }
+    void nudgeTrackHeightForTest(int steps) { nudgeTrackHeight(steps); }
+    void setTrackHeightForTest(int px) {
+        trackH_ = std::max(40, std::min(200, px));
+        dirty_ = true;
+    }
+    void resetTrackHeightForTest() { resetTrackHeight(); }
     int trackCountForTest() const { return (int)model_.tracks.size(); }
     int rulerHeightForTest() const { return layout().rulerH; }
     void setTrackPanForTest(int i, double v) {
@@ -545,6 +551,8 @@ private:
     Clip* selectedClip();
     void appendTextCodepoint(char32_t cp);
     void pushUndo();
+    void nudgeTrackHeight(int steps);
+    void resetTrackHeight();
     void undoStep();
     void redoStep();
     void saveProjectFile();
