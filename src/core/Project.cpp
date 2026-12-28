@@ -121,7 +121,8 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << num(c.grade.keyErode) << "\t" << num(c.grade.keyDespillEdge)
               << "\t" << num(c.grade.keyDespillWidth) << "\t" << num(c.grade.skinFix)
               << "\t" << num(c.grade.tint) << "\t" << num(c.grade.highlights)
-              << "\t" << num(c.grade.shadows) << "\t" << c.colorPreset << "\n";
+              << "\t" << num(c.grade.shadows) << "\t" << c.colorPreset
+              << "\t" << c.grade.keyMode << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -534,6 +535,10 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             if (parts.size() >= 86) c.grade.highlights = atof(parts[85].c_str());
             if (parts.size() >= 87) c.grade.shadows = atof(parts[86].c_str());
             if (parts.size() >= 88) c.colorPreset = atoi(parts[87].c_str());
+            // A project saved before the hue-angle key existed has no field here
+            // and keeps the original matte, so reopening it looks the same as
+            // the day it was saved.
+            c.grade.keyMode = parts.size() >= 89 ? atoi(parts[88].c_str()) : 0;
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

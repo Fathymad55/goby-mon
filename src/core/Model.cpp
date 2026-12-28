@@ -218,6 +218,32 @@ double chromaAlpha(const Grade& gr, double r, double g, double b) {
     double cb = 0.0, cr = 0.0, kb = 0.0, kr = 0.0;
     chromaComponents(r, g, b, cb, cr);
     chromaComponents(gr.keyR, gr.keyG, gr.keyB, kb, kr);
+    if (gr.keyMode == 1) {
+        // Hue-angle key. The angle round the chroma plane does not change when
+        // a pixel darkens (dividing both components by the same brightness
+        // leaves the angle alone), so a shadowed backdrop keeps its hue and
+        // keys with the lit part, and a dark olive backdrop is 45 degrees from
+        // green while skin is 90 degrees away: one threshold separates them.
+        const double kPi = 3.14159265358979;
+        double kmag = std::sqrt(kb * kb + kr * kr);
+        if (kmag < 1e-4) return 1.0;
+        // A near-grey pixel has no reliable hue: white shirts and grey walls
+        // must never be keyed, whatever angle they round to.
+        double mag = std::sqrt(cb * cb + cr * cr);
+        if (mag < 0.12) return 1.0;
+        double d = std::atan2(cr, cb) - std::atan2(kr, kb);
+        if (d > kPi) d = 2.0 * kPi - d;
+        if (d < -kPi) d = -2.0 * kPi - d;
+        // Normalised so the slider means the same as it did: 1.0 is a quarter
+        // turn (90 degrees) away from the key's hue.
+        double dh = std::fabs(d) / (kPi / 2.0);
+        double tol = std::max(0.0, gr.keyTolerance - gr.keyGrow);
+        double soft = std::max(1e-4, gr.keySoftness);
+        if (dh <= tol) return 0.0;
+        if (dh >= tol + soft) return 1.0;
+        double t = (dh - tol) / soft;
+        return t * t * (3.0 - 2.0 * t);
+    }
     double d = std::sqrt((cb - kb) * (cb - kb) + (cr - kr) * (cr - kr)) / 2.0;
     // Positive grow keeps more of the picture (the kept area's edge moves out,
     // the same sign the mask uses); negative takes more of it out. It moves the

@@ -58,6 +58,15 @@ struct Grade {
     // How far inside the matte that extra despill reaches, in pixels of the
     // source frame: the band that follows the subject's outline.
     double keyDespillWidth = 0.0;
+    // Which matte the key builds. 0 = the original: distance from the key
+    // colour in the chroma plane, which holds a shadow on the backdrop but
+    // cannot tell a dark olive backdrop from skin. 1 = hue angle: the direction
+    // round the colour wheel, which is the same in shadow and in light, so a
+    // muted or dark green keys out while skin stays. Projects saved before this
+    // field existed load as 0 and keep their original look. The default is 0
+    // until the hue-angle matte clears its own tests on real footage; the panel
+    // switch picks it per clip and the value is saved with the project.
+    int keyMode = 0;
     // Optional skin correction after the key: 0 = off. Takes the green cast of
     // the lit backdrop out of skin and adds a touch of magenta, keeping the
     // brightness where it was.
