@@ -117,7 +117,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.shape
               << "\t" << num(c.pan) << "\t" << (int)c.fadeInCurve << "\t" << (int)c.fadeOutCurve
               << "\t" << (c.locked ? 1 : 0) << "\t" << num(c.grade.keySpill)
-              << "\t" << num(c.grade.keyGrow) << "\n";
+              << "\t" << num(c.grade.keyGrow) << "\t" << num(c.grade.keySpillRange) << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -521,6 +521,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             }
             if (parts.size() >= 78) c.grade.keySpill = atof(parts[77].c_str());
             if (parts.size() >= 79) c.grade.keyGrow = atof(parts[78].c_str());
+            if (parts.size() >= 80) c.grade.keySpillRange = atof(parts[79].c_str());
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

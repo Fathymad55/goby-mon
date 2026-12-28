@@ -18,6 +18,7 @@
 #include <chrono>
 #include <mutex>
 #include <map>
+#include <cmath>
 #include <string>
 #include <thread>
 #include <atomic>
@@ -168,6 +169,8 @@ enum Action {
     ActMaskPickLayerFirst = ActMaskDropLayer + 4, // + region index
     ActKeySpillUp = ActMaskPickLayerFirst + 8,
     ActKeySpillDown = ActKeySpillUp + 1,
+    ActPickKeyColour,        // take the key colour from the picture
+    ActKeyOnOff,             // the key on, or off
     // Import, the media bin and the rows that act on a bin item.
     ActImportMedia,          // video or audio from disk
     ActImportTextFile,       // a text file into timed caption clips
@@ -254,9 +257,32 @@ public:
     void applyDemoBin();
     void applyDemoChroma();
     void startChromaDemo() { chromaDemo_ = true; }
+    // The eyedropper: a click in the picture takes the colour under it as the
+    // key colour, and the key comes back on with a sensible tolerance.
+    bool pickKeyColourAt(int x, int y);
+    bool pickKeyForTest(int x, int y) { return pickKeyColourAt(x, y); }
+    void setPreviewForTest(int w, int h, unsigned int rgb) {
+        previewFrame_[0] = 0; previewFrame_[1] = 0; previewFrame_[2] = w; previewFrame_[3] = h;
+        previewBuf_.assign((size_t)w * h, rgb);
+    }
+    bool pickModeForTest() const { return pickKey_; }
+    // The same setter and getter the panel's slider calls, for the tests.
+    bool setParamForTest(int p, double v) {
+        double cur = 0.0, lo = 0.0, hi = 1.0, step = 0.01;
+        if (!getParam(p, &cur, &lo, &hi, &step)) return false;
+        setParam(p, v);
+        double now = 0.0;
+        getParam(p, &now, &lo, &hi, &step);
+        return std::fabs(now - cur) > 1e-9 || std::fabs(v - cur) < 1e-9;
+    }
+    bool getParamForTest(int p, double* v, double* lo, double* hi, double* step) {
+        return getParam(p, v, lo, hi, step);
+    }
     bool menusDemo_ = false;
     bool binDemo_ = false;
     bool chromaDemo_ = false;
+    bool pickKey_ = false;
+    double keyTolBeforePick_ = 0.0;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
     // Moves the mask's centre, writing a key at the playhead when the mask has
@@ -431,12 +457,15 @@ private:
     void drawStatusBar(Painter& p, const Layout& L);
 
     // One shared numeric control: every number in the app goes through it.
+    public:
     enum class NumParam {
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
-        MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow
+        MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow,
+        KeySpillRange
     };
+    private:
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;
         int param = 0;

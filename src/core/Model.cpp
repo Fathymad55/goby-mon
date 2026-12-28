@@ -232,9 +232,25 @@ double chromaAlpha(const Grade& gr, double r, double g, double b) {
 
 void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep) {
     if (gr.keySpill <= 0.0 || keep <= 0.0) return;
-    double amount = clamp01(gr.keySpill);
-    // The key colour's strongest channel is the one that bleeds onto skin, hair
-    // and edges; it is pulled back to the level of the other two.
+    // Hue of the key and hue of the pixel, in the same chroma plane the key
+    // uses. Only pixels near the key's hue are touched, so a cast comes off a
+    // green edge while a red shirt keeps its colour.
+    double kb = 0.0, kr = 0.0, pb = 0.0, pr = 0.0;
+    chromaComponents(gr.keyR, gr.keyG, gr.keyB, kb, kr);
+    chromaComponents(r, g, b, pb, pr);
+    double hk = std::atan2(kr, kb);
+    double hp = std::atan2(pr, pb);
+    double dh = std::fabs(hk - hp);
+    if (dh > 3.14159265358979) dh = 2.0 * 3.14159265358979 - dh;
+    double range = std::max(0.05, gr.keySpillRange);
+    if (dh > range) return;
+    // Full strength at the key's own hue, fading to nothing at the edge of the
+    // range, so the transition is not a visible step.
+    double weight = 1.0 - dh / range;
+    double amount = clamp01(gr.keySpill) * weight;
+    // What is taken off is the key colour's own excess, not the whole colour:
+    // the key's strongest channel is pulled back to the level of the other two,
+    // so a green cast loses its green and keeps the light and shade on the edge.
     if (gr.keyG >= gr.keyR && gr.keyG >= gr.keyB) {
         double lim = std::max(r, b);
         if (g > lim) g += (lim - g) * amount;

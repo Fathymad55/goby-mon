@@ -2522,7 +2522,9 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         check(edge > 0.01 && edge < 0.99, "the key has a soft edge", edet);
 
         // Spill: a green cast on a kept pixel is pulled back.
-        double pr = 0.70, pg = 0.78, pb = 0.60, before = pg;
+        // A green cast on a kept pixel: this is what spill looks like on a
+        // shoulder or a sleeve, not a neutral pixel.
+        double pr = 0.55, pg = 0.70, pb = 0.45, before = pg;
         goby::chromaDespill(key, pr, pg, pb, 1.0);
         char spdet[140];
         snprintf(spdet, sizeof spdet, "green %.3f -> %.3f on a kept pixel", before, pg);
@@ -2659,6 +2661,131 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         snprintf(kgdet, sizeof kgdet, "edge %.2f, grown %.2f, shrunk %.2f",
                  offEdge, kept, taken);
         check(kept > offEdge + 0.05 && taken < 0.5, "the key's edge grows and shrinks too", kgdet);
+    }
+
+    // --- the eyedropper, hue-selective spill, and no dead controls ----------
+    {
+        // The eyedropper takes the colour under the click. The picture it is
+        // given is the take with the key off, which is what the user sees.
+        goby::App t;
+        bool appOk = t.init(1280, 800, mediaA, mediaB);
+        t.selectFirstClipForTest();
+        goby::Clip* c = t.selectedClipForTest();
+        bool picked = false;
+        if (appOk && c != nullptr) {
+            t.runActionForTest(goby::ActPickKeyColour);          // pick mode on
+            bool mode = t.pickModeForTest() && c->grade.keyTolerance <= 0.001;
+            t.setPreviewForTest(64, 36, 0x00b140u);              // a green backdrop
+            bool took = t.pickKeyForTest(10, 10);
+            picked = mode && took && c->grade.keyG > 0.5 && c->grade.keyB < 0.35 &&
+                     c->grade.keyTolerance > 0.001 && !t.pickModeForTest();
+            char edet2[200];
+            snprintf(edet2, sizeof edet2, "mode %d, took %d, key rgb %.2f/%.2f/%.2f, tol %.2f",
+                     (int)mode, (int)took, c->grade.keyR, c->grade.keyG, c->grade.keyB,
+                     c->grade.keyTolerance);
+            check(picked, "the eyedropper takes the key colour from the picture", edet2);
+        } else {
+            check(false, "the eyedropper takes the key colour from the picture", "no editor");
+        }
+
+        // Spill removal reaches only hues near the key: a green cast goes, a red
+        // shirt keeps its colour.
+        goby::Grade key;
+        key.keyR = 0.0; key.keyG = 1.0; key.keyB = 0.0;
+        key.keyTolerance = 0.5;
+        key.keySpill = 1.0;
+        key.keySpillRange = 0.55;
+        double gr = 0.55, gg = 0.70, gb = 0.45;
+        goby::chromaDespill(key, gr, gg, gb, 1.0);
+        double rr = 0.80, rg = 0.20, rb = 0.20;
+        goby::chromaDespill(key, rr, rg, rb, 1.0);
+        char sdet3[220];
+        snprintf(sdet3, sizeof sdet3,
+                 "green cast %.2f/%.2f/%.2f (green was 0.70), red shirt %.2f/%.2f/%.2f",
+                 gr, gg, gb, rr, rg, rb);
+        check(gg < 0.66 && std::fabs(rr - 0.80) < 1e-6 && std::fabs(rg - 0.20) < 1e-6,
+              "spill removal is hue-selective: it cleans the cast and leaves other colours",
+              sdet3);
+
+        // No dead controls: every slider the background-removal panel shows
+        // must change the clip AND move the matte it is supposed to move. A
+        // control that only stores a number and changes nothing fails here.
+        struct Ctl {
+            goby::App::NumParam p;
+            double v;
+            bool onMask;     // acts on the region rather than on the key
+            double px, py;   // a pixel the control must move
+            double cr, cg, cb;
+        };
+        Ctl ctls[] = {
+            // A pixel on the key's edge, where softness and grow both bite.
+            {goby::App::NumParam::KeySoftness, 0.40, false, 0.5, 0.5, 0.25, 0.68, 0.25},
+            {goby::App::NumParam::KeySpill, 0.95, false, 0.5, 0.5, 0.25, 0.68, 0.25},
+            {goby::App::NumParam::KeySpillRange, 1.40, false, 0.5, 0.5, 0.25, 0.68, 0.25},
+            {goby::App::NumParam::KeyGrow, 0.30, false, 0.5, 0.5, 0.25, 0.68, 0.25},
+            {goby::App::NumParam::MaskFeather, 0.12, true, 0.26, 0.50, 0.5, 0.5, 0.5},
+            {goby::App::NumParam::MaskGrow, 0.06, true, 0.22, 0.50, 0.5, 0.5, 0.5},
+            {goby::App::NumParam::MaskOpacity, 0.50, true, 0.50, 0.50, 0.5, 0.5, 0.5},
+            {goby::App::NumParam::MaskDimTo, 0.50, true, 0.50, 0.50, 0.5, 0.5, 0.5},
+        };
+        int dead = 0;
+        std::string deadName;
+        for (const auto& ctl : ctls) {
+            goby::App t2;
+            t2.init(1280, 800, mediaA, mediaB);
+            t2.selectFirstClipForTest();
+            goby::Clip* cc = t2.selectedClipForTest();
+            if (cc == nullptr) {
+                ++dead;
+                deadName = "no clip";
+                continue;
+            }
+            if (ctl.onMask) {
+                cc->grade.keyTolerance = 0.0;
+                cc->mask.shape = goby::MaskShape::Rect;
+                cc->mask.x = 0.25; cc->mask.y = 0.25; cc->mask.w = 0.5; cc->mask.h = 0.5;
+                cc->mask.feather = 0.0;
+                cc->mask.action = ctl.p == goby::App::NumParam::MaskDimTo
+                                      ? goby::MaskAction::Dim
+                                      : goby::MaskAction::Remove;
+            } else {
+                cc->grade.keyR = 0.0; cc->grade.keyG = 1.0; cc->grade.keyB = 0.0;
+                cc->grade.keyTolerance = 0.30;
+                cc->grade.keySoftness = 0.10;
+                cc->grade.keySpill = 0.80;   // a cast is present, so the controls have work
+                cc->grade.keyGrow = 0.0;
+                cc->grade.keySpillRange = 0.55;
+            }
+            bool colourOnly = ctl.p == goby::App::NumParam::KeySpill ||
+                              ctl.p == goby::App::NumParam::KeySpillRange;
+            double cr2 = ctl.cr, cg2 = ctl.cg, cb2 = ctl.cb;
+            if (colourOnly) { cr2 = 0.55; cg2 = 0.70; cb2 = 0.45; }   // a green cast
+            goby::chromaDespill(cc->grade, cr2, cg2, cb2, 1.0);
+            double before = colourOnly ? (cg2 + cb2 + cr2)
+                                       : goby::matteAlpha(*cc, ctl.px, ctl.py, 0.0,
+                                                          ctl.cr, ctl.cg, ctl.cb);
+            if (!t2.setParamForTest((int)ctl.p, ctl.v)) {
+                ++dead;
+                deadName = "no setter for " + std::to_string((int)ctl.p);
+                continue;
+            }
+            double cr3 = ctl.cr, cg3 = ctl.cg, cb3 = ctl.cb;
+            if (colourOnly) { cr3 = 0.55; cg3 = 0.70; cb3 = 0.45; }
+            goby::chromaDespill(cc->grade, cr3, cg3, cb3, 1.0);
+            double after = colourOnly ? (cg3 + cb3 + cr3)
+                                      : goby::matteAlpha(*cc, ctl.px, ctl.py, 0.0,
+                                                         ctl.cr, ctl.cg, ctl.cb);
+            double need = colourOnly ? 0.002 : 0.01;   // a colour move is smaller than an alpha move
+            if (std::fabs(after - before) < need) {
+                ++dead;
+                deadName = "no effect from control " + std::to_string((int)ctl.p);
+            }
+        }
+        char dcdet[160];
+        snprintf(dcdet, sizeof dcdet, "%d of %d controls do nothing%s%s", dead,
+                 (int)(sizeof(ctls) / sizeof(ctls[0])), deadName.empty() ? "" : ": ",
+                 deadName.c_str());
+        check(dead == 0, "every control in the background-removal panel changes the picture", dcdet);
     }
 
     // --- the key and the mask controls from the panel ----------------------

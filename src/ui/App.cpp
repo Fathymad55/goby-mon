@@ -831,7 +831,31 @@ void App::applyDemoChroma() {
     selClip_ = 0;
     trackH_ = 54;
     activeTab_ = 2;
+    // Scroll the inspector to the colour and mask controls, so the recording
+    // shows the settings being changed and not just the picture.
+    inspectorScroll_ = 1040;
     seek(2.0);
+}
+
+bool App::pickKeyColourAt(int x, int y) {
+    int ox = previewFrame_[0], oy = previewFrame_[1];
+    int ow = previewFrame_[2], oh = previewFrame_[3];
+    if (ow <= 0 || oh <= 0) return false;
+    if (x < ox || x >= ox + ow || y < oy || y >= oy + oh) return false;
+    Clip* c = selectedClip();
+    if (c == nullptr) return false;
+    uint32_t px = previewBuf_[(size_t)(y - oy) * ow + (x - ox)];
+    pushUndo();
+    c->grade.keyR = ((px >> 16) & 255) / 255.0;
+    c->grade.keyG = ((px >> 8) & 255) / 255.0;
+    c->grade.keyB = (px & 255) / 255.0;
+    // The picture the user clicked was the take with the key off, so the key
+    // comes back on at the tolerance it had before, or a usable one.
+    c->grade.keyTolerance = keyTolBeforePick_ > 0.001 ? keyTolBeforePick_ : 0.35;
+    exportStatus_ = "لون الكى اتاخد من الصورة";
+    pickKey_ = false;
+    dirty_ = true;
+    return true;
 }
 
 void App::scriptTick(double now) {
@@ -853,42 +877,36 @@ void App::scriptTick(double now) {
         Clip* c = selectedClip();
         if (c == nullptr) return;
         if (step == 1) {
-            pushUndo();
+            // The colour comes from the picture, not from a number: the picker
+            // goes on, the click lands on the backdrop, the key comes back on.
             seek(2.0);
-            c->grade.keyR = 0.0; c->grade.keyG = 1.0; c->grade.keyB = 0.0;
-            c->grade.keyTolerance = 0.50;
-            c->grade.keySoftness = 0.10;
-            c->grade.keyGrow = 0.0;
-            exportStatus_ = "كروما كى شغالة";
+            runAction(ActPickKeyColour);
+            int ox = previewFrame_[0], oy = previewFrame_[1];
+            int ow = previewFrame_[2], oh = previewFrame_[3];
+            if (ow > 0 && oh > 0) {
+                pickKeyColourAt(ox + ow / 8, oy + oh / 5);
+            }
         } else if (step == 2) {
             pushUndo();
             seek(3.0);
             c->grade.keySpill = 0.90;
-            exportStatus_ = "إزالة الانعكاس 95%";
+            c->grade.keySpillRange = 0.70;
+            exportStatus_ = "قوة إزالة الانعكاس 90%";
         } else if (step == 3) {
             pushUndo();
             seek(2.4);
             Mask region;
             region.shape = MaskShape::Ellipse;
-            // Over the subject, not over the empty backdrop: a clean-up region
-            // on a spot that is already transparent would show nothing.
             region.x = 0.30; region.y = 0.55; region.w = 0.26; region.h = 0.30;
             region.feather = 0.03;
             region.action = MaskAction::Remove;
             c->maskLayers.push_back(region);
             exportStatus_ = "منطقة تنضيف يدوية";
         } else if (step == 4) {
-            // The same region, dimming instead of cutting: the two things a
-            // hand-drawn area can do, side by side in one take.
-            if (Clip* sel = selectedClip()) {
-                pushUndo();
-                if (!sel->maskLayers.empty()) {
-                    sel->maskLayers[0].action = MaskAction::Dim;
-                    sel->maskLayers[0].dimTo = 0.35;
-                }
-                seek(3.6);
-                exportStatus_ = "نفس المنطقة: تعتيم بدل الحذف";
-            }
+            pushUndo();
+            seek(4.0);
+            c->grade.keyGrow = 0.08;   // the key's edge pushed out
+            exportStatus_ = "توسيع حد الكى";
         } else if (step == 5) {
             // No playback here: in a scripted run the transport clock is not the
             // wall clock, and the playhead ran past the clip. The steps above
@@ -2278,6 +2296,33 @@ void App::runAction(int action) {
                 exportStatus_ = "شيلت آخر منطقة تنضيف";
             }
         }
+    } else if (action == ActPickKeyColour) {
+        if (Clip* c = selectedClip()) {
+            if (!pickKey_) {
+                keyTolBeforePick_ = c->grade.keyTolerance;
+                // The key goes off while picking, so the click lands on the real
+                // take and not on whatever shows through the hole it made.
+                c->grade.keyTolerance = 0.0;
+                pickKey_ = true;
+                exportStatus_ = "دوس على الخلفية فى الصورة";
+            } else {
+                c->grade.keyTolerance = keyTolBeforePick_;
+                pickKey_ = false;
+                exportStatus_ = "اتلغى اختيار اللون";
+            }
+            dirty_ = true;
+        }
+    } else if (action == ActKeyOnOff) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            if (c->grade.keyTolerance > 0.001) {
+                c->grade.keyTolerance = 0.0;
+                exportStatus_ = "الكى مقفول";
+            } else {
+                c->grade.keyTolerance = 0.35;
+                exportStatus_ = "الكى شغال";
+            }
+        }
     } else if (action == ActKeySpillUp || action == ActKeySpillDown) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -2606,6 +2651,9 @@ void App::handleEvent(const InputEvent& ev) {
                     dirty_ = true;
                 }
             }
+            // The eyedropper owns the picture while it is on: one click takes
+            // the colour under the pointer and the key comes back on.
+            if (pickKey_ && pickKeyColourAt(ev.x, ev.y)) break;
             // A slider owns its rect: drag on the track, click the field to type.
             for (int si = (int)sliders_.size() - 1; si >= 0; --si) {
                 const SliderHot& sh = sliders_[si];
@@ -4138,6 +4186,7 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::KeySoftness: *value = c->grade.keySoftness; *lo = 0.01; *hi = 0.6; *step = 0.01; return true;
         case (int)NumParam::MaskGrow: *value = c->mask.grow; *lo = -0.08; *hi = 0.08; *step = 0.002; return true;
         case (int)NumParam::KeyGrow: *value = c->grade.keyGrow; *lo = -0.4; *hi = 0.4; *step = 0.02; return true;
+        case (int)NumParam::KeySpillRange: *value = c->grade.keySpillRange; *lo = 0.1; *hi = 3.1; *step = 0.05; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -4183,6 +4232,7 @@ void App::setParam(int id, double v) {
         case (int)NumParam::KeySoftness: c->grade.keySoftness = std::max(0.01, std::min(0.6, v)); break;
         case (int)NumParam::MaskGrow: c->mask.grow = std::max(-0.08, std::min(0.08, v)); break;
         case (int)NumParam::KeyGrow: c->grade.keyGrow = std::max(-0.4, std::min(0.4, v)); break;
+        case (int)NumParam::KeySpillRange: c->grade.keySpillRange = std::max(0.1, std::min(3.1, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -4538,7 +4588,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
             {"التشبع", std::to_string((int)std::lround(c->grade.saturation * 100)) + "%", ActSatDown, ActSatUp},
             {"الحرارة", std::to_string((int)std::lround(c->grade.temperature * 100)) + "%", ActTempDown, ActTempUp},
             {"جاما", std::to_string((int)std::lround(c->grade.gamma * 100)) + "%", ActGammaDown, ActGammaUp},
-            {"كروما كي", std::to_string((int)std::lround(c->grade.keyTolerance * 100)) + "%", ActKeyDown, ActKeyUp},
+            {"تسامح اللون", std::to_string((int)std::lround(c->grade.keyTolerance * 100)) + "%", ActKeyDown, ActKeyUp},
         };
         for (auto& r : crows) {
             p.textRight(r.label, x + w - 14, ry, 11, kTextDim);
@@ -4553,12 +4603,32 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
             ry += 28;
         }
+        {
+            // The key's own controls, in the order a person uses them: pick the
+            // colour, set how far from it counts, soften the edge, then clean
+            // the cast off what is left.
+            int bw = p.textWidth("اختار اللون من الصورة", 10, true) + 16;
+            bool on = pickKey_;
+            p.fillRoundRect(x + w - 14 - bw, ry, bw, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+            p.textCentered("اختار اللون من الصورة", x + w - 14 - bw / 2, ry + 4, 10, kText, on);
+            addHot(x + w - 14 - bw, ry, bw, 21, ActPickKeyColour, true);
+            int bw2 = p.textWidth("الكى شغال", 10, true) + 16;
+            bool keyOn = c->grade.keyTolerance > 0.001;
+            p.fillRoundRect(x + w - 22 - bw - bw2, ry, bw2, 21, 4,
+                            keyOn ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+            p.textCentered(keyOn ? "الكى شغال" : "الكى مقفول", x + w - 22 - bw - bw2 / 2, ry + 4,
+                           10, kText, keyOn);
+            addHot(x + w - 22 - bw - bw2, ry, bw2, 21, ActKeyOnOff, true);
+            ry += 26;
+        }
         if (c->grade.keyTolerance > 0.001) {
-            drawSlider(p, x, ry, w - 24, "نعومة الكى", (int)NumParam::KeySoftness, true);
+            drawSlider(p, x, ry, w - 24, "نعومة حافة الكى", (int)NumParam::KeySoftness, true);
             ry += 28;
-            drawSlider(p, x, ry, w - 24, "إزالة الانعكاس (spill)", (int)NumParam::KeySpill, true);
+            drawSlider(p, x, ry, w - 24, "قوة إزالة الانعكاس", (int)NumParam::KeySpill, true);
             ry += 28;
-            drawSlider(p, x, ry, w - 24, "توسيع/تضييق الحد", (int)NumParam::KeyGrow, true);
+            drawSlider(p, x, ry, w - 24, "نطاق إزالة الانعكاس", (int)NumParam::KeySpillRange, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "توسيع حد الكى", (int)NumParam::KeyGrow, true);
             ry += 28;
         }
         struct LRow { std::string label; std::string value; int down, up; };
@@ -4626,9 +4696,9 @@ void App::drawInspector(Painter& p, const Layout& L) {
         if (c->mask.active()) {
             drawSlider(p, x, ry, w - 24, "نعومة الحافة", (int)NumParam::MaskFeather, true);
             ry += 28;
-            drawSlider(p, x, ry, w - 24, "توسيع/تضييق الحد", (int)NumParam::MaskGrow, true);
+            drawSlider(p, x, ry, w - 24, "توسيع حد المنطقة", (int)NumParam::MaskGrow, true);
             ry += 28;
-            drawSlider(p, x, ry, w - 24, "قوة الماسك", (int)NumParam::MaskOpacity, true);
+            drawSlider(p, x, ry, w - 24, "شفافية الماسك", (int)NumParam::MaskOpacity, true);
             ry += 28;
             // What this mask does to the picture, then the regions that clean
             // up an automatic matte by hand.
@@ -4648,7 +4718,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
             }
             ry += 26;
             if (c->mask.action == MaskAction::Dim) {
-                drawSlider(p, x, ry, w - 24, "درجة التعتيم", (int)NumParam::MaskDimTo, true);
+                drawSlider(p, x, ry, w - 24, "شفافية المنطقة المعتّمة", (int)NumParam::MaskDimTo, true);
                 ry += 28;
             }
             {

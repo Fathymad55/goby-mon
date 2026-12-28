@@ -41,6 +41,10 @@ struct Grade {
     // Grow or shrink the key's edge, in chroma units: positive keeps more of
     // the picture, negative takes more of it out.
     double keyGrow = 0.0;
+    // How far from the key's hue the spill removal reaches, in radians of hue.
+    // Narrow takes the cast off a green edge and leaves a red shirt alone;
+    // wide reaches further round the colour wheel.
+    double keySpillRange = 0.55;
     // Effects, each 0 = off.
     double blur = 0.0;
     double glow = 0.0;
