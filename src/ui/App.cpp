@@ -9,6 +9,7 @@
 #include "media/Lut.h"
 #include "media/Mixer.h"
 #include "ui/Icons.h"
+#include "ui/Logo.h"
 #include "ui/Strings.h"
 #include "ui/Overlay.h"
 #include "ui/Theme.h"
@@ -3462,6 +3463,12 @@ void App::draw() {
     Layout L = layout();
     Painter& p = *painter_;
     p.clear(kBg);
+    if (logoSample_) {
+        // The logo candidates on their own, so the shape is judged on a clean
+        // background before anything is applied across the interface.
+        drawLogoSample(p, width_, height_);
+        return;
+    }
     drawHeader(p, L);
     drawMenuBar(p, L);
     drawToolsPanel(p, L);

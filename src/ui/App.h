@@ -261,6 +261,7 @@ public:
     void applyDemoBin();
     void applyDemoChroma();
     void startChromaDemo() { chromaDemo_ = true; }
+    void showLogoSample() { logoSample_ = true; }
     // The eyedropper: a click in the picture takes the colour under it as the
     // key colour, and the key comes back on with a sensible tolerance.
     bool pickKeyColourAt(int x, int y);
@@ -287,6 +288,7 @@ public:
     bool binDemo_ = false;
     bool chromaDemo_ = false;
     bool pickKey_ = false;
+    bool logoSample_ = false;
     double keyTolBeforePick_ = 0.0;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);

@@ -32,6 +32,7 @@ set(SOURCES
   src/ui/Theme.cpp
   src/ui/ColorPicker.cpp
   src/ui/Icons.cpp
+  src/ui/Logo.cpp
   src/ui/Strings.cpp
   src/tools/ToolRegistry.cpp
   src/core/Chart.cpp
