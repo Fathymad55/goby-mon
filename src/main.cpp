@@ -3429,6 +3429,32 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                  fw0, fh0, pw, ph, fw1, fh1);
                         check(pw == 1080 && ph == 1080 && (fw1 != fw0 || fh1 != fh0),
                               "the project size cycles and the frame follows it", psdet);
+
+                        // Full screen: the picture takes the window, the panels
+                        // and the timeline are gone, and Esc brings them back.
+                        t.setProjectSizeForTest(1920, 1080);
+                        t.setPreviewZoomForTest(1.0);
+                        std::string normal = t.drawnTextsForTest(1280, 800);
+                        t.keyForTest(goby::Key::Unknown, U'f');
+                        bool wasFull = t.previewFullForTest();
+                        std::string full = t.drawnTextsForTest(1280, 800);
+                        int fwFull = t.previewFrameWidthForTest();
+                        int fhFull = t.previewFrameHeightForTest();
+                        size_t bufFull = t.previewBufferPixelsForTest();
+                        t.keyForTest(goby::Key::Escape);
+                        bool stillFull = t.previewFullForTest();
+                        std::string back = t.drawnTextsForTest(1280, 800);
+                        bool fullHasPanels = full.find("Video 1") != std::string::npos;
+                        bool backHasPanels = back.find("Video 1") != std::string::npos;
+                        char fsdet[240];
+                        snprintf(fsdet, sizeof fsdet,
+                                 "full %d frame %dx%d buffer %zu, panels in full %d, after Esc %d/%d",
+                                 (int)wasFull, fwFull, fhFull, bufFull, (int)fullHasPanels,
+                                 (int)stillFull, (int)backHasPanels);
+                        check(wasFull && !fullHasPanels && !stillFull && backHasPanels &&
+                                  fwFull >= 1260 && fhFull >= 700,
+                              "full screen gives the picture the whole window and Esc gives it back",
+                              fsdet);
                     }
 
                     // The transform overlay: the box is on the picture, and its
@@ -4250,6 +4276,7 @@ int main(int argc, char** argv) {
     int startThirds = -1;          // --thirds 0/1, --grid 0/1: the guides on or off
     int startGrid = -1;
     int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
+    bool startPreviewFull = false; // --preview-full: the picture alone at start
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -4311,6 +4338,7 @@ int main(int argc, char** argv) {
         else if (a == "--thirds" && i + 1 < argc) startThirds = atoi(argv[++i]);
         else if (a == "--grid" && i + 1 < argc) startGrid = atoi(argv[++i]);
         else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
+        else if (a == "--preview-full") startPreviewFull = true;
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -4360,6 +4388,7 @@ int main(int argc, char** argv) {
     if (startThirds >= 0) app.setCanvasGuideForTest(0, startThirds != 0);
     if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
     for (int i = 0; i < startCanvasBg; ++i) app.setCanvasOptionForTest(2);
+    if (startPreviewFull) app.setPreviewFullForTest(true);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;

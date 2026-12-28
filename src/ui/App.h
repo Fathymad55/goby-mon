@@ -483,6 +483,17 @@ public:
     }
     int projectWidthForTest() const { return model_.projectWidth; }
     int canvasBgForTest() const { return model_.canvasBg; }
+    void setPreviewFullForTest(bool on) { previewFull_ = on; dirty_ = true; }
+    bool previewFullForTest() const { return previewFull_; }
+    // A key press, driven the way the keyboard drives it.
+    void keyForTest(int key, char32_t ch = 0) {
+        InputEvent ev;
+        ev.type = InputEvent::KeyDown;
+        ev.key = key;
+        ev.ch = ch;
+        handleEvent(ev);
+        draw();
+    }
     int framebufferPixelsOfColourForTest(uint32_t colour) const {
         int n = 0;
         size_t total = (size_t)width_ * (size_t)height_;
@@ -721,6 +732,7 @@ public:
     int mediaSel_ = -1;
     std::string mediaQuery_;
     bool mediaSearchFocus_ = false;
+    bool previewFull_ = false;   // the picture alone, the whole window
     // Rebuilds the bin from the project, keeping files that were imported but
     // are not on the timeline yet.
     void refreshMediaBin();
