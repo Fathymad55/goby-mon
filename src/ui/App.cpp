@@ -4794,12 +4794,14 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.text(r.value, x + 16, ry - 1, 12, kText);
             int nw = 22, nx = x + 16 + 76;
             p.fillRoundRect(nx, ry - 4, nw, 20, 4, kPanelAlt);
+            p.bevel(nx, ry - 4, nw, 20, 4);
             p.textCentered("-", nx + nw / 2, ry - 1, 12, kText, true);
             addHot(nx, ry - 4, nw, 20, r.down, true);
             p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
+            p.bevel(nx + nw + 4, ry - 4, nw, 20, 4);
             p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
             addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
-            p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+            p.insetSeparator(x + 16, x + w - 16, ry + 20);
             ry += 28;
         }
         {
@@ -4872,7 +4874,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
             p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
             addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
-            p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+            p.insetSeparator(x + 16, x + w - 16, ry + 20);
             ry += 28;
         }
         struct FRow { std::string label; double value; int down, up; };
@@ -5026,7 +5028,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.fillRoundRect(nx + nw + 4, ry - 4, nw, 20, 4, kPanelAlt);
             p.textCentered("+", nx + nw + 4 + nw / 2, ry - 1, 12, kText, true);
             addHot(nx + nw + 4, ry - 4, nw, 20, r.up, true);
-            p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
+            p.insetSeparator(x + 16, x + w - 16, ry + 20);
             ry += 30;
         }
         // The fade shelf: the presets filed under this clip's kind, then the

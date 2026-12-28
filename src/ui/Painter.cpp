@@ -185,6 +185,21 @@ void Painter::strokeRect(int x, int y, int w, int h, uint32_t color, int t) {
     fillRect(x + w - t, y, t, h, color);
 }
 
+void Painter::insetSeparator(int x0, int x1, int y) {
+    // Dark on top, light underneath: the groove reads as pressed in, which is
+    // what separates one setting row from the next.
+    hline(x0, x1, y, rgb(0x15, 0x18, 0x1c));
+    hline(x0, x1, y + 1, rgb(0x2e, 0x34, 0x3c));
+}
+
+void Painter::bevel(int x, int y, int w, int h, int radius) {
+    if (w <= 2 || h <= 2) return;
+    // One pixel, and only at the ends of the edges so a rounded corner does not
+    // get a stair-step of light.
+    hline(x + radius, x + w - radius, y, rgb(0x45, 0x4c, 0x56));
+    hline(x + radius, x + w - radius, y + h - 1, rgb(0x14, 0x17, 0x1b));
+}
+
 void Painter::hline(int x0, int x1, int y, uint32_t color) {
     if (y < 0 || y >= h_) return;
     x0 = std::max(0, x0); x1 = std::min(w_, x1);

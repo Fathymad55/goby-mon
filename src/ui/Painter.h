@@ -76,6 +76,12 @@ public:
     // Filled triangle, used for pointers and arrow heads.
     void fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
     void hline(int x0, int x1, int y, uint32_t color);
+    // A separator that sits in the panel rather than on it: a dark line with a
+    // lighter one under it, so the row above reads as a separate block.
+    void insetSeparator(int x0, int x1, int y);
+    // A shallow bevel on a field or a button: one light pixel on the top edge
+    // and one dark pixel on the bottom, no gloss.
+    void bevel(int x, int y, int w, int h, int radius);
     void vline(int x, int y0, int y1, uint32_t color);
 
     // Scales a packed RGBA frame (top-down) into the given rect, preserving
