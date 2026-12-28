@@ -59,6 +59,15 @@ public:
 
     void clear(uint32_t color);
     void fillRect(int x, int y, int w, int h, uint32_t color);
+    // One pixel, blended by coverage: this is what the smooth shapes are built
+    // from, so an edge is a ramp of coverage and never a staircase.
+    void blendPixel(int x, int y, uint32_t color, int coverage);
+    void fillEllipseAA(int cx, int cy, int rx, int ry, uint32_t color);
+    void fillRoundRectAA(int x, int y, int w, int h, int r, uint32_t color);
+    void fillTriangleAA(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
+    void fillTriangleRaw(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
+    void fillRoundRectRaw(int x, int y, int w, int h, int r, uint32_t color);
+    void fillEllipseRaw(int cx, int cy, int rx, int ry, uint32_t color);
     void fillRectAlpha(int x, int y, int w, int h, uint32_t color, int alpha);
     void fillRoundRect(int x, int y, int w, int h, int radius, uint32_t color);
     void strokeRect(int x, int y, int w, int h, uint32_t color, int thickness = 1);
@@ -96,6 +105,28 @@ public:
     // Width of a shaped line, in pixels.
     int textWidth(const std::string& text, int px, bool bold = false);
     // y is the top of the line; the painter handles the baseline itself.
+    // Every piece of text drawn is recorded with the box it took and the region
+    // it was drawn into. That record is what the layout check reads: a text that
+    // leaves its region or sits on top of another one is a layout fault.
+    struct TextBox {
+        int x = 0, y = 0, w = 0, h = 0;
+        int region = 0;
+    };
+    void setTextRegion(int region) { textRegion_ = region; }
+    const std::vector<TextBox>& textBoxes() const { return textBoxes_; }
+    void clearTextBoxes() { textBoxes_.clear(); }
+    void setRegionRect(int region, int x, int y, int w, int h) {
+        if (region >= 0 && region < 16) {
+            regionX_[region] = x;
+            regionY_[region] = y;
+            regionW_[region] = w;
+            regionH_[region] = h;
+        }
+    }
+    int regionX_[16] = {0}, regionY_[16] = {0}, regionW_[16] = {0}, regionH_[16] = {0};
+    int textRegion_ = 0;
+    std::vector<TextBox> textBoxes_;
+
     void text(const std::string& text, int x, int y, int px, uint32_t color, bool bold = false);
     // Right-aligned and centred variants, which keep Arabic layout simple.
     void textRight(const std::string& s, int rightX, int y, int px, uint32_t color, bool bold = false);

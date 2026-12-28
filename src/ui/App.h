@@ -189,6 +189,8 @@ public:
     void handleEvent(const InputEvent& ev);
     void update();
     void draw();
+    int layoutAudit(std::string* detail);
+    void resizeBuffer(int w, int h);
     uint32_t* framebuffer() { return fb_; }
     bool wantsQuit() const { return quit_; }
     // Adds a text layer at a timeline position (used by --text and by the menu).
@@ -241,6 +243,18 @@ public:
     }
     Clip* selectedClipForTest() { return selectedClip(); }
     void runActionForTest(int action) { runAction(action); }
+    // Draws once at the given size and reports every text that leaves its panel
+    // or lands on another text. The layout check uses this at the smallest and
+    // the largest window the program supports.
+    int layoutViolationsForTest(int w, int h, std::string* detail) {
+        width_ = w;
+        height_ = h;
+        resizeFramebufferForTest(w, h);
+        dirty_ = true;
+        draw();
+        return layoutAudit(detail);
+    }
+    void resizeFramebufferForTest(int w, int h) { resizeBuffer(w, h); }
     int trackKindForTest(int i) const {
         if (i < 0 || i >= (int)model_.tracks.size()) return -1;
         return model_.tracks[i].kind == TrackKind::Audio ? 1 : 0;

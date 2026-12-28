@@ -27,6 +27,7 @@ uint32_t shade(uint32_t c, double f) {
 struct Relief {
     int w = 0, h = 0;
     std::vector<unsigned char> mask;     // 1 where a letter is
+    std::vector<unsigned char> cover;    // how much of the pixel the letter covers
     std::vector<int> edgeDist;           // 0 on the outline, growing inward
 };
 
@@ -63,10 +64,11 @@ void buildRelief(Relief& r, int w, int h) {
 
 void drawLogoMark(Painter& p, const Font& font, TextShaper& shaper, int x, int y, int size) {
     const uint32_t base = 0x3f7fd0u;      // the accent the interface already uses
-    // A small mark cannot carry the same depth as a big one: the extrusion and
-    // the bevel shrink with the size or the letters turn to mud at 22px.
-    const int depth = size >= 40 ? std::max(2, size / 14) : 1;
-    const int bevelPx = size >= 48 ? 2 : 1;
+    // The depth is the same at every size, by request: the letters keep their
+    // side and their bevel even at 22px. The room for it comes from the spacing
+    // between the letters rather than from flattening the mark.
+    const int depth = std::max(2, size / 14);
+    const int bevelPx = std::max(1, size / 24);
 
     // The letters, drawn once into a scratch mask at the requested size.
     int bw = (int)std::lround(size * 1.24), bh = (int)std::lround(size * 1.12);
@@ -78,44 +80,50 @@ void drawLogoMark(Painter& p, const Font& font, TextShaper& shaper, int x, int y
         int px = std::max(8, (int)std::lround(size * 0.70));
         // Centre the word on its own box rather than on the font's line box, so
         // the mark is optically centred at every size.
-        int tw = bp.textWidth("GM", px, true);
+        // The two letters are placed separately: the gap between them is the
+        // room the depth needs at small sizes, so the mark never has to flatten.
+        int wG = bp.textWidth("G", px, true);
+        int wM = bp.textWidth("M", px, true);
+        int gap = std::max(1, size / 10);
+        int total = wG + gap + wM;
+        int left = (bw - total) / 2;
         int ty = (bh - px) / 2 + px / 10;
-        bp.textCentered("GM", bw / 2, ty, px, 0xffffffffu, true);
-        (void)tw;
+        bp.text("G", left, ty, px, 0xffffffffu, true);
+        bp.text("M", left + wG + gap, ty, px, 0xffffffffu, true);
     }
     Relief rel;
     rel.mask.assign((size_t)bw * bh, 0);
     // The painter blends into the colour channels and leaves the alpha byte
     // alone, so the shape is read from the colour, not from the alpha.
-    for (size_t i = 0; i < buf.size(); ++i) rel.mask[i] = (buf[i] & 0x00ffffffu) != 0 ? 1 : 0;
+    rel.cover.assign(buf.size(), 0);
+    for (size_t i = 0; i < buf.size(); ++i) {
+        unsigned char c = (unsigned char)((buf[i] >> 16) & 255);   // white text: red is coverage
+        rel.cover[i] = c;
+        rel.mask[i] = c > 24 ? 1 : 0;
+    }
     buildRelief(rel, bw, bh);
 
-    // The shadow: the same mask, offset, at a low alpha. It is drawn first and
-    // sits under the letters, never around them.
+    // The shadow: a dark navy at partial opacity, a short way under the letters.
+    // It reads as the contact shadow a solid object casts, not as a black drop.
+    const uint32_t shadowColor = 0x0d1a2bu;
+    int so = std::max(1, depth / 2);
     for (int sy = 0; sy < bh; ++sy)
         for (int sx = 0; sx < bw; ++sx) {
-            if (!rel.mask[(size_t)sy * bw + sx]) continue;
-            int a = 48 - std::min(30, rel.edgeDist[(size_t)sy * bw + sx] * 6);
-            if (a > 0) p.fillRectAlpha(x + sx + depth, y + sy + depth + 1, 1, 1, 0x000000, a);
+            unsigned char c = rel.cover[(size_t)sy * bw + sx];
+            if (c < 8) continue;
+            int a = (int)(c * 0.34);                 // about a third opacity at the core
+            p.blendPixel(x + sx + so, y + sy + so + 1, shadowColor, a);
         }
 
     // The extrusion: the mask stepped back and down, darkening as it goes, which
     // is what gives the letters a solid side. At header size there is no room for
     // a side, so the depth is one dark edge along the bottom instead.
-    if (size < 40) {
-        for (int sy = 0; sy < bh; ++sy)
-            for (int sx = 0; sx < bw; ++sx) {
-                size_t i = (size_t)sy * bw + sx;
-                if (!rel.mask[i]) continue;
-                bool bottom = sy + 1 < bh && !rel.mask[i + bw];
-                if (bottom) p.fillRect(x + sx, y + sy + 1, 1, 1, shade(base, 0.42));
-            }
-    }
-    for (int d = depth; d >= 1 && size >= 40; --d) {
-        uint32_t side = shade(base, 0.46 + 0.02 * (depth - d));
+    for (int d = depth; d >= 1; --d) {
+        uint32_t side = shade(base, 0.58 + 0.03 * (depth - d));   // the side, lit from the top
         for (int sy = 0; sy < bh; ++sy)
             for (int sx = 0; sx < bw; ++sx)
-                if (rel.mask[(size_t)sy * bw + sx]) p.fillRect(x + sx, y + sy + d, 1, 1, side);
+                if (rel.mask[(size_t)sy * bw + sx])
+                    p.blendPixel(x + sx, y + sy + d, side, rel.cover[(size_t)sy * bw + sx]);
     }
 
     // The face: lit from the top left. The bevel is the first two pixels inside
@@ -135,7 +143,7 @@ void drawLogoMark(Painter& p, const Font& font, TextShaper& shaper, int x, int y
                 if (lit) f += 0.60 - 0.15 * d;
                 else if (dark) f -= 0.45 - 0.12 * d;
             }
-            p.fillRect(x + sx, y + sy, 1, 1, shade(base, f));
+            p.blendPixel(x + sx, y + sy, shade(base, f), rel.cover[i]);
         }
     }
 }

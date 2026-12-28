@@ -36,7 +36,7 @@ void Painter::fillRectAlpha(int x, int y, int w, int h, uint32_t color, int alph
     }
 }
 
-void Painter::fillRoundRect(int x, int y, int w, int h, int r, uint32_t color) {
+void Painter::fillRoundRectRaw(int x, int y, int w, int h, int r, uint32_t color) {
     r = std::min(r, std::min(w, h) / 2);
     if (r <= 0) { fillRect(x, y, w, h, color); return; }
     fillRect(x + r, y, w - 2 * r, h, color);
@@ -56,7 +56,90 @@ void Painter::fillRoundRect(int x, int y, int w, int h, int r, uint32_t color) {
     }
 }
 
+
+namespace {
+// Four samples across and four down per pixel: enough that a curved or slanted
+// edge reads as an edge and not as a staircase, at any size.
+template <typename Inside>
+void fillShapeAA(Painter& p, int x0, int y0, int x1, int y1, uint32_t color, Inside inside) {
+    const int S = 4;
+    for (int y = y0; y < y1; ++y)
+        for (int x = x0; x < x1; ++x) {
+            int hits = 0;
+            for (int sy = 0; sy < S; ++sy)
+                for (int sx = 0; sx < S; ++sx) {
+                    double px = x + (sx + 0.5) / S;
+                    double py = y + (sy + 0.5) / S;
+                    if (inside(px, py)) ++hits;
+                }
+            if (hits == 0) continue;
+            p.blendPixel(x, y, color, hits * 255 / (S * S));
+        }
+}
+}  // namespace
+
+void Painter::fillEllipseAA(int cx, int cy, int rx, int ry, uint32_t color) {
+    if (rx <= 0 || ry <= 0) return;
+    double ex = (double)cx, ey = (double)cy, erx = (double)rx, ery = (double)ry;
+    fillShapeAA(*this, cx - rx - 1, cy - ry - 1, cx + rx + 2, cy + ry + 2, color,
+                [=](double px, double py) {
+                    double dx = (px - ex) / erx, dy = (py - ey) / ery;
+                    return dx * dx + dy * dy <= 1.0;
+                });
+}
+
+void Painter::fillRoundRectAA(int x, int y, int w, int h, int r, uint32_t color) {
+    r = std::min(r, std::min(w, h) / 2);
+    if (r <= 0) { fillRect(x, y, w, h, color); return; }
+    double rx0 = x, ry0 = y, rw = w, rh = h, rr = r;
+    fillShapeAA(*this, x - 1, y - 1, x + w + 1, y + h + 1, color,
+                [=](double px, double py) {
+                    double cx = std::min(std::max(px, rx0 + rr), rx0 + rw - rr);
+                    double cy = std::min(std::max(py, ry0 + rr), ry0 + rh - rr);
+                    double dx = px - cx, dy = py - cy;
+                    return dx * dx + dy * dy <= rr * rr;
+                });
+}
+
+void Painter::fillTriangleAA(int ax, int ay, int bx, int by, int cx2, int cy2, uint32_t color) {
+    double ax0 = ax, ay0 = ay, bx0 = bx, by0 = by, cx0 = cx2, cy0 = cy2;
+    auto side = [](double px, double py, double x1, double y1, double x2, double y2) {
+        return (px - x2) * (y1 - y2) - (x1 - x2) * (py - y2);
+    };
+    int x0 = std::min(ax, std::min(bx, cx2)) - 1, x1 = std::max(ax, std::max(bx, cx2)) + 1;
+    int y0 = std::min(ay, std::min(by, cy2)) - 1, y1 = std::max(ay, std::max(by, cy2)) + 1;
+    fillShapeAA(*this, x0, y0, x1, y1, color, [=](double px, double py) {
+        double d1 = side(px, py, ax0, ay0, bx0, by0);
+        double d2 = side(px, py, bx0, by0, cx0, cy0);
+        double d3 = side(px, py, cx0, cy0, ax0, ay0);
+        bool neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+        bool pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+        return !(neg && pos);
+    });
+}
+
+// The public shapes are the smooth ones: every caller in the interface gets
+// anti-aliased edges without changing a single call site.
+void Painter::fillRoundRect(int x, int y, int w, int h, int r, uint32_t color) {
+    fillRoundRectAA(x, y, w, h, r, color);
+}
+
 void Painter::fillEllipse(int cx, int cy, int rx, int ry, uint32_t color) {
+    fillEllipseAA(cx, cy, rx, ry, color);
+}
+
+void Painter::fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color) {
+    fillTriangleAA(x0, y0, x1, y1, x2, y2, color);
+}
+
+void Painter::blendPixel(int x, int y, uint32_t color, int coverage) {
+    if (x < 0 || y < 0 || x >= w_ || y >= h_ || coverage <= 0) return;
+    if (coverage >= 255) { buf_[(size_t)y * w_ + x] = color; return; }
+    uint32_t& d = buf_[(size_t)y * w_ + x];
+    d = withAlpha(blend(d, color, coverage), std::max((int)(d >> 24), coverage));
+}
+
+void Painter::fillEllipseRaw(int cx, int cy, int rx, int ry, uint32_t color) {
     if (rx <= 0 || ry <= 0) return;
     for (int dy = -ry; dy <= ry; ++dy) {
         double f = 1.0 - (double)(dy * dy) / (double)(ry * ry);
@@ -70,7 +153,7 @@ void Painter::fillEllipse(int cx, int cy, int rx, int ry, uint32_t color) {
     }
 }
 
-void Painter::fillTriangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color) {
+void Painter::fillTriangleRaw(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color) {
     int minY = std::min(y0, std::min(y1, y2)), maxY = std::max(y0, std::max(y1, y2));
     auto edge = [](int ax, int ay, int bx, int by, int y, double* out) {
         if (ay == by) return false;
@@ -249,6 +332,15 @@ void Painter::text(const std::string& text, int x, int y, int px, uint32_t color
     int baseline = y + font_->ascent(px, bold ? Font::ArabicBold : Font::ArabicRegular);
     float width = 0;
     std::vector<PlacedGlyph> glyphs = shaper_->shape(text, px, bold, &width);
+    {
+        TextBox b;
+        b.x = x;
+        b.y = y;
+        b.w = (int)std::lround(width);
+        b.h = px + std::max(2, px / 4);
+        b.region = textRegion_;
+        textBoxes_.push_back(b);
+    }
     for (const auto& g : glyphs)
         drawGlyph(g.face, g.glyph, x + (int)std::lround(g.x), baseline + (int)std::lround(g.y), px, color);
 }

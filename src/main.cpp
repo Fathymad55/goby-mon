@@ -2684,6 +2684,58 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                      (int)mode, (int)took, c->grade.keyR, c->grade.keyG, c->grade.keyB,
                      c->grade.keyTolerance);
             check(picked, "the eyedropper takes the key colour from the picture", edet2);
+            // The layout check: every text the program draws must stay inside
+            // the panel it belongs to, and no two texts in one panel may sit on
+            // top of each other. Run at the smallest and the largest window.
+            {
+                int sizes[2][2] = {{1024, 700}, {1920, 1080}};
+                int faults = 0;
+                std::string firstFault;
+                for (auto& sz : sizes) {
+                    std::string why;
+                    int f = t.layoutViolationsForTest(sz[0], sz[1], &why);
+                    if (f > 0 && firstFault.empty()) {
+                        firstFault = std::to_string(sz[0]) + "x" + std::to_string(sz[1]) +
+                                     ": " + why;
+                    }
+                    faults += f;
+                }
+                char ldet[220];
+                snprintf(ldet, sizeof ldet, "%d faults%s%s", faults,
+                         firstFault.empty() ? "" : " - ", firstFault.c_str());
+                check(faults == 0, "no text leaves its panel or overlaps another", ldet);
+            // Anti-aliasing: a curved or slanted edge must be a ramp of partial
+            // coverage, not a staircase. A hard-edged fill of the same shape is
+            // measured first, so the check cannot pass by accident.
+            {
+                auto edgeCount = [](const std::vector<uint32_t>& buf, uint32_t bg, uint32_t fg) {
+                    int partial = 0;
+                    for (uint32_t v : buf) {
+                        int r = (v >> 16) & 255;
+                        int br = (bg >> 16) & 255, fr = (fg >> 16) & 255;
+                        if (r != br && r != fr) ++partial;
+                    }
+                    return partial;
+                };
+                std::vector<uint32_t> soft((size_t)200 * 200, 0x101010u);
+                goby::Painter sp(soft.data(), 200, 200);
+                sp.fillEllipse(100, 100, 60, 60, 0x8899aau);
+                int softEdge = edgeCount(soft, 0x101010u, 0x8899aau);
+
+                std::vector<uint32_t> hard((size_t)200 * 200, 0x101010u);
+                goby::Painter hp(hard.data(), 200, 200);
+                hp.fillEllipseRaw(100, 100, 60, 60, 0x8899aau);
+                int hardEdge = edgeCount(hard, 0x101010u, 0x8899aau);
+
+                char aaDet[200];
+                snprintf(aaDet, sizeof aaDet, "smooth edge pixels %d, hard-edged %d",
+                         softEdge, hardEdge);
+                check(softEdge > 200 && hardEdge == 0,
+                      "edges are anti-aliased, and the check tells smooth from hard", aaDet);
+            }
+
+            }
+
             // The name people read is GM, in the window title, the header and
             // About: one constant, so the three cannot drift apart.
             check(std::string(t.appNameForTest()) == "GM" &&

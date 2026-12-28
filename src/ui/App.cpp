@@ -77,6 +77,18 @@ std::string timecode(double t) {
 
 } // namespace
 
+// The buffer and the painter both follow the window size: a resized window must
+// not draw into a stale buffer.
+void App::resizeBuffer(int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    free(fb_);
+    fb_ = (uint32_t*)calloc((size_t)w * h, 4);
+    delete painter_;
+    painter_ = new Painter(fb_, w, h);
+    painter_->setFont(&font_);
+    painter_->setShaper(&shaper_);
+}
+
 bool App::init(int width, int height, const std::string& mediaA, const std::string& mediaB) {
     width_ = width;
     height_ = height;
@@ -3462,6 +3474,47 @@ void App::update() {
 
 // ------------------------------------------------------------------ drawing
 
+// Every text drawn must sit inside the panel it belongs to, and no two texts in
+// the same panel may sit on top of each other. Returns the number of faults and
+// describes the first few, so a failure names what broke.
+int App::layoutAudit(std::string* detail) {
+    int faults = 0;
+    std::string first;
+    Painter& p = *painter_;
+    const auto& boxes = p.textBoxes();
+    for (size_t i = 0; i < boxes.size(); ++i) {
+        const Painter::TextBox& b = boxes[i];
+        int rx = p.regionX_[b.region], ry = p.regionY_[b.region];
+        int rw = p.regionW_[b.region], rh = p.regionH_[b.region];
+        bool outside = b.x < rx - 2 || b.y < ry - 2 || b.x + b.w > rx + rw + 2 ||
+                       b.y + b.h > ry + rh + 2;
+        if (outside) {
+            ++faults;
+            if (first.empty())
+                first = "text leaves its panel at " + std::to_string(b.x) + "," +
+                        std::to_string(b.y) + " (" + std::to_string(b.w) + "x" +
+                        std::to_string(b.h) + ")";
+        }
+        for (size_t j = i + 1; j < boxes.size(); ++j) {
+            const Painter::TextBox& o = boxes[j];
+            if (o.region != b.region) continue;
+            int ix = std::max(b.x, o.x), iy = std::max(b.y, o.y);
+            int ax = std::min(b.x + b.w, o.x + o.w), ay = std::min(b.y + b.h, o.y + o.h);
+            if (ax <= ix || ay <= iy) continue;
+            int area = (ax - ix) * (ay - iy);
+            int smaller = std::min(b.w * b.h, o.w * o.h);
+            if (smaller > 0 && area * 10 > smaller * 4) {   // more than 40% covered
+                ++faults;
+                if (first.empty())
+                    first = "two texts overlap at " + std::to_string(ix) + "," +
+                            std::to_string(iy);
+            }
+        }
+    }
+    if (detail != nullptr) *detail = first;
+    return faults;
+}
+
 void App::draw() {
     if (!dirty_) return;
     dirty_ = false;
@@ -3480,16 +3533,30 @@ void App::draw() {
         drawLogoSample(p, font_, shaper_, width_, height_);
         return;
     }
+    // Every panel tells the painter where it is, so the layout check can tell a
+    // text that fits from one that has left its panel or landed on another.
+    p.clearTextBoxes();
+    auto region = [&p](int id, int x, int y, int w, int h) {
+        p.setRegionRect(id, x, y, w, h);
+        p.setTextRegion(id);
+    };
+    region(1, 0, 0, width_, L.headerH);
     drawHeader(p, L);
     drawMenuBar(p, L);
+    region(2, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop);
     drawToolsPanel(p, L);
     drawTabStrip(p, L);
+    region(3, L.previewX, L.previewY, L.previewW, L.previewH);
     drawPreview(p, L);
     drawMotionPath(p, L);
+    region(4, width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
     drawToolPanel(p, L);
     drawInspector(p, L);
+    region(5, 0, L.transportTop, width_, L.transportH);
     drawTransport(p, L);
+    region(6, 0, L.timelineTop, width_, height_ - L.statusH - L.timelineTop);
     drawTimeline(p, L);
+    region(7, 0, height_ - L.statusH, width_, L.statusH);
     drawStatusBar(p, L);
     if (binMenuRow_ >= 0 && binMenuRow_ < (int)mediaBin_.size()) {
         const MediaItem& m = mediaBin_[binMenuRow_];
@@ -3534,12 +3601,12 @@ void App::drawHeader(Painter& p, const Layout& L) {
     p.hline(0, width_, L.headerH - 1, kBorder);
     drawPanelShadow(p, 0, 0, width_, L.headerH - 1);
 
-    // Mark and project name on the reading side.
-    p.fillRoundRect(width_ - 34, 12, 20, 20, 6, kAccent);
-    drawIcon(p, Icon::Play, width_ - 32, 14, 16, theme().accentText);
-    int nx = width_ - 44;
-    p.textRight(kAppName, nx, 13, 16, kText, true);
-    nx -= p.textWidth(kAppName, 16, true) + 18;
+    // Mark and project name on the reading side. The mark is the logo itself,
+    // the same drawing the About box and the sample use.
+    int markSize = 26;
+    drawLogoMark(p, font_, shaper_, width_ - 12 - markSize, 8, markSize);
+    int nx = width_ - 20 - markSize;
+    nx -= 18;
     p.textRight("مشروع افتكاسات ٠١", nx, 15, 12, kTextDim);
 
     // Menus in the same strip, grouped on the left of the mark.
@@ -5967,7 +6034,8 @@ void App::drawAbout(Painter& p, const Layout& L) {
     p.fillRect(0, 0, width_, height_, rgb(0, 0, 0));
     p.fillRect(x, y, w, h, kMenuBg);
     p.strokeRect(x, y, w, h, kBorder);
-    p.textCentered(kAppName, x + w / 2, y + 26, 20, kText, true);
+    drawLogoMark(p, font_, shaper_, x + w / 2 - 34, y + 12, 68);
+    p.textCentered(kAppName, x + w / 2, y + 88, 20, kText, true);
     p.textCentered("0.3.0  ·  محرر فيديو مكتوب بـ++C", x + w / 2, y + 58, 12, kTextDim);
     p.textCentered("نافذة ومحرك رسم خاص بالبرنامج، بدون متصفح", x + w / 2, y + 82, 12, kTextDim);
     p.textCentered("HarfBuzz + FriBidi للنص العربي", x + w / 2, y + 104, 12, kTextDim);
