@@ -18,6 +18,63 @@ struct Tone {
 
 } // namespace
 
+// Overlap-add stretching that keeps the pitch: every output window is taken
+// from the source at the rate the clip needs, but its exact position is chosen
+// by correlation with the window before it, so the waveform keeps its own
+// period instead of being resampled into a higher or lower one.
+std::vector<float> stretchKeepPitch(const std::vector<float>& in, size_t wantFrames) {
+    std::vector<float> out(wantFrames * kMixChannels, 0.0f);
+    const size_t inFrames = in.size() / kMixChannels;
+    if (inFrames < 64 || wantFrames == 0) return out;
+    const int win = 1024;
+    const int hop = win / 2;                       // output hop
+    const double ratio = (double)inFrames / (double)wantFrames;
+    const int search = 256;                        // how far to look for a match
+    std::vector<float> window(win);
+    for (int i = 0; i < win; ++i)
+        window[i] = (float)(0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * i / (win - 1)));
+    long prevSrc = -1;
+    for (size_t k = 0;; ++k) {
+        long base = (long)std::lround((double)k * hop * ratio);
+        if (base >= (long)inFrames) break;
+        long pick = base;
+        if (prevSrc >= 0) {
+            // Pick the offset whose first samples line up best with what the
+            // previous window already put down.
+            double best = -1e30;
+            long from = std::max(0L, base - search);
+            long to = std::min((long)inFrames - 1, base + search);
+            for (long cand = from; cand <= to; cand += 4) {
+                double score = 0.0;
+                for (int i = 0; i < 128; ++i) {
+                    long a = cand + i;
+                    long b = prevSrc + hop + i;
+                    if (a >= (long)inFrames || b >= (long)inFrames) break;
+                    score += (double)in[(size_t)a * kMixChannels] *
+                             (double)in[(size_t)b * kMixChannels];
+                }
+                if (score > best) {
+                    best = score;
+                    pick = cand;
+                }
+            }
+        }
+        size_t outAt = k * hop;
+        for (int i = 0; i < win; ++i) {
+            size_t o = outAt + (size_t)i;
+            if (o >= wantFrames) break;
+            long s = pick + i;
+            if (s < 0 || s >= (long)inFrames) continue;
+            for (int ch = 0; ch < kMixChannels; ++ch)
+                out[o * kMixChannels + ch] += in[(size_t)s * kMixChannels + ch] * window[i];
+        }
+        prevSrc = pick;
+    }
+    // The windows overlap by half, so the sum needs normalising back to unity.
+    for (size_t i = 0; i < wantFrames * kMixChannels; ++i) out[i] *= 0.75f;
+    return out;
+}
+
 bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
     out.clear();
     if (c.srcPath.empty() || c.duration <= 0.0) return false;
@@ -53,19 +110,26 @@ bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
     const size_t inFrames = out.size() / kMixChannels;
     const size_t wantFrames = (size_t)std::lround(c.duration * kMixRate);
     if (inFrames > 0 && wantFrames > 0 && inFrames != wantFrames) {
-        std::vector<float> fitted(wantFrames * kMixChannels, 0.0f);
-        for (size_t i = 0; i < wantFrames; ++i) {
-            double src = (double)i * (double)inFrames / (double)wantFrames;
-            size_t i0 = (size_t)src;
-            if (i0 >= inFrames) i0 = inFrames - 1;
-            size_t i1 = std::min(inFrames - 1, i0 + 1);
-            double f = src - (double)i0;
-            for (int ch = 0; ch < kMixChannels; ++ch)
-                fitted[i * kMixChannels + ch] =
-                    (float)(out[i0 * kMixChannels + ch] * (1.0 - f) +
-                            out[i1 * kMixChannels + ch] * f);
+        if (c.preservePitch) {
+            // Keeping the pitch: the samples are laid down again in overlapping
+            // windows, each one found by correlation with the last, so the
+            // waveform repeats at its own rate while the length changes.
+            out = stretchKeepPitch(out, wantFrames);
+        } else {
+            std::vector<float> fitted(wantFrames * kMixChannels, 0.0f);
+            for (size_t i = 0; i < wantFrames; ++i) {
+                double src = (double)i * (double)inFrames / (double)wantFrames;
+                size_t i0 = (size_t)src;
+                if (i0 >= inFrames) i0 = inFrames - 1;
+                size_t i1 = std::min(inFrames - 1, i0 + 1);
+                double f = src - (double)i0;
+                for (int ch = 0; ch < kMixChannels; ++ch)
+                    fitted[i * kMixChannels + ch] =
+                        (float)(out[i0 * kMixChannels + ch] * (1.0 - f) +
+                                out[i1 * kMixChannels + ch] * f);
+            }
+            out.swap(fitted);
         }
-        out.swap(fitted);
     }
     return true;
 }

@@ -157,6 +157,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
                 f << "volkey\t" << num(k.t) << "\t" << num(k.gain) << "\n";
             for (const auto& k : c.speedKeys)
                 f << "speedkey\t" << num(k.t) << "\t" << num(k.speed) << "\n";
+            if (c.preservePitch) f << "keeppitch\t1\n";
             for (const auto& k : c.camera)
                 f << "camkey\t" << num(k.t) << "\t" << num(k.posX) << "\t" << num(k.posY)
                   << "\t" << num(k.scale) << "\n";
@@ -433,6 +434,9 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             k.t = atof(parts[1].c_str());
             k.gain = atof(parts[2].c_str());
             loaded.tracks.back().clips.back().volKeys.push_back(k);
+        } else if (parts[0] == "keeppitch" && parts.size() >= 2 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            loaded.tracks.back().clips.back().preservePitch = atoi(parts[1].c_str()) != 0;
         } else if (parts[0] == "speedkey" && parts.size() >= 3 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             SpeedKey k;

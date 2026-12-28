@@ -295,6 +295,9 @@ struct Clip {
     double speed = 1.0;
     std::vector<SpeedKey> speedKeys;
     bool freeze = false;
+    // Whether a speed change keeps the pitch: off, the sound speeds up with the
+    // picture; on, the length changes and the pitch stays where it was.
+    bool preservePitch = false;
     // Clips that share a group (0 = none) move together, keeping their offsets.
     int group = 0;
     unsigned int color = 0xff4a7fd4;

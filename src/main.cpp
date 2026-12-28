@@ -3641,6 +3641,22 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                       fA == 2 * rate && zB > zA * 1.7 && zD < zA / 1.7,
                                   "clip speed stretches or cuts the sound to the clip's own length",
                                   spdet);
+
+                            // Keeping the pitch: same length, same tone, only
+                            // the tempo of the sound changed.
+                            goby::Clip keep = fast;
+                            keep.preservePitch = true;
+                            std::vector<float> e;
+                            bool okE = goby::decodeClipAudio(keep, e);
+                            int zE = crossings(e);
+                            int fE = (int)(e.size() / 2);
+                            char kpdet[220];
+                            snprintf(kpdet, sizeof kpdet,
+                                     "2x keep pitch: %d frames %d crossings vs %d at 1x", fE, zE,
+                                     zA);
+                            check(okE && fE == fA && zE > zA * 0.7 && zE < zA * 1.4,
+                                  "a speed change can keep the pitch while it changes the length",
+                                  kpdet);
                         }
                         }
                         }
@@ -4006,6 +4022,8 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     pm2.projectWidth = 1080;
                     pm2.projectHeight = 1920;
                     pm2.canvasBg = 2;
+                    pm2.tracks[0].clips[0].speed = 2.0;
+                    pm2.tracks[0].clips[0].preservePitch = true;
                     std::string err2;
                     bool saved = goby::saveProject(pm2, "/tmp/goby-size-test.goby", &err2);
                     goby::TimelineModel back;
@@ -4020,6 +4038,19 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     // judged the edge on comes back when you reopen the file.
                     check(saved && loaded && back.canvasBg == 2,
                           "the canvas background is saved and loaded with the project", sdet);
+                    // The speed and the pitch choice are part of the clip.
+                    bool speedBack = loaded && !back.tracks.empty() &&
+                                     !back.tracks[0].clips.empty() &&
+                                     std::fabs(back.tracks[0].clips[0].speed - 2.0) < 0.001 &&
+                                     back.tracks[0].clips[0].preservePitch;
+                    char kpdet2[160];
+                    snprintf(kpdet2, sizeof kpdet2, "speed %.2f, keep pitch %d",
+                             loaded && !back.tracks.empty() && !back.tracks[0].clips.empty()
+                                 ? back.tracks[0].clips[0].speed : -1.0,
+                             loaded && !back.tracks.empty() && !back.tracks[0].clips.empty()
+                                 ? (int)back.tracks[0].clips[0].preservePitch : -1);
+                    check(speedBack, "clip speed and the pitch choice are saved with the project",
+                          kpdet2);
                 }
                 }
 
