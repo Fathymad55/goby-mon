@@ -291,6 +291,14 @@ public:
     int trackHeightForTest() const { return trackH_; }
     int trackCountForTest() const { return (int)model_.tracks.size(); }
     int rulerHeightForTest() const { return layout().rulerH; }
+    int leftPanelWidthForTest(int w) {
+        width_ = w;
+        return layout().leftW;
+    }
+    int rightPanelWidthForTest(int w) {
+        width_ = w;
+        return layout().rightW;
+    }
     // How many texts the ruler draws under the zoom cluster at its right end.
     // The cluster reserves that space, so the answer has to stay zero.
     int rulerOverflowForTest(int w, int h) {

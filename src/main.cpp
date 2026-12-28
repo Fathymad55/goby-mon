@@ -2991,6 +2991,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 char odet[80];
                 snprintf(odet, sizeof odet, "%d ruler texts under the zoom cluster", of);
                 check(of == 0, "no ruler number runs under the zoom control", odet);
+
             }
 
             // --- the export: presets, the time left, and a real cancel -------
