@@ -4834,6 +4834,7 @@ int main(int argc, char** argv) {
     int startGrid = -1;
     int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
     bool startPreviewFull = false; // --preview-full: the picture alone at start
+    bool dumpHots = false;         // --dump-hots: print every control and exit
     bool startKeepPitch = false;   // --keep-pitch: the shot shows the row switched on
     bool startLight = false;       // --light x y: a canvas light for the shot
     double lightX = 0.35, lightY = 0.3;
@@ -4899,6 +4900,7 @@ int main(int argc, char** argv) {
         else if (a == "--grid" && i + 1 < argc) startGrid = atoi(argv[++i]);
         else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
         else if (a == "--preview-full") startPreviewFull = true;
+        else if (a == "--dump-hots") dumpHots = true;
         else if (a == "--keep-pitch") startKeepPitch = true;
         else if (a == "--light") {
             startLight = true;
@@ -4954,6 +4956,7 @@ int main(int argc, char** argv) {
     if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
     for (int i = 0; i < startCanvasBg; ++i) app.setCanvasOptionForTest(2);
     if (startPreviewFull) app.setPreviewFullForTest(true);
+
     if (startLight) app.setLightForTest(true, lightX, lightY, 1.2);
     if (startKeepPitch) {
         app.selectFirstClipForTest();
@@ -5254,6 +5257,14 @@ int main(int argc, char** argv) {
             writePpm(abPrefix + "-after.ppm");
             dumped = true;
             break;
+        }
+        if (dumpHots) {
+            // After a real frame, with the project loaded and a clip selected,
+            // so every control the interface shows is in the list.
+            app.selectFirstClipForTest();
+            fputs(app.hotsDumpForTest().c_str(), stdout);
+            window.destroy();
+            return 0;
         }
         if (!dumpPpm.empty() && !dumped) {
             FILE* f = fopen(dumpPpm.c_str(), "wb");

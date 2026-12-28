@@ -541,6 +541,22 @@ public:
     }
     bool lightOnForTest() const { return !model_.lights.empty() && model_.lights[0].enabled; }
     bool presetOpenForTest() const { return presetOpen_; }
+    // Every control the last draw registered, one per line: x y w h action.
+    // This is how the manual round finds a control by name instead of guessing
+    // where it is on screen.
+    std::string hotsDumpForTest() {
+        width_ = 1600;
+        height_ = 900;
+        resizeFramebufferForTest(width_, height_);
+        dirty_ = true;
+        draw();
+        std::string out;
+        for (const auto& h : hots_)
+            out += std::to_string(h.x) + " " + std::to_string(h.y) + " " +
+                   std::to_string(h.w) + " " + std::to_string(h.h) + " " +
+                   std::to_string(h.action) + "\n";
+        return out;
+    }
     // Typing into the preset panel's search box, the way the keyboard does it.
     void presetKeyForTest(char32_t ch) {
         InputEvent ev;
