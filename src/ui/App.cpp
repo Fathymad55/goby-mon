@@ -1551,6 +1551,11 @@ void App::startExport() {
 // ------------------------------------------------------------------ actions
 
 void App::runAction(int action) {
+    if (action >= ActTabFirst && action <= ActTabLast) {
+        activeTab_ = action - ActTabFirst;
+        dirty_ = true;
+        return;
+    }
     switch (action) {
         case ActQuit:
             stopPlayback();
@@ -4621,10 +4626,9 @@ void App::drawTabStrip(Painter& p, const Layout& L) {
         }
         p.textCentered(p.fitText(names[i], size, w - 6, on), x - w / 2, y + 12, size,
                        on ? kText : kTextDim, on);
-        int hot = ActNone;
-        (void)hot;
-        // Tab hits are handled in the mouse code by index; register a marker.
-        addHot(x - w, y + 4, w, 30, ActNone, false);
+        // The tab itself is the control: the same rectangle that is drawn is the
+        // one that answers the click, so they cannot drift apart again.
+        addHot(x - w, y + 4, w, 30, ActTabFirst + i, true);
         x -= w + 4;
     }
 }

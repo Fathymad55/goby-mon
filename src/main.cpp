@@ -4876,6 +4876,20 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "ffmpeg version line is reported", ver.substr(0, 40));
     }
 
+    // --- the left tab strip: five tabs, each with its own live control --------
+    {
+        goby::App tabApp;
+        int before = tabApp.activeTabForTest();
+        tabApp.runActionForTest(goby::ActTabFirst + 4);
+        int after = tabApp.activeTabForTest();
+        check(before != after && after == 4,
+              "selecting a tab switches the left panel to that tab",
+              "before=" + std::to_string(before) + " after=" + std::to_string(after));
+        tabApp.runActionForTest(goby::ActTabFirst + 0);
+        check(tabApp.activeTabForTest() == 0, "the first tab is reachable too",
+              std::to_string(tabApp.activeTabForTest()));
+    }
+
     return failures == 0 ? 0 : 1;
 }
 

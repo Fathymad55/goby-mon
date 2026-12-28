@@ -123,6 +123,9 @@ enum Action {
     ActSpeedUp, ActSpeedDown, ActFreeze, ActKeepPitch, ActLumaUp, ActLumaDown,
     ActLightToggle, ActLightReset, ActLightColourFirst, ActLightColourLast = ActLightColourFirst + 5,
     ActPresetsOpen, ActPresetsClose, ActPresetTabFirst, ActPresetTabLast = ActPresetTabFirst + 7,
+    // The left tab strip: one action per tab, so the drawn tab and the click
+    // that selects it are the same rectangle (they drifted apart before).
+    ActTabFirst, ActTabLast = ActTabFirst + 4,
     ActPresetApplyFirst, ActPresetApplyLast = ActPresetApplyFirst + 11,
     ActCurveShadowsUp, ActCurveShadowsDown, ActCurveMidsUp, ActCurveMidsDown,
     ActCurveHighlightsUp, ActCurveHighlightsDown,
@@ -257,6 +260,21 @@ public:
     }
     Clip* selectedClipForTest() { return selectedClip(); }
     void runActionForTest(int action) { runAction(action); }
+    int activeTabForTest() const { return activeTab_; }
+    int hotsForTest() const { return (int)hots_.size(); }
+    // Which control rectangle answers this action, if any: proves a drawn tab
+    // has a live hit region rather than only pixels.
+    bool hasEnabledActionForTest(int action) const {
+        for (const Hot& h : hots_)
+            if (h.action == action && h.enabled) return true;
+        return false;
+    }
+    int hotCountForActionForTest(int action) const {
+        int n = 0;
+        for (const Hot& h : hots_)
+            if (h.action == action) ++n;
+        return n;
+    }
     // Draws once at the given size and reports every text that leaves its panel
     // or lands on another text. The layout check uses this at the smallest and
     // the largest window the program supports.
