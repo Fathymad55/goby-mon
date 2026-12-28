@@ -2796,6 +2796,7 @@ int main(int argc, char** argv) {
     int openMenu = -1;
     bool demoMenus = false;
     bool demoBin = false;
+    bool demoChroma = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -2820,6 +2821,7 @@ int main(int argc, char** argv) {
         else if (a == "--open-menu" && i + 1 < argc) openMenu = atoi(argv[++i]);
         else if (a == "--demo-menus") demoMenus = true;
         else if (a == "--demo-bin") demoBin = true;
+        else if (a == "--demo-chroma") demoChroma = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -2874,6 +2876,7 @@ int main(int argc, char** argv) {
     if (demoM8) app.applyDemoM8();
     if (demoMenus) app.applyDemoMenus();
     if (demoBin) app.applyDemoBin();
+    if (demoChroma) { app.applyDemoChroma(); app.startChromaDemo(); }
     if (openMenu >= 0) app.openMenuForCapture(openMenu);
     if (styleOld) {
         app.setOldStyle();

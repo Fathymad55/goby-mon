@@ -252,8 +252,11 @@ public:
     // The import and bin stage: a real bin, a drag onto the timeline, a drop
     // from the desktop and the row menu.
     void applyDemoBin();
+    void applyDemoChroma();
+    void startChromaDemo() { chromaDemo_ = true; }
     bool menusDemo_ = false;
     bool binDemo_ = false;
+    bool chromaDemo_ = false;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
     // Moves the mask's centre, writing a key at the playhead when the mask has

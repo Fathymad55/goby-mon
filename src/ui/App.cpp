@@ -795,14 +795,95 @@ void App::applyDemoBin() {
     refreshMediaBin();
 }
 
+void App::applyDemoChroma() {
+    // A green-screen take sitting over a different clip, which is the only way
+    // the removal is visible: what is behind it is a second layer.
+    model_ = TimelineModel();
+    int bg = model_.addTrack(TrackKind::Video);
+    Clip back;
+    back.id = "chroma-bg";
+    back.name = "خلفية";
+    back.srcPath = mediaB_;
+    back.duration = 6.0;
+    back.color = 0xff5b7fa8;
+    model_.tracks[bg].clips.push_back(back);
+    std::string take = mediaA_;
+    size_t slash = take.find_last_of('/');
+    if (slash != std::string::npos) take = take.substr(0, slash + 1) + "greenscreen.mp4";
+    int fg = model_.addTrack(TrackKind::Video);
+    Clip front;
+    front.id = "chroma-take";
+    front.name = "جرين سكرين";
+    front.srcPath = take;
+    front.duration = 6.0;
+    front.color = 0xff3f9e6b;
+    model_.tracks[fg].clips.push_back(front);
+    selTrack_ = fg;
+    selClip_ = 0;
+    trackH_ = 54;
+    activeTab_ = 2;
+    seek(2.0);
+}
+
 void App::scriptTick(double now) {
     // One action every three seconds, in the order a person would work: land on
     // a clip, open the chart tool, change its type, insert it, then play it back
     // so the entrance and the exit are both seen.
     if (scriptStart_ < 0.0) scriptStart_ = now;
     double t = now - scriptStart_;
-    int step = (int)(t / 3.0);
+    // The colour-key demo holds each step longer: a key, a spill pass and a
+    // hand-drawn region each need a beat to be read in the recording.
+    int step = (int)(t / (chromaDemo_ ? 5.0 : 3.0));
     if (getenv("GOBY_TRACE")) fprintf(stderr, "t %.1f step %d\n", t, step);
+    if (chromaDemo_) {
+        // The order a person works in: look at the take, switch the key on,
+        // take the cast off, then clean one spot by hand and see the matte
+        // change while it plays.
+        if (step == scriptStep_) return;
+        scriptStep_ = step;
+        Clip* c = selectedClip();
+        if (c == nullptr) return;
+        if (step == 1) {
+            pushUndo();
+            seek(2.0);
+            c->grade.keyR = 0.0; c->grade.keyG = 1.0; c->grade.keyB = 0.0;
+            c->grade.keyTolerance = 0.30;
+            c->grade.keySoftness = 0.10;
+            exportStatus_ = "كروما كى شغالة";
+        } else if (step == 2) {
+            pushUndo();
+            seek(3.0);
+            c->grade.keySpill = 0.95;
+            exportStatus_ = "إزالة الانعكاس 95%";
+        } else if (step == 3) {
+            pushUndo();
+            seek(2.4);
+            Mask region;
+            region.shape = MaskShape::Ellipse;
+            // Over the subject, not over the empty backdrop: a clean-up region
+            // on a spot that is already transparent would show nothing.
+            region.x = 0.27; region.y = 0.32; region.w = 0.24; region.h = 0.36;
+            region.feather = 0.03;
+            region.action = MaskAction::Remove;
+            c->maskLayers.push_back(region);
+            exportStatus_ = "منطقة تنضيف يدوية";
+        } else if (step == 4) {
+            // The same region, dimming instead of cutting: the two things a
+            // hand-drawn area can do, side by side in one take.
+            if (Clip* sel = selectedClip()) {
+                pushUndo();
+                if (!sel->maskLayers.empty()) {
+                    sel->maskLayers[0].action = MaskAction::Dim;
+                    sel->maskLayers[0].dimTo = 0.35;
+                }
+                seek(3.6);
+                exportStatus_ = "نفس المنطقة: تعتيم بدل الحذف";
+            }
+        } else if (step == 5) {
+            seek(3.0);
+        }
+        return;
+    }
     if (binDemo_) {
         // The bin, used the way a person uses it: drag a file out onto a track,
         // double-click another, drop two from the desktop, then the row menu.

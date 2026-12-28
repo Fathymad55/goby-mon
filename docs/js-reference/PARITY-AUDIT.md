@@ -34,9 +34,9 @@ here is marked complete on assumption.
 | WebGL (gl-transitions) library | جزئي | 16 native transitions; the JS gl list is longer |
 | Drawn transitions (dip to black, luma wipe, radial, RGB split, film burn, light leak) | جزئي | fade, wipes, iris, blinds, spin, blur, zoom |
 | VFX alpha library (WebM VP9 alpha) | ناقص | needs an alpha-video decoder path |
-| Chroma key | منقول | |
+| Chroma key | منقول + محسّن | key in chroma space (a shadow on the backdrop keys with it), tolerance, softness, spill suppression, then the manual regions below. The old RGB-distance key was replaced by this one path |
 | Luma key | منقول | tested |
-| Masks | كامل (بدون تتبع) | rectangle, ellipse and a pen polygon, feather, invert, mask opacity, four presets, keyframed mask motion, one cut path shared by footage, text and charts, saved with the project. Object tracking is not built yet |
+| Masks | كامل (بدون تتبع) | plus the four actions (keep / remove / dim / restore), a stack of clean-up regions on top of the key, and all of it saved with the clip | rectangle, ellipse and a pen polygon, feather, invert, mask opacity, four presets, keyframed mask motion, one cut path shared by footage, text and charts, saved with the project. Object tracking is not built yet |
 | Track matte | ناقص | |
 | Particles | ناقص | |
 | "Drawn in code" effect library | ناقص | |
