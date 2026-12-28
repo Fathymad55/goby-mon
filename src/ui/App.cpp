@@ -2989,6 +2989,14 @@ void App::handleEvent(const InputEvent& ev) {
                     case 8: canvasTool_ = 2; break;
                     case 9: canvasTool_ = 3; break;
                     case 10: canvasDrop_ = canvasDrop_ == 0 ? -1 : 0; break;
+                    case 11: {
+                        // The light on the picture, on or off. It starts in the
+                        // middle of the frame and is dragged from there.
+                        if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
+                        pushUndo();
+                        model_.lights[0].enabled = !model_.lights[0].enabled;
+                        break;
+                    }
                     case 20: case 21: case 22: case 23: case 24:
                         applyCanvasOption(cb.id);
                         break;
@@ -4757,6 +4765,7 @@ void App::drawPreview(Painter& p, const Layout& L) {
             {8, "قص", canvasTool_ == 2, 44, 0},
             {9, "منظور", canvasTool_ == 3, 58, 0},
             {10, "إعدادات المعاينة ▾", canvasDrop_ == 0, 132, 0},
+            {11, "إضاءة", !model_.lights.empty() && model_.lights[0].enabled, 52, 0},
             {3, "-", false, 26, 10},
             {4, zl, false, 54, 0},
             {5, "+", false, 26, 0},
