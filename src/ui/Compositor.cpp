@@ -117,6 +117,65 @@ void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMod
         }
 }
 
+
+namespace {
+// The projective map from the unit square to a quad, and its inverse. Heckbert's
+// closed form: four points and no solver needed.
+struct QuadMap {
+    double m[3][3];
+    bool invert(double out[3][3]) const {
+        const double(*a)[3] = m;
+        double det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+                     a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+                     a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+        if (std::fabs(det) < 1e-12) return false;
+        const double inv = 1.0 / det;
+        out[0][0] = (a[1][1] * a[2][2] - a[1][2] * a[2][1]) * inv;
+        out[0][1] = (a[0][2] * a[2][1] - a[0][1] * a[2][2]) * inv;
+        out[0][2] = (a[0][1] * a[1][2] - a[0][2] * a[1][1]) * inv;
+        out[1][0] = (a[1][2] * a[2][0] - a[1][0] * a[2][2]) * inv;
+        out[1][1] = (a[0][0] * a[2][2] - a[0][2] * a[2][0]) * inv;
+        out[1][2] = (a[0][2] * a[1][0] - a[0][0] * a[1][2]) * inv;
+        out[2][0] = (a[1][0] * a[2][1] - a[1][1] * a[2][0]) * inv;
+        out[2][1] = (a[0][1] * a[2][0] - a[0][0] * a[2][1]) * inv;
+        out[2][2] = (a[0][0] * a[1][1] - a[0][1] * a[1][0]) * inv;
+        return true;
+    }
+};
+
+QuadMap squareToQuad(const double x[4], const double y[4]) {
+    // x/y are TL, TR, BR, BL in pixels.
+    QuadMap q{};
+    const double dx1 = x[1] - x[2], dx2 = x[3] - x[2], dx3 = x[0] - x[1] + x[2] - x[3];
+    const double dy1 = y[1] - y[2], dy2 = y[3] - y[2], dy3 = y[0] - y[1] + y[2] - y[3];
+    if (std::fabs(dx3) < 1e-9 && std::fabs(dy3) < 1e-9) {
+        q.m[0][0] = x[1] - x[0];
+        q.m[0][1] = x[2] - x[1];
+        q.m[0][2] = x[0];
+        q.m[1][0] = y[1] - y[0];
+        q.m[1][1] = y[2] - y[1];
+        q.m[1][2] = y[0];
+        q.m[2][0] = 0.0;
+        q.m[2][1] = 0.0;
+        q.m[2][2] = 1.0;
+        return q;
+    }
+    const double den = dx1 * dy2 - dx2 * dy1;
+    const double g = den != 0.0 ? (dx3 * dy2 - dx2 * dy3) / den : 0.0;
+    const double h = den != 0.0 ? (dx1 * dy3 - dx3 * dy1) / den : 0.0;
+    q.m[0][0] = x[1] - x[0] + g * x[1];
+    q.m[0][1] = x[3] - x[0] + h * x[3];
+    q.m[0][2] = x[0];
+    q.m[1][0] = y[1] - y[0] + g * y[1];
+    q.m[1][1] = y[3] - y[0] + h * y[3];
+    q.m[1][2] = y[0];
+    q.m[2][0] = g;
+    q.m[2][1] = h;
+    q.m[2][2] = 1.0;
+    return q;
+}
+}  // namespace
+
 void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, double fps, double extraAlpha,
                           double extraScale, double offX, double offY, double extraRot, int maskType,
                           double maskP, double blur) {
@@ -229,7 +288,7 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
     // at full speed.
     if (gradeNeutral(c.grade) && c.camera.empty() && c.anim.empty() && c.scale == 1.0 &&
         c.rotation == 0.0 && c.cropL <= 0.0001 && c.cropR <= 0.0001 && c.cropT <= 0.0001 &&
-        c.cropB <= 0.0001 &&
+        c.cropB <= 0.0001 && !c.pinActive() &&
         c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
         blur == 0.0 && c.blend == 0 && alpha >= 0.999 && !c.mask.active() &&
@@ -260,13 +319,49 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
 
     int x0 = std::max(0, (int)std::floor(left)), x1 = std::min(w, (int)std::ceil(left + drawW));
     int y0 = std::max(0, (int)std::floor(top)), y1 = std::min(h, (int)std::ceil(top + drawH));
+
+    // Corner pin: the four corners become a quad and every pixel is found
+    // through the inverse of the square-to-quad map, so the picture is warped
+    // in perspective rather than cropped or scaled.
+    double pinInv[3][3] = {{0}};
+    bool pinOn = false;
+    if (c.pinActive()) {
+        const double qx[4] = {left + c.pin[0] * w, left + drawW + c.pin[2] * w,
+                              left + drawW + c.pin[4] * w, left + c.pin[6] * w};
+        const double qy[4] = {top + c.pin[1] * h, top + c.pin[3] * h,
+                              top + drawH + c.pin[5] * h, top + drawH + c.pin[7] * h};
+        QuadMap fwd = squareToQuad(qx, qy);
+        pinOn = fwd.invert(pinInv);
+        if (pinOn) {
+            const double minX = std::min(std::min(qx[0], qx[1]), std::min(qx[2], qx[3]));
+            const double maxX = std::max(std::max(qx[0], qx[1]), std::max(qx[2], qx[3]));
+            const double minY = std::min(std::min(qy[0], qy[1]), std::min(qy[2], qy[3]));
+            const double maxY = std::max(std::max(qy[0], qy[1]), std::max(qy[2], qy[3]));
+            x0 = std::max(0, (int)std::floor(minX));
+            x1 = std::min(w, (int)std::ceil(maxX));
+            y0 = std::max(0, (int)std::floor(minY));
+            y1 = std::min(h, (int)std::ceil(maxY));
+        }
+    }
     for (int y = y0; y < y1; ++y) {
         for (int x = x0; x < x1; ++x) {
-            double dx = x + 0.5 - (left + drawW / 2.0);
-            double dy = y + 0.5 - (top + drawH / 2.0);
-            double rx = dx * cosR - dy * sinR + drawW / 2.0;
-            double ry = dx * sinR + dy * cosR + drawH / 2.0;
-            if (rx < 0 || ry < 0 || rx >= drawW || ry >= drawH) continue;
+            double rx, ry;
+            if (pinOn) {
+                const double X = x + 0.5, Y = y + 0.5;
+                const double ww = pinInv[2][0] * X + pinInv[2][1] * Y + pinInv[2][2];
+                if (std::fabs(ww) < 1e-9) continue;
+                const double u = (pinInv[0][0] * X + pinInv[0][1] * Y + pinInv[0][2]) / ww;
+                const double v = (pinInv[1][0] * X + pinInv[1][1] * Y + pinInv[1][2]) / ww;
+                if (u < 0.0 || u > 1.0 || v < 0.0 || v > 1.0) continue;
+                rx = u * drawW;
+                ry = v * drawH;
+            } else {
+                const double dx = x + 0.5 - (left + drawW / 2.0);
+                const double dy = y + 0.5 - (top + drawH / 2.0);
+                rx = dx * cosR - dy * sinR + drawW / 2.0;
+                ry = dx * sinR + dy * cosR + drawH / 2.0;
+                if (rx < 0 || ry < 0 || rx >= drawW || ry >= drawH) continue;
+            }
             // rx, ry run over the whole source; anything outside the crop
             // window is simply not drawn.
             double fx2 = rx / drawW * swFull, fy2 = ry / drawH * shFull;

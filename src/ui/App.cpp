@@ -2772,6 +2772,25 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // The corner pin tool: each corner is its own handle.
+            if (canvasTool_ == 3 && previewFrame_[2] > 0) {
+                if (Clip* pc2 = selectedClip()) {
+                    int xs[4], ys[4];
+                    pinCorners(*pc2, xs, ys);
+                    for (int i = 0; i < 4; ++i) {
+                        if (std::abs(ev.x - xs[i]) <= 12 && std::abs(ev.y - ys[i]) <= 12) {
+                            pushUndo();
+                            layerHandle_ = i;
+                            dragStartPinX_ = pc2->pin[i * 2];
+                            dragStartPinY_ = pc2->pin[i * 2 + 1];
+                            previewPanGrabX_ = ev.x;
+                            previewPanGrabY_ = ev.y;
+                            drag_ = Drag::LayerPin;
+                            return;
+                        }
+                    }
+                }
+            }
             // The crop tool: the four edges of the layer's box are the handles,
             // and a drag moves one of them. The file is never touched.
             if (canvasTool_ == 2 && previewFrame_[2] > 0 &&
@@ -2869,6 +2888,7 @@ void App::handleEvent(const InputEvent& ev) {
                     case 1: canvasTool_ = 0; break;
                     case 2: canvasTool_ = 1; break;
                     case 8: canvasTool_ = 2; break;
+                    case 9: canvasTool_ = 3; break;
                     case 3: zoomPreview(1.0 / 1.25, -1, -1); break;
                     case 5: zoomPreview(1.25, -1, -1); break;
                     case 6:   // fit: the whole frame, centred
@@ -3363,6 +3383,17 @@ void App::handleEvent(const InputEvent& ev) {
                 inspectorScroll_ = std::max(0, std::min((int)inspDragMax_,
                     off * (int)inspDragMax_ / std::max(1, (int)inspDragTrackH_)));
                 dirty_ = true;
+            } else if (drag_ == Drag::LayerPin) {
+                if (Clip* pc2 = selectedClip()) {
+                    const int ow = std::max(1, previewFrame_[2]);
+                    const int oh = std::max(1, previewFrame_[3]);
+                    const int i = std::max(0, std::min(3, layerHandle_));
+                    double nx = dragStartPinX_ + (double)(ev.x - (int)previewPanGrabX_) / ow;
+                    double ny = dragStartPinY_ + (double)(ev.y - (int)previewPanGrabY_) / oh;
+                    pc2->pin[i * 2] = std::max(-0.9, std::min(0.9, nx));
+                    pc2->pin[i * 2 + 1] = std::max(-0.9, std::min(0.9, ny));
+                    dirty_ = true;
+                }
             } else if (drag_ == Drag::LayerCrop) {
                 if (Clip* cc = selectedClip()) {
                     int cx2, cy2, hw2, hh2;
@@ -4535,6 +4566,7 @@ void App::drawPreview(Painter& p, const Layout& L) {
         chip(1, "تحديد", canvasTool_ == 0, 52);
         chip(2, "تحريك", canvasTool_ == 1, 52);
         chip(8, "قص", canvasTool_ == 2, 44);
+        chip(9, "منظور", canvasTool_ == 3, 58);
         tx2 += 10;
         chip(3, "-", false, 26);
         char zl[16];
@@ -4580,7 +4612,8 @@ void App::drawPreview(Painter& p, const Layout& L) {
             p.drawImageFit(previewBuf_.data(), fitW, fitH, ox, oy, ow, oh);
             // The transform overlay: the box, its eight handles and the rotation
             // arm, drawn on the picture it belongs to.
-            if (canvasTool_ == 0 || canvasTool_ == 2) drawTransformOverlay(p);
+            if (canvasTool_ == 0 || canvasTool_ == 2 || canvasTool_ == 3)
+                drawTransformOverlay(p);
             if (scopes_) {
                 // A small histogram in the corner: what the picture actually holds.
                 int hist[32] = {0};
@@ -5924,9 +5957,43 @@ Clip* App::clipUnderPreviewPoint(int mx, int my) {
     return nullptr;
 }
 
+void App::pinCorners(const Clip& c, int xs[4], int ys[4]) {
+    int cx, cy, hw, hh;
+    double rot;
+    layerBox(c, &cx, &cy, &hw, &hh, &rot);
+    const int ow = std::max(1, previewFrame_[2]);
+    const int oh = std::max(1, previewFrame_[3]);
+    const int lx = cx - hw, ty2 = cy - hh, rx = cx + hw, by = cy + hh;
+    xs[0] = lx + (int)std::lround(c.pin[0] * ow);
+    ys[0] = ty2 + (int)std::lround(c.pin[1] * oh);
+    xs[1] = rx + (int)std::lround(c.pin[2] * ow);
+    ys[1] = ty2 + (int)std::lround(c.pin[3] * oh);
+    xs[2] = rx + (int)std::lround(c.pin[4] * ow);
+    ys[2] = by + (int)std::lround(c.pin[5] * oh);
+    xs[3] = lx + (int)std::lround(c.pin[6] * ow);
+    ys[3] = by + (int)std::lround(c.pin[7] * oh);
+}
+
 void App::drawTransformOverlay(Painter& p) {
     Clip* c = selectedClip();
     if (!c || c->type == ClipType::Audio) return;
+    if (canvasTool_ == 3) {
+        // The pin tool shows the quad it will warp the picture into, with a
+        // square on each corner.
+        int xs[4], ys[4];
+        pinCorners(*c, xs, ys);
+        const uint32_t pinLine = rgb(0xf0, 0xc8, 0x8a);
+        for (int i = 0; i < 4; ++i) {
+            int j = (i + 1) % 4;
+            p.line(xs[i], ys[i], xs[j], ys[j], pinLine);
+        }
+        for (int i = 0; i < 4; ++i) {
+            p.fillRect(xs[i] - 5, ys[i] - 5, 10, 10, rgb(0xf2, 0xf6, 0xfa));
+            p.fillRect(xs[i] - 5, ys[i] - 5, 10, 1, pinLine);
+            p.fillRect(xs[i] - 5, ys[i] + 4, 10, 1, pinLine);
+        }
+        return;
+    }
     if (canvasTool_ == 2) {
         // The crop tool marks the four edges it can pull in, and shows how much
         // is already taken off each side.

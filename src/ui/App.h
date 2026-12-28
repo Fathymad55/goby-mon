@@ -292,6 +292,36 @@ public:
     double previewZoomForTest() const { return previewZoom_; }
     double previewPanForTest() const { return previewPanX_; }
     // A crop drag on the left edge of the selected layer, driven by the mouse.
+    void pinDragForTest(int corner, int dx, int dy) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        Clip* c = selectedClip();
+        if (!c) return;
+        int xs[4], ys[4];
+        pinCorners(*c, xs, ys);
+        canvasTool_ = 3;
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = xs[corner];
+        down.y = ys[corner];
+        handleEvent(down);
+        InputEvent move;
+        move.type = InputEvent::MouseMove;
+        move.x = xs[corner] + dx;
+        move.y = ys[corner] + dy;
+        handleEvent(move);
+        InputEvent up;
+        up.type = InputEvent::MouseUp;
+        up.button = 1;
+        up.x = xs[corner] + dx;
+        up.y = ys[corner] + dy;
+        handleEvent(up);
+        canvasTool_ = 0;
+    }
+
     void cropDragForTest(int dx) {
         width_ = 1280;
         height_ = 800;
@@ -802,6 +832,7 @@ private:
         LayerScale,  // dragging one of its handles
         LayerRotate, // dragging its rotation handle
         LayerCrop,   // dragging one of the crop edges
+        LayerPin,    // dragging one corner of a corner-pinned layer
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
         MaskBox,     // dragging the mask inside the program monitor
@@ -829,6 +860,11 @@ private:
     // every step is computed from the press and nothing drifts.
     int layerHandle_ = -1;          // 0..7 around the box, 8 is the rotation handle
     double dragStartCrop_ = 0.0;
+    // Where a corner was when the pin drag started, in frame fractions.
+    double dragStartPinX_ = 0.0, dragStartPinY_ = 0.0;
+    // The four corners of a pinned layer on screen, for drawing and hit-testing.
+    void pinCorners(const Clip& c, int xs[4], int ys[4]);
+
     double dragStartPosX_ = 0.5, dragStartPosY_ = 0.5;
     double dragStartScale_ = 1.0, dragStartRot_ = 0.0;
     double dragStartDist_ = 1.0, dragStartAngle_ = 0.0;

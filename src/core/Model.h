@@ -4,6 +4,7 @@
 #include "core/Chart.h"
 #include "../media/AudioFx.h"
 
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -228,6 +229,16 @@ struct Clip {
     Chart chart;                    // used when type == ClipType::Chart
 
     // Layer transform, in frame fractions, plus how it mixes with what is under it.
+    // Corner pin: each corner can be pulled anywhere, in fractions of the
+    // frame, which turns the layer into a perspective quad. All zero means the
+    // layer is the plain rectangle it always was.
+    double pin[8] = {0, 0, 0, 0, 0, 0, 0, 0};   // dx,dy per corner: TL, TR, BR, BL
+    bool pinActive() const {
+        for (double v : pin)
+            if (std::fabs(v) > 0.0005) return true;
+        return false;
+    }
+
     // Crop, as fractions of the source taken off each side. A crop never
     // touches the file: it changes the window the compositor samples.
     double cropL = 0.0, cropR = 0.0, cropT = 0.0, cropB = 0.0;
