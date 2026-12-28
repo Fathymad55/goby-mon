@@ -3387,6 +3387,7 @@ int main(int argc, char** argv) {
     std::string dumpPpm;
     std::string abPrefix;
     std::string skinMatrixDir;
+    std::string realMatrixDir;
     int benchFrames = 0;
     std::string exportPath;
     std::string textOverlay;
@@ -3443,6 +3444,7 @@ int main(int argc, char** argv) {
         else if (a == "--ab-chroma" && i + 1 < argc) abPrefix = argv[++i];
         else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
+        else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
             fprintf(stderr,
                     "usage: goby-native [--media a.mp4 b.mp4] [--size W H] [--play] "
@@ -3519,6 +3521,113 @@ int main(int argc, char** argv) {
         ev.type = goby::InputEvent::KeyDown;
         ev.key = goby::Key::Space;
         app.handleEvent(ev);
+    }
+
+    if (!realMatrixDir.empty()) {
+        // The shipped preset against real footage, not against a graded take:
+        // open-licence clips of people on a real green backdrop (see
+        // docs/THIRD-PARTY-MEDIA.md). Five cases, light to dark skin, one bright
+        // green, one dark olive, one wrinkled fabric lit badly. The face box is
+        // where the skin tone is read; the whole frame is where the key is
+        // measured.
+        struct RealCase {
+            const char* label;
+            const char* tone;
+            const char* file;
+            int fx0, fy0, fx1, fy1;
+        };
+        const RealCase cases[] = {
+            {"light-clean", "light", "real-light-clean.mp4", 278, 100, 322, 145},
+            {"light-olive", "light", "real-light-olive.mp4", 352, 62, 400, 112},
+            {"medium-fabric", "medium", "real-medium-fabric.mp4", 250, 50, 300, 110},
+            {"medium-red", "medium", "real-medium-red.mp4", 300, 85, 345, 130},
+            {"dark-clean", "dark", "real-dark-clean.mp4", 482, 68, 518, 115},
+        };
+        std::string dir = mediaA;
+        size_t slash = dir.find_last_of('/');
+        dir = slash != std::string::npos ? dir.substr(0, slash + 1) : std::string();
+        const int SW = 640, SH = 360;
+        auto renderReal = [&](const std::string& path, bool fix, std::vector<uint32_t>& buf) {
+            goby::TimelineModel m;
+            int tr = m.addTrack(goby::TrackKind::Video);
+            goby::Clip cl;
+            cl.srcPath = path;
+            cl.duration = 6.0;
+            m.tracks[tr].clips.push_back(cl);
+            goby::Grade& g = m.tracks[tr].clips[0].grade;
+            g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;
+            if (fix) {
+                goby::applyChromaDefaults(g);
+                if (const char* tol = std::getenv("GOBY_KEY_TOL")) g.keyTolerance = atof(tol);
+            } else {
+                g.keyTolerance = 0.0;
+            }
+            buf.assign((size_t)SW * SH, 0xff000000u);
+            goby::Painter pp(buf.data(), SW, SH);
+            goby::Compositor comp;
+            comp.render(m, 1.0, pp, SW, SH, 30.0);
+        };
+        auto writePpmWH = [&](const std::string& path, const std::vector<uint32_t>& buf,
+                              int w, int h) {
+            if (FILE* f = fopen(path.c_str(), "wb")) {
+                fprintf(f, "P6\n%d %d\n255\n", w, h);
+                for (int i = 0; i < w * h; ++i) {
+                    uint32_t px = buf[(size_t)i];
+                    unsigned char o[3] = {(unsigned char)((px >> 16) & 255),
+                                          (unsigned char)((px >> 8) & 255),
+                                          (unsigned char)(px & 255)};
+                    fwrite(o, 1, 3, f);
+                }
+                fclose(f);
+            }
+        };
+        printf("case\ttone\tgreen_before\tgreen_after\tkept_before\tkept_after\t"
+               "face_luma_before\tface_luma_after\tface_green_before\tface_green_after\n");
+        for (const RealCase& rc : cases) {
+            std::vector<uint32_t> a, b;
+            renderReal(dir + rc.file, false, a);
+            renderReal(dir + rc.file, true, b);
+            int greenA = 0, greenB = 0, keptA = 0, keptB = 0;
+            double lumaA = 0.0, lumaB = 0.0, gexA = 0.0, gexB = 0.0;
+            int faceN = 0;
+            for (int y = 0; y < SH; ++y) {
+                for (int x = 0; x < SW; ++x) {
+                    uint32_t pa = a[(size_t)y * SW + x], pb = b[(size_t)y * SW + x];
+                    int ar = (pa >> 16) & 255, ag = (pa >> 8) & 255, ab = pa & 255;
+                    int br = (pb >> 16) & 255, bg = (pb >> 8) & 255, bb = pb & 255;
+                    if (ag - std::max(ar, ab) > 10) ++greenA;
+                    if (bg - std::max(br, bb) > 10) ++greenB;
+                    if (pa & 0x00ffffffu) ++keptA;
+                    if (pb & 0x00ffffffu) ++keptB;
+                    if (x >= rc.fx0 && x < rc.fx1 && y >= rc.fy0 && y < rc.fy1) {
+                        lumaA += 0.299 * ar + 0.587 * ag + 0.114 * ab;
+                        lumaB += 0.299 * br + 0.587 * bg + 0.114 * bb;
+                        gexA += ag - std::max(ar, ab);
+                        gexB += bg - std::max(br, bb);
+                        ++faceN;
+                    }
+                }
+            }
+            double fa = faceN ? lumaA / faceN : 0.0, fb = faceN ? lumaB / faceN : 0.0;
+            double xa = faceN ? gexA / faceN : 0.0, xb = faceN ? gexB / faceN : 0.0;
+            printf("%s\t%s\t%d\t%d\t%d\t%d\t%.1f\t%.1f\t%.1f\t%.1f\n", rc.label, rc.tone,
+                   greenA, greenB, keptA, keptB, fa, fb, xa, xb);
+            writePpmWH(realMatrixDir + "/real-" + rc.label + "-before.ppm", a, SW, SH);
+            writePpmWH(realMatrixDir + "/real-" + rc.label + "-after.ppm", b, SW, SH);
+            // The face at 3x, before and after, so the skin can be looked at.
+            const int fw = rc.fx1 - rc.fx0, fh = rc.fy1 - rc.fy0;
+            std::vector<uint32_t> ca((size_t)fw * 3 * fh * 3), cb((size_t)fw * 3 * fh * 3);
+            for (int y = 0; y < fh * 3; ++y) {
+                for (int x = 0; x < fw * 3; ++x) {
+                    int sx = rc.fx0 + x / 3, sy = rc.fy0 + y / 3;
+                    ca[(size_t)y * fw * 3 + x] = a[(size_t)sy * SW + sx];
+                    cb[(size_t)y * fw * 3 + x] = b[(size_t)sy * SW + sx];
+                }
+            }
+            writePpmWH(realMatrixDir + "/real-" + rc.label + "-face-before.ppm", ca, fw * 3, fh * 3);
+            writePpmWH(realMatrixDir + "/real-" + rc.label + "-face-after.ppm", cb, fw * 3, fh * 3);
+        }
+        return 0;
     }
 
     if (!skinMatrixDir.empty()) {

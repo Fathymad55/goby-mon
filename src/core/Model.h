@@ -286,6 +286,11 @@ void chromaDespill(const Grade& g, double& r, double& g_, double& b, double keep
 // in a ring around the pixel, so a fringe on the subject's edge is cut with the
 // backdrop. Reads the source frame itself, so preview and export agree.
 double chromaErodeAlpha(const Grade& g, const uint32_t* px, int w, int h, int x, int y);
+
+// The shipped default for background removal, in one place: the panel's reset
+// button, the key on/off switch and every measurement run read this, so the
+// setting that was tested is the setting people get.
+void applyChromaDefaults(Grade& g);
 // The optional skin correction: pulls the green out of skin tones and pushes a
 // little magenta, keeping the pixel's brightness. A no-op at amount 0.
 void chromaSkinFix(double amount, double& r, double& g, double& b);

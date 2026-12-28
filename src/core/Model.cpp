@@ -263,6 +263,23 @@ void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep
     }
 }
 
+void applyChromaDefaults(Grade& g) {
+    // Measured, not guessed: this is the setting that came out clean on every
+    // skin tone and both lights in the tone matrix, so the first result is
+    // usable without anyone touching a slider. The key colour is left alone:
+    // it is the eyedropper's own control, and a reset must not throw away the
+    // colour someone picked off their backdrop.
+    g.keyTolerance = 0.55;
+    g.keySoftness = 0.08;
+    g.keySpill = 0.60;
+    g.keySpillRange = 0.55;
+    g.keyGrow = 0.0;
+    g.keyErode = 2.0;
+    g.keyDespillWidth = 3.0;
+    g.keyDespillEdge = 1.0;
+    g.skinFix = 1.0;
+}
+
 double matteAlpha(const Clip& c, double x, double y, double local,
                   double r, double g, double b) {
     // The key is the base. The manual regions then refine it, so Restore puts

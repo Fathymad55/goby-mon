@@ -2437,15 +2437,7 @@ void App::runAction(int action) {
     } else if (action == ActChromaDefaults) {
         if (Clip* c = selectedClip()) {
             pushUndo();
-            c->grade.keyTolerance = 0.55;
-            c->grade.keySoftness = 0.08;
-            c->grade.keySpill = 0.60;
-            c->grade.keySpillRange = 0.55;
-            c->grade.keyGrow = 0.0;
-            c->grade.keyErode = 2.0;
-            c->grade.keyDespillWidth = 3.0;
-            c->grade.keyDespillEdge = 1.0;
-            c->grade.skinFix = 1.0;
+            goby::applyChromaDefaults(c->grade);
             exportStatus_ = "إعدادات الكروما رجعت للافتراضى";
             dirty_ = true;
         }
@@ -2459,13 +2451,7 @@ void App::runAction(int action) {
                 // The tested preset, not an arbitrary number: this is the setting
                 // that came out clean on every skin tone and both lights in the
                 // matrix, so the first result is usable without any adjusting.
-                c->grade.keyTolerance = 0.55;
-                c->grade.keySoftness = 0.08;
-                c->grade.keySpill = 0.60;
-                c->grade.keyErode = 2.0;
-                c->grade.keyDespillWidth = 3.0;
-                c->grade.keyDespillEdge = 1.0;
-                c->grade.skinFix = 1.0;
+                goby::applyChromaDefaults(c->grade);
                 exportStatus_ = "الكى شغال بالإعداد الافتراضى";
             }
         }
