@@ -4628,6 +4628,8 @@ int main(int argc, char** argv) {
     int startCanvasBg = 0;         // --canvas-bg: the surface behind the frame
     bool startPreviewFull = false; // --preview-full: the picture alone at start
     bool startKeepPitch = false;   // --keep-pitch: the shot shows the row switched on
+    bool startLight = false;       // --light x y: a canvas light for the shot
+    double lightX = 0.35, lightY = 0.3;
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -4691,6 +4693,10 @@ int main(int argc, char** argv) {
         else if (a == "--canvas-bg" && i + 1 < argc) startCanvasBg = atoi(argv[++i]);
         else if (a == "--preview-full") startPreviewFull = true;
         else if (a == "--keep-pitch") startKeepPitch = true;
+        else if (a == "--light") {
+            startLight = true;
+            if (i + 2 < argc) { lightX = atof(argv[++i]); lightY = atof(argv[++i]); }
+        }
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -4741,6 +4747,7 @@ int main(int argc, char** argv) {
     if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
     for (int i = 0; i < startCanvasBg; ++i) app.setCanvasOptionForTest(2);
     if (startPreviewFull) app.setPreviewFullForTest(true);
+    if (startLight) app.setLightForTest(true, lightX, lightY, 1.2);
     if (startKeepPitch) {
         app.selectFirstClipForTest();
         app.runActionForTest(goby::ActKeepPitch);
