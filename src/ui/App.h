@@ -291,6 +291,23 @@ public:
     int trackHeightForTest() const { return trackH_; }
     int trackCountForTest() const { return (int)model_.tracks.size(); }
     int rulerHeightForTest() const { return layout().rulerH; }
+    void setTrackPanForTest(int i, double v) {
+        if (i >= 0 && i < (int)model_.tracks.size()) model_.tracks[i].pan = v;
+    }
+    double trackPanForTest(int i) const {
+        return i >= 0 && i < (int)model_.tracks.size() ? model_.tracks[i].pan : 0.0;
+    }
+    void setClipPanForTest(double v) {
+        if (Clip* c = selectedClip()) c->pan = v;
+    }
+    double clipPanForTest() {
+        Clip* c = selectedClip();
+        return c ? c->pan : 0.0;
+    }
+    void pushUndoForTest() { pushUndo(); }
+    void undoForTest() { undoStep(); }
+    void redoForTest() { redoStep(); }
+    int panChipCountForTest() { return (int)panChip_.size(); }
     int leftPanelWidthForTest(int w) {
         width_ = w;
         return layout().leftW;
@@ -610,12 +627,17 @@ private:
         None, Clip, Scrub, TrimLeft, TrimRight, Layer, AnimStart, AnimEnd, Slider,
         Rubber,      // marquee over empty lane space: selects every clip it touches
         TrackHeight, // dragging the divider under a track head
+        TrackPan,    // dragging a track's pan chip left or right
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
         MaskBox,     // dragging the mask inside the program monitor
         MediaItem    // dragging a file out of the media bin onto a track
     };
     Drag drag_ = Drag::None;
+    // The pan chips drawn in the track heads, recorded with their rect so a
+    // press lands on the control the user sees.
+    struct PanChip { int track, x, y, w, h; };
+    std::vector<PanChip> panChip_;
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
     bool dragMoved_ = false;

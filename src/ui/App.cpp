@@ -2772,6 +2772,19 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // A pan chip is a control: pressing it starts a drag of that layer's
+            // pan, and the drag is one undo step.
+            for (const auto& pc : panChip_) {
+                if (ev.x < pc.x || ev.x >= pc.x + pc.w || ev.y < pc.y || ev.y >= pc.y + pc.h) continue;
+                if (pc.track < 0 || pc.track >= (int)model_.tracks.size()) break;
+                pushUndo();
+                drag_ = Drag::TrackPan;
+                dragTrack_ = pc.track;
+                dragGrab_ = ev.x;
+                sliderStartVal_ = model_.tracks[pc.track].pan;
+                dirty_ = true;
+                return;
+            }
             // An open tool owns its panel: a click there is the tool's, and the
             // editor does not also treat it as a click on the timeline.
             if (toolTakesMouse(ev.x, ev.y, true, ev.shift)) break;
@@ -3076,10 +3089,12 @@ void App::handleEvent(const InputEvent& ev) {
                         if (!hit->locked) {
                             if (ev.y >= cy2 && ev.y < cy2 + 14) {
                                 if (std::abs(ev.x - x0c) <= 10) {
+                                    pushUndo();
                                     fadeDrag_ = 1;
                                     break;
                                 }
                                 if (std::abs(ev.x - (x0c + cw2)) <= 10) {
+                                    pushUndo();
                                     fadeDrag_ = 2;
                                     break;
                                 }
@@ -3217,6 +3232,14 @@ void App::handleEvent(const InputEvent& ev) {
                 inspectorScroll_ = std::max(0, std::min((int)inspDragMax_,
                     off * (int)inspDragMax_ / std::max(1, (int)inspDragTrackH_)));
                 dirty_ = true;
+            } else if (drag_ == Drag::TrackPan) {
+                if (dragTrack_ >= 0 && dragTrack_ < (int)model_.tracks.size()) {
+                    double v = sliderStartVal_ + (double)(ev.x - (int)dragGrab_) / 70.0;
+                    v = std::max(-1.0, std::min(1.0, v));
+                    if (std::fabs(v) < 0.06) v = 0.0;   // the middle has a detent
+                    model_.tracks[dragTrack_].pan = v;
+                    dirty_ = true;
+                }
             } else if (drag_ == Drag::Slider) {
                 int dx = ev.x - (int)dragGrab_;
                 double want = sliderValueFromDrag(sliderStartVal_, sliderLo_, sliderHi_,
@@ -5531,6 +5554,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     // The transport row above ends with its own clip still set; clearing it here
     // is what lets the ruler numbers, the track names and the clip labels draw.
     p.clearClip();
+    panChip_.clear();
     int top = L.timelineTop;
     int lanesTop = top + L.rulerH;
     // A strip along the bottom of the timeline belongs to the horizontal
@@ -5758,10 +5782,29 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             if (tr.kind == TrackKind::Audio)
                 drawIcon(p, Icon::Mic, colX, ty + 5, 14, rgb(0xa8, 0xb0, 0xba));
             colX += 16;
-            if (trackH_ >= 46 && colX < L.laneX - 20) {
+            // Pan for the whole layer: C in the middle, L## / R## when it sits
+            // to a side. Dragging it moves the row across the field; the value
+            // lives in the project and the mixer obeys it.
+            if (trackH_ >= 44) {
+                // Right-aligned in the head, so it always has room however many
+                // switches a row carries.
+                int pw = 54;
+                int px2 = L.laneX - 8 - pw, py2 = ty + trackH_ - 21;
+                bool centred = std::fabs(tr.pan) < 0.02;
+                char pl[12];
+                if (centred) snprintf(pl, sizeof pl, "C");
+                else snprintf(pl, sizeof pl, "%s%02d", tr.pan < 0 ? "L" : "R",
+                              (int)std::lround(std::fabs(tr.pan) * 100));
+                p.fillRoundRect(px2, py2, pw, 16, 4,
+                                centred ? rgb(0x33, 0x37, 0x3d) : rgb(0x2c, 0x4a, 0x38));
+                p.textCentered(pl, px2 + pw / 2, py2 + 2, 10,
+                               centred ? rgb(0xa8, 0xb0, 0xba) : rgb(0xa8, 0xe6, 0xc2), true);
+                panChip_.push_back({i, px2, py2, pw, 16});
+            }
+            if (trackH_ >= 46 && colX < L.laneX - 30) {
                 char info[32];
-                snprintf(info, sizeof info, "%d", (int)tr.clips.size());
-                p.textRight(info, L.laneX - 8, ty + 6, 10, rgb(0x76, 0x7e, 0x88));
+                snprintf(info, sizeof info, "%d مقطع", (int)tr.clips.size());
+                p.text(info, colX, ty + trackH_ - 19, 10, rgb(0x76, 0x7e, 0x88));
             }
         }
 

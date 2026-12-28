@@ -121,6 +121,13 @@ void processClipAudio(const Clip& c, std::vector<float>& s) {
     }
 }
 
+void trackPanGains(double volume, double pan, double* left, double* right) {
+    double p = std::max(-1.0, std::min(1.0, pan));
+    double g = std::max(0.0, volume);
+    *left = g * std::cos((p + 1.0) * 3.14159265358979 / 4.0);
+    *right = g * std::sin((p + 1.0) * 3.14159265358979 / 4.0);
+}
+
 void mixTimeline(const TimelineModel& model, std::vector<float>& mix) {
     size_t frames = (size_t)std::ceil(model.duration() * kMixRate);
     mix.assign(frames * kMixChannels, 0.0f);
@@ -153,10 +160,8 @@ void mixTimeline(const TimelineModel& model, std::vector<float>& mix) {
         if (!busUsed) continue;
 
         // Fader, pan (constant power) and the master fader on the way out.
-        double vol = tr.volume * model.masterVolume;
-        double pan = std::max(-1.0, std::min(1.0, tr.pan));
-        double leftGain = vol * std::cos((pan + 1.0) * 3.14159265358979 / 4.0);
-        double rightGain = vol * std::sin((pan + 1.0) * 3.14159265358979 / 4.0);
+        double leftGain = 0.0, rightGain = 0.0;
+        trackPanGains(tr.volume * model.masterVolume, tr.pan, &leftGain, &rightGain);
         for (size_t i = 0; i < frames; ++i) {
             mix[i * 2] += (float)(bus[i * 2] * leftGain);
             mix[i * 2 + 1] += (float)(bus[i * 2 + 1] * rightGain);

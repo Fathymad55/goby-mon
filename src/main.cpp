@@ -1392,6 +1392,50 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                   energy(allMuted) < energy(loud) * 0.02 && energy(allHidden) < energy(loud) * 0.02,
               "mute and hide really remove the sound", mdet2);
 
+        // Pan: the law on its own, then a real mix. A layer that sits left must
+        // put its sound on the left channel, and the middle must stay balanced.
+        {
+            double l = 0.0, r = 0.0;
+            goby::trackPanGains(1.0, 0.0, &l, &r);
+            double cl = l, cr = r;
+            goby::trackPanGains(1.0, -1.0, &l, &r);
+            double hlL = l, hlR = r;
+            goby::trackPanGains(1.0, 1.0, &l, &r);
+            double hrL = l, hrR = r;
+            char pdet[220];
+            snprintf(pdet, sizeof pdet,
+                     "centre %.2f/%.2f, hard left %.2f/%.2f, hard right %.2f/%.2f",
+                     cl, cr, hlL, hlR, hrL, hrR);
+            check(std::fabs(cl - 0.7071) < 0.01 && std::fabs(cr - 0.7071) < 0.01 &&
+                      hlL > 0.99 && hlR < 0.01 && hrL < 0.01 && hrR > 0.99,
+                  "the pan law centres a layer on both sides and puts a hard pan on one",
+                  pdet);
+
+            auto sideEnergy = [](const std::vector<float>& v, int side) {
+                double e = 0.0;
+                for (size_t i = (size_t)side; i < v.size(); i += 2) e += std::fabs((double)v[i]);
+                return e;
+            };
+            goby::TimelineModel pm = goby::TimelineModel::demoProject(mediaA, mediaB);
+            pm.tracks[2].pan = 0.0;
+            std::vector<float> centreMix;
+            goby::mixTimeline(pm, centreMix);
+            pm.tracks[2].pan = -1.0;
+            std::vector<float> leftMix;
+            goby::mixTimeline(pm, leftMix);
+            pm.tracks[2].pan = 1.0;
+            std::vector<float> rightMix;
+            goby::mixTimeline(pm, rightMix);
+            double cL = sideEnergy(centreMix, 0), cR = sideEnergy(centreMix, 1);
+            double lL = sideEnergy(leftMix, 0), lR = sideEnergy(leftMix, 1);
+            double rL = sideEnergy(rightMix, 0), rR = sideEnergy(rightMix, 1);
+            char pmdet[240];
+            snprintf(pmdet, sizeof pmdet, "centre %.0f/%.0f, left %.0f/%.0f, right %.0f/%.0f",
+                     cL, cR, lL, lR, rL, rR);
+            check(cL > 1.0 && std::fabs(cL - cR) < cL * 0.05 && lL > lR * 1.5 && rR > rL * 1.5,
+                  "a layer's pan really moves its sound across the mix", pmdet);
+        }
+
         // Lock: the model refuses edits on a locked track.
         goby::TimelineModel lm = goby::TimelineModel::demoProject(mediaA, mediaB);
         bool unlockedBefore = lm.locked(1);
@@ -2991,6 +3035,45 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 char odet[80];
                 snprintf(odet, sizeof odet, "%d ruler texts under the zoom cluster", of);
                 check(of == 0, "no ruler number runs under the zoom control", odet);
+
+                // Pan is an edit like any other: undo puts it back and redo
+                // brings it forward, for a clip and for a whole layer.
+                {
+                    t.selectFirstClipForTest();
+                    t.pushUndoForTest();
+                    t.setClipPanForTest(-0.8);
+                    double cSet = t.clipPanForTest();
+                    t.undoForTest();
+                    t.selectFirstClipForTest();
+                    double cUndo = t.clipPanForTest();
+                    t.redoForTest();
+                    t.selectFirstClipForTest();
+                    double cRedo = t.clipPanForTest();
+                    double t0 = t.trackPanForTest(2);
+                    t.pushUndoForTest();
+                    t.setTrackPanForTest(2, -1.0);
+                    double tSet = t.trackPanForTest(2);
+                    t.undoForTest();
+                    double tUndo = t.trackPanForTest(2);
+                    t.redoForTest();
+                    double tRedo = t.trackPanForTest(2);
+                    char udet[220];
+                    snprintf(udet, sizeof udet,
+                             "clip set %.2f undo %.2f redo %.2f, layer set %.2f undo %.2f redo %.2f",
+                             cSet, cUndo, cRedo, tSet, tUndo, tRedo);
+                    check(std::fabs(cSet + 0.8) < 0.001 && std::fabs(cUndo) < 0.001 &&
+                              std::fabs(cRedo + 0.8) < 0.001 && std::fabs(tSet + 1.0) < 0.001 &&
+                              std::fabs(tUndo - t0) < 0.001 && std::fabs(tRedo + 1.0) < 0.001,
+                          "a pan change undoes and redoes, on a clip and on a layer", udet);
+
+                    // The layer pan chip is really on screen, one per track.
+                    t.drawnTextsForTest(1280, 800);
+                    int chips = t.panChipCountForTest();
+                    int rows = t.trackCountForTest();
+                    char chipdet[80];
+                    snprintf(chipdet, sizeof chipdet, "%d chips for %d tracks", chips, rows);
+                    check(chips == rows, "every track head carries a pan control", chipdet);
+                }
 
             }
 

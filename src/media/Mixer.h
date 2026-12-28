@@ -22,6 +22,11 @@ void processClipAudio(const Clip& c, std::vector<float>& samples);
 // Sums every audio-bearing clip through its track's fader, pan, mute and solo.
 void mixTimeline(const TimelineModel& model, std::vector<float>& mix);
 
+// The gain a track's pan puts on each side, with its fader folded in. Constant
+// power: centre is 0.707 on both sides, hard left is 1 and 0. A track pan is
+// per layer, on top of whatever each clip's own pan already did.
+void trackPanGains(double volume, double pan, double* left, double* right);
+
 bool writeWav16(const std::string& path, const std::vector<float>& samples, int rate, int channels);
 
 // Beat times (seconds) found in a mono-summed buffer.
