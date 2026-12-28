@@ -3532,6 +3532,47 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                      fullMs, partMs, 100.0 * partMs / std::max(0.001, fullMs));
                             check(partMs < fullMs * 0.95,
                                   "a partial repaint costs less than a full one", ptdet);
+
+                        // The inspector scrolls: its content is taller than the
+                        // panel, the wheel moves it, it stops at the end, and it
+                        // comes back to exactly the pixels it started on.
+                        {
+                            t.setPreviewFullForTest(false);
+                            t.wheelOverInspectorForTest(0);
+                            int view = t.inspectorViewHeightForTest();
+                            int content = t.inspectorContentHeightForTest();
+                            int s0 = t.inspectorScrollForTest();
+                            uint64_t p0 = t.bandChecksumForTest(1280 - 268, 60, 268, 300);
+                            t.wheelOverInspectorForTest(-2);
+                            int s1 = t.inspectorScrollForTest();
+                            uint64_t p1 = t.bandChecksumForTest(1280 - 268, 60, 268, 300);
+                            t.wheelOverInspectorForTest(-200);   // far past the end
+                            int sEnd = t.inspectorScrollForTest();
+                            t.wheelOverInspectorForTest(200);    // back to the top
+                            int sTop = t.inspectorScrollForTest();
+                            uint64_t p2 = t.bandChecksumForTest(1280 - 268, 60, 268, 300);
+                            char scdet[240];
+                            snprintf(scdet, sizeof scdet,
+                                     "content %d view %d, scroll %d -> %d -> %d -> %d, pixels %d/%d",
+                                     content, view, s0, s1, sEnd, sTop, (int)(p0 != p1),
+                                     (int)(p0 == p2));
+                            check(content > view && s1 > s0 && sEnd > s1 && sTop == 0 && p0 != p1 &&
+                                      p0 == p2,
+                                  "the inspector scrolls through its content and stops at both ends",
+                                  scdet);
+                            // The side panels are not fixed slabs: a wider window
+                            // gives the extra room to the picture.
+                            int narrowLeft = t.leftPanelWidthForTest(1024);
+                            int wideLeft = t.leftPanelWidthForTest(1920);
+                            int narrowRight = t.rightPanelWidthForTest(1024);
+                            int wideRight = t.rightPanelWidthForTest(1920);
+                            char wdet[200];
+                            snprintf(wdet, sizeof wdet, "left %d/%d, right %d/%d", narrowLeft,
+                                     wideLeft, narrowRight, wideRight);
+                            check(wideLeft > narrowLeft && wideRight > narrowRight &&
+                                      wideLeft <= 300 && wideRight <= 340,
+                                  "the side panels take a little more room on a wider window", wdet);
+                        }
                         }
                     }
 

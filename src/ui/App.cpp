@@ -220,6 +220,11 @@ App::Layout App::layout() const {
     L.transportTop = L.timelineTop - L.transportH;
     L.contentTop = L.headerH + L.menuH;
     L.contentBottom = L.transportTop;
+    // The side panels grow a little with the window and give the picture the
+    // extra room: a fixed width wastes a wide screen on empty panel, and a
+    // narrow window must still leave the picture usable.
+    L.leftW = std::max(220, std::min(300, width_ * 19 / 100));
+    L.rightW = std::max(250, std::min(340, width_ * 21 / 100));
     L.previewX = L.leftW;
     L.previewW = width_ - L.leftW - L.rightW;
     L.previewY = L.contentTop;

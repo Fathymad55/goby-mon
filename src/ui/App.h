@@ -485,6 +485,28 @@ public:
     int canvasBgForTest() const { return model_.canvasBg; }
     void setPreviewFullForTest(bool on) { previewFull_ = on; dirty_ = true; }
     bool lastDrawPartialForTest() const { return lastDrawPartial_; }
+    int inspectorScrollForTest() const { return inspectorScroll_; }
+    int inspectorContentHeightForTest() const { return inspectorContentH_; }
+    int inspectorViewHeightForTest() const { return inspectorViewH_; }
+    // The wheel over the inspector, driven as wheel events at its own column.
+    void wheelOverInspectorForTest(int notches) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        Layout L = layout();
+        int x = width_ - L.rightW / 2;
+        int y = L.contentTop + 120;
+        for (int i = 0; i < std::abs(notches); ++i) {
+            InputEvent ev;
+            ev.type = InputEvent::Wheel;
+            ev.x = x;
+            ev.y = y;
+            ev.wheel = notches > 0 ? 1 : -1;
+            handleEvent(ev);
+            draw();
+        }
+    }
     void setPlayheadForTest(double t) {
         model_.playhead = t;
         dirty_ = true;
