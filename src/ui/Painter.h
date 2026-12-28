@@ -111,7 +111,22 @@ public:
     struct TextBox {
         int x = 0, y = 0, w = 0, h = 0;
         int region = 0;
+        std::string what;   // what was written, for the layout trace
     };
+    // A panel clips what it draws: content that has scrolled past its edge is
+    // not drawn over the next panel, and the layout check does not see it.
+    void setClip(int x, int y, int w, int h) {
+        clip_ = true;
+        clipX_ = x; clipY_ = y; clipW_ = w; clipH_ = h;
+    }
+    void clearClip() { clip_ = false; }
+    bool clipped(int x, int y, int w, int h) const {
+        if (!clip_) return false;
+        return x + w <= clipX_ || y + h <= clipY_ || x >= clipX_ + clipW_ ||
+               y >= clipY_ + clipH_;
+    }
+    bool clip_ = false;
+    int clipX_ = 0, clipY_ = 0, clipW_ = 0, clipH_ = 0;
     void setTextRegion(int region) { textRegion_ = region; }
     const std::vector<TextBox>& textBoxes() const { return textBoxes_; }
     void clearTextBoxes() { textBoxes_.clear(); }

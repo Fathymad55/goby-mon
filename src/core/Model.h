@@ -319,6 +319,11 @@ public:
     double masterVolume = 1.0;
 
     Seconds duration() const;
+    // The span that actually holds something: the first clip's start and the
+    // last clip's end. Exporting, playing and the GIF all work on this, so a
+    // timeline that is longer than its content never exports empty time.
+    struct Range { Seconds start = 0.0, end = 0.0; };
+    Range contentRange() const;
 
     // A clip id nothing else in the project uses. Ids were built from the
     // track's own clip count, so two clips on two tracks could share one and

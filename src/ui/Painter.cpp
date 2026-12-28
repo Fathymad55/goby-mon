@@ -19,6 +19,7 @@ void Painter::clear(uint32_t color) {
 }
 
 void Painter::fillRect(int x, int y, int w, int h, uint32_t color) {
+    if (clipped(x, y, w, h)) return;
     int x0 = std::max(0, x), y0 = std::max(0, y);
     int x1 = std::min(w_, x + w), y1 = std::min(h_, y + h);
     for (int yy = y0; yy < y1; ++yy) {
@@ -302,6 +303,9 @@ void Painter::drawGlyph(int slot, unsigned int glyphId, int penX, int baseline, 
             if (pxx < 0 || pxx >= w_) continue;
             int a = g->bitmap[(size_t)gy * g->w + gx];
             if (!a) continue;
+            // A panel clips its text pixel by pixel: a row scrolled past the
+            // edge is cut there, not painted over the panel below it.
+            if (clipped(pxx, py, 1, 1)) continue;
             if (layerMode_) {
                 // Text over the card it sits on: blend the colours, but keep
                 // the layer's own alpha at the stronger of the two.
@@ -329,6 +333,10 @@ std::string Painter::fitText(const std::string& text, int px, int maxW, bool bol
 
 void Painter::text(const std::string& text, int x, int y, int px, uint32_t color, bool bold) {
     if (!font_ || !shaper_) return;
+    {
+        int w = textWidth(text, px, bold);
+        if (clipped(x, y, w, px + 4)) return;
+    }
     int baseline = y + font_->ascent(px, bold ? Font::ArabicBold : Font::ArabicRegular);
     float width = 0;
     std::vector<PlacedGlyph> glyphs = shaper_->shape(text, px, bold, &width);
@@ -339,6 +347,7 @@ void Painter::text(const std::string& text, int x, int y, int px, uint32_t color
         b.w = (int)std::lround(width);
         b.h = px + std::max(2, px / 4);
         b.region = textRegion_;
+        b.what = text;
         textBoxes_.push_back(b);
     }
     for (const auto& g : glyphs)

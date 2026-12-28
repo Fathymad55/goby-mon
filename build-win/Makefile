@@ -736,6 +736,33 @@ src/ui/Icons.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Icons.cpp.s
 .PHONY : src/ui/Icons.cpp.s
 
+src/ui/Logo.obj: src/ui/Logo.cpp.obj
+.PHONY : src/ui/Logo.obj
+
+# target to build an object file
+src/ui/Logo.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Logo.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Logo.cpp.obj
+.PHONY : src/ui/Logo.cpp.obj
+
+src/ui/Logo.i: src/ui/Logo.cpp.i
+.PHONY : src/ui/Logo.i
+
+# target to preprocess a source file
+src/ui/Logo.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Logo.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Logo.cpp.i
+.PHONY : src/ui/Logo.cpp.i
+
+src/ui/Logo.s: src/ui/Logo.cpp.s
+.PHONY : src/ui/Logo.s
+
+# target to generate assembly for a file
+src/ui/Logo.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Logo.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Logo.cpp.s
+.PHONY : src/ui/Logo.cpp.s
+
 src/ui/Overlay.obj: src/ui/Overlay.cpp.obj
 .PHONY : src/ui/Overlay.obj
 
@@ -871,6 +898,33 @@ src/ui/Theme.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Theme.cpp.s
 .PHONY : src/ui/Theme.cpp.s
 
+src/ui/Type.obj: src/ui/Type.cpp.obj
+.PHONY : src/ui/Type.obj
+
+# target to build an object file
+src/ui/Type.cpp.obj:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Type.cpp.obj
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Type.cpp.obj
+.PHONY : src/ui/Type.cpp.obj
+
+src/ui/Type.i: src/ui/Type.cpp.i
+.PHONY : src/ui/Type.i
+
+# target to preprocess a source file
+src/ui/Type.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Type.cpp.i
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Type.cpp.i
+.PHONY : src/ui/Type.cpp.i
+
+src/ui/Type.s: src/ui/Type.cpp.s
+.PHONY : src/ui/Type.s
+
+# target to generate assembly for a file
+src/ui/Type.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native.dir/build.make CMakeFiles/goby-native.dir/src/ui/Type.cpp.s
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/goby-native-test.dir/build.make CMakeFiles/goby-native-test.dir/src/ui/Type.cpp.s
+.PHONY : src/ui/Type.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -947,6 +1001,9 @@ help:
 	@echo "... src/ui/Icons.obj"
 	@echo "... src/ui/Icons.i"
 	@echo "... src/ui/Icons.s"
+	@echo "... src/ui/Logo.obj"
+	@echo "... src/ui/Logo.i"
+	@echo "... src/ui/Logo.s"
 	@echo "... src/ui/Overlay.obj"
 	@echo "... src/ui/Overlay.i"
 	@echo "... src/ui/Overlay.s"
@@ -962,6 +1019,9 @@ help:
 	@echo "... src/ui/Theme.obj"
 	@echo "... src/ui/Theme.i"
 	@echo "... src/ui/Theme.s"
+	@echo "... src/ui/Type.obj"
+	@echo "... src/ui/Type.i"
+	@echo "... src/ui/Type.s"
 .PHONY : help
 
 

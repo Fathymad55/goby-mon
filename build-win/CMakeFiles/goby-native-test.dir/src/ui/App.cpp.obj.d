@@ -234,6 +234,8 @@ CMakeFiles/goby-native-test.dir/src/ui/App.cpp.obj: \
  /workspace/goby-native/src/media/Lut.h \
  /workspace/goby-native/src/media/Mixer.h \
  /workspace/goby-native/src/ui/Icons.h \
+ /workspace/goby-native/src/ui/Logo.h \
+ /workspace/goby-native/src/ui/Type.h \
  /workspace/goby-native/src/ui/Strings.h \
  /workspace/goby-native/src/ui/Overlay.h \
  /workspace/goby-native/src/ui/Theme.h \

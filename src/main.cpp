@@ -2694,6 +2694,25 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 for (auto& sz : sizes) {
                     std::string why;
                     int f = t.layoutViolationsForTest(sz[0], sz[1], &why);
+                    // And again with the longest strings a project can carry.
+                    t.setLongTextsForTest();
+                    std::string why2;
+                    int f2 = t.layoutViolationsForTest(sz[0], sz[1], &why2);
+                    if (f2 > 0 && firstFault.empty()) {
+                        firstFault = std::to_string(sz[0]) + "x" + std::to_string(sz[1]) +
+                                     " long text: " + why2;
+                    }
+                    f += f2;
+                    // And with the longest English, which is measured with a
+                    // different face and a different width.
+                    t.setLongEnglishForTest();
+                    std::string why3;
+                    int f3 = t.layoutViolationsForTest(sz[0], sz[1], &why3);
+                    if (f3 > 0 && firstFault.empty()) {
+                        firstFault = std::to_string(sz[0]) + "x" + std::to_string(sz[1]) +
+                                     " long English: " + why3;
+                    }
+                    f += f3;
                     if (f > 0 && firstFault.empty()) {
                         firstFault = std::to_string(sz[0]) + "x" + std::to_string(sz[1]) +
                                      ": " + why;
@@ -2704,6 +2723,92 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 snprintf(ldet, sizeof ldet, "%d faults%s%s", faults,
                          firstFault.empty() ? "" : " - ", firstFault.c_str());
                 check(faults == 0, "no text leaves its panel or overlaps another", ldet);
+
+            // --- the export: presets, the time left, and a real cancel -------
+            {
+                // A preset carries the frame rate and the quality, not only the
+                // size: one click and the dialog is ready.
+                t.runActionForTest(goby::ActExportPreset3);   // TikTok / Reels
+                bool tiktok = t.exportPresetForTest() == 2 && t.exportFpsForTest() == 30 &&
+                              t.exportQualityForTest() == 2;
+                t.runActionForTest(goby::ActExportPreset1);   // YouTube 1080p
+                bool youtube = t.exportPresetForTest() == 0 && t.exportFpsForTest() == 30;
+                char pdet[160];
+                snprintf(pdet, sizeof pdet, "tiktok %d, youtube %d", (int)tiktok, (int)youtube);
+                check(tiktok && youtube, "an export preset sets size, rate and quality", pdet);
+
+                // The time left is arithmetic on what has been encoded so far,
+                // and it stays unknown until there is something to measure.
+                goby::ExportPace early = goby::exportPace(0.0, 5.0, 300);
+                goby::ExportPace half = goby::exportPace(0.5, 10.0, 300);
+                char edet3[200];
+                snprintf(edet3, sizeof edet3, "early known %d, half fps %.1f, left %.1f s",
+                         (int)early.known, half.fps, half.remaining);
+                check(!early.known && half.known && std::fabs(half.fps - 15.0) < 0.01 &&
+                          std::fabs(half.remaining - 10.0) < 0.01,
+                      "the export reports its speed and the time left", edet3);
+
+                // The default range is the content, not the timeline: a project
+                // whose content ends at 8s exports 8s.
+                {
+                    goby::TimelineModel rm;
+                    rm.tracks.push_back(goby::Track());
+                    rm.tracks.push_back(goby::Track());
+                    goby::Clip a;
+                    a.srcPath = mediaA;
+                    a.start = 2.0;
+                    a.duration = 6.0;      // content 2..8
+                    rm.tracks[0].clips.push_back(a);
+                    goby::TimelineModel::Range cr = rm.contentRange();
+                    goby::ExportOptions ro;
+                    ro.rangeStart = cr.start;
+                    ro.rangeEnd = cr.end;
+                    ro.width = 320;
+                    ro.height = 180;
+                    ro.fps = 10;
+                    goby::ExportEstimate re = goby::estimateExport(rm, ro);
+                    char rdet[200];
+                    snprintf(rdet, sizeof rdet, "content %.1f..%.1f, export %.1f s, %d frames",
+                             cr.start, cr.end, re.duration, re.frames);
+                    check(std::fabs(cr.start - 2.0) < 1e-6 && std::fabs(cr.end - 8.0) < 1e-6 &&
+                              std::fabs(re.duration - 6.0) < 0.05,
+                          "the export range defaults to the content, not the timeline", rdet);
+                }
+
+                // Cancelling stops the encoder and leaves no half-written file.
+                goby::TimelineModel em;
+                em.tracks.push_back(goby::Track());
+                goby::Clip ec;
+                ec.srcPath = mediaA;
+                ec.duration = 6.0;
+                em.tracks[0].clips.push_back(ec);
+                goby::ExportOptions eo;
+                eo.path = "/tmp/goby-cancel-test.mp4";
+                eo.width = 640;
+                eo.height = 360;
+                eo.fps = 30;
+                remove(eo.path.c_str());
+                std::atomic<float> prog{0.0f};
+                std::atomic<bool> cancel{false};
+                goby::ExportResult res;
+                std::thread th([&]() { res = goby::exportProject(em, eo, &prog, &cancel); });
+                std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                cancel.store(true);
+                th.join();
+                // Portable "is the file gone?" check: a stream that fails to
+                // open is the same answer on both platforms.
+                bool noFile = false;
+                {
+                    FILE* fp = fopen(eo.path.c_str(), "rb");
+                    if (fp != nullptr) { fclose(fp); } else { noFile = true; }
+                }
+                char cdet2[200];
+                snprintf(cdet2, sizeof cdet2, "ok %d, cancelled %d, file left %d, at %.0f%%",
+                         (int)res.ok, (int)res.cancelled, (int)!noFile,
+                         prog.load() * 100.0f);
+                check(!res.ok && res.cancelled && noFile,
+                      "cancelling an export stops it and leaves no file", cdet2);
+            }
             // Anti-aliasing: a curved or slanted edge must be a ramp of partial
             // coverage, not a staircase. A hard-edged fill of the same shape is
             // measured first, so the check cannot pass by accident.
@@ -3017,6 +3122,7 @@ int main(int argc, char** argv) {
     bool demoChroma = false;
     bool logoSample = false;
     bool typeSample = false;
+    bool exportShot = false;
     int themeIndex = -1;
     double textAt = 0.0;
 
@@ -3044,6 +3150,7 @@ int main(int argc, char** argv) {
         else if (a == "--demo-chroma") demoChroma = true;
         else if (a == "--logo-sample") logoSample = true;
         else if (a == "--type-sample") typeSample = true;
+        else if (a == "--export-dialog") exportShot = true;
         else if (a == "--theme" && i + 1 < argc) themeIndex = atoi(argv[++i]);
         else if (a == "--dump" && i + 1 < argc) dumpPpm = argv[++i];
         else {
@@ -3101,6 +3208,7 @@ int main(int argc, char** argv) {
     if (demoChroma) { app.applyDemoChroma(); app.startChromaDemo(); }
     if (logoSample) app.showLogoSample();
     if (typeSample) app.showTypeSample();
+    if (exportShot) app.showExportDialogForTest();
     if (openMenu >= 0) app.openMenuForCapture(openMenu);
     if (styleOld) {
         app.setOldStyle();

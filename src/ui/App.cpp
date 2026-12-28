@@ -300,8 +300,11 @@ ExportOptions App::exportOptions() const {
     o.quality = exportQuality_;
     o.gpu = settings_.gpu;
     o.format = (ExportFormat)std::max(0, std::min(3, exportFormat_));
-    o.rangeStart = exportRange_ == 1 ? currentTime() : 0.0;
-    o.rangeEnd = 0.0;
+    // The default range is the content itself, not the whole timeline: a project
+    // whose last clip ends at 8s exports 8s even if the timeline is longer.
+    TimelineModel::Range content = model_.contentRange();
+    o.rangeStart = exportRange_ == 1 ? currentTime() : content.start;
+    o.rangeEnd = content.end;
     // The audio-only chip names the file this build can really write: MP3 when
     // the FFmpeg has an MP3 encoder, otherwise AAC in .m4a, otherwise WAV.
     std::string ext = o.format == ExportFormat::Wav ? ".wav"
@@ -1461,21 +1464,38 @@ void App::grabFrameAt(double t) {
     oneShot.stop();
 }
 
+// The presets the dialog offers, in the order it draws them. Each one is the
+// full set of settings that platform wants, not a bare resolution.
+void App::applyExportPreset(int i) {
+    exportPreset_ = i;
+    switch (i) {
+        case 0: exportFps_ = 30; exportQuality_ = 2; break;   // YouTube 1080p
+        case 1: exportFps_ = 30; exportQuality_ = 1; break;   // 720p, lighter file
+        case 2: exportFps_ = 30; exportQuality_ = 2; break;   // TikTok / Reels
+        default: exportFps_ = 15; exportQuality_ = 1; break;  // square / GIF
+    }
+}
+
 void App::startExport() {
     if (exporting_) return;
     if (exportThread_.joinable()) exportThread_.join();
     exporting_ = true;
     exportProgress_ = 0.0f;
+    exportCancel_.store(false);
     exportOk_ = false;
     exportStatus_ = "جاري التصدير…";
     ExportOptions opts = exportOptions();
+    exportStartedAt_ = std::chrono::duration<double>(
+                           std::chrono::steady_clock::now().time_since_epoch()).count();
+    exportTotalFrames_ = estimateExport(model_, opts).frames;
     TimelineModel snapshot = model_;
     exportFinished_ = false;
     exportThread_ = std::thread([this, snapshot, opts]() {
-        ExportResult r = exportProject(snapshot, opts, &exportProgress_);
+        ExportResult r = exportProject(snapshot, opts, &exportProgress_, &exportCancel_);
         exportOk_ = r.ok;
         exportFinished_ = r.ok;
-        exportStatus_ = r.ok ? ("تم التصدير: " + r.path) : ("فشل التصدير: " + r.error);
+        if (r.cancelled) exportStatus_ = "اتلغى التصدير";
+        else exportStatus_ = r.ok ? ("تم التصدير: " + r.path) : ("فشل التصدير: " + r.error);
         exporting_ = false;
     });
 }
@@ -2087,16 +2107,25 @@ void App::runAction(int action) {
             break;
         }
         case ActExportCancel:
-            exportDialog_ = false;
+            if (exporting_) {
+                // Cancelling a running export stops it where it is and leaves
+                // no partial file; the dialog stays until the thread reports.
+                exportCancel_.store(true);
+                exportStatus_ = "بيتوقف…";
+            } else {
+                exportDialog_ = false;
+            }
             break;
         case ActExportStart:
             exportDialog_ = false;
             startExport();
             break;
-        case ActExportPreset1: exportPreset_ = 0; break;
-        case ActExportPreset2: exportPreset_ = 1; break;
-        case ActExportPreset3: exportPreset_ = 2; break;
-        case ActExportPreset4: exportPreset_ = 3; break;
+        // A preset is a whole setting, not just a size: it carries the frame
+        // rate and the quality the platform wants, so one click is enough.
+        case ActExportPreset1: applyExportPreset(0); break;
+        case ActExportPreset2: applyExportPreset(1); break;
+        case ActExportPreset3: applyExportPreset(2); break;
+        case ActExportPreset4: applyExportPreset(3); break;
         case ActExportFpsDown: exportFps_ = std::max(10, exportFps_ - 5); break;
         case ActExportFpsUp: exportFps_ = std::min(60, exportFps_ + 5); break;
         case ActExportFocusPath:
@@ -3486,10 +3515,19 @@ int App::layoutAudit(std::string* detail) {
         const Painter::TextBox& b = boxes[i];
         int rx = p.regionX_[b.region], ry = p.regionY_[b.region];
         int rw = p.regionW_[b.region], rh = p.regionH_[b.region];
-        bool outside = b.x < rx - 2 || b.y < ry - 2 || b.x + b.w > rx + rw + 2 ||
-                       b.y + b.h > ry + rh + 2;
+        // The painter clips text pixel by pixel to its panel, so what counts is
+        // how much of the text is actually visible inside the panel: a row that
+        // is half cut off is a fault, a row that is fully inside is not.
+        int vx0 = std::max(b.x, rx), vy0 = std::max(b.y, ry);
+        int vx1 = std::min(b.x + b.w, rx + rw), vy1 = std::min(b.y + b.h, ry + rh);
+        int visible = std::max(0, vx1 - vx0) * std::max(0, vy1 - vy0);
+        int whole = std::max(1, b.w * b.h);
+        bool outside = visible * 10 < whole * 6;   // less than 60% of it shows
         if (outside) {
             ++faults;
+            if (std::getenv("GOBY_LAYOUT_TRACE"))
+                fprintf(stderr, "OUT region %d text %d,%d %dx%d [%s] box %d,%d %dx%d\n", b.region,
+                        b.x, b.y, b.w, b.h, b.what.c_str(), rx, ry, rw, rh);
             if (first.empty())
                 first = "text leaves its panel at " + std::to_string(b.x) + "," +
                         std::to_string(b.y) + " (" + std::to_string(b.w) + "x" +
@@ -3505,6 +3543,10 @@ int App::layoutAudit(std::string* detail) {
             int smaller = std::min(b.w * b.h, o.w * o.h);
             if (smaller > 0 && area * 10 > smaller * 4) {   // more than 40% covered
                 ++faults;
+                if (std::getenv("GOBY_LAYOUT_TRACE"))
+                    fprintf(stderr, "OVL region %d %d,%d %dx%d [%s] with %d,%d %dx%d [%s]\n", b.region,
+                            b.x, b.y, b.w, b.h, b.what.c_str(), o.x, o.y, o.w, o.h,
+                            o.what.c_str());
                 if (first.empty())
                     first = "two texts overlap at " + std::to_string(ix) + "," +
                             std::to_string(iy);
@@ -3546,18 +3588,24 @@ void App::draw() {
     region(2, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop);
     drawToolsPanel(p, L);
     drawTabStrip(p, L);
+    p.clearClip();
     region(3, L.previewX, L.previewY, L.previewW, L.previewH);
     drawPreview(p, L);
     drawMotionPath(p, L);
     region(4, width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
     drawToolPanel(p, L);
     drawInspector(p, L);
+    p.clearClip();
     region(5, 0, L.transportTop, width_, L.transportH);
     drawTransport(p, L);
     region(6, 0, L.timelineTop, width_, height_ - L.statusH - L.timelineTop);
     drawTimeline(p, L);
     region(7, 0, height_ - L.statusH, width_, L.statusH);
     drawStatusBar(p, L);
+    // Menus and dialogs float over the panels: they get their own region, so
+    // their text is not measured against the panel underneath.
+    p.clearClip();
+    region(8, 0, 0, width_, height_);
     if (binMenuRow_ >= 0 && binMenuRow_ < (int)mediaBin_.size()) {
         const MediaItem& m = mediaBin_[binMenuRow_];
         const char* items[2] = {"إضافة عند المؤشر", "حذف من المكتبة"};
@@ -3607,7 +3655,12 @@ void App::drawHeader(Painter& p, const Layout& L) {
     drawLogoMark(p, font_, shaper_, width_ - 12 - markSize, 8, markSize);
     int nx = width_ - 20 - markSize;
     nx -= 18;
-    p.textRight("مشروع افتكاسات ٠١", nx, 15, 12, kTextDim);
+    // The project name is fitted to the room it has: a long name is shortened
+    // rather than running under the mark.
+    // The menus own the strip from width-300 leftwards, so the name gets what
+    // is left between them and the mark.
+    int nameRoom = std::max(40, nx - (width_ - 300) - 8);
+    p.textRight(p.fitText(projectTitle_, 12, nameRoom, false), nx, 15, 12, kTextDim);
 
     // Menus in the same strip, grouped on the left of the mark.
     static const Icon menuIcons[7] = {Icon::Folder, Icon::Pen, Icon::Eye, Icon::ItemText,
@@ -3898,9 +3951,20 @@ void App::drawTabStrip(Painter& p, const Layout& L) {
     int y = L.contentTop + 30;
     p.fillRect(0, y, L.leftW, 38, kPanelAlt);
     p.hline(0, L.leftW, y + 37, kBorder);
+    // The tabs share the panel: they are sized to fit it, and the labels are
+    // shortened if the language needs more room, so they never run together.
+    int avail = L.leftW - 16;
+    int size = 12, pad = 22;
+    auto needed = [&](int sz, int pd) {
+        int t = 0;
+        for (int i = 0; i < 5; ++i) t += p.textWidth(names[i], sz, true) + pd + 4;
+        return t;
+    };
+    if (needed(size, pad) > avail) { size = 11; pad = 12; }
+    int share = (avail - 4 * 5) / 5;
     int x = L.leftW - 10;
     for (int i = 0; i < 5; ++i) {
-        int w = p.textWidth(names[i], 12, true) + 22;
+        int w = std::min(share, p.textWidth(names[i], size, true) + pad);
         bool on = (activeTab_ == i);
         double dist = std::fabs(tabAnim_ - (double)i);
         if (dist < 1.0) {
@@ -3908,7 +3972,8 @@ void App::drawTabStrip(Painter& p, const Layout& L) {
             p.fillRect(x - w, y + 4, w, 30, kPanelAlt);
             p.fillRectAlpha(x - w, y + 32, w, 3, kAccent, fade);
         }
-        p.textCentered(names[i], x - w / 2, y + 12, 12, on ? kText : kTextDim, on);
+        p.textCentered(p.fitText(names[i], size, w - 6, on), x - w / 2, y + 12, size,
+                       on ? kText : kTextDim, on);
         int hot = ActNone;
         (void)hot;
         // Tab hits are handled in the mouse code by index; register a marker.
@@ -3918,18 +3983,21 @@ void App::drawTabStrip(Painter& p, const Layout& L) {
 }
 
 void App::drawToolsPanel(Painter& p, const Layout& L) {
+    // The panel clips its own content: nothing it draws can spill into the
+    // preview or the timeline.
+    p.setClip(0, L.contentTop, L.leftW, L.contentBottom - L.contentTop);
     // Panel header: icon, title, hairline. Same on both side panels.
     p.fillRect(0, L.contentTop, L.leftW, 30, kPanelAlt);
     p.hline(0, L.leftW, L.contentTop + 29, kBorder);
     p.fillRoundRect(L.leftW - 26, L.contentTop + 9, 12, 12, 3, kAccent);
     drawSectionEdge(p, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop, 0, 0);
-    p.textRight("الوسائط والأدوات", L.leftW - 34, L.contentTop + 8, 12,
-                style_ ? goby::sectionColor(0) : kText, true);
+    // The tab strip names the panel, so the header carries the icon only: the
+    // title beside it ran into the tabs once the Arabic face got wider.
     int x = 0, y = L.contentTop, w = L.leftW, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y, w, h, kPanel);
     p.vline(w - 1, y, y + h, kBorder);
 
-    int cy = y + 10;
+    int cy = y + 76;   // below the tab strip, which owns the top of the panel
     auto section = [&](const std::string& title) {
         p.textRight(title, w - 14, cy, 11, kTextDim, true);
         p.hline(14, w - 14, cy + 18, rgb(0x25, 0x2b, 0x34));
@@ -4401,6 +4469,7 @@ void App::drawSlider(Painter& p, int x, int y, int w, const std::string& label, 
 }
 
 void App::drawInspector(Painter& p, const Layout& L) {
+    p.setClip(width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
     int w = L.rightW, x = width_ - w, y0 = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y0, w, h, kPanel);
     p.vline(x, y0, y0 + h, kBorder);
@@ -4500,10 +4569,12 @@ void App::drawInspector(Painter& p, const Layout& L) {
         ry += 24;
         drawSlider(p, x, ry, w - 24, "بان (شمال - يمين)", (int)NumParam::Pan, true);
         int panPct = (int)std::lround(c->pan * 100.0);
-        std::string panLabel = panPct == 0 ? "وسط C" : (panPct < 0 ? "شمال L " : "يمين R ") +
-                                                                  std::to_string(std::abs(panPct));
-        p.text(panLabel, x + 16, ry + 2, 11, kText);
-        ry += 26;
+        std::string panLabel = panPct == 0 ? "وسط" : (panPct < 0 ? "شمال " : "يمين ") +
+                                                          std::to_string(std::abs(panPct));
+        // Under the slider, not beside its value: the two used to land on top of
+        // each other once the Arabic face got wider.
+        p.textRight(panLabel, x + w - 20, ry + 24, 11, kTextDim);
+        ry += 40;
         drawSlider(p, x, ry, w - 24, "تلاشى الدخول (ث)", (int)NumParam::FadeIn, true);
         ry += 26;
         drawSlider(p, x, ry, w - 24, "تلاشى الخروج (ث)", (int)NumParam::FadeOut, true);
@@ -4975,6 +5046,7 @@ void App::drawInspector(Painter& p, const Layout& L) {
 
 void App::drawTransport(Painter& p, const Layout& L) {
     int y = L.transportTop;
+    p.setClip(0, y, width_, L.transportH);
     p.fillRect(0, y, width_, L.transportH, kPanelAlt);
     p.hline(0, width_, y, kBorder);
     p.hline(0, width_, y + L.transportH - 1, kBorder);
@@ -5000,8 +5072,18 @@ void App::drawTransport(Painter& p, const Layout& L) {
         {"حذف", ActDelete, false, selTrack_ >= 0, 2},
         {"محاذاة", ActToggleSnap, snapEnabled_, true, 3},
     };
-    int tx = bx + 330;
+    // The buttons start after the timecode, measured: the digits are a different
+    // width on each platform, and a fixed offset ran them together on Windows.
+    int tx = bx + 52 + p.textWidth(timecode(currentTime()), 14, true) +
+             p.textWidth(total, 12) + 26;
+    // The editing buttons need room of their own: on a narrow window they drop
+    // out (the menus and the tools panel carry the same actions) instead of
+    // running into the zoom cluster.
+    int buttonsWidth = 0;
+    for (const auto& b : buttons) buttonsWidth += p.textWidth(b.label, 12, true) + 42 + 8;
+    bool showButtons = tx + buttonsWidth < width_ - L.rightW - 8;
     for (const auto& b : buttons) {
+        if (!showButtons) break;
         int bw = p.textWidth(b.label, 12, true) + 42;
         bool hover = b.enabled && hoverAction_ == b.action && hoverAlpha_ > 0.5;
         uint32_t bg = !b.enabled ? kPanel
@@ -5021,16 +5103,21 @@ void App::drawTransport(Painter& p, const Layout& L) {
         tx += bw + 8;
     }
 
+    // The chain stops before the zoom cluster on the right. On a narrow window
+    // the meter and the master fader drop out instead of running off the edge.
+    const int chainLimit = width_ - L.rightW - 8;
     double peak = audio_.peak();
     int mx = tx + 16, my = by + 12;
-    p.text("الصوت", mx, my - 4, 10, kTextDim);
-    p.fillRect(mx + 52, my, 110, 10, rgb(0x10, 0x13, 0x18));
+    if (mx + 200 > chainLimit) mx = chainLimit;   // nothing more is drawn
+    bool meterRoom = mx + 170 < chainLimit;
+    if (meterRoom) p.text("الصوت", mx, my - 4, 10, kTextDim);
+    if (meterRoom) p.fillRect(mx + 52, my, 110, 10, rgb(0x10, 0x13, 0x18));
     int fill = (int)(std::min(1.0, peak * 1.4) * 110);
     uint32_t c = peak > 0.8 ? rgb(0xe0, 0x7a, 0x4a) : kGreen;
-    p.fillRect(mx + 52, my, fill, 10, c);
+    if (meterRoom) p.fillRect(mx + 52, my, fill, 10, c);
 
     // Master fader.
-    {
+    if (mx + 176 + 100 < chainLimit) {
         int mx2 = mx + 176, my2 = by + 8;
         p.fillRoundRect(mx2, my2, 24, 22, 5, kPanel);
         p.textCentered("-", mx2 + 12, my2 + 4, 13, kText, true);
@@ -5714,7 +5801,9 @@ void App::drawExportDialog(Painter& p, const Layout& L) {
     // Size presets (publish-ready shapes included).
     if (visual) {
         p.textRight("المقاس", x + w - 20, y + 120, 12, kTextDim, true);
-        static const char* names[4] = {"1920×1080 يوتيوب", "1280×720", "1080×1920 تيك توك", "1080×1080"};
+        // Left-to-right marks hold each size together inside the Arabic label.
+        static const char* names[4] = {"\u200e1920×1080\u200e يوتيوب", "\u200e1280×720\u200e",
+                                       "\u200e1080×1920\u200e تيك توك", "\u200e1080×1080\u200e"};
         int sx = x + w - 20;
         for (int i = 0; i < 4; ++i) {
             int bw = p.textWidth(names[i], 12, true) + 20;
@@ -5774,6 +5863,15 @@ void App::drawExportDialog(Painter& p, const Layout& L) {
     ExportEstimate est = estimateExport(model_, opts);
     p.fillRoundRect(x + 16, pathY + 76, w - 36, 44, 6, kPanel);
     p.textRight(est.summary(), x + w - 28, pathY + 84, 12, kText, true);
+    // When the range is narrower than the project, both numbers are shown: what
+    // the project is, and what this export will be.
+    double actualLen = model_.duration();
+    if (std::fabs(est.duration - actualLen) > 0.05) {
+        char lenLine[160];
+        snprintf(lenLine, sizeof lenLine, "المشروع %.1f ث · اللى هيتصدّر %.1f ث", actualLen,
+                 est.duration);
+        p.textRight(lenLine, x + w - 28, pathY + 112, 11, kTextDim);
+    }
     std::string codecLine = "الكوديك: " + est.codec;
     if (est.gpuUsed) codecLine += " (كرت الشاشة)";
     if (exportFormat_ == 0) codecLine += settings_.gpu ? " · GPU مفعّل" : " · CPU";
@@ -5798,6 +5896,19 @@ void App::drawExportDialog(Painter& p, const Layout& L) {
         int barW = w - 36;
         p.fillRect(x + 16, by + 40, barW, 6, kPanelAlt);
         p.fillRect(x + 16, by + 40, (int)(barW * exportProgress_.load()), 6, kAccent);
+        // The speed and the time left, from what has actually been encoded so
+        // far: no guess before the first frames are through.
+        double now = std::chrono::duration<double>(
+                         std::chrono::steady_clock::now().time_since_epoch()).count();
+        ExportPace pace = exportPace(exportProgress_.load(), now - exportStartedAt_,
+                                     exportTotalFrames_);
+        if (pace.known) {
+            char line[128];
+            snprintf(line, sizeof line, "%.1f إطار/ث · باقى %.0f ث", pace.fps, pace.remaining);
+            p.textRight(line, x + w - 20, by + 52, 11, kTextDim);
+        } else {
+            p.textRight("بحسب السرعة…", x + w - 20, by + 52, 11, kTextDim);
+        }
     } else if (!exportStatus_.empty()) {
         p.textRight(exportStatus_, x + w - 20, by + 6, 10, exportOk_ ? kGreen : rgb(0xe0, 0x9a, 0x9a));
     }

@@ -255,6 +255,17 @@ public:
         return layoutAudit(detail);
     }
     void resizeFramebufferForTest(int w, int h) { resizeBuffer(w, h); }
+    // The layout check is also run with the longest Arabic and the longest
+    // English a real project can carry, so a short demo string cannot hide a
+    // fault that only shows with long text.
+    void setLongEnglishForTest() {
+        exportStatus_ = "Export finished: written to the projects folder with a full backup copy";
+        projectTitle_ = "Eftekasat long episode project about fast editing";
+    }
+    void setLongTextsForTest() {
+        exportStatus_ = "تم التصدير بنجاح إلى مجلد المشاريع مع نسخة احتياطية كاملة من المشروع";
+        projectTitle_ = "مشروع افتكاسات الحلقة الطويلة جداً عن التحرير السريع";
+    }
     int trackKindForTest(int i) const {
         if (i < 0 || i >= (int)model_.tracks.size()) return -1;
         return model_.tracks[i].kind == TrackKind::Audio ? 1 : 0;
@@ -277,6 +288,7 @@ public:
     void startChromaDemo() { chromaDemo_ = true; }
     void showLogoSample() { logoSample_ = true; }
     void showTypeSample() { typeSample_ = true; }
+    void showExportDialogForTest() { exportDialog_ = true; }
     // The eyedropper: a click in the picture takes the colour under it as the
     // key colour, and the key comes back on with a sensible tolerance.
     bool pickKeyColourAt(int x, int y);
@@ -287,6 +299,9 @@ public:
     }
     bool pickModeForTest() const { return pickKey_; }
     const char* appNameForTest() const { return kAppName; }
+    int exportFpsForTest() const { return exportFps_; }
+    int exportQualityForTest() const { return exportQuality_; }
+    int exportPresetForTest() const { return exportPreset_; }
     // The same setter and getter the panel's slider calls, for the tests.
     bool setParamForTest(int p, double v) {
         double cur = 0.0, lo = 0.0, hi = 1.0, step = 0.01;
@@ -305,6 +320,7 @@ public:
     bool pickKey_ = false;
     bool logoSample_ = false;
     bool typeSample_ = false;
+    std::string projectTitle_ = "مشروع افتكاسات ٠١";
     double keyTolBeforePick_ = 0.0;
     // Puts a library fade pair on the selection.
     void applyFadePreset(const FadePreset& fp);
@@ -661,9 +677,13 @@ private:
     std::thread exportThread_;
     std::atomic<bool> exporting_{false};
     std::atomic<float> exportProgress_{0.0f};
+    std::atomic<bool> exportCancel_{false};
+    double exportStartedAt_ = 0.0;   // wall clock seconds, for the speed and the ETA
+    int exportTotalFrames_ = 0;
     std::string exportStatus_;
     bool exportOk_ = false;
     void startExport();
+    void applyExportPreset(int i);
     void grabFrameAt(double t);
 
     bool quit_ = false;

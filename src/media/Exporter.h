@@ -54,6 +54,7 @@ std::string audioOnlyLabel();
 
 struct ExportResult {
     bool ok = false;
+    bool cancelled = false;
     std::string path;
     int frames = 0;
     double duration = 0;
@@ -61,8 +62,22 @@ struct ExportResult {
     std::string error;
 };
 
+// `cancel` is read once per frame: when it turns true the export stops, cleans
+// up the partial file and comes back with ok=false and a cancelled note, so the
+// dialog can say it stopped instead of pretending it finished.
 ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
-                           std::atomic<float>* progress);
+                           std::atomic<float>* progress,
+                           std::atomic<bool>* cancel = nullptr);
+
+// How long the rest will take at the rate seen so far, and the rate itself.
+// Pure arithmetic on the numbers the dialog already has, so it can be tested
+// without running an export.
+struct ExportPace {
+    double fps = 0.0;        // frames per second of wall time
+    double remaining = 0.0;  // seconds left
+    bool known = false;
+};
+ExportPace exportPace(double progress, double elapsedSeconds, int totalFrames);
 
 // Opens the file manager with this file selected. Returns false when the
 // platform refuses, so the caller can say so instead of doing nothing.

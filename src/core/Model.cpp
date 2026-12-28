@@ -383,6 +383,21 @@ bool TimelineModel::groupHasMix(int group) const {
     return g && (g->opacity < 0.999 || g->blend != 0);
 }
 
+TimelineModel::Range TimelineModel::contentRange() const {
+    Range r;
+    bool any = false;
+    for (const auto& tr : tracks)
+        for (const auto& c : tr.clips) {
+            if (!any) { r.start = c.start; r.end = c.start + c.duration; any = true; }
+            else {
+                r.start = std::min(r.start, c.start);
+                r.end = std::max(r.end, c.start + c.duration);
+            }
+        }
+    if (!any) { r.start = 0.0; r.end = 0.0; }
+    return r;
+}
+
 Seconds TimelineModel::duration() const {
     Seconds end = 0.0;
     for (const auto& tr : tracks)

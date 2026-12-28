@@ -30,11 +30,13 @@ set(CMAKE_DEPENDS_DEPENDENCY_FILES
   "/workspace/goby-native/src/ui/ColorPicker.cpp" "CMakeFiles/goby-native.dir/src/ui/ColorPicker.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/ColorPicker.cpp.obj.d"
   "/workspace/goby-native/src/ui/Compositor.cpp" "CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Compositor.cpp.obj.d"
   "/workspace/goby-native/src/ui/Icons.cpp" "CMakeFiles/goby-native.dir/src/ui/Icons.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Icons.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Logo.cpp" "CMakeFiles/goby-native.dir/src/ui/Logo.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Logo.cpp.obj.d"
   "/workspace/goby-native/src/ui/Overlay.cpp" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Overlay.cpp.obj.d"
   "/workspace/goby-native/src/ui/Painter.cpp" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Painter.cpp.obj.d"
   "/workspace/goby-native/src/ui/Strings.cpp" "CMakeFiles/goby-native.dir/src/ui/Strings.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Strings.cpp.obj.d"
   "/workspace/goby-native/src/ui/TextShaper.cpp" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/TextShaper.cpp.obj.d"
   "/workspace/goby-native/src/ui/Theme.cpp" "CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Theme.cpp.obj.d"
+  "/workspace/goby-native/src/ui/Type.cpp" "CMakeFiles/goby-native.dir/src/ui/Type.cpp.obj" "gcc" "CMakeFiles/goby-native.dir/src/ui/Type.cpp.obj.d"
   )
 
 # Targets to which this target links.

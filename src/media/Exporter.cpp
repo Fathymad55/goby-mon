@@ -327,16 +327,30 @@ std::string ExportEstimate::summary() const {
     double kb = (double)bytes / 1024.0;
     const char* sizeText = mb > 0 ? "" : "كيلو";
     if (mb > 0)
-        snprintf(buf, sizeof buf, "%d×%d · %.1f ث · %d إطار · ≈ %lld ميجا", width, height, duration,
-                 frames, mb);
+        // The size is wrapped in left-to-right marks: without them the two
+        // numbers either side of the × swap places in an Arabic sentence.
+        snprintf(buf, sizeof buf, "\u200e%d×%d\u200e · %.1f ث · %d إطار · ≈ %lld ميجا", width,
+                 height, duration, frames, mb);
     else
-        snprintf(buf, sizeof buf, "%d×%d · %.1f ث · %d إطار · ≈ %.0f %s", width, height, duration,
-                 frames, kb, sizeText);
+        snprintf(buf, sizeof buf, "\u200e%d×%d\u200e · %.1f ث · %d إطار · ≈ %.0f %s", width,
+                 height, duration, frames, kb, sizeText);
     return buf;
 }
 
+ExportPace exportPace(double progress, double elapsedSeconds, int totalFrames) {
+    ExportPace p;
+    if (totalFrames <= 0 || elapsedSeconds <= 0.05 || progress <= 0.0) return p;
+    double done = progress * totalFrames;
+    if (done < 1.0) return p;
+    p.fps = done / elapsedSeconds;
+    double left = (double)totalFrames - done;
+    p.remaining = p.fps > 0.0 ? left / p.fps : 0.0;
+    p.known = true;
+    return p;
+}
+
 ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
-                           std::atomic<float>* progress) {
+                           std::atomic<float>* progress, std::atomic<bool>* cancel) {
     ExportResult result;
     result.path = o.path;
     if (std::getenv("GOBY_TRACE")) fprintf(stderr, "trace: export start path=%s\n", o.path.c_str());
@@ -408,6 +422,15 @@ ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
             return result;
         }
         for (int i = 0; i < frameCount; ++i) {
+            if (cancel && cancel->load()) {
+                gif.close();
+                compositor.reset();
+                remove(wavPath.c_str());
+                remove(o.path.c_str());
+                result.cancelled = true;
+                result.error = "cancelled";
+                return result;
+            }
             renderFrame(i);
             if (!gif.addFrame(fb.data(), outW, outH)) {
                 remove(wavPath.c_str());
@@ -463,6 +486,12 @@ ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
     std::vector<uint8_t> yuv((size_t)outW * outH * 3 / 2);
     bool failed = false;
     for (int i = 0; i < frameCount; ++i) {
+        if (cancel && cancel->load()) {
+            failed = true;
+            result.cancelled = true;
+            result.error = "cancelled";
+            break;
+        }
         renderFrame(i);
         for (size_t p = 0; p < fb.size(); ++p) {
             uint32_t c = fb[p];
@@ -484,7 +513,13 @@ ExportResult exportProject(const TimelineModel& model, const ExportOptions& o,
     closeProcess(enc);
     remove(wavPath.c_str());
 
-    if (failed) { result.error = "encoder closed early"; return result; }
+    if (failed) {
+        // A cancelled export leaves no half-written file behind: the user asked
+        // for it to stop, so nothing is left to clean up by hand.
+        if (result.cancelled) remove(o.path.c_str());
+        else result.error = "encoder closed early";
+        return result;
+    }
     result.ok = true;
     result.frames = frameCount;
     result.duration = est.duration;
