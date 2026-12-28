@@ -2493,6 +2493,91 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "the mask is saved with the project", sdet);
     }
 
+    // --- the colour key, the mask actions and the matte stack --------------
+    {
+        goby::Grade key;
+        key.keyR = 0.0; key.keyG = 1.0; key.keyB = 0.0;
+        key.keyTolerance = 0.25;
+        key.keySoftness = 0.10;
+        // Pure green goes, a neutral grey and a skin tone stay.
+        double green = goby::chromaAlpha(key, 0.0, 1.0, 0.0);
+        double grey = goby::chromaAlpha(key, 0.5, 0.5, 0.5);
+        double skin = goby::chromaAlpha(key, 0.80, 0.60, 0.50);
+        char kdet[160];
+        snprintf(kdet, sizeof kdet, "green %.3f, grey %.3f, skin %.3f", green, grey, skin);
+        check(green < 0.02 && grey > 0.99 && skin > 0.99,
+              "the colour key drops the key colour and keeps skin and neutrals", kdet);
+
+        // A shadow on the backdrop is darker green, and still keys out: the
+        // distance is measured in colour, not brightness.
+        double shadow = goby::chromaAlpha(key, 0.0, 0.45, 0.0);
+        char shdet[120];
+        snprintf(shdet, sizeof shdet, "shadowed backdrop keeps %.3f", shadow);
+        check(shadow < 0.05, "a shadow on the backdrop keys out with it", shdet);
+
+        // Halfway between the key and a kept colour is a half, not a yes or no.
+        double edge = goby::chromaAlpha(key, 0.20, 0.72, 0.20);
+        char edet[120];
+        snprintf(edet, sizeof edet, "edge keeps %.3f", edge);
+        check(edge > 0.01 && edge < 0.99, "the key has a soft edge", edet);
+
+        // Spill: a green cast on a kept pixel is pulled back.
+        double pr = 0.70, pg = 0.78, pb = 0.60, before = pg;
+        goby::chromaDespill(key, pr, pg, pb, 1.0);
+        char spdet[140];
+        snprintf(spdet, sizeof spdet, "green %.3f -> %.3f on a kept pixel", before, pg);
+        check(pg < before - 0.02, "the key takes its colour cast off a kept pixel", spdet);
+
+        // The three mask actions, on one rectangle over the middle.
+        goby::Clip c;
+        c.mask.shape = goby::MaskShape::Rect;
+        c.mask.x = 0.25; c.mask.y = 0.25; c.mask.w = 0.5; c.mask.h = 0.5;
+        c.mask.feather = 0.0;
+        c.mask.action = goby::MaskAction::Remove;
+        double cutIn = goby::matteAlpha(c, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5);
+        double cutOut = goby::matteAlpha(c, 0.05, 0.5, 0.0, 0.5, 0.5, 0.5);
+        c.mask.action = goby::MaskAction::Keep;
+        double winIn = goby::matteAlpha(c, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5);
+        double winOut = goby::matteAlpha(c, 0.05, 0.5, 0.0, 0.5, 0.5, 0.5);
+        c.mask.action = goby::MaskAction::Dim;
+        c.mask.dimTo = 0.25;
+        double dimIn = goby::matteAlpha(c, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5);
+        char adet[200];
+        snprintf(adet, sizeof adet, "remove %.2f/%.2f, keep %.2f/%.2f, dim %.2f",
+                 cutIn, cutOut, winIn, winOut, dimIn);
+        check(cutIn < 0.01 && cutOut > 0.99 && winIn > 0.99 && winOut < 0.01 &&
+                  std::fabs(dimIn - 0.25) < 0.01,
+              "a mask cuts inside, cuts outside, or dims to its level", adet);
+
+        // The stack: the key is the base, a manual cut cleans up on top of it,
+        // and a restore puts back what the manual cut took, but never what the
+        // key removed.
+        goby::Clip s2;
+        s2.grade.keyR = 0.0; s2.grade.keyG = 1.0; s2.grade.keyB = 0.0;
+        s2.grade.keyTolerance = 0.25; s2.grade.keySoftness = 0.10;
+        goby::Mask face;
+        face.shape = goby::MaskShape::Rect;
+        face.x = 0.4; face.y = 0.4; face.w = 0.2; face.h = 0.2;
+        face.feather = 0.0;
+        face.action = goby::MaskAction::Remove;
+        s2.maskLayers.push_back(face);
+        double autoKeep = goby::matteAlpha(s2, 0.05, 0.5, 0.0, 0.5, 0.5, 0.5);   // kept by the key
+        double manualCut = goby::matteAlpha(s2, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5);   // cut by hand
+        double keyed = goby::matteAlpha(s2, 0.5, 0.5, 0.0, 0.0, 1.0, 0.0);       // key colour
+        goby::Mask restore = face;
+        restore.action = goby::MaskAction::Restore;
+        s2.maskLayers.push_back(restore);
+        double restored = goby::matteAlpha(s2, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5);
+        double stillKeyed = goby::matteAlpha(s2, 0.5, 0.5, 0.0, 0.0, 1.0, 0.0);
+        char sdet2[220];
+        snprintf(sdet2, sizeof sdet2,
+                 "auto %.2f, manual cut %.2f, keyed %.2f, restored %.2f, key still %.2f",
+                 autoKeep, manualCut, keyed, restored, stillKeyed);
+        check(autoKeep > 0.99 && manualCut < 0.01 && keyed < 0.01 && restored > 0.99 &&
+                  stillKeyed < 0.01,
+              "the matte stack: key first, then manual regions, restore last", sdet2);
+    }
+
     // --- import, the media bin, and files dropped from the desktop ---------
     {
         goby::App t;

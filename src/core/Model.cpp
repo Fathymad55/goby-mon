@@ -194,6 +194,74 @@ double maskCoverage(const Mask& m, double x, double y, double local) {
     return clamp01(cov * clamp01(m.opacity));
 }
 
+// --- colour key and the matte stack -------------------------------------
+
+namespace {
+// The two colour components of a pixel, with the brightness thrown away so a
+// shadow on the backdrop lands on the same point as the backdrop itself.
+void chromaComponents(double r, double g, double b, double& cb, double& cr) {
+    double y = 0.299 * r + 0.587 * g + 0.114 * b;
+    cb = b - y;
+    cr = r - y;
+    // Dividing by the brightness keeps the hue of a shadow: a dark green is the
+    // same colour as a bright green, so it keys out with it.
+    double n = std::max(0.08, y);
+    cb /= n;
+    cr /= n;
+}
+}  // namespace
+
+double chromaAlpha(const Grade& gr, double r, double g, double b) {
+    if (gr.keyTolerance <= 0.001) return 1.0;
+    double cb = 0.0, cr = 0.0, kb = 0.0, kr = 0.0;
+    chromaComponents(r, g, b, cb, cr);
+    chromaComponents(gr.keyR, gr.keyG, gr.keyB, kb, kr);
+    double d = std::sqrt((cb - kb) * (cb - kb) + (cr - kr) * (cr - kr)) / 2.0;
+    double tol = gr.keyTolerance;
+    double soft = std::max(1e-4, gr.keySoftness);
+    if (d <= tol) return 0.0;
+    if (d >= tol + soft) return 1.0;
+    double t = (d - tol) / soft;
+    return t * t * (3.0 - 2.0 * t);
+}
+
+void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep) {
+    if (gr.keySpill <= 0.0 || keep <= 0.0) return;
+    double amount = clamp01(gr.keySpill);
+    // The key colour's strongest channel is the one that bleeds onto skin, hair
+    // and edges; it is pulled back to the level of the other two.
+    if (gr.keyG >= gr.keyR && gr.keyG >= gr.keyB) {
+        double lim = std::max(r, b);
+        if (g > lim) g += (lim - g) * amount;
+    } else if (gr.keyB >= gr.keyR) {
+        double lim = std::max(r, g);
+        if (b > lim) b += (lim - b) * amount;
+    } else {
+        double lim = std::max(g, b);
+        if (r > lim) r += (lim - r) * amount;
+    }
+}
+
+double matteAlpha(const Clip& c, double x, double y, double local,
+                  double r, double g, double b) {
+    // The key is the base. The manual regions then refine it, so Restore puts
+    // back what a manual cut took, never what the key removed.
+    double manual = 1.0;
+    auto apply = [&](const Mask& m) {
+        if (!m.active()) return;
+        double cov = maskCoverage(m, x, y, local);
+        switch (m.action) {
+            case MaskAction::Keep: manual *= cov; break;
+            case MaskAction::Remove: manual *= (1.0 - cov); break;
+            case MaskAction::Dim: manual *= (1.0 - cov * (1.0 - clamp01(m.dimTo))); break;
+            case MaskAction::Restore: manual = std::max(manual, cov); break;
+        }
+    };
+    apply(c.mask);
+    for (const auto& m : c.maskLayers) apply(m);
+    return clamp01(chromaAlpha(c.grade, r, g, b) * manual);
+}
+
 void applyMaskPreset(Mask& m, int preset) {
     switch (preset) {
         case 0:   // portrait: a tall oval round the face

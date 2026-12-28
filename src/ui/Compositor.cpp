@@ -89,7 +89,7 @@ const VideoFrame* Compositor::frameFor(const Clip& c, double t, int w, int h, do
 }
 
 void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMode,
-                                int maskType, double maskP, const Mask* mask, double maskLocal) {
+                                int maskType, double maskP, const Clip* clip, double maskLocal) {
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             uint32_t s = layer_[(size_t)y * w + x];
@@ -104,9 +104,14 @@ void Compositor::compositeLayer(Painter& p, int w, int h, int a255, int blendMod
                 if (dx * dx + dy * dy > maskP * maskP * 0.25) continue;
             }
             int eff = a255 * cov / 255;
-            if (mask != nullptr) {
-                eff = (int)(eff * maskCoverage(*mask, (double)x / w, (double)y / h, maskLocal));
-                if (eff <= 0) continue;
+            if (clip != nullptr) {
+                double sr = ((s >> 16) & 255) / 255.0;
+                double sg = ((s >> 8) & 255) / 255.0;
+                double sb = (s & 255) / 255.0;
+                double m = matteAlpha(*clip, (double)x / w, (double)y / h, maskLocal,
+                                      sr, sg, sb);
+                if (m <= 0.0) continue;
+                eff = (int)(eff * m);
             }
             putPixel(p, (size_t)y * w + x, s, eff, blendMode);
         }
@@ -192,7 +197,7 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         double progress = c.duration > 0.001 ? (t - c.start) / c.duration : 1.0;
         drawTextClip(c, progress, lp, 0, 0, w, h);
         compositeLayer(p, w, h, a255, c.blend, maskType, maskP,
-                       c.mask.active() ? &c.mask : nullptr, t - c.start);
+                       c.mask.active() ? &c : nullptr, t - c.start);
         return;
     }
 
@@ -213,7 +218,7 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         drawChart(lp, c.chart, bx, by, (int)std::lround(bw), (int)std::lround(bh),
                   t - c.start);
         compositeLayer(p, w, h, a255, c.blend, maskType, maskP,
-                       c.mask.active() ? &c.mask : nullptr, t - c.start);
+                       c.mask.active() ? &c : nullptr, t - c.start);
         return;
     }
 
@@ -226,7 +231,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
         c.rotation == 0.0 &&
         c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
-        blur == 0.0 && c.blend == 0 && alpha >= 0.999 && !c.mask.active()) {
+        blur == 0.0 && c.blend == 0 && alpha >= 0.999 && !c.mask.active() &&
+        c.maskLayers.empty() && c.grade.keyTolerance <= 0.001) {
         p.drawImageFit(src->pixels.data(), src->w, src->h, 0, 0, w, h);
         return;
     }
@@ -296,23 +302,6 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 int b = ((s & 255) + (s2 & 255)) / 2;
                 s = rgb(r, g, b);
             }
-            // Chroma key: drop the keyed colour, softly.
-            if (g.keyTolerance > 0.001) {
-                double dr = ((s >> 16) & 255) / 255.0 - g.keyR;
-                double dg = ((s >> 8) & 255) / 255.0 - g.keyG;
-                double db = (s & 255) / 255.0 - g.keyB;
-                double dist = std::sqrt(dr * dr + dg * dg + db * db);
-                if (dist < g.keyTolerance) continue;
-                if (dist < g.keyTolerance + g.keySoftness) {
-                    double k = (dist - g.keyTolerance) / std::max(1e-4, g.keySoftness);
-                    int r2 = (s >> 16) & 255, g2 = (s >> 8) & 255, b2 = s & 255;
-                    uint32_t under = p.buffer()[(size_t)y * w + x];
-                    int ur = (under >> 16) & 255, ug = (under >> 8) & 255, ub = under & 255;
-                    s = rgb((int)(r2 * k + ur * (1 - k)), (int)(g2 * k + ug * (1 - k)),
-                            (int)(b2 * k + ub * (1 - k)));
-                }
-            }
-
             // Grade: exposure, contrast, saturation, temperature, lift/gamma/gain.
             if (g.exposure != 0.0 || g.contrast != 0.0 || g.saturation != 0.0 ||
                 g.temperature != 0.0 || g.lift != 0.0 || g.gamma != 1.0 || g.gain != 1.0) {
@@ -435,8 +424,22 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 if (cell - std::floor(cell) > maskP) continue;
             }
             int a = a255;
-            if (maskOn) a = (int)(a * maskCoverage(c.mask, (double)x / w, (double)y / h,
-                                                  t - c.start));
+            if (maskOn || c.grade.keyTolerance > 0.001) {
+                double pr = ((s >> 16) & 255) / 255.0;
+                double pg = ((s >> 8) & 255) / 255.0;
+                double pb = (s & 255) / 255.0;
+                double m = matteAlpha(c, (double)x / w, (double)y / h, t - c.start,
+                                      pr, pg, pb);
+                if (m <= 0.0) continue;
+                a = (int)(a * m);
+                if (c.grade.keyTolerance > 0.001) {
+                    chromaDespill(c.grade, pr, pg, pb, m);
+                    auto byteOf = [](double v) {
+                        return (int)std::lround((v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v)) * 255.0);
+                    };
+                    s = rgb(byteOf(pr), byteOf(pg), byteOf(pb));
+                }
+            }
             if (a <= 0) continue;
             putPixel(p, (size_t)y * w + x, s, a, c.blend);
         }

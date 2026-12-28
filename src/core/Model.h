@@ -37,6 +37,7 @@ struct Grade {
     double keyR = 0.0, keyG = 1.0, keyB = 0.0;
     double keyTolerance = 0.0;   // 0 = off
     double keySoftness = 0.15;
+    double keySpill = 0.6;       // 0..1: how much of the key colour's cast is taken off
     // Effects, each 0 = off.
     double blur = 0.0;
     double glow = 0.0;
@@ -71,6 +72,11 @@ struct MaskKey {
     double rotation = 0.0;       // degrees
 };
 
+// What a mask does to the picture. Keep cuts everything outside the shape
+// (the shape is a window); Remove cuts the inside; Dim leaves the inside at
+// `dimTo` alpha; Restore puts back what a later op took away.
+enum class MaskAction { Keep = 0, Remove, Dim, Restore };
+
 // The mask on a clip: a shape, a feather, and the motion of the whole shape.
 // One mask per clip, applied to whatever the clip draws (footage, text, chart).
 struct Mask {
@@ -80,6 +86,8 @@ struct Mask {
     double feather = 0.02;                        // frame fractions
     bool invert = false;                          // keep the outside instead
     double opacity = 1.0;                         // how much the mask reveals
+    MaskAction action = MaskAction::Keep;         // window, cut, dim or restore
+    double dimTo = 0.25;                          // alpha left inside when Dim
     std::vector<MaskKey> keys;                    // empty = the mask holds still
     bool active() const { return shape != MaskShape::None; }
 };
@@ -216,6 +224,10 @@ struct Clip {
     Grade grade;
     // The clip's mask: shapes, pen points, feather and its own motion.
     Mask mask;
+    // Extra manual regions, applied in order after the mask above. The colour
+    // key is the base; each region then refines it, so an automatic matte can
+    // be cleaned up by hand on top of it.
+    std::vector<Mask> maskLayers;
 
     // Transition into this clip, and the camera move across it.
     TransitionType transition = TransitionType::None;
@@ -233,6 +245,20 @@ struct Clip {
     unsigned int color = 0xff4a7fd4;
     double audioPeak = 0.0; // cached for waveform drawing
 };
+
+// How much of a pixel the colour key keeps, 0..1. The distance is measured in
+// colour alone (luma is ignored), so a shadow on the backdrop keys out too.
+double chromaAlpha(const Grade& g, double r, double g_, double b);
+
+// Takes the key colour's cast off a pixel that survives the key, so a green
+// fringe on hair or clothing goes instead of staying.
+void chromaDespill(const Grade& g, double& r, double& g_, double& b, double keep);
+
+// The clip's whole matte at one pixel: the colour key first, then the mask and
+// each manual region in order. 1 = keep the pixel, 0 = drop it. The preview,
+// the export and the tests all take this one path.
+double matteAlpha(const Clip& c, double x, double y, double local,
+                  double r, double g, double b);
 
 struct Track {
     std::string name;
