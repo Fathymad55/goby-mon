@@ -2578,6 +2578,55 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "the matte stack: key first, then manual regions, restore last", sdet2);
     }
 
+    // --- the key, the actions and the stack are saved with the clip --------
+    {
+        goby::TimelineModel sm;
+        sm.tracks.push_back(goby::Track());
+        goby::Clip cl;
+        cl.srcPath = mediaA;
+        cl.duration = 4.0;
+        cl.kind = goby::TrackKind::Video;
+        sm.tracks[0].clips.push_back(cl);
+        goby::Clip& c0 = sm.tracks[0].clips.back();
+        c0.grade.keyTolerance = 0.30;
+        c0.grade.keySoftness = 0.07;
+        c0.grade.keySpill = 0.42;
+        c0.mask.shape = goby::MaskShape::Rect;
+        c0.mask.action = goby::MaskAction::Dim;
+        c0.mask.dimTo = 0.40;
+        goby::Mask region;
+        region.shape = goby::MaskShape::Ellipse;
+        region.action = goby::MaskAction::Remove;
+        region.x = 0.3; region.y = 0.3; region.w = 0.4; region.h = 0.4;
+        goby::MaskKey rk;
+        rk.t = 1.0; rk.x = 0.5; rk.y = 0.5;
+        region.keys.push_back(rk);
+        c0.maskLayers.push_back(region);
+
+        std::string spath = "/tmp/goby-key-test.goby";
+        std::string serr;
+        goby::TimelineModel back;
+        bool okS = goby::saveProject(sm, spath, &serr);
+        bool okL = goby::loadProject(spath, back, &serr);
+        const goby::Clip* bc = (!back.tracks.empty() && !back.tracks[0].clips.empty())
+                                   ? &back.tracks[0].clips[0]
+                                   : nullptr;
+        char pdet[240];
+        snprintf(pdet, sizeof pdet,
+                 "saved %d, loaded %d, spill %.2f, action %d, dimTo %.2f, layers %d, keys %d",
+                 (int)okS, (int)okL, bc ? bc->grade.keySpill : -1.0,
+                 bc ? (int)bc->mask.action : -1, bc ? bc->mask.dimTo : -1.0,
+                 bc ? (int)bc->maskLayers.size() : -1,
+                 (bc && !bc->maskLayers.empty()) ? (int)bc->maskLayers[0].keys.size() : -1);
+        check(bc && std::fabs(bc->grade.keySpill - 0.42) < 1e-6 &&
+                  bc->mask.action == goby::MaskAction::Dim &&
+                  std::fabs(bc->mask.dimTo - 0.40) < 1e-6 &&
+                  bc->maskLayers.size() == 1 &&
+                  bc->maskLayers[0].action == goby::MaskAction::Remove &&
+                  bc->maskLayers[0].keys.size() == 1,
+              "the key, the mask actions and the region stack are saved with the clip", pdet);
+    }
+
     // --- import, the media bin, and files dropped from the desktop ---------
     {
         goby::App t;

@@ -116,7 +116,7 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << c.text.tip << "\t" << num(c.text.tipX) << "\t" << num(c.text.tipY)
               << "\t" << c.text.shape
               << "\t" << num(c.pan) << "\t" << (int)c.fadeInCurve << "\t" << (int)c.fadeOutCurve
-              << "\t" << (c.locked ? 1 : 0) << "\n";
+              << "\t" << (c.locked ? 1 : 0) << "\t" << num(c.grade.keySpill) << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -150,12 +150,27 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
                 f << "mask\t" << (int)c.mask.shape << "\t" << num(c.mask.x) << "\t"
                   << num(c.mask.y) << "\t" << num(c.mask.w) << "\t" << num(c.mask.h) << "\t"
                   << num(c.mask.feather) << "\t" << (c.mask.invert ? 1 : 0) << "\t"
-                  << num(c.mask.opacity) << "\n";
+                  << num(c.mask.opacity) << "\t" << (int)c.mask.action << "\t"
+                  << num(c.mask.dimTo) << "\n";
                 for (const auto& pt : c.mask.points)
                     f << "maskpt\t" << num(pt.x) << "\t" << num(pt.y) << "\n";
                 for (const auto& k : c.mask.keys)
                     f << "maskkey\t" << num(k.t) << "\t" << num(k.x) << "\t" << num(k.y)
                       << "\t" << num(k.scale) << "\t" << num(k.rotation) << "\n";
+            }
+            // Every extra manual region, with its index so its points and keys
+            // land back on the right one.
+            for (size_t li = 0; li < c.maskLayers.size(); ++li) {
+                const Mask& lm = c.maskLayers[li];
+                f << "masklayer\t" << li << "\t" << (int)lm.shape << "\t" << num(lm.x) << "\t"
+                  << num(lm.y) << "\t" << num(lm.w) << "\t" << num(lm.h) << "\t"
+                  << num(lm.feather) << "\t" << (lm.invert ? 1 : 0) << "\t"
+                  << num(lm.opacity) << "\t" << (int)lm.action << "\t" << num(lm.dimTo) << "\n";
+                for (const auto& pt : lm.points)
+                    f << "layerpt\t" << li << "\t" << num(pt.x) << "\t" << num(pt.y) << "\n";
+                for (const auto& k : lm.keys)
+                    f << "layerkey\t" << li << "\t" << num(k.t) << "\t" << num(k.x) << "\t"
+                      << num(k.y) << "\t" << num(k.scale) << "\t" << num(k.rotation) << "\n";
             }
         }
     }
@@ -308,6 +323,12 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             m.feather = atof(parts[6].c_str());
             m.invert = atoi(parts[7].c_str()) != 0;
             m.opacity = atof(parts[8].c_str());
+            if (parts.size() >= 11) {
+                int act = atoi(parts[9].c_str());
+                if (act < 0 || act > (int)MaskAction::Restore) act = 0;
+                m.action = (MaskAction)act;
+                m.dimTo = atof(parts[10].c_str());
+            }
             m.points.clear();
             m.keys.clear();
         } else if (parts[0] == "maskpt" && parts.size() >= 3 && !loaded.tracks.empty() &&
@@ -325,6 +346,47 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             k.scale = atof(parts[4].c_str());
             k.rotation = atof(parts[5].c_str());
             loaded.tracks.back().clips.back().mask.keys.push_back(k);
+        } else if (parts[0] == "masklayer" && parts.size() >= 12 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            Mask lm;
+            int shape = atoi(parts[2].c_str());
+            if (shape < 0 || shape > (int)MaskShape::Polygon) shape = 0;
+            lm.shape = (MaskShape)shape;
+            lm.x = atof(parts[3].c_str());
+            lm.y = atof(parts[4].c_str());
+            lm.w = atof(parts[5].c_str());
+            lm.h = atof(parts[6].c_str());
+            lm.feather = atof(parts[7].c_str());
+            lm.invert = atoi(parts[8].c_str()) != 0;
+            lm.opacity = atof(parts[9].c_str());
+            int act = atoi(parts[10].c_str());
+            if (act < 0 || act > (int)MaskAction::Restore) act = 0;
+            lm.action = (MaskAction)act;
+            lm.dimTo = atof(parts[11].c_str());
+            loaded.tracks.back().clips.back().maskLayers.push_back(lm);
+        } else if (parts[0] == "layerpt" && parts.size() >= 4 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            auto& layers = loaded.tracks.back().clips.back().maskLayers;
+            size_t idx = (size_t)atoi(parts[1].c_str());
+            if (idx < layers.size()) {
+                MaskPoint pt;
+                pt.x = atof(parts[2].c_str());
+                pt.y = atof(parts[3].c_str());
+                layers[idx].points.push_back(pt);
+            }
+        } else if (parts[0] == "layerkey" && parts.size() >= 7 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            auto& layers = loaded.tracks.back().clips.back().maskLayers;
+            size_t idx = (size_t)atoi(parts[1].c_str());
+            if (idx < layers.size()) {
+                MaskKey k;
+                k.t = atof(parts[2].c_str());
+                k.x = atof(parts[3].c_str());
+                k.y = atof(parts[4].c_str());
+                k.scale = atof(parts[5].c_str());
+                k.rotation = atof(parts[6].c_str());
+                layers[idx].keys.push_back(k);
+            }
         } else if (parts[0] == "pankey" && parts.size() >= 3 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             PanKey k;
@@ -455,6 +517,7 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
                 c.fadeOutCurve = (FadeCurve)atoi(parts[75].c_str());
                 c.locked = parts[76] == "1";
             }
+            if (parts.size() >= 78) c.grade.keySpill = atof(parts[77].c_str());
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));
