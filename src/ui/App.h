@@ -484,6 +484,26 @@ public:
     int projectWidthForTest() const { return model_.projectWidth; }
     int canvasBgForTest() const { return model_.canvasBg; }
     void setPreviewFullForTest(bool on) { previewFull_ = on; dirty_ = true; }
+    bool lastDrawPartialForTest() const { return lastDrawPartial_; }
+    void setPlayheadForTest(double t) {
+        model_.playhead = t;
+        dirty_ = true;
+    }
+    // One frame the way playback asks for it: only the moving parts repainted.
+    void drawPartialForTest() {
+        partialRepaint_ = true;
+        dirty_ = true;
+        draw();
+    }
+    // A cheap fingerprint of one band of the window, so a check can prove a
+    // band was left exactly as it was.
+    uint64_t bandChecksumForTest(int x, int y, int w, int h) const {
+        uint64_t sum = 0;
+        for (int yy = std::max(0, y); yy < std::min(height_, y + h); ++yy)
+            for (int xx = std::max(0, x); xx < std::min(width_, x + w); ++xx)
+                sum = sum * 1099511628211ull + fb_[(size_t)yy * (size_t)width_ + (size_t)xx];
+        return sum;
+    }
     // A double click on the picture, driven as two press/release pairs.
     void doubleClickPreviewForTest() {
         width_ = 1280;
@@ -754,6 +774,8 @@ public:
     std::string mediaQuery_;
     bool mediaSearchFocus_ = false;
     bool previewFull_ = false;   // the picture alone, the whole window
+    bool partialRepaint_ = false;  // only the picture, transport and timeline
+    bool lastDrawPartial_ = false; // whether the last frame took the short path
     double previewClickAt_ = 0.0;   // the press before this one, for a double click
     int previewClickX_ = 0, previewClickY_ = 0;
     // Rebuilds the bin from the project, keeping files that were imported but

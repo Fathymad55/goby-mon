@@ -3469,6 +3469,70 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                  (int)outByDouble);
                         check(inByDouble && !outByDouble,
                               "a double click on the picture goes full screen and back", dcdet);
+
+                        // A partial repaint: the playhead moved, so the picture,
+                        // the transport and the timeline are painted again and
+                        // the panels are left exactly as they were.
+                        {
+                            t.setPreviewFullForTest(false);
+                            t.setPlayheadForTest(0.5);
+                            t.drawnTextsForTest(1280, 800);
+                            uint64_t head1 = t.bandChecksumForTest(0, 0, 1280, 40);
+                            uint64_t insp1 = t.bandChecksumForTest(0, 60, 200, 200);
+                            uint64_t tl1 = t.bandChecksumForTest(0, 520, 1280, 240);
+                            t.setPlayheadForTest(3.5);
+                            t.drawPartialForTest();
+                            uint64_t head2 = t.bandChecksumForTest(0, 0, 1280, 40);
+                            uint64_t insp2 = t.bandChecksumForTest(0, 60, 200, 200);
+                            uint64_t tl2 = t.bandChecksumForTest(0, 520, 1280, 240);
+                            char pdet[240];
+                            snprintf(pdet, sizeof pdet,
+                                     "header same %d, tool column same %d, timeline moved %d",
+                                     (int)(head1 == head2), (int)(insp1 == insp2),
+                                     (int)(tl1 != tl2));
+                            t.setPlayheadForTest(4.5);
+                            t.drawPartialForTest();
+                            bool tookShortPath = t.lastDrawPartialForTest();
+                            check(head1 == head2 && insp1 == insp2 && tl1 != tl2 && tookShortPath,
+                                  "a partial repaint leaves the header and tools alone and repaints the timeline",
+                                  pdet);
+                            // An animated clip is the exception: its rows follow
+                            // the playhead, so the inspector is painted too.
+                            t.runActionForTest(goby::ActAddKey);
+                            bool hasKey = !t.selectedClipForTest()->anim.empty();
+                            t.setPlayheadForTest(2.0);
+                            t.drawPartialForTest();
+                            bool animShortPath = t.lastDrawPartialForTest();
+                            t.runActionForTest(goby::ActClearKeys);
+                            char andet[160];
+                            snprintf(andet, sizeof andet, "key %d, short path %d", (int)hasKey,
+                                     (int)animShortPath);
+                            check(hasKey && !animShortPath,
+                                  "an animated clip paints its inspector rows with every frame",
+                                  andet);
+                            // And it is really cheaper: the same frame drawn the
+                            // two ways, timed.
+                            t.setPlayheadForTest(1.0);
+                            t.drawnTextsForTest(1280, 800);
+                            auto tf0 = std::chrono::steady_clock::now();
+                            for (int i = 0; i < 20; ++i) t.drawnTextsForTest(1280, 800);
+                            double fullMs = std::chrono::duration<double, std::milli>(
+                                                std::chrono::steady_clock::now() - tf0)
+                                                .count() / 20.0;
+                            auto tp0 = std::chrono::steady_clock::now();
+                            for (int i = 0; i < 20; ++i) {
+                                t.setPlayheadForTest(1.0 + i * 0.01);
+                                t.drawPartialForTest();
+                            }
+                            double partMs = std::chrono::duration<double, std::milli>(
+                                                std::chrono::steady_clock::now() - tp0)
+                                                .count() / 20.0;
+                            char ptdet[200];
+                            snprintf(ptdet, sizeof ptdet, "full %.2f ms, partial %.2f ms, %.0f%%",
+                                     fullMs, partMs, 100.0 * partMs / std::max(0.001, fullMs));
+                            check(partMs < fullMs * 0.95,
+                                  "a partial repaint costs less than a full one", ptdet);
+                        }
                     }
 
                     // The transform overlay: the box is on the picture, and its
@@ -4734,6 +4798,10 @@ int main(int argc, char** argv) {
             printf("bench frames %d  %.2f ms/frame  %.1f fps  rss %ld MB\n", benchFrames, ms,
                    1000.0 / ms, rssPages * 4096 / (1024 * 1024));
             benchFrames = 0;
+            // The numbers are printed: the run is over, so the process ends
+            // instead of sitting in the loop until someone kills it.
+            window.destroy();
+            return 0;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(6));
     }

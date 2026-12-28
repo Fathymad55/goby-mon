@@ -3948,6 +3948,7 @@ void App::update() {
     if (t >= model_.duration()) { stopPlayback(); return; }
     retargetIfNeeded();
     dirty_ = true;
+    partialRepaint_ = true;   // the playhead moved, nothing else
 }
 
 // ------------------------------------------------------------------ drawing
@@ -4011,11 +4012,22 @@ int App::layoutAudit(std::string* detail) {
 void App::draw() {
     if (!dirty_) return;
     dirty_ = false;
+    // A partial repaint happens when the playhead is the only thing that moved:
+    // the picture, the transport and the timeline are painted again, and the
+    // header, the tool column and the inspector keep the pixels they have.
+    // The inspector's rows show the values at the playhead, so when the selected
+    // clip is animated the inspector has to be painted with it. A static clip
+    // leaves it alone and the frame is much cheaper.
+    bool inspectorMoves = false;
+    if (const Clip* sc = selectedClip()) inspectorMoves = !sc->anim.empty();
+    const bool partial = partialRepaint_ && !inspectorMoves;
+    partialRepaint_ = false;
+    lastDrawPartial_ = partial;
     hots_.clear();
     sliders_.clear();
     Layout L = layout();
     Painter& p = *painter_;
-    p.clear(kBg);
+    if (!partial) p.clear(kBg);
     if (typeSample_) {
         drawTypeSample(p, width_, height_);
         return;
@@ -4033,13 +4045,15 @@ void App::draw() {
         p.setRegionRect(id, x, y, w, h);
         p.setTextRegion(id);
     };
-    region(1, 0, 0, width_, L.headerH);
-    drawHeader(p, L);
-    drawMenuBar(p, L);
-    region(2, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop);
-    drawToolsPanel(p, L);
-    drawTabStrip(p, L);
-    p.clearClip();
+    if (!partial) {
+        region(1, 0, 0, width_, L.headerH);
+        drawHeader(p, L);
+        drawMenuBar(p, L);
+        region(2, 0, L.contentTop, L.leftW, L.contentBottom - L.contentTop);
+        drawToolsPanel(p, L);
+        drawTabStrip(p, L);
+        p.clearClip();
+    }
     if (previewFull_) {
         // The picture alone, filling the window. F turns it on and off, Esc
         // leaves it; nothing else is drawn while it is on.
@@ -4056,10 +4070,12 @@ void App::draw() {
     region(3, L.previewX, L.previewY, L.previewW, L.previewH);
     drawPreview(p, L);
     drawMotionPath(p, L);
-    region(4, width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
-    drawToolPanel(p, L);
-    drawInspector(p, L);
-    p.clearClip();
+    if (!partial) {
+        region(4, width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
+        drawToolPanel(p, L);
+        drawInspector(p, L);
+        p.clearClip();
+    }
     region(5, 0, L.transportTop, width_, L.transportH);
     drawTransport(p, L);
     region(6, 0, L.timelineTop, width_, height_ - L.statusH - L.timelineTop);
