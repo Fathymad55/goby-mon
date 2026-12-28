@@ -4,6 +4,7 @@
 
 #include "core/FadePresets.h"
 #include "core/Model.h"
+#include "core/Presets.h"
 #include "core/Settings.h"
 #include "tools/ToolModule.h"
 #include "media/Exporter.h"
@@ -501,6 +502,27 @@ public:
         dirty_ = true;
     }
     double lightXForTest() const { return model_.lights.empty() ? -1.0 : model_.lights[0].x; }
+    void applyLightPresetForTest(const goby::Preset& p) {
+        if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
+        goby::applyLightPreset(p, model_.lights[0]);
+        dirty_ = true;
+    }
+    // The mean luminance of the whole frame after the last draw.
+    int frameLuminanceForTest() const {
+        if (previewFrame_[2] <= 0 || previewFrame_[3] <= 0) return 0;
+        long sum = 0;
+        int n = 0;
+        for (int fy = 0; fy < previewFrame_[3]; fy += 4) {
+            for (int fx = 0; fx < previewFrame_[2]; fx += 4) {
+                int x = previewFrame_[0] + fx, y = previewFrame_[1] + fy;
+                if (x < 0 || y < 0 || x >= width_ || y >= height_) continue;
+                uint32_t c = fb_[(size_t)y * (size_t)width_ + (size_t)x];
+                sum += (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000;
+                ++n;
+            }
+        }
+        return n > 0 ? (int)(sum / n) : 0;
+    }
     double lightYForTest() const { return model_.lights.empty() ? -1.0 : model_.lights[0].y; }
     // Dragging the light the way the mouse does: press on it, move, release.
     void lightDragForTest(int dx, int dy) {

@@ -18,6 +18,7 @@
 #include "core/Model.h"
 #include "core/ColorPresets.h"
 #include "core/Project.h"
+#include "core/Presets.h"
 #include <algorithm>
 #include <fstream>
 #include <functional>
@@ -3517,6 +3518,39 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                   "an animated clip paints its inspector rows with every frame",
                                   andet);
 
+                        // The preset library: presets are data in a file, not code.
+                        {
+                            std::vector<goby::Preset> all;
+                            std::string perr;
+                            bool loaded2 = goby::loadPresets("presets/presets.txt", all, &perr);
+                            int lights2 = (int)goby::presetsInGroup(all, "light", "").size();
+                            int colours2 = (int)goby::presetsInGroup(all, "colour", "").size();
+                            int found2 = (int)goby::presetsInGroup(all, "light", "شمعة").size();
+                            char prdet[240];
+                            snprintf(prdet, sizeof prdet, "%d presets, %d light, %d colour, search %d%s%s",
+                                     (int)all.size(), lights2, colours2, found2,
+                                     perr.empty() ? "" : " - ", perr.c_str());
+                            check(loaded2 && (int)all.size() >= 40 && lights2 >= 6 &&
+                                      colours2 >= 8 && found2 == 1,
+                                  "the preset library is read from a data file and covers the tools",
+                                  prdet);
+                            auto lightPresets = goby::presetsInGroup(all, "light", "");
+                            if (!lightPresets.empty()) {
+                                t.setLightForTest(false, 0.5, 0.4, 0.0);
+                                t.drawnTextsForTest(1280, 800);
+                                int before2 = t.frameLuminanceForTest();
+                                t.setLightForTest(true, 0.5, 0.4, 0.0);
+                                t.applyLightPresetForTest(lightPresets[0]);
+                                t.drawnTextsForTest(1280, 800);
+                                int after2 = t.frameLuminanceForTest();
+                                char apdet[200];
+                                snprintf(apdet, sizeof apdet, "preset %s: luminance %d -> %d",
+                                         lightPresets[0].name.c_str(), before2, after2);
+                                check(after2 > before2 + 2,
+                                      "a light preset lights the frame when it is applied", apdet);
+                            }
+                        }
+
                         // The canvas light: a real light on the frame, moved with
                         // the mouse, brighter when it is stronger.
                         {
@@ -3527,6 +3561,9 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                 return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 +
                                         (c & 255) * 114) / 1000;
                             };
+                            // A clean look first: an earlier block may have left a
+                            // preset on the light.
+                            t.setLightLookForTest(0.75, 0.5, 0, 0xffffe8c0u);
                             t.setLightForTest(false, 0.2, 0.3, 1.0);
                             t.drawnTextsForTest(1280, 800);
                             int fw = t.previewFrameWidthForTest();
@@ -3559,6 +3596,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                   ldet);
                             // Dragging it with the mouse moves the light, and the
                             // bright spot goes with it.
+                            t.setLightLookForTest(0.75, 0.5, 0, 0xffffe8c0u);
                             t.setLightForTest(true, 0.2, 0.3, 1.5);
                             t.drawnTextsForTest(1280, 800);
                             double x0 = t.lightXForTest(), y0 = t.lightYForTest();
