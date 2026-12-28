@@ -42,9 +42,15 @@
 // pipeline. Prints one line per check and exits non-zero on any failure.
 static int selfTest(const std::string& mediaA, const std::string& mediaB) {
     int failures = 0;
+    // Each line carries how long the check itself took, so a slow one is named
+    // instead of making the whole run slow for no visible reason.
+    auto lastAt = std::chrono::steady_clock::now();
     auto check = [&](bool ok, const std::string& what, const std::string& detail) {
-        printf("%s  %s%s%s\n", ok ? "PASS" : "FAIL", what.c_str(),
-               detail.empty() ? "" : "  —  ", detail.c_str());
+        auto nowAt = std::chrono::steady_clock::now();
+        double ms = std::chrono::duration<double, std::milli>(nowAt - lastAt).count();
+        lastAt = nowAt;
+        printf("%s  %s%s%s  [%.0f ms]\n", ok ? "PASS" : "FAIL", what.c_str(),
+               detail.empty() ? "" : "  —  ", detail.c_str(), ms);
         if (!ok) ++failures;
     };
 
@@ -3546,9 +3552,9 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                             t.wheelOverInspectorForTest(-2);
                             int s1 = t.inspectorScrollForTest();
                             uint64_t p1 = t.bandChecksumForTest(1280 - 268, 60, 268, 300);
-                            t.wheelOverInspectorForTest(-200);   // far past the end
+                            t.wheelOverInspectorForTest(-60);   // far past the end
                             int sEnd = t.inspectorScrollForTest();
-                            t.wheelOverInspectorForTest(200);    // back to the top
+                            t.wheelOverInspectorForTest(60);    // back to the top
                             int sTop = t.inspectorScrollForTest();
                             uint64_t p2 = t.bandChecksumForTest(1280 - 268, 60, 268, 300);
                             char scdet[240];
@@ -3670,7 +3676,7 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                             // The row lives in the clip section, so it is found by
                             // scrolling the inspector the way a person would.
                             bool rowOnScreen = false;
-                            t.wheelOverInspectorForTest(200);   // back to the top
+                            t.wheelOverInspectorForTest(60);   // back to the top
                             for (int step = 0; step < 40 && !rowOnScreen; ++step) {
                                 std::string insText = t.drawnTextsForTest(1280, 800);
                                 rowOnScreen = insText.find("نفس الطبقة") != std::string::npos;
@@ -3681,6 +3687,43 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                      (int)before, (int)after, (int)back2, (int)rowOnScreen);
                             check(!before && after && !back2 && rowOnScreen,
                                   "the keep-pitch control is on screen and flips the clip", ckdet);
+
+                            // A speed curve is followed at every instant, not
+                            // averaged: 0.5x ramping to 2x must make the second
+                            // half of the sound run faster than the first.
+                            goby::Clip ramp = base;
+                            ramp.speed = 1.0;
+                            ramp.speedKeys.push_back(goby::SpeedKey{0.0, 0.5});
+                            ramp.speedKeys.push_back(goby::SpeedKey{2.0, 2.0});
+                            std::vector<float> r;
+                            bool okR = goby::decodeClipAudio(ramp, r);
+                            auto countRange = [&crossings](const std::vector<float>& v, size_t from,
+                                                           size_t to) {
+                                std::vector<float> part(v.begin() + from, v.begin() + to);
+                                return crossings(part);
+                            };
+                            size_t halfFrame = (r.size() / 4) * 2;   // half the frames, 2 ch
+                            int zFirst = countRange(r, 0, halfFrame);
+                            int zSecond = countRange(r, halfFrame, r.size());
+                            char rdet[240];
+                            snprintf(rdet, sizeof rdet,
+                                     "ramp %d frames, first half %d crossings, second half %d",
+                                     (int)(r.size() / 2), zFirst, zSecond);
+                            check(okR && (int)(r.size() / 2) == fA && zSecond > zFirst * 1.4,
+                                  "a speed curve is followed at every instant of the sound", rdet);
+                            goby::Clip rampKeep = ramp;
+                            rampKeep.preservePitch = true;
+                            std::vector<float> rk;
+                            bool okRK = goby::decodeClipAudio(rampKeep, rk);
+                            size_t halfK = (rk.size() / 4) * 2;
+                            int zkFirst = countRange(rk, 0, halfK);
+                            int zkSecond = countRange(rk, halfK, rk.size());
+                            char rkdet[240];
+                            snprintf(rkdet, sizeof rkdet, "ramp keep pitch: %d vs %d, %d frames",
+                                     zkFirst, zkSecond, (int)(rk.size() / 2));
+                            check(okRK && (int)(rk.size() / 2) == fA &&
+                                      zkSecond > zkFirst * 0.75 && zkSecond < zkFirst * 1.35,
+                                  "with keep-pitch the ramp keeps one tone from end to end", rkdet);
                         }
                         }
                         }

@@ -22,20 +22,23 @@ struct Tone {
 // from the source at the rate the clip needs, but its exact position is chosen
 // by correlation with the window before it, so the waveform keeps its own
 // period instead of being resampled into a higher or lower one.
-std::vector<float> stretchKeepPitch(const std::vector<float>& in, size_t wantFrames) {
+std::vector<float> stretchKeepPitch(const std::vector<float>& in, size_t wantFrames,
+                                    const std::vector<double>& sourceAt) {
     std::vector<float> out(wantFrames * kMixChannels, 0.0f);
     const size_t inFrames = in.size() / kMixChannels;
     if (inFrames < 64 || wantFrames == 0) return out;
     const int win = 1024;
     const int hop = win / 2;                       // output hop
-    const double ratio = (double)inFrames / (double)wantFrames;
     const int search = 256;                        // how far to look for a match
     std::vector<float> window(win);
     for (int i = 0; i < win; ++i)
         window[i] = (float)(0.5 - 0.5 * std::cos(2.0 * 3.14159265358979 * i / (win - 1)));
     long prevSrc = -1;
     for (size_t k = 0;; ++k) {
-        long base = (long)std::lround((double)k * hop * ratio);
+        size_t outStart = (size_t)k * hop;
+        if (outStart >= wantFrames) break;   // the clip's own length is the end
+        size_t at = std::min(sourceAt.size() - 1, outStart);
+        long base = (long)std::lround(sourceAt[at]);
         if (base >= (long)inFrames) break;
         long pick = base;
         if (prevSrc >= 0) {
@@ -44,9 +47,9 @@ std::vector<float> stretchKeepPitch(const std::vector<float>& in, size_t wantFra
             double best = -1e30;
             long from = std::max(0L, base - search);
             long to = std::min((long)inFrames - 1, base + search);
-            for (long cand = from; cand <= to; cand += 4) {
+            for (long cand = from; cand <= to; cand += 8) {
                 double score = 0.0;
-                for (int i = 0; i < 128; ++i) {
+                for (int i = 0; i < 64; ++i) {
                     long a = cand + i;
                     long b = prevSrc + hop + i;
                     if (a >= (long)inFrames || b >= (long)inFrames) break;
@@ -110,15 +113,25 @@ bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
     const size_t inFrames = out.size() / kMixChannels;
     const size_t wantFrames = (size_t)std::lround(c.duration * kMixRate);
     if (inFrames > 0 && wantFrames > 0 && inFrames != wantFrames) {
+        // Where in the decoded span each output frame reads from. With a speed
+        // curve this is the curve's own integral at that instant, so a ramp
+        // plays slowly where it is slow and fast where it is fast instead of
+        // being flattened into one average rate.
+        std::vector<double> sourceAt(wantFrames);
+        for (size_t i = 0; i < wantFrames; ++i) {
+            double local = (double)i / (double)kMixRate;
+            double src = clipSourceOffset(c, local) * (double)kMixRate;
+            sourceAt[i] = std::max(0.0, std::min((double)(inFrames - 1), src));
+        }
         if (c.preservePitch) {
             // Keeping the pitch: the samples are laid down again in overlapping
             // windows, each one found by correlation with the last, so the
             // waveform repeats at its own rate while the length changes.
-            out = stretchKeepPitch(out, wantFrames);
+            out = stretchKeepPitch(out, wantFrames, sourceAt);
         } else {
             std::vector<float> fitted(wantFrames * kMixChannels, 0.0f);
             for (size_t i = 0; i < wantFrames; ++i) {
-                double src = (double)i * (double)inFrames / (double)wantFrames;
+                double src = sourceAt[i];
                 size_t i0 = (size_t)src;
                 if (i0 >= inFrames) i0 = inFrames - 1;
                 size_t i1 = std::min(inFrames - 1, i0 + 1);
