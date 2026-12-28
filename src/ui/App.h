@@ -122,6 +122,8 @@ enum Action {
     ActAddKey, ActClearKeys, ActBehaviorIn, ActBehaviorOut, ActBehaviorWhile,
     ActSpeedUp, ActSpeedDown, ActFreeze, ActKeepPitch, ActLumaUp, ActLumaDown,
     ActLightToggle, ActLightReset, ActLightColourFirst, ActLightColourLast = ActLightColourFirst + 5,
+    ActPresetsOpen, ActPresetsClose, ActPresetTabFirst, ActPresetTabLast = ActPresetTabFirst + 7,
+    ActPresetApplyFirst, ActPresetApplyLast = ActPresetApplyFirst + 11,
     ActCurveShadowsUp, ActCurveShadowsDown, ActCurveMidsUp, ActCurveMidsDown,
     ActCurveHighlightsUp, ActCurveHighlightsDown,
     ActExportLut,
@@ -538,6 +540,19 @@ public:
         return model_.lights.empty() ? 0u : model_.lights[0].color;
     }
     bool lightOnForTest() const { return !model_.lights.empty() && model_.lights[0].enabled; }
+    bool presetOpenForTest() const { return presetOpen_; }
+    // Typing into the preset panel's search box, the way the keyboard does it.
+    void presetKeyForTest(char32_t ch) {
+        InputEvent ev;
+        ev.type = InputEvent::KeyDown;
+        ev.ch = ch;
+        handleEvent(ev);
+        dirty_ = true;
+    }
+    void presetClearForTest() {
+        presetQuery_.clear();
+        dirty_ = true;
+    }
     void applyLightPresetForTest(const goby::Preset& p) {
         if (model_.lights.empty()) model_.lights.push_back(goby::LightSource{});
         goby::applyLightPreset(p, model_.lights[0]);
@@ -906,6 +921,12 @@ public:
     std::string mediaQuery_;
     bool mediaSearchFocus_ = false;
     bool previewFull_ = false;   // the picture alone, the whole window
+    bool presetOpen_ = false;    // the preset library, over the frame
+    int presetTab_ = 0;          // which group is showing
+    std::string presetQuery_;    // what was typed into the search box
+    std::vector<Preset> presets_;
+    std::vector<Preset> presetRows_;   // the presets the visible rows stand for
+    bool presetsLoaded_ = false;
     bool partialRepaint_ = false;  // only the picture, transport and timeline
     bool lastDrawPartial_ = false; // whether the last frame took the short path
     double previewClickAt_ = 0.0;   // the press before this one, for a double click
@@ -994,7 +1015,10 @@ private:
     void drawTabStrip(Painter& p, const Layout& L);
     void drawPanelShadow(Painter& p, int x, int y, int w, int h);
     void drawPreview(Painter& p, const Layout& L);
-    void drawInspector(Painter& p, const Layout& L);
+    void drawInspector(Painter& p, const Layout& L);    void drawPresetPanel(Painter& p, const Layout& L);
+    void ensurePresets();
+    void applyPreset(const Preset& preset);
+
     void drawTransport(Painter& p, const Layout& L);
     void drawTimeline(Painter& p, const Layout& L);
     void drawMotionPath(Painter& p, const Layout& L);

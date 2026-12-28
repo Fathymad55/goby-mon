@@ -3572,6 +3572,44 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                      why2.empty() ? "" : " - ", why2.c_str());
                             check(faults2 == 0,
                                   "the light section keeps every text inside its panel", lfdet);
+
+                        // The preset panel: opens over the frame, shows the groups,
+                        // searches as you type, and applies a preset on a click.
+                        {
+                            t.runActionForTest(goby::ActPresetsOpen);
+                            std::string open1 = t.drawnTextsForTest(1280, 800);
+                            bool title = open1.find("البريسيتات") != std::string::npos;
+                            bool lightNames = open1.find("نهار") != std::string::npos &&
+                                              open1.find("شمعة") != std::string::npos;
+                            t.runActionForTest(goby::ActPresetTabFirst + 1);   // colour
+                            std::string colours2 = t.drawnTextsForTest(1280, 800);
+                            bool colourNames = colours2.find("سينمائى") != std::string::npos;
+                            // Typing filters the list: back on the light group,
+                            // "شم" leaves the candle and drops the daylight one.
+                            t.runActionForTest(goby::ActPresetTabFirst);
+                            t.presetKeyForTest(U'ش');
+                            t.presetKeyForTest(U'م');
+                            std::string filtered = t.drawnTextsForTest(1280, 800);
+                            bool onlyMatch = filtered.find("شمعة") != std::string::npos &&
+                                             filtered.find("نهار") == std::string::npos;
+                            char ppdet[240];
+                            snprintf(ppdet, sizeof ppdet, "title %d, light names %d, colour %d, filter %d",
+                                     (int)title, (int)lightNames, (int)colourNames, (int)onlyMatch);
+                            check(title && lightNames && colourNames && onlyMatch,
+                                  "the preset panel opens, switches groups and searches as you type",
+                                  ppdet);
+                            // A click on the first row applies it and closes the panel.
+                            t.runActionForTest(goby::ActPresetTabFirst);   // light
+                            t.presetClearForTest();
+                            t.runActionForTest(goby::ActPresetApplyFirst);
+                            bool closed = !t.presetOpenForTest();
+                            bool lit2 = t.lightOnForTest();
+                            char apdet2[200];
+                            snprintf(apdet2, sizeof apdet2, "closed %d, light on %d, intensity %.2f",
+                                     (int)closed, (int)lit2, t.lightSliderForTest(0));
+                            check(closed && lit2,
+                                  "clicking a preset applies it and closes the panel", apdet2);
+                        }
                         }
 
                         // The preset library: presets are data in a file, not code.
