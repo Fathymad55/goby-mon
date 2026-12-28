@@ -484,6 +484,27 @@ public:
     int projectWidthForTest() const { return model_.projectWidth; }
     int canvasBgForTest() const { return model_.canvasBg; }
     void setPreviewFullForTest(bool on) { previewFull_ = on; dirty_ = true; }
+    // A double click on the picture, driven as two press/release pairs.
+    void doubleClickPreviewForTest() {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        int cx = previewFrame_[0] + previewFrame_[2] / 2;
+        int cy = previewFrame_[1] + previewFrame_[3] / 2;
+        for (int i = 0; i < 2; ++i) {
+            InputEvent down;
+            down.type = InputEvent::MouseDown;
+            down.button = 1;
+            down.x = cx;
+            down.y = cy;
+            handleEvent(down);
+            InputEvent up = down;
+            up.type = InputEvent::MouseUp;
+            handleEvent(up);
+            draw();
+        }
+    }
     bool previewFullForTest() const { return previewFull_; }
     // A key press, driven the way the keyboard drives it.
     void keyForTest(int key, char32_t ch = 0) {
@@ -733,6 +754,8 @@ public:
     std::string mediaQuery_;
     bool mediaSearchFocus_ = false;
     bool previewFull_ = false;   // the picture alone, the whole window
+    double previewClickAt_ = 0.0;   // the press before this one, for a double click
+    int previewClickX_ = 0, previewClickY_ = 0;
     // Rebuilds the bin from the project, keeping files that were imported but
     // are not on the timeline yet.
     void refreshMediaBin();

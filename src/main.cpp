@@ -3455,6 +3455,20 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                                   fwFull >= 1260 && fhFull >= 700,
                               "full screen gives the picture the whole window and Esc gives it back",
                               fsdet);
+
+                        // The double click on the picture is the other door: in
+                        // and back out, the way a player does it.
+                        t.setPreviewFullForTest(false);
+                        t.drawnTextsForTest(1280, 800);
+                        t.doubleClickPreviewForTest();
+                        bool inByDouble = t.previewFullForTest();
+                        t.doubleClickPreviewForTest();
+                        bool outByDouble = t.previewFullForTest();
+                        char dcdet[120];
+                        snprintf(dcdet, sizeof dcdet, "in %d, back out %d", (int)inByDouble,
+                                 (int)outByDouble);
+                        check(inByDouble && !outByDouble,
+                              "a double click on the picture goes full screen and back", dcdet);
                     }
 
                     // The transform overlay: the box is on the picture, and its

@@ -1,4 +1,5 @@
 #include "ui/App.h"
+#include <chrono>
 #include "core/ColorPresets.h"
 
 #include "media/Exporter.h"
@@ -2819,6 +2820,29 @@ void App::handleEvent(const InputEvent& ev) {
                     dirty_ = true;
                     return;
                 }
+            }
+            // A double click on the picture is the other way into full screen
+            // and back, the way a player does it. The second press of the pair
+            // is the one that toggles, and it never starts a drag.
+            {
+                auto now = std::chrono::duration<double>(
+                               std::chrono::steady_clock::now().time_since_epoch())
+                               .count();
+                bool inPic = previewFrame_[2] > 0 && ev.x >= previewFrame_[0] &&
+                             ev.x < previewFrame_[0] + previewFrame_[2] &&
+                             ev.y >= previewFrame_[1] &&
+                             ev.y < previewFrame_[1] + previewFrame_[3];
+                if (inPic && previewClickAt_ > 0.0 && now - previewClickAt_ < 0.45 &&
+                    std::abs(ev.x - previewClickX_) < 6 && std::abs(ev.y - previewClickY_) < 6) {
+                    previewFull_ = !previewFull_;
+                    drag_ = Drag::None;
+                    previewClickAt_ = 0.0;
+                    dirty_ = true;
+                    return;
+                }
+                previewClickAt_ = inPic ? now : 0.0;
+                previewClickX_ = ev.x;
+                previewClickY_ = ev.y;
             }
             // The corner pin tool: each corner is its own handle.
             if (canvasTool_ == 3 && previewFrame_[2] > 0) {
