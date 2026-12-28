@@ -3367,6 +3367,68 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                         check(v == 0 && items >= 15,
                               "the canvas options list opens inside the panel and shows its items",
                               ddet);
+
+                        // The canvas background is a real surface: each state
+                        // paints its own colour over the picture's letterbox and
+                        // the last one comes back to the theme's own.
+                        const uint32_t kBgGrey = goby::rgb(0x4a, 0x4e, 0x54);
+                        const uint32_t kBgLight = goby::rgb(0xe6, 0xe6, 0xe6);
+                        t.setPreviewZoomForTest(1.0);
+                        t.setProjectSizeForTest(1920, 1080);
+                        t.setCanvasDropForTest(-1);
+                        t.drawnTextsForTest(1280, 800);
+                        int darkGrey = t.framebufferPixelsOfColourForTest(kBgGrey);
+                        int darkLight = t.framebufferPixelsOfColourForTest(kBgLight);
+                        t.setCanvasDropForTest(0);
+                        t.drawnTextsForTest(1280, 800);
+                        t.clickCanvasButtonForTest(23);
+                        t.setCanvasDropForTest(-1);
+                        t.drawnTextsForTest(1280, 800);
+                        int grey = t.framebufferPixelsOfColourForTest(kBgGrey);
+                        t.setCanvasDropForTest(0);
+                        t.drawnTextsForTest(1280, 800);
+                        t.clickCanvasButtonForTest(23);
+                        t.setCanvasDropForTest(-1);
+                        t.drawnTextsForTest(1280, 800);
+                        int light = t.framebufferPixelsOfColourForTest(kBgLight);
+                        int greyGone = t.framebufferPixelsOfColourForTest(kBgGrey);
+                        t.setCanvasDropForTest(0);
+                        t.drawnTextsForTest(1280, 800);
+                        t.clickCanvasButtonForTest(23);
+                        t.setCanvasDropForTest(-1);
+                        t.drawnTextsForTest(1280, 800);
+                        int backGrey = t.framebufferPixelsOfColourForTest(kBgGrey);
+                        int backLight = t.framebufferPixelsOfColourForTest(kBgLight);
+                        char bgdet[240];
+                        snprintf(bgdet, sizeof bgdet,
+                                 "grey %d -> %d -> %d, light %d -> %d -> %d, state %d", darkGrey,
+                                 grey, backGrey, darkLight, light, backLight, t.canvasBgForTest());
+                        // A stray pixel of the same colour in a glyph is not the
+                        // surface: the surface is thousands of them.
+                        check(darkGrey < 100 && grey > 5000 && greyGone < 100 && light > 5000 &&
+                                  backGrey < 100 && backLight < 100,
+                              "the canvas background is a real surface behind the frame", bgdet);
+                        // The project size cycles and the frame takes the new
+                        // shape; the preset it moves to is the next one along.
+                        // A size with a different shape, so the frame itself
+                        // has to change and not only the number.
+                        t.setProjectSizeForTest(1080, 1920);
+                        t.drawnTextsForTest(1280, 800);
+                        int fw0 = t.previewFrameWidthForTest();
+                        int fh0 = t.previewFrameHeightForTest();
+                        t.setCanvasDropForTest(0);
+                        t.drawnTextsForTest(1280, 800);
+                        t.clickCanvasButtonForTest(24);
+                        int pw = t.projectWidthForTest(), ph = t.projectHeightForTest();
+                        int fw1 = t.previewFrameWidthForTest();
+                        int fh1 = t.previewFrameHeightForTest();
+                        t.setCanvasDropForTest(-1);
+                        t.setProjectSizeForTest(1920, 1080);
+                        char psdet[220];
+                        snprintf(psdet, sizeof psdet, "1080x1920 frame %dx%d -> %dx%d frame %dx%d",
+                                 fw0, fh0, pw, ph, fw1, fh1);
+                        check(pw == 1080 && ph == 1080 && (fw1 != fw0 || fh1 != fh0),
+                              "the project size cycles and the frame follows it", psdet);
                     }
 
                     // The transform overlay: the box is on the picture, and its

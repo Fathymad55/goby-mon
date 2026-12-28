@@ -194,6 +194,7 @@ class App {
 public:
     bool init(int width, int height, const std::string& mediaA, const std::string& mediaB);
     void handleEvent(const InputEvent& ev);
+    bool applyCanvasOption(int id);
     void update();
     void draw();
     int layoutAudit(std::string* detail);
@@ -448,12 +449,47 @@ public:
     }
     int lastSnapCountForTest() const { return lastSnapCount_; }
     void setCanvasDropForTest(int id) { canvasDrop_ = id; dirty_ = true; }
+    // A click on a canvas control, driven the way the mouse drives it: the
+    // control's own rect from the last draw, then a press and a release.
+    bool clickCanvasButtonForTest(int id) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        for (const auto& b : canvasBtn_) {
+            if (b.id != id) continue;
+            InputEvent down;
+            down.type = InputEvent::MouseDown;
+            down.button = 1;
+            down.x = b.x + b.w / 2;
+            down.y = b.y + b.h / 2;
+            handleEvent(down);
+            InputEvent up = down;
+            up.type = InputEvent::MouseUp;
+            handleEvent(up);
+            draw();
+            return true;
+        }
+        return false;
+    }
+    uint32_t pixelAtForTest(int x, int y) const {
+        if (x < 0 || y < 0 || x >= width_ || y >= height_) return 0;
+        return fb_[(size_t)y * (size_t)width_ + (size_t)x];
+    }
     void setCanvasGuideForTest(int which, bool on) {
         if (which == 0) thirds_ = on;
         else grid_ = on;
         dirty_ = true;
     }
     int projectWidthForTest() const { return model_.projectWidth; }
+    int canvasBgForTest() const { return canvasBg_; }
+    int framebufferPixelsOfColourForTest(uint32_t colour) const {
+        int n = 0;
+        size_t total = (size_t)width_ * (size_t)height_;
+        for (size_t i = 0; i < total; ++i)
+            if (fb_[i] == colour) ++n;
+        return n;
+    }
     int projectHeightForTest() const { return model_.projectHeight; }
     // Pixels of one exact colour inside the picture: how a guide proves it was
     // really drawn, not only switched on in a variable.

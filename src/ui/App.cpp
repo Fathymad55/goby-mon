@@ -2767,11 +2767,59 @@ void App::applyFadePreset(const FadePreset& fp) {
     dirty_ = true;
 }
 
+// The canvas options list's own rows. One owner for what each option does, so
+// the list's early claim on a click and the toolbar path can never disagree.
+bool App::applyCanvasOption(int id) {
+    switch (id) {
+        case 20: thirds_ = !thirds_; return true;
+        case 21: grid_ = !grid_; return true;
+        case 22: safeAreas_ = !safeAreas_; return true;
+        case 23: canvasBg_ = (canvasBg_ + 1) % 3; return true;
+        case 24: {
+            // Cycle the project size through the four presets. The current size
+            // is the only state: no counter to drift.
+            static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+            int at = 0;
+            for (int i = 0; i < 4; ++i)
+                if (sizes[i][0] == model_.projectWidth && sizes[i][1] == model_.projectHeight)
+                    at = i;
+            int next = (at + 1) % 4;
+            pushUndo();
+            model_.projectWidth = sizes[next][0];
+            model_.projectHeight = sizes[next][1];
+            return true;
+        }
+        default: return false;
+    }
+}
+
 void App::handleEvent(const InputEvent& ev) {
     Layout L = layout();
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // An open canvas options list owns its area: a row applies and the
+            // list closes, and a click on the list's own padding is swallowed
+            // instead of reaching the layer behind it.
+            if (canvasDrop_ == 0) {
+                for (const auto& cb : canvasBtn_) {
+                    if (cb.id < 20 || cb.id > 24) continue;
+                    if (ev.x < cb.x || ev.x >= cb.x + cb.w || ev.y < cb.y ||
+                        ev.y >= cb.y + cb.h)
+                        continue;
+                    applyCanvasOption(cb.id);
+                    canvasDrop_ = -1;
+                    dirty_ = true;
+                    return;
+                }
+                if (canvasDropRect_[0] > 0 && ev.x >= canvasDropRect_[0] &&
+                    ev.x < canvasDropRect_[0] + canvasDropRect_[2] &&
+                    ev.y >= canvasDropRect_[1] &&
+                    ev.y < canvasDropRect_[1] + canvasDropRect_[3]) {
+                    dirty_ = true;
+                    return;
+                }
+            }
             // The corner pin tool: each corner is its own handle.
             if (canvasTool_ == 3 && previewFrame_[2] > 0) {
                 if (Clip* pc2 = selectedClip()) {
@@ -2890,19 +2938,9 @@ void App::handleEvent(const InputEvent& ev) {
                     case 8: canvasTool_ = 2; break;
                     case 9: canvasTool_ = 3; break;
                     case 10: canvasDrop_ = canvasDrop_ == 0 ? -1 : 0; break;
-                    case 20: thirds_ = !thirds_; break;
-                    case 21: grid_ = !grid_; break;
-                    case 22: safeAreas_ = !safeAreas_; break;
-                    case 23: canvasBg_ = (canvasBg_ + 1) % 3; break;
-                    case 24: {
-                        // Cycle the project size through the four presets.
-                        static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
-                        static int next = 0;
-                        next = (next + 1) % 4;
-                        model_.projectWidth = sizes[next][0];
-                        model_.projectHeight = sizes[next][1];
+                    case 20: case 21: case 22: case 23: case 24:
+                        applyCanvasOption(cb.id);
                         break;
-                    }
                     case 3: zoomPreview(1.0 / 1.25, -1, -1); break;
                     case 5: zoomPreview(1.25, -1, -1); break;
                     case 6:   // fit: the whole frame, centred
@@ -4641,7 +4679,12 @@ void App::drawPreview(Painter& p, const Layout& L) {
 
     int pad = 22;
     int vx = x + pad, vy = y + pad, vw = w - 2 * pad, vh = h - 2 * pad;
-    p.fillRect(vx, vy, vw, vh, theme().previewBg);
+    // The canvas background is the surface the frame sits on. It belongs to the
+    // view, so it is never part of the export: three surfaces to judge an edge
+    // against, the theme's own dark, a mid grey, and a light grey.
+    if (canvasBg_ == 1) p.fillRect(vx, vy, vw, vh, rgb(0x4a, 0x4e, 0x54));
+    else if (canvasBg_ == 2) p.fillRect(vx, vy, vw, vh, rgb(0xe6, 0xe6, 0xe6));
+    else p.fillRect(vx, vy, vw, vh, theme().previewBg);
     // Everything drawn inside the picture stays inside it, whatever the zoom.
     p.setClip(vx, vy, vw, vh);
 
