@@ -832,6 +832,64 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         snprintf(g3, sizeof g3, "red %ld vs blue %ld", warmR, warmB);
         check(warmR > warmB, "temperature warms the picture", g3);
 
+        // The fringe work has to reach the picture through the compositor, not
+        // only through its own functions: this renders a frame the same way the
+        // preview and the export do. It uses the real green-screen take, because
+        // a colour-bar fixture has no fringe to remove and would pass whatever
+        // the code did.
+        {
+            std::string dir = mediaA;
+            size_t slash = dir.find_last_of('/');
+            dir = slash != std::string::npos ? dir.substr(0, slash + 1) : std::string();
+            std::string take = dir + "gs-person.mp4";
+            FILE* probe = fopen(take.c_str(), "rb");
+            bool haveTake = probe != nullptr;
+            if (probe != nullptr) fclose(probe);
+            auto fringeStats = [&](const std::function<void(goby::Grade&)>& tweak, int* greenPx,
+                                   int* keptPx) {
+                goby::TimelineModel copy;
+                int tr = copy.addTrack(goby::TrackKind::Video);
+                goby::Clip cl;
+                cl.srcPath = take;
+                cl.duration = 6.0;
+                copy.tracks[tr].clips.push_back(cl);
+                goby::Grade& g = copy.tracks[tr].clips[0].grade;
+                g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;
+                g.keyTolerance = 0.45;
+                g.keySoftness = 0.08;
+                g.keySpill = 0.6;
+                tweak(g);
+                std::vector<uint32_t> buf((size_t)320 * 180, 0xff000000u);
+                goby::Painter pp(buf.data(), 320, 180);
+                pp.setFont(&f5);
+                pp.setShaper(&s5);
+                goby::Compositor comp;
+                comp.render(copy, 1.0, pp, 320, 180, 30.0);
+                int green = 0, kept = 0;
+                for (uint32_t px : buf) {
+                    int r = (px >> 16) & 255, gg = (px >> 8) & 255, b = px & 255;
+                    if (gg - std::max(r, b) > 18) ++green;
+                    if (r + gg + b > 24) ++kept;
+                }
+                *greenPx = green;
+                *keptPx = kept;
+            };
+            int gPlain = 0, kPlain = 0, gFix = 0, kFix = 0;
+            fringeStats([](goby::Grade&) {}, &gPlain, &kPlain);
+            fringeStats([](goby::Grade& g) {
+                g.keyDespillWidth = 2.0;
+                g.keyDespillEdge = 0.9;
+                g.skinFix = 0.8;
+            }, &gFix, &kFix);
+            char fdet[240];
+            snprintf(fdet, sizeof fdet,
+                     "%s: green pixels %d -> %d, kept %d -> %d",
+                     haveTake ? "real take" : "take missing, check skipped", gPlain, gFix, kPlain,
+                     kFix);
+            check(!haveTake || (gFix < gPlain - gPlain / 20 && kFix > kPlain / 2),
+                  "the fringe fix takes green off the picture the compositor draws", fdet);
+        }
+
         // Key out the green bar that the bars pattern always has.
         auto keyed = renderWith([](goby::Grade& g) {
             g.keyR = 0.0; g.keyG = 1.0; g.keyB = 0.0;

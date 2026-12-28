@@ -864,13 +864,18 @@ void App::applyDemoChroma(int mode) {
         fc->grade.keyTolerance = 0.50;
         fc->grade.keyGrow = 0.08;
         fc->grade.keySpill = 0.75;
-        {
+        if (mode > 1) {
             fc->grade.keyErode = 2.0;
-            fc->grade.keyDespillWidth = 2.0;
-            fc->grade.keyDespillEdge = 0.90;
-            fc->grade.skinFix = 0.60;
+            fc->grade.keyDespillWidth = 3.0;
+            fc->grade.keyDespillEdge = 1.0;
+            fc->grade.skinFix = 1.0;
         }
     }
+    if (getenv("GOBY_TRACE"))
+        fprintf(stderr, "demo mode %d grade tol %.2f erode %.2f width %.2f edge %.2f skin %.2f\n",
+                mode, fc ? fc->grade.keyTolerance : -1.0, fc ? fc->grade.keyErode : -1.0,
+                fc ? fc->grade.keyDespillWidth : -1.0, fc ? fc->grade.keyDespillEdge : -1.0,
+                fc ? fc->grade.skinFix : -1.0);
     seek(2.0);
 }
 
@@ -5450,9 +5455,24 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     int labelBand = top + markerBandH + 1;
     int labelBandH = L.rulerH - markerBandH - 2;
     double pxPerSec = zoom_;
-    double step = 1.0;
-    while (step * pxPerSec < 74) step *= 2.0;
+    // Numbers at every second when they fit, and small ticks between them at
+    // every second whatever the zoom: the ruler reads as a ruler, not a row of
+    // scattered labels.
+    static const double ladder[] = {1.0, 2.0, 5.0, 10.0, 15.0, 30.0, 60.0, 120.0, 300.0};
+    double step = ladder[0];
+    for (double cand : ladder) {
+        step = cand;
+        if (cand * pxPerSec >= 40.0) break;
+    }
     double first = std::floor(scroll_ / step) * step;
+    // Minor ticks: one per second while a second is at least four pixels wide.
+    double minorStep = pxPerSec >= 4.0 ? 1.0 : (pxPerSec >= 2.0 ? 2.0 : 5.0);
+    for (double t = std::floor(scroll_ / minorStep) * minorStep;
+         t < scroll_ + (width_ - L.laneX) / pxPerSec + minorStep; t += minorStep) {
+        int x = xAtTime(t);
+        if (x < L.laneX || x > width_ - 2) continue;
+        p.vline(x, labelBand + labelBandH - 4, labelBand + labelBandH, rgb(0x62, 0x5e, 0x66));
+    }
     // The playhead badge reserves its rect first, and labels that would run into
     // it are dropped instead of being painted over.
     int pxNow = xAtTime(currentTime());
@@ -5462,7 +5482,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     for (double t = first; t < scroll_ + (width_ - L.laneX) / pxPerSec + step; t += step) {
         int x = xAtTime(t);
         if (x < L.laneX) continue;
-        p.vline(x, labelBand, labelBand + labelBandH, rgb(0x44, 0x48, 0x4e));
+        p.vline(x, labelBand, labelBand + labelBandH, rgb(0x8b, 0x86, 0x90));
         std::string tc = timecode(t);
         std::string label = step >= 1.0 ? tc.substr(3, 5) : tc.substr(3);
         int lw = p.textWidth(label, 10);
@@ -5570,7 +5590,16 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             // The targeted track is marked in the accent, so it is obvious where
             // a paste or a drop will land.
             if (selTrack_ == i) {
+                // The target row carries a blue badge at its head, so it is clear
+                // which track a paste, an insert or a drop lands on.
                 p.fillRect(L.toolStripW, ty, L.laneX - L.toolStripW, 2, kAccent);
+                int badgeW = 22;
+                p.fillRect(L.toolStripW + 1, ty + 3, badgeW, 12, kAccent);
+                char tg[8];
+                snprintf(tg, sizeof tg, "%s%d", tr.kind == TrackKind::Audio ? "A" : "V",
+                         tr.kind == TrackKind::Audio ? i + 1 : i);
+                p.textCentered(tg, L.toolStripW + 1 + badgeW / 2, ty + 3, 9,
+                               rgb(0x0b, 0x0d, 0x11), true);
             }
             auto swatch = [&](bool on) {
                 if (on) p.fillRoundRect(colX - 2, ty + 4, 18, 18, 3, rgb(0x46, 0x51, 0x5e));

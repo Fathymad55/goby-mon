@@ -959,20 +959,28 @@ double chromaErodeAlpha(const Grade& gr, const uint32_t* px, int w, int h, int x
 void chromaSkinFix(double amount, double& r, double& g, double& b) {
     if (amount <= 0.0) return;
     double a = clamp01(amount);
-    // Skin: red leads green leads blue. A green-lit backdrop pushes green up
-    // inside the face, which is the cast this takes back out.
-    if (r < 0.20 || r <= g || g < b) return;
-    double rg = r - g;
-    if (rg < 0.02 || rg > 0.45) return;
-    double y0 = 0.299 * r + 0.587 * g + 0.114 * b;
-    double gNew = g - (g - 0.5 * (r + b)) * a * 0.6;
-    double rNew = r + a * 0.02 * (1.0 - r);
-    double bNew = b + a * 0.015 * (1.0 - b);
+    double y = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (y < 0.06) return;   // a black pixel is not skin
+    // Skin in the chroma plane the key already uses: red-leaning, and below
+    // neutral in blue whatever the brightness. A green cast on a face is not
+    // "red leads green" any more: it pushes green above red, so a test written
+    // that way silently does nothing on exactly the faces that need it.
+    double n = std::max(0.08, y);
+    double cb = (b - y) / n;
+    double cr = (r - y) / n;
+    if (cr < 0.02 || cr > 0.45) return;
+    if (cb > -0.05 || cb < -0.60) return;
+    // Pull the green back toward the red/blue average (that is the cast) and
+    // add a touch of magenta, then put the brightness back where it was.
+    double gNew = g + (0.5 * (r + b) - g) * a * 0.85;
+    double rNew = r + a * 0.035 * (1.0 - r);
+    double bNew = b + a * 0.030 * (1.0 - b);
     double y1 = 0.299 * rNew + 0.587 * gNew + 0.114 * bNew;
-    double k = y1 > 1e-6 ? y0 / y1 : 1.0;
+    double k = y1 > 1e-6 ? y / y1 : 1.0;
     auto cl = [](double v) { return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); };
     r = cl(rNew * k);
     g = cl(gNew * k);
     b = cl(bNew * k);
 }
+
 }  // namespace goby
