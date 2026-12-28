@@ -292,6 +292,92 @@ public:
     double previewZoomForTest() const { return previewZoom_; }
     double previewPanForTest() const { return previewPanX_; }
     void setCanvasToolForTest(int tool) { canvasTool_ = tool; }
+    // A transform drag driven the way the mouse drives it: press, move, release.
+    void layerDragForTest(int x0, int y0, int x1, int y1) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = x0;
+        down.y = y0;
+        handleEvent(down);
+        InputEvent move;
+        move.type = InputEvent::MouseMove;
+        move.x = x1;
+        move.y = y1;
+        handleEvent(move);
+        InputEvent up;
+        up.type = InputEvent::MouseUp;
+        up.button = 1;
+        up.x = x1;
+        up.y = y1;
+        handleEvent(up);
+    }
+    int previewCentreForTest(int* cx, int* cy) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        *cx = previewFrame_[0] + previewFrame_[2] / 2;
+        *cy = previewFrame_[1] + previewFrame_[3] / 2;
+        return previewFrame_[2];
+    }
+    // Where a handle of the selected layer sits on screen, so a test can press
+    // exactly on it instead of guessing at pixels.
+    bool layerHandlePointForTest(int handle, int* x, int* y) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        Clip* c = selectedClip();
+        if (!c || handle < 0 || handle > 8) return false;
+        int cx, cy, hw, hh;
+        double rot;
+        layerBox(*c, &cx, &cy, &hw, &hh, &rot);
+        if (handle < 8) {
+            static const double ux[8] = {-1, 0, 1, 1, 1, 0, -1, -1};
+            static const double uy[8] = {-1, -1, -1, 0, 1, 1, 1, 0};
+            double a = rot * 3.14159265358979 / 180.0;
+            double dx = ux[handle] * hw, dy = uy[handle] * hh;
+            *x = cx + (int)std::lround(dx * std::cos(a) - dy * std::sin(a));
+            *y = cy + (int)std::lround(dx * std::sin(a) + dy * std::cos(a));
+        } else {
+            double a = rot * 3.14159265358979 / 180.0;
+            *x = cx + (int)std::lround(-(hh + 26) * std::sin(a));
+            *y = cy + (int)std::lround(-(hh + 26) * std::cos(a));
+        }
+        return true;
+    }
+    // What a press at this point starts, as a number: 0 none, 1 move, 2 scale,
+    // 3 rotate. The test uses it to say exactly where the press landed.
+    int layerPressForTest(int x, int y) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = x;
+        down.y = y;
+        handleEvent(down);
+        int kind = 0;
+        if (drag_ == Drag::LayerMove) kind = 1;
+        else if (drag_ == Drag::LayerScale) kind = 2;
+        else if (drag_ == Drag::LayerRotate) kind = 3;
+        InputEvent up;
+        up.type = InputEvent::MouseUp;
+        up.button = 1;
+        up.x = x;
+        up.y = y;
+        handleEvent(up);
+        return kind;
+    }
+    int previewFrameXForTest() const { return previewFrame_[0]; }
+    int previewFrameYForTest() const { return previewFrame_[1]; }
     // A pan drag, driven the way the mouse drives it: press inside the picture,
     // move, release. The clip must not move.
     void panDragForTest(int x0, int y0, int dx) {
@@ -677,6 +763,9 @@ private:
         TrackHeight, // dragging the divider under a track head
         TrackPan,    // dragging a track's pan chip left or right
         PreviewPan,  // dragging the picture with the pan tool
+        LayerMove,   // dragging the selected layer inside the picture
+        LayerScale,  // dragging one of its handles
+        LayerRotate, // dragging its rotation handle
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
         MaskBox,     // dragging the mask inside the program monitor
@@ -694,6 +783,19 @@ private:
     double previewZoom_ = 1.0;
     double previewPanX_ = 0.0, previewPanY_ = 0.0;
     double previewPanGrabX_ = 0.0, previewPanGrabY_ = 0.0;
+    // The transform drag: what the layer looked like when the drag started, so
+    // every step is computed from the press and nothing drifts.
+    int layerHandle_ = -1;          // 0..7 around the box, 8 is the rotation handle
+    double dragStartPosX_ = 0.5, dragStartPosY_ = 0.5;
+    double dragStartScale_ = 1.0, dragStartRot_ = 0.0;
+    double dragStartDist_ = 1.0, dragStartAngle_ = 0.0;
+    // The box a layer occupies in the preview, in screen pixels, plus its
+    // handles. One function owns the geometry so drawing and hit-testing agree.
+    void layerBox(const Clip& c, int* cx, int* cy, int* hw, int* hh, double* rotDeg);
+    int hitLayerHandle(const Clip& c, int mx, int my);
+    bool pointInLayer(const Clip& c, int mx, int my);
+    Clip* clipUnderPreviewPoint(int mx, int my);
+    void drawTransformOverlay(Painter& p);
     int canvasTool_ = 0;   // 0 select, 1 pan
     void zoomPreview(double factor, int aroundX, int aroundY);
     int dragTrack_ = -1, dragClip_ = -1;

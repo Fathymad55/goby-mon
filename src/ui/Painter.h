@@ -83,6 +83,8 @@ public:
     // and one dark pixel on the bottom, no gloss.
     void bevel(int x, int y, int w, int h, int radius);
     void vline(int x, int y0, int y1, uint32_t color);
+    // A straight line between two points, for the transform box and its arm.
+    void line(int x0, int y0, int x1, int y1, uint32_t color);
 
     // Scales a packed RGBA frame (top-down) into the given rect, preserving
     // aspect ratio inside the rect.
@@ -136,6 +138,14 @@ public:
     void setTextRegion(int region) { textRegion_ = region; }
     const std::vector<TextBox>& textBoxes() const { return textBoxes_; }
     void clearTextBoxes() { textBoxes_.clear(); }
+    // A region that scrolls: its content is meant to run past its edge, so a
+    // row that is half out is normal there. Everything else must fit.
+    void setRegionScrollable(int region, bool on) {
+        if (region >= 0 && region < 16) regionScrollable_[region] = on;
+    }
+    bool regionScrollable(int region) const {
+        return region >= 0 && region < 16 && regionScrollable_[region];
+    }
     void setRegionRect(int region, int x, int y, int w, int h) {
         if (region >= 0 && region < 16) {
             regionX_[region] = x;
@@ -146,6 +156,7 @@ public:
     }
     int regionX_[16] = {0}, regionY_[16] = {0}, regionW_[16] = {0}, regionH_[16] = {0};
     int textRegion_ = 0;
+    bool regionScrollable_[16] = {false};
     std::vector<TextBox> textBoxes_;
 
     void text(const std::string& text, int x, int y, int px, uint32_t color, bool bold = false);

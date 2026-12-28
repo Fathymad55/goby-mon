@@ -2772,6 +2772,46 @@ void App::handleEvent(const InputEvent& ev) {
     switch (ev.type) {
         case InputEvent::MouseDown: {
             if (ev.button != 1 && ev.button != 3) break;
+            // The select tool works on the layer: a handle resizes or turns it,
+            // a press inside moves it, a press elsewhere picks what is under it.
+            // The margin lets a handle that sits exactly on the frame's edge be
+            // grabbed: a full-frame layer's corner handle is on the border.
+            if (canvasTool_ == 0 && previewFrame_[2] > 0 &&
+                ev.y >= previewFrame_[1] - 44 &&
+                ev.y < previewFrame_[1] + previewFrame_[3] + 14 &&
+                ev.x >= previewFrame_[0] - 14 &&
+                ev.x < previewFrame_[0] + previewFrame_[2] + 14) {
+                Clip* sel = selectedClip();
+                int handle = sel ? hitLayerHandle(*sel, ev.x, ev.y) : -1;
+                int cx0 = 0, cy0 = 0, hw0 = 0, hh0 = 0;
+                double rot0 = 0.0;
+                if (sel) layerBox(*sel, &cx0, &cy0, &hw0, &hh0, &rot0);
+                if (sel && handle >= 0) {
+                    pushUndo();
+                    layerHandle_ = handle;
+                    dragStartPosX_ = sel->posX;
+                    dragStartPosY_ = sel->posY;
+                    dragStartScale_ = sel->scale;
+                    dragStartRot_ = sel->rotation;
+                    dragStartDist_ = std::hypot((double)(ev.x - cx0), (double)(ev.y - cy0));
+                    dragStartAngle_ = std::atan2((double)(ev.y - cy0), (double)(ev.x - cx0));
+                    drag_ = handle == 8 ? Drag::LayerRotate : Drag::LayerScale;
+                    return;
+                }
+                if (sel && pointInLayer(*sel, ev.x, ev.y)) {
+                    pushUndo();
+                    dragStartPosX_ = sel->posX;
+                    dragStartPosY_ = sel->posY;
+                    previewPanGrabX_ = ev.x;
+                    previewPanGrabY_ = ev.y;
+                    drag_ = Drag::LayerMove;
+                    return;
+                }
+                if (clipUnderPreviewPoint(ev.x, ev.y) != nullptr) {
+                    dirty_ = true;
+                    return;
+                }
+            }
             // The pan tool moves the view, never the clip: a drag inside the
             // picture slides what you see and leaves the project untouched.
             if (canvasTool_ == 1 && ev.y >= L.contentTop && ev.y < L.contentBottom &&
@@ -3276,6 +3316,37 @@ void App::handleEvent(const InputEvent& ev) {
                 inspectorScroll_ = std::max(0, std::min((int)inspDragMax_,
                     off * (int)inspDragMax_ / std::max(1, (int)inspDragTrackH_)));
                 dirty_ = true;
+            } else if (drag_ == Drag::LayerMove) {
+                if (Clip* c = selectedClip()) {
+                    const int ow2 = std::max(1, previewFrame_[2]);
+                    const int oh2 = std::max(1, previewFrame_[3]);
+                    c->posX = std::max(-0.5, std::min(1.5,
+                        dragStartPosX_ + (double)(ev.x - (int)previewPanGrabX_) / (double)ow2));
+                    c->posY = std::max(-0.5, std::min(1.5,
+                        dragStartPosY_ + (double)(ev.y - (int)previewPanGrabY_) / (double)oh2));
+                    dirty_ = true;
+                }
+            } else if (drag_ == Drag::LayerScale) {
+                if (Clip* c = selectedClip()) {
+                    int cx2, cy2, hw2, hh2;
+                    double rot2;
+                    layerBox(*c, &cx2, &cy2, &hw2, &hh2, &rot2);
+                    double d = std::hypot((double)(ev.x - cx2), (double)(ev.y - cy2));
+                    if (dragStartDist_ > 4.0) {
+                        c->scale = std::max(0.05, std::min(8.0,
+                            dragStartScale_ * (d / dragStartDist_)));
+                        dirty_ = true;
+                    }
+                }
+            } else if (drag_ == Drag::LayerRotate) {
+                if (Clip* c = selectedClip()) {
+                    int cx2, cy2, hw2, hh2;
+                    double rot2;
+                    layerBox(*c, &cx2, &cy2, &hw2, &hh2, &rot2);
+                    double a = std::atan2((double)(ev.y - cy2), (double)(ev.x - cx2));
+                    c->rotation = dragStartRot_ + (a - dragStartAngle_) * 180.0 / 3.14159265358979;
+                    dirty_ = true;
+                }
             } else if (drag_ == Drag::PreviewPan) {
                 previewPanX_ += ev.x - previewPanGrabX_;
                 previewPanY_ += ev.y - previewPanGrabY_;
@@ -3703,7 +3774,9 @@ int App::layoutAudit(std::string* detail) {
         int vx1 = std::min(b.x + b.w, rx + rw), vy1 = std::min(b.y + b.h, ry + rh);
         int visible = std::max(0, vx1 - vx0) * std::max(0, vy1 - vy0);
         int whole = std::max(1, b.w * b.h);
-        bool outside = visible * 10 < whole * 6;   // less than 60% of it shows
+        // A scrolling panel is expected to show a row half way out; any other
+        // panel that cuts a text is a layout fault.
+        bool outside = p.regionScrollable(b.region) ? visible == 0 : visible * 10 < whole * 6;
         if (outside) {
             ++faults;
             if (std::getenv("GOBY_LAYOUT_TRACE"))
@@ -4434,6 +4507,9 @@ void App::drawPreview(Painter& p, const Layout& L) {
             pp.setShaper(&shaper_);
             comp_.render(model_, currentTime(), pp, fitW, fitH, 30.0);
             p.drawImageFit(previewBuf_.data(), fitW, fitH, ox, oy, ow, oh);
+            // The transform overlay: the box, its eight handles and the rotation
+            // arm, drawn on the picture it belongs to.
+            if (canvasTool_ == 0) drawTransformOverlay(p);
             if (scopes_) {
                 // A small histogram in the corner: what the picture actually holds.
                 int hist[32] = {0};
@@ -4724,6 +4800,7 @@ void App::drawSlider(Painter& p, int x, int y, int w, const std::string& label, 
 
 void App::drawInspector(Painter& p, const Layout& L) {
     p.setClip(width_ - L.rightW, L.contentTop, L.rightW, L.contentBottom - L.contentTop);
+    p.setRegionScrollable(4, true);   // the body scrolls; a cut row at its edge is normal
     int w = L.rightW, x = width_ - w, y0 = L.contentTop, h = L.contentBottom - L.contentTop;
     p.fillRect(x, y0, w, h, kPanel);
     p.vline(x, y0, y0 + h, kBorder);
@@ -5652,6 +5729,126 @@ bool App::clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx,
 
 // The row height every lane is drawn at. One place owns the range, so the drag,
 // the wheel and the reset can never disagree.
+
+// ---- the layer's box in the picture -----------------------------------------
+// The compositor places a layer with its centre at (posX, posY), its size scaled
+// by `scale` and turned by `rotation`. The overlay uses the same numbers, so the
+// box always sits exactly on the picture it describes.
+void App::layerBox(const Clip& c, int* cx, int* cy, int* hw, int* hh, double* rotDeg) {
+    const int ox = previewFrame_[0], oy = previewFrame_[1];
+    const int ow = previewFrame_[2], oh = previewFrame_[3];
+    double px = c.posX, py = c.posY, sc = c.scale, rot = c.rotation;
+    if (!c.anim.empty()) {
+        double local = currentTime() - c.start;
+        const AnimKey* a = &c.anim.front();
+        const AnimKey* b = &c.anim.back();
+        if (local <= a->t) b = a;
+        else if (local >= b->t) a = b;
+        else
+            for (size_t i = 0; i + 1 < c.anim.size(); ++i)
+                if (local >= c.anim[i].t && local <= c.anim[i + 1].t) {
+                    a = &c.anim[i];
+                    b = &c.anim[i + 1];
+                    break;
+                }
+        double span = b->t - a->t;
+        double f = span > 1e-6 ? std::max(0.0, std::min(1.0, (local - a->t) / span)) : 0.0;
+        px = a->posX + (b->posX - a->posX) * f;
+        py = a->posY + (b->posY - a->posY) * f;
+        sc = a->scale + (b->scale - a->scale) * f;
+        rot = a->rotation + (b->rotation - a->rotation) * f;
+    }
+    *cx = ox + (int)std::lround(px * ow);
+    *cy = oy + (int)std::lround(py * oh);
+    *hw = std::max(4, (int)std::lround(ow * sc * 0.5));
+    *hh = std::max(4, (int)std::lround(oh * sc * 0.5));
+    *rotDeg = rot;
+}
+
+namespace {
+// The eight handle positions around a box, in the box's own turned frame.
+void boxHandlePoint(int cx, int cy, int hw, int hh, double rotDeg, int i, int* x, int* y) {
+    static const double ux[8] = {-1, 0, 1, 1, 1, 0, -1, -1};
+    static const double uy[8] = {-1, -1, -1, 0, 1, 1, 1, 0};
+    double a = rotDeg * 3.14159265358979 / 180.0;
+    double dx = ux[i] * hw, dy = uy[i] * hh;
+    *x = cx + (int)std::lround(dx * std::cos(a) - dy * std::sin(a));
+    *y = cy + (int)std::lround(dx * std::sin(a) + dy * std::cos(a));
+}
+}  // namespace
+
+int App::hitLayerHandle(const Clip& c, int mx, int my) {
+    int cx, cy, hw, hh;
+    double rot;
+    layerBox(c, &cx, &cy, &hw, &hh, &rot);
+    const int r = 9;
+    for (int i = 0; i < 8; ++i) {
+        int hx, hy;
+        boxHandlePoint(cx, cy, hw, hh, rot, i, &hx, &hy);
+        if (std::abs(mx - hx) <= r && std::abs(my - hy) <= r) return i;
+    }
+    double a = rot * 3.14159265358979 / 180.0;
+    int rx = cx + (int)std::lround(-(hh + 26) * std::sin(a));
+    int ry = cy + (int)std::lround(-(hh + 26) * std::cos(a));
+    if (std::abs(mx - rx) <= 10 && std::abs(my - ry) <= 10) return 8;
+    return -1;
+}
+
+bool App::pointInLayer(const Clip& c, int mx, int my) {
+    int cx, cy, hw, hh;
+    double rot;
+    layerBox(c, &cx, &cy, &hw, &hh, &rot);
+    double a = -rot * 3.14159265358979 / 180.0;
+    double dx = mx - cx, dy = my - cy;
+    double lx = dx * std::cos(a) - dy * std::sin(a);
+    double ly = dx * std::sin(a) + dy * std::cos(a);
+    return std::abs(lx) <= hw && std::abs(ly) <= hh;
+}
+
+Clip* App::clipUnderPreviewPoint(int mx, int my) {
+    for (int t = (int)model_.tracks.size() - 1; t >= 0; --t) {
+        auto& clips = model_.tracks[t].clips;
+        for (int i = (int)clips.size() - 1; i >= 0; --i) {
+            Clip& c = clips[i];
+            if (c.type == ClipType::Audio) continue;
+            if (currentTime() < c.start || currentTime() > c.start + c.duration) continue;
+            if (pointInLayer(c, mx, my)) {
+                selTrack_ = t;
+                selClip_ = i;
+                return &c;
+            }
+        }
+    }
+    return nullptr;
+}
+
+void App::drawTransformOverlay(Painter& p) {
+    Clip* c = selectedClip();
+    if (!c || c->type == ClipType::Audio) return;
+    int cx, cy, hw, hh;
+    double rot;
+    layerBox(*c, &cx, &cy, &hw, &hh, &rot);
+    int px[8], py[8];
+    for (int i = 0; i < 8; ++i) boxHandlePoint(cx, cy, hw, hh, rot, i, &px[i], &py[i]);
+    const uint32_t line = rgb(0x6f, 0xb2, 0xe0);
+    for (int i = 0; i < 4; ++i) {
+        int a = i * 2, b = ((i + 1) * 2) % 8;
+        p.line(px[a], py[a], px[b], py[b], line);
+    }
+    for (int i = 0; i < 8; ++i) {
+        p.fillRect(px[i] - 4, py[i] - 4, 8, 8, rgb(0xf2, 0xf6, 0xfa));
+        p.fillRect(px[i] - 4, py[i] - 4, 8, 1, line);
+        p.fillRect(px[i] - 4, py[i] + 3, 8, 1, line);
+    }
+    double a = rot * 3.14159265358979 / 180.0;
+    int rx = cx + (int)std::lround(-(hh + 26) * std::sin(a));
+    int ry = cy + (int)std::lround(-(hh + 26) * std::cos(a));
+    int tx = cx + (int)std::lround(-hh * std::sin(a));
+    int ty2 = cy + (int)std::lround(-hh * std::cos(a));
+    p.line(tx, ty2, rx, ry, line);
+    p.fillRoundRect(rx - 5, ry - 5, 10, 10, 5, rgb(0xf2, 0xf6, 0xfa));
+}
+
 void App::zoomPreview(double factor, int aroundX, int aroundY) {
     const double before = previewZoom_;
     const double after = std::max(0.1, std::min(8.0, before * factor));
