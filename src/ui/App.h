@@ -409,6 +409,9 @@ public:
     int previewFrameHeightForTest() const { return previewFrame_[3]; }
     void setPreviewZoomForTest(double z) { previewZoom_ = std::max(0.1, std::min(8.0, z)); }
     int canvasButtonCountForTest() { return (int)canvasBtn_.size(); }
+    int inspectorDropdownForTest() { return inspDrop_; }
+    int dropdownItemsForTest() { return (int)dropItems_.size(); }
+    void setInspectorDropdownForTest(int id) { inspDrop_ = id; }
     size_t previewBufferPixelsForTest() { return previewBuf_.size(); }
     void setProjectSizeForTest(int w, int h) {
         model_.projectWidth = w;
@@ -778,6 +781,12 @@ private:
     std::vector<PanChip> panChip_;
     // The canvas toolbar over the preview, and the view state it drives. The
     // zoom is a view of the frame, never a change to the frame itself.
+    // An inspector dropdown: one button that shows the current value and, when
+    // open, lists its items in a column below itself. The list is part of the
+    // panel flow, so it never covers another control.
+    struct DropItem { int id, action, x, y, w, h; };
+    std::vector<DropItem> dropItems_;
+    int inspDrop_ = -1;   // which dropdown is open: 0 presets, 1 strips, 2 blend
     struct CanvasBtn { int id, x, y, w, h; };
     std::vector<CanvasBtn> canvasBtn_;
     double previewZoom_ = 1.0;

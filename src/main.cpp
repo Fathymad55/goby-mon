@@ -3355,6 +3355,28 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                               std::fabs(rt1 - rt0) > 5.0,
                           "the handles move, resize and turn the layer, and undo puts it back",
                           tdet2);
+
+                    // The inspector's tile grids are dropdowns now: closed they
+                    // are one button each, open they list their items, and a
+                    // choice applies and closes the list.
+                    {
+                        t.selectFirstClipForTest();
+                        t.setInspectorDropdownForTest(-1);
+                        t.drawnTextsForTest(1600, 900);
+                        int closedItems = t.dropdownItemsForTest();
+                        t.setInspectorDropdownForTest(2);   // the blend list
+                        t.drawnTextsForTest(1600, 900);
+                        int openItems = t.dropdownItemsForTest();
+                        t.setInspectorDropdownForTest(-1);
+                        t.drawnTextsForTest(1600, 900);
+                        int closedAgain = t.dropdownItemsForTest();
+                        char ddet[200];
+                        snprintf(ddet, sizeof ddet, "closed %d buttons, open %d items, closed %d",
+                                 closedItems, openItems, closedAgain);
+                        check(closedItems == 3 && openItems == 3 + 17 && closedAgain == 3,
+                              "the inspector shows three dropdowns, and one opens its full list",
+                              ddet);
+                    }
                     (void)py0;
 
                     check(buttons >= 7 && fitPixels > 0 && zoomedPixels == fitPixels,
@@ -3816,6 +3838,7 @@ int main(int argc, char** argv) {
     std::string realMatrixDir;
     int benchFrames = 0;
     int startTrackH = 0;   // --track-h: the row height a capture starts at
+    int startDrop = -1;    // --insp-drop: which inspector dropdown starts open
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -3871,6 +3894,7 @@ int main(int argc, char** argv) {
         else if (a == "--ab-chroma" && i + 1 < argc) abPrefix = argv[++i];
         else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
         else if (a == "--track-h" && i + 1 < argc) startTrackH = atoi(argv[++i]);
+        else if (a == "--insp-drop" && i + 1 < argc) startDrop = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -3914,6 +3938,7 @@ int main(int argc, char** argv) {
 
     goby::App app;
     if (startTrackH > 0) app.setTrackHeightForTest(startTrackH);
+    if (startDrop >= 0) app.setInspectorDropdownForTest(startDrop);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;
