@@ -228,6 +228,9 @@ struct Clip {
     Chart chart;                    // used when type == ClipType::Chart
 
     // Layer transform, in frame fractions, plus how it mixes with what is under it.
+    // Crop, as fractions of the source taken off each side. A crop never
+    // touches the file: it changes the window the compositor samples.
+    double cropL = 0.0, cropR = 0.0, cropT = 0.0, cropB = 0.0;
     double posX = 0.5, posY = 0.5;  // centre of the layer
     double scale = 1.0;
     double rotation = 0.0;          // degrees

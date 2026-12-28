@@ -228,7 +228,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
     // Fast path: an untransformed layer is just a blit, which keeps playback
     // at full speed.
     if (gradeNeutral(c.grade) && c.camera.empty() && c.anim.empty() && c.scale == 1.0 &&
-        c.rotation == 0.0 &&
+        c.rotation == 0.0 && c.cropL <= 0.0001 && c.cropR <= 0.0001 && c.cropT <= 0.0001 &&
+        c.cropB <= 0.0001 &&
         c.opacity >= 0.999 &&
         offX == 0.0 && offY == 0.0 && extraScale == 1.0 && extraRot == 0.0 && maskType == 0 &&
         blur == 0.0 && c.blend == 0 && alpha >= 0.999 && !c.mask.active() &&
@@ -239,9 +240,21 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
 
     // A masked clip cuts every pixel it writes, whatever else it draws.
     const bool maskOn = c.mask.active();
-    double sw = src->w, sh = src->h;
-    double fit = std::min((double)w / sw, (double)h / sh);
-    double drawW = sw * fit * scale, drawH = sh * fit * scale;
+    // The crop picks the window of the source that is sampled; everything
+    // downstream (scale, rotation, grade) works on that window, so a cropped
+    // clip is the same clip in the preview and in the export.
+    const double cl = std::max(0.0, std::min(0.45, c.cropL));
+    const double cr = std::max(0.0, std::min(0.45, c.cropR));
+    const double ct = std::max(0.0, std::min(0.45, c.cropT));
+    const double cb = std::max(0.0, std::min(0.45, c.cropB));
+    const double swFull = src->w, shFull = src->h;
+    const double sx0 = cl * swFull, sx1 = (1.0 - cr) * swFull;
+    const double sy0 = ct * shFull, sy1 = (1.0 - cb) * shFull;
+    double sw = std::max(1.0, sx1 - sx0), sh = std::max(1.0, sy1 - sy0);
+    // The layer keeps the size the whole source would have had: a crop takes the
+    // edges off in place instead of stretching what is left.
+    double fit = std::min((double)w / swFull, (double)h / shFull);
+    double drawW = swFull * fit * scale, drawH = shFull * fit * scale;
     double left = cx * w - drawW / 2.0, top = cy * h - drawH / 2.0;
     double cosR = std::cos(-rot), sinR = std::sin(-rot);
 
@@ -254,8 +267,12 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
             double rx = dx * cosR - dy * sinR + drawW / 2.0;
             double ry = dx * sinR + dy * cosR + drawH / 2.0;
             if (rx < 0 || ry < 0 || rx >= drawW || ry >= drawH) continue;
-            int sx = (int)(rx / drawW * sw);
-            int sy = (int)(ry / drawH * sh);
+            // rx, ry run over the whole source; anything outside the crop
+            // window is simply not drawn.
+            double fx2 = rx / drawW * swFull, fy2 = ry / drawH * shFull;
+            if (fx2 < sx0 || fx2 >= sx1 || fy2 < sy0 || fy2 >= sy1) continue;
+            int sx = (int)fx2;
+            int sy = (int)fy2;
             sx = std::min(src->w - 1, std::max(0, sx));
             sy = std::min(src->h - 1, std::max(0, sy));
             uint32_t s = src->pixels[(size_t)sy * src->w + sx];

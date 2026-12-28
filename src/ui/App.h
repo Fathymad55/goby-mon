@@ -291,6 +291,38 @@ public:
     int trackHeightForTest() const { return trackH_; }
     double previewZoomForTest() const { return previewZoom_; }
     double previewPanForTest() const { return previewPanX_; }
+    // A crop drag on the left edge of the selected layer, driven by the mouse.
+    void cropDragForTest(int dx) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        Clip* c = selectedClip();
+        if (!c) return;
+        int cx, cy, hw, hh;
+        double rot;
+        layerBox(*c, &cx, &cy, &hw, &hh, &rot);
+        canvasTool_ = 2;
+        int ex = cx - hw + 1, ey = cy;
+        InputEvent down;
+        down.type = InputEvent::MouseDown;
+        down.button = 1;
+        down.x = ex;
+        down.y = ey;
+        handleEvent(down);
+        InputEvent move;
+        move.type = InputEvent::MouseMove;
+        move.x = ex + dx;
+        move.y = ey;
+        handleEvent(move);
+        InputEvent up;
+        up.type = InputEvent::MouseUp;
+        up.button = 1;
+        up.x = ex + dx;
+        up.y = ey;
+        handleEvent(up);
+        canvasTool_ = 0;
+    }
     void setCanvasToolForTest(int tool) { canvasTool_ = tool; }
     // A transform drag driven the way the mouse drives it: press, move, release.
     void layerDragForTest(int x0, int y0, int x1, int y1) {
@@ -769,6 +801,7 @@ private:
         LayerMove,   // dragging the selected layer inside the picture
         LayerScale,  // dragging one of its handles
         LayerRotate, // dragging its rotation handle
+        LayerCrop,   // dragging one of the crop edges
         PathKey,     // dragging one motion-path point in the preview
         InspScroll,  // dragging the inspector's scrollbar
         MaskBox,     // dragging the mask inside the program monitor
@@ -795,6 +828,7 @@ private:
     // The transform drag: what the layer looked like when the drag started, so
     // every step is computed from the press and nothing drifts.
     int layerHandle_ = -1;          // 0..7 around the box, 8 is the rotation handle
+    double dragStartCrop_ = 0.0;
     double dragStartPosX_ = 0.5, dragStartPosY_ = 0.5;
     double dragStartScale_ = 1.0, dragStartRot_ = 0.0;
     double dragStartDist_ = 1.0, dragStartAngle_ = 0.0;

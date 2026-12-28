@@ -2166,8 +2166,6 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         std::vector<uint32_t> pieBuf((size_t)CW * CH, 0xff000000u);
         {
             goby::Painter pp2(pieBuf.data(), CW, CH);
-            pp2.setFont(&tf);
-            pp2.setShaper(&tsh);
             goby::drawChart(pp2, pie, 0, 0, CW, CH, pie.enterSeconds + 0.2);
         }
         uint32_t pieCentre = pieBuf[(size_t)(CH / 2) * CW + CW / 2] & 0x00ffffffu;
@@ -3376,6 +3374,72 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                         check(closedItems == 3 && openItems == 3 + 17 && closedAgain == 3,
                               "the inspector shows three dropdowns, and one opens its full list",
                               ddet);
+
+                    // Crop: a real window on the source, in the compositor the
+                    // preview and the export share, saved with the clip and
+                    // undone like any other edit.
+                    {
+                        goby::TimelineModel cm;
+                        int tr = cm.addTrack(goby::TrackKind::Video);
+                        goby::Clip cl2;
+                        cl2.srcPath = mediaA;
+                        cl2.duration = 4.0;
+                        cm.tracks[tr].clips.push_back(cl2);
+                        auto render = [&](goby::TimelineModel& mm, std::vector<uint32_t>& buf) {
+                            buf.assign((size_t)320 * 180, 0xff000000u);
+                            goby::Painter pp2(buf.data(), 320, 180);
+                            goby::Compositor cp;
+                            cp.render(mm, 1.0, pp2, 320, 180, 30.0);
+                        };
+                        std::vector<uint32_t> plain, cropped;
+                        render(cm, plain);
+                        cm.tracks[tr].clips[0].cropL = 0.5;
+                        render(cm, cropped);
+                        // With the left half cropped away, the bar that used to
+                        // sit in the middle now sits at the left edge.
+                        auto px2 = [](const std::vector<uint32_t>& b, int x, int y) {
+                            return b[(size_t)y * 320 + x];
+                        };
+                        uint32_t leftPlain = px2(plain, 20, 90);
+                        uint32_t leftCropped = px2(cropped, 20, 90);
+                        uint32_t rightPlain = px2(plain, 300, 90);
+                        uint32_t rightCropped = px2(cropped, 300, 90);
+                        char cdet2[260];
+                        snprintf(cdet2, sizeof cdet2,
+                                 "left %06x -> %06x, right %06x -> %06x",
+                                 leftPlain & 0xffffff, leftCropped & 0xffffff,
+                                 rightPlain & 0xffffff, rightCropped & 0xffffff);
+                        check(leftCropped != leftPlain && rightCropped == rightPlain,
+                              "crop takes the edge off in place and leaves the rest alone", cdet2);
+
+                        // The crop is saved with the clip and read back.
+                        std::string err3;
+                        goby::saveProject(cm, "/tmp/goby-crop-test.goby", &err3);
+                        goby::TimelineModel cback;
+                        goby::loadProject("/tmp/goby-crop-test.goby", cback, &err3);
+                        double back = cback.tracks.empty() || cback.tracks[0].clips.empty()
+                                          ? -1.0
+                                          : cback.tracks[0].clips[0].cropL;
+                        char cdet3[120];
+                        snprintf(cdet3, sizeof cdet3, "cropL %.2f saved and loaded %.2f", 0.5, back);
+                        check(std::fabs(back - 0.5) < 0.001,
+                              "the crop is saved with the clip and comes back", cdet3);
+
+                        // And the crop tool drags the edge, inside undo.
+                        t.selectFirstClipForTest();
+                        t.cropDragForTest(60);
+                        goby::Clip* sel2 = t.selectedClipForTest();
+                        double cropAfter = sel2 ? sel2->cropL : -1.0;
+                        t.undoForTest();
+                        t.selectFirstClipForTest();
+                        goby::Clip* sel3 = t.selectedClipForTest();
+                        double cropUndo = sel3 ? sel3->cropL : -1.0;
+                        char cdet4[140];
+                        snprintf(cdet4, sizeof cdet4, "drag gave %.2f, undo %.2f", cropAfter,
+                                 cropUndo);
+                        check(cropAfter > 0.05 && std::fabs(cropUndo) < 1e-6,
+                              "the crop edge follows the mouse and undoes", cdet4);
+                    }
                     }
                     (void)py0;
 
@@ -3839,6 +3903,7 @@ int main(int argc, char** argv) {
     int benchFrames = 0;
     int startTrackH = 0;   // --track-h: the row height a capture starts at
     int startDrop = -1;    // --insp-drop: which inspector dropdown starts open
+    int startCanvasTool = -1;  // --canvas-tool: 0 select, 1 pan, 2 crop
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -3895,6 +3960,7 @@ int main(int argc, char** argv) {
         else if (a == "--bench" && i + 1 < argc) benchFrames = atoi(argv[++i]);
         else if (a == "--track-h" && i + 1 < argc) startTrackH = atoi(argv[++i]);
         else if (a == "--insp-drop" && i + 1 < argc) startDrop = atoi(argv[++i]);
+        else if (a == "--canvas-tool" && i + 1 < argc) startCanvasTool = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -3939,6 +4005,7 @@ int main(int argc, char** argv) {
     goby::App app;
     if (startTrackH > 0) app.setTrackHeightForTest(startTrackH);
     if (startDrop >= 0) app.setInspectorDropdownForTest(startDrop);
+    if (startCanvasTool >= 0) app.setCanvasToolForTest(startCanvasTool);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;

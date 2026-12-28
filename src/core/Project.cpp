@@ -124,6 +124,11 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << num(c.grade.tint) << "\t" << num(c.grade.highlights)
               << "\t" << num(c.grade.shadows) << "\t" << c.colorPreset
               << "\t" << c.grade.keyMode << "\n";
+            // The crop is its own line, so it can never shift a column of the
+            // clip line and break an older project.
+            if (c.cropL > 0.0001 || c.cropR > 0.0001 || c.cropT > 0.0001 || c.cropB > 0.0001)
+                f << "crop\t" << num(c.cropL) << "\t" << num(c.cropR) << "\t" << num(c.cropT)
+                  << "\t" << num(c.cropB) << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -320,6 +325,13 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             r.value = atof(parts[2].c_str());
             r.color = (unsigned int)strtoul(parts[3].c_str(), nullptr, 10);
             loaded.tracks.back().clips.back().chart.rows.push_back(r);
+        } else if (parts[0] == "crop" && parts.size() >= 5 && !loaded.tracks.empty() &&
+                   !loaded.tracks.back().clips.empty()) {
+            Clip& cc = loaded.tracks.back().clips.back();
+            cc.cropL = atof(parts[1].c_str());
+            cc.cropR = atof(parts[2].c_str());
+            cc.cropT = atof(parts[3].c_str());
+            cc.cropB = atof(parts[4].c_str());
         } else if (parts[0] == "mask" && parts.size() >= 9 && !loaded.tracks.empty() &&
                    !loaded.tracks.back().clips.empty()) {
             Mask& m = loaded.tracks.back().clips.back().mask;
