@@ -21,9 +21,14 @@ struct Tone {
 bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
     out.clear();
     if (c.srcPath.empty() || c.duration <= 0.0) return false;
+    // A clip that runs at another speed covers more of its source than its own
+    // length: at 2x it reads two seconds of source for every second of
+    // timeline. The whole span is decoded here and fitted to the clip below, so
+    // the sound and the picture stay the same length.
+    const double span = std::max(0.001, clipSourceOffset(c, c.duration));
     std::vector<std::string> args = {
         ffmpegBinary(), "-nostdin", "-loglevel", "error",
-        "-ss", num6(c.inPoint), "-t", num6(c.duration), "-i", c.srcPath,
+        "-ss", num6(c.inPoint), "-t", num6(span), "-i", c.srcPath,
         "-vn", "-ac", std::to_string(kMixChannels), "-ar", std::to_string(kMixRate),
         "-f", "wav", "-",
     };
@@ -41,7 +46,28 @@ bool decodeClipAudio(const Clip& c, std::vector<float>& out) {
         for (size_t i = 0; i < samples; ++i) out.push_back((float)chunk[i] / 32768.0f);
     }
     closeProcess(proc);
-    return !out.empty();
+    if (out.empty()) return false;
+    // Fit the decoded span to the clip's own length. The pitch follows the
+    // speed, which is what a speed change sounds like; keeping the pitch is a
+    // separate choice on the clip and is done where the samples are stretched.
+    const size_t inFrames = out.size() / kMixChannels;
+    const size_t wantFrames = (size_t)std::lround(c.duration * kMixRate);
+    if (inFrames > 0 && wantFrames > 0 && inFrames != wantFrames) {
+        std::vector<float> fitted(wantFrames * kMixChannels, 0.0f);
+        for (size_t i = 0; i < wantFrames; ++i) {
+            double src = (double)i * (double)inFrames / (double)wantFrames;
+            size_t i0 = (size_t)src;
+            if (i0 >= inFrames) i0 = inFrames - 1;
+            size_t i1 = std::min(inFrames - 1, i0 + 1);
+            double f = src - (double)i0;
+            for (int ch = 0; ch < kMixChannels; ++ch)
+                fitted[i * kMixChannels + ch] =
+                    (float)(out[i0 * kMixChannels + ch] * (1.0 - f) +
+                            out[i1 * kMixChannels + ch] * f);
+        }
+        out.swap(fitted);
+    }
+    return true;
 }
 
 void processClipAudio(const Clip& c, std::vector<float>& s) {

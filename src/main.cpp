@@ -3572,6 +3572,76 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                             check(wideLeft > narrowLeft && wideRight > narrowRight &&
                                       wideLeft <= 300 && wideRight <= 340,
                                   "the side panels take a little more room on a wider window", wdet);
+
+                        // The sound follows the speed: the same clip at 1x, 2x
+                        // and 0.5x keeps the clip's own length, and the audio is
+                        // the source compressed or stretched to match.
+                        {
+                            const int rate = 48000;
+                            const int n = rate * 4;
+                            std::vector<short> pcm(n);
+                            for (int i = 0; i < n; ++i)
+                                pcm[i] = (short)(12000.0 *
+                                                 std::sin(2.0 * 3.14159265358979 * 440.0 * i / rate));
+                            FILE* wf = fopen("/tmp/goby-tone.wav", "wb");
+                            bool wrote = wf != nullptr;
+                            if (wf) {
+                                int dataBytes = n * 2;
+                                unsigned char hdr[44] = {0};
+                                std::memcpy(hdr, "RIFF", 4);
+                                int riffLen = 36 + dataBytes;
+                                std::memcpy(hdr + 4, &riffLen, 4);
+                                std::memcpy(hdr + 8, "WAVEfmt ", 8);
+                                int fmtLen = 16;
+                                std::memcpy(hdr + 16, &fmtLen, 4);
+                                short one = 1, chans = 1;
+                                int sr = rate, byteRate = rate * 2;
+                                short align = 2, bits = 16;
+                                std::memcpy(hdr + 20, &one, 2);
+                                std::memcpy(hdr + 22, &chans, 2);
+                                std::memcpy(hdr + 24, &sr, 4);
+                                std::memcpy(hdr + 28, &byteRate, 4);
+                                std::memcpy(hdr + 32, &align, 2);
+                                std::memcpy(hdr + 34, &bits, 2);
+                                std::memcpy(hdr + 36, "data", 4);
+                                std::memcpy(hdr + 40, &dataBytes, 4);
+                                fwrite(hdr, 1, 44, wf);
+                                fwrite(pcm.data(), 2, n, wf);
+                                fclose(wf);
+                            }
+                            goby::Clip base;
+                            base.srcPath = "/tmp/goby-tone.wav";
+                            base.type = goby::ClipType::Audio;
+                            base.duration = 2.0;
+                            base.speed = 1.0;
+                            std::vector<float> a, b, d;
+                            bool okA = goby::decodeClipAudio(base, a);
+                            goby::Clip fast = base;
+                            fast.speed = 2.0;
+                            bool okB = goby::decodeClipAudio(fast, b);
+                            goby::Clip slow = base;
+                            slow.speed = 0.5;
+                            bool okD = goby::decodeClipAudio(slow, d);
+                            auto crossings = [](const std::vector<float>& v) {
+                                int z = 0;
+                                for (size_t i = 2; i + 1 < v.size(); i += 2)
+                                    if ((v[i - 2] < 0.0f && v[i] >= 0.0f) ||
+                                        (v[i - 2] >= 0.0f && v[i] < 0.0f))
+                                        ++z;
+                                return z;
+                            };
+                            int zA = crossings(a), zB = crossings(b), zD = crossings(d);
+                            int fA = (int)(a.size() / 2), fB = (int)(b.size() / 2),
+                                fD = (int)(d.size() / 2);
+                            char spdet[260];
+                            snprintf(spdet, sizeof spdet,
+                                     "1x %d frames %d crossings, 2x %d %d, 0.5x %d %d",
+                                     fA, zA, fB, zB, fD, zD);
+                            check(wrote && okA && okB && okD && fA == fB && fB == fD &&
+                                      fA == 2 * rate && zB > zA * 1.7 && zD < zA / 1.7,
+                                  "clip speed stretches or cuts the sound to the clip's own length",
+                                  spdet);
+                        }
                         }
                         }
                     }
