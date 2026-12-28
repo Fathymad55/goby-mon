@@ -160,6 +160,14 @@ enum Action {
     ActMaskInvert = ActMaskPresetFirst + 8,
     ActMaskKey = ActMaskInvert + 4,
     ActMaskClearKeys = ActMaskKey + 4,
+    // What the mask does (keep/remove/dim/restore) and the extra regions that
+    // clean up an automatic matte by hand.
+    ActMaskActionFirst = ActMaskClearKeys + 4,   // + MaskAction
+    ActMaskAddLayer = ActMaskActionFirst + 8,
+    ActMaskDropLayer = ActMaskAddLayer + 4,
+    ActMaskPickLayerFirst = ActMaskDropLayer + 4, // + region index
+    ActKeySpillUp = ActMaskPickLayerFirst + 8,
+    ActKeySpillDown = ActKeySpillUp + 1,
     // Import, the media bin and the rows that act on a bin item.
     ActImportMedia,          // video or audio from disk
     ActImportTextFile,       // a text file into timed caption clips
@@ -211,6 +219,21 @@ public:
         return n;
     }
     int modelTracksForTest() const { return (int)model_.tracks.size(); }
+    // The tests drive the panel the same way a click does: select the first
+    // clip, then run the action the button runs.
+    void selectFirstClipForTest() {
+        selTrack_ = -1;
+        selClip_ = -1;
+        for (size_t t = 0; t < model_.tracks.size(); ++t) {
+            if (!model_.tracks[t].clips.empty()) {
+                selTrack_ = (int)t;
+                selClip_ = 0;
+                return;
+            }
+        }
+    }
+    Clip* selectedClipForTest() { return selectedClip(); }
+    void runActionForTest(int action) { runAction(action); }
     int trackKindForTest(int i) const {
         if (i < 0 || i >= (int)model_.tracks.size()) return -1;
         return model_.tracks[i].kind == TrackKind::Audio ? 1 : 0;
@@ -409,7 +432,7 @@ private:
         None = 0, Start, Duration, InPoint, Scale, Opacity, MotionBlur, Glow,
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
-        MaskFeather, MaskOpacity
+        MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo
     };
     struct SliderHot {
         int x = 0, y = 0, w = 0, h = 0;

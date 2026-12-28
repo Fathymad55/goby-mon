@@ -2156,6 +2156,40 @@ void App::runAction(int action) {
                       [](const MaskKey& a, const MaskKey& b) { return a.t < b.t; });
             exportStatus_ = "مفتاح ماسك عند " + std::to_string((int)local) + " ث";
         }
+    } else if (action >= ActMaskActionFirst && action < ActMaskActionFirst + 8) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            int which = action - ActMaskActionFirst;
+            if (which < 0 || which > (int)MaskAction::Restore) which = 0;
+            c->mask.action = (MaskAction)which;
+            static const char* names[4] = {"نافذة", "امسح جوه", "عتّم", "رجّع"};
+            exportStatus_ = std::string("الماسك: ") + names[which];
+        }
+    } else if (action == ActMaskAddLayer) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            Mask region;
+            region.shape = MaskShape::Ellipse;
+            region.x = 0.35; region.y = 0.35; region.w = 0.3; region.h = 0.3;
+            region.feather = 0.02;
+            region.action = MaskAction::Remove;
+            c->maskLayers.push_back(region);
+            exportStatus_ = "منطقة تنضيف " + std::to_string(c->maskLayers.size());
+        }
+    } else if (action == ActMaskDropLayer) {
+        if (Clip* c = selectedClip()) {
+            if (!c->maskLayers.empty()) {
+                pushUndo();
+                c->maskLayers.pop_back();
+                exportStatus_ = "شيلت آخر منطقة تنضيف";
+            }
+        }
+    } else if (action == ActKeySpillUp || action == ActKeySpillDown) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            double d = action == ActKeySpillUp ? 0.05 : -0.05;
+            c->grade.keySpill = std::max(0.0, std::min(1.0, c->grade.keySpill + d));
+        }
     } else if (action == ActMaskClearKeys) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -4005,6 +4039,9 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::FadeOut: *value = c->fadeOut; *lo = 0; *hi = 10; *step = 0.05; return true;
         case (int)NumParam::MaskFeather: *value = c->mask.feather; *lo = 0; *hi = 0.3; *step = 0.005; return true;
         case (int)NumParam::MaskOpacity: *value = c->mask.opacity; *lo = 0; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::MaskDimTo: *value = c->mask.dimTo; *lo = 0; *hi = 1; *step = 0.01; return true;
+        case (int)NumParam::KeySpill: *value = c->grade.keySpill; *lo = 0; *hi = 1; *step = 0.02; return true;
+        case (int)NumParam::KeySoftness: *value = c->grade.keySoftness; *lo = 0.01; *hi = 0.6; *step = 0.01; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -4045,6 +4082,9 @@ void App::setParam(int id, double v) {
             break;
         case (int)NumParam::MaskFeather: c->mask.feather = std::max(0.0, std::min(0.3, v)); break;
         case (int)NumParam::MaskOpacity: c->mask.opacity = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::MaskDimTo: c->mask.dimTo = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::KeySpill: c->grade.keySpill = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::KeySoftness: c->grade.keySoftness = std::max(0.01, std::min(0.6, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -4415,6 +4455,12 @@ void App::drawInspector(Painter& p, const Layout& L) {
             p.hline(x + 16, x + w - 16, ry + 20, rgb(0x25, 0x2b, 0x34));
             ry += 28;
         }
+        if (c->grade.keyTolerance > 0.001) {
+            drawSlider(p, x, ry, w - 24, "نعومة الكى", (int)NumParam::KeySoftness, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "إزالة الانعكاس (spill)", (int)NumParam::KeySpill, true);
+            ry += 28;
+        }
         struct LRow { std::string label; std::string value; int down, up; };
         LRow lrows[4] = {
             {"luma key", std::to_string((int)std::lround(c->grade.lumaKey * 100)) + "%", ActLumaDown, ActLumaUp},
@@ -4482,6 +4528,42 @@ void App::drawInspector(Painter& p, const Layout& L) {
             ry += 28;
             drawSlider(p, x, ry, w - 24, "قوة الماسك", (int)NumParam::MaskOpacity, true);
             ry += 28;
+            // What this mask does to the picture, then the regions that clean
+            // up an automatic matte by hand.
+            static const char* kActs[4] = {"نافذة", "امسح جوه", "عتّم", "رجّع"};
+            int ax = x + w - 14;
+            for (int i = 0; i < 4; ++i) {
+                int bw = p.textWidth(kActs[i], 10, true) + 14;
+                if (ax - bw < x + 10) {
+                    ax = x + w - 14;
+                    ry += 24;
+                }
+                bool on = (int)c->mask.action == i;
+                p.fillRoundRect(ax - bw, ry, bw, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+                p.textCentered(kActs[i], ax - bw / 2, ry + 4, 10, kText, on);
+                addHot(ax - bw, ry, bw, 21, ActMaskActionFirst + i, true);
+                ax -= bw + 4;
+            }
+            ry += 26;
+            if (c->mask.action == MaskAction::Dim) {
+                drawSlider(p, x, ry, w - 24, "درجة التعتيم", (int)NumParam::MaskDimTo, true);
+                ry += 28;
+            }
+            {
+                int bw = p.textWidth("+ منطقة تنضيف", 10, true) + 16;
+                p.fillRoundRect(x + w - 14 - bw, ry, bw, 21, 4, kPanelAlt);
+                p.textCentered("+ منطقة تنضيف", x + w - 14 - bw / 2, ry + 4, 10, kText, true);
+                addHot(x + w - 14 - bw, ry, bw, 21, ActMaskAddLayer, true);
+                if (!c->maskLayers.empty()) {
+                    int bw2 = p.textWidth("شيل الأخيرة", 10, true) + 16;
+                    p.fillRoundRect(x + w - 22 - bw - bw2, ry, bw2, 21, 4, kPanelAlt);
+                    p.textCentered("شيل الأخيرة", x + w - 22 - bw - bw2 / 2, ry + 4, 10, kText, true);
+                    addHot(x + w - 22 - bw - bw2, ry, bw2, 21, ActMaskDropLayer, true);
+                    p.text(std::to_string(c->maskLayers.size()) + " منطقة تنضيف",
+                           x + 16, ry + 4, 10, kTextDim);
+                }
+                ry += 26;
+            }
             static const char* kMaskPre[4] = {"بورتريه", "سينمائى", "دائرة", "شريط"};
             int px3 = x + w - 14;
             for (int i = 0; i < 4; ++i) {

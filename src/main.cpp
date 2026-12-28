@@ -2627,6 +2627,41 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
               "the key, the mask actions and the region stack are saved with the clip", pdet);
     }
 
+    // --- the key and the mask controls from the panel ----------------------
+    {
+        goby::App t;
+        bool appOk = t.init(1280, 800, mediaA, mediaB);
+        t.selectFirstClipForTest();
+        goby::Clip* c = t.selectedClipForTest();
+        bool started = appOk && c != nullptr;
+        bool acted = false;
+        if (started) {
+            t.runActionForTest(goby::ActMaskShapeFirst + 1);       // a rectangle
+            t.runActionForTest(goby::ActMaskActionFirst + 1);      // remove inside
+            bool removed = c->mask.action == goby::MaskAction::Remove;
+            t.runActionForTest(goby::ActMaskActionFirst + 2);      // dim
+            bool dimmed = c->mask.action == goby::MaskAction::Dim;
+            t.runActionForTest(goby::ActMaskAddLayer);             // a clean-up region
+            bool added = c->maskLayers.size() == 1 &&
+                         c->maskLayers[0].action == goby::MaskAction::Remove;
+            double spillBefore = c->grade.keySpill;
+            t.runActionForTest(goby::ActKeySpillUp);
+            bool spilled = c->grade.keySpill > spillBefore + 0.01;
+            t.runActionForTest(goby::ActMaskDropLayer);
+            bool dropped = c->maskLayers.empty();
+            acted = removed && dimmed && added && spilled && dropped;
+            char udet[200];
+            snprintf(udet, sizeof udet,
+                     "remove %d, dim %d, added %d, spill %.2f->%.2f, dropped %d",
+                     (int)removed, (int)dimmed, (int)added, spillBefore, c->grade.keySpill,
+                     (int)dropped);
+            check(acted, "the mask action, the clean-up regions and the spill are on the panel", udet);
+        } else {
+            check(false, "the mask action, the clean-up regions and the spill are on the panel",
+                  "the editor did not start");
+        }
+    }
+
     // --- import, the media bin, and files dropped from the desktop ---------
     {
         goby::App t;
