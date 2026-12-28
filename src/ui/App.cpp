@@ -1801,6 +1801,14 @@ void App::runAction(int action) {
             }
             break;
         }
+        case ActKeepPitch: {
+            Clip* c = selectedClip();
+            if (!c) break;
+            pushUndo();
+            c->preservePitch = !c->preservePitch;
+            dirty_ = true;
+            break;
+        }
         case ActFreeze: {
             Clip* c = selectedClip();
             if (c) { pushUndo(); c->freeze = !c->freeze; }
@@ -5439,6 +5447,19 @@ void App::drawInspector(Painter& p, const Layout& L) {
         p.textCentered("تجميد", bx3 + 85, ry - 1, 11, c->freeze ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
         addHot(bx3 + 56, ry - 4, 58, 20, ActFreeze, true);
         ry += 30;
+        // The pitch choice sits on its own row under the speed, because that is
+        // what it changes: the length moves, the tone stays.
+        {
+            int kpw = 104;
+            int kpx = x + w - 14 - kpw;
+            p.fillRoundRect(kpx, ry - 4, kpw, 20, 4,
+                            c->preservePitch ? rgb(0x2c, 0x4a, 0x38) : kPanelAlt);
+            p.textCentered("نفس الطبقة", kpx + kpw / 2, ry - 1, 11,
+                           c->preservePitch ? rgb(0xa8, 0xe6, 0xc2) : kText, true);
+            addHot(kpx, ry - 4, kpw, 20, ActKeepPitch, true);
+            p.textRight("الصوت مع السرعة", x + w - 14 - kpw - 8, ry, 11, kTextDim);
+            ry += 30;
+        }
     }
 
     // Colour and effects.

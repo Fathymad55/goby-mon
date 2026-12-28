@@ -3657,6 +3657,30 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                             check(okE && fE == fA && zE > zA * 0.7 && zE < zA * 1.4,
                                   "a speed change can keep the pitch while it changes the length",
                                   kpdet);
+
+                            // And the control is on screen and does it: one click
+                            // on the inspector row flips the clip's choice.
+                            t.selectFirstClipForTest();
+                            goby::Clip* rc = t.selectedClipForTest();
+                            bool before = rc ? rc->preservePitch : true;
+                            t.runActionForTest(goby::ActKeepPitch);
+                            bool after = rc ? rc->preservePitch : false;
+                            t.runActionForTest(goby::ActKeepPitch);
+                            bool back2 = rc ? rc->preservePitch : false;
+                            // The row lives in the clip section, so it is found by
+                            // scrolling the inspector the way a person would.
+                            bool rowOnScreen = false;
+                            t.wheelOverInspectorForTest(200);   // back to the top
+                            for (int step = 0; step < 40 && !rowOnScreen; ++step) {
+                                std::string insText = t.drawnTextsForTest(1280, 800);
+                                rowOnScreen = insText.find("نفس الطبقة") != std::string::npos;
+                                if (!rowOnScreen) t.wheelOverInspectorForTest(-1);
+                            }
+                            char ckdet[200];
+                            snprintf(ckdet, sizeof ckdet, "%d -> %d -> %d, row on screen %d",
+                                     (int)before, (int)after, (int)back2, (int)rowOnScreen);
+                            check(!before && after && !back2 && rowOnScreen,
+                                  "the keep-pitch control is on screen and flips the clip", ckdet);
                         }
                         }
                         }

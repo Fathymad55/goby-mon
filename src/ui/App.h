@@ -118,7 +118,7 @@ enum Action {
     ActScopes,
     ActImportLut,
     ActAddKey, ActClearKeys, ActBehaviorIn, ActBehaviorOut, ActBehaviorWhile,
-    ActSpeedUp, ActSpeedDown, ActFreeze, ActLumaUp, ActLumaDown,
+    ActSpeedUp, ActSpeedDown, ActFreeze, ActKeepPitch, ActLumaUp, ActLumaDown,
     ActCurveShadowsUp, ActCurveShadowsDown, ActCurveMidsUp, ActCurveMidsDown,
     ActCurveHighlightsUp, ActCurveHighlightsDown,
     ActExportLut,
