@@ -2956,6 +2956,43 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                          firstFault.empty() ? "" : " - ", firstFault.c_str());
                 check(faults == 0, "no text leaves its panel or overlaps another", ldet);
 
+            // --- the timeline's own text and its height ----------------------
+            {
+                // The transport row draws with a clip set for its own band. If it
+                // leaves that clip behind, every text after it is silently
+                // dropped: no track names, no ruler numbers, no clip labels. This
+                // check fails the moment that happens again.
+                std::string dt = t.drawnTextsForTest(1280, 800);
+                bool hasTrack1 = dt.find("Video 1") != std::string::npos;
+                bool hasAudio = dt.find("Audio 1") != std::string::npos;
+                bool hasRuler = dt.find("00:05") != std::string::npos;
+                bool hasZoom = dt.find("%") != std::string::npos;
+                char tdet[160];
+                snprintf(tdet, sizeof tdet, "video1 %d, audio1 %d, ruler %d, zoom %d",
+                         (int)hasTrack1, (int)hasAudio, (int)hasRuler, (int)hasZoom);
+                check(hasTrack1 && hasAudio && hasRuler && hasZoom,
+                      "the timeline draws its track names and ruler numbers", tdet);
+
+                // The timeline is as tall as its tracks, not a fixed slab.
+                int th = t.timelineHeightForTest(1280, 900);
+                int rows = t.trackCountForTest();
+                int rh = t.rulerHeightForTest();
+                int tkh = t.trackHeightForTest();
+                int want = rows * tkh + rh + 14;
+                bool hugs = th >= 150 && th <= want + 2;
+                char hdet[160];
+                snprintf(hdet, sizeof hdet, "timeline %d, tracks %d x %d + ruler %d = %d",
+                         th, rows, tkh, rh, want);
+                check(hugs, "the timeline hugs its tracks instead of a fixed slab", hdet);
+
+                // The zoom cluster owns the right end of the ruler: no number
+                // is painted under it.
+                int of = t.rulerOverflowForTest(1280, 800);
+                char odet[80];
+                snprintf(odet, sizeof odet, "%d ruler texts under the zoom cluster", of);
+                check(of == 0, "no ruler number runs under the zoom control", odet);
+            }
+
             // --- the export: presets, the time left, and a real cancel -------
             {
                 // A preset carries the frame rate and the quality, not only the

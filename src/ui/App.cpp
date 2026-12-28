@@ -208,9 +208,13 @@ App::Layout App::layout() const {
     Layout L;
     // The timeline takes a third of the window at most: the preview keeps the
     // room it needs to stay the biggest thing on screen.
-    // The timeline is the main working surface: it takes 44% of the window so a
-    // real stack of tracks is visible without scrolling.
-    L.timelineH = std::max(200, std::min(420, (height_ - L.headerH - L.transportH) * 44 / 100));
+    // The timeline is as tall as the tracks it holds, not a fixed slab: a
+    // project with four tracks must not leave a third of the window empty under
+    // them, and a project with ten must still scroll rather than eat the
+    // preview. It never takes more than 62% of the window.
+    int tracksH = (int)model_.tracks.size() * trackH_ + L.rulerH + 14;   // + scrollbar strip
+    int maxH = (height_ - L.headerH - L.transportH) * 62 / 100;
+    L.timelineH = std::max(150, std::min(tracksH, maxH));
     L.timelineTop = height_ - L.statusH - L.timelineH;
     L.transportTop = L.timelineTop - L.transportH;
     L.contentTop = L.headerH + L.menuH;
@@ -5524,9 +5528,18 @@ bool App::clipEnvelopeHit(const Clip& c, int x0, int y0, int cw, int ch, int mx,
 }
 
 void App::drawTimeline(Painter& p, const Layout& L) {
+    // The transport row above ends with its own clip still set; clearing it here
+    // is what lets the ruler numbers, the track names and the clip labels draw.
+    p.clearClip();
     int top = L.timelineTop;
     int lanesTop = top + L.rulerH;
-    int lanesBottom = top + L.timelineH;
+    // A strip along the bottom of the timeline belongs to the horizontal
+    // scrollbar, so the last track is never half-hidden under it.
+    const int scrollH = 12;
+    // The zoom cluster owns the right end of the ruler; numbers stop before it
+    // instead of being painted under the chips.
+    const int zoomZone = 178;
+    int lanesBottom = top + L.timelineH - scrollH;
     int lanesH = lanesBottom - lanesTop;
 
     // A neutral grey body with hairline separators: the chrome stays quiet so
@@ -5558,7 +5571,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     for (double t = std::floor(scroll_ / minorStep) * minorStep;
          t < scroll_ + (width_ - L.laneX) / pxPerSec + minorStep; t += minorStep) {
         int x = xAtTime(t);
-        if (x < L.laneX || x > width_ - 2) continue;
+        if (x < L.laneX || x > width_ - zoomZone) continue;
         p.vline(x, labelBand + labelBandH - 4, labelBand + labelBandH, rgb(0x62, 0x5e, 0x66));
     }
     // The playhead badge reserves its rect first, and labels that would run into
@@ -5569,14 +5582,14 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     int phX = pxNow >= L.laneX ? std::min(width_ - phW - 2, std::max(L.laneX, pxNow - phW / 2)) : -9999;
     for (double t = first; t < scroll_ + (width_ - L.laneX) / pxPerSec + step; t += step) {
         int x = xAtTime(t);
-        if (x < L.laneX) continue;
+        if (x < L.laneX || x > width_ - zoomZone) continue;
         p.vline(x, labelBand, labelBand + labelBandH, rgb(0x8b, 0x86, 0x90));
         std::string tc = timecode(t);
         std::string label = step >= 1.0 ? tc.substr(3, 5) : tc.substr(3);
-        int lw = p.textWidth(label, 10);
+        int lw = p.textWidth(label, 12, true);
         if (x + 4 + lw > phX - 2 && x + 4 < phX + phW + 2) continue;   // badge owns this space
-        if (x + 4 + lw > width_ - 4) continue;
-        p.text(label, x + 4, labelBand + 2, 10, rgb(0xb6, 0xbc, 0xc4));
+        if (x + 4 + lw > width_ - zoomZone) continue;
+        p.text(label, x + 4, labelBand + 1, 12, rgb(0xea, 0xef, 0xf5), true);
     }
     // Marker flags in their own band above the numbers.
     for (const auto& mk : model_.markers) {
@@ -5597,6 +5610,7 @@ void App::drawTimeline(Painter& p, const Layout& L) {
 
     // Zoom control at the ruler's right end, with a Fit button.
     {
+        p.fillRect(width_ - zoomZone, top + 1, zoomZone, L.rulerH - 2, rgb(0x3a, 0x3d, 0x42));
         int bx = width_ - 8;
         auto chip = [&](const char* label, int action, int w) {
             bx -= w;
@@ -5619,6 +5633,29 @@ void App::drawTimeline(Painter& p, const Layout& L) {
     int maxScroll = std::max(0, contentH - lanesH);
     laneScrollY_ = std::max(0, std::min(laneScrollY_, maxScroll));
     p.fillRect(0, lanesBottom, width_, height_ - lanesBottom, theme().bg);
+    // ---- the horizontal scrollbar, always visible: a project wider than the
+    // lane shows where the view sits instead of scrolling invisibly.
+    {
+        int sy = lanesBottom;
+        p.fillRect(0, sy, width_, scrollH, theme().panelAlt);
+        p.hline(0, width_, sy, rgb(0x2c, 0x30, 0x35));
+        double totalW = std::max(model_.duration(), 1.0) * zoom_ + 40.0;
+        int viewW = width_ - L.laneX;
+        if (viewW > 20) {
+            if (totalW > viewW) {
+                double frac = (double)viewW / totalW;
+                int barW = std::max(40, (int)(viewW * frac));
+                double maxScroll = totalW - viewW;
+                double f = maxScroll > 0.0 ? scroll_ / maxScroll : 0.0;
+                f = std::max(0.0, std::min(1.0, f));
+                int bx = L.laneX + (int)((viewW - barW) * f);
+                p.fillRoundRect(bx, sy + 3, barW, scrollH - 6, 3, rgb(0x5a, 0x60, 0x68));
+            } else {
+                p.fillRoundRect(L.laneX, sy + 3, viewW - 4, scrollH - 6, 3,
+                                rgb(0x33, 0x36, 0x3c));
+            }
+        }
+    }
 
     // ---- tool strip down the left edge
     p.fillRect(0, top, L.toolStripW, L.timelineH, theme().panelAlt);
@@ -5662,12 +5699,21 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             uint32_t kindColor = tr.kind == TrackKind::Audio ? rgb(0x5f, 0xa8, 0x7a) : rgb(0x54, 0x8e, 0xb4);
             // Fixed columns, each with its own reserved width, so a label and a
             // switch can never overlap.
-            const int labelX = L.toolStripW + 4, labelW = 32;
+            const int labelX = L.toolStripW + 4, labelW = 78;
             const int pitch = 22;
             int colX = labelX + labelW + 6;
             p.fillRoundRect(labelX, ty + 4, labelW, 18, 4, kindColor);
-            std::string tn = p.fitText(tr.name, 10, labelW - 6, true);
-            p.textCentered(tn, labelX + labelW / 2, ty + 6, 10, rgb(0x12, 0x15, 0x18), true);
+            // The name people read: "Video 1", "Audio 2", not a two-letter code.
+            char fullName[24];
+            // Numbered within its own kind: the third row can be "Audio 1" when
+            // the two rows above it are video, which is how an editor reads it.
+            int sameKind = 0;
+            for (int k = 0; k <= i && k < (int)model_.tracks.size(); ++k)
+                if (model_.tracks[k].kind == tr.kind) ++sameKind;
+            snprintf(fullName, sizeof fullName, "%s %d",
+                     tr.kind == TrackKind::Audio ? "Audio" : "Video", sameKind);
+            std::string tn = p.fitText(fullName, 12, labelW - 8, true);
+            p.textCentered(tn, labelX + labelW / 2, ty + 5, 12, rgb(0x0b, 0x0e, 0x12), true);
             // The kind of thing the row holds, drawn from the same item icon the
             // clip badge uses, so the row and its clips agree.
             if (style_) {
@@ -5680,14 +5726,11 @@ void App::drawTimeline(Painter& p, const Layout& L) {
             if (selTrack_ == i) {
                 // The target row carries a blue badge at its head, so it is clear
                 // which track a paste, an insert or a drop lands on.
+                // The targeted row is marked with an accent bar across its head.
+                // The name pill already says "Video 2", so no second code badge
+                // is drawn beside it: one label per row.
                 p.fillRect(L.toolStripW, ty, L.laneX - L.toolStripW, 2, kAccent);
-                int badgeW = 22;
-                p.fillRect(L.toolStripW + 1, ty + 3, badgeW, 12, kAccent);
-                char tg[8];
-                snprintf(tg, sizeof tg, "%s%d", tr.kind == TrackKind::Audio ? "A" : "V",
-                         tr.kind == TrackKind::Audio ? i + 1 : i);
-                p.textCentered(tg, L.toolStripW + 1 + badgeW / 2, ty + 3, 9,
-                               rgb(0x0b, 0x0d, 0x11), true);
+                p.fillRect(L.toolStripW, ty, 2, trackH_ - 1, kAccent);
             }
             auto swatch = [&](bool on) {
                 if (on) p.fillRoundRect(colX - 2, ty + 4, 18, 18, 3, rgb(0x46, 0x51, 0x5e));
@@ -5874,9 +5917,12 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                 }
             }
 
-            // The name gets the space the badges left, and is clipped to it.
-            if (cw > 24) {
-                int nameW = cw - 8 - badgesW;
+            // The name gets the space the badges left, and stops at the edge of
+            // the lane: a clip that runs past the right of the window never puts
+            // its label outside the panel.
+            int visRight = std::min(x0 + cw, width_ - 4);
+            if (cw > 24 && visRight - (x0 + 6) > 16) {
+                int nameW = std::min(cw - 8 - badgesW, visRight - (x0 + 6) - 4);
                 std::string label = p.fitText(c.name, 11, nameW);
                 if (!label.empty()) p.text(label, x0 + 6, cy + 1, 11, rgb(0xf2, 0xf6, 0xfa));
             }
@@ -5890,12 +5936,17 @@ void App::drawTimeline(Painter& p, const Layout& L) {
                              c.grade.contrast != 0.0 || c.grade.saturation != 0.0;
                 if (hasFx && cw > 44) {
                     int fxw = p.textWidth("fx", 9, true) + 8;
-                    p.fillRect(x0 + cw - fxw - 1, cy + 1, fxw, nameH - 1, withAlpha(0x000000, 70));
-                    p.textCentered("fx", x0 + cw - fxw / 2 - 1, cy + 1, 9, rgb(0xd8, 0xd2, 0xf5), true);
+                    // The badge sits at the clip's end, but never past the edge of
+                    // the lane: a clip that runs off the window keeps it visible.
+                    int fxX = std::min(x0 + cw, width_ - 4) - fxw - 1;
+                    if (fxX > x0 + 2) {
+                        p.fillRect(fxX, cy + 1, fxw, nameH - 1, withAlpha(0x000000, 70));
+                        p.textCentered("fx", fxX + fxw / 2, cy + 1, 9, rgb(0xd8, 0xd2, 0xf5), true);
+                    }
                 }
             }
             // Duration only when there is a body band with room for it.
-            if (cw > 110 && bodyH > 16 && !hasSound) {
+            if (cw > 110 && bodyH > 16 && !hasSound && x0 + 6 < width_ - 40) {
                 char dur[24];
                 snprintf(dur, sizeof dur, "%.1fث", c.duration);
                 p.text(dur, x0 + 6, cy + ch - 13, 10, rgb(0xd6, 0xdd, 0xe6));

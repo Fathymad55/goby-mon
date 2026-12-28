@@ -262,6 +262,48 @@ public:
         return layoutAudit(detail);
     }
     void resizeFramebufferForTest(int w, int h) { resizeBuffer(w, h); }
+    // Every text the last draw recorded, one per line. The timeline's own names
+    // and ruler numbers are in here: if the transport row leaves its clip set,
+    // they stop being drawn and this comes back without them.
+    std::string drawnTextsForTest(int w, int h) {
+        width_ = w;
+        height_ = h;
+        resizeFramebufferForTest(w, h);
+        dirty_ = true;
+        draw();
+        std::string all;
+        for (const auto& b : painter_->textBoxes()) all += b.what + "\n";
+        return all;
+    }
+    // The height the timeline asks for at a given window size, so a check can
+    // prove it hugs the tracks instead of eating half the window.
+    int timelineHeightForTest(int w, int h) {
+        width_ = w;
+        height_ = h;
+        return layout().timelineH;
+    }
+    int trackHeightForTest() const { return trackH_; }
+    int trackCountForTest() const { return (int)model_.tracks.size(); }
+    int rulerHeightForTest() const { return layout().rulerH; }
+    // How many texts the ruler draws under the zoom cluster at its right end.
+    // The cluster reserves that space, so the answer has to stay zero.
+    int rulerOverflowForTest(int w, int h) {
+        width_ = w;
+        height_ = h;
+        resizeFramebufferForTest(w, h);
+        dirty_ = true;
+        draw();
+        Layout L = layout();
+        int rulerBottom = L.timelineTop + L.rulerH;
+        int faults = 0;
+        for (const auto& b : painter_->textBoxes()) {
+            if (b.y < L.timelineTop || b.y + b.h > rulerBottom) continue;
+            // Only a text that starts in the ruler and runs into the cluster
+            // counts; the chips themselves live inside that space.
+            if (b.x < width_ - 172 && b.x + b.w > width_ - 172) ++faults;
+        }
+        return faults;
+    }
     // The layout check is also run with the longest Arabic and the longest
     // English a real project can carry, so a short demo string cannot hide a
     // fault that only shows with long text.
@@ -412,7 +454,7 @@ private:
         int timelineH = 300;
         int rulerH = 28;
         int toolStripW = 34;   // tool icons down the left edge of the timeline
-        int laneX = 190;       // fixed track-header column (after the tool strip)
+        int laneX = 230;       // fixed track-header column (after the tool strip)
         int statusH = 26;      // information strip along the bottom
         int trackH = 60;
         int timelineTop = 0;
