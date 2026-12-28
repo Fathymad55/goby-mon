@@ -1508,6 +1508,15 @@ void App::runAction(int action) {
             stopPlayback();
             quit_ = true;
             break;
+        case ActGoStart:
+            seek(model_.contentRange().start);
+            break;
+        case ActStepBack:
+            seek(currentTime() - frameStep());
+            break;
+        case ActStepForward:
+            seek(currentTime() + frameStep());
+            break;
         case ActPlayPause:
             togglePlay();
             break;
@@ -3436,8 +3445,11 @@ void App::handleEvent(const InputEvent& ev) {
             if (!ev.ctrl && (ev.ch == 'c' || ev.ch == 'C')) { activeTool_ = 1; dirty_ = true; break; }
             if (!ev.ctrl && (ev.ch == 'v' || ev.ch == 'V')) { activeTool_ = 0; dirty_ = true; break; }
             if (ev.key == Key::Space) togglePlay();
-            else if (ev.key == Key::Left) seek(currentTime() - (ev.shift ? 1.0 : 0.1));
-            else if (ev.key == Key::Right) seek(currentTime() + (ev.shift ? 1.0 : 0.1));
+            else if (ev.key == Key::Home) runAction(ActGoStart);
+            else if (ev.key == Key::Left)
+                seek(currentTime() - (ev.shift ? 1.0 : frameStep()));
+            else if (ev.key == Key::Right)
+                seek(currentTime() + (ev.shift ? 1.0 : frameStep()));
             else if (ev.key == Key::Home) seek(0);
             else if (ev.key == Key::Escape) {
                 if (openMenu_ >= 0) openMenu_ = -1;
@@ -3460,6 +3472,19 @@ void App::handleEvent(const InputEvent& ev) {
 
 void App::update() {
     if (exporting_) dirty_ = true;
+    {
+        // Playback stops at the end of the content: it does not run on into
+        // empty timeline, and the playhead comes back to the first frame so the
+        // next press of play starts from the top.
+        if (playing_) {
+            TimelineModel::Range content = model_.contentRange();
+            if (content.end > 0.01 && currentTime() >= content.end - 1e-6) {
+                playing_ = false;
+                model_.playhead = content.start;
+                dirty_ = true;
+            }
+        }
+    }
     {
         // The tab indicator slides to the active tab instead of jumping.
         if (std::fabs(tabAnim_ - (double)activeTab_) > 0.01) {
@@ -5044,6 +5069,23 @@ void App::drawInspector(Painter& p, const Layout& L) {
     }
 }
 
+double App::frameStep() const {
+    int fps = exportFps_ > 0 ? exportFps_ : 30;
+    return 1.0 / (double)fps;
+}
+
+bool App::stepBackAllowed() const {
+    return currentTime() > model_.contentRange().start + 1e-6;
+}
+
+bool App::stepForwardAllowed() const {
+    return currentTime() < model_.contentRange().end - 1e-6;
+}
+
+bool App::goStartAllowed() const {
+    return currentTime() > model_.contentRange().start + 1e-6;
+}
+
 void App::drawTransport(Painter& p, const Layout& L) {
     int y = L.transportTop;
     p.setClip(0, y, width_, L.transportH);
@@ -5051,7 +5093,25 @@ void App::drawTransport(Painter& p, const Layout& L) {
     p.hline(0, width_, y, kBorder);
     p.hline(0, width_, y + L.transportH - 1, kBorder);
 
+    // The three steps sit beside play, in the order they are used: back to the
+    // first frame, one frame back, play, one frame forward. Each one dims when
+    // it cannot do anything, so the state is visible before it is clicked.
     int bx = L.leftW + 18, by = y + 9;
+    struct Step { int action; Icon icon; bool allowed; };
+    Step steps[3] = {
+        {ActGoStart, Icon::SkipStart, goStartAllowed()},
+        {ActStepBack, Icon::StepBack, stepBackAllowed()},
+        {ActNone, Icon::Play, true},          // placeholder: the play button is drawn below
+    };
+    for (int i = 0; i < 2; ++i) {
+        int sx2 = bx + i * 28;
+        bool hover = steps[i].allowed && hoverAction_ == steps[i].action && hoverAlpha_ > 0.5;
+        p.fillRoundRect(sx2, by + 3, 26, 28, 6, hover ? kPanel : kPanelAlt);
+        drawIcon(p, steps[i].icon, sx2 + 5, by + 9, 16,
+                 steps[i].allowed ? kText : kTextOff);
+        if (steps[i].allowed) addHot(sx2, by + 3, 26, 28, steps[i].action, true);
+    }
+    bx += 56;
     p.fillRoundRect(bx, by, 34, 34, 8, playing_ ? rgb(0x2f, 0x4c, 0x74) : kAccent);
     addHot(bx, by, 34, 34, ActPlayPause, true);
     if (playing_) {
@@ -5059,10 +5119,20 @@ void App::drawTransport(Painter& p, const Layout& L) {
     } else {
         drawIcon(p, Icon::Play, bx + 9, by + 9, 16, kText);
     }
+    {
+        int sx2 = bx + 40;
+        bool fwd = stepForwardAllowed();
+        bool hover = fwd && hoverAction_ == ActStepForward && hoverAlpha_ > 0.5;
+        p.fillRoundRect(sx2, by + 3, 26, 28, 6, hover ? kPanel : kPanelAlt);
+        drawIcon(p, Icon::StepForward, sx2 + 5, by + 9, 16, fwd ? kText : kTextOff);
+        if (fwd) addHot(sx2, by + 3, 26, 28, ActStepForward, true);
+    }
 
-    p.text(timecode(currentTime()), bx + 50, by + 8, 14, kText, true);
+    int tcx = bx + 78;
+    p.text(timecode(currentTime()), tcx, by + 8, 14, kText, true);
     std::string total = "/ " + timecode(model_.duration());
-    p.text(total, bx + 52 + p.textWidth(timecode(currentTime()), 17, true) + 8, by + 12, 12, kTextDim);
+    p.text(total, tcx + p.textWidth(timecode(currentTime()), 14, true) + 8, by + 12, 12,
+           kTextDim);
 
     // Editing toolbar.
     struct Btn { std::string label; int action; bool on; bool enabled; int icon; };
@@ -5074,8 +5144,7 @@ void App::drawTransport(Painter& p, const Layout& L) {
     };
     // The buttons start after the timecode, measured: the digits are a different
     // width on each platform, and a fixed offset ran them together on Windows.
-    int tx = bx + 52 + p.textWidth(timecode(currentTime()), 14, true) +
-             p.textWidth(total, 12) + 26;
+    int tx = tcx + p.textWidth(timecode(currentTime()), 14, true) + p.textWidth(total, 12) + 26;
     // The editing buttons need room of their own: on a narrow window they drop
     // out (the menus and the tools panel carry the same actions) instead of
     // running into the zoom cluster.

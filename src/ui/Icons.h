@@ -15,6 +15,7 @@ enum class Icon {
     Lock, Unlock, Eye, EyeOff, Speaker, SpeakerOff, Headphones, Mic,
     Fx, Keyframe, Freeze, Speed, Chain,
     Play, Pause, Scissors, Copy, Trash, Magnet, ZoomIn, ZoomOut, Fit,
+    SkipStart, StepBack, StepForward,
     Plus, Minus, ChevronDown, Settings, Folder, Image, Waveform,
     // Item kinds and sections: one glyph per thing the user can put on the
     // timeline or open in the window.

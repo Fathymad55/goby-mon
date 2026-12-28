@@ -41,6 +41,9 @@ enum Action {
     ActNone = 0,
     ActQuit,
     ActPlayPause,
+    ActGoStart,        // back to the first frame of the content
+    ActStepBack,       // one frame back
+    ActStepForward,    // one frame forward
     ActSplit,
     ActDuplicate,
     ActDelete,
@@ -483,6 +486,12 @@ private:
 
     int selTrack_ = -1, selClip_ = -1;
     int hoverAction_ = ActNone;   // which control the pointer is over
+    // The three transport steps, exposed so a test can ask whether they are
+    // allowed at the current playhead.
+    bool stepBackAllowed() const;
+    bool stepForwardAllowed() const;
+    bool goStartAllowed() const;
+    double frameStep() const;
     double hoverAlpha_ = 0.0;     // 0..1, animated so hover fades in
     int activeTab_ = 1;           // tab strip above the left panel
     double tabAnim_ = 1.0;        // animated position of the tab indicator

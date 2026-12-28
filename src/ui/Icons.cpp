@@ -158,6 +158,19 @@ void drawIcon(Painter& p, Icon id, int x, int y, int size, uint32_t color) {
         case Icon::Play:
             g.tri(5, 3, 5, 13, 13, 8);
             break;
+        case Icon::SkipStart:
+            // A bar and a triangle pointing at it: back to the first frame.
+            g.box(4, 3, 2, 10);
+            g.tri(13, 3, 13, 13, 7, 8);
+            break;
+        case Icon::StepBack:
+            g.box(3, 5, 1, 6);
+            g.tri(12, 4, 12, 12, 7, 8);
+            break;
+        case Icon::StepForward:
+            g.box(12, 5, 1, 6);
+            g.tri(4, 4, 4, 12, 9, 8);
+            break;
         case Icon::Pause:
             g.box(4, 3, 3, 10);
             g.box(9, 3, 3, 10);
