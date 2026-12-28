@@ -230,7 +230,7 @@ double chromaAlpha(const Grade& gr, double r, double g, double b) {
     return t * t * (3.0 - 2.0 * t);
 }
 
-void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep) {
+void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep, double extra) {
     if (gr.keySpill <= 0.0 || keep <= 0.0) return;
     // Hue of the key and hue of the pixel, in the same chroma plane the key
     // uses. Only pixels near the key's hue are touched, so a cast comes off a
@@ -247,7 +247,7 @@ void chromaDespill(const Grade& gr, double& r, double& g, double& b, double keep
     // Full strength at the key's own hue, fading to nothing at the edge of the
     // range, so the transition is not a visible step.
     double weight = 1.0 - dh / range;
-    double amount = clamp01(gr.keySpill) * weight;
+    double amount = clamp01(gr.keySpill) * weight * (1.0 + std::max(0.0, extra));
     // What is taken off is the key colour's own excess, not the whole colour:
     // the key's strongest channel is pulled back to the level of the other two,
     // so a green cast loses its green and keeps the light and shade on the edge.
@@ -930,3 +930,49 @@ int TimelineModel::groupSize(int group) const {
 }
 
 } // namespace goby
+
+namespace goby {
+double chromaErodeAlpha(const Grade& gr, const uint32_t* px, int w, int h, int x, int y) {
+    auto alphaAt = [&](int xx, int yy) {
+        if (xx < 0) xx = 0;
+        if (yy < 0) yy = 0;
+        if (xx >= w) xx = w - 1;
+        if (yy >= h) yy = h - 1;
+        uint32_t s = px[(size_t)yy * (size_t)w + (size_t)xx];
+        return chromaAlpha(gr, ((s >> 16) & 255) / 255.0, ((s >> 8) & 255) / 255.0,
+                           (s & 255) / 255.0);
+    };
+    int e = (int)std::lround(gr.keyErode);
+    if (e <= 0) return alphaAt(x, y);
+    double m = alphaAt(x, y);
+    m = std::min(m, alphaAt(x - e, y));
+    m = std::min(m, alphaAt(x + e, y));
+    m = std::min(m, alphaAt(x, y - e));
+    m = std::min(m, alphaAt(x, y + e));
+    m = std::min(m, alphaAt(x - e, y - e));
+    m = std::min(m, alphaAt(x + e, y - e));
+    m = std::min(m, alphaAt(x - e, y + e));
+    m = std::min(m, alphaAt(x + e, y + e));
+    return m;
+}
+
+void chromaSkinFix(double amount, double& r, double& g, double& b) {
+    if (amount <= 0.0) return;
+    double a = clamp01(amount);
+    // Skin: red leads green leads blue. A green-lit backdrop pushes green up
+    // inside the face, which is the cast this takes back out.
+    if (r < 0.20 || r <= g || g < b) return;
+    double rg = r - g;
+    if (rg < 0.02 || rg > 0.45) return;
+    double y0 = 0.299 * r + 0.587 * g + 0.114 * b;
+    double gNew = g - (g - 0.5 * (r + b)) * a * 0.6;
+    double rNew = r + a * 0.02 * (1.0 - r);
+    double bNew = b + a * 0.015 * (1.0 - b);
+    double y1 = 0.299 * rNew + 0.587 * gNew + 0.114 * bNew;
+    double k = y1 > 1e-6 ? y0 / y1 : 1.0;
+    auto cl = [](double v) { return v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v); };
+    r = cl(rNew * k);
+    g = cl(gNew * k);
+    b = cl(bNew * k);
+}
+}  // namespace goby

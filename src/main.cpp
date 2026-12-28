@@ -2530,6 +2530,71 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
         snprintf(spdet, sizeof spdet, "green %.3f -> %.3f on a kept pixel", before, pg);
         check(pg < before - 0.02, "the key takes its colour cast off a kept pixel", spdet);
 
+        // --- the hair fringe: erode, edge despill and the skin correction ---
+        {
+            // A frame with a kept patch (skin) next to the keyed backdrop: the
+            // erode takes the edge in by two pixels, so the backdrop's fringe on
+            // hair leaves with the backdrop instead of staying as a halo.
+            const int fw = 12, fh = 4;
+            std::vector<uint32_t> frame((size_t)fw * fh, goby::rgb(0, 255, 0));
+            for (int yy = 0; yy < fh; ++yy)
+                for (int xx = 6; xx < fw; ++xx)
+                    frame[(size_t)yy * fw + xx] = goby::rgb(205, 150, 120);
+            double atEdge = goby::chromaErodeAlpha(key, frame.data(), fw, fh, 6, 1);
+            double inside = goby::chromaErodeAlpha(key, frame.data(), fw, fh, 9, 1);
+            goby::Grade eroded = key;
+            eroded.keyErode = 2.0;
+            double atEdge2 = goby::chromaErodeAlpha(eroded, frame.data(), fw, fh, 6, 1);
+            double inside2 = goby::chromaErodeAlpha(eroded, frame.data(), fw, fh, 9, 1);
+            char erdet[200];
+            snprintf(erdet, sizeof erdet,
+                     "edge %.2f -> %.2f, inside %.2f -> %.2f at 2 px", atEdge, atEdge2, inside,
+                     inside2);
+            check(atEdge2 < atEdge - 0.5 && std::fabs(inside - inside2) < 1e-9,
+                  "erode pulls the matte's edge in by the set pixels and leaves the inside",
+                  erdet);
+
+            // The edge band gets extra despill, the subject's inside does not.
+            goby::Grade edgeKey = key;
+            edgeKey.keyDespillEdge = 1.0;
+            double r1 = 0.55, g1 = 0.70, b1 = 0.45, gFlat = 0.0;
+            goby::chromaDespill(key, r1, g1, b1, 1.0, 0.0);
+            gFlat = g1;
+            double r2 = 0.55, g2 = 0.70, b2 = 0.45;
+            goby::chromaDespill(edgeKey, r2, g2, b2, 1.0, 1.0);
+            char edgdet[160];
+            snprintf(edgdet, sizeof edgdet, "green at the edge %.3f -> %.3f with edge despill",
+                     gFlat, g2);
+            check(g2 < gFlat - 0.01, "edge despill takes more cast off the matte's edge", edgdet);
+
+            // The skin correction takes the green cast out of skin and puts the
+            // brightness back, and leaves a non-skin colour alone.
+            double sr = 0.62, sg = 0.55, sb = 0.44;
+            double yBefore = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+            goby::chromaSkinFix(1.0, sr, sg, sb);
+            double yAfter = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+            char skdet[200];
+            snprintf(skdet, sizeof skdet, "skin green 0.550 -> %.3f, luma %.3f -> %.3f", sg,
+                     yBefore, yAfter);
+            check(sg < 0.545 && std::fabs(yAfter - yBefore) < 0.02,
+                  "the skin correction pulls green out and keeps the brightness", skdet);
+
+            double nr = 0.30, ng = 0.35, nb = 0.70;   // a blue sky, not skin
+            double nr0 = nr, ng0 = ng, nb0 = nb;
+            goby::chromaSkinFix(1.0, nr, ng, nb);
+            char sk2[160];
+            snprintf(sk2, sizeof sk2, "sky %.2f/%.2f/%.2f -> %.2f/%.2f/%.2f", nr0, ng0, nb0, nr,
+                     ng, nb);
+            check(std::fabs(nr - nr0) < 1e-9 && std::fabs(ng - ng0) < 1e-9,
+                  "the skin correction leaves a colour that is not skin alone", sk2);
+
+            // Off is off: amount zero changes nothing at all.
+            double zr = 0.62, zg = 0.55, zb = 0.44;
+            goby::chromaSkinFix(0.0, zr, zg, zb);
+            check(zr == 0.62 && zg == 0.55 && zb == 0.44,
+                  "the skin correction at zero is a no-op", "unchanged");
+        }
+
         // The three mask actions, on one rectangle over the middle.
         goby::Clip c;
         c.mask.shape = goby::MaskShape::Rect;
@@ -2748,6 +2813,50 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                           std::fabs(half.remaining - 10.0) < 0.01,
                       "the export reports its speed and the time left", edet3);
 
+                // --- the transport steps ---------------------------------
+                {
+                    goby::App tr;
+                    tr.init(1280, 800, mediaA, mediaB);
+                    tr.selectFirstClipForTest();
+                    goby::TimelineModel::Range cr = tr.modelForTest().contentRange();
+                    // Back to the first frame of the content.
+                    tr.seekForTest(cr.start + 2.0);
+                    bool backOk = tr.stepBackAllowed();
+                    tr.runActionForTest(goby::ActGoStart);
+                    double atStart = tr.playheadForTest();
+                    bool startBlocked = !tr.stepBackAllowed() && !tr.goStartAllowed();
+                    // One frame at the project's rate.
+                    tr.runActionForTest(goby::ActStepForward);
+                    double afterFwd = tr.playheadForTest();
+                    tr.runActionForTest(goby::ActStepBack);
+                    double afterBack = tr.playheadForTest();
+                    double step = 1.0 / (double)tr.exportFpsForTest();
+                    char tdet[220];
+                    snprintf(tdet, sizeof tdet,
+                             "back allowed %d, at start %.2f, blocked %d, fwd +%.4f, back to %.2f",
+                             (int)backOk, atStart, (int)startBlocked, afterFwd - cr.start,
+                             afterBack - cr.start);
+                    check(backOk && std::fabs(atStart - cr.start) < 1e-6 && startBlocked &&
+                              std::fabs((afterFwd - cr.start) - step) < 1e-6 &&
+                              std::fabs(afterBack - cr.start) < 1e-6,
+                          "the transport steps a frame at a time and stops at the ends", tdet);
+
+                    // Playing to the end stops and comes back to the top.
+                    // At the very end of the content, the next update stops the
+                    // transport instead of letting it run into empty time.
+                    tr.seekForTest(cr.end);
+                    tr.playForTest(true);
+                    tr.updateForTest();
+                    bool stopped = !tr.playingForTest();
+                    double back = tr.playheadForTest();
+                    char sdet4[180];
+                    snprintf(sdet4, sizeof sdet4, "playing %d, playhead %.2f (content %.2f)",
+                             (int)!stopped, back, cr.start);
+                    check(stopped && std::fabs(back - cr.start) < 1e-6,
+                          "playback stops at the end of the content and returns to the top",
+                          sdet4);
+                }
+
                 // The default range is the content, not the timeline: a project
                 // whose content ends at 8s exports 8s.
                 {
@@ -2792,7 +2901,11 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                 std::atomic<bool> cancel{false};
                 goby::ExportResult res;
                 std::thread th([&]() { res = goby::exportProject(em, eo, &prog, &cancel); });
-                std::this_thread::sleep_for(std::chrono::milliseconds(700));
+                // Cancel as soon as the export has started, not after a fixed
+                // wait: a fixed wait raced the export and let it finish first,
+                // so the check passed or failed by timing.
+                for (int spin = 0; spin < 600 && prog.load() < 0.01f; ++spin)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 cancel.store(true);
                 th.join();
                 // Portable "is the file gone?" check: a stream that fails to

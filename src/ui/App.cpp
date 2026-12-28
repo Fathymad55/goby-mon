@@ -2370,6 +2370,18 @@ void App::runAction(int action) {
             }
             dirty_ = true;
         }
+    } else if (action == ActSkinFixOnOff) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            if (c->grade.skinFix > 0.001) {
+                c->grade.skinFix = 0.0;
+                exportStatus_ = "تصحيح لون البشرة مقفول";
+            } else {
+                c->grade.skinFix = 0.6;
+                exportStatus_ = "تصحيح لون البشرة شغال";
+            }
+            dirty_ = true;
+        }
     } else if (action == ActKeyOnOff) {
         if (Clip* c = selectedClip()) {
             pushUndo();
@@ -4363,6 +4375,10 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::MaskGrow: *value = c->mask.grow; *lo = -0.08; *hi = 0.08; *step = 0.002; return true;
         case (int)NumParam::KeyGrow: *value = c->grade.keyGrow; *lo = -0.4; *hi = 0.4; *step = 0.02; return true;
         case (int)NumParam::KeySpillRange: *value = c->grade.keySpillRange; *lo = 0.1; *hi = 3.1; *step = 0.05; return true;
+        case (int)NumParam::KeyErode: *value = c->grade.keyErode; *lo = 0; *hi = 4; *step = 1; return true;
+        case (int)NumParam::KeyDespillEdge: *value = c->grade.keyDespillEdge; *lo = 0; *hi = 1; *step = 0.05; return true;
+        case (int)NumParam::KeyDespillWidth: *value = c->grade.keyDespillWidth; *lo = 0; *hi = 3; *step = 1; return true;
+        case (int)NumParam::SkinFix: *value = c->grade.skinFix; *lo = 0; *hi = 1; *step = 0.05; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -4409,6 +4425,10 @@ void App::setParam(int id, double v) {
         case (int)NumParam::MaskGrow: c->mask.grow = std::max(-0.08, std::min(0.08, v)); break;
         case (int)NumParam::KeyGrow: c->grade.keyGrow = std::max(-0.4, std::min(0.4, v)); break;
         case (int)NumParam::KeySpillRange: c->grade.keySpillRange = std::max(0.1, std::min(3.1, v)); break;
+        case (int)NumParam::KeyErode: c->grade.keyErode = std::max(0.0, std::min(4.0, v)); break;
+        case (int)NumParam::KeyDespillEdge: c->grade.keyDespillEdge = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::KeyDespillWidth: c->grade.keyDespillWidth = std::max(0.0, std::min(3.0, v)); break;
+        case (int)NumParam::SkinFix: c->grade.skinFix = std::max(0.0, std::min(1.0, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -4808,6 +4828,31 @@ void App::drawInspector(Painter& p, const Layout& L) {
             drawSlider(p, x, ry, w - 24, "نطاق إزالة الانعكاس", (int)NumParam::KeySpillRange, true);
             ry += 28;
             drawSlider(p, x, ry, w - 24, "توسيع حد الكى", (int)NumParam::KeyGrow, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "تصغير الماسك (بكسل)", (int)NumParam::KeyErode, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "عرض شريط الانعكاس (بكسل)",
+                       (int)NumParam::KeyDespillWidth, true);
+            ry += 28;
+            drawSlider(p, x, ry, w - 24, "قوة الانعكاس على الحرف",
+                       (int)NumParam::KeyDespillEdge, true);
+            ry += 28;
+            {
+                // The skin correction is its own switch: off by default, and it
+                // only ever touches skin, never the whole frame.
+                bool skinOn = c->grade.skinFix > 0.001;
+                int sbw = p.textWidth("تصحيح لون البشرة", 11, true) + 18;
+                p.fillRoundRect(x + w - 14 - sbw, ry, sbw, 21, 4,
+                                skinOn ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+                p.textCentered(skinOn ? "تصحيح البشرة شغال" : "تصحيح البشرة مقفول",
+                               x + w - 14 - sbw / 2, ry + 4, 10, kText, skinOn);
+                addHot(x + w - 14 - sbw, ry, sbw, 21, ActSkinFixOnOff, true);
+                ry += 26;
+            }
+            if (c->grade.skinFix > 0.001) {
+                drawSlider(p, x, ry, w - 24, "شدة تصحيح البشرة", (int)NumParam::SkinFix, true);
+                ry += 28;
+            }
             ry += 28;
         }
         struct LRow { std::string label; std::string value; int down, up; };

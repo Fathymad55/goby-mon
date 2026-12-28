@@ -45,6 +45,20 @@ struct Grade {
     // Narrow takes the cast off a green edge and leaves a red shirt alone;
     // wide reaches further round the colour wheel.
     double keySpillRange = 0.55;
+    // Erode the key's edge by this many pixels: the matte shrinks, so the
+    // backdrop's fringe on fine hair leaves with the backdrop instead of
+    // staying as a green halo.
+    double keyErode = 0.0;
+    // Extra despill inside the matte's edge band (0..1), where the cast is
+    // strongest. The inside of the subject keeps its own colour.
+    double keyDespillEdge = 0.0;
+    // How far inside the matte that extra despill reaches, in pixels of the
+    // source frame: the band that follows the subject's outline.
+    double keyDespillWidth = 0.0;
+    // Optional skin correction after the key: 0 = off. Takes the green cast of
+    // the lit backdrop out of skin and adds a touch of magenta, keeping the
+    // brightness where it was.
+    double skinFix = 0.0;
     // Effects, each 0 = off.
     double blur = 0.0;
     double glow = 0.0;
@@ -262,7 +276,15 @@ double chromaAlpha(const Grade& g, double r, double g_, double b);
 
 // Takes the key colour's cast off a pixel that survives the key, so a green
 // fringe on hair or clothing goes instead of staying.
-void chromaDespill(const Grade& g, double& r, double& g_, double& b, double keep);
+void chromaDespill(const Grade& g, double& r, double& g_, double& b, double keep,
+                   double extra = 0.0);
+// The keyed matte at one pixel, eroded by keyErode pixels: the smallest alpha
+// in a ring around the pixel, so a fringe on the subject's edge is cut with the
+// backdrop. Reads the source frame itself, so preview and export agree.
+double chromaErodeAlpha(const Grade& g, const uint32_t* px, int w, int h, int x, int y);
+// The optional skin correction: pulls the green out of skin tones and pushes a
+// little magenta, keeping the pixel's brightness. A no-op at amount 0.
+void chromaSkinFix(double amount, double& r, double& g, double& b);
 
 // The clip's whole matte at one pixel: the colour key first, then the mask and
 // each manual region in order. 1 = keep the pixel, 0 = drop it. The preview,

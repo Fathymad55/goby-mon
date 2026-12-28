@@ -178,6 +178,7 @@ enum Action {
     ActKeySpillDown = ActKeySpillUp + 1,
     ActPickKeyColour,        // take the key colour from the picture
     ActKeyOnOff,             // the key on, or off
+    ActSkinFixOnOff,         // the skin correction on, or off
     // Import, the media bin and the rows that act on a bin item.
     ActImportMedia,          // video or audio from disk
     ActImportTextFile,       // a text file into timed caption clips
@@ -302,6 +303,20 @@ public:
     }
     bool pickModeForTest() const { return pickKey_; }
     const char* appNameForTest() const { return kAppName; }
+    // The three transport steps, exposed so a test can ask whether they are
+    // allowed at the current playhead.
+    bool stepBackAllowed() const;
+    bool stepForwardAllowed() const;
+    bool goStartAllowed() const;
+    double frameStep() const;
+    // Test hooks for the transport: the playhead, playback state, and the model
+    // the steps are measured against.
+    void seekForTest(double t) { seek(t); }
+    double playheadForTest() const { return currentTime(); }
+    void playForTest(bool on) { playing_ = on; if (on) { playFrom_ = model_.playhead; wallStart_ = std::chrono::steady_clock::now(); } }
+    bool playingForTest() const { return playing_; }
+    void updateForTest() { update(); }
+    const TimelineModel& modelForTest() const { return model_; }
     int exportFpsForTest() const { return exportFps_; }
     int exportQualityForTest() const { return exportQuality_; }
     int exportPresetForTest() const { return exportPreset_; }
@@ -486,12 +501,7 @@ private:
 
     int selTrack_ = -1, selClip_ = -1;
     int hoverAction_ = ActNone;   // which control the pointer is over
-    // The three transport steps, exposed so a test can ask whether they are
-    // allowed at the current playhead.
-    bool stepBackAllowed() const;
-    bool stepForwardAllowed() const;
-    bool goStartAllowed() const;
-    double frameStep() const;
+
     double hoverAlpha_ = 0.0;     // 0..1, animated so hover fades in
     int activeTab_ = 1;           // tab strip above the left panel
     double tabAnim_ = 1.0;        // animated position of the tab indicator
@@ -511,7 +521,7 @@ private:
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
         MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow,
-        KeySpillRange
+        KeySpillRange, KeyErode, KeyDespillEdge, KeyDespillWidth, SkinFix
     };
     private:
     struct SliderHot {

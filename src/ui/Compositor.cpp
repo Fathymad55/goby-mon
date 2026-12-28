@@ -430,10 +430,30 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 double pb = (s & 255) / 255.0;
                 double m = matteAlpha(c, (double)x / w, (double)y / h, t - c.start,
                                       pr, pg, pb);
+                // Erode the key's edge: the matte shrinks by a couple of pixels,
+                // so the backdrop's fringe on hair goes with the backdrop.
+                if (m > 0.0 && c.grade.keyTolerance > 0.001 && c.grade.keyErode > 0.001)
+                    m = chromaErodeAlpha(c.grade, src->pixels.data(), src->w, src->h, sx, sy);
                 if (m <= 0.0) continue;
                 a = (int)(a * m);
                 if (c.grade.keyTolerance > 0.001) {
-                    chromaDespill(c.grade, pr, pg, pb, m);
+                    // The cast is strongest where the matte is half open, so the
+                    // edge band gets extra despill and the subject's inside does
+                    // not lose its own colour.
+                    // The band follows the subject's outline: a pixel is in it
+                    // when eroding the matte by the set width would remove it.
+                    double edge = 1.0 - std::fabs(2.0 * m - 1.0);
+                    if (c.grade.keyDespillWidth > 0.001) {
+                        Grade band = c.grade;
+                        band.keyErode = c.grade.keyDespillWidth;
+                        double inner = chromaErodeAlpha(band, src->pixels.data(), src->w, src->h,
+                                                        sx, sy);
+                        edge = std::max(0.0, std::min(1.0, m - inner));
+                    }
+                    double extra = std::min(1.0, std::max(0.0, c.grade.keyDespillEdge)) * edge;
+                    chromaDespill(c.grade, pr, pg, pb, m, extra);
+                    // Optional skin correction, after the cast is off the edge.
+                    if (c.grade.skinFix > 0.0) chromaSkinFix(c.grade.skinFix, pr, pg, pb);
                     auto byteOf = [](double v) {
                         return (int)std::lround((v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v)) * 255.0);
                     };
