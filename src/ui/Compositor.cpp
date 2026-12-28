@@ -304,7 +304,8 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
             }
             // Grade: exposure, contrast, saturation, temperature, lift/gamma/gain.
             if (g.exposure != 0.0 || g.contrast != 0.0 || g.saturation != 0.0 ||
-                g.temperature != 0.0 || g.lift != 0.0 || g.gamma != 1.0 || g.gain != 1.0) {
+                g.temperature != 0.0 || g.tint != 0.0 || g.highlights != 0.0 ||
+                g.shadows != 0.0 || g.lift != 0.0 || g.gamma != 1.0 || g.gain != 1.0) {
                 double r = ((s >> 16) & 255) / 255.0;
                 double gg = ((s >> 8) & 255) / 255.0;
                 double b = (s & 255) / 255.0;
@@ -319,6 +320,21 @@ void Compositor::drawClip(const Clip& c, double t, Painter& p, int w, int h, dou
                 b = lum + (b - lum) * (1.0 + g.saturation);
                 r += g.temperature * 0.10;
                 b -= g.temperature * 0.10;
+                // Tint: negative toward green, positive toward magenta, the axis
+                // a camera's white balance moves on.
+                gg -= g.tint * 0.08;
+                r += g.tint * 0.03;
+                b += g.tint * 0.03;
+                // Highlights and shadows move the ends of the ramp, not the middle.
+                if (g.highlights != 0.0 || g.shadows != 0.0) {
+                    double lw = std::min(1.0, std::max(0.0, lum));
+                    double hi = lw * lw;
+                    double sh = (1.0 - lw) * (1.0 - lw);
+                    double add = g.highlights * hi * 0.35 + g.shadows * sh * 0.35;
+                    r += add;
+                    gg += add;
+                    b += add;
+                }
                 r = r * g.gain + g.lift;
                 gg = gg * g.gain + g.lift;
                 b = b * g.gain + g.lift;

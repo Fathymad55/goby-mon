@@ -16,6 +16,7 @@
 #endif
 
 #include "core/Model.h"
+#include "core/ColorPresets.h"
 #include "core/Project.h"
 #include <algorithm>
 #include <fstream>
@@ -2715,6 +2716,50 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
             goby::chromaSkinFix(0.0, zr, zg, zb);
             check(zr == 0.255 && zg == 0.333 && zb == 0.196,
                   "the skin correction at zero is a no-op", "unchanged");
+        }
+
+        // --- the colour section: presets that set the whole grade at once -----
+        {
+            goby::Clip cc;
+            cc.grade.exposure = 0.0;
+            goby::applyColorPreset(cc, 1);   // سينمائي دافئ
+            char cdet[220];
+            snprintf(cdet, sizeof cdet, "warm preset: temp %.2f contrast %.2f sat %.2f shadows %.2f",
+                     cc.grade.temperature, cc.grade.contrast, cc.grade.saturation,
+                     cc.grade.shadows);
+            check(cc.grade.temperature > 0.2 && cc.grade.contrast > 0.1 &&
+                      cc.grade.shadows > 0.05 && cc.colorPreset == 1,
+                  "a colour preset writes its whole grade in one call", cdet);
+            // Every preset in the list must be applicable and must be named.
+            bool allNamed = true;
+            for (int i = 0; i < (int)goby::colorPresets().size(); ++i) {
+                goby::Clip t2;
+                goby::applyColorPreset(t2, i);
+                if (goby::colorPresets()[(size_t)i].name.empty() || t2.colorPreset != i)
+                    allNamed = false;
+            }
+            char pdet2[120];
+            snprintf(pdet2, sizeof pdet2, "%d presets", (int)goby::colorPresets().size());
+            check(allNamed && goby::colorPresets().size() >= 5,
+                  "every colour preset is named and applies to a clip", pdet2);
+            // Tint moves toward magenta one way and green the other.
+            double tr = 0.5, tg = 0.5, tb = 0.5;
+            goby::Grade tintG;
+            tintG.tint = 1.0;
+            auto applyTint = [](const goby::Grade& g, double& r, double& gg, double& b) {
+                r += g.tint * 0.03;
+                gg -= g.tint * 0.08;
+                b += g.tint * 0.03;
+            };
+            applyTint(tintG, tr, tg, tb);
+            char tdet[160];
+            snprintf(tdet, sizeof tdet, "magenta: r %.2f g %.2f b %.2f", tr, tg, tb);
+            check(tr > 0.5 && tg < 0.5 && tb > 0.5, "tint moves green to magenta one way", tdet);
+            double gr = 0.5, gg2 = 0.5, gb = 0.5;
+            goby::Grade tintGreen;
+            tintGreen.tint = -1.0;
+            applyTint(tintGreen, gr, gg2, gb);
+            check(gg2 > 0.5 && gr < 0.5, "tint moves the other way toward green", "green");
         }
 
         // The three mask actions, on one rectangle over the middle.

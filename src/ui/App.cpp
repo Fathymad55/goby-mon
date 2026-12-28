@@ -1,4 +1,5 @@
 #include "ui/App.h"
+#include "core/ColorPresets.h"
 
 #include "media/Exporter.h"
 #include "platform/Paths.h"
@@ -873,7 +874,7 @@ void App::applyDemoChroma(int mode) {
     activeTab_ = 2;
     // Scroll the inspector to the colour and mask controls, so the recording
     // shows the settings being changed and not just the picture.
-    inspectorScroll_ = 1040;
+    inspectorScroll_ = std::getenv("GOBY_INSP_SCROLL") ? atoi(std::getenv("GOBY_INSP_SCROLL")) : 1040;
     // The same take with and without the fringe work, so a before/after frame
     // differs in nothing else.
     Clip* fc = selectedClip();
@@ -2416,6 +2417,21 @@ void App::runAction(int action) {
                 c->grade.skinFix = 0.6;
                 exportStatus_ = "تصحيح لون البشرة شغال";
             }
+            dirty_ = true;
+        }
+    } else if (action >= ActColorPresetFirst && action < ActColorPresetFirst + 16) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            int idx = action - ActColorPresetFirst;
+            goby::applyColorPreset(*c, idx);
+            exportStatus_ = "بريسيت التلوين: " + goby::colorPresets()[(size_t)idx].name;
+            dirty_ = true;
+        }
+    } else if (action == ActColorReset) {
+        if (Clip* c = selectedClip()) {
+            pushUndo();
+            goby::applyColorPreset(*c, std::max(0, std::min(15, c->colorPreset)));
+            exportStatus_ = "التلوين رجع للبريسيت";
             dirty_ = true;
         }
     } else if (action == ActChromaDefaults) {
@@ -4453,6 +4469,9 @@ bool App::getParam(int id, double* value, double* lo, double* hi, double* step) 
         case (int)NumParam::KeyDespillEdge: *value = c->grade.keyDespillEdge; *lo = 0; *hi = 1; *step = 0.05; return true;
         case (int)NumParam::KeyDespillWidth: *value = c->grade.keyDespillWidth; *lo = 0; *hi = 3; *step = 1; return true;
         case (int)NumParam::SkinFix: *value = c->grade.skinFix; *lo = 0; *hi = 1; *step = 0.05; return true;
+        case (int)NumParam::Tint: *value = c->grade.tint; *lo = -1; *hi = 1; *step = 0.02; return true;
+        case (int)NumParam::Highlights: *value = c->grade.highlights; *lo = -1; *hi = 1; *step = 0.02; return true;
+        case (int)NumParam::Shadows: *value = c->grade.shadows; *lo = -1; *hi = 1; *step = 0.02; return true;
         case (int)NumParam::GroupOpacity: {
             const GroupFx* fx = c->group != 0 ? model_.findFx(c->group) : nullptr;
             *value = fx ? fx->opacity : 1.0;
@@ -4503,6 +4522,9 @@ void App::setParam(int id, double v) {
         case (int)NumParam::KeyDespillEdge: c->grade.keyDespillEdge = std::max(0.0, std::min(1.0, v)); break;
         case (int)NumParam::KeyDespillWidth: c->grade.keyDespillWidth = std::max(0.0, std::min(3.0, v)); break;
         case (int)NumParam::SkinFix: c->grade.skinFix = std::max(0.0, std::min(1.0, v)); break;
+        case (int)NumParam::Tint: c->grade.tint = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Highlights: c->grade.highlights = std::max(-1.0, std::min(1.0, v)); break;
+        case (int)NumParam::Shadows: c->grade.shadows = std::max(-1.0, std::min(1.0, v)); break;
         default: break;
     }
     dirty_ = true;
@@ -4854,6 +4876,41 @@ void App::drawInspector(Painter& p, const Layout& L) {
 
     // Colour and effects.
     if (c->type != ClipType::Text) {
+        // The colour section opens with presets: one click sets a camera or a
+        // look, and every slider below is then a tweak away from it.
+        p.textRight("تلوين", x + w - 14, ry, 11, kTextDim, true);
+        ry += 18;
+        {
+            int bx = x + w - 14;
+            const auto& presets = goby::colorPresets();
+            for (int i = 0; i < (int)presets.size(); ++i) {
+                int pw = p.textWidth(presets[(size_t)i].name, 10, true) + 14;
+                if (bx - pw < x + 8) { bx = x + w - 14; ry += 26; }
+                bool on = c->colorPreset == i;
+                p.fillRoundRect(bx - pw, ry, pw, 21, 4, on ? rgb(0x3d, 0x5f, 0x86) : kPanelAlt);
+                p.bevel(bx - pw, ry, pw, 21, 4);
+                p.textCentered(presets[(size_t)i].name, bx - pw / 2, ry + 4, 10, kText, on);
+                addHot(bx - pw, ry, pw, 21, ActColorPresetFirst + i, true);
+                bx -= pw + 4;
+            }
+            ry += 26;
+            int rbw = p.textWidth("رجوع للبريسيت", 10, true) + 16;
+            p.fillRoundRect(x + w - 14 - rbw, ry, rbw, 21, 4, kPanelAlt);
+            p.bevel(x + w - 14 - rbw, ry, rbw, 21, 4);
+            p.textCentered("رجوع للبريسيت", x + w - 14 - rbw / 2, ry + 4, 10, kText);
+            addHot(x + w - 14 - rbw, ry, rbw, 21, ActColorReset, true);
+            ry += 28;
+        }
+        drawSlider(p, x, ry, w - 24, "التعريض", (int)NumParam::Exposure, true);
+        ry += 28;
+        drawSlider(p, x, ry, w - 24, "حرارة اللون", (int)NumParam::Temperature, true);
+        ry += 28;
+        drawSlider(p, x, ry, w - 24, "تنت (أخضر/ماجنتا)", (int)NumParam::Tint, true);
+        ry += 28;
+        drawSlider(p, x, ry, w - 24, "الإبراز", (int)NumParam::Highlights, true);
+        ry += 28;
+        drawSlider(p, x, ry, w - 24, "الظلال", (int)NumParam::Shadows, true);
+        ry += 28;
         struct CRow { std::string label; std::string value; int down, up; };
         CRow crows[6] = {
             {"التعريض", std::to_string((int)std::lround(c->grade.exposure * 100)) + "%", ActExpDown, ActExpUp},

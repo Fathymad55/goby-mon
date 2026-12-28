@@ -14,6 +14,7 @@ include_directories(${CMAKE_SOURCE_DIR}/src)
 set(SOURCES
   src/main.cpp
   src/core/Model.cpp
+  src/core/ColorPresets.cpp
   src/core/Project.cpp
   src/core/Settings.cpp
   src/core/FadePresets.cpp

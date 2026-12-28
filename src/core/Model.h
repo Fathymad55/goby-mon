@@ -30,6 +30,9 @@ struct Grade {
     double contrast = 0.0;    // -1..1
     double saturation = 0.0;  // -1..1
     double temperature = 0.0; // -1 cool .. 1 warm
+    double tint = 0.0;        // -1 green .. 1 magenta
+    double highlights = 0.0;  // -1 hold .. 1 lift, the bright end only
+    double shadows = 0.0;     // -1 crush .. 1 lift, the dark end only
     double lift = 0.0;        // shadows
     double gamma = 1.0;       // 0.4..2.5
     double gain = 1.0;        // highlights
@@ -210,6 +213,7 @@ struct Clip {
     Seconds inPoint = 0.0; // offset into the source
     TrackKind kind = TrackKind::Video;
     ClipType type = ClipType::Video;
+    int colorPreset = 0;            // which colour preset the grade came from
     TextStyle text;                 // used when type == ClipType::Text
     Chart chart;                    // used when type == ClipType::Chart
 

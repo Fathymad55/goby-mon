@@ -119,7 +119,9 @@ bool saveProject(const TimelineModel& model, const std::string& path, std::strin
               << "\t" << (c.locked ? 1 : 0) << "\t" << num(c.grade.keySpill)
               << "\t" << num(c.grade.keyGrow) << "\t" << num(c.grade.keySpillRange)
               << "\t" << num(c.grade.keyErode) << "\t" << num(c.grade.keyDespillEdge)
-              << "\t" << num(c.grade.keyDespillWidth) << "\t" << num(c.grade.skinFix) << "\n";
+              << "\t" << num(c.grade.keyDespillWidth) << "\t" << num(c.grade.skinFix)
+              << "\t" << num(c.grade.tint) << "\t" << num(c.grade.highlights)
+              << "\t" << num(c.grade.shadows) << "\t" << c.colorPreset << "\n";
             if (c.type == ClipType::Chart) {
                 // The chart's own data: its type, its colours, its timing and
                 // its rows, so a reopened project draws the same picture.
@@ -528,6 +530,10 @@ bool loadProject(const std::string& path, TimelineModel& model, std::string* err
             if (parts.size() >= 82) c.grade.keyDespillEdge = atof(parts[81].c_str());
             if (parts.size() >= 83) c.grade.keyDespillWidth = atof(parts[82].c_str());
             if (parts.size() >= 84) c.grade.skinFix = atof(parts[83].c_str());
+            if (parts.size() >= 85) c.grade.tint = atof(parts[84].c_str());
+            if (parts.size() >= 86) c.grade.highlights = atof(parts[85].c_str());
+            if (parts.size() >= 87) c.grade.shadows = atof(parts[86].c_str());
+            if (parts.size() >= 88) c.colorPreset = atoi(parts[87].c_str());
             c.kind = loaded.tracks.back().kind;
             c.id = "clip-" + std::to_string(loaded.tracks.back().clips.size()) + "-" +
                    std::to_string((long)(c.start * 1000));

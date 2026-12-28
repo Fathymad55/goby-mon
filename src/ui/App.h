@@ -180,6 +180,8 @@ enum Action {
     ActKeyOnOff,             // the key on, or off
     ActSkinFixOnOff,         // the skin correction on, or off
     ActChromaDefaults,       // put the chroma settings back to the tested preset
+    ActColorPresetFirst,     // + 0..15: pick a colour preset
+    ActColorReset,           // back to the chosen preset
     // Import, the media bin and the rows that act on a bin item.
     ActImportMedia,          // video or audio from disk
     ActImportTextFile,       // a text file into timed caption clips
@@ -525,7 +527,8 @@ private:
         Rotation, Speed, TextSize, Exposure, Contrast, Saturation, Temperature,
         Gamma, Lift, Gain, AudioGain, FadeIn, FadeOut, Pan, GroupOpacity,
         MaskFeather, MaskOpacity, KeySpill, KeySoftness, MaskDimTo, MaskGrow, KeyGrow,
-        KeySpillRange, KeyErode, KeyDespillEdge, KeyDespillWidth, SkinFix
+        KeySpillRange, KeyErode, KeyDespillEdge, KeyDespillWidth, SkinFix,
+        Tint, Highlights, Shadows
     };
     private:
     struct SliderHot {
