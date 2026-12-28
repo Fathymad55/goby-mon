@@ -2889,6 +2889,20 @@ void App::handleEvent(const InputEvent& ev) {
                     case 2: canvasTool_ = 1; break;
                     case 8: canvasTool_ = 2; break;
                     case 9: canvasTool_ = 3; break;
+                    case 10: canvasDrop_ = canvasDrop_ == 0 ? -1 : 0; break;
+                    case 20: thirds_ = !thirds_; break;
+                    case 21: grid_ = !grid_; break;
+                    case 22: safeAreas_ = !safeAreas_; break;
+                    case 23: canvasBg_ = (canvasBg_ + 1) % 3; break;
+                    case 24: {
+                        // Cycle the project size through the four presets.
+                        static const int sizes[4][2] = {{1920, 1080}, {1280, 720}, {1080, 1920}, {1080, 1080}};
+                        static int next = 0;
+                        next = (next + 1) % 4;
+                        model_.projectWidth = sizes[next][0];
+                        model_.projectHeight = sizes[next][1];
+                        break;
+                    }
                     case 3: zoomPreview(1.0 / 1.25, -1, -1); break;
                     case 5: zoomPreview(1.25, -1, -1); break;
                     case 6:   // fit: the whole frame, centred
@@ -3575,6 +3589,12 @@ void App::handleEvent(const InputEvent& ev) {
             break;
         }
         case InputEvent::Wheel: {
+            if (ev.y < L.timelineTop && ev.x >= L.previewX &&
+                ev.x < L.previewX + L.previewW) {
+                // The wheel over the picture zooms the view around the pointer.
+                zoomPreview(ev.wheel > 0 ? 1.15 : 1.0 / 1.15, ev.x, ev.y);
+                break;
+            }
             if (ev.x >= width_ - L.rightW) {
                 int maxS = std::max(0, inspectorContentH_ - inspectorViewH_);
                 inspectorScroll_ = std::max(0, std::min(maxS, inspectorScroll_ - ev.wheel * 40));
@@ -4549,12 +4569,46 @@ void App::drawPreview(Painter& p, const Layout& L) {
     // ---- the canvas toolbar: the tools that act on the picture, in one row
     // above it. Every button here changes real state; nothing is decorative.
     canvasBtn_.clear();
+    int barH = 30;
     {
-        int ty2 = y + 6, tx2 = x + 14;
-        p.fillRect(x + 1, y, w - 2, 30, kPanelAlt);
-        p.hline(x, x + w, y + 30, kBorder);
-        auto chip = [&](int id, const std::string& label, bool on, int minW) {
+        struct ChipSpec { int id; std::string label; bool on; int minW; int gapBefore; };
+        char zl[16];
+        snprintf(zl, sizeof zl, "%.0f%%", previewZoom_ * 100.0);
+        std::vector<ChipSpec> specs = {
+            {1, "تحديد", canvasTool_ == 0, 52, 0},
+            {2, "تحريك", canvasTool_ == 1, 52, 0},
+            {8, "قص", canvasTool_ == 2, 44, 0},
+            {9, "منظور", canvasTool_ == 3, 58, 0},
+            {10, "إعدادات المعاينة ▾", canvasDrop_ == 0, 132, 0},
+            {3, "-", false, 26, 10},
+            {4, zl, false, 54, 0},
+            {5, "+", false, 26, 0},
+            {6, "ملاءمة", false, 58, 0},
+            {7, "1:1", false, 44, 0},
+        };
+        // The row wraps inside the panel instead of running out of it. At a
+        // narrow window the zoom buttons drop to a second row and the picture
+        // starts below them; nothing is ever drawn outside the panel.
+        int availW = w - 28;
+        int rows = 1, runW = 0;
+        for (const auto& sp : specs) {
+            int cw = std::max(sp.minW, p.textWidth(sp.label, 12, true) + 20);
+            int add = (runW == 0 ? cw : cw + 6 + sp.gapBefore);
+            if (runW > 0 && runW + add > availW) { ++rows; runW = cw; }
+            else runW += add;
+        }
+        barH = rows * 26 + 4;
+        p.fillRect(x + 1, y, w - 2, barH, kPanelAlt);
+        p.hline(x, x + w, y + barH, kBorder);
+        int ty2 = y + 4, tx2 = x + 14;
+        auto chip = [&](int id, const std::string& label, bool on, int minW, int gapBefore) {
             int cw = std::max(minW, p.textWidth(label, 12, true) + 20);
+            if (tx2 > x + 14 && tx2 + gapBefore + cw > x + w - 14) {
+                tx2 = x + 14;
+                ty2 += 26;
+            } else {
+                tx2 += gapBefore;
+            }
             bool hover = mouseX_ >= tx2 && mouseX_ < tx2 + cw && mouseY_ >= ty2 &&
                          mouseY_ < ty2 + 22;
             p.fillRoundRect(tx2, ty2, cw, 22, 5,
@@ -4564,21 +4618,26 @@ void App::drawPreview(Painter& p, const Layout& L) {
             canvasBtn_.push_back({id, tx2, ty2, cw, 22});
             tx2 += cw + 6;
         };
-        chip(1, "تحديد", canvasTool_ == 0, 52);
-        chip(2, "تحريك", canvasTool_ == 1, 52);
-        chip(8, "قص", canvasTool_ == 2, 44);
-        chip(9, "منظور", canvasTool_ == 3, 58);
-        tx2 += 10;
-        chip(3, "-", false, 26);
-        char zl[16];
-        snprintf(zl, sizeof zl, "%.0f%%", previewZoom_ * 100.0);
-        chip(4, zl, false, 54);
-        chip(5, "+", false, 26);
-        chip(6, "ملاءمة", false, 58);
-        chip(7, "1:1", false, 44);
+        for (const auto& sp : specs) chip(sp.id, sp.label, sp.on, sp.minW, sp.gapBefore);
+        // The list hangs under its own chip, inside the panel, and is drawn at
+        // the very end of the preview so the picture can never paint over it.
+        canvasDropRect_[0] = 0;
+        if (canvasDrop_ == 0) {
+            for (const auto& b : canvasBtn_) {
+                if (b.id != 10) continue;
+                int ow2 = std::max(132, b.w);
+                int ox2 = b.x + b.w - ow2;
+                ox2 = std::max(x + 4, std::min(ox2, x + w - ow2 - 4));
+                canvasDropRect_[0] = ox2;
+                canvasDropRect_[1] = b.y + b.h + 2;
+                canvasDropRect_[2] = ow2;
+                canvasDropRect_[3] = 24 * 5 + 6;
+                break;
+            }
+        }
     }
-    y += 30;
-    h -= 30;
+    y += barH;
+    h -= barH;
 
     int pad = 22;
     int vx = x + pad, vy = y + pad, vw = w - 2 * pad, vh = h - 2 * pad;
@@ -4613,6 +4672,22 @@ void App::drawPreview(Painter& p, const Layout& L) {
             p.drawImageFit(previewBuf_.data(), fitW, fitH, ox, oy, ow, oh);
             // The transform overlay: the box, its eight handles and the rotation
             // arm, drawn on the picture it belongs to.
+            // Canvas guides: thirds, grid and the safe areas. They belong to the
+            // view, so they never reach the export.
+            if (thirds_) {
+                for (int i = 1; i <= 2; ++i) {
+                    int gx = ox + ow * i / 3, gy = oy + oh * i / 3;
+                    p.vline(gx, oy, oy + oh, rgb(0x70, 0x78, 0x84));
+                    p.hline(ox, ox + ow, gy, rgb(0x70, 0x78, 0x84));
+                }
+            }
+            if (grid_) {
+                for (int i = 1; i < 8; ++i) {
+                    int gx = ox + ow * i / 8, gy = oy + oh * i / 8;
+                    p.vline(gx, oy, oy + oh, rgb(0x3c, 0x42, 0x4a));
+                    p.hline(ox, ox + ow, gy, rgb(0x3c, 0x42, 0x4a));
+                }
+            }
             if (canvasTool_ == 0 || canvasTool_ == 2 || canvasTool_ == 3)
                 drawTransformOverlay(p);
             if (scopes_) {
@@ -4702,6 +4777,28 @@ void App::drawPreview(Painter& p, const Layout& L) {
         p.fillRect(vx + 136, vy + 17, 3, 10, kGreen);
         p.fillRect(vx + 142, vy + 17, 3, 10, kGreen);
         p.text("تشغيل", vx + 152, vy + 15, 12, rgb(0x9d, 0xe0, 0xb8));
+    }
+    // ---- the canvas options list, over the picture it acts on --------------
+    if (canvasDrop_ == 0 && canvasDropRect_[0] > 0) {
+        p.clearClip();
+        int ox2 = canvasDropRect_[0], oy = canvasDropRect_[1];
+        int ow2 = canvasDropRect_[2];
+        p.fillRect(ox2, oy, ow2, canvasDropRect_[3], rgb(0x1e, 0x22, 0x27));
+        struct Opt { const char* label; int id; bool on; };
+        Opt opts[5] = {{"خطوط الأثلاث", 20, thirds_},
+                       {"شبكة", 21, grid_},
+                       {"مناطق الأمان", 22, safeAreas_},
+                       {"خلفية الكانفس", 23, canvasBg_ != 0},
+                       {"مقاس المشروع", 24, false}};
+        for (const auto& o : opts) {
+            p.fillRect(ox2 + 2, oy + 3, ow2 - 4, 20,
+                       o.on ? rgb(0x2c, 0x4a, 0x38) : rgb(0x26, 0x2b, 0x31));
+            p.textRight(std::string(o.on ? "✓ " : "") + o.label, ox2 + ow2 - 8, oy + 6, 11,
+                        o.on ? rgb(0xa8, 0xe6, 0xc2) : kText);
+            canvasBtn_.push_back({o.id, ox2, oy, ow2, 22});
+            oy += 24;
+        }
+        p.strokeRect(ox2, canvasDropRect_[1], ow2, canvasDropRect_[3], kBorder);
     }
 }
 

@@ -3306,6 +3306,69 @@ static int selfTest(const std::string& mediaA, const std::string& mediaB) {
                     check(std::fabs(panAfter - 60.0) < 1.0 && std::fabs(clipXAfter - clipXBefore) < 1e-9,
                           "the pan tool moves the view and leaves the clip where it is", pandet2);
 
+                    // The canvas options: the thirds, the grid and the wheel.
+                    // Every one of them is proven in the pixels of the picture,
+                    // not in a flag that says it was asked for.
+                    {
+                        const uint32_t kThirds = goby::rgb(0x70, 0x78, 0x84);
+                        const uint32_t kGrid = goby::rgb(0x3c, 0x42, 0x4a);
+                        t.setPreviewZoomForTest(1.0);
+                        if (t.thirdsForTest()) t.setCanvasOptionForTest(0);
+                        if (t.gridForTest()) t.setCanvasOptionForTest(1);
+                        t.drawnTextsForTest(1280, 800);
+                        int noneThirds = t.previewPixelsOfColourForTest(kThirds);
+                        int noneGrid = t.previewPixelsOfColourForTest(kGrid);
+                        t.setCanvasOptionForTest(0);   // thirds on
+                        t.drawnTextsForTest(1280, 800);
+                        int onThirds = t.previewPixelsOfColourForTest(kThirds);
+                        t.setCanvasOptionForTest(0);   // off again
+                        t.setCanvasOptionForTest(1);   // grid on
+                        t.drawnTextsForTest(1280, 800);
+                        int onGrid = t.previewPixelsOfColourForTest(kGrid);
+                        int offThirds = t.previewPixelsOfColourForTest(kThirds);
+                        t.setCanvasOptionForTest(1);   // off again
+                        char gdet[220];
+                        snprintf(gdet, sizeof gdet,
+                                 "thirds %d -> %d -> %d, grid %d -> %d", noneThirds, onThirds,
+                                 offThirds, noneGrid, onGrid);
+                        check(noneThirds == 0 && onThirds > 200 && offThirds == 0 && noneGrid == 0 &&
+                                  onGrid > 200,
+                              "the thirds and the grid are drawn on the picture and taken off again",
+                              gdet);
+                        // The wheel zooms the view around the pointer. The frame
+                        // it renders keeps its size: the export never changes.
+                        t.setPreviewZoomForTest(1.0);
+                        t.drawnTextsForTest(1280, 800);
+                        size_t pxBefore = t.previewBufferPixelsForTest();
+                        int projW = t.projectWidthForTest();
+                        int projH = t.projectHeightForTest();
+                        double zIn = t.wheelOverPreviewForTest(2);
+                        size_t pxAfter = t.previewBufferPixelsForTest();
+                        double zOut = t.wheelOverPreviewForTest(-2);
+                        char wzdet[220];
+                        snprintf(wzdet, sizeof wzdet,
+                                 "zoom %.2f -> %.2f, buffer %zu -> %zu, project %dx%d", 1.0, zIn,
+                                 pxBefore, pxAfter, projW, projH);
+                        check(zIn > 1.2 && std::fabs(zOut - 1.0) < 0.02 && pxBefore == pxAfter &&
+                                  projW == 1920 &&
+                                   projH == 1080,
+                              "the wheel over the picture zooms the view and not the frame", wzdet);
+                        t.setPreviewZoomForTest(1.0);
+                        // The options list opens inside the panel, at the
+                        // smallest window the program supports, and closes.
+                        t.setCanvasDropForTest(0);
+                        std::string why;
+                        int v = t.layoutViolationsForTest(1024, 700, &why);
+                        int items = t.canvasButtonCountForTest();
+                        t.setCanvasDropForTest(-1);
+                        char ddet[220];
+                        snprintf(ddet, sizeof ddet, "%d faults%s%s, %d controls with the list open",
+                                 v, why.empty() ? "" : " - ", why.c_str(), items);
+                        check(v == 0 && items >= 15,
+                              "the canvas options list opens inside the panel and shows its items",
+                              ddet);
+                    }
+
                     // The transform overlay: the box is on the picture, and its
                     // handles really move, resize and turn the selected layer.
                     t.selectFirstClipForTest();
@@ -4115,6 +4178,9 @@ int main(int argc, char** argv) {
     int startTrackH = 0;   // --track-h: the row height a capture starts at
     int startDrop = -1;    // --insp-drop: which inspector dropdown starts open
     int startCanvasTool = -1;  // --canvas-tool: 0 select, 1 pan, 2 crop
+    bool startCanvasDrop = false;  // --canvas-drop: the canvas options list starts open
+    int startThirds = -1;          // --thirds 0/1, --grid 0/1: the guides on or off
+    int startGrid = -1;
     std::string exportPath;
     std::string textOverlay;
     std::string imagePath;
@@ -4172,6 +4238,9 @@ int main(int argc, char** argv) {
         else if (a == "--track-h" && i + 1 < argc) startTrackH = atoi(argv[++i]);
         else if (a == "--insp-drop" && i + 1 < argc) startDrop = atoi(argv[++i]);
         else if (a == "--canvas-tool" && i + 1 < argc) startCanvasTool = atoi(argv[++i]);
+        else if (a == "--canvas-drop") startCanvasDrop = true;
+        else if (a == "--thirds" && i + 1 < argc) startThirds = atoi(argv[++i]);
+        else if (a == "--grid" && i + 1 < argc) startGrid = atoi(argv[++i]);
         else if (a == "--skin-matrix" && i + 1 < argc) skinMatrixDir = argv[++i];
         else if (a == "--real-matrix" && i + 1 < argc) realMatrixDir = argv[++i];
         else {
@@ -4217,6 +4286,9 @@ int main(int argc, char** argv) {
     if (startTrackH > 0) app.setTrackHeightForTest(startTrackH);
     if (startDrop >= 0) app.setInspectorDropdownForTest(startDrop);
     if (startCanvasTool >= 0) app.setCanvasToolForTest(startCanvasTool);
+    if (startCanvasDrop) app.setCanvasDropForTest(0);
+    if (startThirds >= 0) app.setCanvasGuideForTest(0, startThirds != 0);
+    if (startGrid >= 0) app.setCanvasGuideForTest(1, startGrid != 0);
     if (!app.init(width, height, mediaA, mediaB)) {
         fprintf(stderr, "goby-native: font init failed\n");
         return 1;

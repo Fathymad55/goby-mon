@@ -439,7 +439,55 @@ public:
         return kind;
     }
     int guideXForTest() const { return guideX_; }
+    bool thirdsForTest() const { return thirds_; }
+    bool gridForTest() const { return grid_; }
+    void setCanvasOptionForTest(int which) {
+        if (which == 0) thirds_ = !thirds_;
+        else if (which == 1) grid_ = !grid_;
+        else if (which == 2) canvasBg_ = (canvasBg_ + 1) % 3;
+    }
     int lastSnapCountForTest() const { return lastSnapCount_; }
+    void setCanvasDropForTest(int id) { canvasDrop_ = id; dirty_ = true; }
+    void setCanvasGuideForTest(int which, bool on) {
+        if (which == 0) thirds_ = on;
+        else grid_ = on;
+        dirty_ = true;
+    }
+    int projectWidthForTest() const { return model_.projectWidth; }
+    int projectHeightForTest() const { return model_.projectHeight; }
+    // Pixels of one exact colour inside the picture: how a guide proves it was
+    // really drawn, not only switched on in a variable.
+    int previewPixelsOfColourForTest(uint32_t colour) {
+        int n = 0;
+        int fx = previewFrame_[0], fy = previewFrame_[1];
+        int fw = previewFrame_[2], fh = previewFrame_[3];
+        for (int yy = std::max(0, fy); yy < std::min(height_, fy + fh); ++yy) {
+            for (int xx = std::max(0, fx); xx < std::min(width_, fx + fw); ++xx) {
+                if (fb_[(size_t)yy * (size_t)width_ + (size_t)xx] == colour) ++n;
+            }
+        }
+        return n;
+    }
+    // The wheel over the picture zooms the view around the pointer, and never
+    // the frame it renders.
+    double wheelOverPreviewForTest(int notches) {
+        width_ = 1280;
+        height_ = 800;
+        resizeFramebufferForTest(width_, height_);
+        draw();
+        int cx = previewFrame_[0] + previewFrame_[2] / 2;
+        int cy = previewFrame_[1] + previewFrame_[3] / 2;
+        for (int i = 0; i < std::abs(notches); ++i) {
+            InputEvent ev;
+            ev.type = InputEvent::Wheel;
+            ev.x = cx;
+            ev.y = cy;
+            ev.wheel = notches > 0 ? 1 : -1;
+            handleEvent(ev);
+            draw();
+        }
+        return previewZoom_;
+    }
     int previewFrameXForTest() const { return previewFrame_[0]; }
     int previewFrameYForTest() const { return previewFrame_[1]; }
     // A pan drag, driven the way the mouse drives it: press inside the picture,
@@ -870,6 +918,9 @@ private:
     int guideX_ = -1, guideY_ = -1;
     int guideKindX_ = 0, guideKindY_ = 0;   // 0 centre, 1 edge, 2 other layer
     int lastSnapCount_ = 0;
+    // Smart guides: where a line is being shown while a layer is dragged, in
+    // screen pixels, and which one the layer snapped to. Cleared when the drag
+    // ends, so nothing stays on the picture.
     // The four corners of a pinned layer on screen, for drawing and hit-testing.
     void pinCorners(const Clip& c, int xs[4], int ys[4]);
 
@@ -885,6 +936,13 @@ private:
     Clip* clipUnderPreviewPoint(int mx, int my);
     void drawTransformOverlay(Painter& p);
     int canvasTool_ = 0;   // 0 select, 1 pan
+    // Canvas view options, all off by default so the picture stays clean.
+    bool thirds_ = false;
+    bool grid_ = false;
+    int canvasBg_ = 0;     // 0 dark, 1 mid, 2 checker
+    int canvasDrop_ = -1;  // the canvas options list, -1 when closed
+    int canvasDropRect_[4] = {0, 0, 0, 0};  // where that list was drawn
+    int inspDropOld_ = -1;
     void zoomPreview(double factor, int aroundX, int aroundY);
     int dragTrack_ = -1, dragClip_ = -1;
     double dragGrab_ = 0.0;
