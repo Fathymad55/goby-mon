@@ -1291,6 +1291,24 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   if(!np||!nb)return false;
   return (sp/np)<(sb/nb);
  }
+ /* كتل صغيرة معزولة من «الشخص» (زي شرائح الكنبة على حد الكادر) بتتشال:
+    المكوّن المتصل الأكبر بس هو اللي بيفضل لو الباقي أقل من حد نسبة الكادر. */
+ function dropSmall(m,w,h,minFrac){
+  const seen=new Uint8Array(w*h),q=new Int32Array(w*h);let best=0,bestN=0;const comps=[];
+  for(let i=0;i<w*h;i++){
+   if(!m[i]||seen[i])continue;
+   let head=0,tail=0;q[tail++]=i;seen[i]=1;
+   while(head<tail){const k=q[head++];const x=k%w;
+    if(x>0&&m[k-1]&&!seen[k-1]){seen[k-1]=1;q[tail++]=k-1}
+    if(x<w-1&&m[k+1]&&!seen[k+1]){seen[k+1]=1;q[tail++]=k+1}
+    if(k>=w&&m[k-w]&&!seen[k-w]){seen[k-w]=1;q[tail++]=k-w}
+    if(k<w*h-w&&m[k+w]&&!seen[k+w]){seen[k+w]=1;q[tail++]=k+w}}
+   comps.push({n:tail,list:Array.from(q.subarray(0,tail))});
+   if(tail>bestN){bestN=tail;best=comps.length-1}
+  }
+  const min=Math.max(24,Math.floor(w*h*minFrac));
+  comps.forEach((c,idx)=>{if(idx===best||c.n>=min)return;for(const k of c.list)m[k]=0});
+ }
  function wkBoot(){
   if(wkReady)return wkReady;
   wkReady=(async()=>{
@@ -1298,6 +1316,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    const code=`
     self.importScripts=function(u){try{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();(0,eval)(x.responseText)}catch(e){self.postMessage({t:'err',where:'imp',m:String(e&&e.message||e)})}};
     ${repairHoles.toString()}
+    ${dropSmall.toString()}
     ${polInv.toString()}
     let seg=null;
     self.onmessage=async(e)=>{const d=e.data||{};
@@ -1322,6 +1341,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
        const u=r.categoryMask.getAsUint8Array();cp=new Uint8Array(u.length);
        for(let k=0;k<u.length;k++)cp[k]=u[k]?0:255;
       }else if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=1-a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
+      if(cp)dropSmall(cp,oc.width,oc.height,0.004);
       const changed=d.fill&&cp&&c&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
       self.postMessage({t:'mask',i:d.i,changed,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
@@ -1579,6 +1599,106 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   }
   return out;
  }
+ /* لون الخلفية الموضعي: متوسط مرجّح لبكسلات الخلفية بس (alpha≈0)، ببلور
+    منفصل على البسط والمقام (normalized convolution) على دقة صغيرة. */
+ const BGC=document.createElement('canvas');
+ function bgField(srcImg,al,w,h,W,H){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(srcImg,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data,N=w*h;
+  const num=new Float32Array(N*3),den=new Float32Array(N);
+  for(let i=0;i<N;i++){
+   const wt=1-al[i]/255;if(wt<=0.01)continue;
+   num[i*3]=d[i*4]*wt;num[i*3+1]=d[i*4+1]*wt;num[i*3+2]=d[i*4+2]*wt;den[i]=wt;
+  }
+  const r=Math.max(2,Math.round(w/20));
+  const blur=(a,ch)=>{ /* box blur منفصل */
+   const t=new Float32Array(a.length),o=new Float32Array(a.length),n=2*r+1;
+   for(let y=0;y<h;y++){const row=y*w;let s=0;
+    for(let k=-r;k<=r;k++)s+=a[row+(k<0?0:(k>w-1?w-1:k))];
+    for(let x=0;x<w;x++){t[row+x]=s/n;
+     const xa=x-r<0?0:(x-r>w-1?w-1:x-r),xb=x+r+1>w-1?w-1:x+r+1;
+     s+=a[row+xb]-a[row+xa];}}
+   for(let x=0;x<w;x++){let s=0;
+    for(let k=-r;k<=r;k++)s+=t[(k<0?0:(k>h-1?h-1:k))*w+x];
+    for(let y=0;y<h;y++){o[y*w+x]=s/n;
+     const ya=y-r<0?0:(y-r>h-1?h-1:y-r),yb=y+r+1>h-1?h-1:y+r+1;
+     s+=t[yb*w+x]-t[ya*w+x];}}
+   return o;
+  };
+  const n0=blur(num,3);
+  const n1=blur(num.subarray(N,2*N),3);
+  const n2=blur(num.subarray(2*N,3*N),3);
+  const dn=blur(den,1);
+  const out=new Uint8ClampedArray(N*4);
+  for(let i=0;i<N;i++){
+   const k=dn[i]>0.05?1/dn[i]:0;
+   out[i*4]=n0[i]*k;out[i*4+1]=n1[i]*k;out[i*4+2]=n2[i]*k;out[i*4+3]=255;
+  }
+  if(BGC.width!==w||BGC.height!==h){BGC.width=w;BGC.height=h}
+  const bgc=BGC.getContext('2d');bgc.putImageData(new ImageData(out,w,h),0,0);
+  const up=document.createElement('canvas');up.width=W;up.height=H;
+  const ug=up.getContext('2d',{willReadFrequently:true});
+  ug.imageSmoothingEnabled=true;ug.imageSmoothingQuality='high';
+  ug.drawImage(BGC,0,0,W,H);
+  return ug.getImageData(0,0,W,H).data;
+ }
+ /* color bleed / edge extend: البكسلات النص-شفافة على الحافة لونها في المصدر
+    خليط (شعر + حيطة). بناخد لون أقرب بكسل معتم حقيقي ونحطه مكانه — الـalpha
+    ما بتتلمسش خالص، فالشعر الرقيق بيفضل رقيق بلونه الصح. */
+ function edgeExtend(layer,W,H,passes){
+  const lg=layer.getContext('2d',{willReadFrequently:true});
+  const im=lg.getImageData(0,0,W,H),d=im.data,N=W*H;
+  const a=new Uint8Array(N);for(let i=0;i<N;i++)a[i]=d[i*4+3];
+  const src=new Uint8Array(N);
+  const band=[];
+  for(let i=0;i<N;i++){
+   if(a[i]>=250){src[i]=1;continue}
+   if(a[i]>0)band.push(i);
+  }
+  if(!band.length)return;
+  const NB=[-1,1,-W,W,-W-1,-W+1,W-1,W+1];
+  let cur=band;
+  for(let pass=0;pass<(passes||3);pass++){
+   const next=[];
+   for(const i of cur){
+    if(src[i])continue;
+    const x=i%W;
+    let bi=-1,ba=-1;
+    for(const o of NB){
+     const j=i+o;if(j<0||j>=N)continue;
+     if(o===-1||o===-W-1||o===W-1){if(x===0)continue}
+     if(o===1||o===-W+1||o===W+1){if(x===W-1)continue}
+     if(!src[j])continue;
+     if(a[j]>ba){ba=a[j];bi=j}
+    }
+    if(bi<0){next.push(i);continue}
+    d[i*4]=d[bi*4];d[i*4+1]=d[bi*4+1];d[i*4+2]=d[bi*4+2];
+    src[i]=1;
+   }
+   cur=next;
+   if(!cur.length)break;
+  }
+  lg.putImageData(im,0,0);
+ }
+ function unmixEdge(layer,Bf,W,H){
+  const lg=layer.getContext('2d',{willReadFrequently:true});
+  const im=lg.getImageData(0,0,W,H),d=im.data;
+  for(let i=0;i<d.length;i+=4){
+   const a=d[i+3];
+   if(a<=8||a>=250)continue;
+   const af=Math.max(a/255,0.4),iv=1-af;
+   /* الفك الكامل بيعمل حلقة باردة (سماوي) لما a صغيرة، فبنخلط 0.75
+      وبنسقّف التصحيح عند ±40 درجة عن اللون الأصلي. */
+   for(let c=0;c<3;c++){
+    let v=(d[i+c]-iv*Bf[i+c])/af;
+    v=d[i+c]+(v-d[i+c])*0.35;
+    const lo=Math.max(0,d[i+c]-25),hi=Math.min(255,d[i+c]+25);
+    d[i+c]=v<lo?lo:(v>hi?hi:v);
+   }
+  }
+  lg.putImageData(im,0,0);
+ }
  function alphaAt(mask,W,H,featherPx,erodePx){
   if(AUP.width!==W||AUP.height!==H){AUP.width=W;AUP.height=H}
   const ga=AUP.getContext('2d',{willReadFrequently:true});
@@ -1720,13 +1840,12 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     const mw=Math.max(2,Math.round(mask.width/4)),mh=Math.max(2,Math.round(mask.height/4));
     const mc=document.createElement('canvas');mc.width=mw;mc.height=mh;
     mc.getContext('2d').drawImage(mask,0,0,mw,mh);
-    const bsm=fgEstimate(srcImg,mw,mh,alphaOf(mc));
-    const bc=document.createElement('canvas');bc.width=mw;bc.height=mh;
-    bc.getContext('2d').putImageData(new ImageData(bsm,mw,mh),0,0);
-    const bf=document.createElement('canvas');bf.width=W;bf.height=H;
-    const bgx=bf.getContext('2d',{willReadFrequently:true});
-    bgx.imageSmoothingEnabled=true;bgx.drawImage(bc,0,0,W,H);
-    despillEdge(layer,bgx.getImageData(0,0,W,H).data,W,H);
+    /* فك الخلط: لون البكسل = a*الشخص + (1-a)*الخلفية، فبنطرح لون الخلفية
+       الحقيقي اللي حوالين البكسل ونقسم على a. ده بيشيل تسريب لون الحيطة
+       الصفرا من الشعر من غير ما نخترع لون (اللي كان بيعمل الحلقة الوردية). */
+    edgeExtend(layer,W,H,3);
+    const Bf=bgField(srcImg,alphaOf(mc),mw,mh,W,H);
+    unmixEdge(layer,Bf,W,H);
    }catch(e){}
   }
   g.drawImage(layer,0,0);
