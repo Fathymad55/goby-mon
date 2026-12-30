@@ -432,7 +432,7 @@
     const ar=Math.max(.35,Math.min(3.2,+((p&&p.ar)||1.6)||1.6));
     return ar>=1?{w:LE,h:Math.round(LE/ar)}:{w:Math.round(LE*ar),h:LE};
    }
-   if(a==="9:16")return {w:720,h:1280};
+   if(a==="9:16")return {w:1080,h:1920};
    if(a==="1:1")return {w:1080,h:1080};
    return {w:1280,h:720};
   },

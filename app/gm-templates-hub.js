@@ -198,10 +198,44 @@
    return res;
   }catch(e){ return fb }
  }
+
+ /* محرّك الـfit: العنوان بيتحط تحت آخر حبر/آخر البيل بتاع التاج بمسافة محسوبة،
+    ولو مش لاقي مكان قبل الفيديو بيصغّر بالتدريج. لو أي حاجة فشلت، التخطيط
+    الثابت اللي فوق هو الـfallback — الدالة بترجع من غير ما تلمس L. */
+ var FIT={};
+ function fitOf(spec,L){
+  var t=L.ts, kk=L.w/L.refW;
+  var tagB=inkOff(spec.sample.tag,t.tag,'Tajawal',700,spec.accent,L.refW);
+  var tagBottom=L.tagY+tagB.bottom*kk;
+  /* التاج على بيل، والبيل بيوصل تحت النص بحوالي ٠.٦٢ من المقاس،
+     فالمسافة بتتحسب من آخر البيل مش من آخر حبر الكلمة. */
+  if(spec.pill) tagBottom=Math.max(tagBottom, L.tagY+t.tag*.62*kk);
+  var clearTag=Math.round(t.tag*.55*kk);
+  var slotTop=L.slot.y-Math.round(16*kk);
+  var tb=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW);
+  var wantTop=tagBottom+clearTag;
+  var ty=Math.max(L.titleY, wantTop-tb.top*kk);
+  var n=0;
+  while(ty+tb.bottom*kk>slotTop&&n<5){
+   t.title=Math.max(40,Math.round(t.title*.93));
+   tb=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW);
+   ty=Math.max(L.titleY, wantTop-tb.top*kk); n++;
+  }
+  if(ty+tb.bottom*kk>slotTop) ty=slotTop-tb.bottom*kk;
+  L.titleY=Math.round(ty);
+  return {titleY:L.titleY, titleSize:t.title};
+ }
+ function applyFit(spec,L){
+  var f=FIT[spec.id+'|'+L.w+'x'+L.h];
+  if(!f){ try{ f=fitOf(spec,L) }catch(e){ f=null } }
+  if(f){ L.titleY=f.titleY; L.ts.title=f.titleSize; if(f.srcY!=null)L.srcY=f.srcY }
+  return L;
+ }
  /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
  function textsFor(spec,L){
   var t=L.ts, cx=Math.round(L.w/2), sc=L.wide?1:(L.w/1080);
   var out=[];
+  try{ fitOf(spec,L) }catch(e){}
   out.push({key:'tag',text:spec.sample.tag,x:cx,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill});
   out.push({key:'title',text:spec.sample.title,x:cx,y:L.titleY,size:t.title,col:spec.titleCol,font:'Cairo Black',weight:900});
   if(spec.sample.src){
@@ -214,6 +248,7 @@
    L.srcY=Math.round(L.titleY+tBottom+clear-sTop);
    out.push({key:'src',text:spec.sample.src,x:cx,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700});
   }
+  FIT[spec.id+'|'+L.w+'x'+L.h]={titleY:L.titleY,titleSize:t.title,srcY:spec.sample.src?L.srcY:null};
   out.push({key:'cap',text:spec.sample.cap,x:cx,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke});
   out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
@@ -555,6 +590,7 @@
      ctx.save();
      try{
       var L=layFor(w,h);
+      try{ applyFit(spec,L) }catch(e){}
       if(c.p&&c.p.role==='top') spec.paintTop.call(spec,ctx,lt,w,h,L);
       else spec.paintBg.call(spec,ctx,lt,w,h,L);
      }catch(e){}
