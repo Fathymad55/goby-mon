@@ -1317,6 +1317,9 @@
    if(!g||g.querySelector("#csCard"))return;
    const d=document.createElement("div");
    d.id="csCard";d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
+   /* الشبكة بتقصّ الكارت على ارتفاع صف واحد (.it فيها overflow:hidden)، فالزرار كان
+      بيطلع برّه الكارت وضغطته بتضيع. بنحرّر الارتفاع والقص. */
+   d.style.overflow="visible";d.style.height="auto";d.style.minHeight="104px";d.style.alignSelf="start";
    d.innerHTML='<div style="padding:10px;text-align:center"><button id="csOpen" onclick="try{CAPSTUDIO.open()}catch(e){}" style="width:100%;padding:10px;border-radius:12px;border:1px solid #4f8cff;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer">🎬 استوديو الكابشن</button>'
     +'<div style="color:#8b9ecc;font-size:11px;line-height:1.7;margin-top:6px">ستايل لكل مشروع · توقيت كلمة كلمة · SRT و VTT · خطوط عربية · توقيت من الصوت</div></div>';
    g.insertBefore(d,g.firstChild);
@@ -1349,6 +1352,26 @@
  setTimeout(init,1600);
  document.addEventListener("click",function(e){
   try{const t=e.target&&e.target.closest?e.target.closest("#csOpen"):null;if(t){open()}}catch(err){}
+ },true);
+ /* الضغطة المبلوعة: بعد استيراد فيديو كبير بتطلع طبقة تحميل فوق كارت الاستوديو،
+    فالضغطة بتروح عليها والكارت مايفتحش. بنمسك الضغطة من المستند (capture) وبنعتبر
+    أي ضغط+رفع جوه مساحة الزرار ضغطة عليه، مهما كان فوقه إيه. */
+ let _csPress=null;
+ document.addEventListener("pointerdown",function(e){
+  try{
+   const c=document.getElementById("csOpen")||document.getElementById("csCard");
+   if(!c){_csPress=null;return}
+   const r=c.getBoundingClientRect();
+   const inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+   _csPress=inside?{x:e.clientX,y:e.clientY,t:Date.now()}:null;
+  }catch(err){_csPress=null}
+ },true);
+ document.addEventListener("pointerup",function(e){
+  try{
+   const p=_csPress;_csPress=null;
+   if(!p)return;
+   if(Math.abs(e.clientX-p.x)<14&&Math.abs(e.clientY-p.y)<14&&(Date.now()-p.t)<900)open();
+  }catch(err){}
  },true);
  addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.shiftKey&&String(e.key).toLowerCase()==="k"){e.preventDefault();open()}
