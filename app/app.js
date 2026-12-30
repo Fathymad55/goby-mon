@@ -622,10 +622,14 @@ function renderNow(){
     أعلى الكليب) مش هنا — وجودها كان هيدفع تمن أداء على الفاضي. */
  let _clipSig="";try{if(!S.playing){const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+_sj(c.p)+":"+_sj(c.st&&c.st.params)+":"+_sj(c.kf)
   +":"+c.start+","+c.dur+","+c.track+":"+(c.filt||"")+":"+(c.trIn||"")+":"+(c.trOut||"")+":"+(c.trD||"")
-  +":"+(c.pal||0)+":"+(c.text==null?"":c.text)+":"+_sj(c.matte)+":"+_sj(c.fx)+":"+_sj(c.g))}
+  +":"+(c.pal||0)+":"+(c.text==null?"":c.text)+":"+_sj(c.matte)+":"+_sj(c.fx)+":"+_sj(c.g)
+  +":"+_sj(c.camK3)+":"+(c.cam3Own?1:0))}
   _clipSig=_sigHash(_a.join(";"))}}catch(e){}
  /* حالة المسارات كمان: عين المسار وسولو وشفافيته ودمجه بيغيّروا الفريم من غير ما يغيّروا كليب. */
- let _trSig="";try{if(!S.playing){const _b=[];for(const tr of S.tracks)_b.push(tr.id+":"+(tr.hid?1:0)+(tr.solo?1:0)+":"+(tr.op??1)+":"+(tr.blend||""));_trSig=_b.join(",")}}catch(e){}
+ let _trSig="";try{if(!S.playing){const _b=[];for(const tr of S.tracks)_b.push(tr.id+":"+(tr.hid?1:0)+(tr.solo?1:0)+":"+(tr.op??1)+":"+(tr.blend||""));
+  /* كاميرا 3D: كيفريمات الكاميرا (للكليب وللمشروع) ووضع «كاميرا الكليب/المشروع» بتغيّر الفريم
+     من غير ما تغيّر أي إعداد في CAM3.state()، فما كانوش بيعيدوا الرسم. */
+  _b.push("c3:"+(S.camMode||"")+":"+_sj(S.camK3));_trSig=_b.join(",")}}catch(e){}
  const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_trSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  /* مشهد ساكن (صور/نص/خلفيات بدون فيديو أو كي فريمات أو أداة استوديو): الصورة

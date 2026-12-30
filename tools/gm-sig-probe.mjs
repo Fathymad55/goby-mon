@@ -342,6 +342,77 @@ const CASES = [
       c.track = to; buildTL(); req(); return { after: c.track };
     }
   },
+  {
+    id: 'cam_kf_add', what: 'كيفريم كاميرا 3D للكليب (c.camK3)',
+    build: function () {
+      __H.fresh(2);
+      const c = __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#e02020', w: .5, h: .5, x: .5, y: .5, soft: false, d3: true, z3: 0 } });
+      c.cam3 = Object.assign(CAM3.def(), { on: true, az: 0, d: 1, fov: 50 }); c.cam3Own = true; S.camMode = 'clip'; c.camK3 = []; S.camK3 = [];
+      S.sel = c.id; buildTL(); insp();
+      return { clip: c.id, camOn: (() => { try { return CAM3.on() } catch (e) { return 'ERR' } })() };
+    },
+    mutate: function () {
+      const c = sel(); const v = Object.assign({}, c.cam3);
+      c.camK3 = [{ t: 0, v: Object.assign({}, v, { az: 0 }), e: 'lin' }, { t: 8, v: Object.assign({}, v, { az: 160 }), e: 'lin' }];
+      req(); return { keys: c.camK3.length };
+    }
+  },
+  {
+    id: 'cam_kf_clear', what: 'مسح كيفريمات كاميرا الكليب (#c3c)',
+    build: function () {
+      __H.fresh(2);
+      const c = __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#e02020', w: .5, h: .5, x: .5, y: .5, soft: false, d3: true, z3: 0 } });
+      c.cam3 = Object.assign(CAM3.def(), { on: true, az: 0, d: 1, fov: 50 }); c.cam3Own = true; S.camMode = 'clip';
+      const v = Object.assign({}, c.cam3);
+      c.camK3 = [{ t: 0, v: Object.assign({}, v, { az: 0 }), e: 'lin' }, { t: 8, v: Object.assign({}, v, { az: 160 }), e: 'lin' }];
+      S.sel = c.id; buildTL(); insp();
+      return { clip: c.id, keys: c.camK3.length };
+    },
+    mutate: function () { const c = sel(); c.camK3 = []; req(); return { keys: 0 } }
+  },
+  {
+    id: 'cam_orbit', what: 'مدار 360° (#c3o → orbit360)',
+    build: function () {
+      __H.fresh(2);
+      const c = __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#e02020', w: .5, h: .5, x: .5, y: .5, soft: false, d3: true, z3: 0 } });
+      c.cam3 = Object.assign(CAM3.def(), { on: true, az: 0, d: 1, fov: 50 }); c.cam3Own = true; S.camMode = 'clip'; c.camK3 = [];
+      S.sel = c.id; buildTL(); insp();
+      return { clip: c.id };
+    },
+    mutate: function () { CAM3.orbit360(); return 'orbit' }
+  },
+  {
+    id: 'cam_to_project', what: 'كاميرا الكليب بقت للمشروع (#c3proj)',
+    build: function () {
+      __H.fresh(2);
+      /* كليب تاني مالوش كاميرا خاصة — شايف كاميرا المشروع. لما الكاميرا الخاصة تتشال،
+         الكليب ده بيتحوّل لكاميرا المشروع اللي واخدة إعدادات الكليب الأول ⇒ الفريم بيتغير */
+      __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#2050ff', w: .35, h: .35, x: .7, y: .3, soft: false, d3: true, z3: 200 } });
+      const c = __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#e02020', w: .5, h: .5, x: .3, y: .6, soft: false, d3: true, z3: 0 } });
+      S.cam3 = Object.assign(CAM3.def(), { on: true, az: 0, d: 1, fov: 50 }); S.camK3 = [];
+      c.cam3 = Object.assign(CAM3.def(), { on: true, az: 70, d: 1, fov: 50 }); c.cam3Own = true; c.camK3 = []; S.camMode = 'clip';
+      S.sel = c.id; buildTL(); insp();
+      return { clip: c.id };
+    },
+    mutate: function () {
+      const c = sel();
+      S.cam3 = Object.assign(CAM3.def(), c.cam3 || {}); S.camK3 = (c.camK3 || []).map(k => ({ t: k.t, v: Object.assign({}, k.v), e: k.e }));
+      S.camMode = 'project'; delete c.cam3Own; req(); return 'toProject';
+    }
+  },
+  {
+    id: 'cam_kf_del', what: 'مسح كيفريم كاميرا (#c3d → kfDel)',
+    build: function () {
+      __H.fresh(2);
+      const c = __H.add({ type: 'shape', track: 'shape', kind: 'rect', start: 0, dur: 8, p: { col: '#e02020', w: .5, h: .5, x: .5, y: .5, soft: false, d3: true, z3: 0 } });
+      c.cam3 = Object.assign(CAM3.def(), { on: true, az: 0, d: 1, fov: 50 }); c.cam3Own = true; S.camMode = 'clip';
+      const v = Object.assign({}, c.cam3);
+      c.camK3 = [{ t: 0, v: Object.assign({}, v, { az: 0 }), e: 'lin' }, { t: 2, v: Object.assign({}, v, { az: 160 }), e: 'lin' }];
+      S.sel = c.id; buildTL(); insp();
+      return { clip: c.id, keys: c.camK3.length };
+    },
+    mutate: function () { CAM3.kfDel(); return { keys: (sel().camK3 || []).length } }
+  },
   /* ---- ضوابط سلبية: لازم تطلع صفر فرق في (ج) كمان ---- */
   {
     id: 'neg_name', what: 'ضابط: c.name (اسم الكليب)',
