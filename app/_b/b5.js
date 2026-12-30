@@ -13165,9 +13165,14 @@ setInterval(shapeProps,700);
     if(!panelOpen()){ setTimeout(loop,700); return }
     var now=performance.now(), ph=((now-t0)/2200)%1;
     var its=[].slice.call(document.querySelectorAll('#grid .it')).slice(0,120);
+    /* قراءة كل الـrects الأول وبعدين الكتابة: الكود كان بيقرأ rect ويكتب transform
+       لكل بلاطة بالتناوب، وكل كتابة بتلغي الـlayout فالقراءة اللي بعدها بتجبر
+       layout كامل من جديد — 120 layout في الدورة (103 مللي كل 90 مللي).
+       دلوقتي layout واحد للقراءة كلها وبعده الكتابات. نفس الشكل بالظبط. */
+    var vis=its.map(function(it){ try{return visible(it)}catch(e){return false} });
     var n=0;
     its.forEach(function(it,i){
-      if(!visible(it)) return;
+      if(!vis[i]) return;
       var p=prep(it); if(p.kind==='none') return;
       draw(p,(ph+i*0.08)%1); n++;
     });
