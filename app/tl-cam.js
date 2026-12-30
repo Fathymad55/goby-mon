@@ -103,6 +103,16 @@ html body #tl #tlbar>button.tcamIcon .tlb{display:none!important}
 html body #tl #tlbar #bZo .tlb,html body #tl #tlbar #bZi .tlb{display:none!important}
 html body #tl #tlbar>button.tcamOff,html body #tl #tlbar>span.tcamOff,html body #tl #tlbar>input.tcamOff{display:none!important}
 html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-size:14px!important;font-weight:800!important}
+/* كليب ضيق: مقابض القص (12px لكل ناحية) كانت بتاكل العرض كله فيمنع السحب.
+   بنصغّرها لما الكليب يبقى ضيق، وبنشيلها خالص لما يبقى أصغر من 30px
+   (القص وقتها من زرارَي قص قبل/بعد المؤشر) — كده أي كليب ينفع يتمسك ويتسحب
+   من غير ما تزوّم. */
+#lanes .clip.tcNarrow .h{width:4px!important}
+#lanes .clip.tcTiny .h{display:none!important}
+/* شارة المؤثرات (fxb) بتاخد 17px من أول الكليب وبتاكل الضغطة — في الكليب الضيق
+   بتتشال من الطريق (المؤثرات لسه من الإنسبكتور وقائمة الزر الأيمن) */
+#lanes .clip.tcTiny .fxb{display:none!important}
+#lanes .clip.tcNarrow .fxb{pointer-events:none!important}
 #tlCamMore{position:fixed;z-index:80;background:#1b1f29;border:1px solid #39405a;border-radius:11px;
   box-shadow:0 16px 38px #000b,0 0 0 1px #ffffff0f inset;padding:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
   gap:5px;max-width:min(560px,calc(100vw - 24px));font:12px/1.2 Cairo,system-ui,sans-serif;direction:inherit}
@@ -764,20 +774,64 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
     buildTL(); insp(); req();
     toast('اتعملت فجوة ' + sec.toFixed(2) + 'ث عند ' + t.toFixed(2) + 'ث — ' + moved + ' عنصر اتحرك');
   }
-  function rippleAll() {
+  /* «حذف + سد الفراغ» في كل الحالات:
+     - بيشيل المحدد، وبعدين في كل مسار (غير المقفول) بياخد أول عنصر جاي بعده
+       ويلزقه مكان أول عنصر اتشال — يعني الفراغ اللي سابه العنصر بيتقفل بالكامل،
+       مش بس بمدة العنصر. (لو العنصر مش أول حاجة، اللي بعده بيلزق في مكانه.)
+     - المسار المقفول مايتلمسش خالص، والعنصر المقفول كمان.
+     - فراغ أقل من فريم بيتقفل بالكامل، فمفيش كليب بعرض صفر ولا شريحة صغيرة.
+     - آخر المشروع بيتقصّر لو مفيش حاجة بعده (مفيش فراغ فاضي في الآخر). */
+  function tcRipple() {
     var L = (typeof mselList === 'function' ? mselList() : []);
     if (!L.length) { toast('اختار عنصر الأول'); return; }
-    var mn = Math.min.apply(null, L.map(function (c) { return c.start; }));
-    var mx = Math.max.apply(null, L.map(function (c) { return c.start + c.dur; }));
-    var d = mx - mn;
+    var s0 = Math.min.apply(null, L.map(function (c) { return c.start; }));
+    var e0 = Math.max.apply(null, L.map(function (c) { return c.start + c.dur; }));
+    var d = e0 - s0, eps = 1e-6;
+    if (d <= eps) { toast('العنصر المحدد بعرض صفر'); return; }
+    var ids = L.map(function (c) { return c.id; });
     snap();
-    S.clips = S.clips.filter(function (c) { return L.indexOf(c) < 0; });
-    S.clips.forEach(function (c) { if (c.start >= mx - 1e-6) c.start = Math.max(0, c.start - d); });
+    /* المحدد نفسه بيتشال */
+    S.clips = S.clips.filter(function (c) { return ids.indexOf(c.id) < 0; });
+    var moved = 0, trimmed = 0, dropped = 0, report = [];
+    var fps = (+S.fps || 30), frame = 1 / fps;
+    var out = [];
+    S.clips.forEach(function (c) {
+      var t = (S.tracks || []).find(function (x) { return x.id === c.track; });
+      if (!t || t.lock) { out.push(c); return; }        /* مسار مقفول: مايتلمسش */
+      var st = +c.start || 0, en = st + (+c.dur || 0);
+      if (st >= e0 - eps) {                              /* بعد النطاق: يزحف شمال بمدة النطاق */
+        c.start = Math.max(0, +(st - d).toFixed(4));
+        if (c.start < frame) c.start = 0;                /* فراغ أقل من فريم بيتقفل خالص */
+        moved++; report.indexOf(t.n) < 0 && report.push(t.n); out.push(c); return;
+      }
+      if (en <= s0 + eps) { out.push(c); return; }        /* قبله خالص: زي ما هو */
+      if (st >= s0 - eps && en <= e0 + eps) {             /* جوه النطاق بالكامل */
+        dropped++; report.indexOf(t.n) < 0 && report.push(t.n); return;
+      }
+      if (st < s0 - eps && en <= e0 + eps) {              /* بادئ قبله وبيخلص جواه */
+        c.dur = +(s0 - st).toFixed(4);
+      } else if (st < s0 - eps && en > e0 + eps) {        /* بيعدّي النطاق: يتقصّ بنفس المدة */
+        c.dur = +((en - st) - d).toFixed(4);
+      } else {                                            /* بادئ جوه النطاق وبيخلص بعده */
+        try { c.p = c.p || {}; c.p.in = (c.p.in || 0) + (e0 - st); } catch (_) {}
+        c.start = +s0.toFixed(4);
+        c.dur = +(en - e0).toFixed(4);
+      }
+      trimmed++; report.indexOf(t.n) < 0 && report.push(t.n);
+      if ((+c.dur || 0) > eps) out.push(c);
+    });
+    var keepAll = out;
+    var tracksTouched = report.length;    S.clips = keepAll;
     S.sel = null; S.msel = [];
-    S.dur = Math.max(1, Math.ceil(Math.max.apply(null, [0].concat(S.clips.map(function (c) { return c.start + c.dur; })))));
+    var maxEnd = Math.max.apply(null, [0].concat(S.clips.map(function (c) { return c.start + c.dur; })));
+    S.dur = Math.max(1, Math.ceil(maxEnd));     /* مفيش فراغ فاضي في الآخر */
     buildTL(); insp(); req();
-    toast('اتحذف ' + L.length + ' عنصر وسدّ الفراغ في كل المسارات (' + d.toFixed(2) + 'ث)');
+    toast('اتحذف ' + L.length + ' عنصر — سد فراغ ' + d.toFixed(2) + 'ث في ' + tracksTouched + ' مسار'
+      + ' (اتحرك ' + moved + ' · اتقص ' + trimmed + ' · اتشال ' + dropped + ')'
+      + (report.length ? ' — ' + report.join(' · ') : ''));
   }
+
+  function rippleAll() { tcRipple(); }
 
   /* قائمة الزر الأيمن: نضيف بندين فوق القائمة الموجودة */
   if (typeof window.showCM === 'function') {
@@ -807,8 +861,55 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
     };
   }
 
+  /* الزرار والاختصار R بيروحوا للنسخة الجديدة */
+  try {
+    var ripBtn = document.getElementById('bRip');
+    if (ripBtn) ripBtn.onclick = function (e) { if (e && e.preventDefault) e.preventDefault(); tcRipple(); };
+    window.addEventListener('keydown', function (e) {
+      if (/INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        tcRipple();
+      }
+    }, true);
+  } catch (_) {}
+
+  /* ================================================================
+   * ٩) جسم سحب مضمون للكليب الضيق
+   * ================================================================ */
+  function markNarrowClips() {
+    var nodes = document.querySelectorAll('#lanes .clip');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var w = el.getBoundingClientRect().width;
+      el.classList.toggle('tcTiny', w > 0 && w < 30);
+      el.classList.toggle('tcNarrow', w >= 30 && w < 64);
+    }
+  }
+  window.tcamMarkClips = markNarrowClips;
+  try {
+    if (!window.__tcBT && typeof window.buildTL === 'function') {
+      window.__tcBT = 1;
+      var _bt = window.buildTL;
+      window.buildTL = function () {
+        var r = _bt.apply(this, arguments);
+        try { markNarrowClips(); } catch (_) {}
+        return r;
+      };
+    }
+    var lanesEl = document.getElementById('lanes');
+    if (lanesEl && window.MutationObserver && !window.__tcMO) {
+      window.__tcMO = 1;
+      new MutationObserver(function () { markNarrowClips(); })
+        .observe(lanesEl, { childList: true, subtree: false });
+    }
+    markNarrowClips();
+  } catch (_) {}
+
   window.TLCAM = {
     insertGap: insertGap,
+    ripple: tcRipple,
     rippleAll: rippleAll,
     zoomAtCursor: zoomAtCursor,
     hdr: hdrBuild,
