@@ -75,5 +75,15 @@ contextBridge.exposeInMainWorld("montageNative",{
     mediaRead:(o)=>ipcRenderer.invoke("proj-media-read",o),
     onRecent:(cb)=>{try{ipcRenderer.on("proj-recent",(e,list)=>cb(list))}catch(e){}}
   },
+  /* التسجيل: قائمة الشاشات/النوافذ، اختيار المصدر، حفظ الملف على القرص */
+  rec:{
+    sources:(o)=>ipcRenderer.invoke("rec-sources",o||{}),
+    pick:(id)=>ipcRenderer.invoke("rec-pick",id),
+    picked:()=>ipcRenderer.invoke("rec-picked"),
+    save:(o)=>ipcRenderer.invoke("rec-save",o),
+    reveal:(p)=>ipcRenderer.invoke("rec-reveal",p),
+    dir:()=>ipcRenderer.invoke("rec-dir"),
+    fix:(p)=>ipcRenderer.invoke("rec-fix",p)
+  },
   onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}
 });

@@ -8,6 +8,9 @@ const picked=new Set();                 /* مسارات اختارها المس�
 /* ===== أثر مبكر للسيلف-تست =====
    قبل app.whenReady وقبل أي مسار ممكن يفشل: لو --selftest موجود بنكتب سطر في temp.
    الهدف إن "مفيش أثر خالص" يبقى مستحيل، حتى لو Documents مش قابل للكتابة. */
+/* محور التسجيل: قائمة مصادر الشاشة/النوافذ + هاندلر getDisplayMedia + حفظ الملفات.
+   الملف كله في rec-main.js — السطر ده بس اللي هنا. */
+try{require("./rec-main.js")}catch(e){try{console.log("[rec] rec-main: "+((e&&e.message)||e))}catch(_){}}
 const SELFTEST=process.argv.indexOf("--selftest")>=0;
 const ST_EARLY=path.join(require("os").tmpdir(),"goby-selftest-start.log");
 function stEarly(m){
