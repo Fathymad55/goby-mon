@@ -2036,6 +2036,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  var fillOn=true;
  window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}},setFill:function(v){fillOn=!!v;return fillOn},getFill:function(){return fillOn}};
 })();
+;
 /* ==== st-facepuppet.js ==== */
 /* st-facepuppet.js — أداة «وش بيتكلم»: تختار صورة وش + ملف صوت، والفم بيتحرك مع الكلام لوحده،
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */
