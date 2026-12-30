@@ -4954,7 +4954,41 @@ function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.s
  [["play","معاينة",function(){seek(c.start);play()}],["copy","نسخ",function(){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}],["del","حذف",delSel]].forEach(function(a){
   var b=document.createElement("button");b.className="cmIb";b.title=a[1];b.innerHTML=ICON(a[0],18);b.onclick=function(){hideCM();a[2]()};irow.appendChild(b)});
  cm.insertBefore(irow,cm.firstChild);
- cm.style.display="flex";cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8))+"px"}
+ cm.style.display="flex";cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";
+ /* لو القائمة أطول من الشاشة: بنقسمها عمودين بالعدد، ونقطة القطع بتتزحلق لأقرب فاصل
+    مجموعة عشان ما يبقاش عمود بيبدأ بأمر تايه من مجموعة تانية. التوزيع بس — الترتيب
+    والمجموعات زي ما هي. بيحصل بعد ما كل الموديولات تضيف أوامرها (مش وقت البناء). */
+ requestAnimationFrame(()=>setTimeout(()=>{const m=document.getElementById("cm");if(!m||m.style.display==="none")return;
+  const cols=[...m.querySelectorAll(".cmCol")];
+  if(cols.length){const f=document.createDocumentFragment();cols.forEach(c=>{while(c.firstChild)f.appendChild(c.firstChild)});m.appendChild(f);cols.forEach(c=>c.remove())}
+  m.style.height="";m.style.maxHeight="none";m.style.overflow="visible";m.style.flexFlow="";m.style.alignContent="";m.style.maxWidth="";m.style.width="";m.style.paddingTop="";
+  const av=innerHeight-16;
+  if(m.scrollHeight>av){
+   const xb=[...m.querySelectorAll("button")].find(b=>b.textContent.trim()==="×");
+   const kids=[...m.childNodes].filter(n=>n!==xb&&!(n.nodeType===3&&!n.textContent.trim()));
+   const isSep=n=>n.nodeType===1&&(n.classList.contains("gmcmsep")||n.tagName==="HR");
+   const hOf=n=>n.getBoundingClientRect?n.getBoundingClientRect().height:0;
+   const total=kids.reduce((a,n)=>a+hOf(n),0);let acc=0,cut=kids.length;
+   for(let k=0;k<kids.length;k++){acc+=hOf(kids[k]);if(acc>=total/2){cut=k+1;break}}
+   let best=cut;
+   for(let d=0;d<kids.length;d++){
+    if(cut+d<=kids.length&&(cut+d===kids.length||isSep(kids[cut+d-1]))){best=cut+d;break}
+    if(cut-d>0&&isSep(kids[cut-d-1])){best=cut-d;break}}
+   const c1=document.createElement("div"),c2=document.createElement("div");
+   c1.className="cmCol";c2.className="cmCol";
+   c1.style.cssText=c2.style.cssText="display:flex;flex-direction:column;min-width:200px";
+   kids.slice(0,best).forEach(n=>c1.appendChild(n));kids.slice(best).forEach(n=>c2.appendChild(n));
+   m.appendChild(c1);m.appendChild(c2);
+   m.style.flexFlow="row";m.style.alignItems="flex-start";m.style.maxHeight="none";
+   m.style.width=Math.min(m.scrollWidth,innerWidth-12)+"px";
+   m.style.height="auto";m.style.maxHeight="none";
+   if(xb){m.appendChild(xb);xb.style.left="4px";xb.style.top="4px"}
+   const r2=m.getBoundingClientRect();
+   m.style.left=Math.max(6,Math.min(parseFloat(m.style.left)||6,innerWidth-r2.width-6))+"px";
+  }
+  const r3=m.getBoundingClientRect();
+  m.style.top=Math.max(6,Math.min(parseFloat(m.style.top)||6,innerHeight-r3.height-6))+"px"},0));
+ cm.style.top=Math.max(8,Math.min(y,innerHeight-cm.offsetHeight-8))+"px"}
 function fitDur(L){const end=Math.max(...L.map(k=>k.start+k.dur));if(isFinite(end)&&end>S.dur)S.dur=Math.ceil(end)}
 function durMenu(x,y,L){const cur=(L[0]&&L[0].dur)||S.defDur||5;
  cm.innerHTML=`<div style="padding:10px;width:220px;color:#fff">مدة ${L.length>1?L.length+" عناصر":"العنصر"} (ثانية)<input type="number" id="dv" min=".1" step=".1" value="${cur.toFixed(1)}" style="width:100%;margin:6px 0"><div style="display:flex;gap:4px;flex-wrap:wrap">${[1,2,3,5,8,10].map(v=>`<button data-v="${v}" style="flex:1;padding:4px 0">${v}s</button>`).join("")}</div><button id="dok" style="width:100%;margin-top:8px;padding:6px">تطبيق</button><label style="display:block;margin-top:8px;font-size:11px;color:#bbb"><input type="checkbox" id="ddef" style="width:auto"> خليها الافتراضية للعناصر الجديدة</label></div>`;
