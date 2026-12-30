@@ -521,6 +521,9 @@
      if(fp.panel){c.card.panel=fp.panel;c.card.noTex=1}
      if(fp.ink)c.card.ink=fp.ink;
      if(fp.kind||fp.panel||fp.ink)c.card.paperLocked=1}}catch(e){}
+   /* تصدير بشفافية (ألفا/كرومة): الكارت يفضل، وورقة الخلفية تتشال —
+      قبل كده bgOn=0 مكانش بيتقرأ هنا خالص فالمخرج كان دايمًا فيه خلفية. */
+   try{ if(p.bgOn===0||p.alphaBg||p.transparentBg){ c.card.panel="rgba(0,0,0,0)"; c.card.panelImg=null; c.card.noTex=1; } }catch(e){}
    const tt=Math.max(0,t||0);
    const unf=+p.unf||0;
    const paper=Math.max(0,Math.min(1,+p.paper||0));
