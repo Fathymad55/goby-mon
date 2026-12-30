@@ -262,8 +262,6 @@
    if(!many||i===0||i===st.length-1){chipC(x,AD(st[i].name||st[i].q||""),px,py-34*k,many?28:32,"#fff",k)}}
   // رأس المسار
   if(!done){const px=X(head[0]),py=Y(head[1]);x.fillStyle="#ffc442";x.strokeStyle="#fff";x.lineWidth=2.5*k;x.beginPath();x.arc(px,py,8*k,0,7);x.fill();x.stroke()}
-  // مسافة كل مرحلة بعد ما تخلص
-  if(legs.length<=12)for(let i=0;i<legs.length;i++){if(i>=li&&!(done)&&!(i===li&&lf>=1))continue;const m=ptAt(legs[i].geo,cums[i],.5);if(legs.length===1&&!done)continue;chipC(x,AR(legs[i].km)+" كم",X(m[0]),Y(m[1])+30*k,26,"#ffd65a",k)}
   // العدّاد
   const cnt=p.cnt==="sec"?(1-sm(prog(t,(p.cntSec||5),(p.cntSec||5)+.4)))*sm(prog(t,0,.3)):sm(prog(t,0,.3));
   if(cnt>.01&&p.cnt!=="off"){x.save();x.globalAlpha=cnt;{const cs=Math.max(.4,Math.min(2.2,p.cardS||1)),cyC=(30+(legs.length>1?100:80))*k;x.translate(W/2+(p.cardDx||0)*W,cyC+(p.cardDy||0)*H);x.scale(cs,cs);x.translate(-W/2,-cyC)}const lab="مسافة خط الطيران (أقصر مسافة على سطح الأرض)";
