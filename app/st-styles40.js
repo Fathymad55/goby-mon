@@ -249,7 +249,10 @@
    x.fillText('01',pa-pw*0.02,pb-ph*0.42);
    x.globalAlpha=1;
   }else if(kind==='rule'&&phase==='back'){
-   x.fillStyle=col; x.fillRect(pa-14*k,pb,10*k,ph*(0.3+0.7*ez(u)));
+   /* كان ملزوق في حرف الورق (14px) وطوله من قمة الورق، فكان بيتقص عند الكورنر
+      المستدير ويبان كأرتيفاكت برتقالي طاير. بقى خط فاصل واضح بره الورق، متوسّط رأسيًا. */
+   var rh=ph*(0.30+0.70*ez(u)), rw2=Math.max(4,8*k), rg=Math.max(20,36*k);
+   x.fillStyle=col; x.fillRect(pa-rg-rw2,pb+(ph-rh)/2,rw2,rh);
   }else if(kind==='icon'&&phase==='back'){
    var r=W*0.055, cx=pa+pw*0.06, cy=pb-ph*0.06;
    x.fillStyle=col; x.beginPath(); x.arc(cx,cy,r,0,7); x.fill();
@@ -285,6 +288,18 @@
   var n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
   return 0.2126*r+0.7152*g+0.0722*b;
  }
+ /* اتجاه النص يتبع أول حرف قوي فيه — زي dir="auto": عربي → RTL، لاتيني → LTR.
+    الاتجاه الثابت rtl كان بيظبط العربي وبيكسر العنوان اللاتيني. */
+ function dirOf(s){
+  var t=String(s==null?'':s);
+  for(var i=0;i<t.length;i++){
+   var c=t.charCodeAt(i);
+   if(c>=0x0590&&c<=0x08FF)return 'rtl';        /* عبري وعربي */
+   if(c>=0xFB1D&&c<=0xFEFF)return 'rtl';        /* أشكال عرض عربية */
+   if((c>=65&&c<=90)||(c>=97&&c<=122)||(c>=0xC0&&c<=0x24F))return 'ltr';
+  }
+  return 'rtl';
+ }
  function inkFor(paperHex,inkHex){
   var Lp=lum(paperHex),Li=lum(inkHex);
   if(Lp>0.55) return Li>0.55?'#161616':inkHex;
@@ -293,12 +308,25 @@
 
  /* كلمة-كلمة من اليمين للشمال */
  function rtlWords(x,line,cx,y,shown,ink,dim){
-  var words=line.split(/\s+/).filter(Boolean),total=x.measureText(line).width,right=cx+total/2;
+  var words=line.split(/\s+/).filter(Boolean),total=x.measureText(line).width;
+  var sp=x.measureText(' ').width;
+  /* السطر اللاتيني كان بيترسم من اليمين للشمال فكلماته بتطلع مقلوبة («test Eftekasat:»).
+     الاتجاه بيتحدد من اتجاه الفقرة اللي اتحدد في render. */
+  if(x.direction==='ltr'){
+   var left=cx-total/2; x.textAlign='left';
+   words.forEach(function(w,i){
+    x.globalAlpha=i<shown?1:dim;
+    x.fillStyle=ink;x.fillText(w,left,y);
+    left+=(x.measureText(w).width+sp);
+   });
+   x.globalAlpha=1; return;
+  }
+  var right=cx+total/2;
   x.textAlign='right';
   words.forEach(function(w,i){
    x.globalAlpha=i<shown?1:dim;
    x.fillStyle=ink;x.fillText(w,right,y);
-   right-=(x.measureText(w).width+x.measureText(' ').width);
+   right-=(x.measureText(w).width+sp);
   });
   x.globalAlpha=1;
  }
@@ -318,7 +346,9 @@
   comp(x,s.comp,pal,W,H,pa,pb,pw,ph,u,t,'front');
   var fam=F[s.font]||F.cairo;
   var inkC=inkFor(pal.paper,pal.ink);
-  var tf=fit(x,String(p.title||DEMO.title),inner.w,3,W*0.082,900,fam);
+  var ttl=String(p.title||DEMO.title);
+  try{x.direction=dirOf(ttl)}catch(e){}
+  var tf=fit(x,ttl,inner.w,3,W*0.082,900,fam);
   var lh=tf.size*1.28;
   var y0=inner.y+inner.h/2-(tf.lines.length-1)*lh/2;
   x.textBaseline='middle';
@@ -341,6 +371,7 @@
   if(s.rev==='mask')x.restore();
   /* بادج فوق الورق */
   if(p.tag){
+   try{x.direction=dirOf(p.tag)}catch(e){}
    var bf=fit(x,String(p.tag),IW,1,W*0.032,700,F.tajawal),bt=cl(u,.02,.18);
    if(bt>0){x.save();x.globalAlpha=bt;x.font='700 '+bf.size+'px '+F.tajawal;
     var tw=Math.min(IW,inkW(x,String(p.tag))+W*0.05),th=bf.size*1.9;
@@ -350,8 +381,13 @@
   }
   /* سطر تحت */
   if(p.sub){
-   var sf=fit(x,String(p.sub),IW,2,W*0.040,700,F.tajawal),sa=cl(u,.45,.75);
-   x.globalAlpha=sa;x.textAlign='center';x.textBaseline='top';x.fillStyle=pal.acc;
+   /* الظهور كان متأخر (45%→75% من المدة): السطر كان بيتقري على آخر نص الكليب بس.
+      بقى يظهر بدري ويكتمل عند 40%، ولو لونه قريب من لون الخلفية بياخد حبر الورق. */
+   try{x.direction=dirOf(p.sub)}catch(e){}
+   var sf=fit(x,String(p.sub),IW,2,W*0.040,700,F.tajawal),sa=cl(u,.16,.40);
+   var subCol=pal.acc;
+   if(Math.abs(lum(subCol)-lum(pal.bg[1]))<0.22)subCol=pal.ink;
+   x.globalAlpha=sa;x.textAlign='center';x.textBaseline='top';x.fillStyle=subCol;
    sf.lines.forEach(function(l,i){x.fillText(l,W/2,pb+ph+W*0.055+i*sf.size*1.3)});
    x.globalAlpha=1;
   }
