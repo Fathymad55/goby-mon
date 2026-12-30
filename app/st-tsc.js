@@ -86,7 +86,7 @@
      trackAttributes:T.map((_,i)=>ta(i)),
      captionAttributes:{enabled:true,fontName:"Arial",fontSize:64,backgroundColor:[0,0,0,191],foregroundColor:[255,255,255,255],lang:"en",alignment:0,defaultFontSize:true,opacity:0.5,backgroundEnabled:true,backgroundOnlyAroundText:true},
      backgroundColor:[0,0,0,255]},
-    metadata:{CanvasZoom:100,Date:"2026-01-01 00:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}},
+    metadata:{CanvasZoom:100,Date:"2026-01-01 12:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}},
    files};
  }
 

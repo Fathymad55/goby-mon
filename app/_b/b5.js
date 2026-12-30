@@ -7343,7 +7343,7 @@ function tscProject(o){ // o:{W,H,fps,dur,name,ext,hasAudio}
   sourceBin:[{id:1,src:vn,rect:[0,0,o.W,o.H],lastMod:"20260101T000000",sourceTracks:st}],
   timeline:{id:3,sceneTrack:{scenes:[{duration:fr/F,title:"",type:"",csml:{tracks:[{trackIndex:0,medias:[clip]}]}}]},trackAttributes:[{ident:"Track 1",audioMuted:false,videoHidden:false,magnetic:false,matte:0,metadata:{IsLocked:"False",trackHeight:"48"}}],
    captionAttributes:{enabled:true,fontName:"Arial",fontSize:64,backgroundColor:[0,0,0,191],foregroundColor:[255,255,255,255],lang:"en",alignment:0,defaultFontSize:true,opacity:0.5,backgroundEnabled:true,backgroundOnlyAroundText:true},backgroundColor:[0,0,0,255]},
-  metadata:{CanvasZoom:100,Date:"2026-01-01 00:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}}}
+  metadata:{CanvasZoom:100,Date:"2026-01-01 12:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}}}
 /* ===== استيراد مشروع كمتازيا (.tscproj) — الجزء المتحقق منه فقط =====
    اللي بنعمله هنا: فتح الـzip، قراءة project.tscproj، وقراءة المسارات والكليبات
    ببدايتها ومدتها وmediaStart وملف الميديا بتاعها. الأنواع اللي مش معروفة عندنا
