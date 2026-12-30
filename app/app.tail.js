@@ -474,6 +474,22 @@
       i2.style.cssText='font-style:normal;color:#8b909b;font-size:10px;margin-inline-start:auto';
       i2.textContent='Ctrl+D'; b.appendChild(i2);
     });
+    /* فواصل بين مجموعات الأوامر (نسخ/تحرير · حذف · حركات ودخول · حذف ومسارات) — من غير عناوين */
+    var stripT=function(b){var sp=b.querySelector('span');return (sp?sp.textContent:b.textContent||'').replace(/\s+/g,' ').trim()};
+    var isSep=function(n){return !!(n&&n.classList&&n.classList.contains('gmcmsep'))};
+    var CUTS=[/^(حذف|Delete)$/,/^(ظهور|Appear)/,/^(حذف وسد الفراغ|Ripple delete)$/];
+    var allBtns=[].slice.call(cm.querySelectorAll('button'));
+    CUTS.forEach(function(re){
+      for(var i=0;i<allBtns.length;i++){
+        var b=allBtns[i]; if(!b.parentNode)continue;
+        if(!re.test(stripT(b)))continue;
+        if(isSep(b.previousElementSibling))return;
+        var d=document.createElement('div'); d.className='gmcmsep';
+        d.style.cssText='height:1px;background:#ffffff22;margin:7px 6px;border-radius:1px;flex:0 0 auto';
+        b.parentNode.insertBefore(d,b);
+        return;
+      }
+    });
     cm.style.maxHeight='calc(100vh - 24px)';
     cm.style.overflowY='auto';
     var r=cm.getBoundingClientRect();
