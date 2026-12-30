@@ -721,6 +721,10 @@ window.expSummary=function(kind,d){
   function fxCards(src, w, h, t, P, g) {
     var cols = Math.max(2, Math.min(40, +P.cols || 10)), rows = Math.max(1, Math.min(30, +P.rows || 10));
     var ang0 = (+P.angle || 90) * Math.PI / 180, dur = Math.max(.06, +P.dur || .5), stag = +P.stagger == null ? .45 : +P.stagger;
+    var rep = P.repeat !== false;              /* الافتراضي: بيكرر نفسه */
+    var per = dur + stag + .18;                /* طول الدورة الكاملة */
+    /* لو التكرار مقفول: بنقف على آخر حالة بدل ما نرجع للصورة الأصلية فجأة */
+    var tt = rep ? ((t % per) + per) % per : Math.min(t, per);
     var dst = take(w, h), o = dst.getContext("2d");
     var cw = w / cols, ch = h / rows, axisH = P.axis !== "v";
     for (var j = 0; j < rows; j++) {
@@ -731,14 +735,14 @@ window.expSummary=function(kind,d){
         else if (P.order === "tb") d = j / rows * stag;
         else if (P.order === "center") d = Math.hypot(i - (cols - 1) / 2, j - (rows - 1) / 2) / Math.hypot(cols / 2, rows / 2) * stag;
         else if (P.order === "random") d = rnd1(i * 3.7 + j * 11.3) * stag;
-        var p = clamp((t - d) / dur);
+        var p = clamp((tt - d) / dur);
         var a = (1 - p) * ang0 * g;
-        var k = Math.cos(a), sk = Math.sin(a) * .22;
+        var kk = Math.cos(a), sk = Math.sin(a) * .22;
         var cx = cw * (i + .5), cy = ch * (j + .5);
         o.save();
         o.translate(cx, cy);
-        if (axisH) o.transform(k, 0, sk, 1, 0, 0); else o.transform(1, sk, 0, k, 0, 0);
-        if (k < 0) { o.globalAlpha = Math.min(1, Math.abs(k) * 2.2); }
+        if (axisH) o.transform(kk, 0, sk, 1, 0, 0); else o.transform(1, sk, 0, kk, 0, 0);
+        if (kk < 0) { o.globalAlpha = Math.min(1, Math.abs(kk) * 2.2); }
         o.drawImage(src, i * cw, j * ch, cw, ch, -cw / 2 - .5, -ch / 2 - .5, cw + 1, ch + 1);
         o.restore();
         if (P.lines) { o.globalAlpha = .35 * g; o.strokeStyle = "#000"; o.lineWidth = 1; o.strokeRect(i * cw, j * ch, cw, ch); o.globalAlpha = 1; }
@@ -826,8 +830,8 @@ window.expSummary=function(kind,d){
       c: [["radius", "نصف القطر", .12, 1.2, .01], ["sp", "سرعة اللف (لفة/ث)", -3, 3, .05], ["angle0", "بداية اللف °", 0, 360, 5], ["inside", "من جوه", "check"], ["shade", "التظليل", 0, 1, .05]]
     },
     cards: {
-      n: "شرائح 3D", d: { cols: 10, rows: 10, axis: "h", angle: 90, dur: .5, stagger: .45, order: "lr", lines: false, str: 1, in: 0, out: 0, ease: "out" },
-      c: [["cols", "أعمدة", 2, 40, 1], ["rows", "صفوف", 1, 30, 1], ["axis", "محور اللف", { h: "رأسي (يمين/شمال)", v: "أفقي (فوق/تحت)" }], ["angle", "زاوية اللف °", 0, 180, 5], ["dur", "مدة اللفة (ث)", .06, 3, .02], ["stagger", "التتابع", 0, 2, .05], ["order", "الترتيب", { lr: "يسار ← يمين", rl: "يمين ← يسار", tb: "فوق ← تحت", center: "من المركز", random: "عشوائي" }], ["lines", "خطوط بين الشرائح", "check"]]
+      n: "شرائح 3D", d: { cols: 10, rows: 10, axis: "h", angle: 90, dur: .5, stagger: .45, order: "lr", repeat: true, lines: false, str: 1, in: 0, out: 0, ease: "out" },
+      c: [["cols", "أعمدة", 2, 40, 1], ["rows", "صفوف", 1, 30, 1], ["axis", "محور اللف", { h: "رأسي (يمين/شمال)", v: "أفقي (فوق/تحت)" }], ["angle", "زاوية اللف °", 0, 180, 5], ["dur", "مدة اللفة (ث)", .06, 3, .02], ["stagger", "التتابع", 0, 2, .05], ["order", "الترتيب", { lr: "يسار ← يمين", rl: "يمين ← يسار", tb: "فوق ← تحت", center: "من المركز", random: "عشوائي" }], ["repeat", "تكرار (يفضل شغال طول الكليب)", "check"], ["lines", "خطوط بين الشرائح", "check"]]
     },
     balls: {
       n: "تفكيك كور", d: { cols: 16, size: .9, spread: .35, sp: 1, str: 1, in: .5, out: .4, ease: "out" },
@@ -934,7 +938,7 @@ window.expSummary=function(kind,d){
           var fields = S.c.concat(ENVF);
           fields.forEach(function (r) {
             if (r[2] === "color") h += '<label>' + r[1] + '</label><input type="color" data-ae="' + k + '" data-p="' + r[0] + '" value="' + (V[r[0]] || "#ffffff") + '" style="width:100%;height:26px;background:none;border:1px solid #444;border-radius:6px">';
-            else if (r[2] === "check") h += '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ae="' + k + '" data-p="' + r[0] + '" ' + (V[r[0]] ? "checked" : "") + ' style="width:auto"> ' + r[1] + '</label>';
+            else if (r[2] === "check") h += '<label style="display:block;margin:9px 0 3px"><input type="checkbox" data-ae="' + k + '" data-p="' + r[0] + '" ' + (V[r[0]] ? "checked" : "") + ' style="width:auto;vertical-align:middle;margin-inline-end:6px">' + r[1] + '</label>';
             else if (typeof r[2] === "object") h += '<label>' + r[1] + ' <select data-ae="' + k + '" data-p="' + r[0] + '" style="width:auto">' + Object.keys(r[2]).map(function (o) { return '<option value="' + o + '"' + (String(V[r[0]]) === o ? " selected" : "") + '>' + r[2][o] + '</option>'; }).join("") + '</select></label>';
             else h += '<label>' + r[1] + '</label><input type="range" min="' + r[2] + '" max="' + r[3] + '" step="' + r[4] + '" data-ae="' + k + '" data-p="' + r[0] + '" value="' + V[r[0]] + '">';
           });
