@@ -123,11 +123,17 @@
     SELCMDS[c.id]?{need:clipSel,why:"محتاج كليب"}:null);
   });
   /* ٢) الأدوات */
+  /* كلمات إنجليزية لكل أداة وتاب (gm-tabkeys.js بيحطها) — عشان البحث بالإنجليزي يلاقيهم */
+  var ENK=window.GM_ENKW||{};
   (window.STC&&STC.list()||[]).forEach(function(t){
-   add("أداة",t.cat||"أدوات",t.name,t.id,function(){openTool(t.id)},t.stub?{dis:"بتتحمّل"}:null);
+   add("أداة",t.cat||"أدوات",t.name,t.id+" "+((ENK.tools||{})[t.id]||""),function(){openTool(t.id)},t.stub?{dis:"بتتحمّل"}:null);
   });
   /* ٣) تابات المكتبة */
-  (window.LIBTABS||[]).forEach(function(t){add("تاب","المكتبة",t[1],t[0],function(){libTab(t[0])})});
+  (window.LIBTABS||[]).forEach(function(t){add("تاب",(window.GM_TAB_COMBO||{})[t[0]]||"المكتبة",t[1],t[0]+" "+((ENK.tabs||{})[t[0]]||""),function(){libTab(t[0])})});
+  /* ٣ب) شاشات بتتفتح من أزرار التابات (استوديو الأدوات / تدقيق / الراوي) */
+  (window.GM_EXTRA_TABS||[]).forEach(function(x){
+   add("تاب",x.grp||"شاشات",x.ar,x.en+" "+x.ar,function(){try{x.run()}catch(e){say("مش قادر أفتح "+x.ar)}});
+  });
   /* ٤) بريسِتس */
   presets().forEach(function(p){
    add("بريسِت",TABN[p.tab]||p.tab,p.n,p.k+" "+p.tab+" "+(TABN[p.tab]||""),function(){openPreset(p)},
