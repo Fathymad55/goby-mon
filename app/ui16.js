@@ -482,6 +482,10 @@
       } catch (e) {}
     } catch (e) {}
   }
+  /* مشروع فيه أي كليب مرئي؟ (نص/شكل/خلفية/صورة/فيديو/استوديو... أي حاجة غير صوت ومؤثرات) */
+  function hasVisualClips() {
+    try { return !!(window.S && (S.clips || []).some(function (c) { return c && c.type && c.type !== "audio" && c.type !== "fx" })); } catch (e) { return false }
+  }
   function applyExport() {
     var d = byId("expDlg");
     if (!d) return;
@@ -493,7 +497,17 @@
     var m = SET.expQuality === "high" ? "100" : SET.expQuality === "mid" ? "75" : "50";
     try {
       if (mul && String(mul.value) !== m) { mul.value = m; mul.dispatchEvent(new Event("input", { bubbles: true })); mul.dispatchEvent(new Event("change", { bubbles: true })); }
-      if (k && SET.expKind && k.value !== SET.expKind) { k.value = SET.expKind; k.dispatchEvent(new Event("change", { bubbles: true })); }
+      /* نوع التصدير المحفوظ: لو كان صوت بس (M4A/WAV/MP3) والمشروع فيه كليب مرئي،
+         منسترجعوش — كان التصدير اللي بعده بيطلع ملف صوت بس من غير ما المستخدم يختار. */
+      var wantKind = SET.expKind;
+      if (wantKind && /^(m4a|wav|mp3)$/i.test(String(wantKind)) && hasVisualClips()) wantKind = "mp4";
+      if (k && wantKind && k.value !== wantKind) { k.value = wantKind; k.dispatchEvent(new Event("change", { bubbles: true })); }
+      /* الزرار الظاهر لازم يطابق النوع اللي التصدير هيستخدمه فعلاً: كان ممكن يبان MP4
+         والتصدير يطلع M4A صوت بس (شوف الشكل: بادج M4A وزرار MP4 منوّر). */
+      try {
+        var seg = byId("segKind");
+        if (seg && k) Array.prototype.forEach.call(seg.querySelectorAll("button"), function (b) { b.classList.toggle("on", b.dataset.v === k.value) });
+      } catch (e) {}
       if (nm && SET.expName && !nm.value) { nm.value = SET.expName; nm.dispatchEvent(new Event("change", { bubbles: true })); }
       var rw = byId("exResW"), rh = byId("exResH");
       if (rw && rh && SET.expRes) {

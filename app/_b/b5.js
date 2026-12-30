@@ -3429,7 +3429,14 @@ function waveDraw(g,w,H,pk){if(!pk||!pk.length)return;const hh=Math.max(6,H-4),y
  g.restore()}
 const PKC=new WeakMap(),THC=new WeakMap();
 function peaks(buf){let p=PKC.get(buf);if(p)return p;const d=buf.getChannelData(0),n=600,b=Math.max(1,Math.floor(d.length/n));p=new Float32Array(n);for(let i=0;i<n;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<d.length;j+=Math.max(1,b>>5))m=Math.max(m,Math.abs(d[j]));p[i]=m}PKC.set(buf,p);return p}
-function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(el,t);
+function thumbs(el){let t=THC.get(el);if(t)return t;
+ /* المصغّرات بتولّد عنصر <video> لوحده وتعمل عليه ١٤ seek. أثناء التصدير ده بينافس مفكّك
+    الفيديو وبيزحم اللوج بطلبات seek مش من التصدير، فبنأجّلها لما التصدير يخلص وبعدها
+    بنولّدها ونعيد رسم التايم لاين. */
+ if(window.__EXPORTING){const lazy={a:[],done:false,__later:1};THC.set(el,lazy);
+  const retry=()=>{if(window.__EXPORTING){setTimeout(retry,400);return}try{THC.delete(el);thumbs(el);req()}catch(e){}};
+  setTimeout(retry,400);return lazy}
+ t={a:[],done:false};THC.set(el,t);
  const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=el.src;const N=14;let i=0,refreshId=0;
  const refresh=()=>{refreshId=0;
   if(TLDRAG){refreshId=setTimeout(refresh,120);return}
@@ -3441,8 +3448,11 @@ function thumbs(el){let t=THC.get(el);if(t)return t;t={a:[],done:false};THC.set(
   }
  };
  const queue=()=>{if(!refreshId)refreshId=setTimeout(refresh,100)};
- const step=()=>{if(i>=N||!isFinite(v.duration)){t.done=true;queue();return}v.currentTime=Math.min(Math.max(0,v.duration-.05),v.duration*(i+.5)/N)};
- v.onloadedmetadata=step;v.onseeked=()=>{const c=document.createElement("canvas");c.width=96;c.height=54;
+ const step=()=>{
+  /* لو التصدير بدأ والمصغّرات لسه بتتولّد: بنوقف هنا ونستأنف أول ما التصدير يخلص */
+  if(window.__EXPORTING){if(!t.__wait){t.__wait=1;const go=()=>{if(window.__EXPORTING){setTimeout(go,400);return}t.__wait=0;step()};setTimeout(go,400)}return}
+  if(i>=N||!isFinite(v.duration)){t.done=true;queue();return}v.currentTime=Math.min(Math.max(0,v.duration-.05),v.duration*(i+.5)/N)};
+ v.onloadedmetadata=step;v.onseeked=()=>{if(window.__EXPORTING)return;const c=document.createElement("canvas");c.width=96;c.height=54;
   try{c.getContext("2d").drawImage(v,0,0,96,54)}catch(e){}t.a.push(c);i++;if(i===1||i%4===0)queue();step()};
  v.onerror=()=>{t.done=true};return t;
 }
@@ -6331,6 +6341,16 @@ function expDialog(){
      const ok=await askBanner("فيه "+bad.length+" كليب نص لسه على النص الافتراضي أو فاضي: "+names+more+" — تكمّل التصدير كده؟","كمّل التصدير","رجوع");
      if(!ok){try{EXPUI.st.textContent="التصدير اتلغى — عدّل كليب النص الأول"}catch(_){}return}
      window.__exPlaceholderOk=true;setTimeout(function(){window.__exPlaceholderOk=false},1500);
+    }
+   }
+   /* تحذير مرة واحدة: نوع صوتي والمشروع فيه كليب مرئي — الملف هيطلع من غير صورة.
+      مش منع: تصدير الصوت من مشروع فيه صورة/فيديو استخدام حقيقي (بودكاست، صوت على صورة). */
+   if(!window.__exAudioWarnOk&&/^(wav|m4a|mp3)$/i.test(k)){
+    const __vis=(S.clips||[]).some(c=>c&&c.type&&c.type!=="audio"&&c.type!=="fx");
+    if(__vis){
+     const ok3=await askBanner("هيتصدّر صوت بس، من غير صورة — المشروع فيه كليب مرئي، وصيغة "+k.toUpperCase()+" بتصدّر الصوت لوحده. تكمّل؟","كمّل التصدير","رجوع");
+     if(!ok3){try{EXPUI.st.textContent="التصدير اتلغى — اختار MP4 لو عايز الصورة مع الصوت"}catch(_){}return}
+     window.__exAudioWarnOk=true;setTimeout(function(){window.__exAudioWarnOk=false},1500);
     }
    }
    /* فحص قبل التصدير: ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك — قبل أي شغل */
