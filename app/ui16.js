@@ -476,13 +476,22 @@
   function hookExport() {
     if (window.__ui16exp) return;
     window.__ui16exp = 1;
+    /* إعدادات التصدير بتتطبق مرة واحدة لحظة ما النافذة تفتح، ومش بتلمس أي خانة بعد كده.
+       قبل كده كانت بتتنفذ كمان بعد الضغط على «ابدأ التصدير» وعلى ٤ مؤقتات، فكانت
+       بترجّع «تصدير جزء فقط» لأول ما المستخدم يعلّمها — والتصدير يطلع المشروع كله. */
+    var done = false;
     document.addEventListener("click", function (e) {
-      /* إعدادات التصدير بتتطبق لما النافذة تفتح بس. قبل كده كانت بتتطبق كمان بعد
-         الضغط على «ابدأ التصدير»، فكانت بترجّع «تصدير جزء فقط» لأول ما المستخدم
-         يعلّمها ويكتب المدى — التصدير كان بيطلع المشروع كله بدل المقطع. */
       var b = e.target && e.target.closest && e.target.closest("#bExp");
       if (!b) return;
-      [120, 450, 900, 1500].forEach(function (t) { setTimeout(applyExport, t); });
+      done = false;
+      [120, 450].forEach(function (t) {
+        setTimeout(function () {
+          if (done) return;
+          var d = byId("expDlg");
+          if (!d || d.classList.contains("hide")) return;
+          applyExport(); done = true;
+        }, t);
+      });
     }, true);
   }
 
