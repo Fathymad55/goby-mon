@@ -7654,9 +7654,101 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     return out;
   }
 
+
+  /* ---------- تقطيع من شفافية الفن (بدل شبكة المربعات) ----------
+     بنرسم العنصر مرة واحدة على كانفس صغير، بنقرا الشفافية، بنحط K بذرة متباعدة
+     (farthest-point) جوه الشكل نفسه، وكل بكسل بيتنسب لأقرب بذرة (Voronoi).
+     النتيجة: القطع بتمشي على شكل الفن — اللوجو بيتقطع على خطوطه مش على شبكة.
+     كل قطعة بتتحفظ كصورة جاهزة (الفن مقصوص على خليتها) فالرسم بعد كده drawImage واحدة. */
+  var ART = new Map(), ART_MAX = 6;
+  function artCells(p, cut) {
+    var key = JSON.stringify([p.elem, p.text, p.shape, p.color, p.media, p.shards, p.seed, cut, p.fontWeight, p.textAspect]);
+    var hit = ART.get(key);
+    if (hit) return hit;
+    var box = elemBox(p, 1);
+    var RW = 320, RH = Math.max(8, Math.round(RW * box.h / box.w));
+    var art = document.createElement("canvas"); art.width = RW; art.height = RH;
+    var ac = art.getContext("2d");
+    /* العنصر بيترسم حوالين نقطة الأصل، فبننقل للأوسط قبل الرسم */
+    ac.save(); ac.translate(RW / 2, RH / 2);
+    drawElem(ac, p, { w: RW, h: RH }, 0);
+    ac.restore();
+    var img = ac.getImageData(0, 0, RW, RH).data;
+    var K = clamp(Math.round(p.shards || 7), 2, 40);
+    var pix = [];
+    for (var y = 0; y < RH; y++) for (var x = 0; x < RW; x++) {
+      if (img[(y * RW + x) * 4 + 3] > 128) pix.push([x, y]);
+    }
+    var res = { rw: RW, rh: RH, art: art, cells: [] };
+    if (!pix.length) { ART.set(key, res); return res; }
+    /* بذور متباعدة: أول واحدة عند مركز الشكل، وكل واحدة بعدها أبعد نقطة عن أقرب بذرة */
+    var sx = 0, sy = 0, i, j;
+    for (i = 0; i < pix.length; i++) { sx += pix[i][0]; sy += pix[i][1]; }
+    sx /= pix.length; sy /= pix.length;
+    var seeds = [], best = -1, bi = 0;
+    for (i = 0; i < pix.length; i++) {
+      var d0 = (pix[i][0] - sx) * (pix[i][0] - sx) + (pix[i][1] - sy) * (pix[i][1] - sy);
+      if (best < 0 || d0 < best) { best = d0; bi = i; }
+    }
+    seeds.push(pix[bi]);
+    var mind = new Float64Array(pix.length);
+    for (i = 0; i < pix.length; i++) mind[i] = (pix[i][0] - seeds[0][0]) ** 2 + (pix[i][1] - seeds[0][1]) ** 2;
+    for (var s = 1; s < K; s++) {
+      var far = -1, fi = 0;
+      for (i = 0; i < pix.length; i++) if (mind[i] > far) { far = mind[i]; fi = i; }
+      seeds.push(pix[fi]);
+      for (i = 0; i < pix.length; i++) {
+        var dd = (pix[i][0] - seeds[s][0]) ** 2 + (pix[i][1] - seeds[s][1]) ** 2;
+        if (dd < mind[i]) mind[i] = dd;
+      }
+    }
+    /* انتساب + إحصاء كل خلية */
+    var lab = new Int16Array(RW * RH).fill(-1);
+    var cnt = new Float64Array(K), cxs = new Float64Array(K), cys = new Float64Array(K), rad = new Float64Array(K);
+    for (i = 0; i < pix.length; i++) {
+      var px = pix[i][0], py = pix[i][1], bn = 0, bd = Infinity;
+      for (j = 0; j < K; j++) {
+        var q = (px - seeds[j][0]) ** 2 + (py - seeds[j][1]) ** 2;
+        if (q < bd) { bd = q; bn = j; }
+      }
+      lab[py * RW + px] = bn;
+      cnt[bn]++; cxs[bn] += px; cys[bn] += py;
+    }
+    for (i = 0; i < pix.length; i++) {
+      var k = lab[pix[i][1] * RW + pix[i][0]];
+      var dx = pix[i][0] - cxs[k] / cnt[k], dy = pix[i][1] - cys[k] / cnt[k];
+      var r = dx * dx + dy * dy;
+      if (r > rad[k]) rad[k] = r;
+    }
+    for (var kk = 0; kk < K; kk++) {
+      if (!cnt[kk]) continue;
+      /* خليتها كقناع أبيض + صورة القطعة (الفن مقصوص عليها) */
+      var mk = document.createElement("canvas"); mk.width = RW; mk.height = RH;
+      var mc = mk.getContext("2d");
+      var md = mc.createImageData(RW, RH);
+      for (i = 0; i < RW * RH; i++) {
+        if (lab[i] === kk) { md.data[i * 4] = 255; md.data[i * 4 + 1] = 255; md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = 255; }
+      }
+      mc.putImageData(md, 0, 0);
+      var pc = document.createElement("canvas"); pc.width = RW; pc.height = RH;
+      var pctx = pc.getContext("2d");
+      pctx.drawImage(art, 0, 0);
+      pctx.globalCompositeOperation = "destination-in";
+      pctx.drawImage(mk, 0, 0);
+      pctx.globalCompositeOperation = "source-over";
+      res.cells.push({
+        cx: (cxs[kk] / cnt[kk]) / RW, cy: (cys[kk] / cnt[kk]) / RH,
+        rad: Math.sqrt(rad[kk]) / RW, mask: mk, piece: pc, n: cnt[kk]
+      });
+    }
+    ART.set(key, res);
+    if (ART.size > ART_MAX) ART.delete(ART.keys().next().value);
+    return res;
+  }
+
   function bake(p, W, H) {
     var key = JSON.stringify([p.elem, p.text, p.shape, p.mask, p.media, p.gravity, p.bounce, p.friction,
-      p.impulse, p.spin, p.mode, p.count, p.shards, p.size, p.seed, p.dur, p.textAspect]);
+      p.impulse, p.spin, p.mode, p.count, p.shards, p.size, p.seed, p.dur, p.textAspect, p.cut || "alpha"]);
     var hit = CACHE.get(key);
     if (hit) return hit;
 
@@ -7673,9 +7765,19 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     var r = rng((p.seed || 1) * 104729 + 7);
 
     var bodies = [], i, j;
-    var shards = null;
+    var shards = null, artCells0 = null;
     if (mode === "explode") {
-      shards = shardGrid(p, box, 1);
+      var cutMode = p.cut || "alpha";
+      if (cutMode === "alpha") {
+        var A = artCells(p, "alpha");
+        artCells0 = A;
+        shards = A.cells.map(function (c) {
+          return { cell: c, cx: (c.cx - 0.5) * box.w, cy: (c.cy - 0.5) * box.h, rad: c.rad * box.w * 0.9 };
+        });
+        if (!shards.length) shards = shardGrid(p, box, 1).map(function (s2) { return { poly: s2.poly, cx: s2.cx, cy: s2.cy, rad: s2.rad }; });
+      } else {
+        shards = shardGrid(p, box, 1);
+      }
       for (i = 0; i < shards.length; i++) {
         var sh = shards[i];
         var ang = Math.atan2(sh.cy, sh.cx) + (r() - 0.5) * 0.5;
@@ -7798,6 +7900,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
   }
 
   /* ---------- الرسم الكامل عند زمن lt ---------- */
+  var SCRATCH = null;
   var stats = { bakes: 0, draws: 0, lastBakeMs: 0, lastDrawMs: 0 };
   function draw(ctx, p, lt, W, H) {
     var t0 = (window.performance || Date).now();
@@ -7831,8 +7934,30 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       ctx.save();
       ctx.translate(b.x * W, b.y * H);
       ctx.rotate(b.ang);
-      if (meta.shard) {
-        /* القطعة: قص على مضلعها وبعدين رسم العنصر كامل جواها */
+      if (meta.shard && meta.shard.cell) {
+        /* قطعة من الشفافية: الفن مقصوص على خليتها من الأول */
+        var cell = meta.shard.cell;
+        var pcv = cell.piece, msk = cell.mask;
+        if ((p.elem === "video") && pcv) {
+          /* الفيديو بيتغيّر كل فريم: بنرسمه في كانفس مؤقت وبنقص بقناع الخلية */
+          var scratch = SCRATCH || (SCRATCH = document.createElement("canvas"));
+          if (scratch.width !== pcv.width || scratch.height !== pcv.height) { scratch.width = pcv.width; scratch.height = pcv.height; }
+          var sctx = scratch.getContext("2d");
+          sctx.clearRect(0, 0, scratch.width, scratch.height);
+          sctx.save();
+          sctx.scale(scratch.width / box.w, scratch.height / box.h);
+          sctx.translate(box.w / 2, box.h / 2);
+          drawElem(sctx, p, box, Math.max(0, lt));
+          sctx.restore();
+          sctx.globalCompositeOperation = "destination-in";
+          sctx.drawImage(msk, 0, 0);
+          sctx.globalCompositeOperation = "source-over";
+          ctx.drawImage(scratch, -box.w / 2, -box.h / 2, box.w, box.h);
+        } else if (pcv) {
+          ctx.drawImage(pcv, -box.w / 2, -box.h / 2, box.w, box.h);
+        }
+      } else if (meta.shard) {
+        /* تقطيع الشبكة القديم: قص على مضلع القطعة */
         ctx.beginPath();
         var poly = meta.shard.poly;
         for (var v = 0; v < poly.length; v++) {
@@ -7878,7 +8003,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     elem: "word", text: "افتكاسات", color: "#F8F7F2", font: "Cairo", fontWeight: 900,
     shape: "circle", mask: "none", media: "",
     gravity: 1.8, bounce: 0.45, friction: 0.35, impulse: 2.2, spin: 0.8,
-    mode: "fall", count: 5, shards: 7, dust: 0.7, size: 0.42, seed: 7,
+    mode: "fall", count: 5, shards: 7, cut: "alpha", dust: 0.7, size: 0.42, seed: 7,
     shadow: 1, bg: "#00000000", dur: 4, w: 1080, h: 1080
   };
 
@@ -7937,6 +8062,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       rng("impulse", "الدفعة الأولى", 0, 6, 0.05, p.impulse) +
       rng("spin", "الدوران (لفة/ث)", -8, 8, 0.1, p.spin) +
       (p.mode === "collide" ? rng("count", "عدد الأجسام", 2, 24, 1, p.count) : "") +
+      (p.mode === "explode" ? sel("cut", "طريقة التقطيع", [{ v: "alpha", n: "من شفافية الفن (أحسن)" }, { v: "grid", n: "شبكة مربعات" }], p.cut || "alpha") : "") +
       (p.mode === "explode" ? rng("shards", "عدد القطع", 2, 40, 1, p.shards) : "") +
       rng("dust", "الغبار عند الاصطدام", 0, 1, 0.05, p.dust) +
       rng("seed", "البذرة (شكل التكسير)", 1, 99, 1, p.seed) +

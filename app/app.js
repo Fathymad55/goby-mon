@@ -2411,6 +2411,10 @@ const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",
  kx0:["قص داخلي x0",0,1,.01,0],ky0:["قص داخلي y0",0,1,.01,0],kx1:["قص داخلي x1",0,1,.01,1],ky1:["قص داخلي y1",0,1,.01,1],
  bl:["بلور",0,40,.5,0],sh:["ظل",0,80,1,0],kb:["كين برنز",0,1,.01,0],vol:["مستوى الصوت",0,2,.01,1]};
 const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}],spring:["سبرينج",t=>{const z=.35,w=9,wd=w*Math.sqrt(1-z*z);return t<=0?0:t>=1?1:1-Math.exp(-z*w*t)*(Math.cos(wd*t)+(z*w/wd)*Math.sin(wd*t))}],overshoot:["ارتداد مطاطي",t=>{const z=.18,w=13,wd=w*Math.sqrt(1-z*z);return t<=0?0:t>=1?1:1-Math.exp(-z*w*t)*(Math.cos(wd*t)+(z*w/wd)*Math.sin(wd*t))}]};
+/* سبرينج مخمّد: ζ نسبة التخميد و ω التردد — حل مغلق، فالقيمة دالة في الزمن. */
+function springEase(t,z,w){if(!(t>0))return 0;if(t>1)t=1;z=+z>0?+z:.35;w=+w>0?+w:9;
+ if(z<1){const wd=w*Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(wd*t)+(z*w/wd)*Math.sin(wd*t))}
+ return 1-Math.exp(-w*t)*(1+w*t)}
 function kfBase(c,k){const P=c.p||{};if(k.indexOf("st.")===0){const sp=(c.st&&c.st.params)||{};const v=+sp[k.slice(3)];return isFinite(v)?v:0}if(k.indexOf("fx.")===0){const i=+k.slice(3);return (c.fx&&c.fx[i]&&+c.fx[i].amt)||0}if(k.indexOf("g.")===0){const gk=k.slice(2);return (c.g&&+c.g[gk])||0}if(k==="kx1")return P.kx1??1;if(k==="ky1")return P.ky1??1;if(k==="vol")return P.vol??1;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
 /* تماس المنحنى عند المفتاح: مشتق مركزي من المفتاحين الحواليه، بصفر عند الطرفين
    وبحد 3× ميل الجزء (Fritsch-Carlson) عشان القيمة ما تتجاوزش المفاتيح.
@@ -2430,7 +2434,11 @@ function kfHermite(a,i,lt){const p=a[i],q=a[i+1],dt=Math.max(1e-6,q[0]-p[0]);
  const m0=(i===0)?0:kfSlope(a,i),m1=(i===a.length-2)?0:kfSlope(a,i+1);
  return (2*u3-3*u2+1)*p[1]+(u3-2*u2+u)*dt*m0+(-2*u3+3*u2)*q[1]+(u3-u2)*dt*m1}
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
- for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const e=p[2]||"ease";if(e==="ease"||e==="smooth")return kfHermite(a,i,lt);const f=(EASE[e]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
+ for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const e=p[2]||"ease";if(e==="ease"||e==="smooth")return kfHermite(a,i,lt);
+  const u=(lt-p[0])/Math.max(1e-6,q[0]-p[0]);
+  /* سبرينج لكل كي فريم: ζ و ω في الخانة الرابعة [t,v,'spring',[z,w]] */
+  if(e==="spring"){const pr=(p[3]&&p[3].length===2)?p[3]:[.35,9];return p[1]+(q[1]-p[1])*springEase(u,pr[0],pr[1])}
+  const f=(EASE[e]||EASE.ease)[1](u);return p[1]+(q[1]-p[1])*f}}return L[1]}
 function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}
 function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(Array.isArray(c.kf[k])?c.kf[k]:[]).forEach(a=>{if(Array.isArray(a)&&a.length>1&&isFinite(+a[0]))ts.add(+a[0].toFixed(2))});return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
 let kfEase="ease",kfClip=null;
@@ -2442,10 +2450,20 @@ function kfPaste(c,all){if(!window.__kfClip)return toast("انسخ حركة ال
 const _insp0=insp;insp=function(){_insp0();const c=sel();if(!c||c.type==="audio"||c.type==="fx")return;const el=$("#insp");const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
  let h=`<h3 style="margin-top:14px">◆ كي فريم وأتمتة</h3><div class="row"><button id="kse">بداية/نهاية</button><select id="kez">${Object.entries(EASE).map(([k,v])=>`<option value="${k}" ${k===kfEase?"selected":""}>${v[0]}</option>`).join("")}</select></div>`;
  for(const k in KFP){const f=KFP[k],v=kfVal(c,k,lt),on=c.kf&&c.kf[k]&&c.kf[k].some(a=>Math.abs(a[0]-lt)<.04);h+=`<label>${f[0]}${c.kf&&c.kf[k]?" ("+c.kf[k].length+" كي)":""}</label><div class="row" style="align-items:center"><input type="range" min="${f[1]}" max="${f[2]}" step="${f[3]}" data-kv="${k}" value="${v}" style="flex:4"><button data-kk="${k}" style="flex:1;${on?"background:#ff5d8f":""}">◆</button></div>`}
+ const _spr=[];for(const kk in (c.kf||{})){const aa=c.kf[kk];if(!aa)continue;const ii=aa.findIndex(x=>Math.abs(x[0]-lt)<.04);if(ii>=0)_spr.push([kk,ii])}
+ if(_spr.length){h+=`<label>سبرينج ζ / ω لكل كي فريم</label>`;_spr.forEach(([kk,ii])=>{const pr=(c.kf[kk][ii][3]&&c.kf[kk][ii][3].length===2)?c.kf[kk][ii][3]:[.35,9];
+  h+=`<div class="row" style="align-items:center;gap:6px;margin-bottom:4px"><span style="flex:2;font-size:11px;opacity:.8">${kk}</span><input type="number" step="0.05" min="0.05" max="2" data-sz="${kk}:${ii}" value="${pr[0]}" style="flex:1"><input type="number" step="0.5" min="1" max="60" data-sw="${kk}:${ii}" value="${pr[1]}" style="flex:1"></div>`})}
  h+=`<div id="kfxBox"></div>`;
  h+=`<div class="row" style="margin-top:6px"><button id="kcp">نسخ الحركة</button><button id="kps">لصق</button><button id="kpa">لصق للكل</button></div>`;
  el.insertAdjacentHTML("beforeend",h);$("#kse").onclick=()=>kfStartEnd(c);$("#kez").onchange=e=>kfEase=e.target.value;$("#kcp").onclick=()=>kfCopy(c);$("#kps").onclick=()=>kfPaste(c,false);$("#kpa").onclick=()=>kfPaste(c,true);
- el.querySelectorAll("[data-kk]").forEach(b=>b.onclick=()=>kfToggle(c,b.dataset.kk));el.querySelectorAll("[data-kv]").forEach(i=>i.oninput=()=>kfSet(c,i.dataset.kv,+i.value))};
+ el.querySelectorAll("[data-kk]").forEach(b=>b.onclick=()=>kfToggle(c,b.dataset.kk));el.querySelectorAll("[data-kv]").forEach(i=>i.oninput=()=>kfSet(c,i.dataset.kv,+i.value));
+ el.querySelectorAll("[data-sz],[data-sw]").forEach(inp=>inp.oninput=()=>{
+  const parts=inp.dataset.sz?inp.dataset.sz.split(":"):inp.dataset.sw.split(":");
+  const key=parts[0], idx=+parts[1], a2=c.kf[key];if(!a2||!a2[idx])return;
+  const cur=(a2[idx][3]&&a2[idx][3].length===2)?a2[idx][3].slice():[.35,9];
+  if(inp.dataset.sz)cur[0]=Math.max(.05,Math.min(2,+inp.value));else cur[1]=Math.max(1,Math.min(60,+inp.value));
+  a2[idx][3]=cur;a2[idx][2]="spring";try{req()}catch(e){}try{forcePaint&&forcePaint()}catch(e){}
+ })};
 
 function an2s(c,lt,h,w){const P=c.p;if(P.animOut&&P.animOut!=="none"){const rem=c.dur-lt,dd=P.animD||.6;if(rem<dd){const r=TANIM[P.animOut][1](clamp(rem/dd),h,w);return r.s||1}}return 1}
 const TMOVE={none:()=>({}),float:t=>({ty:Math.sin(t*2)*12}),shake:t=>({tx:Math.sin(t*60)*5,ty:Math.cos(t*47)*4}),pulse:t=>({s:1+Math.sin(t*4)*.05}),swing:t=>({rot:Math.sin(t*3)*.06}),bob:t=>({ty:Math.abs(Math.sin(t*4))*-16}),wave:t=>({tx:Math.sin(t*2.5)*16,ty:Math.sin(t*5)*6}),drift:t=>({tx:t*10,s:1+t*.01}),heart:t=>({s:1+Math.max(0,Math.sin(t*6))*.08}),jelly:t=>({s:1+Math.sin(t*8)*.04,rot:Math.sin(t*5)*.03})};

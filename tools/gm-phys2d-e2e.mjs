@@ -14,7 +14,7 @@ const OUT = opt('outdir', '/tmp/phys2d-e2e');
 const MEDIA = opt('media', '/tmp/phys2d-media');
 const PORT = +opt('port', 8911);
 const CHROME = opt('chrome', process.env.CHROME || '/usr/bin/google-chrome');
-const T1 = +opt('t1', 14);
+const T1 = +opt('t1', 16.8);
 const BENCH_ONLY = args.includes('--bench-only');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -115,7 +115,8 @@ report.project = await page.evaluate(() => {
     { dur: 2.8, params: { elem: 'shape', shape: 'star', color: '#C84630', mask: 'circle', mode: 'collide', gravity: 1.8, bounce: 0.5, friction: 0.35, impulse: 1.4, spin: 2.5, count: 6, size: 0.22, dust: 0.5, bg, seed: 11 } },
     { dur: 2.8, params: { elem: 'image', media: 'skin.png', mask: 'star', mode: 'fall', gravity: 1.7, bounce: 0.4, friction: 0.5, impulse: 1.4, spin: 1.2, size: 0.46, dust: 0.6, bg, seed: 5 } },
     { dur: 2.8, params: { elem: 'video', media: 'tex.mp4', mask: 'hex', mode: 'fall', gravity: 1.6, bounce: 0.45, friction: 0.4, impulse: 1.5, spin: 0.7, size: 0.44, dust: 0.6, bg, seed: 9 } },
-    { dur: 2.8, params: { elem: 'word', text: 'GOBY', color: '#F8F7F2', mask: 'square', mode: 'explode', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 3.4, spin: 5, shards: 9, size: 0.46, dust: 1, bg, seed: 17 } }
+    { dur: 2.8, params: { elem: 'image', media: 'logo.png', mask: 'none', mode: 'explode', cut: 'alpha', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.5, dust: 1, bg, seed: 17 } },
+    { dur: 2.8, params: { elem: 'word', text: 'GOBY', color: '#F8F7F2', mask: 'square', mode: 'explode', cut: 'grid', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.46, dust: 1, bg, seed: 17 } }
   ];
   const made = [];
   let t = 0;
@@ -175,6 +176,13 @@ report.spring = await page.evaluate(async () => {
     const c = { id: 999, start: 0, dur: 1, p: { sc: 1 }, kf: { sc: [[0, 1, 'spring'], [1, 2, 'spring']] } };
     const vals = [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1].map(t => +kfVal(c, 'sc', t).toFixed(4));
     out.main = { vals, max: Math.max(...vals), overshoots: Math.max(...vals) > 2.0001, end: vals[vals.length - 1] };
+    /* ζ/ω لكل كي فريم: تخميد قوي = مفيش زيادة، تخميد خفيف = زيادة أكبر */
+    const soft = { id: 998, start: 0, dur: 1, p: { sc: 1 }, kf: { sc: [[0, 1, 'spring', [0.2, 14]], [1, 2, 'spring']] } };
+    const crit = { id: 997, start: 0, dur: 1, p: { sc: 1 }, kf: { sc: [[0, 1, 'spring', [1.2, 6]], [1, 2, 'spring']] } };
+    const sv = [0.1, 0.2, 0.3, 0.45, 0.7, 1].map(t => +kfVal(soft, 'sc', t).toFixed(4));
+    const cv = [0.1, 0.2, 0.3, 0.45, 0.7, 1].map(t => +kfVal(crit, 'sc', t).toFixed(4));
+    out.perKey = { softVals: sv, softMax: Math.max(...sv), critVals: cv, critMax: Math.max(...cv),
+      softOvershoots: Math.max(...sv) > 2.001, critOvershoots: Math.max(...cv) > 2.001, bothEndAt2: sv[sv.length-1] === 2 && cv[cv.length-1] === 2 };
   } catch (e) { out.main = { error: String(e).slice(0, 200) }; }
   /* 2) kf2.js (الشل الجديد): easeFn سبرينج بيتحسب من ζ و ω */
   try {

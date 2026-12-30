@@ -12,7 +12,7 @@
     elem: "word", text: "افتكاسات", color: "#F8F7F2", font: "Cairo", fontWeight: 900,
     shape: "circle", mask: "none", media: "",
     gravity: 1.8, bounce: 0.45, friction: 0.35, impulse: 2.2, spin: 0.8,
-    mode: "fall", count: 5, shards: 7, dust: 0.7, size: 0.42, seed: 7,
+    mode: "fall", count: 5, shards: 7, cut: "alpha", dust: 0.7, size: 0.42, seed: 7,
     shadow: 1, bg: "#00000000", dur: 4, w: 1080, h: 1080
   };
 
@@ -71,6 +71,7 @@
       rng("impulse", "الدفعة الأولى", 0, 6, 0.05, p.impulse) +
       rng("spin", "الدوران (لفة/ث)", -8, 8, 0.1, p.spin) +
       (p.mode === "collide" ? rng("count", "عدد الأجسام", 2, 24, 1, p.count) : "") +
+      (p.mode === "explode" ? sel("cut", "طريقة التقطيع", [{ v: "alpha", n: "من شفافية الفن (أحسن)" }, { v: "grid", n: "شبكة مربعات" }], p.cut || "alpha") : "") +
       (p.mode === "explode" ? rng("shards", "عدد القطع", 2, 40, 1, p.shards) : "") +
       rng("dust", "الغبار عند الاصطدام", 0, 1, 0.05, p.dust) +
       rng("seed", "البذرة (شكل التكسير)", 1, 99, 1, p.seed) +
