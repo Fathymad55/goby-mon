@@ -95,19 +95,22 @@
       seen[o.key] = 1; out.push(o);
     }
     var lib = window.LIBTABS || [];
-    /* ١) تابات المكتبة — بترتيبنا الثابت */
+    var btns = [].slice.call(document.querySelectorAll('#tabs button'));
+    var domTab = {};
+    btns.forEach(function (b) { var dt = b.getAttribute('data-t'); if (dt) domTab[dt] = b; });
+    /* ١) بترتيبنا الثابت — تاب مكتبة، أو زرار تاب ليه data-t ومش في LIBTABS (زي بريسيتات) */
     ORDER.forEach(function (id) {
       for (var i = 0; i < lib.length; i++) {
         if (lib[i][0] !== id) continue;
         push({ key: id, id: id, ar: lib[i][1], kind: 'lib' });
         return;
       }
+      if (domTab[id]) push({ key: id, id: id, ar: (domTab[id].textContent || '').trim(), kind: 'lib', el: domTab[id] });
     });
     /* ٢) أي تاب مكتبة جديد مش في ترتيبنا (بيتضاف في الآخر) */
     lib.forEach(function (t) { push({ key: t[0], id: t[0], ar: t[1], kind: 'lib' }); });
 
     /* ٣) أزرار التابات الخاصة (استوديو الأدوات / تدقيق / تعليق صوتي) */
-    var btns = [].slice.call(document.querySelectorAll('#tabs button'));
     btns.forEach(function (b) {
       var dt = b.getAttribute('data-t');
       if (dt) { push({ key: dt, id: dt, ar: (b.textContent || '').trim(), kind: 'lib', el: b }); return; }

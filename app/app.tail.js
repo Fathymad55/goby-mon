@@ -372,12 +372,23 @@
       });
     });
   }
+  /* فتح البريسيتات بالكود: window.grid محجوز لعنصر #grid (المتصفح بيعمل متغير لكل id)،
+     فبنصدّرها باسم واضح بدل ما نكسر أي كود بيستخدم العنصر */
+  try{ window.gmPresetsGrid = grid; window.gmPresets = { grid: grid, open: function(){ try{ tab='gmpre'; buildTabs(); gPanel(true); grid(); return true }catch(e){ return false } } }; }catch(e){}
   function hook(){
     var tabs=document.getElementById('tabs');
     if(tabs&&!document.getElementById('tabPre')){
       var t=document.createElement('button'); t.id='tabPre'; t.dataset.t='gmpre'; t.textContent='بريسيتات';
       t.onclick=function(){ try{tab='gmpre';buildTabs();gPanel(true);grid()}catch(e){} };
       tabs.appendChild(t);
+    }
+    /* الزرار لازم يبان «مفتوح» لما التاب الحالي هو البريسيتات */
+    try{ var pb=document.getElementById('tabPre'); if(pb) pb.classList.toggle('on', tab==='gmpre'); }catch(e){}
+    /* buildTabs بتكتب #tabs.innerHTML من جديد فبتمسح الزرار — بنرجّعه بعد كل بناء */
+    var _bt=window.buildTabs;
+    if(typeof _bt==='function'&&!_bt.__preKeep){
+      var wk=function(){ var r=_bt.apply(this,arguments); try{ hook(); }catch(e){} return r; };
+      wk.__preKeep=1; window.buildTabs=wk;
     }
     var _bg=window.buildGrid;
     if(_bg&&!_bg.__preWrapped){

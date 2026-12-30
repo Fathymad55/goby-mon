@@ -867,6 +867,7 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
       if (/INPUT|SELECT|TEXTAREA/.test((e.target && e.target.tagName) || '')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') {
+        if (window.GMKEYS) return;   /* المحرّك هو اللي ماسك المفاتيح: أمر «حذف وسد الفراغ» بينده على TLCAM.ripple */
         e.preventDefault(); e.stopImmediatePropagation();
         tcRipple();
       }
