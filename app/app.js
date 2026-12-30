@@ -115,13 +115,32 @@ function glActive(t){for(const c of S.clips){if(t<c.start||t>=c.start+c.dur)cont
   if(ti&&ti.gl!==undefined&&lt<c.trD)return{c,i:ti.gl,p:lt/c.trD,inn:true};const rem=c.dur-lt;if(to&&to.gl!==undefined&&rem<c.trD)return{c,i:to.gl,p:1-rem/c.trD,inn:false}}return null}
 let MB=1,MBF=0;
 function clipXform(c,t,w,h){const P=c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p,o=trState(c,t,w,h);return{x:(P.x??.5)*w+o.tx,y:(P.y??.5)*h+o.ty,s:o.s*(P.sc||1),r:o.rot+(P.rot||0)}}
+const MBLAY=document.createElement("canvas");
 function drawClipMB(ctx,c,t,w,h){const mb=c.p.mb||0;if(mb<=0||c.type==="bg")return drawClip(ctx,c,t,w,h);
  const sh=.004+mb*.04,a=clipXform(c,t-sh,w,h),b=clipXform(c,t+sh,w,h),m=Math.min(w,h)*.5;
  const d=Math.hypot(b.x-a.x,b.y-a.y)+Math.abs(b.r-a.r)*m+Math.abs(b.s-a.s)*m;
  if(d<1.2)return drawClip(ctx,c,t,w,h);
- const k=Math.min(26,Math.max(3,Math.round(3+mb*4+d/14))),oM=MB,oF=MBF;MB=oM*Math.min(1,1.45/k);MBF=oF+Math.min(12,mb*1.9);
- for(let i=0;i<k;i++)drawClip(ctx,c,t,w,h,-sh+2*sh*i/(k-1));
- MB=oM;MBF=oF}
+ const k=Math.min(26,Math.max(3,Math.round(3+mb*4+d/14)));
+ /* مسار الحركة بيترسم في طبقة لوحده بالجمع (lighter) وبعدين يتلزق مرة واحدة.
+    الرسم المباشر على الكادر كان بيعتّم الصورة: كل لقطة بتترسم بشفافية صغيرة
+    فوق الأسود فدقة اللون بتضيع مع كل تراكم (الخلفية 31 كانت بتبقى 1). */
+ const cv=ctx.canvas,W=cv.width|0,H=cv.height|0;
+ if(!W||!H)return drawClip(ctx,c,t,w,h);
+ if(MBLAY.width!==W||MBLAY.height!==H){MBLAY.width=W;MBLAY.height=H}
+ const g=MBLAY.getContext("2d");
+ g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation="source-over";g.globalAlpha=1;g.filter="none";g.clearRect(0,0,W,H);
+ let M=null;try{M=ctx.getTransform()}catch(e){M=null}
+ g.setTransform(M||new DOMMatrix([CS||1,0,0,CS||1,0,0]));
+ /* متوسط جاري: أول لقطة كاملة، وكل لقطة بعدها بوزن 1/(i+1) — النتيجة متوسط
+    اللقطات بالظبط (source-over عادي، مش جمع) فالصورة ما بتفتحش ولا بتعتّم. */
+ /* ذيل الحركة الأول (لقطات خفيفة)، وبعده الفريم الحالي كامل في الآخر:
+    كده سطوع الفريم مضمون 100% ومفيش تعتيم من التراكم، والذيل بيبان حوالين
+    حواف العنصر المتحرك — اللي هو بالظبط اللي المفروض يبان. */
+ const oM=MB,oF=MBF;MBF=oF;
+ for(let i=0;i<k;i++){MB=oM/(i+1);drawClip(g,c,t,w,h,-sh+2*sh*i/(k-1));}
+ MB=oM;MBF=oF;
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";
+ ctx.drawImage(MBLAY,0,0);ctx.restore()}
 const LAYC=document.createElement("canvas");
 const BLMODES={normal:"source-over",add:"lighter",screen:"screen",multiply:"multiply",overlay:"overlay",
  "soft-light":"soft-light","hard-light":"hard-light",difference:"difference",exclusion:"exclusion",
@@ -995,18 +1014,10 @@ $("#bAddV").onclick=()=>addTrack("media");$("#bAddA").onclick=()=>addTrack("audi
 $("#bZi").onclick=()=>setZ(S.zoom*1.3);$("#bZo").onclick=()=>setZ(S.zoom/1.3);$("#bFit").onclick=()=>{S.fitTL=true;buildTL();sc.scrollLeft=0;const zi=$("#zoom");if(zi)zi.value=S.zoom};
 $("#bSnapT").onclick=()=>{S.nosnap=!S.nosnap;chromeSet("bSnapT","مغناطيس: "+(S.nosnap?"لا":"نعم"))};
 $("#bKeys").onclick=()=>{
- let m=$("#kOv");if(m){m.remove();return}
- m=document.createElement("div");m.id="kOv";
- m.style.cssText="position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px";
- const rows=[["مسافة","تشغيل/إيقاف"],["S","قص عند المؤشر"],["Q","قص قبل المؤشر"],["W","قص بعد المؤشر"],["R","حذف وسد الفراغ"],["Delete","حذف"],["← →","إطار بإطار (Shift = ثانية)"],["+ / -","تكبير/تصغير التايم لاين"],["Ctrl+Z","تراجع"],["Ctrl+عجلة الماوس","تكبير"]];
- const b=document.createElement("div");
- b.style.cssText="background:#161c26;border:1px solid #ffffff26;border-radius:14px;padding:16px 20px;max-width:min(560px,94vw);max-height:80vh;overflow:auto;direction:rtl;font:700 14px CairoSB,sans-serif;color:#dfe9ff";
- b.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:10px"><b style="font-size:16px">اختصارات</b><button id="kOvX" style="background:#26303f;border:0;color:#dfe9ff;border-radius:8px;padding:4px 12px;cursor:pointer;font:800 15px CairoSB,sans-serif">×</button></div>'+rows.map(r=>'<div style="display:flex;justify-content:space-between;gap:14px;padding:4px 0;border-bottom:1px solid #ffffff10"><span style="color:#9fb3c8">'+r[0]+'</span><span>'+r[1]+'</span></div>').join("");
- m.appendChild(b);document.body.appendChild(m);
- m.onclick=e=>{if(e.target===m)m.remove()};
- b.querySelector("#kOvX").onclick=()=>m.remove();
- const esc=e=>{if(e.key==="Escape"){m.remove();document.removeEventListener("keydown",esc)}};
- document.addEventListener("keydown",esc);
+ /* شاشة اختصارات واحدة بس (gm-keys). الشاشة القديمة دي اتشالت عشان مفيش توثيق مزدوج،
+    وزرار «الاختصارات» بيفتح الشاشة الكاملة اللي فيها كل الأوامر قابلة للتعديل. */
+ try{if(window.GMKEYS&&GMKEYS.keys&&GMKEYS.keys.open){GMKEYS.keys.open();return}}catch(e){}
+ try{if(window.KEYS&&KEYS.open)KEYS.open()}catch(e){}
 };
 $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
 /* شريط التايم لاين: أربعة أزرار أساسية ظاهرة (مسار، مسار صوت، قص، مغناطيس، نص) والباقي مطوي ورا «⋯» */
@@ -1322,25 +1333,12 @@ function _thumbDrain(){
 }
 function _thumbIdleNow(){
  if(_thumbIdle)return;_thumbIdle=true;
- try{ if(window.requestIdleCallback)requestIdleCallback(_thumbDrain,{timeout:600}); else setTimeout(_thumbDrain,120) }
- catch(e){setTimeout(_thumbDrain,120)}
+ setTimeout(_thumbDrain,16)
 }
-function _thumbFlush(){_thumbTimer=0;
- if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
- if(!_thumbGridBox()&&_thumbTries<40){_thumbTries++;setTimeout(_thumbKick,60);return}
- _thumbTries=0;
- const top=-240,bot=(window.innerHeight||800)+240;
- const vis=[],rest=[];
- for(let i=0;i<_thumbQ.length;i++){
-  const cv=_thumbQ[i][0];
-  if(!cv||!cv.isConnected)continue;
-  let r=null;try{r=cv.getBoundingClientRect()}catch(e){}
-  if(r&&(r.width||r.height)&&r.bottom>top&&r.top<bot)vis.push(_thumbQ[i]);else rest.push(_thumbQ[i]);
- }
- _thumbQ=rest;
- const j=_thumbDraw(vis,14);
- if(j<vis.length)_thumbQ=vis.slice(j).concat(_thumbQ);
- if(_thumbQ.length)_thumbIdleNow();else _thumbQ=null}
+function _thumbFlush(){_thumbTimer=0;if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
+ const t0=performance.now();
+ while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();try{it[1](it[0].getContext("2d"),96)}catch(e){}}
+ if(_thumbQ.length)_thumbTimer=setTimeout(_thumbFlush,0);else _thumbQ=null}
 try{if(!window.__thumbHooked){window.__thumbHooked=1;
  document.addEventListener("scroll",function(){_thumbKick()},true);
  window.addEventListener("resize",function(){_thumbKick()})}}catch(e){}
@@ -2414,8 +2412,25 @@ const KFP={x:["أفقي",0,1,.01,.5],y:["رأسي",0,1,.01,.5],sc:["الحجم",
  bl:["بلور",0,40,.5,0],sh:["ظل",0,80,1,0],kb:["كين برنز",0,1,.01,0],vol:["مستوى الصوت",0,2,.01,1]};
 const EASE={lin:["خطي",t=>t],ease:["ناعم",t=>t*t*(3-2*t)],in:["بطيء ثم سريع",t=>t*t*t],out:["سريع ثم بطيء",t=>1-Math.pow(1-t,3)],back:["ارتداد",t=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(t-1,3)+c1*Math.pow(t-1,2)}]};
 function kfBase(c,k){const P=c.p||{};if(k.indexOf("st.")===0){const sp=(c.st&&c.st.params)||{};const v=+sp[k.slice(3)];return isFinite(v)?v:0}if(k.indexOf("fx.")===0){const i=+k.slice(3);return (c.fx&&c.fx[i]&&+c.fx[i].amt)||0}if(k.indexOf("g.")===0){const gk=k.slice(2);return (c.g&&+c.g[gk])||0}if(k==="kx1")return P.kx1??1;if(k==="ky1")return P.ky1??1;if(k==="vol")return P.vol??1;return k==="x"?(P.x??.5):k==="y"?(P.y??.5):k==="sc"?(P.sc??1):k==="op"?(P.op??1):(P[k]||0)}
+/* تماس المنحنى عند المفتاح: مشتق مركزي من المفتاحين الحواليه، بصفر عند الطرفين
+   وبحد 3× ميل الجزء (Fritsch-Carlson) عشان القيمة ما تتجاوزش المفاتيح.
+   النتيجة: الحركة بتعدّي على المفتاح الأوسط بسرعة متصلة بدل ما تقف عنده،
+   ومفتاحين بس بيفضلوا زي ما هما (تخفيف ناعم عند الطرفين). */
+function kfSlope(a,i){const n=a.length;if(n<3||i<=0||i>=n-1)return 0;
+ const dt=a[i+1][0]-a[i-1][0];if(!(dt>1e-6))return 0;
+ const d0=(a[i][1]-a[i-1][1])/Math.max(1e-6,a[i][0]-a[i-1][0]);
+ const d1=(a[i+1][1]-a[i][1])/Math.max(1e-6,a[i+1][0]-a[i][0]);
+ if(d0*d1<=0)return 0;
+ let m=(a[i+1][1]-a[i-1][1])/dt;
+ const lim=3*Math.min(Math.abs(d0),Math.abs(d1));
+ if(Math.abs(m)>lim)m=(m<0?-lim:lim);
+ return m}
+function kfHermite(a,i,lt){const p=a[i],q=a[i+1],dt=Math.max(1e-6,q[0]-p[0]);
+ const u=Math.max(0,Math.min(1,(lt-p[0])/dt)),u2=u*u,u3=u2*u;
+ const m0=(i===0)?0:kfSlope(a,i),m1=(i===a.length-2)?0:kfSlope(a,i+1);
+ return (2*u3-3*u2+1)*p[1]+(u3-2*u2+u)*dt*m0+(-2*u3+3*u2)*q[1]+(u3-u2)*dt*m1}
 function kfVal(c,k,lt){const a=c.kf&&c.kf[k];if(!a||!a.length)return kfBase(c,k);if(lt<=a[0][0])return a[0][1];const L=a[a.length-1];if(lt>=L[0])return L[1];
- for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const f=(EASE[p[2]]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
+ for(let i=0;i<a.length-1;i++){const p=a[i],q=a[i+1];if(lt>=p[0]&&lt<=q[0]){const e=p[2]||"ease";if(e==="ease"||e==="smooth")return kfHermite(a,i,lt);const f=(EASE[e]||EASE.ease)[1]((lt-p[0])/Math.max(1e-6,q[0]-p[0]));return p[1]+(q[1]-p[1])*f}}return L[1]}
 function kfP(c,lt){const o={};for(const k in c.kf)if(c.kf[k]&&c.kf[k].length)o[k]=kfVal(c,k,lt);return o}
 function kfMarks(c){if(!c.kf)return"";const ts=new Set();for(const k in c.kf)(Array.isArray(c.kf[k])?c.kf[k]:[]).forEach(a=>{if(Array.isArray(a)&&a.length>1&&isFinite(+a[0]))ts.add(+a[0].toFixed(2))});return[...ts].map(t=>`<b class="kd" style="left:${t*S.zoom}px"></b>`).join("")}
 let kfEase="ease",kfClip=null;
@@ -6869,15 +6884,29 @@ setInterval(shapeProps,700);
   },true);
   document.addEventListener('mouseleave',hide,true);
   document.addEventListener('scroll',hide,true);
-  function fixCols(){
+  var _LIBCOLS='repeat(auto-fill,minmax(62px,1fr))';
+  /* القيم بتتحط مرة واحدة وبس لما تتغير فعلاً. قبل كده كانت بتتحط كل ٤٠٠ مللي
+     فبتعمل relayout لشبكة فيها أكتر من ألف بلاطة من غير أي داعي — وده كان
+     إحساس «التاب تقيل» وهو مفتوح. */
+  function fixCols(force){
     try{
       var g=document.getElementById('grid');
-      if(g){ g.style.setProperty('grid-template-columns','repeat(auto-fill,minmax(62px,1fr))','important'); g.style.setProperty('gap','5px','important'); g.style.setProperty('padding','6px','important'); }
+      if(g&&(force||g.__libCols!==_LIBCOLS)){
+        g.__libCols=_LIBCOLS;
+        g.style.setProperty('grid-template-columns',_LIBCOLS,'important');
+        g.style.setProperty('gap','5px','important');
+        g.style.setProperty('padding','6px','important');
+      }
       var w=document.getElementById('gmShapeWrap');
-      if(w){ w.style.setProperty('grid-template-columns','repeat(auto-fill,minmax(62px,1fr))','important'); w.style.setProperty('gap','5px','important'); }
+      if(w&&(force||w.__libCols!==_LIBCOLS)){
+        w.__libCols=_LIBCOLS;
+        w.style.setProperty('grid-template-columns',_LIBCOLS,'important');
+        w.style.setProperty('gap','5px','important');
+      }
     }catch(e){}
   }
-  setInterval(fixCols,400); setTimeout(fixCols,1200); setTimeout(fixCols,3000);
+  setInterval(function(){fixCols(false)},2000); setTimeout(function(){fixCols(true)},1200); setTimeout(function(){fixCols(true)},3000);
+  try{window.addEventListener('resize',function(){fixCols(true)})}catch(e){}
   window.gmLibTiles=function(){ return true };
 })();
 

@@ -258,6 +258,10 @@
   /* --- (ج) موشن بلور الكاميرا: بنرسم الكليب كذا مرة بكاميرا مزحوزة شوية،
    *         بنفس وقت الفريم بالظبط (مفيش seek للفيديو) وشفافية مقسومة. --- */
   var camAt0 = null, camShift = null;
+  /* طبقة بلور الكاميرا: الرسم المباشر على الكادر كان بيعتّم الصورة لأن كل لقطة
+     بتترسم بشفافية صغيرة فوق الأسود (دقة اللون بتضيع مع كل تراكم). بنجمع
+     اللقطات في طبقة لوحدها بالجمع (lighter) وبعدين نلزقها مرة واحدة. */
+  var CBL = null;
   function hookCamShift() {
     if (!window.CAM || typeof CAM.at !== 'function' || CAM.at.__gmm) return false;
     var orig = CAM.at;
@@ -290,9 +294,21 @@
       if (c.kf && c.kf.op) return prev.apply(this, arguments); /* شفافية بكيفريم: منقدرش نقسمها */
       var N = Math.round(cl(3 + amt * 9 + d / 18, 3, 14));
       var keep = c.p ? c.p.op : undefined, oldShift = camShift;
+      var cv = ctx.canvas, W = cv ? (cv.width | 0) : 0, H = cv ? (cv.height | 0) : 0;
+      if (!W || !H) return prev.apply(this, arguments);
+      var M = null; try { M = ctx.getTransform(); } catch (e) { M = null; }
+      if (!M) return prev.apply(this, arguments);
+      if (!CBL) CBL = document.createElement('canvas');
+      if (CBL.width !== W || CBL.height !== H) { CBL.width = W; CBL.height = H; }
+      var g = CBL.getContext('2d');
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1; g.filter = 'none'; g.clearRect(0, 0, W, H);
+      g.setTransform(M);
       try {
-        if (c.p) c.p.op = (keep == null ? 1 : keep) / N;
+        /* ذيل الحركة الأول بلقطات خفيفة، والفريم الحالي كامل في الآخر —
+           سطوع الصورة مضمون ومفيش تعتيم من التراكم. */
         for (var i = 0; i < N; i++) {
+          if (c.p) c.p.op = (keep == null ? 1 : keep) / (i + 1);
           var u = i / (N - 1);
           var z = A.z + (B.z - A.z) * u;
           camShift = {
@@ -301,12 +317,16 @@
             z: base.z ? (z / base.z - 1) : 0,
             r: ((A.rot || 0) + ((B.rot || 0) - (A.rot || 0)) * u) - (base.rot || 0)
           };
-          try { prev.call(this, ctx, c, t, w, h); } catch (e) {}
+          try { prev.call(this, g, c, t, w, h); } catch (e) {}
         }
       } finally {
         camShift = oldShift;
         if (c.p) { if (keep === undefined) delete c.p.op; else c.p.op = keep; }
       }
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
+      try { ctx.drawImage(CBL, 0, 0); } finally { ctx.restore(); }
     };
     copyFlags(prev, drawClipMB);
     drawClipMB.__gmmCB = 1;

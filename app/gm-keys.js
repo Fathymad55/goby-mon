@@ -65,7 +65,7 @@
   cmd('dup', 'edit', 'تكرار', ['Ctrl+KeyD', 'Ctrl+Shift+KeyD'], function () { F('dup'); });
   cmd('selectAll', 'edit', 'تحديد كل العناصر', ['Ctrl+KeyA'], function () { F('selectAllClips'); });
   cmd('del', 'edit', 'حذف', ['Delete', 'Backspace'], function () { F('delSel'); });
-  cmd('ripple', 'edit', 'حذف وسد الفراغ', ['Shift+Delete'], function () { F('ripple'); });
+  cmd('ripple', 'edit', 'حذف وسد الفراغ', ['Shift+Delete', 'KeyR'], function () { F('ripple'); });
   cmd('split', 'edit', 'تقسيم عند المؤشر', ['KeyS'], function () { F('split'); });
   cmd('trimL', 'edit', 'قص أول العنصر للمؤشر', ['KeyQ'], function () { F('trimTo', ['l']); });
   cmd('trimR', 'edit', 'قص آخر العنصر للمؤشر', ['KeyW'], function () { F('trimTo', ['r']); });
@@ -275,7 +275,7 @@
       if (idx < states.length - 1) { states.length = idx + 1; keys.length = idx + 1; labels.length = idx + 1; stamps.length = idx + 1; }
       states.push(j); keys.push(kk); labels.push(lab); stamps.push(Date.now()); idx = states.length - 1;
       trim(); paintBtns();
-      try { if (vers) vers.tick(); } catch (e) {}
+      try { if (vers) { vers.tick(); if (vers.schedule) vers.schedule(); } } catch (e) {}
       return true;
     }
 
@@ -453,6 +453,31 @@
       lastJson = k; lastAt = Date.now();
       save('auto', 'حفظ تلقائي').then(function (r) { if (r) lastMsg = 'اتحفظت نسخة تلقائية ' + dayClock(r.ts); paintBadge(); });
     }
+    /* حفظ فوري بعد 3 ثواني من آخر تعديل: بيتكتب في سجل واحد ثابت (ver:live)
+       بدل ما يعمل نسخة كل تعديل، وكمان بيحدّث لقطة localStorage اللي البرنامج
+       بيسترجع منها أول ما يفتح — فالفقد بعد أي قفل مفاجئ بيبقى 3 ثواني مش 60. */
+    var liveTimer = null, LIVE = 'ver:live';
+    function liveSave() {
+      var p = P(); if (!p) return Promise.resolve(null);
+      var o = HIST.snapObj(); if (!o) return Promise.resolve(null);
+      var rec = {
+        id: LIVE, prof: p.profId(), name: 'آخر حالة', kind: 'auto', ts: Date.now(),
+        json: JSON.stringify(o), w: o.w, h: o.h, dur: o.dur, clips: (o.clips || []).length,
+        media: (o.m || []).map(function (n) { return { name: n }; }), th: thumb()
+      };
+      try {
+        var raw = G('ser');
+        localStorage.setItem('montage-autosave', typeof raw === 'function' ? raw() : JSON.stringify(o));
+      } catch (e) {}
+      return p.put('projects', rec).then(function () {
+        lastAt = Date.now(); lastMsg = 'اتحفظت نسخة ' + dayClock(rec.ts); paintBadge(); return rec;
+      }).catch(function () { return null; });
+    }
+    function schedule() {
+      if (!+cfg.every) return;              /* الحفظ التلقائي مقفول من الإعدادات */
+      clearTimeout(liveTimer);
+      liveTimer = setTimeout(function () { liveTimer = null; liveSave(); }, 3000);
+    }
     function paintBadge() {
       var b = document.getElementById('gmSaveBadge');
       if (b) b.textContent = lastMsg || ('حفظ تلقائي كل ' + (cfg.every ? cfg.every + 'ث' : '— مغلق'));
@@ -480,6 +505,7 @@
     }
     return {
       save: save, list: list, remove: remove, restore: restore, tick: tick, paintBadge: paintBadge,
+      schedule: schedule, liveSave: liveSave,
       cfg: cfg, cfgSave: cfgSave, get lastAt() { return lastAt; }, get lastMsg() { return lastMsg; }, log: LOG, statusText: statusText
     };
   })();

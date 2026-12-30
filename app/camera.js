@@ -9,13 +9,30 @@ const CAM=(()=>{
  const K=()=>{const c=tgt();if(c)return c.camK||(c.camK=[]);return S.camK||(S.camK=[])};
  const cur=()=>{const c=tgt();if(c)return c.cam||(c.cam={x:S.w/2,y:S.h/2,z:1,rot:0});return S.cam||(S.cam={x:S.w/2,y:S.h/2,z:1,rot:0})};
  const ease=u=>u*u*(3-2*u);
+ /* نفس منطق الكيفريمات: الكاميرا بتعدّي على المفتاح الأوسط بسرعة متصلة (هيرميت
+    بمشتق مركزي)، وتخفيف لطيف عند أول مفتاح وآخره. مفتاحين = نفس النعومة القديمة بالظبط. */
+ function camSlope(s,j,key,dflt){const n=s.length;if(n<3||j<=0||j>=n-1)return 0;
+  const dt=s[j+1].t-s[j-1].t;if(!(dt>1e-6))return 0;
+  const v0=(s[j-1][key]===undefined?dflt:+s[j-1][key]),v1=(s[j+1][key]===undefined?dflt:+s[j+1][key]);
+  const d0=(s[j][key]===undefined?dflt:+s[j][key])-v0, d1=v1-(s[j][key]===undefined?dflt:+s[j][key]);
+  if(d0*d1<=0)return 0;
+  let m=(v1-v0)/dt;
+  const lim=3*Math.min(Math.abs(d0)/Math.max(1e-6,s[j].t-s[j-1].t),Math.abs(d1)/Math.max(1e-6,s[j+1].t-s[j].t));
+  if(Math.abs(m)>lim)m=(m<0?-lim:lim);
+  return m}
  function at(t,k){
   k=k||S.camK||[];if(!k.length)return null;
   const s=k.slice().sort((a,b)=>a.t-b.t);
   if(t<=s[0].t)return Object.assign({},s[0]);
   const L=s[s.length-1];if(t>=L.t)return Object.assign({},L);
   for(let i=0;i<s.length-1;i++){const a=s[i],b=s[i+1];
-   if(t>=a.t&&t<=b.t){const u=ease((t-a.t)/((b.t-a.t)||1));return{t,x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u,rot:a.rot+(b.rot-a.rot)*u}}}
+   if(t>=a.t&&t<=b.t){
+    const dt=Math.max(1e-6,b.t-a.t),u=Math.max(0,Math.min(1,(t-a.t)/dt)),u2=u*u,u3=u2*u;
+    const h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
+    const ch=(key,dflt)=>{const av=(a[key]===undefined?dflt:+a[key]),bv=(b[key]===undefined?dflt:+b[key]);
+     const m0=(i===0)?0:camSlope(s,i,key,dflt),m1=(i===s.length-2)?0:camSlope(s,i+1,key,dflt);
+     return h00*av+h10*dt*m0+h01*bv+h11*dt*m1};
+    return{t,x:ch("x",S.w/2),y:ch("y",S.h/2),z:ch("z",1),rot:ch("rot",0)}}}
   return Object.assign({},L);
  }
  function kfAdd(){const c=cur();K().push({t:+(S.t||0).toFixed(3),x:c.x,y:c.y,z:c.z,rot:c.rot});K().sort((a,b)=>a.t-b.t);toast("كيفريم كاميرا عند "+S.t.toFixed(2)+" ث");ui()}

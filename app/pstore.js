@@ -156,9 +156,10 @@
   panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
   <p class="ds-note" style="margin:4px 0">كل المشاريع محفوظة على الجهاز ده بس (من غير حساب ولا سيرفر).${est}</p>
   <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
-  <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn" id="psNew">مشروع جديد</button><button class="ds-btn pri" id="psNew3D">مشروع 3D</button></div>
+  <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn pri" id="psNew">مشروع جديد</button><button class="ds-btn" id="psNew3D">مشروع 3D</button></div>
   ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
   <div class="ds-acts"><button class="ds-btn" id="psExp">تصدير المشروع كملف</button><button class="ds-btn" id="psImp">استيراد ملف مشروع</button><input type="file" id="psImpF" accept=".gobymon" style="display:none"></div>
+  <div style="margin:0 0 8px"><button class="ds-btn" id="psDemo" style="font-size:11px;padding:2px 8px;opacity:.75" title="يفتح المشروع التجريبي اللي بيشرح البرنامج">المشروع التجريبي</button></div>
   <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
   ${A&&A.clips>0?`<label class="ds-lab">الحفظ التلقائي</label>${row(Object.assign({},A,{name:"حفظ تلقائي"}),true)}`:""}
   <label class="ds-lab" style="margin-top:8px">نسخ احتياطية تلقائية (قبل الفتح / مشروع جديد / الكتابة فوق)</label>${B.length?B.map(p=>row(p,true)).join(""):'<p class="ds-note">مفيش نسخ بعد.</p>'}</div>`;
@@ -169,6 +170,7 @@
   q("#psSaveAs").onclick=act(async()=>{await saveAs(nm());toast("اتحفظ باسم «"+cur.name+"»")});
   q("#psNew").onclick=act(async()=>{await newProject()});
  const n3=q("#psNew3D");if(n3)n3.onclick=act(async()=>{await newProject();setTimeout(()=>{try{window.start3DProject&&window.start3DProject()}catch(e){}},250)});
+  const dm=q("#psDemo");if(dm)dm.onclick=act(async()=>{await newProject();try{if(typeof demo==="function")demo()}catch(e){}paint()});
   q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");const r=await save(n);const b=await exportRec(r);dl(b,n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon");toast("اتصدّر "+(b.size/1048576).toFixed(1)+" MB")});
   q("#psImp").onclick=()=>q("#psImpF").click();
   q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"» (اتضاف للمشاريع، افتحه من القائمة)")});
@@ -185,6 +187,18 @@
  migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ /* الإقلاع: يفتح آخر مشروع اشتغل عليه المستخدم بدل ما يفضل على الديمو.
+    القرار بالوقت: لو الحالة اللي اترجعت من الجلسة اللي فاتت أحدث من المشروع المحفوظ،
+    بنسيبها هي (هي آخر شغل فعلاً)؛ غير كده بنفتح المشروع. */
+ setTimeout(async function(){try{
+  const id=(function(){try{return localStorage.getItem("gm_cur")}catch(e){return null}})();
+  if(!id)return;
+  const r=await get("projects",id);if(!r||!r.json)return;
+  let cur=null;try{cur=JSON.parse(localStorage.getItem("montage-autosave")||"null")}catch(e){}
+  const curTs=(cur&&+cur.ts)||0;
+  if(cur&&!cur.demo&&curTs>(+r.ts||0))return;      /* فيه شغل أحدث على الشاشة — منلمسوش */
+  await openRec(r,true);toast("اتفتح آخر مشروع: «"+(r.name||"")+"»");
+ }catch(e){}},2600);
  window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();
