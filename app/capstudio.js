@@ -1,0 +1,818 @@
+/* capstudio.js — استوديو الكابشن والنصوص (شغل بيتنا، من غير مكتبات).
+   بيغطي:
+   1) ستايل كابشن لكل مشروع (خط، حجم، لون، ظل، خلفية، حد، مكان) بيتحفظ مع المشروع في S.capStyle.
+   2) توقيت الكلمة: الكلام بيظهر كلمة كلمة مع الصوت، مفيش نص قبل ما يتقال، وبحد أقصى ٤ كلمات على الشاشة.
+   3) استيراد SRT و VTT ولصق نص عادي، والتقسيم التلقائي على الجمل.
+   4) لوحة خطوط عربية جاهزة (Cairo Black، Tajawal، Lalezar وغيرهم) وتحميل خط من جهاز المستخدم.
+   5) توقيت تلقائي من الصوت: بنحلل الصوت ونطلع مقاطع الكلام والسكتات، وبعدين نوزّع الكلمات عليها.
+
+   كل الدوال بتتنادي وقت الاستخدام (مش وقت التحميل) عشان الموديول يشتغل مهما كان ترتيب الملفات.
+*/
+(function(){
+ if(window.CAPSTUDIO)return;
+
+ /* ===== 1) ستايل المشروع ===== */
+ const DEF={
+  font:"Cairo Black",size:64,col:"#ffffff",
+  pill:"#000000b3",pillOn:true,           /* الخلفية (الكبسولة) */
+  stroke:"",sw:.12,                        /* الحد الخارجي */
+  shc:"#000000",shb:.18,shy:.06,shx:0,     /* الظل */
+  al:"c",lh:1.3,weight:900,it:false,
+  anim:"fadeUp",animD:.22,
+  y:.8,x:.5,cm:"line",                    /* cm: line = السطر كامل والكلمات بتظهر واحدة واحدة */
+  maxWords:4                               /* أقصى كلمات على الشاشة */
+ };
+ const KEYS=Object.keys(DEF);
+ function clampN(v,a,b){v=+v;if(!isFinite(v))v=a;return Math.max(a,Math.min(b,v))}
+ function hexA(hex,a){ /* "#rrggbb" + شفافية -> #rrggbbaa */
+  const m=/^#?([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)return hex;
+  const al=Math.round(clampN(a,0,1)*255).toString(16).padStart(2,"0");
+  return "#"+m[1].toLowerCase()+al;
+ }
+ function splitA(col){ /* "#rrggbbaa" -> {hex, a} */
+  const s=String(col||"");
+  const m8=/^#?([0-9a-f]{6})([0-9a-f]{2})$/i.exec(s);
+  if(m8)return{hex:"#"+m8[1].toLowerCase(),a:parseInt(m8[2],16)/255};
+  const m6=/^#?([0-9a-f]{6})$/i.exec(s);
+  if(m6)return{hex:"#"+m6[1].toLowerCase(),a:1};
+  return{hex:"#000000",a:1};
+ }
+ function style(){
+  if(!S.capStyle||typeof S.capStyle!=="object")S.capStyle={};
+  const o={};for(const k of KEYS)o[k]=S.capStyle[k]!==undefined?S.capStyle[k]:DEF[k];
+  o.maxWords=clampN(o.maxWords,1,4);
+  return o;
+ }
+ function setStyle(patch,opt){
+  opt=opt||{};
+  const st=style();
+  for(const k in patch)if(KEYS.includes(k))st[k]=patch[k];
+  S.capStyle=st;
+  try{S.dirty=true}catch(e){}
+  if(opt.apply==="all")applyTo(clipList("all"));
+  else if(opt.apply==="sel")applyTo(clipList("sel"));
+  if(opt.apply==="all"||opt.apply==="sel"){try{buildTL();insp()}catch(e){}}
+  try{req()}catch(e){}
+  return st;
+ }
+ /* خصائص الكليب اللي بتخص الستايل (الستايل نفسه مالوش دعوة بمكان الكليب في الزمن) */
+ function styleProps(st){
+  const p={
+   font:st.font,size:st.size,col:st.col,al:st.al,lh:st.lh,weight:st.weight,it:!!st.it,
+   anim:st.anim,animD:st.animD,cm:st.cm,y:st.y,x:st.x,
+   pill:st.pillOn?st.pill:null,
+   shc:st.shc,shb:st.shb,shy:st.shy,shx:st.shx
+  };
+  if(st.stroke)p.stroke=st.stroke;else delete p.stroke;
+  if(st.stroke)p.sw=st.sw;
+  return p;
+ }
+ function isCap(c){return c&&c.type==="text"&&c.cap}
+ function clipList(which){
+  const all=(S.clips||[]).filter(isCap);
+  if(which==="sel"){const s=sel();if(s&&isCap(s))return[s];
+   const ms=(S.msel||[]).map(id=>clipById(id)).filter(isCap);if(ms.length)return ms;
+   return[]}
+  return all;
+ }
+ function applyTo(list){
+  if(!list||!list.length)return 0;
+  const st=style();
+  snap();
+  list.forEach(c=>{
+   const keepY=c.p&&c.p.y!==undefined?c.p.y:st.y, keepX=c.p&&c.p.x!==undefined?c.p.x:st.x;
+   c.p=Object.assign({},c.p||{},styleProps(st),{y:keepY,x:keepX});
+   if(!c.words||!c.words.length)c.words=spread(c.text,c.dur).map(w=>({s:w.s,t:w.t,d:w.d}));
+   c.cap=true;
+  });
+  try{buildTL();insp();req()}catch(e){}
+  return list.length;
+ }
+
+ /* ===== 2) تقسيم النص وتوقيت الكلمة ===== */
+ const SENT_END=/[.!?؟۔…]+$/;
+ const SOFT=/[،,؛;:]$/;
+ function norm(t){return String(t||"").replace(/\u00a0/g," ").replace(/[\u200b\u200e\u200f]/g,"").replace(/\s+/g," ").trim()}
+ function words(t){return norm(t).split(" ").filter(Boolean)}
+ /* تقسيم على الجمل: نقطة/علامة استفهام/تعجب/نقطتين، وبعدين فواصل لو الجملة طويلة */
+ function sentences(t){
+  const s=norm(t);
+  if(!s)return[];
+  return s.split(/(?<=[.!?؟۔…])\s+|(?<=[؛:]\s)/).map(x=>norm(x)).filter(Boolean);
+ }
+ /* صفحة كابشن = مقطع بيتعرض مرة واحدة، وبحد أقصى maxWords كلمة */
+ function pages(text,maxWords){
+  const M=clampN(maxWords,1,4);
+  const out=[];
+  const pack=(ws)=>{ /* تعبئة كلمات في صفحات من غير ما نسيّب كلمة لوحدها */
+   let i=0;
+   while(i<ws.length){
+    const rest=ws.length-i;
+    let take=Math.min(M,rest);
+    if(rest-take===1&&take>1)take--;         /* لو هيتبقى كلمة واحدة لوحدها، نقلّل واحدة */
+    out.push(ws.slice(i,i+take).join(" "));
+    i+=take;
+   }
+  };
+  for(const sent of sentences(text)){
+   const ws=sent.split(" ");
+   if(ws.length<=M){out.push(sent);continue}
+   /* جملة طويلة: نقسّمها على الفواصل الأول */
+   const parts=sent.split(/(?<=[،,؛;:])\s+/).map(norm).filter(Boolean);
+   let buf=[];
+   for(const part of parts){
+    const pw=part.split(" ");
+    if(buf.length+pw.length<=M){buf=buf.concat(pw);continue}
+    if(buf.length){pack(buf);buf=[]}
+    if(pw.length<=M)buf=pw;else pack(pw);
+   }
+   if(buf.length)pack(buf);
+  }
+  return out.filter(Boolean);
+ }
+ /* توزيع كلمات على نافذة زمنية: كل كلمة بتاخد وقت بنسبة طولها */
+ function spread(text,t0,t1){
+  const ws=words(text);
+  if(!ws.length)return[];
+  t0=Math.max(0,+t0||0);
+  const span=Math.max(0.2,(+t1||0)-t0);
+  const W=ws.reduce((a,w)=>a+Math.max(2,w.length)+1,0);
+  let t=t0;const out=[];
+  for(const w of ws){
+   const d=Math.max(0.1,(Math.max(2,w.length)+1)/W*span);
+   out.push({s:w,t:+t.toFixed(3),d:+d.toFixed(3)});
+   t+=d;
+  }
+  return out;
+ }
+ /* كليب كابشن من صفحة نص + نافذة زمنية */
+ function makeClip(page,t0,t1,opt){
+  opt=opt||{};
+  const st=style();
+  const ws=spread(page,t0,t1);
+  if(!ws.length)return null;
+  const start=ws[0].t;
+  const end=Math.max(start+0.25,ws[ws.length-1].t+ws[ws.length-1].d);
+  const clip={type:"text",track:"text",text:page,start:+start.toFixed(3),dur:+(end-start).toFixed(3),
+   cap:true,words:ws.map(w=>({s:w.s,t:+(w.t-start).toFixed(3),d:w.d})),
+   p:Object.assign({},styleProps(st),{y:st.y,x:st.x})};
+  if(opt.name)clip.name=opt.name;
+  return clip;
+ }
+ /* توزيع نص كامل على نافذة زمنية واحدة (لما مفيش تحليل صوت) */
+ function distributeText(text,t0,t1,opt){
+  const st=style();
+  const pg=pages(text,st.maxWords);
+  if(!pg.length)return[];
+  const W=pg.map(p=>words(p).reduce((a,w)=>a+Math.max(2,w.length)+1,0));
+  const Wsum=W.reduce((a,b)=>a+b,0)||1;
+  const span=Math.max(0.5,(+t1||0)-(+t0||0));
+  let t=+t0||0;const clips=[];
+  pg.forEach((p,i)=>{
+   const d=Math.max(0.35,W[i]/Wsum*span);
+   const c=makeClip(p,t,t+d,opt);
+   if(c)clips.push(c);
+   t+=d;
+  });
+  return clips;
+ }
+ function addClips(list,opt){
+  opt=opt||{};
+  if(!list.length)return 0;
+  snap();
+  list.forEach(c=>{try{addClip(c,false)}catch(e){}});
+  try{buildTL();req();insp()}catch(e){}
+  if(!opt.quiet)toast("اتضاف "+list.length+" كابشن");
+  return list.length;
+ }
+
+ /* ===== 3) استيراد SRT / VTT / نص عادي ===== */
+ function tsSec(h,m,s,ms){
+  const f=String(ms||"0").padEnd(3,"0").slice(0,3);
+  return (+h||0)*3600+(+m||0)*60+(+s||0)+ (+f)/1000;
+ }
+ const TSLINE=/(?:(\d{1,3}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})\s*-->\s*(?:(\d{1,3}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})/;
+ function cleanSub(t){
+  return norm(String(t||"")
+   .replace(/<br\s*\/?>/gi," ")
+   .replace(/<[^>]*>/g," ")            /* وسوم VTT زي <c> و <00:00:01.000> */
+   .replace(/\{\\[^}]*\}/g," "));      /* وسوم ASS لو حد لصقها */
+ }
+ function parseSubs(txt){
+  const raw=String(txt||"").replace(/\r\n?/g,"\n");
+  const isVTT=/^\s*WEBVTT/.test(raw);
+  const blocks=raw.split(/\n{2,}/);
+  const cues=[];
+  for(const b of blocks){
+   const lines=b.split("\n").filter(l=>l.trim()!=="");
+   if(!lines.length)continue;
+   if(/^(WEBVTT|NOTE|STYLE|REGION)\b/i.test(lines[0].trim())&&!/-->/.test(lines[0]))continue;
+   let ti=lines.findIndex(l=>TSLINE.test(l));
+   if(ti<0)continue;
+   const m=TSLINE.exec(lines[ti]);
+   const s=tsSec(m[1]||0,m[2],m[3],m[4]), e=tsSec(m[5]||0,m[6],m[7],m[8]);
+   const body=cleanSub(lines.slice(ti+1).join(" "));
+   if(body&&e>s)cues.push({start:+s.toFixed(3),end:+e.toFixed(3),text:body});
+  }
+  cues.sort((a,b)=>a.start-b.start);
+  /* لو فيه تراكب: نقصّر النهاية عند بداية اللي بعده */
+  for(let i=0;i<cues.length-1;i++)if(cues[i].end>cues[i+1].start)cues[i].end=Math.max(cues[i].start+0.08,cues[i+1].start-0.01);
+  const fmt=cues.length?(isVTT?"vtt":"srt"):"text";
+  return {format:fmt,cues};
+ }
+ /* تحويل السطور المستوردة لكابشنات بستايل المشروع، مع احترام حد ٤ كلمات */
+ function importSubs(txt,opt){
+  opt=opt||{};
+  const st=style();
+  const M=clampN(opt.maxWords||st.maxWords,1,4);
+  const pr=parseSubs(txt);
+  let list=[];
+  if(pr.cues.length){
+   for(const cue of pr.cues){
+    const pg=pages(cue.text,M);
+    if(!pg.length)continue;
+    const W=pg.map(p=>words(p).reduce((a,w)=>a+Math.max(2,w.length)+1,0));
+    const Ws=W.reduce((a,b)=>a+b,0)||1;
+    let t=cue.start;
+    pg.forEach((p,i)=>{
+     const d=Math.max(0.2,W[i]/Ws*(cue.end-cue.start));
+     const c=makeClip(p,t,Math.min(cue.end,t+d));
+     if(c)list.push(c);
+     t+=d;
+    });
+   }
+  }else{
+   /* نص عادي: من المؤشر، بسرعة قراءة تقريبية (~13 حرف/ثانية) أو على مدة الصوت المحدد */
+   let t0=+(opt.startAt!==undefined?opt.startAt:S.t)||0, span=opt.span||0;
+   const all=norm(txt);
+   if(!all)return{added:0,format:"text"};
+   if(!span)span=Math.max(1.5,words(all).reduce((a,w)=>a+w.length+1,0)/13);
+   list=distributeText(all,t0,t0+span);
+  }
+  const n=addClips(list,{quiet:true});
+  if(!opt.quiet)toast("اتضاف "+n+" كابشن"+(pr.cues.length?" من "+(pr.format==="vtt"?"VTT":"SRT"):" من النص"));
+  return {added:n,format:pr.format,cues:pr.cues.length};
+ }
+
+ /* ===== 5) تحليل الصوت: مقاطع الكلام والسكتات ===== */
+ function mono(buf){
+  const ch=buf.numberOfChannels||1,n=buf.length;
+  if(ch===1)return buf.getChannelData(0);
+  const out=new Float32Array(n);
+  for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)out[i]+=d[i]/ch}
+  return out;
+ }
+ function vad(buf,opt){
+  opt=opt||{};
+  const sr=buf.sampleRate||48000, d=mono(buf), n=d.length;
+  const fr=Math.max(32,Math.round(sr*0.02)), frames=Math.floor(n/fr);
+  if(!frames)return{segs:[],dur:n/sr,speech:0,thr:0};
+  const rms=new Float32Array(frames);
+  for(let f=0;f<frames;f++){
+   let s=0;const o=f*fr;
+   for(let i=0;i<fr;i++){const v=d[o+i];s+=v*v}
+   rms[f]=Math.sqrt(s/fr);
+  }
+  const sorted=Array.from(rms).sort((a,b)=>a-b);
+  const pct=p=>sorted[Math.min(sorted.length-1,Math.max(0,Math.round(p*(sorted.length-1))))];
+  const noise=pct(0.2), peak=pct(0.95);
+  const thr=Math.max(peak*0.07, noise+(peak-noise)*0.16);
+  const enter=thr, exit=thr*0.62;
+  const minLen=opt.minLen||0.09, mergeGap=opt.mergeGap||0.18;
+  const segs=[];
+  let inS=false,st=0;
+  for(let f=0;f<frames;f++){
+   const v=rms[f];
+   if(!inS&&v>=enter){inS=true;st=f}
+   else if(inS&&v<exit){inS=false;segs.push([st,f])}
+  }
+  if(inS)segs.push([st,frames]);
+  /* دمج المقاطع القريبة وشيل القصير جدًا (نقرات) */
+  const merged=[];
+  for(const s of segs){
+   const last=merged[merged.length-1];
+   if(last&&(s[0]-last[1])*0.02<mergeGap)last[1]=s[1];
+   else merged.push([s[0],s[1]]);
+  }
+  const out=merged.filter(s=>(s[1]-s[0])*0.02>=minLen)
+   .map(s=>({start:+(s[0]*0.02).toFixed(3),end:+(s[1]*0.02).toFixed(3)}));
+  const speech=out.reduce((a,s)=>a+(s.end-s.start),0);
+  return{segs:out,dur:+(n/sr).toFixed(3),speech:+speech.toFixed(3),thr:+thr.toFixed(5),noise:+noise.toFixed(5),peak:+peak.toFixed(5)};
+ }
+ /* توزيع صفحات الكابشن على مقاطع الكلام: كل صفحة بتاخد حتة من الكلام بنسبة طولها،
+    وبداية كل صفحة بتتلزق في بداية مقطع كلام لو قريبة منه. */
+ function alignPages(pg,segs){
+  if(!pg.length||!segs.length)return[];
+  const W=pg.map(p=>words(p).reduce((a,w)=>a+Math.max(2,w.length)+1,0));
+  const Ws=W.reduce((a,b)=>a+b,0)||1;
+  const speech=segs.reduce((a,s)=>a+(s.end-s.start),0);
+  const out=[];let si=0,cursor=segs[0].start;
+  for(let i=0;i<pg.length;i++){
+   let need=speech*W[i]/Ws;
+   const t0=cursor;let t1=t0;
+   while(need>1e-6&&si<segs.length){
+    const s=segs[si];
+    if(cursor<s.start)cursor=s.start;
+    const avail=s.end-cursor;
+    if(avail<=1e-6){si++;continue}
+    const take=Math.min(avail,need);
+    t1=cursor+take;cursor=t1;need-=take;
+    if(cursor>=s.end-1e-6)si++;
+   }
+   if(t1<=t0+0.05)t1=t0+Math.max(0.25,0.35);
+   out.push({t0,t1});
+  }
+  /* لزق البدايات في بداية مقطع كلام */
+  for(let i=0;i<out.length;i++){
+   const s=segs.find(s=>s.start>=out[i].t0-0.16&&s.start<out[i].t0+0.16);
+   if(s&&(i===0||s.start>=out[i-1].t0+0.2))out[i].t0=s.start;
+   if(out[i].t1<=out[i].t0+0.05)out[i].t1=out[i].t0+0.3;
+  }
+  return out;
+ }
+ /* التوقيت التلقائي: نص + صوت -> كابشنات موزّعة على الكلام */
+ function autoTime(text,opt){
+  opt=opt||{};
+  const st=style();
+  const pg=pages(text,clampN(opt.maxWords||st.maxWords,1,4));
+  if(!pg.length)throw new Error("مفيش نص");
+  const ana=opt.analysis||null;
+  if(!ana||!ana.segs||!ana.segs.length)throw new Error("مفيش مقاطع كلام في التحليل");
+  const offset=+opt.offset||0;
+  const segs=ana.segs.map(s=>({start:s.start+offset,end:s.end+offset}));
+  const wins=alignPages(pg,segs);
+  const list=[];
+  pg.forEach((p,i)=>{
+   const c=makeClip(p,wins[i].t0,wins[i].t1);
+   if(c)list.push(c);
+  });
+  return list;
+ }
+ /* ===== تصحيح مشاريع قديمة: كل كابشن فيه أكتر من ٤ كلمات بيتقسّم ===== */
+ function enforceMaxWords(which){
+  const st=style(),M=clampN(st.maxWords,1,4);
+  const list=clipList(which||"all").filter(c=>words(c.text).length>M);
+  if(!list.length)return 0;
+  snap();
+  let made=0;
+  for(const c of list){
+   const pg=pages(c.text,M);
+   if(pg.length<2)continue;
+   const W=pg.map(p=>words(p).reduce((a,w)=>a+Math.max(2,w.length)+1,0));
+   const Ws=W.reduce((a,b)=>a+b,0)||1;
+   let t=c.start;const news=[];
+   pg.forEach((p,i)=>{
+    const d=Math.max(0.25,W[i]/Ws*c.dur);
+    const nc=makeClip(p,t,t+d);
+    if(nc){nc.p=Object.assign({},c.p,{y:c.p.y,x:c.p.x});news.push(nc)}
+    t+=d;
+   });
+   const idx=S.clips.indexOf(c);
+   if(idx<0)continue;
+   S.clips.splice(idx,1);
+   news.forEach(nc=>{nc.id=S.uid++;S.clips.push(nc);made++});
+  }
+  try{buildTL();req();insp()}catch(e){}
+  return made;
+ }
+
+
+ /* ===== 4) الخطوط العربية ===== */
+ const AR_FONTS=[
+  ["Cairo Black","كايرو بلاك (الافتراضي)"],["Cairo","كايرو"],["Tajawal","تجوال"],["Lalezar","لاليزار"],
+  ["Almarai","المراعي"],["Amiri","أميري"],["Changa","تشانجا"],["El Messiri","المسيري"],
+  ["Reem Kufi","ريم كوفي"],["Noto Kufi Arabic","نوتو كوفي"],["Noto Naskh Arabic","نوتو نسخ"],
+  ["Noto Sans Arabic","نوتو سانس"],["Alexandria","إسكندرية"],["Baloo Bhaijaan 2","بالو"],
+  ["Readex Pro","ريدكس"],["Aref Ruqaa","عارف رقعة"],["Rakkas","رقّاص"],["Jomhuria","جمهورية"],
+  ["Lemonada","ليمونادة"],["Kufam","كوفام"],["Marhey","مرحّي"],["Blaka","بلاكا"]
+ ];
+ function fontReady(fam){
+  try{return document.fonts.check('900 40px "'+fam+'"')||document.fonts.check('400 40px "'+fam+'"')}catch(e){return false}
+ }
+ async function loadFont(fam){
+  try{await document.fonts.load('900 40px "'+fam+'"');await document.fonts.load('700 40px "'+fam+'"');await document.fonts.load('400 40px "'+fam+'"')}catch(e){}
+  return fontReady(fam);
+ }
+ function customFonts(){
+  const set=new Set(AR_FONTS.map(x=>x[0]));
+  return ((S&&S.fonts)||[]).filter(f=>!set.has(f));
+ }
+ async function uploadFont(file){
+  const nm=String(file.name||"خط").replace(/\.\w+$/,"");
+  const buf=await file.arrayBuffer();
+  const ff=new FontFace(nm,buf);await ff.load();document.fonts.add(ff);
+  try{if(!S.fonts.includes(nm))S.fonts.push(nm)}catch(e){}
+  return nm;
+ }
+
+ /* ===== الواجهة ===== */
+ let ov=null, cvP=null, playT=0, playing=false, lastAna=null, lastSrc=null;
+ const $=s=>document.querySelector(s);
+ function el(tag,css,html){const e=document.createElement(tag);if(css)e.style.cssText=css;if(html!==undefined)e.innerHTML=html;return e}
+ function css(){
+  if(document.getElementById("csCss"))return;
+  const st=el("style","","");
+  st.id="csCss";
+  st.textContent=`
+  #csOv{position:fixed;inset:0;z-index:9600;background:#000b;display:flex;align-items:center;justify-content:center;padding:10px;direction:rtl}
+  #csBox{width:min(1060px,97vw);height:min(780px,93vh);display:flex;flex-direction:column;background:linear-gradient(165deg,#1b2130,#10141c);border:1px solid #ffffff22;border-radius:18px;box-shadow:0 24px 70px #000d;overflow:hidden;color:#e8eefc;font:600 13px/1.5 Cairo,Tajawal,sans-serif}
+  #csHead{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #ffffff17;background:#151b26}
+  #csHead b{font-size:15px}
+  #csHead .sub{font-size:11.5px;color:#93a3c4}
+  #csBody{flex:1;display:grid;grid-template-columns:1fr 440px;gap:0;min-height:0}
+  #csLeft{display:flex;flex-direction:column;gap:8px;padding:10px;border-inline-start:1px solid #ffffff12;overflow:auto}
+  #csRight{display:flex;flex-direction:column;gap:8px;padding:10px;overflow:auto}
+  #csPvWrap{background:#0b0f16;border:1px solid #ffffff1a;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px}
+  #csPv{width:100%;height:auto;border-radius:10px;display:block;background:#000}
+  .csSec{background:#161d29;border:1px solid #ffffff14;border-radius:14px;padding:8px 10px}
+  .csSec>h4{margin:0 0 8px;font-size:13px;color:#cfe0ff;display:flex;align-items:center;gap:6px}
+  .csSec>h4 i{font-style:normal;background:#24406b;color:#bcd8ff;border-radius:7px;padding:1px 7px;font-size:11px}
+  .csRow{display:flex;gap:7px;align-items:center;margin:4px 0;flex-wrap:nowrap;min-width:0}
+  .csRow>label{flex:0 0 96px;font-size:12px;color:#9fb3d0}
+  .csRow>input[type=range]{flex:1 1 auto;min-width:60px}
+  .csRow>input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;margin:0}
+  .csRow>input[type=color]{width:38px;height:26px;padding:0;border:1px solid #ffffff2a;border-radius:6px;background:#0b0f16}
+  .csRow>input[type=number]{width:64px;padding:3px 6px;background:#0b0f16;border:1px solid #ffffff26;border-radius:6px;color:#e8eefc}
+  .csRow>select{flex:1;padding:4px 6px;background:#0b0f16;border:1px solid #ffffff26;border-radius:6px;color:#e8eefc;font-family:inherit}
+  .csVal{font-size:11px;color:#8fa4c4;min-width:38px;text-align:center}
+  .csBtn{background:#22304a;border:1px solid #ffffff26;color:#dbe7ff;border-radius:9px;padding:6px 11px;cursor:pointer;font-family:inherit;font-weight:700;font-size:12px}
+  .csBtn:hover{border-color:#4f8cff}
+  .csBtn.pri{background:linear-gradient(180deg,#3f7bf6,#2f5fd0);border-color:#4f8cff;color:#fff}
+  .csBtn.go{background:linear-gradient(180deg,#43d685,#2aa866);border-color:#2aa866;color:#06240f}
+  .csBtn:disabled{opacity:.45;cursor:default}
+  #csTxt{width:100%;min-height:96px;resize:vertical;background:#0b0f16;border:1px solid #ffffff26;border-radius:10px;color:#e8eefc;padding:8px;font:600 13px/1.7 Cairo,Tajawal,sans-serif}
+  #csInfo{font-size:11.5px;color:#8fa4c4}
+  #csAna{font-size:11.5px;color:#9fd8b4;min-height:16px;line-height:1.6}
+  .csFontGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:190px;overflow:auto;padding:2px}
+  .csFont{text-align:right;padding:6px 8px;border-radius:9px;border:1px solid #ffffff1a;background:#0f141d;color:#e8eefc;cursor:pointer;font-size:15px;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .csFont.on{border-color:#4ade80;background:#0b2a1c}
+  .csFont small{display:block;font-size:10px;color:#8fa4c4;font-family:Cairo,sans-serif}
+  .csNote{font-size:11px;color:#8b9bb8;line-height:1.7;margin-top:6px}
+  `;
+  document.head.appendChild(st);
+ }
+ function previewHeight(){const w=400;return Math.round(w*((S.h||1080)/(S.w||1920)))}
+ function scaledStyle(){
+  const st=style(), k=previewHeight()/(S.h||1080);
+  const o=Object.assign({},st);
+  o.size=Math.max(8,st.size*k);
+  return o;
+ }
+ function sampleText(){const t=$("#csSample");return (t&&t.value.trim())||"افتكاسات بتقدم لك الكابشن كلمة كلمة"}
+ function drawPreview(){
+  if(!cvP)return;
+  const g=cvP.getContext("2d"),W=cvP.width,H=cvP.height;
+  g.clearRect(0,0,W,H);
+  /* خلفية معاينة محايدة: مربعات خفيفة عشان الشفافية تبان */
+  g.fillStyle="#12161f";g.fillRect(0,0,W,H);
+  g.strokeStyle="#1b2230";g.lineWidth=1;
+  for(let x=0;x<W;x+=24){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+  for(let y=0;y<H;y+=24){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  const st=scaledStyle();
+  const pg=(pages(sampleText(),st.maxWords)[0])||sampleText();
+  const dur=Math.max(1.6,playT||0);
+  const wordsArr=spread(pg,0,dur).map(w=>({s:w.s,t:w.t,d:w.d}));
+  const clip={type:"text",text:pg,cap:true,start:0,dur:dur,words:wordsArr,
+   p:{font:st.font,size:st.size,col:st.col,al:st.al,lh:st.lh,weight:st.weight,it:!!st.it,anim:st.anim,animD:st.animD,cm:st.cm,
+      pill:st.pillOn?st.pill:null,shc:st.shc,shb:st.shb,shy:st.shy,shx:st.shx,stroke:st.stroke||undefined,sw:st.sw}};
+  try{drawText(g,clip,Math.max(0.001,playT||dur),W,H,(st.x??.5)*W,(st.y??.86)*H)}
+  catch(e){g.fillStyle="#f88";g.font="14px sans-serif";g.fillText("معاينة مش جاهزة: "+e.message,10,20)}
+ }
+ function playPreview(){
+  if(playing)return;
+  const dur=2.6;playing=true;const t0=performance.now();
+  const tick=()=>{
+   if(!playing)return;
+   playT=Math.min(dur,(performance.now()-t0)/1000*1.0);
+   drawPreview();
+   if(playT>=dur){playing=false;playT=dur;drawPreview();const b=$("#csPlay");if(b)b.textContent="▶ معاينة كلمة كلمة";return}
+   requestAnimationFrame(tick);
+  };
+  const b=$("#csPlay");if(b)b.textContent="⏸ بيشتغل…";
+  requestAnimationFrame(tick);
+ }
+ /* التطبيق عنده numwheel بتحوّل أي range لمربع رقم + شريط، فبنخفي الرقم اللي حطناه
+    عشان مايبقاش فيه رقمين لنفس الحاجة. */
+ function dedupeVals(){
+  try{
+   document.querySelectorAll('#csBox .csRow').forEach(r=>{
+    const box=r.querySelector('.nw-box'),val=r.querySelector('.csVal');
+    if(box&&val)val.style.display='none';
+    else if(val)val.style.display='';
+   });
+  }catch(e){}
+ }
+ function refreshAll(){
+  /* بعد أي تغيير: المعاينة + لوحة الخصائص + الفريم */
+  drawPreview();dedupeVals();
+  try{insp();buildTL();req()}catch(e){}
+ }
+ function syncControls(){
+  const st=style();
+  const set=(id,v)=>{const e=$(id);if(e)e.value=v};
+  set("#csSize",st.size);set("#csSizeV",Math.round(st.size));
+  set("#csCol",st.col);
+  set("#csShc",st.shc);set("#csShb",st.shb);set("#csShbV",(+st.shb).toFixed(2));
+  set("#csShy",st.shy);set("#csShyV",(+st.shy).toFixed(2));
+  set("#csStroke",st.stroke||"#000000");set("#csSw",st.sw);set("#csSwV",(+st.sw).toFixed(2));
+  set("#csY",st.y);set("#csYV",Math.round(st.y*100)+"%");
+  set("#csAl",st.al);set("#csAnim",st.anim);set("#csMax",st.maxWords);
+  const pc=splitA(st.pill||"#000000b3");
+  set("#csPillOn",null);const po=$("#csPillOn");if(po)po.checked=!!st.pillOn;
+  set("#csPillCol",pc.hex);set("#csPillA",Math.round(pc.a*100));set("#csPillAV",Math.round(pc.a*100)+"%");
+  const fsel=$("#csFont");if(fsel)fsel.value=st.font;
+  document.querySelectorAll(".csFont").forEach(b=>b.classList.toggle("on",b.dataset.f===st.font));
+  const ta=$("#csTxt");if(ta)updateInfo();
+ }
+ function updateInfo(){
+  const t=($("#csTxt")||{}).value||"";
+  const w=words(t).length,pg=pages(t,style().maxWords).length;
+  const e=$("#csInfo");if(e)e.textContent=t.trim()?(pg+" سطر كابشن · "+w+" كلمة"):"الصق نص أو استورد SRT/VTT";
+ }
+
+ function fontOptions(){
+  const st=style();
+  const list=AR_FONTS.slice();
+  customFonts().forEach(f=>list.push([f,f]));
+  if(!list.some(x=>x[0]===st.font))list.unshift([st.font,st.font]);
+  return list.map(([f,l])=>`<option value="${f}"${f===st.font?" selected":""} style="font-family:'${f}'">${l===f?f:l+" · "+f}</option>`).join("");
+ }
+ function open(){
+  css();
+  if(ov){ov.style.display="flex";syncControls();drawPreview();return}
+  const st=style();
+  ov=el("div","","");
+  ov.id="csOv";
+  ov.innerHTML=`
+  <div id="csBox">
+   <div id="csHead">
+    <b>🎬 استوديو الكابشن والنصوص</b>
+    <span class="sub" id="csProj"></span>
+    <span style="flex:1"></span>
+    <button class="csBtn" id="csSrt">⬆ صدّر SRT</button>
+    <button class="csBtn" id="csX">إغلاق</button>
+   </div>
+   <div id="csBody">
+    <div id="csRight">
+     <div id="csPvWrap">
+      <canvas id="csPv"></canvas>
+      <div class="csRow" style="margin:0">
+       <input id="csSample" value="افتكاسات بتقدم لك الكابشن كلمة كلمة" style="flex:1;padding:5px 8px;background:#0b0f16;border:1px solid #ffffff26;border-radius:8px;color:#e8eefc;font-family:inherit">
+       <button class="csBtn" id="csPlay">▶ معاينة كلمة كلمة</button>
+      </div>
+     </div>
+     <div class="csSec">
+      <h4><i>1</i> ستايل الكابشن للمشروع</h4>
+      <div class="csRow"><button class="csBtn pri" id="csApplyAll">طبّق على كل الكابشنات</button><button class="csBtn" id="csApplySel">طبّق على المحدد</button></div>
+      <div class="csRow"><label>الخط</label><select id="csFont">${fontOptions()}</select></div>
+      <div class="csRow"><label>الحجم</label><input type="range" id="csSize" min="24" max="180" step="1"><span class="csVal" id="csSizeV"></span></div>
+      <div class="csRow"><label>اللون</label><input type="color" id="csCol"></div>
+      <div class="csRow"><label>الخلفية</label><input type="checkbox" id="csPillOn"><input type="color" id="csPillCol"></div>
+      <div class="csRow"><label>شفافية الخلفية</label><input type="range" id="csPillA" min="0" max="100" step="1"><span class="csVal" id="csPillAV"></span></div>
+      <div class="csRow"><label>الظل</label><input type="color" id="csShc"><input type="range" id="csShb" min="0" max="0.6" step="0.01"><span class="csVal" id="csShbV"></span></div>
+      <div class="csRow"><label>نزول الظل</label><input type="range" id="csShy" min="-0.1" max="0.3" step="0.01"><span class="csVal" id="csShyV"></span></div>
+      <div class="csRow"><label>الحد الخارجي</label><input type="color" id="csStroke"><input type="range" id="csSw" min="0" max="0.4" step="0.01"><span class="csVal" id="csSwV"></span></div>
+      <div class="csRow"><label>المكان</label><input type="range" id="csY" min="0" max="1" step="0.01"><span class="csVal" id="csYV"></span><select id="csAl" style="flex:0 0 84px"><option value="c">في النص</option><option value="r">يمين</option><option value="l">شمال</option></select></div>
+      <div class="csRow"><label>الحركة</label><select id="csAnim"></select></div>
+      <div class="csRow"><label>أقصى كلمات</label><select id="csMax" style="flex:0 0 90px"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+      <div class="csNote">الستايل ده بيتحفظ مع المشروع، وأي كابشن جديد بياخده تلقائيًا.</div>
+     </div>
+    </div>
+    <div id="csLeft">
+     <div class="csSec">
+      <h4><i>2</i> نص وتوقيت</h4>
+      <textarea id="csTxt" placeholder="الصق النص هنا. كل جملة بتنتهي بنقطة أو علامة استفهام بتتقسم لوحدها."></textarea>
+      <div class="csRow" id="csInfo"></div>
+      <div class="csRow">
+       <button class="csBtn go" id="csGoCursor">وزّع من المؤشر</button>
+       <button class="csBtn go" id="csGoAudio">وزّع على الصوت المحدد</button>
+      </div>
+      <div class="csRow">
+       <button class="csBtn" id="csImport">⬇ استيراد SRT / VTT</button>
+       <button class="csBtn" id="csShorten">قصّر الأسطر لأربع كلمات</button>
+       <input type="file" id="csFile" accept=".srt,.vtt,.txt,text/plain" style="display:none">
+      </div>
+      <div class="csNote">الكلمة بتظهر في ميعادها، ومفيش نص بيظهر قبل ما يتقال. الحد ٤ كلمات على الشاشة.</div>
+     </div>
+     <div class="csSec">
+      <h4><i>3</i> توقيت تلقائي من الصوت</h4>
+      <div class="csRow"><label>المصدر</label><span id="csSrc" style="font-size:11.5px;color:#9fb3d0">اختار كليب صوت في التايم لاين، أو ارفع ملف</span></div>
+      <div class="csRow">
+       <button class="csBtn" id="csAna">🎧 حلّل الصوت</button>
+       <button class="csBtn" id="csAnaFile">ارفع صوت</button>
+       <button class="csBtn go" id="csAuto" disabled>وزّع النص على الكلام</button>
+       <input type="file" id="csAudio" accept="audio/*,video/*" style="display:none">
+      </div>
+      <div id="csAnaOut"></div>
+      <div class="csNote">التحليل بيلاقي مقاطع الكلام والسكتات ويوزّع الكلمات عليها بنسبة طول الكلمة. مش محاذاة صوتية دقيقة لكل حرف: ممكن تفرق عُشر ثانية جوه المقطع. للدقة الكاملة استخدم «🎙 تفريغ الصوت» في الشريط العلوي.</div>
+     </div>
+     <div class="csSec">
+      <h4><i>4</i> خطوط عربية جاهزة</h4>
+      <div class="csFontGrid" id="csFonts"></div>
+      <div class="csRow"><button class="csBtn" id="csFontUp">⬆ حمّل خط من جهازك</button><input type="file" id="csFontFile" accept=".ttf,.otf,.woff,.woff2" style="display:none"></div>
+      <div class="csNote">الخطوط المحمّلة بتفضل للجلسة الحالية. لو عايزها مع كل مشروع حطّها في فولدر خطوط الجهاز.</div>
+     </div>
+    </div>
+   </div>
+  </div>`;
+  document.body.appendChild(ov);
+  /* المعاينة */
+  cvP=$("#csPv");
+  cvP.width=400;cvP.height=previewHeight();
+  try{const sc=sel();if(sc&&isCap(sc)){const sm=$("#csSample");if(sm)sm.value=sc.text}}catch(e){}
+  const pj=$("#csProj");
+  try{pj.textContent=(window.PS&&PS.cur&&PS.cur.name)?("المشروع: "+PS.cur.name):"مشروع غير محفوظ بعد"}
+  catch(e){}
+  /* قايمة الحركة */
+  const an=$("#csAnim");
+  an.innerHTML=Object.keys(window.TANIM||{}).map(k=>`<option value="${k}">${k}</option>`).join("");
+  /* شبكة الخطوط */
+  const grid=$("#csFonts");
+  const paintFonts=()=>{
+   grid.innerHTML="";
+   AR_FONTS.concat(customFonts().map(f=>[f,"محمّل من جهازك"])).forEach(([f,l])=>{
+    const b=el("button","","");
+    b.className="csFont";b.dataset.f=f;
+    b.style.fontFamily="'"+f+"',sans-serif";
+    b.innerHTML=`<span>${f}</span><small>${l}</small>`;
+    if(f===style().font)b.classList.add("on");
+    b.onclick=async()=>{
+     await loadFont(f);
+     const hasSel=!!(sel()&&isCap(sel()));
+     setStyle({font:f},{apply:hasSel?"sel":undefined});
+     syncControls();refreshAll();
+     toast("الخط: "+f);
+    };
+    grid.appendChild(b);
+   });
+   /* تحميل مسبق لشكل كل خط في الشبكة */
+   AR_FONTS.forEach(([f])=>loadFont(f));
+  };
+  paintFonts();
+  syncControls();
+  drawPreview();
+  setTimeout(dedupeVals,150);setTimeout(dedupeVals,700);
+  /* ===== ربط الأحداث ===== */
+  const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
+  on("#csX","onclick",()=>{ov.style.display="none"});
+  ov.onclick=e=>{if(e.target===ov)ov.style.display="none"};
+  on("#csPlay","onclick",playPreview);
+  on("#csSample","oninput",()=>{playT=2.6;drawPreview()});
+  const num=(id,key,conv,view)=>{
+   const e=$(id);if(!e)return;
+   e.oninput=()=>{
+    const v=conv?conv(e.value):e.value;
+    setStyle({[key]:v});
+    const t=$(view);
+    if(t)t.textContent=(key==="y")?Math.round(style().y*100)+"%":(Number.isInteger(+v)?(+v):(+v).toFixed(2));
+    drawPreview();
+   };
+  };
+  num("#csSize","size",v=>clampN(v,24,180),"#csSizeV");
+  num("#csY","y",v=>clampN(v,0,1),"#csYV");
+  num("#csShb","shb",v=>clampN(v,0,.6),"#csShbV");
+  num("#csShy","shy",v=>clampN(v,-.1,.3),"#csShyV");
+  num("#csSw","sw",v=>clampN(v,0,.4),"#csSwV");
+  on("#csCol","oninput",e=>{setStyle({col:e.target.value});drawPreview()});
+  on("#csShc","oninput",e=>{setStyle({shc:e.target.value});drawPreview()});
+  on("#csStroke","oninput",e=>{setStyle({stroke:e.target.value});drawPreview()});
+  on("#csPillOn","onchange",e=>{setStyle({pillOn:e.target.checked});drawPreview()});
+  on("#csPillCol","oninput",e=>{setStyle({pill:hexA(e.target.value,splitA(style().pill).a)});drawPreview()});
+  on("#csPillA","oninput",e=>{setStyle({pill:hexA(splitA(style().pill).hex,clampN(e.target.value,0,100)/100)});syncControls();drawPreview()});
+  on("#csFont","onchange",async e=>{await loadFont(e.target.value);setStyle({font:e.target.value});syncControls();refreshAll()});
+  on("#csAl","onchange",e=>{setStyle({al:e.target.value});drawPreview()});
+  on("#csAnim","onchange",e=>{setStyle({anim:e.target.value});playPreview()});
+  on("#csMax","onchange",e=>{setStyle({maxWords:clampN(e.target.value,1,4)});syncControls();updateInfo();drawPreview()});
+  on("#csApplyAll","onclick",()=>{const n=applyTo(clipList("all"));toast(n?("اتطبق على "+n+" كابشن"):"مفيش كابشنات في المشروع");refreshAll()});
+  on("#csApplySel","onclick",()=>{const n=applyTo(clipList("sel"));toast(n?("اتطبق على "+n+" كابشن"):"اختار كابشن من التايم لاين الأول");refreshAll()});
+  on("#csTxt","oninput",updateInfo);
+  on("#csSrt","onclick",()=>{try{window.SRTX&&SRTX.exportNow?SRTX.exportNow():toast("التصدير مش جاهز")}catch(e){toast("فشل التصدير")}});
+  on("#csShorten","onclick",()=>{const n=enforceMaxWords("all");toast(n?("اتقسمت "+n+" سطر"):"كل الأسطر ٤ كلمات أو أقل");refreshAll()});
+  on("#csImport","onclick",()=>$("#csFile").click());
+  on("#csFile","onchange",async e=>{
+   const f=e.target.files&&e.target.files[0];if(!f)return;
+   try{
+    const txt=await f.text();
+    const pr=parseSubs(txt);
+    const r=importSubs(txt,{});
+    /* بعد الاستيراد بنعرض نص الكابشنات نفسه (من غير التوقيتات) عشان يفضل قابل للتعديل */
+    $("#csTxt").value=(pr.cues.length?pr.cues.map(c=>c.text).join(" "):norm(txt)).slice(0,6000);
+    updateInfo();
+    toast("اتقرأ "+f.name+" · "+r.added+" كابشن");
+    refreshAll();
+   }catch(x){toast("فشل الاستيراد: "+x.message)}
+   e.target.value="";
+  });
+  on("#csGoCursor","onclick",()=>{
+   const t=$("#csTxt").value;if(!t.trim())return toast("الصق نص الأول");
+   const w=words(t).length, span=Math.max(2,w/2.6);
+   const list=distributeText(t,+S.t||0,(+S.t||0)+span);
+   addClips(list,{});
+  });
+  on("#csGoAudio","onclick",()=>{
+   const t=$("#csTxt").value;if(!t.trim())return toast("الصق نص الأول");
+   const c=sel();
+   if(!c||c.type!=="audio")return toast("اختار كليب صوت في التايم لاين");
+   const list=distributeText(t,c.start,c.start+c.dur);
+   addClips(list,{});
+  });
+  /* تحليل الصوت */
+  const setSrc=(txt)=>{const e=$("#csSrc");if(e)e.textContent=txt};
+  const showAna=(a,src)=>{
+   lastAna=a;lastSrc=src;
+   const out=$("#csAnaOut");
+   if(out)out.innerHTML=`<div id="csAna" style="color:#9fd8b4">لقيت <b>${a.segs.length}</b> مقطع كلام · إجمالي الكلام <b>${a.speech.toFixed(1)}</b> ث من <b>${a.dur.toFixed(1)}</b> ث</div>`;
+   const b=$("#csAuto");if(b)b.disabled=!a.segs.length;
+   if(src)setSrc(src);
+  };
+  const analyzeBuf=async(buf,offset,label)=>{
+   const a=vad(buf);
+   a.offset=offset||0;
+   showAna(a,label);
+   return a;
+  };
+  on("#csAna","onclick",async()=>{
+   const c=sel();
+   if(c&&c.type==="audio"&&c.buf){
+    try{await analyzeBuf(c.buf,c.start,"كليب: "+(c.name||"صوت")+" من "+c.start.toFixed(2)+" ث")}
+    catch(e){toast("فشل التحليل: "+e.message)}
+   }else toast("اختار كليب صوت في التايم لاين، أو ارفع ملف بالزرار اللي جنبه");
+  });
+  on("#csAnaFile","onclick",()=>$("#csAudio").click());
+  on("#csAudio","onchange",async e=>{
+   const f=e.target.files&&e.target.files[0];if(!f)return;
+   try{
+    const AC=(typeof window.ac==="function")?window.ac():new AudioContext();
+    const buf=await AC.decodeAudioData(await f.arrayBuffer());
+    await analyzeBuf(buf,0,"ملف: "+f.name);
+   }catch(x){toast("مش قادر أقرا الصوت: "+x.message)}
+   e.target.value="";
+  });
+  on("#csAuto","onclick",()=>{
+   const t=$("#csTxt").value;
+   if(!t.trim())return toast("الصق نص الأول");
+   if(!lastAna)return toast("حلّل الصوت الأول");
+   try{
+    const list=autoTime(t,{analysis:lastAna,offset:lastAna.offset||0});
+    addClips(list,{});
+   }catch(x){toast("فشل التوزيع: "+x.message)}
+  });
+  on("#csFontUp","onclick",()=>$("#csFontFile").click());
+  on("#csFontFile","onchange",async e=>{
+   const f=e.target.files&&e.target.files[0];if(!f)return;
+   try{
+    const nm=await uploadFont(f);
+    setStyle({font:nm});
+    paintFonts();syncControls();refreshAll();
+    toast("اتحمّل الخط: "+nm);
+   }catch(x){toast("الخط مش مقروء: "+x.message)}
+   e.target.value="";
+  });
+ }
+
+ /* ===== الربط مع التطبيق ===== */
+ function card(){
+  /* زرار كبير في تاب «ترجمة» */
+  try{
+   const g=document.getElementById("grid");
+   if(!g||g.querySelector("#csCard"))return;
+   const d=document.createElement("div");
+   d.id="csCard";d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
+   d.innerHTML='<div style="padding:10px;text-align:center"><button id="csOpen" style="width:100%;padding:10px;border-radius:12px;border:1px solid #4f8cff;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer">🎬 استوديو الكابشن</button>'
+    +'<div style="color:#8b9ecc;font-size:11px;line-height:1.7;margin-top:6px">ستايل لكل مشروع · توقيت كلمة كلمة · SRT و VTT · خطوط عربية · توقيت من الصوت</div></div>';
+   g.insertBefore(d,g.firstChild);
+   d.querySelector("#csOpen").onclick=open;
+  }catch(e){}
+ }
+ function hookGrid(){
+  try{
+   if(typeof window.buildGrid!=="function"||window.buildGrid.__cs)return;
+   const old=window.buildGrid;
+   const nf=function(){old.apply(this,arguments);try{if(typeof tab!=="undefined"&&tab==="cap")card()}catch(e){}};
+   nf.__cs=1;window.buildGrid=nf;
+  }catch(e){}
+ }
+ function mountTop(){
+  /* زرار في الشريط العلوي جنب زرار الكابشن القديم، بأيقونة بس عشان الشريط مضغوط */
+  try{
+   const top=document.getElementById("top");
+   if(!top||document.getElementById("bCapSt"))return;
+   const b=document.createElement("button");
+   b.id="bCapSt";b.textContent="🎬";b.title="استوديو الكابشن والنصوص (Ctrl+Shift+K)";
+   b.style.cssText="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;border:0;border-radius:9px;padding:4px 9px;font-weight:800;cursor:pointer";
+   b.onclick=open;
+   const ref=document.getElementById("bCap");
+   if(ref&&ref.parentNode===top)top.insertBefore(b,ref);else top.appendChild(b);
+  }catch(e){}
+ }
+ function init(){hookGrid();mountTop();if(typeof tab!=="undefined"&&tab==="cap")card()}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else setTimeout(init,300);
+ setTimeout(init,1600);
+ addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.shiftKey&&String(e.key).toLowerCase()==="k"){e.preventDefault();open()}
+ });
+
+ window.CAPSTUDIO={open,style,setStyle,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
+  parseSubs,importSubs,vad,alignPages,autoTime,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
+  version:1};
+})();
