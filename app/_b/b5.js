@@ -9745,6 +9745,10 @@ if(!tlgestTry()){
 const CAM3=(()=>{
  const R=Math.PI/180;
  const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
+ /* إضاءة 3D: مصدر واحد (نقطة/سبوت) في نفس فضاء العالم اللي الطبقات عليه (z3).
+    الشدة = 0 معناها مفيش إضاءة خالص، والرسم بيفضل زي ما هو بالحرف.
+    lr/lg/lb لون الإضاءة (0..1 لكل قناة) وبتتظبط من عيّنة اللون في اللوحة. */
+ Object.assign(PR,{lx:["إضاءة — موضع X",-3000,3000,10,-1200],ly:["إضاءة — موضع Y",-3000,3000,10,0],lz:["إضاءة — موضع Z",-3000,3000,10,1400],lint:["إضاءة — الشدة",0,4,.01,0],lrng:["إضاءة — المدى",100,8000,10,2600],lcone:["إضاءة — زاوية السبوت °",1,90,1,45],lshade:["إضاءة — تعتيم البعيد",0,1,.01,0],lr:["إضاءة — أحمر",0,1,.01,1],lg:["إضاءة — أخضر",0,1,.01,1],lb:["إضاءة — أزرق",0,1,.01,1]});
  const def=()=>{const o={on:false};for(const k in PR)o[k]=PR[k][4];return o};
  /* كاميرا خاصة بالكليب المحدد. وقت الرسم بنمرر كاميرا الكليب اللي بيترسم عبر __CAM3OVR،
     عشان كاميرا كليب ما تتسرّبش لكليب تاني. وقت التعديل (واجهة) بنستخدم الكليب المحدد. */
@@ -9792,11 +9796,11 @@ const CAM3=(()=>{
  function init(){if(G||tried)return G;tried=true;
   try{const c=document.createElement("canvas"),gl=c.getContext("webgl",{premultipliedAlpha:true,alpha:true,antialias:true,preserveDrawingBuffer:false});if(!gl)return null;
    const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
-   const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,"attribute vec2 p;uniform mat4 m;varying vec2 uv;void main(){uv=vec2(p.x+.5,.5-p.y);gl_Position=m*vec4(p,0.,1.);}"));
-   gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 uv;uniform sampler2D t;uniform float a;uniform float fl;void main(){vec2 q=uv;if(fl>0.5)q.x=1.0-q.x;vec4 c=texture2D(t,q)*a;if(c.a<.003)discard;gl_FragColor=c;}"));
+   const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,"attribute vec2 p;uniform mat4 m;uniform mat4 mw;varying vec2 uv;varying vec3 vw;void main(){uv=vec2(p.x+.5,.5-p.y);vw=(mw*vec4(p,0.,1.)).xyz;gl_Position=m*vec4(p,0.,1.);}"));
+   gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 uv;varying vec3 vw;uniform sampler2D t;uniform float a;uniform float fl;uniform vec3 lp;uniform vec3 lc;uniform vec3 ld;uniform vec4 lk;uniform float lsh;uniform float lon;void main(){vec2 q=uv;if(fl>0.5)q.x=1.0-q.x;vec4 c=texture2D(t,q)*a;if(c.a<.003)discard;if(lon>0.5){float d=distance(vw,lp);float at=clamp(1.0-d/max(lk.y,1.0),0.0,1.0);at*=at;float co=1.0;if(lk.w>-1.5){co=smoothstep(lk.w,lk.z,dot(normalize(vw-lp),ld));}float k=lk.x*at*co;c.rgb*=vec3(1.0-lsh*(1.0-at))+k*lc;}gl_FragColor=c;}"));
    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error("link");
    const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);
-   G={c,gl,p,b,m:gl.getUniformLocation(p,"m"),a:gl.getUniformLocation(p,"a"),fl:gl.getUniformLocation(p,"fl"),tex:[],lay:[],loc:gl.getAttribLocation(p,"p")}}catch(e){console.error("cam3d gl",e);G=null}
+   G={c,gl,p,b,m:gl.getUniformLocation(p,"m"),mw:gl.getUniformLocation(p,"mw"),a:gl.getUniformLocation(p,"a"),fl:gl.getUniformLocation(p,"fl"),lp:gl.getUniformLocation(p,"lp"),lc:gl.getUniformLocation(p,"lc"),ld:gl.getUniformLocation(p,"ld"),lk:gl.getUniformLocation(p,"lk"),lsh:gl.getUniformLocation(p,"lsh"),lon:gl.getUniformLocation(p,"lon"),tex:[],lay:[],loc:gl.getAttribLocation(p,"p")}}catch(e){console.error("cam3d gl",e);G=null}
   return G}
  const frag=(c,t)=>c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p;
  function strip(c){const k=c.kf?Object.assign({},c.kf):null;if(k){delete k.rx;delete k.ry;delete k.z3}const p=Object.assign({},c.p,{rx:0,ry:0});return Object.assign({},c,{p,kf:k&&Object.keys(k).length?k:null})}
@@ -9815,6 +9819,13 @@ const CAM3=(()=>{
      فمقاسها على الشاشة بيفضل زي ما هو وهي على عمقها. ده اللي بيخلي تفكيك الصورة
      لطبقات عمق يبان عمق حقيقي بدل ما يبان كل عنصر صغر/كبر لوحده. */
   const proj=(+cm.proj||0)>=.5;
+  /* إضاءة 3D: مصدر واحد في فضاء العالم. المسافة والمخروط بيتحسبوا لكل بكسل في الشيدر،
+     فالتدرّج بيبان على سطح الطبقة نفسها (زي سبوت على لوح) مش لون مسطح.
+     الشدة = 0 بتخلي lon=0 والشيدر بيرجّع اللون الأصلي بالحرف — صفر تغيير في الشكل. */
+  const lon=(+cm.lint||0)>0.001, LP=[+cm.lx||0,+cm.ly||0,+cm.lz||0];
+  const aim=nrm([(+cm.tx||0)-LP[0],(+cm.ty||0)-LP[1],(+cm.tz||0)-LP[2]]);
+  const coneD=Math.max(1,Math.min(90,+cm.lcone||90)), noCone=coneD>=89.5;
+  const lci=noCone?-2:Math.cos(Math.min(coneD,coneD*.72)*R), lco=noCone?-3:Math.cos(coneD*R);
   const scrW=M=>{const a=mul(vp.VP,M);
    const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
    const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
@@ -9828,6 +9839,8 @@ const CAM3=(()=>{
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(g.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
+  if(lon){gl.uniform3f(g.lp,LP[0],LP[1],LP[2]);gl.uniform3f(g.lc,+cm.lr||0,+cm.lg||0,+cm.lb||0);gl.uniform3f(g.ld,aim[0],aim[1],aim[2]);gl.uniform4f(g.lk,+cm.lint||0,Math.max(1,+cm.lrng||2600),lci,lco);gl.uniform1f(g.lsh,Math.max(0,Math.min(1,+cm.lshade||0)))}
+  gl.uniform1f(g.lon,lon?1:0);
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
    if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
@@ -9846,7 +9859,7 @@ const CAM3=(()=>{
    {const M=it.M;const nx=M[8],ny=M[9],nz=M[10],cx=M[12],cy=M[13],cz=M[14];
     const E=vp.E||[0,0,0];const facing=nx*(E[0]-cx)+ny*(E[1]-cy)+nz*(E[2]-cz);
     gl.uniform1f(g.fl,facing<0?1:0)}
-   gl.uniformMatrix4fv(g.m,false,mul(vp.VP,it.M));gl.uniform1f(g.a,it.op);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
+   gl.uniformMatrix4fv(g.m,false,mul(vp.VP,it.M));gl.uniformMatrix4fv(g.mw,false,it.M);gl.uniform1f(g.a,it.op);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)});
   return g.c}
  /* موشن بلور كاميرا (اختياري): بيتحسب من سرعة الكاميرا نفسها على مدى الغالق،
     فالكاميرا الثابتة = مفيش بلور خالص مهما كانت القوة. بنجمع ٦ فريمات فرعية على
@@ -9931,12 +9944,19 @@ const CAM3=(()=>{
  const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
  function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
   painted=signature(b,cm,ks);
-  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(k==="d"?2:0)}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%;max-width:100%"></div>`;
+  /* أرقام الإضاءة بتحتاج منزلتين عشان التدرّج يبان في القيمة، وباقي الإعدادات زي ما هي */
+  const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
+  const LKEYS=["lx","ly","lz","lint","lrng","lcone","lshade"];
+  const lhex="#"+[cm.lr,cm.lg,cm.lb].map(v=>Math.round(Math.max(0,Math.min(1,+v||0))*255).toString(16).padStart(2,"0")).join("");
+  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%;max-width:100%"></div>`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
-  ${Object.keys(PR).map(row).join("")}
+  ${Object.keys(PR).filter(k=>LKEYS.indexOf(k)<0&&k!=="lr"&&k!=="lg"&&k!=="lb").map(row).join("")}
+  <div class="ds-sect" style="margin:10px 0 0;font-size:11px;color:#9fb0cf">إضاءة 3D</div>
+  <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input type="color" id="c3lc" value="${lhex}" title="لون الإضاءة" style="width:46px;height:30px;padding:0;border-radius:8px;background:none;border:1px solid #ffffff26;flex:0 0 auto"><button class="ds-btn" id="c3lp" style="flex:1;font-size:10.5px">إضاءة جانبية</button><button class="ds-btn" id="c3lo" style="flex:1;font-size:10.5px">إطفاء</button></div>
+  ${LKEYS.map(row).join("")}
   <div style="display:flex;gap:6px;margin-top:8px"><select id="c3e" class="ds-in" style="flex:1">${Object.keys(EASE).map(k=>`<option value="${k}" ${k===ease?"selected":""}>${EASE[k][0]}</option>`).join("")}</select><button class="ds-btn" id="c3k">+ كيفريم</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3d" style="flex:1">حذف كيفريم</button><button class="ds-btn" id="c3c" style="flex:1">مسح الكل</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
@@ -9949,7 +9969,12 @@ const CAM3=(()=>{
    if(!c||c.type==="audio"){toast("اختار كليب الأول");return}
    S.cam3=Object.assign(def(),c.cam3||{},{});S.camK3=(c.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));
    S.camMode="project";delete c.cam3Own;req();paint();toast("كاميرا 3D بقت للمشروع كله")};
-  P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(i.dataset.c3==="d"?2:0)}});
+  P.querySelectorAll("[data-c3]").forEach(i=>{i.oninput=()=>{setVal(i.dataset.c3,+i.value);const v=q("#c3v_"+i.dataset.c3);if(v)v.textContent=(+i.value).toFixed(decx(i.dataset.c3))}});
+  /* إضاءة: عيّنة اللون بتكتب lr/lg/lb، والأزرار بتضبط مصدر جانبي جاهز أو بتطفيه */
+  const lset=o=>{try{snap()}catch(e){}for(const k in o)if(PR[k])setVal(k,o[k]);paint();try{req()}catch(e){}};
+  const lcEl=q("#c3lc");if(lcEl)lcEl.oninput=e=>{const v=e.target.value;lset({lr:parseInt(v.slice(1,3),16)/255,lg:parseInt(v.slice(3,5),16)/255,lb:parseInt(v.slice(5,7),16)/255})};
+  const lpB=q("#c3lp");if(lpB)lpB.onclick=()=>lset({lx:-1200,ly:200,lz:1400,lint:1.8,lrng:2600,lcone:45,lshade:.25,lr:1,lg:1,lb:1});
+  const loB=q("#c3lo");if(loB)loB.onclick=()=>lset({lint:0});
   q("#c3e").onchange=e=>{ease=e.target.value};q("#c3k").onclick=kfAdd;q("#c3d").onclick=kfDel;
   q("#c3c").onclick=()=>{const c=ownClip();if(c){c.camK3=[]}else{S.camK3=[]}req();paint()};q("#c3o").onclick=orbit360;
   q("#c3r").onclick=()=>{const c=ownClip();if(c){c.cam3=Object.assign(def(),{on:b.on});c.camK3=[]}else{S.cam3=Object.assign(def(),{on:b.on});S.camK3=[]}req();paint()}}
