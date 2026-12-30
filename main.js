@@ -80,8 +80,11 @@ function createWin(){
     closing=true;
     e.preventDefault();
     const done=()=>{try{win.destroy()}catch(_){}};
+    /* بناخد النسخة من الحارس اللي في الصفحة (__gmSnapshot) مش من ser() مباشرة:
+       ser() بيسلسل المشروع التجريبي كمان، وده كان بيكتب الديمو على القرص
+       ويخلي الفتحة الجاية تقول «اترجّع آخر مشروع» وهو مشروع المستخدم. */
     const grab=win.webContents.executeJavaScript(
-      "(window.S&&window.S.clips&&window.S.clips.length&&typeof ser===\"function\")?ser():null",true);
+      "(window.__gmSnapshot&&window.__gmSnapshot())||null",true);
     Promise.race([grab.then(t=>{if(t)autoWrite(t)}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
       .then(done,done);
   });
@@ -377,6 +380,9 @@ function autoFile(){return path.join(app.getPath("userData"),"autosave.gobymon")
 function autoWrite(text){
  try{
   if(!text||text.length<64)return false;
+  /* شبكة أمان تانية على مستوى البيانات: لو النسخة نفسها معلّمة demo، مش
+     بنكتبها. القاعدة الأصلية في __gmSnapshot، ودي بتمنع أي مستدعي جديد. */
+  try{const j=JSON.parse(text);if(j&&j.demo)return false}catch(e){}
   const f=autoFile(),tmp=f+".tmp";
   fs.writeFileSync(tmp,text);
   fs.renameSync(tmp,f);

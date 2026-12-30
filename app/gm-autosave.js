@@ -30,6 +30,9 @@
     return true;
   }
   window.__gmFlushSave=function(){return flush(true)};
+  /* الحارس الوحيد: أي مسار عايز ياخد نسخة من المشروع (الحفظ الدوري، أو
+     main.js لحظة الإغلاق) بيمر من هنا. المشروع التجريبي مايتكتبش أبدًا. */
+  window.__gmSnapshot=function(){return serNow()};
   /* مش بنستنى S.dirty: التطبيق نفسه بيصفّرها كل ثانيتين فالحفظ على القرص
      كان بيبقى نادر. بنكتب كل ٥ ثواني طول ما فيه مشروع حقيقي مفتوح. */
   setInterval(function(){try{flush(false)}catch(e){}},2500);
