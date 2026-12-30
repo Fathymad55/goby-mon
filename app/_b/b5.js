@@ -5760,7 +5760,7 @@ async function expRun(X){
  }
  expStage("video-flush:start");await X.ve.flush();expStage("video-flush:done");
  b.textContent="تجهيز الصوت…";
- if(X.acodec){const ae=new AudioEncoder({output:(ch,m)=>X.muxer.addAudioChunk(ch,m),error:e=>X.err=e});
+ if(X.acodec){const ae=new AudioEncoder({output:(ch,m)=>{try{if(X.muxer)X.muxer.addAudioChunk(ch,m)}catch(_e){}},error:e=>X.err=e});
   ae.configure({codec:X.acodec[0],sampleRate:X.SR,numberOfChannels:2,bitrate:128000});
   /* صوت متدفق: بنرسم ونرمّز نوافذ ٢٠ ثانية ونحررها على طول، بدل ما نبني بافر المشروع كله في الرام */
   const WIN=20,CH=4800;let aDone=0;
