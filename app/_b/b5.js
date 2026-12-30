@@ -11949,7 +11949,14 @@ window.CAM3=CAM3;
    var a=lib.getBoundingClientRect(), b=prev.getBoundingClientRect();
    var l=a.right, r=b.left; if(r<l){var t=l;l=r;r=t}
    return {l:l,r:r,top:Math.min(a.top,b.top),h:Math.max(a.height,b.height)}; }
- function fixStrip(){ var s=document.getElementById('gmDropStrip'), g=gap(); if(!s||!g)return;
+ function fixStrip(){ var s=document.getElementById('gmDropStrip'); if(!s)return;
+   /* الشريط ده بيظهر وقت سحب البلاطة بس (show عند dragstart وhide عند dragend)،
+      وكان بيشتغل كل 120 مللي وهو مخفي: بيقرأ getBoundingClientRect لـlib وprev
+      (إجبار layout كامل) وبعدها getComputedStyle، وبعدين يرجع من غير ما يعمل حاجة.
+      القياس: ~77 مللي كل 120 مللي على الفاضي — يعني الـmain thread مشغول ٦٥٪ من
+      الوقت، وأول دوسة play بتستنى في الطابور. دلوقتي بيشتغل وقت السحب بس. */
+   if(!window.__TILEDRAG)return;
+   var g=gap(); if(!g)return;
    if(getComputedStyle(s).display==='none')return;
    s.style.left=g.l+'px'; s.style.width=Math.max(4,g.r-g.l)+'px'; s.style.top=g.top+'px'; s.style.height=g.h+'px'; }
  setInterval(fixStrip,120);
