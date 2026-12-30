@@ -3,8 +3,8 @@
    and the camera track. One data model: clip.kf[prop] = [{t, v, e}] with t local to the clip. */
 (function () {
   var P = ['x', 'y', 'scale', 'rotate', 'opacity'];
-  var EASE = ['linear', 'in', 'out', 'inout', 'smooth'];
-  var EASE_LABEL = { linear: 'ثابت (linear)', 'in': 'بداية بطيئة', out: 'نهاية بطيئة', inout: 'بطيء في الطرفين', smooth: 'ناعم', snap: 'خطف', hold: 'ثبات', back: 'رجوع', soft: 'هادي' };
+  var EASE = ['linear', 'in', 'out', 'inout', 'smooth', 'spring'];
+  var EASE_LABEL = { linear: 'ثابت (linear)', 'in': 'بداية بطيئة', out: 'نهاية بطيئة', inout: 'بطيء في الطرفين', smooth: 'ناعم', snap: 'خطف', hold: 'ثبات', back: 'رجوع', soft: 'هادي', spring: 'سبرينج (ارتداد)' };
 
   function pick(a, b) { return (window.I18N && I18N.lang === 'en') ? b : a; }
 
@@ -29,8 +29,27 @@
     return 3 * (1 - u) * (1 - u) * u * y1 + 3 * (1 - u) * u * u * y2 + u * u * u;
   }
 
+  /* سبرينج مخمّد: حل مغلق لمذبذب (ζ نسبة التخميد، ω التردد الطبيعي) — نفس معادلة
+     PHYS.spring في physx.js، بس متطبَّعة على مقطع الكي فريم [0..1].
+     ζ أصغر من 1 = بيعدّي القيمة وبيرجع (overshoot)، ζ أكبر = بيقرب من غير ما يعدّي. */
+  function springFn(t, z, w) {
+    if (!(t > 0)) return 0;
+    if (t > 1) t = 1;
+    if (!isFinite(z) || z <= 0) z = 0.35;
+    if (!isFinite(w) || w <= 0) w = 9;
+    if (z < 1) {
+      var wd = w * Math.sqrt(1 - z * z);
+      return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-w * t) * (1 + w * t);
+  }
+  function springOf(b) {
+    return { z: (b && b.length >= 2 && isFinite(b[0])) ? +b[0] : 0.35, w: (b && b.length >= 2 && isFinite(b[1])) ? +b[1] : 9 };
+  }
+
   function easeFn(e, t, b) {
     if (b && b.length === 4) return bez(b, t);
+    if (e === 'spring') { var sp = springOf(b); return springFn(t, sp.z, sp.w); }
     switch (e) {
       case 'in': return t * t * t;
       case 'out': return 1 - Math.pow(1 - t, 3);
@@ -293,6 +312,17 @@
           if (c) { recordParam(c, inp.dataset.param, +inp.value, localT(c, playhead())); tl.render(); panelPaint(); if (opts.onChange) opts.onChange(); }
           return;
         }
+        if (inp.dataset.sp != null) {
+          var kk = curKey();
+          if (kk && kk.k) {
+            var sp2 = springOf(kk.k.b);
+            if (+inp.dataset.sp === 0) sp2.z = Math.max(0.05, Math.min(2, +inp.value));
+            else sp2.w = Math.max(1, Math.min(60, +inp.value));
+            kk.k.b = [sp2.z, sp2.w]; kk.k.e = 'spring';
+            tl.render(); applyPreview();
+          }
+          return;
+        }
         if (!inp.dataset.prop) return;
         applyNumber(inp.dataset.prop, +inp.value);
       });
@@ -334,6 +364,14 @@
       var easeSel = '<select data-ease="' + (k ? k.prop : '') + '">' + EASE.map(function (x) {
         return '<option value="' + x + '"' + (k && k.k.e === x ? ' selected' : '') + '>' + easeName(x) + '</option>';
       }).join('') + '</select>';
+      var spr = '';
+      if (k && k.k.e === 'spring') {
+        var sp = springOf(k.k.b);
+        spr = '<label data-p="zeta"><span>' + pick('تخميد ζ', 'Damping ζ') + '</span>' +
+          '<input type="number" step="0.05" min="0.05" max="2" data-sp="0" value="' + sp.z + '"></label>' +
+          '<label data-p="omega"><span>' + pick('تردد ω', 'Frequency ω') + '</span>' +
+          '<input type="number" step="0.5" min="1" max="60" data-sp="1" value="' + sp.w + '"></label>';
+      }
       var prm = '';
       if (isStudio(c)) {
         var ks = paramKeys(c);
@@ -348,7 +386,7 @@
         }
       }
       body.innerHTML = '<div class="kt">' + pick('الوقت', 'Time') + ': ' + lt.toFixed(2) + 's</div>' +
-        rows + '<div class="ke">' + pick('تسارع', 'Easing') + ' ' + easeSel + '</div>' + prm;
+        rows + '<div class="ke">' + pick('تسارع', 'Easing') + ' ' + easeSel + '</div>' + spr + prm;
     }
 
     function label(p) {
@@ -357,7 +395,8 @@
     }
     function easeName(e) {
       return { linear: pick('خطي', 'Linear'), in: pick('تباطؤ في البداية', 'Ease in'), out: pick('تسارع في النهاية', 'Ease out'),
-        inout: pick('داخل وخارج', 'Ease in-out'), smooth: pick('ناعم', 'Smooth') }[e];
+        inout: pick('داخل وخارج', 'Ease in-out'), smooth: pick('ناعم', 'Smooth'),
+        spring: pick('سبرينج (ارتداد)', 'Spring') }[e];
     }
 
     function applyNumber(prop, v) {
@@ -636,7 +675,8 @@
       { id: 'snap', ar: 'خطف', en: 'Snap', b: [0.9, 0.02, 1, 0.2] },
       { id: 'hold', ar: 'توقف', en: 'Hold', b: [0.99, 0, 1, 0] },
       { id: 'back', ar: 'ارتداد', en: 'Back', b: [0.34, 1.56, 0.64, 1] },
-      { id: 'soft', ar: 'هادي', en: 'Soft', b: [0.25, 0.1, 0.25, 1] }
+      { id: 'soft', ar: 'هادي', en: 'Soft', b: [0.25, 0.1, 0.25, 1] },
+      { id: 'spring', ar: 'سبرينج', en: 'Spring', b: [0.35, 9], e: 'spring' }
     ];
     var curveBox = null;
     function openCurve() {
@@ -658,12 +698,12 @@
         g2.strokeStyle = '#26303f'; g2.strokeRect(10.5, 10.5, 160, 100);
         g2.beginPath();
         for (var i = 0; i <= 60; i++) {
-          var t = i / 60, y = bez(b, t);
+          var t = i / 60, y = (k.k.e === 'spring') ? springFn(t, springOf(b).z, springOf(b).w) : bez(b, t);
           var x = 10 + t * 160, yy = 110 - y * 100;
           i ? g2.lineTo(x, yy) : g2.moveTo(x, yy);
         }
         g2.strokeStyle = '#7cc4ff'; g2.lineWidth = 1.6; g2.stroke();
-        [[10 + b[0] * 160, 110 - b[1] * 100], [10 + b[2] * 160, 110 - b[3] * 100]].forEach(function (p) {
+        if (k.k.e !== 'spring') [[10 + b[0] * 160, 110 - b[1] * 100], [10 + b[2] * 160, 110 - b[3] * 100]].forEach(function (p) {
           g2.beginPath(); g2.arc(p[0], p[1], 4, 0, Math.PI * 2);
           g2.fillStyle = '#ffd166'; g2.fill();
         });
@@ -672,7 +712,7 @@
       curveBox.querySelectorAll('button[data-c]').forEach(function (btn) {
         btn.onclick = function () {
           var c = CURVES.filter(function (x) { return x.id === btn.dataset.c; })[0];
-          k.k.b = c.b.slice(); k.k.e = 'bezier';
+          k.k.b = c.b.slice(); k.k.e = c.e || 'bezier';
           paint(); tl.render(); applyPreview(); panelPaint();
         };
       });
