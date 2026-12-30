@@ -1,0 +1,61 @@
+/*!
+ * gm-i18n.css — قواعد الاتجاه للتبديل عربي/إنجليزي.
+ * Direction rules for the Arabic/English switch.
+ * التخطيط واحد في اللغتين: المكتبة شمال، الخصائص يمين، التايم لاين تحت.
+ * اللي بيتغيّر هو اتجاه النص جوه العناصر بس.
+ * (مكتوبة بـ body جوه المحدد عشان تغلب ui16.css اللي بيتعاد تحميله آخر المستند.)
+ */
+
+/* ---------- 1) نفس شبكة RTL بالظبط: صف تابات + المكتبة/المعاينة/الخصائص ---------- */
+html[dir=ltr] body #app {
+  grid-template-areas: "top top top" "tabs tabs tabs" "lib prev insp" "tl tl tl" !important;
+}
+
+/* ---------- 2) المكتبة جوه عمودها (تصنيفات + تابات + شبكة) في اللغتين ---------- */
+/* ui16.css بيحط direction:rtl على #lib — في العربي index.html بيرجّعه ltr.
+   هنا بنعمل نفس الحاجة في الإنجليزي عشان عمود التصنيفات يفضل شمال في اللغتين. */
+html[dir=ltr] body #lib { direction: ltr !important; flex-direction: row !important; overflow: hidden !important; }
+html[dir=ltr] body #lib #tabs {
+  display: flex !important; flex-direction: column !important; align-items: stretch !important;
+  gap: 4px !important; width: 86px !important; min-width: 86px !important;
+  overflow-y: auto !important; overflow-x: hidden !important; padding: 6px 4px !important;
+  border-inline-end: 1px solid var(--ln) !important; border-inline-start: 0 !important;
+  background: #1d1e22 !important; order: -1 !important;
+}
+html[dir=ltr] body #lib #tabs > * {
+  width: 100% !important; min-height: 44px !important; font-size: 10.5px !important;
+  border-radius: 10px !important; flex-direction: column !important; gap: 2px !important; padding: 4px 2px !important;
+}
+html[dir=ltr] body #lib #tabs button.on { background: #2fd47a !important; color: #08240f !important; }
+html[dir=ltr] body #grid {
+  position: static !important; display: grid !important; width: auto !important; flex: 1 1 auto !important;
+  min-width: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: transparent !important; max-height: none !important; top: auto !important; bottom: auto !important;
+  z-index: auto !important; overflow: auto !important;
+}
+html[dir=ltr] body #lib #grid { grid-template-columns: repeat(2, 1fr) !important; gap: 5px !important; padding: 6px !important; }
+html[dir=ltr] body #lib #grid .it { min-width: 0 !important; }
+
+/* صف تابات المكتبة: سطر واحد في الإنجليزي زي العربي (النص الإنجليزي أطول فكان بينزل سطرين) */
+html.lang-en body #lib #uiTabs { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important; }
+html.lang-en body #lib #uiTabs .u-tab { flex: 0 0 auto !important; }
+
+/* ---------- 3) الحدود بين الأعمدة (منطقية في اللغتين) ---------- */
+html[dir=ltr] body #lib { border-inline-start: 0 !important; border-inline-end: 1px solid var(--ln) !important; }
+html[dir=ltr] body #insp { border-inline-end: 0 !important; border-inline-start: 1px solid var(--ln) !important; }
+
+/* ---------- 4) التايم لاين LTR في اللغتين (قاعدة ثابتة) ---------- */
+html[dir=ltr] body #inner, html[dir=ltr] body #lanes, html[dir=ltr] body #ruler { direction: ltr !important; }
+html[dir=ltr] body #names { direction: ltr !important; }
+html[dir=ltr] body .clip .cl { direction: ltr !important; unicode-bidi: plaintext; }
+
+/* ---------- 5) الإنجليزي: نفس الخط، محاذاة صح ---------- */
+html.lang-en body #insp label, html.lang-en body #insp h3, html.lang-en body #libEmpty,
+html.lang-en body #rightBody, html.lang-en body .gmsec, html.lang-en body #insp .ds-sect { text-align: left !important; }
+html.lang-en body input, html.lang-en body textarea, html.lang-en body select { text-align: left; }
+
+/* ---------- 6) عناصر لازم تفضل LTR في العربي كمان ---------- */
+[dir=ltr], .gm-force-ltr { direction: ltr !important; unicode-bidi: isolate; }
+
+/* ---------- 7) زرار اللغة: علامة واضحة إن الإنجليزي شغال ---------- */
+html.lang-en body #bLang { border-color: #2fd47a !important; }
