@@ -3815,3 +3815,29 @@ window.GM_I18N_RULES = [
   var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
   R.unshift(['^عدسة (\\d+)$', 'عدسة $1', 'Lens flare $1']);
 })();
+
+/* ==== delta: أسماء البلاطات اللي بتتقص — العنوان الكامل في tooltip ==== */
+(function () {
+  function mark() {
+    try {
+      var els = document.querySelectorAll('#grid .it span, #grid .it div, #lib .it span');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        if (el.dataset.gmTipSet) continue;
+        if (el.children && el.children.length) continue;
+        if (!el.textContent || !el.textContent.trim()) continue;
+        if (el.scrollWidth > el.clientWidth + 2) {
+          el.setAttribute('title', el.textContent.trim());
+          el.dataset.gmTipSet = '1';
+        }
+      }
+    } catch (e) {}
+  }
+  var t = null;
+  function later() { clearTimeout(t); t = setTimeout(mark, 400); }
+  try {
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+  document.addEventListener('click', later, true);
+  setInterval(mark, 2500);
+})();

@@ -69,3 +69,21 @@ html.lang-en body #bLang { border-color: #2fd47a !important; }
 /* قايمة «الأقسام»: في العربي العنوان عربي بس — السطر الإنجليزي الصغير بيتشال
    (الكارت فيه <small dir=ltr> واحد للعنوان الإنجليزي + <small> للوصف) */
 html[dir="rtl"] #enpNav .c > small[dir="ltr"]{display:none!important}
+
+/* ==== إصلاح نصوص عربية كانت بتتقص أو تتلف (قياس scrollWidth مقابل clientWidth) ==== */
+/* أسماء المسارات في التايم لاين: ارتفاع السطر كان بيقص نزول الحروف */
+html[dir=rtl] #names .lrow .lnm{ line-height:1.45 !important; padding-top:1px !important; padding-bottom:1px !important; }
+/* ليبلات اللوحات: تلف بدل ما تتقص */
+.ds-lab{ white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; overflow:visible !important; text-overflow:clip !important; height:auto !important; max-width:100% !important; }
+.ds-chk{ white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; height:auto !important; min-height:22px !important; align-items:flex-start !important; max-width:100% !important; }
+/* وصف تحت البلاطات (أصوات/ميديا): كان بيتقص رأسيًا */
+#lib .it > div, #grid .it > div{ overflow:visible !important; }
+/* شيب النوع جوه الكليب: كان عرضه ١٢px فمش بيبان منه حرف */
+.clip .cl{ min-width:4.5em !important; overflow:visible !important; text-overflow:clip !important; }
+/* ليبلات اللوحات اللي كانت بتطلع برّه الصندوق: تفضل جوه العرض وتلف */
+label.ds-lab,label.gmm-lbl{ display:block !important; width:auto !important; min-width:0 !important; max-width:100% !important; flex:1 1 auto !important; white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; overflow:visible !important; }
+/* ليبلات الشيك بوكس: كانت flex بعرض صغير فالنص بيطلع برّه الصف */
+label.ds-chk{ display:flex !important; flex:1 1 100% !important; min-width:0 !important; max-width:100% !important; overflow-wrap:break-word !important; }
+/* نص الشيك بوكس نفسه يلف جوه اللابل بدل ما يطلع برّه */
+label.ds-chk > span{ flex:1 1 auto !important; min-width:0 !important; white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; }
+label.ds-chk{ flex-wrap:wrap !important; }
