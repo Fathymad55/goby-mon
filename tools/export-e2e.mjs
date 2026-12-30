@@ -10,6 +10,7 @@
    محتاج puppeteer-core (dev only):  npm i -D puppeteer-core
 */
 import fs from 'fs';
+import { sendFile } from './serve-range.mjs';
 import path from 'path';
 import http from 'http';
 import { spawnSync } from 'child_process';
@@ -37,10 +38,7 @@ function serve(port) {
       let p = decodeURIComponent(req.url.split('?')[0]); if (p === '/') p = '/index.html';
       const f = path.join(ROOT, p);
       if (!f.startsWith(ROOT)) return rep.writeHead(403).end();
-      fs.readFile(f, (e, b) => {
-        if (e) return rep.writeHead(404).end('nf');
-        rep.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); rep.end(b);
-      });
+      sendFile(req, rep, f, MIME);
     });
     s.listen(port, '127.0.0.1', () => res(s));
   });

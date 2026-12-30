@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /* أداة تشخيص مؤقتة: تفتح نافذة التصدير وتطبع حالتها */
 import fs from 'fs'; import path from 'path'; import http from 'http';
+import { sendFile } from './serve-range.mjs';
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'app');
 const PORT = 8912;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.wasm': 'application/wasm', '.mp3': 'audio/mpeg' };
-const srv = await new Promise(res => { const s = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(ROOT, p); fs.readFile(f, (e, b) => { if (e) return r.writeHead(404).end('nf'); r.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' }); r.end(b) }) }); s.listen(PORT, '127.0.0.1', () => res(s)) });
+const srv = await new Promise(res => { const s = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(ROOT, p); sendFile(q, r, f, MIME) }); s.listen(PORT, '127.0.0.1', () => res(s)) });
 const puppeteer = (await import('puppeteer-core')).default;
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage();

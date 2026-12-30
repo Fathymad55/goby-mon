@@ -7,6 +7,7 @@
    node tools/gm-fix-check.mjs --outdir /tmp/gm-fix
 */
 import fs from 'fs'; import path from 'path'; import http from 'http'; import { spawnSync } from 'child_process';
+import { sendFile } from './serve-range.mjs';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'app');
@@ -16,7 +17,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   if (q.method === 'POST' && q.url.startsWith('/upload')) { const p = new URL(q.url, 'http://x').searchParams.get('path'); const ch = []; q.on('data', c => ch.push(c)); q.on('end', () => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, Buffer.concat(ch)); r.writeHead(200).end('ok') }); return }
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(ROOT, p);
-  fs.readFile(f, (e, b) => { if (e) return r.writeHead(404).end('nf'); r.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream' }); r.end(b) }) });
+  sendFile(q, r, f, MIME) });
   s.listen(PORT, '127.0.0.1', () => res(s)) });
 const puppeteer = (await import('puppeteer-core')).default;
 const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', '--enable-unsafe-swiftshader'] });

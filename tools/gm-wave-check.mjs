@@ -11,6 +11,7 @@
    كود الخروج 0 = كل الفحوصات عدّت.
 */
 import fs from 'fs'; import path from 'path'; import http from 'http'; import os from 'os';
+import { sendFile } from './serve-range.mjs';
 import { spawn, spawnSync } from 'child_process';
 
 const args = process.argv.slice(2);
@@ -47,8 +48,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 const srv = await new Promise(res => { const s = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = p.startsWith('/media/') ? path.join(MEDIA, p.slice(7)) : path.join(ROOT, p);
-  fs.readFile(f, (e, b) => { if (e) return r.writeHead(404).end('nf');
-    r.writeHead(200, { 'Content-Type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(b); });
+  sendFile(q, r, f, MIME);
 }); s.listen(PORT, '127.0.0.1', () => res(s)); });
 const chrome = spawn('/usr/bin/google-chrome', ['--headless=new', '--remote-debugging-port=' + CDP,
   '--user-data-dir=' + path.join(os.tmpdir(), 'gm-wave-chrome-' + CDP), '--no-sandbox', '--disable-dev-shm-usage',

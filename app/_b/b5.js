@@ -3430,12 +3430,16 @@ function imgThumb(el){
 const THQ=[];let THQrun=false;
 function thPaintNow(){
  THQrun=false;
+ /* ميزانية الدورة بتتحسب من بداية الدورة نفسها. قبل كده كانت بتتحسب من job.t0
+    (وقت دخول العنصر الطابور)، فأول ما الدفعة تقدم عن 24 مللي كل دورة كانت
+    بتخلص عنصر واحد بس — 300 كليب فيديو كانت بتاخد ~31 ثانية. */
+ const _t0=performance.now();
  while(THQ.length){
   const job=THQ.shift();
   const cc=clipById(job.id);
   if(cc&&cc._pcQ){cc._pcQ=0;const node=job.d?.isConnected?job.d:lanes.querySelector('.clip[data-id="'+job.id+'"]');
    if(node)try{paintClipNow(node,cc)}catch(e){}}
-  if(performance.now()-(job.t0||0)>24)break;
+  if(performance.now()-_t0>24)break;
  }
  if(THQ.length){THQrun=true;setTimeout(thPaintNow,24)}
 }
