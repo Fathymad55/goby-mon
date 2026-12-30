@@ -1,0 +1,91 @@
+# بناء نسخة ويندوز ونشر التحديث على GitHub Releases.
+#
+# ليه هنا: بناء مثبّت NSIS بيتعمل على ويندوز نفسه (ماكينة NSIS محتاجة wine على
+# لينكس — اتجرب وطلع `spawn wine EACCES`). الرنر ده ويندوز حقيقي، فالملف اللي
+# بيطلع هو اللي المستخدم بينزّله.
+#
+# اللي بيتنشر: Goby-mon-<ver>-setup.exe + .blockmap + latest.yml
+# وده اللي electron-updater بيدوّر عليه.
+#
+# البوابة: قبل أي نشر، الحزمة المتغلّفة بتشتغل فعلاً وبتعدّي السيلف-تست
+# (`--selftest` بيرجّع كود 0 بس لما الحفظ والتصدير والـremux ينجحوا).
+
+name: release-win
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "تنشر Release على GitHub؟"
+        type: boolean
+        default: true
+      gate:
+        description: "تشغّل السيلف-تست كبوابة قبل النشر؟"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: تثبيت الاعتماديات
+        run: npm install --no-audit --no-fund
+
+      - name: فحص رقم النسخة
+        run: node tools/version.mjs --check
+
+      - name: حزمة مفتوحة للسيلف-تست
+        if: ${{ github.event_name == 'push' || inputs.gate != false }}
+        run: node tools/build-win.mjs --dir
+
+      - name: بوابة السيلف-تست على الحزمة
+        if: ${{ github.event_name == 'push' || inputs.gate != false }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem "release\win-unpacked\*.exe" |
+                 Where-Object { $_.Name -notlike "unins*" } | Select-Object -First 1
+          if (-not $exe) { throw "مفيش exe في win-unpacked" }
+          Write-Host "بيشغّل: $($exe.FullName)"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--selftest" -PassThru -Wait
+          Write-Host "كود الخروج: $($p.ExitCode)"
+          $json = "$env:USERPROFILE\Documents\Goby mon\selftest\selftest.json"
+          if (Test-Path $json) { Get-Content $json -Raw | Write-Host }
+          if ($p.ExitCode -ne 0) { throw "السيلف-تست فشل (كود $($p.ExitCode))" }
+
+      - name: بناء المثبّت
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: ${{ (github.event_name == 'push') || (inputs.publish == true) }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            node tools/build-win.mjs --publish
+          else
+            node tools/build-win.mjs
+          fi
+
+      - name: رفع الملفات
+        uses: actions/upload-artifact@v4
+        with:
+          name: goby-mon-win-${{ github.run_number }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+            release/build-info.json
+          retention-days: 30
+
