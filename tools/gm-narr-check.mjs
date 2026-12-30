@@ -106,10 +106,28 @@ R.rec = await ev(`(async()=>{
   const out={before, after:S.clips.length, t1,t2, lvl1,lvl2, floatShown, boxShown, ftimer,
     dur:c?+c.dur.toFixed(2):null, start:c?+c.start.toFixed(2):null, hasBuf:!!(c&&c.buf), name:c?c.name:null,
     msg:document.querySelector('#nrOv #nrMsg').textContent};
-  if(c&&c._pc){ const cv=c._pc,g=cv.getContext('2d'),W=cv.width,H=cv.height,d=g.getImageData(0,0,W,H).data;
+  /* الموجة بتترسم على rAF بعد ما الدلاء بتتحسب — بنستنى الرسم نفسه (__wvSig)
+     وبعدين نقيس مرتين على فريمين ورا بعض ونطلب نفس القراءة، مش setTimeout ثابت. */
+  const measure=()=>{ const cc=S.clips.find(x=>x.type==='audio');
+    if(!cc||!cc._pc)return null; const cv=cc._pc,g=cv.getContext('2d'),W=cv.width,H=cv.height,d=g.getImageData(0,0,W,H).data;
     const cols=[];for(let x=0;x<W;x++){let n=0;for(let y=0;y<H;y++)if(d[(y*W+x)*4+3]>8)n++;cols.push(n)}
     const w=(a,b)=>{const i0=Math.floor(a*W),i1=Math.floor(b*W),sl=cols.slice(i0,i1);return {max:Math.max(...sl),empty:sl.filter(v=>v<=1).length+'/'+sl.length}};
-    out.wave={peaks:c._wv?c._wv.length:0, loud:w(0.22,0.62), sil:w(0.02,0.16)}; }
+    return {peaks:cc._wv?cc._wv.length:0, sig:cv.__wvSig||'', loud:w(0.22,0.62), sil:w(0.02,0.16)}; };
+  let wave=null, tries=0;
+  for(;tries<160;tries++){
+    const cc=S.clips.find(x=>x.type==='audio');
+    if(!cc||!cc._pc){ await sleep(50); continue }
+    if(!(cc._pc.__wvSig)){ try{buildTL()}catch(e){}; await sleep(50); continue }
+    const m1=measure();
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    const m2=measure();
+    if(m1&&m2&&m1.loud.max===m2.loud.max&&m1.sil.max===m2.sil.max){
+      wave=m2;
+      if(m2.peaks>0&&m2.loud.max>4&&m2.sil.max<=1)break;
+    }
+    await sleep(50);
+  }
+  out.wave=wave; out.waveTries=tries; out.waveSig=wave?wave.sig.slice(0,24):'';
   return JSON.stringify(out);
 })()`);
 const RC = JSON.parse(R.rec || '{}');
@@ -119,9 +137,9 @@ checks.push(ok(RC.hasBuf, 'الكليب جواه AudioBuffer', {}));
 checks.push(ok(RC.t1 !== '00:00.0' && RC.t2 !== RC.t1 && RC.ftimer !== '00:00.0', 'العدّاد بيمشي (في اللوحة وفي الشريط العائم)', { t1: RC.t1, t2: RC.t2, float: RC.ftimer }));
 checks.push(ok(parseFloat(RC.lvl1) > 0 && parseFloat(RC.lvl2) > 0, 'مؤشر المستوى بيتحرك', { lvl1: RC.lvl1, lvl2: RC.lvl2 }));
 checks.push(ok(RC.floatShown === 'flex' && RC.boxShown === 'none', 'وقت التسجيل: اللوحة بتتصغّر لشريط عائم والمعاينة باينة', { float: RC.floatShown, box: RC.boxShown }));
-checks.push(ok(RC.wave && RC.wave.peaks > 0, 'الموجة اتحسبت', RC.wave || {}));
+checks.push(ok(RC.wave && RC.wave.peaks > 0, 'الموجة اتحسبت', { ...(RC.wave||{}), tries: RC.waveTries }));
 checks.push(ok(RC.wave && RC.wave.loud && RC.wave.loud.max > 4 && RC.wave.sil && RC.wave.sil.max <= 1,
-  'الموجة باينة في النغمة وفاضية في السكوت', RC.wave || {}));
+  'الموجة باينة في النغمة وفاضية في السكوت', { ...(RC.wave||{}), tries: RC.waveTries }));
 await shot(path.join(OUT, 'narr-after-rec.png'));
 
 /* ---------- ٢) المزامنة: التسجيل والمشروع شغال ---------- */
