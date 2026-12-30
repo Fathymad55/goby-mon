@@ -35,6 +35,28 @@
   var now = function () { return performance.now(); };
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
   var toastIt = function (m) { try { toast(m); } catch (e) { } };
+  var longNote = function (m, ms) { try { stNote(m, ms || 6000); } catch (e) { toastIt(m); } };
+  var plat = function () { try { return (window.montageNative && window.montageNative.platform) || "web"; } catch (e) { return "web"; } };
+  /* صوت الجهاز (loopback) بيتسجل على ويندوز، وعلى ماك ١٣+.
+     في المتصفح Chrome بيعرض «مشاركة صوت التاب» — بنسيبها للمستخدم. */
+  function sysAudioOK() {
+    var p = plat();
+    if (p === "web") return true;
+    return p === "win32" || p === "darwin";
+  }
+  var SYS_TXT = {
+    ar: "صوت الجهاز مش بيتسجل على النظام ده — بيشتغل على ويندوز (وماك ١٣+). استخدم المايك: علّم «صوت المايك» فوق.",
+    en: "System audio is not captured on this system - it works on Windows (and macOS 13+). Use the microphone: tick \"Mic audio\" above."
+  };
+  var SYS_TXT_WIN = {
+    ar: "صوت الجهاز مش راضي يشتغل. اتأكد من إعدادات الصوت في ويندوز (Stereo Mix / مخرج افتراضي) أو استخدم المايك.",
+    en: "System audio could not start. Check Windows sound settings (Stereo Mix / virtual output) or use the microphone."
+  };
+  function sysMsg() {
+    var p = plat();
+    if (p === "win32" || p === "darwin") return T(SYS_TXT_WIN.ar, SYS_TXT_WIN.en);
+    return T(SYS_TXT.ar, SYS_TXT.en);
+  }
   var status = function (m, bad) { var e = $("#gmrSt"); if (e) { e.textContent = m; e.style.color = bad ? "#ff9b8a" : ""; } };
   function fmt(sec) {
     sec = Math.max(0, +sec || 0);
@@ -131,6 +153,8 @@
       "background:linear-gradient(180deg,#46d99a,#2bb277)!important;color:#062018!important;font:800 13px/1 Cairo,sans-serif}",
       "#gmrP .gmr-go.stop{background:linear-gradient(180deg,#f2665a,#d33b2f)!important;border-color:#d33b2f!important;color:#fff!important}",
       "#gmrP .gmr-note{color:#9aa2ac;font-size:11px;line-height:1.6;margin-top:7px;min-height:14px}",
+      "#gmrP .gmr-warn{color:#e6c46a;background:#e6c46a12;border:1px solid #e6c46a33;border-radius:8px;padding:5px 7px;",
+      "font-size:10.5px;line-height:1.6;margin:-2px 0 9px}",
       "#gmrP .gmr-last{margin-top:9px;padding-top:8px;border-top:1px solid #333940;display:none}",
       "#gmrP .gmr-last.on{display:block}",
       "#gmrP .gmr-last .r1{display:flex;align-items:center;justify-content:space-between;color:#e9ecef;font-size:11.5px;margin-bottom:6px}",
@@ -200,11 +224,14 @@
     if (wantCam) h += '<div class="gmr-row"><label>' + T("الكاميرا", "Camera") + '</label><select id="gmrCam"></select></div>';
     h += '<div class="gmr-row"><label>' + T("المايك", "Microphone") + '</label><select id="gmrMic"></select></div>';
     h += '<div class="gmr-lvl" id="gmrLvl"><i></i></div>';
+    var sysOK = sysAudioOK();
     h += '<div class="gmr-chk">' +
       '<label><input type="checkbox" id="gmrMicOn"' + (R.mic ? " checked" : "") + ">" + T("صوت المايك", "Mic audio") + "</label>" +
-      '<label><input type="checkbox" id="gmrSysOn"' + (R.sys ? " checked" : "") + ">" + T("صوت النظام", "System audio") + "</label>" +
+      '<label' + (sysOK ? "" : ' title="' + sysMsg().replace(/"/g, "&quot;") + '"') + '><input type="checkbox" id="gmrSysOn"' +
+      (sysOK ? (R.sys ? " checked" : "") : " disabled") + ">" + T("صوت النظام", "System audio") + "</label>" +
       '<label><input type="checkbox" id="gmrCdOn"' + (R.cd ? " checked" : "") + ">" + T("عد تنازلي 3ث", "3s countdown") + "</label>" +
       "</div>";
+    if (!sysOK) h += '<div class="gmr-warn">' + sysMsg() + "</div>";
     h += '<div class="gmr-row"><label>' + T("الإطارات", "Frame rate") + '</label><select id="gmrFps">' +
       [30, 60].map(function (f) { return '<option value="' + f + '"' + (R.fps === f ? " selected" : "") + ">" + f + "</option>"; }).join("") + "</select></div>";
     h += '<div class="gmr-row"><label>' + T("الجودة", "Quality") + '</label><select id="gmrQ">' +
@@ -629,6 +656,13 @@
       return;
     }
     if (problems.length) status(problems.join(" · "), true);
+    /* قبل ما نبدأ: لو التسجيل مش هيكون فيه صوت خالص، نقولها بصراحة */
+    if (wantScreen && !micS && (!screenS || !screenS.getAudioTracks().length)) {
+      var noSound = sysAudioOK()
+        ? T("التسجيل ده مش هيكون فيه صوت: صوت الجهاز مش متاح والمايك مقفول. علّم «صوت المايك» قبل التسجيل.", "This recording will have no sound: system audio is unavailable and the mic is off. Tick \"Mic audio\" first.")
+        : sysMsg() + " " + T("والمايك مقفول كمان — التسجيل هيطلع من غير صوت.", "The mic is off too - the recording will have no sound.");
+      longNote(noSound, 8000);
+    }
 
     /* الكاميرا وهي في وضع «شاشة + كاميرا»: بنقفل معاينة اللوحة قبل التسجيل */
     stopCamPrev();
@@ -645,7 +679,7 @@
         var vOnly = new MediaStream(screenS.getVideoTracks());
         var sv = mkRec(vOnly, "video", R.mode === "window" ? "window" : "screen");
         sv.mr.start(1000); sv.startAt = now() - R.t0;
-        R.recs.push(sv); labels.push(T("شاشة", "screen"));
+        R.recs.push(sv); labels.push(R.mode === "window" ? T("نافذة", "window") : T("شاشة", "screen"));
         var vt = screenS.getVideoTracks()[0];
         if (vt) vt.onended = function () { if (R.on && !R.stopping) stopRec("ended"); };
         /* صوت النظام لو موجود: ملف صوت لوحده */
@@ -654,8 +688,9 @@
           var sa = mkRec(new MediaStream(au), "audio", "system");
           sa.mr.start(1000); sa.startAt = now() - R.t0;
           R.recs.push(sa); labels.push(T("صوت النظام", "system audio"));
-        } else if (R.sys) {
-          status(T("صوت النظام مش متاح هنا (بيتسجل على ويندوز).", "System audio is not available here (Windows only)."));
+        } else if (R.sys && sysAudioOK()) {
+          /* صوت الجهاز مطلوب ومسموح على النظام ده بس مفيش مسار صوت جاي */
+          warnNoSys(!!micS);
         }
       }
       if (camS) {
@@ -683,6 +718,23 @@
     if (go) { go.disabled = false; go.classList.add("stop"); go.textContent = T("■ إيقاف التسجيل", "■ Stop"); }
     status(T("بيسجّل… ", "Recording… ") + labels.join(" + "));
     if (R.mic && micS) startMeter2(micS);
+  }
+
+  /* تحذير واضح (مش سطر حالة بيمر): رسالة طويلة + ملاحظة تفضل في اللوحة */
+  function warnNoSys(hasMic) {
+    var m = sysMsg();
+    if (!hasMic) m += "\n" + T("وكمان المايك مقفول — التسجيل هيطلع من غير صوت خالص.", "The microphone is off too - the recording will have no sound at all.");
+    status(m, true);
+    longNote(m, 7000);
+    var n = document.getElementById("gmrNoSys");
+    if (!n) {
+      var box = document.createElement("div");
+      box.id = "gmrNoSys"; box.className = "gmr-warn";
+      var st = document.getElementById("gmrSt");
+      if (st && st.parentNode) st.parentNode.insertBefore(box, st);
+    }
+    var b2 = document.getElementById("gmrNoSys");
+    if (b2) b2.textContent = m;
   }
 
   /* مؤشر المستوى أثناء التسجيل بيقرا من نفس stream المايك */
