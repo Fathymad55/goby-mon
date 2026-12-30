@@ -535,16 +535,16 @@ html[dir=rtl] #lib #grid{width:100%!important;max-width:100%!important;overflow-
 html:root:root body #lib>#grid:has(> .ds-panel){
   position:fixed!important;top:78px!important;bottom:calc(max(240px,42vh) + 10px)!important;
   margin:0!important;
-  width:min(470px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;
+  width:min(330px,calc(100vw - 20px))!important;max-width:calc(100vw - 20px)!important;
   min-width:0!important;display:block!important;flex:none!important;
   height:auto!important;max-height:none!important;
   overflow-y:auto!important;overflow-x:hidden!important;
   z-index:47!important;border:1px solid var(--ac)!important;border-radius:14px!important;
   box-shadow:0 18px 50px #000d!important;padding:10px!important;
 }
-/* البانل بيتفتح جنب عمود المكتبة مش فوق نص المعاينة */
-html[dir=rtl]:root:root body #lib>#grid:has(> .ds-panel){right:8px!important;left:auto!important}
-html[dir=ltr]:root:root body #lib>#grid:has(> .ds-panel){left:8px!important;right:auto!important}
+/* البانل بيقف مكان عمود المكتبة نفسه (أقصى الشمال في العربي والإنجليزي)
+   — مش فوق المعاينة ولا فوق لوحة الخصائص. */
+html:root:root body #lib>#grid:has(> .ds-panel){left:8px!important;right:auto!important}
 html:root:root body #lib>#grid:has(> .ds-panel) *{box-sizing:border-box!important;max-width:100%!important}
 html:root:root body #lib>#grid:has(> .ds-panel) .ds-panel,
 html:root:root body #lib>#grid:has(> .ds-panel) .ds-card{width:100%!important;min-width:0!important}
