@@ -14,8 +14,9 @@
 */
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VJSON = path.join(ROOT, 'app', 'version.json');
 const PKG = path.join(ROOT, 'package.json');
 const STAMP_FILES = [path.join(ROOT, 'app', 'app.js'), path.join(ROOT, 'app', '_b', 'b5.js')];
