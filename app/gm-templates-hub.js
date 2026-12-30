@@ -436,7 +436,8 @@
    x.fillStyle=spec.accent||'#E9A83A'; x.beginPath();
    x.moveTo(s.x+s.w/2-q*.32,cy-q*.44); x.lineTo(s.x+s.w/2-q*.32,cy+q*.44); x.lineTo(s.x+s.w/2+q*.48,cy); x.closePath(); x.fill();
    x.restore();
-   textsFor(spec,L).forEach(function(tx){ paintText(x,tx,w,h,k) });
+   setDefaultText(spec,L);
+  textsFor(spec,L).forEach(function(tx){ paintText(x,tx,w,h,k) });
    spec.paintTop.call(spec,x,t,w,h,L);
   }
  }
@@ -473,6 +474,36 @@
   x.fillStyle='#E9A83A'; x.beginPath(); x.moveTo(w*.28-14*k,1724*k-8*k); x.lineTo(w*.28-14*k,1724*k+22*k); x.lineTo(w*.28+10*k,1724*k+7*k); x.closePath(); x.fill();
   x.restore();
  };
+
+ /* ================= ستايل النص الجديد =================
+    المستخدم طلب: أي نص يضيفه في القالب ياخد ستايل القالب تلقائي، ويقدر يغيّر وزنه.
+    بنحفظ ستايل الكابشن (الخط + الوزن + اللون + الظل) وقت تحميل القالب، وبنلفّ addClip
+    عشان أي نص جديد يدخل بيه — من غير ما نلمس app.js. */
+ var DEFTEXT=null;
+ function setDefaultText(spec,L){
+  var t=L.ts;
+  DEFTEXT={font:'Cairo Black',weight:800,col:spec.capCol||'#292823',size:Math.round(t.cap*(L.w/L.refW)),
+           sh:0,shc:'transparent',shb:0,lh:1.3};
+  try{ window.GMTPL.defaultText=DEFTEXT }catch(e){}
+ }
+ function installTextStyleHook(){
+  try{
+   var orig=window.addClip;
+   if(typeof orig!=='function'||orig.__gmtplStyle)return;
+   var wrapped=function(o){
+    try{
+     if(o&&o.type==='text'&&DEFTEXT&&!o.__ownStyle){
+      var p=o.p||(o.p={});
+      ['font','weight','col','sh','shc','shb','lh'].forEach(function(k){ if(p[k]===undefined&&DEFTEXT[k]!==undefined)p[k]=DEFTEXT[k] });
+     }
+    }catch(e){}
+    return orig.apply(this,arguments);
+   };
+   wrapped.__gmtplStyle=1;
+   window.addClip=wrapped;
+  }catch(e){}
+ }
+
  var SPECS=[DUB,WHAT,FACT,SONG];
  function byId(id){ for(var i=0;i<SPECS.length;i++) if(SPECS[i].id===id) return SPECS[i]; return null }
  /* ================= بناء القوالب ================= */
@@ -481,7 +512,10 @@
   S.clips.push(c); return c;
  }
  function textP(tx,L){
-  var p={x:tx.x/L.w,y:tx.y/L.h,size:Math.round(tx.size*(L.w/L.refW)),col:tx.col,font:tx.font,sh:0,shc:'transparent',shb:0};
+  /* الوزن بيتحفظ على الكليب (p.weight) عشان المفتش يقراه والمستخدم يغيّره من الرفيع للعريض.
+     الخطوط حقيقية: Cairo Black variable (200–900) وTajawal 400/700/900 — مش bold مصطنع. */
+  var p={x:tx.x/L.w,y:tx.y/L.h,size:Math.round(tx.size*(L.w/L.refW)),col:tx.col,font:tx.font,
+         weight:(tx.weight||900),sh:0,shc:'transparent',shb:0};
   if(tx.pill)p.pill=tx.pill;
   if(tx.stroke)p.stroke=tx.stroke;
   if(tx.karaoke){ p.karaoke=1; p.kcol='#FFD84D' }
@@ -536,6 +570,7 @@
   var v=pushClip({type:'media',track:tr.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,
                   el:slotPlaceholder(spec,size.w,size.h),p:slotP(L)});
   try{ if(spec.kf)v.kf=spec.kf(S.dur) }catch(e){}
+  setDefaultText(spec,L);
   textsFor(spec,L).forEach(function(tx){
    var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:tx.text,p:textP(tx,L)});
    if(tx.cap){ c.cap=true; try{ c.words=capWords(tx.text,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
@@ -591,6 +626,9 @@
   try{ await origDub() }catch(e){ toastIt('بناء قالب الدوبلاج فشل: '+(e&&e.message||e)); return }
   try{ S.w=DUB.w; S.h=DUB.h }catch(e){}
   dubAddSlot(DUB);
+  /* ستايل النص الجديد في الدوبلاج: نفس قصاصة الحلقة (Tajawal عريض على ورق كريمي) */
+  setDefaultText(DUB,layFor(DUB.w,DUB.h));
+  if(DEFTEXT){ DEFTEXT.font='Tajawal'; DEFTEXT.weight=700; DEFTEXT.col='#261A0C' }
   finishBuild('القالب اتحمّل: دوبلاج كوميدى — بدّل الفيديو من «استبدال ميديا القالب»');
  }
  function load(id){
@@ -1026,6 +1064,7 @@
   try{ setInterval(mount,900) }catch(e){}
   try{ setInterval(ensurePlaceholders,2500) }catch(e){}
   try{ setInterval(installDraw,3000) }catch(e){}
+  try{ installTextStyleHook(); setInterval(installTextStyleHook,3000) }catch(e){}
   try{ document.addEventListener('visibilitychange',function(){ if(!document.hidden)mount() }) }catch(e){}
   try{
    if(typeof origDub==='function') window.gmDubTemplate=buildDub;
@@ -1044,7 +1083,7 @@
   specs:SPECS, load:load, buildDub:buildDub, save:saveTemplate, apply:applyUserTemplate,
   replace:replaceGroup, groups:mediaGroups, mine:lsGet, mount:mount, repaint:drawAll,
   dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) },
-  inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
+  defaultText:null, defText:function(){return DEFTEXT}, inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
  };
  try{ setTimeout(mount,1200) }catch(e){}
 })();
