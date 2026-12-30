@@ -3048,11 +3048,29 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
    const pad=size*.3,pw=Math.max(vw+pad*2,size*1.1);
    const edge=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2,ph=lh*.95,pyy=y0+ri*lh;
    ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-off0-pw+pad:edge+off0-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
- rows.forEach((r,ri)=>{const y=y0+ri*lh;let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
+ /* مواضع الكلمات: كلمات لاتينية ورا بعض بتتعامل كمقطع واحد بيتقرأ من الشمال
+    لليمين جوّاه (YouTube videos مش videos YouTube)، والمقطع نفسه بيتحط في مسار
+    السطر (RTL أو LTR) — نفس منطق atomsVisual في مسار النص العادي. */
+ const pos=new Map();
+ rows.forEach((r,ri)=>{
+  let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;let i=0;
+  while(i<r.length){
+   const q=r[i];
+   if(q.lat){
+    let j=i;while(j<r.length&&r[j].lat)j++;
+    const run=r.slice(i,j);
+    const runW=run.reduce((s2,v2)=>s2+v2.w,0)+sp*(run.length-1);
+    let xx=par==="rtl"?x0-runW:x0;
+    for(const v2 of run){pos.set(v2,xx+v2.w/2);xx+=v2.w+sp}
+    x0+=par==="rtl"?-(runW+sp):(runW+sp);i=j;
+   }else{pos.set(q,par==="rtl"?x0-q.w/2:x0+q.w/2);x0+=par==="rtl"?-(q.w+sp):(q.w+sp);i++}
+  }
+ });
+ rows.forEach((r,ri)=>{const y=y0+ri*lh;
   for(const x of r){const idx=ws.indexOf(x),vis=lt>=x.t-.001;
    if(vis){const _ad=Math.min(P.animD||.22,.12);const pr=clamp((lt-x.t)/_ad);
     const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
-    const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
+    const cx=pos.get(x);
     ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";lsFont(ctx,P,size,x.lat);
     if(an.blur)ctx.filter=`blur(${an.blur}px)`;
     const dx=cx+(an.tx||0),dy=y+(an.ty||0);
@@ -3064,7 +3082,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
      if(_fk>0&&!x.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=((P.karaoke&&lt>=x.t+((c.words&&c.words[x.src!=null?x.src:idx]&&c.words[x.src!=null?x.src:idx].d)||0)*.999)?(P.kcol||"#ffd166"):(P.col||"#fff"));ctx.strokeText(x.s,dx,dy)}}
     if(!P.hollow){const _src=(x.src!=null?x.src:idx);const _wd=(c.words&&c.words[_src]&&c.words[_src].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
     ctx.restore()}
-   x0=par==="rtl"?x0-x.w-sp:x0+x.w+sp}});
+  }});
  c._bb={w:bw+(P.pill?size*.9:size*.3),h:_bh,lines:rows.length,step:lh,top:_top};
 }
 function convNums(txt,style){if(!txt)return txt;if(style==="lat")return String(txt).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)});if(style==="ind")return String(txt).replace(/[0-9]/g,function(d){return String.fromCharCode(0x0660+ +d)});return txt}
