@@ -157,6 +157,9 @@ function stShell(){
 
  $("#stAdd").onclick=()=>STU.addToTimeline();
  if(window.STEXPORT){const fr=$("#stFr");fr.innerHTML=STEXPORT.LIST.map(([v,l])=>`<option value="${v}">${l}</option>`).join("");
+  /* المقاس المختار لازم يحدّد مقاس الـPNG فعلاً (كان الـselect مفيش عليه مستمع، والـPNG بيطلع بمقاس المعاينة) */
+  const syncSz=()=>{try{STU.sz=STEXPORT.sizeFor(STU.tool,STU.params,fr.value)}catch(e){STU.sz=null}};
+  fr.onchange=syncSz; STU.syncSz=syncSz; syncSz();
   const stt=$("#stExSt");
   const run=async(fn)=>{const bs=["#stExV","#stExA","#stExQ","#stExC","#stExK","#stPng","#stAdd"].map(s=>$(s));bs.forEach(b=>b&&(b.disabled=true));
    try{if(STU.tool&&STU.tool.sounds){await STU.sndLoad();STU.sndSync()}}catch(e){}
@@ -538,6 +541,7 @@ STU.toggle=function(){this.playing?this.stop():this.play()};
 
 STU.exportPNG=async function(){
  if(!this.cv||!this.tool)return;
+ if(!this.sz&&this.syncSz)this.syncSz();
  let full=this.cv;
  if(this.sz){full=document.createElement("canvas");full.width=this.sz.w;full.height=this.sz.h}
  this.tool.render(full,this.params,this.t,{dur:this.dur});
@@ -2067,14 +2071,18 @@ function ui(h, ctx) {
    مجسمات 3D، شخصيات 3D، كارت. باقي الأدوات مشاهد كاملة الإطار.
    ========================================================== */
 (function(){
- const FRAMES={auto:null,reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
- const LIST=[["auto","تلقائي"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
+ const FRAMES={auto:null,square:{w:1080,h:1080},reels:{w:1080,h:1920},wide:{w:1920,h:1080},reels4k:{w:2160,h:3840},wide4k:{w:3840,h:2160}};
+ const LIST=[["auto","تلقائي"],["square","مربع 1080×1080"],["reels","ريلز 9:16"],["wide","عريض 16:9"],["reels4k","4K عمودي"],["wide4k","4K عريض"]];
  const GREEN="#00B140";
  const OVERLAY=new Set(["motion","datachips","datacmp","objects3d","char3d","card","toon2d","carousel3d"]);
 
  function sizeFor(tool,p,frame){
   if(frame&&FRAMES[frame])return {w:FRAMES[frame].w,h:FRAMES[frame].h};
   if(p&&p.frame&&FRAMES[p.frame])return {w:FRAMES[p.frame].w,h:FRAMES[p.frame].h};
+  /* «تلقائي» لأداة مشهد كامل بيتبع مقاس المشروع نفسه */
+  if(!frame||frame==="auto"){
+   try{ if(!OVERLAY.has(tool&&tool.id)&&window.S&&+S.w>0&&+S.h>0) return {w:Math.round(+S.w),h:Math.round(+S.h)} }catch(e){}
+  }
   try{return tool.size?tool.size(p):{w:1080,h:1080}}catch(e){return {w:1080,h:1080}}
  }
  /* نسخة من الإعدادات متظبطة على مقاس التصدير ووضع الرسم */
