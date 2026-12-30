@@ -31,6 +31,31 @@
    if(!m)return null;const el=m.el;if(!el)return null;
    if(el.videoWidth||el.naturalWidth||(el.width&&el.height))return el}catch(e){}
   return null}
+ /* نسبة الفيديو/الصورة: «تغطية» بتملا الإطار (بتقص الزيادة)، و«احتواء» بيسيب
+    الإطار كامل من غير قص ولا تمديد — ده اللي بيتستخدم مع الفيديو. */
+ function fitRect(el,x,y,w,h,mode){
+  const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;
+  if(!iw||!ih)return null;
+  const k=(mode==="contain"?Math.min:Math.max)(w/iw,h/ih),dw=iw*k,dh=ih*k;
+  return{x:x+(w-dw)/2,y:y+(h-dh)/2,w:dw,h:dh};
+ }
+ /* الفيديو جوه البولارويد لازم يمشي مع التايم لاين: في التشغيل بيلعب، وواقف بيتنقل
+    للفريم الصح وبيطلب رسمة تانية بعد ما الـseek يخلص. الصوت مقفول افتراضيًا. */
+ function vidSync(el,lt,P){
+  try{
+   const sp=Math.max(.1,+P.speed||1);
+   el.muted=P.mute!==false;el.playbackRate=sp;
+   const want=Math.max(0,(+P.in||0)+lt*sp);
+   if(S.playing){if(el.paused)el.play().catch(()=>{})}
+   else{
+    if(!el.paused)el.pause();
+    if(Math.abs(el.currentTime-want)>.05&&!el.seeking){
+     el.currentTime=want;
+     if(!el.__b3dVid){el.__b3dVid=1;el.addEventListener("seeked",()=>{try{window.reqFull?reqFull():req()}catch(e){}})}
+    }
+   }
+  }catch(e){}
+ }
  function coverRect(el,x,y,w,h){const iw=el.videoWidth||el.naturalWidth||el.width,ih=el.videoHeight||el.naturalHeight||el.height;
   if(!iw||!ih)return null;const k=Math.max(w/iw,h/ih),dw=iw*k,dh=ih*k;
   return{x:x+(w-dw)/2,y:y+(h-dh)/2,w:dw,h:dh}}
@@ -41,6 +66,22 @@
   const f=v=>cl(Math.round(amt>=0?v+(255-v)*amt:v*(1+amt)),0,255);
   return "rgb("+f(r)+","+f(g)+","+f(b)+")";
  }
+
+ /* الخطوط لازم تكون محمّلة قبل قياس النص: القياس بخط بديل بيرجّع عرض غلط،
+    والنص بعد كده بيتقص أو بيتضغط. بنحمّلها مرة واحدة وبنطلب رسمة تانية بعدها. */
+ try{
+  if(document.fonts&&document.fonts.load){
+   /* بنحمّل الخط بأوزانه الحقيقية ٤٠٠/٧٠٠/٩٠٠ من ملف الخط نفسه: الوزن التقيل لازم
+      ييجي من الخط، مش من تسمين المتصفح الصناعي. */
+   const fams=["Cairo","\"Aref Ruqaa\"","\"Reem Kufi\"","Marhey"];
+   [400,700,900].forEach(w=>fams.forEach(fam=>{
+    try{document.fonts.load(w+" 40px "+fam).then(()=>{try{window.reqFull?reqFull():req()}catch(e){}}).catch(()=>{})}catch(e){}
+   }));
+   ["400 30px \"Caveat\"","700 30px \"Caveat\""].forEach(f=>{
+    try{document.fonts.load(f).then(()=>{try{window.reqFull?reqFull():req()}catch(e){}}).catch(()=>{})}catch(e){}
+   });
+  }
+ }catch(e){}
 
  /* ---------- ١) لوح الفلين ---------- */
  const CORKC=new Map();
@@ -112,6 +153,9 @@
  function drawCork(x,w,h,t,P){
   const tex=corkCanvas(w,h,P);
   x.drawImage(tex.cv,0,0,w,h);
+  /* الخيوط جزء من الخلفية: بترسم مع أول كليب، فتبقى تحت الورق والصور في 3D وفي
+     الوضع المسطح من غير أي اعتماد على ترتيب رسم الطبقات. */
+  if(Array.isArray(P.strings)&&P.strings.length)paintStrings(x,w,h,P.strings,P.strSag,P.strCol,P.strLw);
  }
 
  /* ---------- ٢) البولارويد ---------- */
@@ -165,7 +209,9 @@
   let fs=size;
   for(let i=0;i<12;i++){g.font=(weight||"700")+" "+fs+"px "+FONT_HAND;if(g.measureText(t).width<=maxW||fs<size*.45)break;fs*=.92}
   g.fillStyle=col||"#232323";g.textAlign="center";g.textBaseline="middle";
-  g.fillText(t,cx,y,maxW);
+  /* من غير maxWidth: المتصفح بيضغط النص أفقيًا لو أطول من العرض، والضغط ده بيبوّظ
+     شكل الحروف العربية. المقاس بيتظبط في اللوب فوق، وده اللي بيمنع الخروج. */
+  g.fillText(t,cx,y);
  }
  /* دبوس ضغط أحمر */
  function pushPin(g,cx,cy,r){
@@ -187,24 +233,38 @@
  function drawPhoto(x,w,h,t,P,c){
   const s=Math.max(24,(+P.bw||.26)*Math.min(w,h));
   const side=s*.055, bot=s*.17;
-  const pw=s, ph=s-side-bot;
+  const pw=s;
+  const el=mediaEl(P.img);
+  /* نافذة الصورة: لو الوسيط مش مربع (فيديو 16:9 مثلًا) بنخلي النافذة بنسبة الوسيط،
+     فالفيديو بيملا النافذة بدل ما يتحشر في مربع ويسيب حواف كبيرة. «تغطية» بتفضل مربعة. */
+  const ar0=el?((el.videoWidth||el.naturalWidth||el.width)||0)/((el.videoHeight||el.naturalHeight||el.height)||1):1;
+  const fitMode=P.fit||(el&&el.tagName==="VIDEO"?"contain":"cover");
+  let ih=pw-side*2;
+  if(el&&fitMode==="contain"&&ar0>0)ih=Math.max(ih*.55,Math.min(ih*1.45,ih/ar0));
+  const ph=side+ih+bot;
   /* موضع الكليب: كليبات «code» بتترسم في مساحة الكادر، فمركزها = p.x/p.y */
   const cx=(P.x==null?.5:+P.x)*w, cy=(P.y==null?.5:+P.y)*h;
-  const left=cx-pw/2, top=cy-(pw+bot)/2;
+  const left=cx-pw/2, top=cy-ph/2;
   x.save();
   /* ظل الورقة */
   x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=s*.09;x.shadowOffsetY=s*.035;
-  x.fillStyle=P.paper||"#faf8f2";rrect(x,left,top,pw,pw+bot,s*.012);x.fill();
+  x.fillStyle=P.paper||"#faf8f2";rrect(x,left,top,pw,ph,s*.012);x.fill();
   x.shadowColor="transparent";
   /* ورقة قديمة شوية: تدرّج خفيف وحبيبات */
-  const pg=x.createLinearGradient(left,top,left+pw,top+pw+bot);
+  const pg=x.createLinearGradient(left,top,left+pw,top+ph);
   pg.addColorStop(0,"rgba(255,255,255,.55)");pg.addColorStop(.6,"rgba(246,238,222,.25)");pg.addColorStop(1,"rgba(214,198,168,.28)");
-  x.fillStyle=pg;rrect(x,left,top,pw,pw+bot,s*.012);x.fill();
+  x.fillStyle=pg;rrect(x,left,top,pw,ph,s*.012);x.fill();
   /* الصورة */
-  const ix=left+side, iy=top+side, iw=pw-side*2, ih=iw;
+  const ix=left+side, iy=top+side, iw=pw-side*2;
   x.save();rrect(x,ix,iy,iw,ih,s*.004);x.clip();
-  const el=mediaEl(P.img);
-  if(el){const r=coverRect(el,ix,iy,iw,ih);if(r)x.drawImage(el,r.x,r.y,r.w,r.h)}
+  if(el){
+   const isVid=el.tagName==="VIDEO";
+   if(isVid)vidSync(el,t,P);
+   const mode=fitMode;
+   if(mode==="contain"){x.fillStyle=P.matte||"#0d1013";x.fillRect(ix,iy,iw,ih)}
+   const r=fitRect(el,ix,iy,iw,ih,mode);
+   if(r){try{x.drawImage(el,r.x,r.y,r.w,r.h)}catch(e){}}
+  }
   else stillPhoto(x,ix,iy,iw,ih,(P.seed||3),P.tint);
   /* ختم وقت في الركن زي لقطات الكاميرات */
   if(P.stamp!==0){
@@ -218,7 +278,7 @@
   x.restore();
   /* كابشن بخط اليد في الشريط الأبيض */
   if(P.cap){
-   handLine(x,P.cap,cx,iy+ih+(bot+side)/2,pw-side*1.6,s*.062,P.ink||"#2a2a2a","700");
+   handLine(x,P.cap,cx,iy+ih+(bot+side)/2,pw-side*1.6,s*.062,P.ink||"#2a2a2a",String(P.fw||700));
   }
   /* دبوس أو شريط لاصق */
   const pk=P.pin||"pin";
@@ -238,7 +298,22 @@
  }
  function drawNote(x,w,h,t,P,c){
   const s=Math.max(40,(+P.bw||.34)*Math.min(w,h));
-  const bw=s, bh=s*Math.max(.4,+P.asp||.62);
+  const bw=s;
+  let bh=s*Math.max(.4,+P.asp||.62);
+  const padX=bw*.11, maxW=bw-padX*2;
+  /* القياس بعد اللف: بنلف النص على عرض الورقة الأول، وبعدها ارتفاع الورقة بيزيد
+     بعدد السطور الحقيقي بدل ما آخر سطر يطلع من الحد الممزق. لو الورقة كبرت أكتر
+     من 1.55× المطلوب، الخط بيصغر لحد ما النص يدخل. */
+  let fs=Math.max(10,s*.105), lines=[], lh=fs*1.32;
+  for(let i=0;i<16;i++){
+   x.font=(P.fw||700)+" "+fs+"px "+FONT_HAND;
+   lines=wrapText(x,P.txt||"",maxW);lh=fs*1.32;
+   const need=lines.length*lh+bh*.24;
+   if(need<=bh)break;
+   if(need<=s*Math.max(.4,+P.asp||.62)*1.55){bh=need;break}
+   fs*=.92;
+  }
+  const padY=bh*.12, maxH=bh-padY*2;
   const cx=(P.x==null?.5:+P.x)*w, cy=(P.y==null?.5:+P.y)*h, x0=cx-bw/2, y0=cy-bh/2;
   const R=prng((P.seed||7));
   const paper=P.paper||"#f2e7cf";
@@ -261,34 +336,37 @@
   x.save();x.globalAlpha=.07;x.fillStyle="#5b4a2a";
   for(let i=0;i<Math.round(bw*bh/420);i++)x.fillRect(x0+R()*bw,y0+R()*bh,Math.max(1,s*.004),Math.max(1,s*.004));
   x.restore();
-  /* خطوط الكلمات: بندوّر على أكبر مقاس يدخل في الورقة */
-  const padX=bw*.11, padY=bh*.12, maxW=bw-padX*2, maxH=bh-padY*2;
-  let fs=Math.max(10,s*.105), lines=[];
-  for(let i=0;i<16;i++){
-   x.font="700 "+fs+"px "+FONT_HAND;
-   lines=wrapText(x,P.txt||"",maxW);
-   if(lines.length*fs*1.32<=maxH||fs<=s*.04)break;
-   fs*=.92;
-  }
   x.save();
   x.direction="rtl";x.textAlign="right";x.textBaseline="top";
-  x.font="700 "+fs+"px "+FONT_HAND;x.fillStyle=P.ink||"#1d2a4a";
-  const lh=fs*1.32, blockH=lines.length*lh;
+  x.font=(P.fw||700)+" "+fs+"px "+FONT_HAND;x.fillStyle=P.ink||"#1d2a4a";
+  const blockH=lines.length*lh;
   let ty=y0+padY+Math.max(0,(maxH-blockH)/2);
   const tx=x0+bw-padX;
-  lines.forEach(l=>{x.fillText(l,tx,ty,maxW);ty+=lh});
+  lines.forEach(l=>{x.fillText(l,tx,ty);ty+=lh});
   /* خط تحت الكلمة المهمة أو دايرة حواليها */
   const mk=P.mark||"underline";
   if(mk!=="none"&&lines.length){
    x.strokeStyle=P.markCol||"#c0392b";x.lineWidth=Math.max(1.6,s*.008);x.lineCap="round";
    const firstY=y0+padY+Math.max(0,(maxH-blockH)/2);
+   /* الدايرة بتتحسب على عرض النص الحقيقي (أوسع سطر) وارتفاع الكتلة كلها،
+      مش على سطر واحد — سطرين في ورقة واحدة كان القلم بيعدّي في نص النص. */
    const fw=Math.min(maxW,x.measureText(lines[0]).width);
    if(mk==="circle"){
-    const ry=Math.max(lh*.8,fs*.85);
-    x.beginPath();
-    x.ellipse(tx-fw/2,firstY+lh*.52,fw*.56,ry,0,0,TAU);
-    x.stroke();
-    x.globalAlpha=.5;x.beginPath();x.ellipse(tx-fw/2,firstY+lh*.5,fw*.53,ry*.94,.02,0.2,TAU-.3);x.stroke();x.globalAlpha=1;
+    const widest=Math.max.apply(null,lines.map(l=>Math.min(maxW,x.measureText(l).width)));
+    if(lines.length===1){
+     const ccx=tx-widest/2, ccy=firstY+lh*.52, rx=widest*.56, ry=Math.max(lh*.8,fs*.85);
+     x.beginPath();
+     x.ellipse(ccx,ccy,rx,ry,0,0,TAU);
+     x.stroke();
+     x.globalAlpha=.5;x.beginPath();x.ellipse(ccx,ccy,rx*.95,ry*.94,.02,0.2,TAU-.3);x.stroke();x.globalAlpha=1;
+    }else{
+     /* أكتر من سطر: نفس قلم الحلقة بس ببيضاوي أعرض شوية وبميل بسيط، فبيلف الكتلة
+        كلها والسطر القصير مايفضلش بره عند الطرف. */
+     const ccx=tx-widest/2, ccy=firstY+blockH/2;
+     const rx=widest*.64, ry=Math.max(blockH*.5+fs*.52,fs);
+     x.beginPath();x.ellipse(ccx,ccy,rx,ry,0,0,TAU);x.stroke();
+     x.globalAlpha=.5;x.beginPath();x.ellipse(ccx,ccy,rx*.96,ry*.92,.03,.18,TAU-.28);x.stroke();x.globalAlpha=1;
+    }
    }else{
     x.beginPath();x.moveTo(tx,firstY+lh*.95);
     x.quadraticCurveTo(tx-fw*.5,firstY+lh*.88,tx-fw,firstY+lh*1.02);
@@ -301,13 +379,13 @@
  }
 
  /* ---------- ٤) خيط أحمر بين الدبابيس ---------- */
- function drawString(x,w,h,t,P){
-  /* خيوط كتير في كليب واحد: P.lines = [[[u,v],[u,v]], ...]، أو خط واحد في P.pts */
-  const groups=(Array.isArray(P.lines)&&P.lines.length)?P.lines:(Array.isArray(P.pts)?[P.pts]:[]);
-  if(!groups.length)return;
-  const sag=+P.sag||0;
+ /* رسم الخيوط نفسها — بتتنادى من كليب الخيوط القديم ومن كليب الفلين (اللي بقى
+    بيرسمها جوه نفسه عشان تبقى تحت الورق والصور من غير أي اعتماد على ترتيب الرسم). */
+ function paintStrings(x,w,h,groups,sag,col,lw){
+  if(!groups||!groups.length)return;
+  sag=+sag||0;
   x.save();
-  x.strokeStyle=P.col||"#b3352f";x.lineWidth=Math.max(1.5,(+P.lw||1.4)*Math.min(w,h)/1080);
+  x.strokeStyle=col||"#b3352f";x.lineWidth=Math.max(1.5,(+lw||1.4)*Math.min(w,h)/1080);
   x.lineCap="round";x.shadowColor="rgba(0,0,0,.45)";x.shadowBlur=Math.min(w,h)*.006;x.shadowOffsetY=Math.min(w,h)*.003;
   for(const pts of groups){
    if(!pts||pts.length<2)continue;
@@ -319,6 +397,11 @@
    }
   }
   x.restore();
+ }
+ function drawString(x,w,h,t,P){
+  /* خيوط كتير في كليب واحد: P.lines = [[[u,v],[u,v]], ...]، أو خط واحد في P.pts */
+  const groups=(Array.isArray(P.lines)&&P.lines.length)?P.lines:(Array.isArray(P.pts)?[P.pts]:[]);
+  paintStrings(x,w,h,groups,P.sag,P.col,P.lw);
  }
 
  /* ---------- تسجيل العناصر في محرك الرسم ---------- */
@@ -410,14 +493,17 @@
   const dur=Math.max(3,+o.dur||8);
   const nP=cl(Math.round(+o.photos||5),3,6), nN=cl(Math.round(o.notes==null?3:+o.notes),0,4);
   const L=layoutFor(w,h);
-  const R=Math.random;
+  /* البناء لازم يكون ثابت: نفس المشروع بنفس القالب لازم يطلع نفس الفريم بالحرف.
+     Math.random كان بيخلّي أعماق الورق والميل يتغيروا كل بناء، فالفريم بيتصوّر
+     بشكلين مختلفين (ساعة الورقة حادة وساعة مايعة). بذر ثابت = نتيجة متطابقة. */
+  const R=prng(20260101);
   try{snap()}catch(e){}
   clearBoard();
   tag="b3d"+Date.now().toString(36);
   const oldDur=S.dur;S.w=w;S.h=h;S.dur=Math.max(oldDur||0,dur);
   try{if(typeof sizeCanvas==="function")sizeCanvas()}catch(e){}
   /* ١) اللوح في الخلف */
-  mk("b3d_cork",{x:.5,y:.5,bw:1,sc3:1.5,cork:o.cork||"#b98a53",wood:o.wood||"#6b4526",z3:-700},0,dur+1,"خلفية",0);
+  const corkC=mk("b3d_cork",{x:.5,y:.5,bw:1,sc3:1.5,cork:o.cork||"#b98a53",wood:o.wood||"#6b4526",z3:-700},0,dur+1,"خلفية",0);
   /* ٢) البولارويدات: ميل عشوائي طبيعي، أعماق مختلفة، ظهور متدرّج */
   const photos=[];
   for(let i=0;i<nP;i++){
@@ -462,13 +548,9 @@
     photos.forEach(c=>{const p2=pinOf(c);const d=Math.hypot(p2[0]-np[0],p2[1]-np[1]);if(d<bd){bd=d;best=p2}});
     if(best)lines.push([np,best]);
    });
-   if(lines.length){
-    /* الخيوط ورا كل الصور: بتبان في الفراغات بين العناصر وبتمسك الدبابيس من ورا الورق */
-    let minZ=1e9;photos.forEach(c=>{if(isFinite(+c.p.z3))minZ=Math.min(minZ,+c.p.z3)});
-    notes.forEach(c=>{if(isFinite(+c.p.z3))minZ=Math.min(minZ,+c.p.z3)});
-    const c=mk("b3d_string",{x:.5,y:.5,bw:1,lines:lines,sag:.03,col:"#b3352f",lw:1.6,
-     z3:Math.round((isFinite(minZ)?minZ:-600)-30)},0,dur,"خيوط",0);
-    c.p.d3=true;
+   if(lines.length&&corkC){
+    /* الخيوط بتروح لكليب الفلين نفسه بدل كليب مستقل: ترتيبها مضمون تحت كل حاجة */
+    corkC.p.strings=lines;corkC.p.strSag=.03;corkC.p.strCol="#b3352f";corkC.p.strLw=1.6;
    }
   }
   /* ٥) الكاميرا 3D + التركيز التلقائي على الكليب البطل */
@@ -486,7 +568,8 @@
 
  /* ---------- إضافة عناصر بعد البناء (كل عنصر كليب عادي) ---------- */
  function freeSpot(){
-  const R=Math.random;
+  /* بذر ثابت مشتق من عدد الكليبات: نفس المشروع بنفس الترتيب = نفس النتيجة */
+  const R=prng(9100+(S.clips||[]).length*37);
   for(let i=0;i<40;i++){
    const x=.2+R()*.6,y=.18+R()*.64;
    const near=(S.clips||[]).some(c=>c._b3d&&Math.abs((c.p.x||.5)-x)<.16&&Math.abs((c.p.y||.5)-y)<.16);
@@ -497,7 +580,8 @@
  function addPhoto(o){
   o=o||{};
   const spot=o.at||freeSpot();
-  const R=Math.random;
+  /* بذر ثابت مشتق من عدد الكليبات: نفس المشروع بنفس الترتيب = نفس النتيجة */
+  const R=prng(9100+(S.clips||[]).length*37);
   const p={x:spot.x,y:spot.y,bw:.24,rot:(R()-.5)*12*Math.PI/180,z3:Math.round(-350+R()*450),
    pin:"pin",cap:o.cap||"صورة جديدة",seed:Math.round(R()*900)+3,tint:"night",stamp:"00:0"+Math.round(R()*9)};
   const c=mk("b3d_photo",p,S.t||0,Math.max(4,(S.dur||8)-(S.t||0)),"صورة "+(S.clips.filter(x=>x.gen==="b3d_photo").length+1),1.12);
@@ -507,10 +591,25 @@
  function addNote(o){
   o=o||{};
   const spot=o.at||freeSpot();
-  const p={x:spot.x,y:spot.y,bw:.32,asp:.62,rot:(Math.random()-.5)*8*Math.PI/180,z3:Math.round(-250+Math.random()*350),
-   txt:o.txt||"ملاحظة جديدة",mark:"underline",ink:"#1d2a4a",seed:Math.round(Math.random()*900)+7};
+  const R=prng(7300+(S.clips||[]).length*41);
+  const p={x:spot.x,y:spot.y,bw:.32,asp:.62,rot:(R()-.5)*8*Math.PI/180,z3:Math.round(-250+R()*350),
+   txt:o.txt||"ملاحظة جديدة",mark:"underline",ink:"#1d2a4a",seed:Math.round(R()*900)+7};
   const c=mk("b3d_note",p,S.t||0,Math.max(4,(S.dur||8)-(S.t||0)),"ورقة "+(S.clips.filter(x=>x.gen==="b3d_note").length+1),null);
   try{buildTL();insp();req();toast("ورقة تعليق جديدة — النص من لوحة الخصائص")}catch(e){}
+  return c;
+ }
+ /* ورقة عنوان بنفس ستايل القالب (أكبر، في النص، وعليها دايرة حمرا) */
+ function addTitle(o){
+  o=o||{};
+  /* العنوان بيقعد في نص الكادر، وبنختار أول مكان فاضي فوق عشان ما يغطّيش ورقة موجودة */
+  let ty=.19;
+  try{const occ=S.clips.filter(c=>c.gen==="b3d_note").map(c=>+(c.p.y||.5));
+   for(const y of [.19,.12,.28,.37,.46]){if(!occ.some(v=>Math.abs(v-y)<.09)){ty=y;break}}}catch(e){}
+  const R=prng(4200+(S.clips||[]).length*43);
+  const p={x:.5,y:ty,bw:.33,asp:.42,rot:((R()-.5)*3)*Math.PI/180,z3:-40,
+   txt:o.txt||"عنوان جديد",mark:"circle",ink:"#2b2b2b",fw:700,seed:Math.round(R()*900)+7};
+  const c=mk("b3d_note",p,S.t||0,Math.max(4,(S.dur||8)-(S.t||0)),"عنوان",null);
+  try{buildTL();insp();req();toast("ورقة عنوان جديدة — اكتب النص من لوحة الخصائص")}catch(e){}
   return c;
  }
  /* نص الورقة بيتغيّر من لوحة الخصائص، فبنعيد حساب الميل/المقاس زي ما هي */
@@ -528,11 +627,23 @@
    const tilt=Math.round(((P.rot||0)*180/Math.PI)*10)/10;
    let body="";
    if(gen==="b3d_photo"){
-    const imgs=(S.media||[]).filter(m=>m.kind==="image").map(m=>m.name);
+    const med=(S.media||[]).filter(m=>m.kind==="image"||m.kind==="video");
+    const opts=med.map(m=>`<option value="${m.name}" ${P.img===m.name?"selected":""}>${m.kind==="video"?"🎬 ":"🖼 "}${m.name}</option>`).join("");
     body=`<label class="ds-lab">الكابشن (بخط اليد)</label>
      <input class="ds-in" id="b3dcap" value="${String(P.cap||"").replace(/"/g,"&quot;")}">
-     <label class="ds-lab">الصورة اللي جوه البولارويد</label>
-     <select class="ds-in" id="b3dimg"><option value="">بدون (صورة رمزية بالكود)</option>${imgs.map(n=>`<option value="${n}" ${P.img===n?"selected":""}>${n}</option>`).join("")}</select>
+     <label class="ds-lab">اللي جوه البولارويد (صورة أو فيديو)</label>
+     <select class="ds-in" id="b3dimg"><option value="">بدون (صورة رمزية بالكود)</option>${opts}</select>
+     <div class="ds-row" style="margin-top:6px">
+      <div><label class="ds-lab">ملء الإطار</label><select class="ds-in" id="b3dfit">
+       <option value="contain" ${(P.fit||"contain")==="contain"?"selected":""}>احتواء (مفيش قص)</option>
+       <option value="cover" ${P.fit==="cover"?"selected":""}>تغطية (قص الزيادة)</option></select></div>
+      <div><label class="ds-lab">وزن الخط</label><select class="ds-in" id="b3dfw">
+       <option value="400" ${(+P.fw||700)===400?"selected":""}>عادي ٤٠٠</option>
+       <option value="700" ${(+P.fw||700)===700?"selected":""}>عريض ٧٠٠</option>
+       <option value="900" ${(+P.fw||700)===900?"selected":""}>تقيل ٩٠٠</option></select></div>
+     </div>
+     <label class="ds-lab">الختم (وقت اللقطة)</label>
+     <input class="ds-in" id="b3dstamp" value="${String(P.stamp==null?"23:41":P.stamp).replace(/"/g,"&quot;")}">
      <div class="ds-row" style="margin-top:6px">
       <div><label class="ds-lab">التعليق</label><select class="ds-in" id="b3dpin">
        <option value="pin" ${(P.pin||"pin")==="pin"?"selected":""}>دبوس</option>
@@ -556,6 +667,10 @@
        <option value="circle" ${P.mark==="circle"?"selected":""}>دايرة</option>
        <option value="none" ${P.mark==="none"?"selected":""}>بدون</option></select></div>
       <div><label class="ds-lab">لون القلم</label><input type="color" class="ds-in" id="b3dink" value="${P.ink||"#1d2a4a"}" style="height:34px;padding:2px"></div>
+      <div><label class="ds-lab">وزن الخط</label><select class="ds-in" id="b3dfw">
+       <option value="400" ${(+P.fw||700)===400?"selected":""}>عادي ٤٠٠</option>
+       <option value="700" ${(+P.fw||700)===700?"selected":""}>عريض ٧٠٠</option>
+       <option value="900" ${(+P.fw||700)===900?"selected":""}>تقيل ٩٠٠</option></select></div>
      </div>
      <label class="ds-lab">الميل ° <b id="b3drotv">${tilt}</b></label>
      <input type="range" id="b3drot" min="-25" max="25" step=".5" value="${tilt}" style="width:100%">
@@ -577,6 +692,9 @@
    if(q("b3dimg"))q("b3dimg").onchange=e=>{S0();c.p.img=e.target.value||undefined;if(!e.target.value)delete c.p.img;req()};
    if(q("b3dpin"))q("b3dpin").onchange=e=>{S0();c.p.pin=e.target.value;req()};
    if(q("b3dtint"))q("b3dtint").onchange=e=>{S0();c.p.tint=e.target.value;req()};
+   if(q("b3dfit"))q("b3dfit").onchange=e=>{S0();c.p.fit=e.target.value;req()};
+   if(q("b3dfw"))q("b3dfw").onchange=e=>{S0();c.p.fw=+e.target.value;req()};
+   if(q("b3dstamp"))q("b3dstamp").oninput=e=>{c.p.stamp=e.target.value;req()};
    if(q("b3dmark"))q("b3dmark").onchange=e=>{S0();c.p.mark=e.target.value;req()};
    if(q("b3dink"))q("b3dink").oninput=e=>{c.p.ink=e.target.value;req()};
    if(q("b3dtxt"))q("b3dtxt").oninput=e=>{c.p.txt=e.target.value;req()};
@@ -609,7 +727,7 @@
   }
  }catch(e){}
 
- window.BOARD3D={build,addPhoto,addNote,layoutFor,aspectKind,clearBoard,defs:DEFS,gens:REG.map(r=>r[0]),panel:null};
+ window.BOARD3D={build,addPhoto,addNote,addTitle,layoutFor,aspectKind,clearBoard,defs:DEFS,gens:REG.map(r=>r[0]),panel:null};
 })();
 
 /* ==========================================================================
@@ -642,7 +760,7 @@
    <div><label class="ds-lab">الخشب</label><input type="color" class="ds-in" id="b3dWood" value="${cfg.wood}" style="height:32px;padding:2px"></div>
   </div>
   <div class="ds-row" style="margin-top:10px"><button class="ds-btn pri" id="b3dGo" style="flex:2">ابنِ اللوحة</button></div>
-  <div class="ds-row" style="margin-top:6px"><button class="ds-btn" id="b3dAddP">+ بولارويد</button><button class="ds-btn" id="b3dAddN">+ ورقة</button></div>
+  <div class="ds-row" style="margin-top:6px"><button class="ds-btn" id="b3dAddP">+ بولارويد</button><button class="ds-btn" id="b3dAddN">+ ورقة</button><button class="ds-btn" id="b3dAddT">+ عنوان</button></div>
   <p class="ds-note">اللوحة بتتبني كطبقات عادية: كل صورة/ورقة كليب على مساره، بعمق Z وميل عشوائي طبيعي، والكاميرا 3D شغالة بالتركيز التلقائي على الصورة الرئيسية. عدّل أي حاجة من لوحة الخصائص أو اسحبها في المعاينة.</p>`;
   const q=id=>P.querySelector("#"+id);
   q("b3dX").onclick=()=>{P.style.display="none"};
@@ -660,6 +778,7 @@
   };
   q("b3dAddP").onclick=()=>BOARD3D.addPhoto();
   q("b3dAddN").onclick=()=>BOARD3D.addNote();
+  q("b3dAddT").onclick=()=>BOARD3D.addTitle();
  }
  function mount(){
   if(document.getElementById("b3dP"))return;
