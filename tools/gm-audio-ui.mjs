@@ -77,5 +77,22 @@ const duck = await page.evaluate(async () => {
 });
 await page.screenshot({ path: path.join(OUT, 'audio-duck.png') });
 
-console.log(JSON.stringify({ out, mix, duck, errs }, null, 1));
+const prev = await page.evaluate(async () => {
+  const r = { ok: false };
+  try { play(); } catch (e) { r.playErr = String(e && e.message || e); }
+  await new Promise(z => setTimeout(z, 1500));
+  try {
+    r.playing = !!S.playing;
+    const ch = window.GMAUD && GMAUD.chains ? GMAUD.chains.get('tm') : null;
+    r.hasChain = !!ch;
+    r.hasDuckNode = !!(ch && ch.duck);
+    r.duckGain = ch && ch.duck ? +ch.duck.gain.value.toFixed(3) : null;
+    r.chains = GMAUD.chains ? [...GMAUD.chains.keys()] : [];
+  } catch (e) { r.err = String(e && e.message || e); }
+  try { pause(); } catch (e) { }
+  r.ok = !r.playErr && !r.err;
+  return r;
+});
+await page.screenshot({ path: path.join(OUT, 'audio-preview-playing.png') });
+console.log(JSON.stringify({ out, mix, duck, prev, errs }, null, 1));
 await browser.close(); srv.close();

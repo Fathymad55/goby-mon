@@ -18,6 +18,7 @@ const OUT = opt('outdir', '/tmp/gm-audio');
 const PORT = +opt('port', 8955);
 const CHROME = opt('chrome', process.env.CHROME || '/usr/bin/google-chrome');
 const ONLY = (opt('only', '') || '').split(',').filter(Boolean);
+const MP4 = args.includes('--mp4');   /* تصدير فيديو MP4 حقيقي بدل M4A */
 const MEDIA = path.join(OUT, 'media');
 fs.mkdirSync(MEDIA, { recursive: true });
 
@@ -100,10 +101,15 @@ await page.evaluate(() => {
         id: 'ac' + i, type: 'audio', track: c.track, buf: B[c.media], name: c.media,
         start: c.start || 0, dur: c.dur || B[c.media].duration, p: Object.assign({ vol: 1 }, c.p || {})
       }));
+      if (cfg.visual) {
+        S.tracks.push({ id: 'tt', k: 'text', n: 'نص' });
+        S.clips.push({ id: 'tx1', type: 'text', track: 'tt', text: 'اختبار الصوت', start: 0, dur: cfg.dur || 6, p: { size: 90, col: '#ffffff', x: 0.5, y: 0.5 } });
+      }
+      if (window.EXPV3 && typeof cfg.loud === 'boolean') EXPV3.loud = cfg.loud;
       S.dur = cfg.dur || 6;
       S.master = cfg.master == null ? 1 : cfg.master;
       S.limit = cfg.limit == null ? true : cfg.limit;
-      if (window.EXPV3) EXPV3.loud = !!cfg.loud;
+      /* loud: بيتغير بس لو الاختبار حدده؛ غير كده بنسيب افتراضي البرنامج */
       try { GMAUD.invalidate(); } catch (e) { }
       const r = { clips: S.clips.length, tracks: S.tracks.length, dur: S.dur };
       if (cfg.auto && window.gmAutoLevel) r.auto = window.gmAutoLevel(S.clips[0], -16);
@@ -131,12 +137,14 @@ await page.evaluate(() => {
 });
 
 async function run(id, cfg) {
-  const file = path.join(OUT, id + '.m4a');
+  const file = path.join(OUT, id + (MP4 ? '.mp4' : '.m4a'));
   await page.evaluate(f => { window.__OUTPATH = f; window.__UP = null; }, file);
   const built = await page.evaluate(c => window.__AUD.proj(c), cfg);
   /* التصدير الحقيقي (M4A = نفس مسار الصوت في تصدير الفيديو) */
-  const exp = await page.evaluate(async () => {
-    try { await exportM4a({ t0: 0, t1: S.dur }); return { ok: 1, up: window.__UP, last: window.__lastExport || null } }
+  const exp = await page.evaluate(async (mp4) => {
+    try {
+      if (mp4) { await fastExport({ mul: 25, container: 'mp4', vc: 'avc', t0: 0, t1: S.dur }); return { ok: 1, up: window.__UP, last: window.__lastExport || null } }
+      await exportM4a({ t0: 0, t1: S.dur }); return { ok: 1, up: window.__UP, last: window.__lastExport || null } }
     catch (e) { return { err: String(e && e.message || e) } }
   });
   const bufStats = await page.evaluate(() => window.__AUD.stats());
@@ -184,11 +192,19 @@ const S = {
   'hot-limit-on': { tracks: [{ id: 'ta' }], clips: [{ media: 'hot.wav', track: 'ta', p: { vol: 1 } }], limit: true },
   'hot-limit-off': { tracks: [{ id: 'ta' }], clips: [{ media: 'hot.wav', track: 'ta', p: { vol: 1 } }], limit: false },
   /* --- تطبيع الجهارة في التصدير (مفعّل افتراضيًا) --- */
+  'master-150': { tracks: [{ id: 'ta' }], clips: VOICE, master: 1.5 },
+  'master-200': { tracks: [{ id: 'ta' }], clips: VOICE, master: 2.0 },
+  'clip-vol-25': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.25 } }] },
+  'master-200-quiet': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.25 } }], master: 2.0 },
+  'master-200-nolimit': { tracks: [{ id: 'ta' }], clips: VOICE, master: 2.0, limit: false },
+  'master-50-default': { tracks: [{ id: 'ta' }], clips: VOICE, master: 0.5 },
   'loud-on-clip50': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.5 } }], loud: true },
   'loud-off-clip50': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.5 } }], loud: false },
   /* --- خلط كلام + موسيقى (للدك) --- */
   'autolevel': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.25 } }], loud: false, auto: true },
   'autolevel-loud': { tracks: [{ id: 'ta' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 0.25 } }], loud: true, auto: true },
+  'mp4-noduck': { visual: true, tracks: [{ id: 'ta' }, { id: 'tm' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 1 } }, { media: 'music.wav', track: 'tm', p: { vol: 0.5 } }], loud: false },
+  'mp4-duck': { visual: true, tracks: [{ id: 'ta' }, { id: 'tm', props: { duck: { on: true, by: 'ta', amount: 0.8 } } }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 1 } }, { media: 'music.wav', track: 'tm', p: { vol: 0.5 } }], loud: false },
   'mix-noduck': { tracks: [{ id: 'ta' }, { id: 'tm' }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 1 } }, { media: 'music.wav', track: 'tm', p: { vol: 0.5 } }], loud: false },
   'mix-duck': { tracks: [{ id: 'ta' }, { id: 'tm', props: { duck: { on: true, by: 'ta', amount: 0.8 } } }], clips: [{ media: 'voice.wav', track: 'ta', p: { vol: 1 } }, { media: 'music.wav', track: 'tm', p: { vol: 0.5 } }], loud: false }
 };

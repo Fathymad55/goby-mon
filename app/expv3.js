@@ -11,7 +11,7 @@
 (function(){
  if(window.__EXPV3)return; window.__EXPV3=1;
  const LRI="\u2066",PDI="\u2069",sz=(w,h)=>LRI+w+"×"+h+PDI;
- const ST={preset:"proj",loud:true,target:-16,tp:-1.0};
+ const ST={preset:"proj",loud:false,target:-16,tp:-1.0};
  try{const j=JSON.parse(localStorage.getItem("goby.expv3")||"null");if(j&&typeof j==="object")Object.assign(ST,j)}catch(e){}
  const saveST=()=>{try{localStorage.setItem("goby.expv3",JSON.stringify(ST))}catch(e){}};
  window.EXPV3=ST;
@@ -258,7 +258,9 @@ function inject(el){
  const anchor=el.querySelector("#exResBox")||el.querySelector("#exRange")||el.querySelector("#exInfo");
  if(anchor){
   const lb=document.createElement("label");lb.className="ds-chk";lb.id="exLoudRow";
-  lb.innerHTML='<input type="checkbox" id="exLoud"'+(ST.loud?" checked":"")+'><span>تطبيع الصوت على −16 LUFS بدون clipping (مستوى يوتيوب/تيك توك)</span>';
+  lb.innerHTML='<input type="checkbox" id="exLoud"'+(ST.loud?" checked":"")+'><span>تطبيع الصوت على −16 LUFS بدون clipping (مستوى يوتيوب/تيك توك)</span>'+
+   '<i id="exLoudNote" style="display:'+(ST.loud?'block':'none')+';width:100%;margin-top:4px;font-style:normal;font-size:10.5px;line-height:1.6;color:#ffd166">'+
+   'لما تكون مفعّلة: البرنامج بيظبط الصوت كله على −16 LUFS لوحده، يعني الماستر ومستوى الكليب مش هيبانوا في الملف. سيبها مقفولة عشان تتحكم في المستوى بنفسك.</i>';
   const host=el.querySelector("#exResBox");
   if(host&&host.parentElement)host.parentElement.insertBefore(lb,host.nextSibling);
   else anchor.parentElement.insertBefore(lb,anchor);
@@ -306,7 +308,8 @@ function inject(el){
   if(!c)return toast("مفيش مقطع محدد على التايم لاين");
   setRange(c.start,c.start+c.dur);
  };
- if(rb("#exLoud"))rb("#exLoud").onchange=e=>{ST.loud=!!e.target.checked;saveST()};
+ if(rb("#exLoud"))rb("#exLoud").onchange=e=>{ST.loud=!!e.target.checked;saveST();
+  const nt=document.getElementById("exLoudNote");if(nt)nt.style.display=ST.loud?"block":"none"};
  /* لو المستخدم غيّر الدقة من واجهة expres، البريست بيرجع «مقاس المشروع» */
  el.querySelectorAll("#exResSeg button").forEach(b=>{
   b.addEventListener("click",()=>{ST.preset="proj";saveST();
