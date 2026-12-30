@@ -7,13 +7,25 @@
  const COL=["#ffd166","#7dd3fc","#ff9ecb","#a3e635","#c084fc","#fb923c","#4ade80","#f87171"];
  let drag=null,curKey=null;
 
- function rangeOf(c,k){
+ /* دالة تقييم المحرك نفسها (kfVal من app.js) — المحرر ما بيحسبش منحنى بنفسه،
+    بينده اللي الريندر بينده بالحرف. لو مش موجودة بنرسم خطوط مستقيمة وبنقول للمستخدم. */
+ function evalFn(){try{return typeof kfVal==="function"?kfVal:(window.kfVal||null)}catch(e){return null}}
+ /* عدد العينات = عرض اللوحة بالبكسل (بحد أدنى وأقصى) عشان المنحنى يطلع ناعم
+    من غير ما نحرق وقت في لوحة ضيقة */
+ function sampN(W){return Math.max(64,Math.min(640,Math.round(W||300)))}
+ /* مدى القيمة: المفاتيح + أقصى/أدنى المنحنى نفسه (التجاوز والنبض بيطلعوا بره
+    قيم المفاتيح، ولو المدى اتقفل على المفاتيح كان طرف المنحنى بيتقص) */
+ function rangeOf(c,k,W){
   const a=c.kf[k];
   let lo=Infinity,hi=-Infinity;
   for(const p of a){if(p[1]<lo)lo=p[1];if(p[1]>hi)hi=p[1]}
-  if(KFP[k]){lo=Math.min(lo,KFP[k][1]);hi=Math.max(hi,KFP[k][2])}
+  const ev=evalFn();
+  if(ev){const n=Math.min(192,sampN(W)),dur=Math.max(.001,c.dur);
+   for(let i=0;i<=n;i++){const v=ev(c,k,dur*i/n);if(v<lo)lo=v;if(v>hi)hi=v}}
+  if(!isFinite(lo)||!isFinite(hi)){lo=0;hi=1}
   if(hi-lo<1e-6){hi=lo+1;lo-=1}
-  return [lo,hi];
+  const pad=(hi-lo)*.06;
+  return [lo-pad,hi+pad];
  }
 
  function draw(c,cv){
@@ -29,16 +41,31 @@
   // playhead
   const lt=Math.max(0,Math.min(c.dur,S.t-c.start)),px=lt/Math.max(.001,c.dur)*W;
   g.strokeStyle="#ff5d8f";g.beginPath();g.moveTo(px,0);g.lineTo(px,H);g.stroke();
+  const ev=evalFn();
   keys.forEach((k,ki)=>{
-   const a=c.kf[k],[lo,hi]=rangeOf(c,k);
+   const a=c.kf[k];
+   /* أثناء السحب بنثبّت المدى اللي اتقفل عند الضغط، وإلا الرسمة بتتحرك تحت الإصبع */
+   const [lo,hi]=(drag&&drag.k===k)?[drag.lo,drag.hi]:rangeOf(c,k,W);
    const col=COL[ki%COL.length];
    g.strokeStyle=col;g.lineWidth=(k===curKey?2.6:1.6);
    g.beginPath();
-   for(let i=0;i<a.length;i++){
-    const x=a[i][0]/Math.max(.001,c.dur)*W, y=H-((a[i][1]-lo)/(hi-lo))*(H-10)-5;
-    i?g.lineTo(x,y):g.moveTo(x,y);
+   if(!ev){
+    for(let i=0;i<a.length;i++){
+     const x=a[i][0]/Math.max(.001,c.dur)*W, y=H-((a[i][1]-lo)/(hi-lo))*(H-10)-5;
+     i?g.lineTo(x,y):g.moveTo(x,y);
+    }
+   }else{
+    /* نفس اللي المحرك بيعمله: نقيّم kfVal على طول الكليب (قبل أول مفتاح وبعد
+       آخر مفتاح القيمة ثابتة زي المحرك بالظبط) وبنوصل النقط */
+    const n=sampN(W), dur=Math.max(.001,c.dur);
+    for(let i=0;i<=n;i++){
+     const t=dur*i/n, v=ev(c,k,t);
+     const x=t/dur*W, y=H-((v-lo)/(hi-lo))*(H-10)-5;
+     i?g.lineTo(x,y):g.moveTo(x,y);
+    }
    }
    g.stroke();
+   if(!ev&&ki===0){g.fillStyle="#ff9a9a";g.font="10px sans-serif";g.fillText("kfVal مش متاح — الرسمة خطوط تقريبية",8,H-6)}
    g.fillStyle=col;
    for(let i=0;i<a.length;i++){
     const x=a[i][0]/Math.max(.001,c.dur)*W, y=H-((a[i][1]-lo)/(hi-lo))*(H-10)-5;
@@ -52,7 +79,7 @@
   const keys=Object.keys(c.kf||{}).filter(k=>c.kf[k]&&c.kf[k].length);
   let best=null;
   keys.forEach(k=>{
-   const a=c.kf[k],[lo,hi]=rangeOf(c,k);
+   const a=c.kf[k],[lo,hi]=rangeOf(c,k,W);
    a.forEach((p,i)=>{
     const x=p[0]/Math.max(.001,c.dur)*W, y=H-((p[1]-lo)/(hi-lo))*(H-10)-5;
     const d=Math.hypot(x-mx,y-my);
@@ -62,13 +89,15 @@
   return best;
  }
 
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ /* البانل بيتبني في _inspBuild، وinsp() نفسها مؤجّلة لـrequestAnimationFrame.
+    أي حاجة بتتضاف جوه insp() (زي ما كان هنا) بتتمسح في الفريم اللي بعده لأن
+    الباني بيعمل el.innerHTML=h من الأول. عشان كده بنتعلّق بالباني نفسه:
+    البلوك بيتبني مع البانل في كل مرة، مش قبله. */
+ function mount(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el||el.querySelector("#kcBox"))return;
-  el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">◠ محرر منحنيات</h3><canvas id="kcCv" style="width:100%;height:130px;border-radius:8px;display:block;touch-action:none"></canvas><div class="ds-note">اسحب أي نقطة: أفقي = الوقت، رأسي = القيمة. اختار نقطة وزر «امسح المفتاح» يشيلها.</div><div class="row" style="margin-top:6px"><button id="kcDel">امسح المفتاح</button><button id="kcFit">مفاتيح تلقائية</button></div>');
+  el.insertAdjacentHTML("beforeend",'<div id="kcBox"><h3 style="margin-top:14px">◠ محرر منحنيات</h3><canvas id="kcCv" style="width:100%;height:130px;border-radius:8px;display:block;touch-action:none"></canvas><div class="ds-note">اسحب أي نقطة: أفقي = الوقت، رأسي = القيمة. اختار نقطة وزر «امسح المفتاح» يشيلها.</div><div class="row" style="margin-top:6px"><button id="kcDel">امسح المفتاح</button><button id="kcFit">مفاتيح تلقائية</button></div></div>');
   const cv=document.getElementById("kcCv");
   if(!cv)return;
   const dpr=Math.min(2,window.devicePixelRatio||1);
@@ -131,11 +160,27 @@
    }
    buildTL();insp();req();toast("المفاتيح اتوزّعت من أول الكليب لآخره");
   };
- };
+ }
+ /* متعلّقين بالباني (زي afx وgm-motion) — كده البلوك بيعيش مع إعادة بناء البانل */
+ function hook(){
+  try{
+   if(typeof _inspBuild!=="function"||_inspBuild.__kc)return false;
+   const w=_inspBuild;
+   _inspBuild=function(){w.apply(this,arguments);try{mount()}catch(e){}};
+   _inspBuild.__kc=1;
+   return true;
+  }catch(e){return false}
+ }
+ if(!hook()){
+  /* احتياطي لنسخة ما فيهاش _inspBuild: نرجع للطريقة القديمة */
+  const _insp0=insp;
+  window.insp=function(){_insp0();try{mount()}catch(e){}};
+  addEventListener("load",()=>{if(hook()){try{insp()}catch(e){}}});
+ }
 
- window.KCURVE={draw,pt:(c,k,i,W,H)=>{
+ window.KCURVE={draw,range:(c,k,W)=>rangeOf(c,k,W||300),pt:(c,k,i,W,H)=>{
   const a=c.kf&&c.kf[k];if(!a||!a[i])return null;
-  const [lo,hi]=rangeOf(c,k);
+  const [lo,hi]=rangeOf(c,k,W||300);
   return {x:a[i][0]/Math.max(.001,c.dur)*W,y:H-((a[i][1]-lo)/(hi-lo))*(H-10)-5,lo,hi,t:a[i][0],v:a[i][1]};
  }};
 })();
