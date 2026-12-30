@@ -1258,6 +1258,12 @@
     html += lightingCard(c);
     host.innerHTML = html;
     el.appendChild(host);
+    try{
+      var hd=document.getElementById('gmmHead');
+      if(!hd){ hd=document.createElement('div'); hd.id='gmmHead'; hd.className='gmsec';
+        hd.innerHTML='<span class="gmsc">▾</span><span class="gmst">تأثيرات بصرية</span>'; }
+      if(host.previousElementSibling!==hd) el.insertBefore(hd,host);
+    }catch(e){}
     try { jumpBar(el); } catch (e) {}
     try {
       if (c && c.type !== 'audio' && !(c.type === 'fx' && c.kind === 'lights')) {
