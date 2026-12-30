@@ -5360,13 +5360,15 @@ function hdPts(b){
  return {c:c,e:e};
 }
 function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)return;const b=gbox(c);if(!b)return;const k=kcss();
+ /* إعدادات مقابض التحديد — لازم تتعرف قبل أول استخدام ليها تحت (كانت معرّفة بعد
+    أول قراءة لـCF، فـselBox كانت بترمي ReferenceError وتوقف رسم المقابض). */
+ const CF=window.__HCFG||{size:1,bw:1,color:'#2fd47a',edge:1,rot:1,dist:1,alpha:1};
  cx.save();cx.setTransform(S.q,0,0,S.q,0,0);
  const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));
  cx.globalAlpha=(CF.alpha==null?1:CF.alpha);cx.lineWidth=1.2*k*(CF.bw||1);cx.strokeStyle=CF.color||"#2fd47a";cx.setLineDash([]);cx.shadowColor="#0009";cx.shadowBlur=3*k;
  cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke();
  cx.shadowBlur=0;
  const A=pts[0],B=pts[1],C=pts[2],D=pts[3];
- const CF=window.__HCFG||{size:1,bw:1,color:'#2fd47a',edge:1,rot:1,dist:1,alpha:1};
  const arm=9*k*(CF.size||1), off=6.5*k;
  const seg=(p,q)=>{cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.strokeStyle=CF.color||"#2fd47a";cx.lineWidth=2.4*k*(CF.bw||1);cx.stroke()};
  const u=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1;return [dx/L,dy/L]};
