@@ -123,7 +123,9 @@ function ensureFfmpeg() {
 }
 
 fs.mkdirSync(FF_DIR, { recursive: true });   /* electron-builder محتاج المجلد موجود */
-const ff = UNPACKED ? { ok: fs.existsSync(FF_EXE) } : ensureFfmpeg();
+/* ffmpeg مطلوب في الحالتين: --dir كمان بيتشحن فيه extraResources، وبوابة
+   السيلف-تست بتشغّل التطبيق من الفولدر المفتوح فمحتاجاه. */
+const ff = ensureFfmpeg();
 
 /* ---------- 3) البناء ---------- */
 fs.mkdirSync(REL, { recursive: true });
