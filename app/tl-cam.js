@@ -648,7 +648,9 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
         if (pend) return;
         if (window.S && S.playing) return;
         pend = 1;
-        setTimeout(function () { pend = 0; try { layoutBar(); } catch (e) {} }, 120);
+        setTimeout(function () { pend = 0;
+          if (window.__GM_URG && window.__GM_URG()) return;   /* مش بنزاحم دوسة المستخدم */
+          try { layoutBar(); } catch (e) {} }, 120);
       }).observe(bar, { childList: true, subtree: false, attributes: true, attributeFilter: ['class', 'style'] });
     } catch (e) {}
   }

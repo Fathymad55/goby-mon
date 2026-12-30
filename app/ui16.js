@@ -374,6 +374,7 @@
     /* أثناء التشغيل مفيش تغيير حقيقي في الواجهة، وأي قياس layout هنا بيقطع الفريم
        (كل دفعة mutation كانت بتعمل settle كامل). بنأجلها لحد ما التشغيل يقف. */
     if (window.S && window.S.playing) return;
+    if (window.__GM_URG && window.__GM_URG()) return;
     busy = true;
     requestAnimationFrame(function () {
       busy = false;

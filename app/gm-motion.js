@@ -831,6 +831,7 @@
     function frame(now) {
       if (!cv.isConnected) { stopCamPrev(); return; }
       CPV.raf = requestAnimationFrame(frame);
+      if (window.__GM_URG && window.__GM_URG()) return;   /* قراءة offsetParent بتجبر layout كل فريم */
       if (!cv.offsetParent || cv.offsetWidth === 0) return;
       var keys = camList(c);
       var ph = ((now - t0) / 2600) % 1;

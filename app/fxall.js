@@ -135,9 +135,20 @@ try{
  };
 })();
 (function(){
- function boot(){try{buildTabs();buildGrid()}catch(e){}}
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(boot,140)});
- else setTimeout(boot,140);
- setTimeout(boot,1000);
+ /* boot كان بيتبنى مرتين (140 مللي و1000 مللي) وكل مرة buildGrid بتعيد بناء كل البلاطات.
+    التانية بقت بتبني بس لو التبويبات/البلاطات اتغيرت، ومش وقت تفاعل المستخدم. */
+ function sig(){try{return document.querySelectorAll("#tabs button").length+"|"+document.querySelectorAll("#grid .it").length}catch(e){return ""}}
+ var last="";
+ function boot(force){
+  try{
+   if(window.__GM_URG&&window.__GM_URG()){ setTimeout(function(){boot(force)},200); return }
+   var now=sig();
+   if(!force&&now===last)return;
+   buildTabs();buildGrid();last=sig();
+  }catch(e){}
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){boot(true)},140)});
+ else setTimeout(function(){boot(true)},140);
+ setTimeout(function(){boot(false)},1000);
 })();
 })();

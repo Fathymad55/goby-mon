@@ -1062,6 +1062,7 @@
   function poll() {
     try {
       if (document.hidden) return;
+      if (window.__GM_URG && window.__GM_URG()) return;   /* HIST.commit بتعمل layout — مش وقت الدوسة */
       hookApp();
       if (pd) return;
       if (live.ov) return;

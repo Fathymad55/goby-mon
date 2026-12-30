@@ -1076,6 +1076,7 @@
       القياس: ~77 مللي كل 120 مللي على الفاضي — يعني الـmain thread مشغول ٦٥٪ من
       الوقت، وأول دوسة play بتستنى في الطابور. دلوقتي بيشتغل وقت السحب بس. */
    if(!window.__TILEDRAG)return;
+   if(window.__GM_URG&&window.__GM_URG())return;
    var g=gap(); if(!g)return;
    if(getComputedStyle(s).display==='none')return;
    s.style.left=g.l+'px'; s.style.width=Math.max(4,g.r-g.l)+'px'; s.style.top=g.top+'px'; s.style.height=g.h+'px'; }
@@ -2227,7 +2228,10 @@ setInterval(shapeProps,700);
      دلوقتي: مرة عند الإقلاع + كل تغيير حقيقي في محتوى اللوحات (MutationObserver)
      + scroll/resize (مربوطين أصلاً جوه mk) — نفس الشكل بالظبط، من غير polling. */
   var _t=0;
-  function kick(){ clearTimeout(_t); _t=setTimeout(all,120); }
+  function kick(){ clearTimeout(_t); _t=setTimeout(function(){
+    if(window.__GM_URG&&window.__GM_URG()){ kick(); return }
+    all();
+  },120); }
   function watch(){
     ['grid','insp','tabs'].forEach(function(id){
       var el=document.getElementById(id); if(!el||el.__gmThumbW)return; el.__gmThumbW=1;
@@ -2282,6 +2286,8 @@ setInterval(shapeProps,700);
   }
   function tick(){
     raf=null;
+    /* معاينة حية للبلاطات: 103 مللي للدورة — بتقف وقت تفاعل المستخدم وترجع لوحدها */
+    if(window.__GM_URG&&window.__GM_URG()){ setTimeout(loop,300); return }
     if(!panelOpen()){ setTimeout(loop,700); return }
     var now=performance.now(), ph=((now-t0)/2200)%1;
     var its=[].slice.call(document.querySelectorAll('#grid .it')).slice(0,120);
