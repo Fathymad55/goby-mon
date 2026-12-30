@@ -222,8 +222,10 @@
  async function alignTextToAudio(text,buf,opt){
   opt=opt||{};
   const onSt=opt.onStatus||function(){};
+  const tAll=performance.now();
   const audio=await to16k(buf);
   const r=await alignWordsModel(text,audio,onSt);
+  r.ms=Math.round(performance.now()-tAll);
   const off=+opt.offset||0;
   const wt=r.words.map(w=>({s:w.s,t:+(w.t+off).toFixed(3),d:w.d}));
   return {words:wt,method:r.method,ms:r.ms,frames:r.frames};
@@ -511,6 +513,39 @@
   });
   return {ids,wordOf};
  }
+ /* لزق حدود الكلمات على حدود السكتات: لو بداية كلمة واقعة جوه سكتة، بنحرّكها لآخر
+    السكتة (أول الكلام)، ولو نهايتها جوه سكتة بنقفلها على أول السكتة. ده بيصلّح
+    الحالات اللي الموديل بيسبق أو يتأخر فيها حوالين الوقفات. */
+ function snapToSilence(words,segs,win){
+  win=win||0.22;
+  if(!segs||!segs.length)return words;
+  const inSpeech=t=>segs.some(s=>t>=s.start-0.001&&t<=s.end+0.001);
+  const gapAfter=t=>{for(let i=0;i<segs.length-1;i++)if(t>=segs[i].end&&t<segs[i+1].start)return{s:segs[i].end,e:segs[i+1].start};return null};
+  const gapBefore=t=>{for(let i=0;i<segs.length-1;i++)if(t>segs[i].end&&t<=segs[i+1].start)return{s:segs[i].end,e:segs[i+1].start};return null};
+  const out=words.map(w=>Object.assign({},w));
+  /* كلمة بتمتد جوه سكتة: بنقصّها على أول السكتة، لأن الكلام وقف قبلها */
+  const gapsList=[];for(let i=1;i<segs.length;i++)gapsList.push([segs[i-1].end,segs[i].start]);
+  for(let i=0;i<out.length;i++){
+   const w=out[i];
+   if(!inSpeech(w.t)){
+    const g=gapAfter(w.t)||gapBefore(w.t);
+    /* السكتة الطويلة (>٠.٢٥ ث) مسموح نلزق فيها من مسافة أوسع، لأن الوقفة الطويلة
+       معناها إن الكلمة اللي بعدها بتبدأ بعدها بالظبط */
+    if(g){const wide=(g.e-g.s)>0.25?0.45:0.3;if((g.e-w.t)<=wide)w.t=+g.e.toFixed(3)}
+   }
+   let e=w.t+w.d;
+   if(!inSpeech(e)){
+    const g=gapBefore(e)||gapAfter(e);
+    if(g){const wide=(g.e-g.s)>0.25?0.45:0.3;if((e-g.s)<=wide&&g.s>w.t+0.05)e=g.s}
+   }
+   w.d=+Math.max(0.05,e-w.t).toFixed(3);
+   for(const g of gapsList){
+    if(g[1]-g[0]>0.15&&w.t<g[0]-0.02&&w.t+w.d>g[1]+0.02){w.d=+Math.max(0.05,g[0]-w.t).toFixed(3);break}
+   }
+   if(i&&w.t<out[i-1].t+out[i-1].d*0)w.t=Math.max(w.t,out[i-1].t+0.01);
+  }
+  return out;
+ }
  async function alignWordsModel(text,audio,onSt){
   const words=wordsOf(text);
   if(!words.length)throw new Error("مفيش نص");
@@ -581,11 +616,16 @@
    const prev=wEnd[i-1]>=0?wEnd[i-1]:(i?0:0);
    wStart[i]=prev;wEnd[i]=Math.max(prev,prev);
   }
-  const out=words.map((w,i)=>{
+  let out=words.map((w,i)=>{
    const a=wStart[i]>=0?wStart[i]*FRAME:0;
    const b=wEnd[i]>=0?(wEnd[i]+1)*FRAME:a+0.12;
    return {s:w,t:+a.toFixed(3),d:+Math.max(0.06,b-a).toFixed(3)};
   });
+  /* لزق الحدود على السكتات (تحسين بعد المحاذاة) */
+  try{
+   const a16=audio;const vv=vad({sampleRate:16000,length:a16.length,duration:a16.length/16000,numberOfChannels:1,getChannelData:()=>a16});
+   out=snapToSilence(out,vv.segs,0.22);
+  }catch(e){}
   return {words:out,method:"ctc",ms:Math.round(performance.now()-t0),frames:allT};
  }
  function wordsOf(t){return normText(t).split(" ").filter(Boolean)}
@@ -1124,6 +1164,6 @@
  });
 
  window.CAPSTUDIO={open,style,setStyle,restoreFonts,embedFont,fontList,fontReady,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
-  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
+  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,snapToSilence,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
   version:1};
 })();
