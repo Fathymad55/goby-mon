@@ -13101,7 +13101,21 @@ setInterval(shapeProps,700);
       if(el){ el.style.setProperty('overflow-y','auto','important'); mk(el); }
     });
   }
-  setInterval(all,600); setTimeout(all,1200); setTimeout(all,3000);
+  /* كان setInterval(all,600): كل 600 مللي بيقرأ getBoundingClientRect مرتين لكل لوحة
+     (grid/insp/tabs) — يعني layout كامل للصفحة كل 600 مللي، 116 مللي للدورة، على الفاضي
+     لو مفيش حاجة اتغيرت. ده كان بيخلي أول دوسة play تستنى في الطابور.
+     دلوقتي: مرة عند الإقلاع + كل تغيير حقيقي في محتوى اللوحات (MutationObserver)
+     + scroll/resize (مربوطين أصلاً جوه mk) — نفس الشكل بالظبط، من غير polling. */
+  var _t=0;
+  function kick(){ clearTimeout(_t); _t=setTimeout(all,120); }
+  function watch(){
+    ['grid','insp','tabs'].forEach(function(id){
+      var el=document.getElementById(id); if(!el||el.__gmThumbW)return; el.__gmThumbW=1;
+      try{ new MutationObserver(kick).observe(el,{childList:true,subtree:true}); }catch(e){}
+    });
+  }
+  setTimeout(function(){ all(); watch(); },1200);
+  setTimeout(function(){ all(); watch(); },3000);
 })();
 
 /* ===== gmPrev — معاينات حية للبلاطات (lazy: بس الظاهر والباندل مفتوح) ===== */

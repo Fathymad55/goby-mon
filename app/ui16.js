@@ -427,7 +427,23 @@
 
   addEventListener("resize", function () { setTimeout(function () { applyCols(); renderLib(); }, 60); });
   /* كل فترة قصيرة: نتأكد إن الستايل آخر حاجة، والأعمدة زي ما هي، والتابات متزامنة */
+  /* كان بيشتغل كل 900 مللي ويعمل keepCssLast+applyCols+settle — كلهم بيقروا layout
+     (65 مللي للدورة) حتى لو مفيش أي تغيير في الصفحة. بقى بيشتغل بس لما فيه تغيير
+     حقيقي (mutation) أو ناقص جزء من الواجهة، ومش أثناء التشغيل. */
+  var _u16dirty = 1, _u16t = 0;
+  try {
+    new MutationObserver(function () {
+      if (_u16dirty) return;
+      _u16dirty = 1;
+      clearTimeout(_u16t);
+      _u16t = setTimeout(function () { /* نستنى أول فرصة هادية */ }, 0);
+    }).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
   setInterval(function () {
+    var missing = !byId("uiCats") || !byId("uTopBar");
+    if (!_u16dirty && !missing) return;
+    if (window.S && window.S.playing) return;
+    _u16dirty = 0;
     keepCssLast(); applyCols();
     try { applySet(); } catch (e) {}
     try { watchExport(); } catch (e) {}
