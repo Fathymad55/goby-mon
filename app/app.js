@@ -4158,10 +4158,22 @@ function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}
  sc.addEventListener("scroll",()=>{zwinRender()});
  addEventListener("resize",()=>zwinRender());}
+/* بصمات صوت الفيديو: كانت بتتفك لكل كليب لوحده (fetch كامل + decodeAudioData) وكل
+   واحدة بتنادي buildTL كامل — في مشروع ٣٠٠ كليب ده ١٣٥ تنزيل و١٣٥ إعادة بناء للتايم لاين.
+   دلوقتي: مرة واحدة لكل مصدر، والرسم يتحدّث للكليبات اللي عليها نفس المصدر بس. */
+const PKV=new Map(),PKD=new Set();
 function vidPeaks(c){
- if(c._pk!==undefined)return c._pk;if(c._pking)return null;c._pking=1;
- (async()=>{try{const r=await fetch(c.el.src);const ab=await r.arrayBuffer();const buf=await ac().decodeAudioData(ab);c._pk=peaks(buf);c._aud=true}
-  catch(e){c._pk=null;c._aud=false}buildTL()})();
+ if(c._pk!==undefined)return c._pk;
+ const src=(c.el&&(c.el.currentSrc||c.el.src))||c.src||"";if(!src)return null;
+ if(PKV.has(src)){c._pk=PKV.get(src);c._aud=!!c._pk;return c._pk}
+ if(PKD.has(src))return null;PKD.add(src);
+ (async()=>{let v=null;try{const r=await fetch(src);const ab=await r.arrayBuffer();const buf=await ac().decodeAudioData(ab);v=peaks(buf)}catch(e){v=null}
+  PKV.set(src,v);PKD.delete(src);
+  try{const ids=new Set();
+   for(const o of S.clips){if(o.type!=="media")continue;const s2=(o.el&&(o.el.currentSrc||o.el.src))||o.src||"";if(s2!==src)continue;o._pk=v;o._aud=!!v;o._pcSig="";ids.add(o.id)}
+   if(ids.size)document.querySelectorAll("#lanes .clip").forEach(el=>{if(!ids.has(+el.dataset.id))return;const cc=clipById(el.dataset.id);if(!cc)return;const o2=el.querySelector("canvas.cv");if(o2)o2.remove();paintClip(el,cc)});
+  }catch(e){}
+ })();
  return null}
 
 // ================= تبويب القرآن (stage 1) =================
