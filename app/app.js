@@ -444,6 +444,8 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
     if(P.ext){ctx.shadowColor="transparent";for(let q=Math.round(size*.09);q>=1;q--){ctx.fillStyle=P.ext;ctx.fillText(x.s,dx+q*.6,dy+q)}}
     if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else{ctx.shadowColor=P.shc||"transparent";ctx.shadowBlur=P.glow?size*.5:0}
     if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";ctx.strokeText(x.s,dx,dy)}
+    if(!P.hollow){const _fk=fauxBoldK(P,size);
+     if(_fk>0&&!x.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=((P.karaoke&&lt>=x.t+((c.words&&c.words[idx]&&c.words[idx].d)||0)*.999)?(P.kcol||"#ffd166"):(P.col||"#fff"));ctx.strokeText(x.s,dx,dy)}}
     if(!P.hollow){const _wd=(c.words&&c.words[idx]&&c.words[idx].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
     ctx.restore()}
    x0=par==="rtl"?x0-x.w-sp:x0+x.w+sp}});
@@ -488,7 +490,12 @@ function drawText(ctx,c,lt,w,h,px,py){
   if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else if(P.shc!==undefined||P.shb!==undefined){ctx.shadowColor=P.shc||"#0009";ctx.shadowBlur=(P.shb??.18)*size;ctx.shadowOffsetX=(P.shx||0)*size;ctx.shadowOffsetY=(P.shy??.06)*size}else if(!P.hsh&&!P.ext){ctx.shadowColor="#0009";ctx.shadowBlur=size*.18;ctx.shadowOffsetY=size*.06}else ctx.shadowColor="transparent";
   if(P.stroke2){ctx.lineWidth=size*(P.sw||.12)*2.2;ctx.strokeStyle=P.stroke2;ctx.lineJoin="round";paintLine(ctx,l,ax,y,size,P,"stroke",0,0)}
   if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";paintLine(ctx,l,ax,y,size,P,"stroke",0,0)}
-  if(!P.hollow){if(P.grad){const g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);g.addColorStop(0,P.grad[0]);g.addColorStop(1,P.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=P.col||"#fff";if(P.stroke||P.stroke2)ctx.shadowColor="transparent";paintLine(ctx,l,ax,y,size,P,"fill",0,0)}});
+  if(!P.hollow){if(P.grad){const g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);g.addColorStop(0,P.grad[0]);g.addColorStop(1,P.grad[1]);ctx.fillStyle=g}else ctx.fillStyle=P.col||"#fff";if(P.stroke||P.stroke2)ctx.shadowColor="transparent";
+   /* التعريض الصناعي بيتحسب فوق الحد الخارجي: الحد بيتـرسم الأول بنفس لونه،
+      وبعده تخنين بلون النص، وبعده الملي — فالحد ما بيتلغيش. */
+   const _fk=fauxBoldK(P,size);
+   if(_fk>0){ctx.lineWidth=size*_fk;ctx.strokeStyle=ctx.fillStyle;paintLine(ctx,l,ax,y,size,P,"bold",0,0);ctx.shadowColor="transparent"}
+   paintLine(ctx,l,ax,y,size,P,"fill",0,0)}});
  ctx.restore();
 }
 // ================= PLAYBACK =================
@@ -2404,6 +2411,33 @@ function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||900);return (
    («ورشة» كانت بتطلع «و ر ش ة» عند تباعد 0.2). القياس والرسم بيمشوا على نفس القاعدة
    عشان اللف يفضل مطابق للمرسوم. */
 function lsFont(ctx,P,size,lat){ctx.font=txtFont(P,size,lat);try{ctx.letterSpacing=(lat&&P.ls)?(P.ls*size).toFixed(2)+"px":"0px"}catch(e){}}
+/* الوزن العريض: الخطوط اللي عندها ملف Bold حقيقي (Almarai، Tajawal، Cairo) بتستخدمه،
+   والخطوط اللي بوزن واحد (VIP Hala) كانت ٤٠٠/٧٠٠/٩٠٠ بتطلع منها نفس الرسمة بالظبط،
+   يعني «عريض» ما كانش بيعمل حاجة. الخطوط دي بتتعرض صناعيًا بحد أقصى ثابت في الكود
+   = ٢.٥٪ من حجم الحرف: عند ٣.٢٪ وصلات «ورشة» بتنزل من ٨ لـ٦ (النقط بتلزق في الجسم)،
+   فالحد ده مش متاح للمستخدم من اللوحة عشان ما يقدرش يكسر وصل العربي. */
+const FAUXBOLD_MAX=.025;
+let _boldHas={};
+function fontRealBold(fam){
+ const key=fam||DEF_FONT;
+ if(_boldHas[key]!==undefined)return _boldHas[key];
+ let v=false;
+ try{
+  const c=document.createElement("canvas").getContext("2d");
+  const T="ورشة النجارة 123 Abc";
+  c.font="400 100px "+fontStack(key);const w4=c.measureText(T).width;
+  c.font="700 100px "+fontStack(key);const w7=c.measureText(T).width;
+  v=Math.abs(w7-w4)>Math.max(1.2,w4*.004);
+ }catch(e){v=false}
+ _boldHas[key]=v;return v;
+}
+function fauxBoldK(P,size){
+ if(!P||!size)return 0;
+ if(fontRealBold(P.font))return 0;
+ const w=P.bold===false?500:(P.weight||900);
+ return FAUXBOLD_MAX*(Math.max(0,Math.min(900,w)-400)/500);
+}
+function fauxAtom(x,P){return fauxBoldK(P,1)>0&&!x.lat&&!fontRealBold(P.font)}
 function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?"":s);
  for(const ch of str){let lat=null;if(LT_RE.test(ch))lat=true;else if(AR_RE.test(ch))lat=false;
   if(lat===null){cur+=ch;continue}
@@ -2432,18 +2466,23 @@ function atomsTotal(ctx,L,size,P){let t=0;
  lsFont(ctx,P,size,false);const spW=ctx.measureText(" ").width;let g=0;
  for(const b of L.gaps)if(b)g++;return t+g*spW}
 function paintLine(ctx,l,ax,y,size,P,mode,dx,dy){
+ const _fk=mode==="bold"?fauxBoldK(P,size):0;
  const L=atomsLayout(l),a=L.a,v=L.v,base=txtFont(P,size,false);
  /* اتجاه السطر من نص السطر نفسه: السطر اللاتيني الكامل كان بيترسم بـrtl (rtl ثابتة
     على الكليب)، فالعلامات في آخره (نقطة/شرطة/قوس) كانت تقفز لأول السطر — ده اللي كان
     بيخلّي اللينك «…/path/» يطلع «/…path». */
  const _ld=AR_RE.test(l)?"rtl":"ltr";
- if(a.length<2){lsFont(ctx,P,size,a[0]?a[0].lat:false);ctx.direction=_ld;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));ctx.font=base;try{ctx.letterSpacing="0px"}catch(e){};return}
+ if(a.length<2){lsFont(ctx,P,size,a[0]?a[0].lat:false);ctx.direction=_ld;
+  if(mode==="bold"){if(!a[0]||!a[0].lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=ctx.fillStyle;ctx.strokeText(l,ax+(dx||0),y+(dy||0))}}
+  else (mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));
+  ctx.font=base;try{ctx.letterSpacing="0px"}catch(e){};return}
  const w={};for(const x of a){lsFont(ctx,P,size,x.lat);w[x.idx]=ctx.measureText(x.s).width}
  ctx.font=base;const spW=ctx.measureText(" ").width;
  const total=atomsTotal(ctx,L,size,P);
  let x=P.al==="l"?ax:P.al==="r"?ax-total:ax-total/2;
  for(let i=0;i<v.length;i++){const p=v[i];lsFont(ctx,P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
-  (mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,x+w[p.idx]/2+(dx||0),y+(dy||0));x+=w[p.idx];
+  if(mode==="bold"){if(!p.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=ctx.fillStyle;ctx.strokeText(p.s,x+w[p.idx]/2+(dx||0),y+(dy||0))}}
+  else (mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,x+w[p.idx]/2+(dx||0),y+(dy||0));x+=w[p.idx];
   if(L.gaps[i])x+=spW}
  ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.direction="rtl";ctx.font=base}
 /* ===== محرك قياس النص =====
@@ -2521,7 +2560,7 @@ try{const _st=document.createElement("style");_st.id="defFontFace";_st.textConte
    البديل (عرض مختلف تمامًا: VIP Hala 880px قبل التحميل مقابل 989px بعده) وبيفضل
    كده لحد أي إعادة رسم تانية. loadingdone بيرسم أول ما أي خط يخلص، وpreloadFont
    بتستدعى وقت اختيار الخط نفسه. */
-try{document.fonts.addEventListener("loadingdone",function(){try{_rSig="";req()}catch(e){}})}catch(e){}
+try{document.fonts.addEventListener("loadingdone",function(){try{_boldHas={};_rSig="";req()}catch(e){}})}catch(e){}
 function preloadFont(fam){
  if(!fam)return;
  try{document.fonts.load('900 40px "'+fam+'"').then(function(){try{_rSig="";req()}catch(e){}}).catch(function(){})}catch(e){}
