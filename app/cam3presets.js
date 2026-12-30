@@ -323,7 +323,9 @@
   try{if(window.CAM3&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
   /* كتابة مباشرة على S: st() بترجّع كاميرا الـOVR وقت الرسم لو موجودة، فالكتابة
      عليها كانت بتضيع الحركة تمامًا. */
-  S.cam3=Object.assign(bs,{on:true});S.camK3=fx.keys;
+  /* بريسيتات عائلة «عمق الميدان» بتسحب مسافة التركيز بنفسها (dofF في الكيفريمات)،
+     فبنطفي التتبع التلقائي وإلا الفوكس يفضل على الكليب والسحب ما يبانش. */
+  S.cam3=Object.assign(bs,{on:true});if(p.fam==="dof")S.cam3.dofAF=0;S.camK3=fx.keys;
   try{buildTL()}catch(e){}try{req()}catch(e){}
   toast("بريسيت «"+p.n+"» اتطبق"+(fx.notes.length?" — "+fx.notes.length+" إصلاح تلقائي":""));
   paint();

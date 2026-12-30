@@ -9785,7 +9785,7 @@ if(!tlgestTry()){
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],dofAF:["تركيز تلقائي (يتبع الكليب)",0,1,1,1],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
  /* إضاءة 3D: مصدر واحد (نقطة/سبوت) في نفس فضاء العالم اللي الطبقات عليه (z3).
     الشدة = 0 معناها مفيش إضاءة خالص، والرسم بيفضل زي ما هو بالحرف.
     lr/lg/lb لون الإضاءة (0..1 لكل قناة) وبتتظبط من عيّنة اللون في اللوحة. */
@@ -9849,6 +9849,32 @@ const CAM3=(()=>{
   return G}
  const frag=(c,t)=>c.kf?Object.assign({},c.p,kfP(c,t-c.start)):c.p;
  function strip(c){const k=c.kf?Object.assign({},c.kf):null;if(k){delete k.rx;delete k.ry;delete k.z3}const p=Object.assign({},c.p,{rx:0,ry:0});return Object.assign({},c,{p,kf:k&&Object.keys(k).length?k:null})}
+
+ /* ---- التركيز التلقائي: مين الكليب اللي الكاميرا رايحة عليه دلوقتي؟ ----
+    dofF كان رقم ثابت بيتظبط بالإيد: أول ما الكاميرا تتحرك، الكليب اللي رايحة عليه
+    يطلع مايع واللي وراه حاد. هنا مسافة التركيز بتتحسب كل فريم من المشهد نفسه:
+    الكليب اللي نقطة تصويب الكاميرا (tx,ty,tz) أقرب له في العالم هو اللي بيتظبط
+    عليه الفوكس، والكليب المعلّم «موضوع التركيز» (p.focus) بياخد الأولوية.
+    مفتاح التشغيل dofAF قاعد على كاميرا المشروع مش على الكيفريم، عشان بريسيتات
+    عائلة «عمق الميدان» تسحب التركيز بنفسها وتطفي التتبع بدل ما الاتنين يتعارضوا.
+    القراءة هنا مابتولّدش أي حالة: st() بترجّع الكاميرا الموجودة بس. */
+ let LASTFOCUS={z:0,id:null,auto:true,name:""};
+ const afOn=()=>{let v=1;try{const b=st();if(b&&b.dofAF!=null&&isFinite(+b.dofAF))v=+b.dofAF}catch(e){}return v>=.5};
+ function focusZ(cm,items){
+  if(!afOn()){LASTFOCUS={z:+cm.dofF||0,id:null,auto:false,name:""};return LASTFOCUS}
+  const tx=+cm.tx||0,ty=+cm.ty||0,tz=+cm.tz||0;
+  const pick=only=>{let best=null,bd=1e18;
+   for(const it of items){const P=it.P||{};if(only&&!P.focus)continue;
+    const x=+(P.x3||0),y=+(P.y3||0),z=+(it.z||0);
+    const d=Math.sqrt((x-tx)*(x-tx)+(y-ty)*(y-ty)+(z-tz)*(z-tz));
+    if(d<bd){bd=d;best=it}}
+   return best};
+  const it=pick(true)||pick(false);
+  if(!it){LASTFOCUS={z:tz,id:null,auto:true,name:""};return LASTFOCUS}
+  const c=it.c||{};
+  LASTFOCUS={z:+(it.z||0),id:c.id,auto:true,name:String(c.name||c.cap||c.text||(c.p&&(c.p.txt||c.p.cap||c.p.title))||("طبقة "+(c.track||""))).replace(/\s+/g," ").slice(0,26)};
+  return LASTFOCUS;
+ }
  // بترسم فريم 3D واحد على كانفس WebGL وبترجّع الكانفس (أو null لو WebGL مش متاح)
  let MBA=null;
  function drawGL(ctx,list,t,w,h){const g=init();if(!g)return null;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
@@ -9856,7 +9882,7 @@ const CAM3=(()=>{
   const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
   /* عمق الميدان (اختياري): الطبقات البعيدة عن مستوى التركيز بتتبلور، والقريبة منه بتفضل حادة.
      لما القوة = 0 مفيش أي فلتر خالص، فالسلوك القديم ما بيتغيرش ولا بيتحسب أي حاجة زيادة. */
-  const dof=Math.max(0,Math.min(1,+cm.dof||0)),fz=+cm.dofF||0;
+  const dof=Math.max(0,Math.min(1,+cm.dof||0));
   /* عدسة: البُعد البؤري الأطول والفتحة الأوسع = عمق ميدان أقل وبلور أقوى (اتجاه فيزيائي صحيح).
      التأثير هنا على عمق الميدان بس؛ الكادر نفسه بيتحكم فيه مجال الرؤية fov. */
   const lensK=Math.max(.2,Math.min(4,(+cm.focal||35)/50)), apK=Math.max(.25,Math.min(4,4/Math.max(1,+cm.fnum||4)));
@@ -9880,7 +9906,9 @@ const CAM3=(()=>{
    let M=model(w*sc3,h*sc3,z,P.rx||0,P.ry||0,x3,y3);
    if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
     if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}
-   const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1}}).sort((a,b)=>a.depth-b.depth);
+   const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
+  /* التركيز بيتحسب بعد ما الطبقات اتجمعت: القرار على الكليب الأقرب لنقطة التصويب */
+  const fz=focusZ(cm,items).z;
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(g.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   gl.bindBuffer(gl.ARRAY_BUFFER,g.b);gl.enableVertexAttribArray(g.loc);gl.vertexAttribPointer(g.loc,2,gl.FLOAT,false,0,0);
@@ -9888,7 +9916,7 @@ const CAM3=(()=>{
   gl.uniform1f(g.lon,lon?1:0);
   items.forEach((it,i)=>{let lc=g.lay[i];if(!lc)lc=g.lay[i]=document.createElement("canvas");if(lc.width!==cw||lc.height!==ch){lc.width=cw;lc.height=ch}
    const x=lc.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cw,ch);x.setTransform(cw/w,0,0,cw/w,0,0);
-   if(dof>0){const bz=Math.abs((it.c.p&&+it.c.p.z3||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
+   if(dof>0){const bz=Math.abs((it.z||0)-fz),kk=Math.min(1,bz/900),px=dof*kk*16*lensK*apK;x.filter=px>0.35?"blur("+px.toFixed(1)+"px)":"none"}
    /* سرعة كل طبقة لوحدها (اختياري): انزلاق بسرعة بكسل/ثانية لكل طبقة، فكل عمق
       يتحرك بمعدله هو جنب حركة الكاميرا. صفر = مفيش أي تغيير في الرسم. */
    const sp=+((it.c.p&&it.c.p.dspd)||0),spy=+((it.c.p&&it.c.p.dspdy)||0);
@@ -9911,8 +9939,11 @@ const CAM3=(()=>{
     كانفس تراكم ونعرضهم مرة واحدة. لما القوة = 0 بنرسم فريم واحد زي الأول بالظبط
     (نفس المسار القديم، مفيش أي حساب ولا حمل إضافي). */
  function render(ctx,list,t,w,h){
-  const mb=Math.max(0,Math.min(1,+at(t).mblur||0));
   const cw=ctx.canvas.width,ch=ctx.canvas.height;
+  /* كانفس لسه من غير مقاس (بيحصل وقت تغيير مقاس المشروع والعرض بيرسم) كان بيرمي
+     استثناء من drawImage ويوقف الفريم كله — نرجع false والطبقات ترسم عادي 2D. */
+  if(!(cw>0)||!(ch>0))return false;
+  const mb=Math.max(0,Math.min(1,+at(t).mblur||0));
   if(mb<=0){const c=drawGL(ctx,list,t,w,h);if(!c)return false;
    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0,cw,ch);ctx.restore();return true}
   const N=4,shut=mb*.09;
@@ -9994,12 +10025,14 @@ const CAM3=(()=>{
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
   const LKEYS=["lx","ly","lz","lint","lrng","lcone","lshade"];
   const lhex="#"+[cm.lr,cm.lg,cm.lb].map(v=>Math.round(Math.max(0,Math.min(1,+v||0))*255).toString(16).padStart(2,"0")).join("");
-  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}" style="width:100%;max-width:100%"></div>`;
+  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
-  ${Object.keys(PR).filter(k=>LKEYS.indexOf(k)<0&&k!=="lr"&&k!=="lg"&&k!=="lb").map(row).join("")}
+  <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3af" ${afOn()?"checked":""}> تركيز تلقائي — الفوكس يتبع الكليب اللي الكاميرا رايحة عليه</label>
+  <div id="c3fz" style="font-size:10.5px;color:#8b9bb8;margin-top:2px">${afOn()?("الفوكس دلوقتي على: "+((LASTFOCUS.name||"—")+" · Z "+Math.round(LASTFOCUS.z))):("فوكس ثابت على Z "+Math.round(+cm.dofF||0))}</div>
+  ${Object.keys(PR).filter(k=>LKEYS.indexOf(k)<0&&k!=="lr"&&k!=="lg"&&k!=="lb"&&k!=="dofAF").map(row).join("")}
   <div class="ds-sect" style="margin:10px 0 0;font-size:11px;color:#9fb0cf">إضاءة 3D</div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input type="color" id="c3lc" value="${lhex}" title="لون الإضاءة" style="width:46px;height:30px;padding:0;border-radius:8px;background:none;border:1px solid #ffffff26;flex:0 0 auto"><button class="ds-btn" id="c3lp" style="flex:1;font-size:10.5px">إضاءة جانبية</button><button class="ds-btn" id="c3lo" style="flex:1;font-size:10.5px">إطفاء</button></div>
   ${LKEYS.map(row).join("")}
@@ -10010,6 +10043,7 @@ const CAM3=(()=>{
   const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
+  const afEl=q("#c3af");if(afEl)afEl.onchange=e=>{const b2=st();b2.dofAF=e.target.checked?1:0;req();paint();toast(e.target.checked?"التركيز التلقائي شغال — الفوكس بيتبع الكليب اللي الكاميرا رايحة عليه":"التركيز ثابت على Z "+Math.round(+at(S.t).dofF||0))};
   /* كاميرا خاصة للكليب بقت صريحة: بتتعمل هنا بس، وبتاخد نسخة من كاميرا المشروع
      عشان ما تبدأش من الصفر وتلغي الحركة اللي متظبطة. */
   const clipB=q("#c3clip");if(clipB)clipB.onclick=()=>{const c=ownClip();
@@ -10042,7 +10076,11 @@ const CAM3=(()=>{
   const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
   b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
   b3.onclick=()=>start3D();document.body.appendChild(b3);
-  setInterval(()=>{if(P.style.display!=="none"&&!P.contains(document.activeElement)&&!P.matches(":hover")&&painted!==signature(st(),at(S.t),KS()))paint()},500);
+  setInterval(()=>{if(P.style.display==="none")return;
+   /* سطر الفوكس بيتحدّث كل نص ثانية من غير ما نعيد بناء اللوحة كلها */
+   const fzEl=P.querySelector("#c3fz");
+   if(fzEl){const cm2=at(S.t);fzEl.textContent=afOn()?("الفوكس دلوقتي على: "+((LASTFOCUS.name||"—")+" · Z "+Math.round(LASTFOCUS.z))):("فوكس ثابت على Z "+Math.round(+cm2.dofF||0))}
+   if(!P.contains(document.activeElement)&&!P.matches(":hover")&&painted!==signature(st(),at(S.t),KS()))paint()},500);
   /* ---- تحكم كاميرا باللمس: سحب = مدار، إصبعين = زوم، سحب بثلاثة؟ لأ: التحريك من المسارات ---- */
  try{
   if(!document.getElementById("cam3MobCss")){
@@ -10092,9 +10130,11 @@ const CAM3=(()=>{
  // ---- كارت 3D في خصائص الطبقة ----
  function inspHook(){if(typeof insp!=="function"||insp.__c3)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
    const body=`<label class="ds-lab"><input type="checkbox" id="c3L" ${c.p.d3?"checked":""}> طبقة 3D (بتتحط على مستوى بعمق Z وبتتأثر بالكاميرا 3D)</label>`+
+    (c.p.d3?`<label class="ds-lab"><input type="checkbox" id="c3F" ${c.p.focus?"checked":""}> موضوع التركيز (الفوكس التلقائي بيثبت على الكليب ده)</label>`:"")+
     (c.p.d3?`<p class="ds-note">العمق (Z) والميل X/Y عليهم كي فريم من كارت الكي فريم. تفعيل الكاميرا 3D من زر 3D أسفل الشمال. لو الكاميرا 3D مقفولة الطبقة بتتعرض عادي.</p>`:"");
    el.insertAdjacentHTML("beforeend",DS.card({title:"3D",body}));
-   $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()}});
+   $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()};
+   const f3=$("#c3F");if(f3)f3.onchange=e=>{snap();if(e.target.checked)c.p.focus=1;else delete c.p.focus;req()}});
   insp.__c3=1;window.insp=insp}
  try{if(typeof KFP!=="undefined"&&!KFP.z3)KFP.z3=["عمق Z (3D)",-2000,2000,1,0]}catch(e){}
  try{inspHook()}catch(e){console.error("cam3d insp",e)}
@@ -10122,7 +10162,7 @@ const CAM3=(()=>{
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS}
 })();
 window.CAM3=CAM3;
 ;
@@ -10452,7 +10492,9 @@ window.CAM3=CAM3;
   try{if(window.CAM3&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
   /* كتابة مباشرة على S: st() بترجّع كاميرا الـOVR وقت الرسم لو موجودة، فالكتابة
      عليها كانت بتضيع الحركة تمامًا. */
-  S.cam3=Object.assign(bs,{on:true});S.camK3=fx.keys;
+  /* بريسيتات عائلة «عمق الميدان» بتسحب مسافة التركيز بنفسها (dofF في الكيفريمات)،
+     فبنطفي التتبع التلقائي وإلا الفوكس يفضل على الكليب والسحب ما يبانش. */
+  S.cam3=Object.assign(bs,{on:true});if(p.fam==="dof")S.cam3.dofAF=0;S.camK3=fx.keys;
   try{buildTL()}catch(e){}try{req()}catch(e){}
   toast("بريسيت «"+p.n+"» اتطبق"+(fx.notes.length?" — "+fx.notes.length+" إصلاح تلقائي":""));
   paint();
