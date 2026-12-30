@@ -35,7 +35,13 @@
   function cl01(v) { v = +v; return v < 0 ? 0 : v > 1 ? 1 : v; }
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
   function T(m) { try { toast(m); } catch (e) {} }
-  function REQ() { try { req(); } catch (e) {} }
+  /* renderNow بتتخطى الرسم لو بصمة الحالة ما اتغيرتش، والبصمة مش شايفة
+     c.bh ولا الإضاءة — فبنصفّرها قبل كل طلب رسم، وإلا المعاينة تفضل على
+     الفريم القديم لحد ما المستخدم يحرّك المؤشر. */
+  function REQ() {
+    try { if (typeof _rSig !== 'undefined') _rSig = ''; } catch (e) {}
+    try { req(); } catch (e) {}
+  }
   function SNAP() { try { snap(); } catch (e) {} }
   function INSP() { try { insp(); } catch (e) {} }
   function BTL() { try { buildTL(); } catch (e) {} }
@@ -914,10 +920,16 @@
       '<p class="gmm-note">الكاميرا 3D بتلف حوالين الطبقات اللي عليها عمق (z3). تشغيلها بيعلّم الطبقات المرئية 3D بعمق 0 عشان تشوف الأثر فورًا.</p>';
     return card({ id: 'gmm3dCard', ic: '⬢', title: 'كاميرا 3D (خيار)', badge: on ? 'شغالة' : 'مقفولة', body: body });
   }
+  function webglOK() {
+    try { var cv = document.createElement('canvas'); return !!(cv.getContext('webgl') || cv.getContext('experimental-webgl')); } catch (e) { return false; }
+  }
   function wire3d(el, c) {
     if (!c || typeof CAM3 !== 'object') return;
     function base() { try { return CAM3.def(); } catch (e) { return { on: true, az: 0, el: 0, d: 5, roll: 0, fov: 50, tx: 0, ty: 0, tz: 0 }; } }
     function enable() {
+      /* من غير WebGL مفيش إسقاط 3D — بنقولها للمستخدم بالعربي بدل ما يشغّل
+         الكاميرا ويلاقي الصورة زي ما هي. الكاميرا المسطحة بتفضل شغالة عادي. */
+      if (!webglOK()) { T('كاميرا 3D محتاجة كارت شاشة (WebGL) على المتصفح ده — الكاميرا المسطحة شغالة عادي'); return false; }
       SNAP();
       c.p = c.p || {};
       if (c.p.d3 === undefined) c.p.d3 = 1;
@@ -930,7 +942,7 @@
     if (o) o.onclick = function () { if (c.cam3) c.cam3.on = false; REQ(); INSP(); T('كاميرا 3D اتقفلت'); };
     el.querySelectorAll('[data-c3]').forEach(function (b2) {
       b2.onclick = function () {
-        enable();
+        if (enable() === false) return;
         var s = state() || {}, dur = Math.max(1, c.dur || 3), t0 = num(s.t, 0), v0 = Object.assign(base(), c.cam3 || {});
         var a = Object.assign({}, v0), z = Object.assign({}, v0);
         if (b2.dataset.c3 === 'orbit') { a.az = 0; z.az = 360; }
@@ -1305,11 +1317,14 @@
     return false;
   }
   var bootTries = 0, lastSel = null;
+  /* لوحة الخصائص بتتبني مرة واحدة عند تشغيل التطبيق قبل ما نركّب — بنعيد بناءها
+     مرة بعد التركيب عشان كروت المحور تبان من غير ما المستخدم يلمس حاجة. */
+  function firstInsp() { setTimeout(function () { try { INSP(); } catch (e) {} }, 400); }
   if (!boot()) {
     var iv = setInterval(function () {
-      if (boot() || ++bootTries > 80) clearInterval(iv);
+      if (boot() || ++bootTries > 80) { clearInterval(iv); firstInsp(); }
     }, 150);
-  }
+  } else firstInsp();
 
   window.GMM = {
     v: '1.0',
