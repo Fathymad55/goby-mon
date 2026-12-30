@@ -191,18 +191,24 @@
   const r=best.r;let cx=0,cy=0,A=0;
   for(let i=0;i<r.length;i++){const p1=r[i],p2=r[(i+1)%r.length];const f2=(p1[0]*p2[1]-p2[0]*p1[1]);A+=f2;cx+=(p1[0]+p2[0])*f2;cy+=(p1[1]+p2[1])*f2}
   if(Math.abs(A)<1e-9){cx=(best.bb[0]+best.bb[2])/2;cy=(best.bb[1]+best.bb[3])/2}else{cx/=(3*A);cy/=(3*A)}
+  /* مركز المساحة في مصر مثلًا بيقع في الصحرا الغربية. فلو مركز المستطيل جوه
+     الدولة نفسها بنستخدمه — أقرب للنص البصري وأبعد عن الحدود */
+  const bx=(best.bb[0]+best.bb[2])/2,by=(best.bb[1]+best.bb[3])/2;
+  let inPoly=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if(((yi>by)!==(yj>by))&&(bx<(xj-xi)*(by-yi)/((yj-yi)||1e-12)+xi))inPoly=!inPoly}
+  if(inPoly){cx=bx;cy=by}
   CCT[c.n]={lon:cx,lat:cy,bb:best.bb};return CCT[c.n];
  }
- function drawBase(x,W,H,k,X,Y,sp){x.fillStyle="#0a131f";x.fillRect(0,0,W,H);
-  if(window.GEO_NE&&!window.__NOC)for(const c of GEO_NE){x.fillStyle="#1c2d3e";x.strokeStyle="#3d5873";x.lineWidth=1.4*k;x.lineJoin="round";for(const r of c.r){x.beginPath();r.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.closePath();x.fill();x.stroke()}}
+ function drawBase(x,W,H,k,X,Y,sp,avoid){x.fillStyle="#0a131f";x.fillRect(0,0,W,H);
+  if(window.GEO_NE&&!window.__NOC)for(const c of GEO_NE){x.fillStyle="#2b4459";x.strokeStyle="#7ba3c7";x.lineWidth=1.9*k;x.lineJoin="round";for(const r of c.r){x.beginPath();r.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.closePath();x.fill();x.stroke()}}
   /* أسماء الدول — بتترسم قبل أي حاجة تانية، وبتتخطى لو مش داخلة أو هتتراكب */
-  if(window.GEO_NE&&!window.__NON&&!window.__NOG){const taken=[];
+  if(window.GEO_NE&&!window.__NON&&!window.__NOG){const taken=(avoid||[]).slice();
    for(const c of GEO_NE){const nm=ARN[c.n];if(!nm)continue;const ct=cCenter(c);if(!ct)continue;
     const bx0=X(ct.bb[0]),bx1=X(ct.bb[2]),by0=Y(ct.bb[3]),by1=Y(ct.bb[1]);
     const bw=bx1-bx0,bh=by1-by0;if(bw<70*k||bh<44*k)continue;
     const px=X(ct.lon),py=Y(ct.lat);if(px<-40*k||px>W+40*k||py<20*k||py>H-20*k)continue;
     const sz=Math.max(17*k,Math.min(34*k,bw*.055));x.font=F(sz,600);x.direction="rtl";x.textAlign="center";x.textBaseline="middle";
     const tw=x.measureText(nm).width,hh=sz*1.25,r=[px-tw/2-8*k,py-hh/2-4*k,px+tw/2+8*k,py+hh/2+4*k];
+    if(r[0]<6*k||r[2]>W-6*k||r[1]<6*k||r[3]>H-6*k)continue;
     if(taken.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))continue;
     taken.push(r);
     x.fillStyle="rgba(0,0,0,.55)";for(const[a,b2] of [[-1,0],[1,0],[0,-1],[0,1]])x.fillText(nm,px+a,py+b2);
@@ -235,7 +241,10 @@
    const fol={cx:head[0],cy:merY(head[1]),sp:fsp};const b1=sm(prog(t,t0,t0+1.2))*(1-sm(prog(t,dur-1.2,dur-.2)));
    cam={cx:lerp(fit.cx,fol.cx,b1),cy:lerp(fit.cy,fol.cy,b1),sp:Math.exp(lerp(Math.log(fit.sp),Math.log(fol.sp),b1))}}
   const P0=mkProj(W,H,cam.cx,cam.cy,cam.sp),X=P0.X,Y=P0.Y;
-  x.globalAlpha=1;drawBase(x,W,H,k,X,Y,cam.sp);if(p.base==="osm"){if(p.cam==="follow"||1)warmOsm(allPts.filter((q,i)=>i%Math.ceil(allPts.length/30)===0),W,H);drawOsm(x,W,H,X,Y)}
+  x.globalAlpha=1;
+  /* مستطيل كارت المسافة: أسماء الدول ما تترسمش تحته عشان ما تبانش مقطوعة */
+  const cw0=Math.min(W*.94,1100*k),ch0=(legs.length>1?200:160)*k,cardR=[W/2-cw0/2-8*k,30*k-8*k,W/2+cw0/2+8*k,30*k+ch0+8*k];
+  drawBase(x,W,H,k,X,Y,cam.sp,[cardR]);if(p.base==="osm"){if(p.cam==="follow"||1)warmOsm(allPts.filter((q,i)=>i%Math.ceil(allPts.length/30)===0),W,H);drawOsm(x,W,H,X,Y)}
   x.lineCap="round";x.lineJoin="round";
   // مراحل
   for(let i=0;i<legs.length;i++){const l=legs[i],g=l.geo,c=cums[i];const f=i<li?1:i===li?lf:0;if(f<=0)continue;
@@ -252,9 +261,9 @@
   if(legs.length<=12)for(let i=0;i<legs.length;i++){if(i>=li&&!(done)&&!(i===li&&lf>=1))continue;const m=ptAt(legs[i].geo,cums[i],.5);if(legs.length===1&&!done)continue;chipC(x,AR(legs[i].km)+" كم",X(m[0]),Y(m[1])+30*k,26,"#ffd65a",k)}
   // العدّاد
   const cnt=p.cnt==="sec"?(1-sm(prog(t,(p.cntSec||5),(p.cntSec||5)+.4)))*sm(prog(t,0,.3)):sm(prog(t,0,.3));
-  if(cnt>.01&&p.cnt!=="off"){x.save();x.globalAlpha=cnt;{const cs=Math.max(.4,Math.min(2.2,p.cardS||1)),cyC=(30+(legs.length>1?100:80))*k;x.translate(W/2+(p.cardDx||0)*W,cyC+(p.cardDy||0)*H);x.scale(cs,cs);x.translate(-W/2,-cyC)}const lab="مسافة خط الطيران (الدائرة العظمى)";
+  if(cnt>.01&&p.cnt!=="off"){x.save();x.globalAlpha=cnt;{const cs=Math.max(.4,Math.min(2.2,p.cardS||1)),cyC=(30+(legs.length>1?100:80))*k;x.translate(W/2+(p.cardDx||0)*W,cyC+(p.cardDy||0)*H);x.scale(cs,cs);x.translate(-W/2,-cyC)}const lab="مسافة خط الطيران (أقصر مسافة على سطح الأرض)";
    const cw=Math.min(W*.94,1100*k),ch=(legs.length>1?200:160)*k,cx0=W/2-cw/2,cy0=30*k,mw=cw-50*k;
-   x.fillStyle="rgba(14,22,34,.94)";x.strokeStyle="#2b3d54";x.lineWidth=2;x.beginPath();x.roundRect(cx0,cy0,cw,ch,18*k);x.fill();x.stroke();x.fillStyle="#ffc442";x.fillRect(cx0+cw-8*k,cy0+12*k,8*k,ch-24*k);
+   x.fillStyle="#0e1622";x.strokeStyle="#2b3d54";x.lineWidth=2;x.beginPath();x.roundRect(cx0,cy0,cw,ch,18*k);x.fill();x.stroke();x.fillStyle="#ffc442";x.fillRect(cx0+cw-8*k,cy0+12*k,8*k,ch-24*k);
    x.direction="rtl";x.textAlign="center";x.textBaseline="middle";const F8=q=>F(q*k,800),F6=q=>F(q*k,600),F7=q=>F(q*k,700);
    fitT(x,AR(Math.round(D))+" كم",F8,70,mw,W/2,cy0+60*k,"#ffc442");
    fitT(x,lab+(legs.length>1?" • الإجمالي "+AR(tot)+" كم":""),F6,26,mw,W/2,cy0+112*k,"#9fb0c3");
