@@ -93,40 +93,46 @@
    if(im&&im!==-1){try{x.drawImage(im,px,py,tilePx+1,tilePx+1);drew++}catch(e){}}
    else{miss++;tile(z,(((tx%Math.pow(2,z))+Math.pow(2,z))%Math.pow(2,z)),ty,()=>{})}
   }
+  window.__MAPMISS_LAST=miss;
   if(window.__EXPORTING&&miss)window.__MAPMISS=(window.__MAPMISS||0)+1;
   if(!drew){ // بديل بدون إنترنت
    x.strokeStyle=p.fg+"14";x.lineWidth=1;
    for(let gx=0;gx<W;gx+=64){x.beginPath();x.moveTo(gx,0);x.lineTo(gx,H);x.stroke()}
    for(let gy=0;gy<H;gy+=64){x.beginPath();x.moveTo(0,gy);x.lineTo(W,gy);x.stroke()}
    x.fillStyle=p.fg+"88";x.font="600 "+Math.round(W*.026)+"px Cairo,sans-serif";x.textAlign="center";
-   x.fillText("الخرايط محتاجة إنترنت لتحميل بلاطات OpenStreetMap",W/2,H*.06);
+   x.fillText("الخرائط محتاجة إنترنت لتحميل بلاطات OpenStreetMap",W/2,H*.06);
   }
-  if(PL&&p.place.rings){x.save();x.beginPath();p.place.rings.forEach(r=>r.forEach((q,i)=>{const w=merc(q[1],q[0],z),[px,py]=toPx(w[0],w[1]);i?x.lineTo(px,py):x.moveTo(px,py)}));x.fillStyle=p.c1+"40";x.fill("evenodd");x.strokeStyle=p.c1;x.lineWidth=Math.max(3,W*.006);x.lineJoin="round";x.setLineDash(p.ls==='dash'?[18,12]:[]);x.stroke();x.restore()}
+  if(PL&&p.place.rings){x.save();x.lineJoin="round";
+   /* الحلقات الصغيرة (جزر) بتترسم بخط رفيع — بخط الحدود العريض كانت بتطلع
+      دايرة زرقا مفتوحة في البحر شكلها آرتيفاكت */
+   const rr=p.place.rings.map(r=>{let a=1e9,b=-1e9,c2=1e9,d=-1e9;r.forEach(q=>{const w=merc(q[1],q[0],z),[px,py]=toPx(w[0],w[1]);a=Math.min(a,px);b=Math.max(b,px);c2=Math.min(c2,py);d=Math.max(d,py)});return{r,big:(b-a)*(d-c2)}});
+   const mx=Math.max.apply(null,rr.map(o=>o.big))||1;
+   rr.forEach(o=>{x.beginPath();o.r.forEach((q,i)=>{const w=merc(q[1],q[0],z),[px,py]=toPx(w[0],w[1]);i?x.lineTo(px,py):x.moveTo(px,py)});x.fillStyle=p.c1+(o.big<mx*.04?"26":"40");x.fill("evenodd");x.strokeStyle=p.c1;x.lineWidth=o.big<mx*.04?Math.max(1.5,W*.0016):Math.max(3,W*.006);x.setLineDash(p.ls==='dash'?[18,12]:[]);x.stroke()});
+   x.restore()}
   // خط المسار
   if(p.trail&&!PL){
    x.lineWidth=Math.max(5,W*.0135);x.lineCap="round";x.lineJoin="round";
+   /* الحافة الغامقة بتمشي مع المسار المرسوم بس — قبل كده كانت بتترسم على المسار
+      كله من أول فريم، فيبان خط رمادي كأنه خلص قبل ما المركبة تتحرك */
    x.strokeStyle="#00000040";x.beginPath();
-   seg.forEach((s,i)=>{const [px,py]=toPx(s[0],s[1]);i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+   for(let i=0;i<=idx;i++){const [px,py]=toPx(seg[i][0],seg[i][1]);i?x.lineTo(px,py):x.moveTo(px,py)}
+   {const [cxp0,cyp0]=toPx(carX,carY);x.lineTo(cxp0,cyp0)}x.stroke();
    const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,p.c1);g.addColorStop(1,p.c2);
    x.lineWidth=Math.max(5,W*.0135);x.strokeStyle=g;x.setLineDash(p.ls==='dash'?[x.lineWidth*2.2,x.lineWidth*2.4]:p.ls==='dot'?[1,x.lineWidth*2.6]:[]);x.beginPath();
    for(let i=1;i<=idx;i++){const s=seg[i];const [px,py]=toPx(s[0],s[1]);if(i===1)x.moveTo(...toPx(seg[0][0],seg[0][1]));x.lineTo(px,py)}
    const [cxp,cyp]=toPx(carX,carY);x.lineTo(cxp,cyp);const PP=new Path2D();{x.save();x.setLineDash([]);}x.restore();x.save();x.setLineDash([]);x.strokeStyle="#000000d0";x.lineWidth=x.lineWidth+Math.max(4,W*.007);x.stroke();x.restore();x.stroke();x.setLineDash([]);
   }
   // محطات
+  const LAB=[];
   if(p.marker){
    seg.forEach((s,i)=>{
+    if(PL&&i>0)return;
     if(NEW&&!PL&&pts[i].st==null&&i>0)return;if(NEW&&!PL&&pts[i].st===-1)return;
     const [px,py]=toPx(s[0],s[1]);
     x.beginPath();x.arc(px,py,Math.max(5,W*.009),0,7);
     x.fillStyle=i===0?p.c1:i===seg.length-1?p.c2:"#ffffff";x.fill();
     x.lineWidth=Math.max(2,W*.003);x.strokeStyle="#00000088";x.stroke();
-    if(p.label&&pts[i]&&pts[i].n){
-     x.font="700 "+Math.round(W*.024)+"px Cairo,Tajawal,sans-serif";x.textAlign="center";x.textBaseline="bottom";
-     const tw=x.measureText(pts[i].n).width;
-     x.fillStyle="#000000aa";const bx=px-tw/2-8,by=py-Math.max(5,W*.009)-Math.round(W*.03)-6;
-     x.beginPath();x.roundRect?x.roundRect(bx,by,tw+16,Math.round(W*.03)+4,6):x.rect(bx,by,tw+16,Math.round(W*.03)+4);x.fill();
-     x.fillStyle=p.fg;x.fillText(pts[i].n,px,by+Math.round(W*.028));
-    }
+    if(p.label&&pts[i]&&pts[i].n)LAB.push([px,py,pts[i].n]);
    });
   }
   // المركبة
@@ -134,13 +140,24 @@
   const rr2=Math.max(7,W*.013);
   const pulse=1+Math.sin(t*6)*.12;
   const VV=VEH[p.vehicle]||VEH.circle;
-  if(NEW&&VV.k){const a0=seg[Math.max(0,idx-1)],a1=seg[idx];let ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);x.save();x.translate(cxp,cyp);x.fillStyle="#000000aa";x.beginPath();x.arc(0,0,W*.034,0,7);x.fill();
+  /* المركبة بتترسم في وضع المسار بس — في وضع «مكان واحد» مفيها مسار تمشي عليه،
+     وكانت بتتقعد فوق علامة المكان وتغطي اسمه. */
+  if(NEW&&VV.k&&!PL){const a0=seg[Math.max(0,idx-1)],a1=seg[idx];let ang=Math.atan2(a1[1]-a0[1],a1[0]-a0[0]);x.save();x.translate(cxp,cyp);x.fillStyle="#000000aa";x.beginPath();x.arc(0,0,W*.034,0,7);x.fill();
    if(p.vehicle==="plane")x.rotate(ang+(VV.rot||0));else if(Math.cos(ang)<0)x.scale(-1,1);
    drawVeh(x,VV.k,W);x.restore()}
   else{
   x.beginPath();x.arc(cxp,cyp,rr2*2.1*pulse,0,7);x.fillStyle=p.c2+"44";x.fill();
   x.beginPath();x.arc(cxp,cyp,rr2,0,7);x.fillStyle=p.c2;x.fill();
   x.lineWidth=Math.max(2,W*.004);x.strokeStyle="#fff";x.stroke();}
+  /* أسماء المحطات بتترسم بعد المركبة: قبل كده السهم كان بيقعد فوق الاسم
+     لما المركبة توصل لمحطة، والاسم يتغطى */
+  for(const[px,py,nm] of LAB){
+   x.font="700 "+Math.round(W*.024)+"px Cairo,Tajawal,sans-serif";x.textAlign="center";x.textBaseline="bottom";
+   const tw=x.measureText(nm).width;
+   x.fillStyle="#000000aa";const bx=px-tw/2-8,by=py-Math.max(5,W*.009)-Math.round(W*.052)-6;
+   x.beginPath();x.roundRect?x.roundRect(bx,by,tw+16,Math.round(W*.03)+4,6):x.rect(bx,by,tw+16,Math.round(W*.03)+4);x.fill();
+   x.fillStyle=p.fg;x.fillText(nm,px,by+Math.round(W*.028));
+  }
   if(PL&&p.place.rings){}
   // عدّاد المسافة (خط مستقيم / دائرة عظمى)
   if(NEW&&!PL&&p.cnt!=="off"&&window.GEOX&&(p.cnt!=="sec"||t<=(p.cntSec||5))){const G=window.GEOX;let tot=0,run=0;const real=pts0;const cum=[0];for(let i=1;i<real.length;i++){const d=G.hav([real[i-1].lon,real[i-1].lat],[real[i].lon,real[i].lat]);tot+=d;cum.push(tot)}
@@ -192,7 +209,31 @@
   h.querySelector("#mpM").onclick=()=>ctx.set({marker:p.marker?0:1});h.querySelector("#mpL").onclick=()=>ctx.set({label:p.label?0:1});h.querySelector("#mpT").onclick=()=>ctx.set({trail:p.trail?0:1});
  }
 
- STC.reg({id:ID,name:"مسار على خريطة",cat:"خرايط",icon:IG("map",16),
+ /* ===== تسخين البلاطات قبل التصدير =====
+    التصدير بيرسم الفريمات بسرعة، والبلاطات بتيجي من النت بشكل غير متزامن.
+    من غير التسخين ده أول فريمات الفيديو بتطلع بشبكة فاضية وسطر «محتاجة إنترنت».
+    الدالة بترسم كليب الخريطة عند وقته لِحد ما مفيش بلاطة ناقصة (أو لحد المهلة). */
+ window.__PREWARM_MAPS=async function(budget){
+  const clips=((typeof S!=="undefined"&&S.clips)||[]).filter(c=>c&&c.type==="studio"&&c.st&&/^(map|geo)$/.test(c.st.tool));
+  if(!clips.length)return 0;
+  const until=Date.now()+(budget||6000);const cv=document.createElement("canvas");let rounds=0;
+  while(Date.now()<until){
+   let miss=0;
+   for(const c of clips){
+    const tool=window.STC&&STC.get&&STC.get(c.st.tool);if(!tool||!tool.render)continue;
+    let sz={w:1080,h:1080};try{sz=(c.st.w&&c.st.h)?{w:c.st.w,h:c.st.h}:(tool.size?tool.size(c.st.params||{}):sz)}catch(e){}
+    if(cv.width!==sz.w||cv.height!==sz.h){cv.width=sz.w;cv.height=sz.h}
+    window.__MAPMISS_LAST=0;window.__GEOMISS_LAST=0;
+    try{tool.render(cv,c.st.params||{},Math.max(0,c.start||0),{})}catch(e){}
+    miss+=(window.__MAPMISS_LAST||0)+(window.__GEOMISS_LAST||0);
+   }
+   rounds++;
+   if(!miss)break;
+   await new Promise(r=>setTimeout(r,140));
+  }
+  return rounds;
+ };
+ STC.reg({id:ID,name:"مسار على خريطة",cat:"خرائط",icon:IG("map",16),
   desc:"مسار على خريطة OpenStreetMap حقيقية: اكتب أسماء المحطات (لحد 50) وتتحدد لوحدها، عدّاد مسافة، مكان واحد بحدوده",
   help:"اكتب اسم كل محطة، اتأكد من العلامة على الخريطة أو اختار نتيجة تانية، والمركبة بتمشي بخط مستقيم بينهم مع عدّاد كم.",
   defaults:()=>Object.assign({},DEF),

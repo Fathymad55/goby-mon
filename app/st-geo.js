@@ -42,58 +42,89 @@
   const x=cv.getContext("2d"),W=cv.width,H=cv.height,S0=sc(p);x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
   x.fillStyle="#0a131f";x.fillRect(0,0,W,H);
   if(!S0||!window.GEO_NE){x.fillStyle="#fff";x.font=F(36);x.textAlign="center";x.fillText("مشهد غير صالح (JSON)",W/2,H/2);return}
-  const k=H/1080,V=S0.view,s=V.s*k,X0=V.x0*k,Y0=V.y0*k,X=lo=>X0+(lo-V.lon0)*s,Y=la=>Y0+(V.latTop-la)*s;
-  const pw=V.wDeg*s,ph=V.hDeg*s;
+  const k=H/1080,V=S0.view,tall=W/H<1.25;
+  /* مقاس الخريطة: مفيش قص ولا تمدّد.
+     العريض: الخريطة بتملا الكادر زي ما هو.
+     الطولي/المربع: الخريطة بتاخد ~٥٧٪ من الطول، والشباك بيضيق أفقيًا حوالين
+     محتوى المشهد (النيل والسد والمدن) — فمصر والسودان وإثيوبيا يفضلوا كاملين
+     والكادر يبان مليان مش سايبة نصه فاضي. */
+  let VW=V.wDeg,VL=V.lon0,s;
+  if(tall){
+   s=H*.57/V.hDeg;VW=W/s;
+   const key=[S0.dam?[S0.dam.lon,S0.dam.lat]:null].concat((S0.cities||[]).map(c=>[c[0],c[1]]),(S0.routes||[]).map(r=>r.from)).filter(Boolean);
+   const c0=key.length?key.reduce((a,q)=>a+q[0],0)/key.length:V.lon0+V.wDeg/2;
+   VL=Math.max(V.lon0,Math.min(V.lon0+V.wDeg-VW,c0-VW/2));
+  }else s=Math.min(W/V.wDeg,H/V.hDeg);
+  const pw=VW*s,ph=V.hDeg*s,X0=(W-pw)/2,Y0=0,X=lo=>X0+(lo-VL)*s,Y=la=>Y0+(V.latTop-la)*s;
+  /* mk: مقياس نص الخريطة نفسه (نسبة لمقاس المشهد الأصلي) — عشان الأسماء والخطوط
+     تفضل متناسبة مع الخريطة مهما كان مقاس الكادر */
+  const mk=s/(V.s||38);
   const fa=ez(t/.6);x.globalAlpha=fa;
   // البانل
   const og=x.createLinearGradient(0,Y0,0,Y0+ph);og.addColorStop(0,"#0a131f");og.addColorStop(1,"#0c1826");x.fillStyle=og;x.fillRect(X0,Y0,pw,ph);
   x.save();x.beginPath();x.rect(X0,Y0,pw,ph);x.clip();
-  for(const c of GEO_NE){const f=S0.fills[c.n]||"#16222e",b=S0.borders[c.n]||"#2e4258";x.fillStyle=f;x.strokeStyle=b;x.lineWidth=(S0.borders[c.n]?2:1)*k;x.lineJoin="round";
+  for(const c of GEO_NE){const f=S0.fills[c.n]||"#16222e",b=S0.borders[c.n]||"#2e4258";x.fillStyle=f;x.strokeStyle=b;x.lineWidth=(S0.borders[c.n]?2:1)*mk;x.lineJoin="round";
    for(const r of c.r){x.beginPath();r.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.closePath();x.fill();x.stroke()}}
   // النيل
   const N=S0.nile,np=prog(t,S0.nileT[0],S0.nileT[1]);
   if(N&&N.length>1&&np>0){const n=Math.floor((N.length-1)*np),fr=(N.length-1)*np-n,pts=N.slice(0,n+1).map(q=>[X(q[0]),Y(q[1])]);
    if(n<N.length-1){const a=N[n],b=N[n+1];pts.push([X(a[0]+(b[0]-a[0])*fr),Y(a[1]+(b[1]-a[1])*fr)])}
-   x.lineCap="round";x.lineJoin="round";for(const[w,c] of [[9*k,"rgba(40,120,180,.55)"],[4*k,"#38b6ff"]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.stroke()}}
+   x.lineCap="round";x.lineJoin="round";for(const[w,c] of [[9*mk,"rgba(40,120,180,.55)"],[4*mk,"#38b6ff"]]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.stroke()}}
   // دوائر المدى
   const dam=[S0.dam.lon,S0.dam.lat];
-  for(const c of S0.circles||[]){const pr=ez(prog(t,c.t0,c.t1));if(pr<=0)continue;const pts=ring(c.center,c.km*pr);x.strokeStyle=c.color;x.lineWidth=3*k;x.setLineDash([]);x.fillStyle=c.color+"22";
+  for(const c of S0.circles||[]){const pr=ez(prog(t,c.t0,c.t1));if(pr<=0)continue;const pts=ring(c.center,c.km*pr);x.strokeStyle=c.color;x.lineWidth=3*mk;x.setLineDash([]);x.fillStyle=c.color+"22";
    x.beginPath();pts.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.closePath();x.fill();x.stroke()}
   // مسارات
   const planes=[];
   for(const r of S0.routes||[]){const pr=ez(prog(t,r.t0,r.t1));if(pr<=0)continue;const a=[X(r.from[0]),Y(r.from[1])],b=[X(dam[0]),Y(dam[1])],e=[a[0]+(b[0]-a[0])*pr,a[1]+(b[1]-a[1])*pr];
-   x.strokeStyle=r.color;x.lineWidth=4*k;x.setLineDash(r.dash?[16*k,11*k]:[]);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(e[0],e[1]);x.stroke();x.setLineDash([]);
+   x.strokeStyle=r.color;x.lineWidth=4*mk;x.setLineDash(r.dash?[16*mk,11*mk]:[]);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(e[0],e[1]);x.stroke();x.setLineDash([]);
    planes.push({e,ang:Math.atan2(b[1]-a[1],b[0]-a[0]),color:r.color,km:hav(r.from,dam)*pr,done:pr>=1,mid:[(a[0]+e[0])/2,(a[1]+e[1])/2]})}
-  for(const q of planes){x.save();x.translate(q.e[0],q.e[1]);x.rotate(q.ang);x.fillStyle=q.color;x.beginPath();x.moveTo(12*k,0);x.lineTo(-9*k,-8*k);x.lineTo(-4*k,0);x.lineTo(-9*k,8*k);x.closePath();x.fill();x.restore()}
+  for(const q of planes){x.save();x.translate(q.e[0],q.e[1]);x.rotate(q.ang);x.fillStyle=q.color;x.beginPath();x.moveTo(12*mk,0);x.lineTo(-9*mk,-8*mk);x.lineTo(-4*mk,0);x.lineTo(-9*mk,8*mk);x.closePath();x.fill();x.restore()}
   // السد (نبض)
-  const dx=X(dam[0]),dy=Y(dam[1]);if(t>S0.nileT[1]-.5){const ph2=((t*1.1)%1);x.strokeStyle=`rgba(232,80,70,${1-ph2})`;x.lineWidth=3*k;x.beginPath();x.arc(dx,dy,(10+ph2*34)*k,0,7);x.stroke()}
-  x.fillStyle="#e85046";x.strokeStyle="#fff";x.lineWidth=2*k;x.beginPath();x.arc(dx,dy,8*k,0,7);x.fill();x.stroke();
+  const dx=X(dam[0]),dy=Y(dam[1]);if(t>S0.nileT[1]-.5){const ph2=((t*1.1)%1);x.strokeStyle=`rgba(232,80,70,${1-ph2})`;x.lineWidth=3*mk;x.beginPath();x.arc(dx,dy,(10+ph2*34)*mk,0,7);x.stroke()}
+  x.fillStyle="#e85046";x.strokeStyle="#fff";x.lineWidth=2*mk;x.beginPath();x.arc(dx,dy,8*mk,0,7);x.fill();x.stroke();
   x.restore();
   // أسماء ومدن
   x.direction="rtl";x.textAlign="center";x.textBaseline="middle";
   const shadow=(txt,px,py,font,col)=>{x.font=font;x.fillStyle="rgba(0,0,0,.8)";for(const[a,b] of [[-1,0],[1,0],[0,-1],[0,1],[0,2]])x.fillText(txt,px+a,py+b);x.fillStyle=col;x.fillText(txt,px,py)};
-  for(const l of S0.labels||[]){const px=X(l[0]),py=Y(l[1]);if(l[5]){x.save();x.translate(px,py);x.rotate(l[5]*Math.PI/180);shadow(l[2],0,0,F(l[3]*k*1.25),l[4]);x.restore()}else shadow(l[2],px,py,F(l[3]*k*1.25),l[4])}
-  for(const c of S0.cities||[]){const px=X(c[0]),py=Y(c[1]);if(c[3]){x.fillStyle="#ffd65a";x.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=(i%2?4:9)*k;x.lineTo(px+r*Math.cos(a),py+r*Math.sin(a))}x.closePath();x.fill()}else{x.fillStyle="#e6ecf4";x.beginPath();x.arc(px,py,5*k,0,7);x.fill()}
-   shadow(c[2],px+78*k*.6,py-8*k,F(32*k),"#e4eaf2")}
-  shadow(S0.dam.name,dx+95*k,dy+22*k,F(36*k),"#ffb4ad");
+  for(const l of S0.labels||[]){const px=X(l[0]),py=Y(l[1]);if(l[5]){x.save();x.translate(px,py);x.rotate(l[5]*Math.PI/180);shadow(l[2],0,0,F(l[3]*mk*1.25),l[4]);x.restore()}else shadow(l[2],px,py,F(l[3]*mk*1.25),l[4])}
+  for(const c of S0.cities||[]){const px=X(c[0]),py=Y(c[1]);if(c[3]){x.fillStyle="#ffd65a";x.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=(i%2?4:9)*mk;x.lineTo(px+r*Math.cos(a),py+r*Math.sin(a))}x.closePath();x.fill()}else{x.fillStyle="#e6ecf4";x.beginPath();x.arc(px,py,5*mk,0,7);x.fill()}
+   shadow(c[2],px+78*mk*.6,py-8*mk,F(32*mk),"#e4eaf2")}
+  shadow(S0.dam.name,dx+95*mk,dy+22*mk,F(36*mk),"#ffb4ad");
   // عدّاد الكم
   for(const q of planes){chip(x,AR(Math.round(q.km/10)*10)+" كم",q.mid[0]+(q.mid[0]<X0+pw/2?120*k:-120*k),q.mid[1],F(44*k,800),"#fff","rgba(16,26,38,.92)","#5a7896",20*k)}
   // دوائر: تسميات على محيط الدايرة
-  (S0.circles||[]).forEach((c,i)=>{if(prog(t,c.t0,c.t1)>=1&&c.label){const pts=ring(c.center,c.km,180),b=i?300:135,q=pts[Math.round(b/2)];chip(x,c.label,X(q[0]),Y(q[1]),F(32*k,700),c.color,"rgba(10,16,24,.92)",c.color,18*k)}});
+  (S0.circles||[]).forEach((c,i)=>{if(prog(t,c.t0,c.t1)>=1&&c.label){const pts=ring(c.center,c.km,180),b=i?300:135,q=pts[Math.round(b/2)];
+   /* التسمية بتتقص لجوه الكادر لو الدايرة واسعة وخرجت بره */
+   x.font=F(32*mk,700);const lw=x.measureText(c.label).width+36*mk,lcx=Math.max(lw/2+8*mk,Math.min(W-lw/2-8*mk,X(q[0])));
+   chip(x,c.label,lcx,Y(q[1]),F(32*mk,700),c.color,"rgba(10,16,24,.92)",c.color,18*mk)}});
   // الكروت
   const dist=(i)=>AR(Math.round(hav((S0.routes[i]||{from:dam}).from,dam)/10)*10);
-  const cx0=V.cardX!=null?V.cardX*W:X0+pw+50*k,cw=V.cardX!=null?V.cardW*W:W-cx0-60*k;
-  for(const c of S0.cards||[]){const a=ez(prog(t,c.t0,c.t0+.6))*(1-ez(prog(t,c.t1,c.t1+.5)));if(a<=.01)continue;
-   const title=AD(c.title.replace("{d0}",dist(0)).replace("{d1}",dist(1))),pad=26*k,lh=52*k,h=pad*2+66*k+c.lines.length*lh-8*k;
-   const idx=(S0.cards||[]).indexOf(c),y=Y0+ (idx===3?120:idx===0?40:150)*k+(1-a)*30*k;
+  const kf=Math.min(k,W/1080),wide=W/H>=1.25,stripY=H-62*k;
+  const vis=[];for(const c of S0.cards||[]){const a=ez(prog(t,c.t0,c.t0+.6))*(1-ez(prog(t,c.t1,c.t1+.5)));if(a>.01)vis.push({c,a})}
+  /* الكروت: في العريض عمود على اليمين، وفي الطولي تحت الخريطة على طول —
+     وبالمقاس اللي يخلّي كل الكروت الظاهرة تدخل قبل الشريط */
+  let kc=k;
+  if(!wide){const av=Math.max(80,stripY-30*k-(ph+34*k));const c0=c=>26*k*2+66*k+c.lines.length*52*k-8*k;
+   const tot0=vis.reduce((q,v)=>q+c0(v.c)+16*k,0)-16*k;
+   if(tot0>av)kc=k*Math.max(.5,av/tot0);}
+  const cardH=c=>26*kc*2+66*kc+c.lines.length*52*kc-8*kc;
+  let cx0,cw;const ys=[];
+  if(wide){cx0=V.cardX!=null?V.cardX*W:X0+pw+50*k;cw=V.cardX!=null?V.cardW*W:W-cx0-60*k;
+   vis.forEach(v=>{const idx=(S0.cards||[]).indexOf(v.c);ys.push(Y0+(idx===3?120:idx===0?40:150)*k+(1-v.a)*30*k)})}
+  else{cx0=24*k;cw=W-48*k;let y=ph+34*k;
+   vis.forEach(v=>{ys.push(y);y+=cardH(v.c)+16*kc})}
+  vis.forEach((v,vi)=>{const c=v.c,a=v.a,pad=26*kc,lh=52*kc,h=cardH(c),y=ys[vi];
+   const title=AD(c.title.replace("{d0}",dist(0)).replace("{d1}",dist(1)));
    x.save();x.globalAlpha=fa*a;x.fillStyle="rgba(14,22,34,.94)";x.strokeStyle="#2b3d54";x.lineWidth=2;x.beginPath();x.roundRect(cx0,y,cw,h,18);x.fill();x.stroke();
    x.fillStyle=c.accent;x.fillRect(cx0+cw-8,y+10,8,h-20);x.textAlign="right";x.textBaseline="top";x.direction="rtl";
-   x.fillStyle=c.accent;x.font=F(46*k,800);x.fillText(title,cx0+cw-pad-10,y+pad);
-   x.fillStyle="#cdd8e4";x.font=F(33*k,500);c.lines.forEach((ln,i)=>x.fillText(ln,cx0+cw-pad-10,y+pad+66*k+i*lh));x.restore()}
+   /* النص بيتصغّر لو مش داخل في الكارت — عشان ما يطلعش بره الصندوق على أي مقاس */
+   fitT(x,title,q=>F(q*kc,800),46,cw-pad*2-10,cx0+cw-pad-10,y+pad,c.accent);
+   c.lines.forEach((ln,li)=>fitT(x,ln,q=>F(q*kc,500),33,cw-pad*2-10,cx0+cw-pad-10,y+pad+66*kc+li*lh,"#cdd8e4"));x.restore()});
   x.globalAlpha=1;
   // الشريط الثابت (دايمًا ظاهر) + المصدر
-  if(S0.label)chip(x,S0.label,W/2+ (cx0>W/2?0:0),H-46*k,F(32*k,600),"#ffcd6e","rgba(30,22,10,.86)","#b48228",20*k);
-  if(S0.source){x.font=F(24*k,500);x.direction="rtl";x.textAlign="left";x.textBaseline="middle";x.fillStyle="#96a5b6";x.fillText(S0.source,24*k,H-18*k)}
+  if(S0.label)chip(x,S0.label,W/2,stripY,F(32*kf,600),"#ffcd6e","rgba(30,22,10,.86)","#b48228",20*kf);
+  if(S0.source){x.direction="rtl";x.textAlign="left";x.textBaseline="middle";let sq=24*k,mw=W-40*k;x.font=F(sq,500);while(sq>12*k&&x.measureText(S0.source).width>mw){sq-=k;x.font=F(sq,500)}x.fillStyle="#96a5b6";x.fillText(S0.source,20*k,H-18*k)}
  }
  function uiScene(h,ctx){const p=ctx.get();
   h.innerHTML=`<label class="ds-lab">الشريط الثابت (بيظهر طول الوقت)</label><input id="gLb" class="ds-in" value="">
@@ -139,6 +170,7 @@
    const px=X(tx*R.u-180),py=(cy-(180-ty*R.u))*s+H/2;let im=gtile(z,tx,ty),sx=0,sy=0,sw=256,sh=256;
    if(!im){miss++;for(let d=1;d<=3&&z-d>=0&&!im;d++){const f=Math.pow(2,d),a=gtile(z-d,Math.floor(tx/f),Math.floor(ty/f));if(a){im=a;sw=256/f;sh=256/f;sx=(tx%f+f)%f*sw;sy=(ty%f+f)%f*sh}}}
    if(im){try{x.drawImage(im,sx,sy,sw,sh,px,py,tilePx+1,tilePx+1)}catch(e){}}}
+  window.__GEOMISS_LAST=miss;
   if(window.__EXPORTING&&miss)window.__GEOMISS=(window.__GEOMISS||0)+1;
   x.fillStyle="rgba(10,19,31,.28)";x.fillRect(0,0,W,H)}
  function warmOsm(pts,W,H){const key=pts.map(q=>q[0].toFixed(2)+q[1].toFixed(2)).join("|");if(window.__geoWarm===key)return;window.__geoWarm=key;let n=0;

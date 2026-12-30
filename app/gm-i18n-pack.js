@@ -694,7 +694,6 @@ window.GM_I18N_PACK = {
   'w.astwdyw_almwshn_wal3d': ['استوديو الموشن والـ3D', 'Motion & 3D studio'],
   'w.kl_aladwat': ['كل الأدوات', 'All tools'],
   'w.anfwjrafyk': ['إنفوجرافيك', 'Infographic'],
-  'w.khrayt': ['خرايط', 'Maps'],
   'w.khraet': ['خرائط', 'Maps'],
   'w.swshyal': ['سوشيال', 'Social'],
   'w.shkhsyat': ['شخصيات', 'Characters'],

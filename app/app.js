@@ -3250,6 +3250,8 @@ async function fastExport(o){
   await new Promise(r=>{EXPQ.push(r);const t=setInterval(()=>{if(!window.__EXPORTING&&EXPQ[0]===r){clearInterval(t);EXPQ.shift();r()}},400)});
  }
  window.__EXPORTING=1;EXPSIG=sig;
+ /* خرائط: بلاطات OSM بتيجي من النت — من غير ما نستناها أول فريمات الفيديو بتطلع فاضية */
+ try{ if(window.__PREWARM_MAPS) await window.__PREWARM_MAPS(6000) }catch(e){}
  try{return await fastExport0(o)}
  finally{window.__EXPORTING=0;EXPSIG=null;req()}
 }
