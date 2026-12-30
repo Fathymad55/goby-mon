@@ -10,6 +10,11 @@ appId: com.fathymad55.gobymon
 productName: Goby mon
 copyright: "Fathy Ahmed"
 
+# ملفات لغات كروميوم: البرنامج واجهته عربي/إنجليزي بنفسه، فمش محتاجين ٥٠ لغة.
+electronLanguages:
+  - ar
+  - en-US
+
 directories:
   output: release
   buildResources: build
@@ -25,6 +30,9 @@ files:
   - tts.js
   - voicestudio.js
   - "app/**/*"
+  # موديلات أفاتار قديمة (43M): مفيش أي مسار في الكود بيشاور عليها — كل مسارات
+  # .glb بتروح assets/models3d أو vendor/models، والأفاتار بيستخدم vendor/models.
+  - "!app/models/**"
   - "!app/**/*.bak"
   - "!app/**/*.map"
   - "!**/*.md"
@@ -34,7 +42,6 @@ asar: true
 asarUnpack:
   - "app/assets/**/*"
   - "app/vendor/**/*"
-  - "app/models/**/*"
   - "app/stock/**/*"
   - "app/sound/**/*"
 
