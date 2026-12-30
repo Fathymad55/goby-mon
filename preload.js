@@ -1,0 +1,76 @@
+const {contextBridge,ipcRenderer}=require("electron");
+contextBridge.exposeInMainWorld("montageNative",{
+  platform:process.platform,
+  versions:{electron:process.versions.electron,chrome:process.versions.chrome},
+  saveBlob:(name,buf)=>ipcRenderer.invoke("save-file",{name,data:Buffer.from(buf)}),
+  pickFiles:()=>ipcRenderer.invoke("pick-files"),
+  readFile:(p)=>ipcRenderer.invoke("read-file",p),
+  pickFontFolder:()=>ipcRenderer.invoke("pick-font-folder"),
+  /* تحويل ملف مش بيتفك في المتصفح (mov/mkv/avi) بـffmpeg اللي بيتشحن.
+     بيرجّع file:// URL أو null لو ffmpeg مش موجود/فشل — والصفحة بترجع للـwasm. */
+  transcode:async(file)=>{
+    try{
+      const info=await ipcRenderer.invoke("tc-info");
+      if(!info||!info.has)return null;
+      const name=String((file&&file.name)||"clip.mp4");
+      const ext=(name.split(".").pop()||"mp4").toLowerCase();
+      const data=new Uint8Array(await file.arrayBuffer());
+      const url=p=>"file:///"+encodeURI(String(p).replace(/\\/g,"/"));
+      /* الأول: نسخ الفيديو زي ما هو (سريع، وبيحافظ على الجودة) */
+      let r=await ipcRenderer.invoke("tc-run",{data,ext,outExt:"mp4",keep:true,
+        args:["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"]});
+      if(r&&r.ok&&r.path)return url(r.path);
+      /* لو النسخ فشل (ProRes مثلاً): ترميز VP8/Opus في WebM — كله متاح في بناء LGPL */
+      r=await ipcRenderer.invoke("tc-run",{data,ext,outExt:"webm",keep:true,
+        args:["-y","-i","{in}","-c:v","libvpx","-b:v","2M","-deadline","realtime","-c:a","libopus","{out}"]});
+      if(r&&r.ok&&r.path)return url(r.path);
+      return null;
+    }catch(e){return null}
+  },
+  /* ترميز محلي بـ ffmpeg (الصفحة بتستخدمه لو موجود، وإلا مسار الصفحة) */
+  tc:{info:()=>ipcRenderer.invoke("tc-info"),start:(o)=>ipcRenderer.invoke("tc-start",o),
+      run:(o)=>ipcRenderer.invoke("tc-run",o),
+      cancel:()=>ipcRenderer.invoke("tc-cancel"),
+      onProgress:(cb)=>{try{ipcRenderer.on("tc-progress",(e,p)=>cb(p))}catch(e){}}},
+
+  openExternal:(u)=>ipcRenderer.invoke("open-external",u),
+  tts:{start:()=>ipcRenderer.invoke("tts-start"),status:()=>ipcRenderer.invoke("tts-status"),stop:()=>ipcRenderer.invoke("tts-stop")},
+  voiceStudio:{
+    status:()=>ipcRenderer.invoke("vs-status"),
+    voices:()=>ipcRenderer.invoke("vs-voices"),
+    speak:(o)=>ipcRenderer.invoke("vs-speak",o)
+  },
+  perf:{
+    gpu:()=>ipcRenderer.invoke("perf-gpu"),
+    mem:()=>ipcRenderer.invoke("perf-mem"),
+    scratchPick:()=>ipcRenderer.invoke("scratch-pick"),
+    scratchInfo:(dir)=>ipcRenderer.invoke("scratch-info",dir),
+    scratchWrite:(o)=>ipcRenderer.invoke("scratch-write",o),
+    scratchPurge:(dir)=>ipcRenderer.invoke("scratch-purge",dir)
+  },
+  winCtl:{
+    min:()=>ipcRenderer.invoke("win-min"),
+    max:()=>ipcRenderer.invoke("win-max"),
+    close:()=>ipcRenderer.invoke("win-close")
+  },
+  update:{
+    onState:(cb)=>{try{ipcRenderer.on("upd-state",(e,st)=>cb(st))}catch(e){}},
+    check:()=>ipcRenderer.invoke("upd-check"),
+    restart:()=>ipcRenderer.invoke("upd-restart")
+  },
+  /* المشروع كملف على القرص */
+  proj:{
+    saveAs:(o)=>ipcRenderer.invoke("proj-save-as",o),
+    saveTo:(o)=>ipcRenderer.invoke("proj-save-to",o),
+    open:()=>ipcRenderer.invoke("proj-open"),
+    read:(o)=>ipcRenderer.invoke("proj-read",o),
+    recent:()=>ipcRenderer.invoke("proj-recent"),
+    reveal:(o)=>ipcRenderer.invoke("proj-reveal",o),
+    exportDir:()=>ipcRenderer.invoke("proj-export-dir"),
+    mediaDir:(o)=>ipcRenderer.invoke("proj-media-dir",o),
+    mediaWrite:(o)=>ipcRenderer.invoke("proj-media-write",o),
+    mediaRead:(o)=>ipcRenderer.invoke("proj-media-read",o),
+    onRecent:(cb)=>{try{ipcRenderer.on("proj-recent",(e,list)=>cb(list))}catch(e){}}
+  },
+  onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}
+});

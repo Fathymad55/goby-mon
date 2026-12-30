@@ -1,0 +1,473 @@
+const {app,BrowserWindow,Menu,dialog,ipcMain,session,shell}=require("electron");
+let autoUpdater=null;try{({autoUpdater}=require("electron-updater"))}catch(e){}
+const path=require("path"),fs=require("fs");
+const {spawn,execFile}=require("child_process");
+let win=null;
+const APP_ROOT=path.join(__dirname,"app");
+const picked=new Set();                 /* مسارات اختارها المستخدم بنفسه من نوافذ الحوار */
+/* ===== أثر مبكر للسيلف-تست =====
+   قبل app.whenReady وقبل أي مسار ممكن يفشل: لو --selftest موجود بنكتب سطر في temp.
+   الهدف إن "مفيش أثر خالص" يبقى مستحيل، حتى لو Documents مش قابل للكتابة. */
+const SELFTEST=process.argv.indexOf("--selftest")>=0;
+const ST_EARLY=path.join(require("os").tmpdir(),"goby-selftest-start.log");
+function stEarly(m){
+ const line=new Date().toISOString()+" "+m+"\n";
+ try{fs.appendFileSync(ST_EARLY,line)}catch(_){}
+ try{process.stdout.write("[selftest] "+line)}catch(_){}
+}
+if(SELFTEST){
+ let pk="?";try{pk=app.isPackaged}catch(_){}
+ stEarly("boot pid="+process.pid+" packaged="+pk+" argv="+JSON.stringify(process.argv.slice(1)));
+ try{fs.appendFileSync(path.join(require("os").tmpdir(),"goby-selftest-argv.txt"),JSON.stringify(process.argv)+"\n")}catch(_){}
+}
+/* دايمًا: آخر argv اتحفظ في temp — لو الـCI مش بيوصّل --selftest هيبان من هنا */
+try{fs.writeFileSync(path.join(require("os").tmpdir(),"goby-last-argv.txt"),new Date().toISOString()+" "+JSON.stringify(process.argv)+"\n")}catch(_){}
+/* ===== مراقبة الـrenderer والـmain: قبل كده أي انهيار كان بيسيب نافذة ميتة بلا أثر ===== */
+function logLine(tag,obj){try{const f=path.join(app.getPath("userData"),"crash.log");fs.appendFileSync(f,new Date().toISOString()+" "+tag+" "+JSON.stringify(obj||{})+"\n")}catch(e){}}
+function monitor(){
+ app.on("render-process-gone",(e,wc,det)=>{logLine("render-process-gone",{reason:det&&det.reason,exitCode:det&&det.exitCode});
+  try{if(win&&!win.isDestroyed()){win.webContents.reload()}}catch(err){}});
+ app.on("child-process-gone",(e,det)=>{logLine("child-process-gone",{type:det&&det.type,reason:det&&det.reason,exitCode:det&&det.exitCode})});
+ if(!win)return;
+ win.on("unresponsive",()=>{logLine("unresponsive",{t:Date.now()})});
+ win.webContents.on("did-fail-load",(e,code,desc,url)=>{logLine("did-fail-load",{code,desc,url:String(url||"")})});
+ win.webContents.on("crashed",()=>{logLine("crashed",{})});
+}
+/* كل معالج IPC لازم ييجي من صفحتنا المحلية، مش من أي محتوى خارجي */
+function fromApp(e){try{const u=(e&&e.senderFrame&&e.senderFrame.url)||"";return u.startsWith("file://")}catch(_){return false}}
+function guarded(fn){return (e,...a)=>fromApp(e)?fn(e,...a):({ok:false,err:"blocked"})}
+function createWin(){
+  win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
+    webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
+  win.loadFile(path.join(__dirname,"app","index.html"));
+  if(SELFTEST){
+    let stStarted=false;
+    const stGo=(why)=>{if(stStarted)return;stStarted=true;
+      stEarly("trigger "+String(why||"?")+" -> starting harness");
+      setTimeout(()=>{runSelfTest().catch(e=>{
+        stEarly("runSelfTest rejected: "+String(e&&e.message||e));
+        try{fs.appendFileSync(path.join(selftestDir(),"selftest.log"),new Date().toISOString()+" fatal "+String(e&&e.message||e)+"\n")}catch(_){}
+        try{app.exit(5)}catch(_){}
+      })},400)};
+    win.webContents.on("console-message",(e,level,msg,line,src)=>{
+      try{if(stConsole.length<40)stConsole.push({level,msg:String(msg||"").slice(0,300),at:String(src||"").split("/").pop()+":"+line})}catch(_){}
+    });
+    win.webContents.once("did-finish-load",()=>stGo("did-finish-load"));
+    win.webContents.once("dom-ready",()=>stGo("dom-ready"));
+    /* شبكة أمان: لو الصفحة ما خلصتش تحميل، الهارنس بيبدأ برضه ويكتب اللي وصله */
+    setTimeout(()=>stGo("fallback-15s"),15000);
+  }
+  win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
+  win.on("closed",()=>{win=null});
+}
+app.whenReady().then(()=>{
+  session.defaultSession.setPermissionRequestHandler((wc,permission,cb)=>{
+    if(["local-fonts","font-access","clipboard-read","media"].includes(permission))return cb(true);
+    cb(false);
+  });
+  buildMenu();
+  createWin();
+  monitor();
+  if(autoUpdater&&app.isPackaged){
+    autoUpdater.autoDownload=true;autoUpdater.autoInstallOnAppQuit=true;
+    let updFull=0;
+    const sendU=st=>{try{if(win&&!win.isDestroyed())win.webContents.send("upd-state",st)}catch(e){}};
+    autoUpdater.on("checking-for-update",()=>sendU({state:"checking"}));
+    autoUpdater.on("update-available",i=>{try{updFull=((i&&i.files&&i.files[0]&&i.files[0].size)||0)}catch(e){updFull=0}sendU({state:"downloading",version:i&&i.version,percent:0,full:updFull})});
+    autoUpdater.on("download-progress",pr=>sendU({state:"downloading",percent:Math.round((pr&&pr.percent)||0),transferred:Math.round((pr&&pr.transferred)||0),total:Math.round((pr&&pr.total)||0),full:updFull}));
+    autoUpdater.on("update-not-available",()=>sendU({state:"current",version:app.getVersion()}));
+    autoUpdater.on("update-downloaded",i=>sendU({state:"ready",version:i&&i.version,full:updFull}));
+    autoUpdater.on("error",()=>{});
+    setTimeout(()=>{autoUpdater.checkForUpdates().catch(()=>{})},8000);
+  }
+});
+app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
+app.on("activate",()=>{if(!win)createWin()});
+ipcMain.handle("win-min",()=>{try{win&&win.minimize()}catch(e){}return true});
+ipcMain.handle("win-max",()=>{try{if(win){win.isMaximized()?win.unmaximize():win.maximize()}}catch(e){}return true});
+ipcMain.handle("win-close",()=>{try{win&&win.close()}catch(e){}return true});
+ipcMain.handle("upd-check",async()=>{try{if(autoUpdater)await autoUpdater.checkForUpdates()}catch(e){}return true});
+ipcMain.handle("upd-restart",async()=>{try{if(autoUpdater)autoUpdater.quitAndInstall()}catch(e){}return true});
+/* ===== ترميز/تحويل محلي بـ ffmpeg الحقيقي =====
+   ffmpeg.exe بيتشحن مع البرنامج (resources/ffmpeg/ffmpeg.exe)، والتقدم بيتقرا من
+   -progress pipe:1، والإلغاء بيقتل شجرة العملية كلها (مش الأب بس). الصفحة بتفضل
+   مسار احتياطي لو الملف مش موجود. */
+function ffmpegPath(){
+ const tries=[
+  path.join(process.resourcesPath||"","ffmpeg","ffmpeg.exe"),
+  path.join(process.resourcesPath||"","ffmpeg","ffmpeg"),
+  path.join(__dirname,"app","vendor","ffmpeg","ffmpeg.exe"),
+  path.join(__dirname,"ffmpeg","ffmpeg.exe")
+ ];
+ for(const t of tries){try{if(t&&fs.existsSync(t))return t}catch(e){}}
+ return null;
+}
+let tcProc=null;
+function killTree(pid){
+ if(!pid)return;
+ try{
+  if(process.platform==="win32")execFile("taskkill",["/pid",String(pid),"/T","/F"],()=>{});
+  else try{process.kill(-pid,"SIGKILL")}catch(e){try{process.kill(pid,"SIGKILL")}catch(_){}}
+ }catch(e){}
+}
+/* تشغيل ffmpeg واحد: التقدم من -progress pipe:1، والإلغاء بيقتل الشجرة كلها */
+function runFF(args,dur,onPct){
+ return new Promise(res=>{
+  const bin=ffmpegPath();
+  if(!bin)return res({ok:false,err:"ffmpeg missing"});
+  if(tcProc)return res({ok:false,err:"busy"});
+  let proc;
+  try{proc=spawn(bin,args.concat(["-progress","pipe:1","-nostats"]),{windowsHide:true,detached:process.platform!=="win32"})}
+  catch(err){return res({ok:false,err:String(err&&err.message||err)})}
+  tcProc=proc;
+  const send=p=>{try{if(typeof onPct==="function")onPct(p);else win&&win.webContents.send("tc-progress",{pct:p})}catch(_){}}
+  let buf="";
+  proc.stdout.on("data",d=>{
+   buf+=String(d);
+   const lines=buf.split(/\r?\n/);buf=lines.pop()||"";
+   for(const ln of lines){
+    const m=/^out_time_ms=(\d+)$/.exec(ln);
+    if(m&&dur>0){const s2=+m[1]/1e6;send(Math.max(0,Math.min(99.5,s2/dur*100)))}
+   }
+  });
+  proc.stderr.on("data",()=>{});
+  proc.on("error",err=>{tcProc=null;res({ok:false,err:String(err&&err.message||err)})});
+  proc.on("close",code=>{tcProc=null;res(code===0?{ok:true}:{ok:false,code,canceled:proc.__canceled===true})});
+ });
+}
+ipcMain.handle("tc-info",guarded(async()=>({ok:true,path:ffmpegPath(),has:!!ffmpegPath()})));
+ipcMain.handle("tc-start",guarded(async(e,opt)=>{
+ const o=opt||{};
+ const r=await runFF(o.args||[],+((o.dur)||0));
+ if(r.ok){try{win&&win.webContents.send("tc-progress",{pct:100})}catch(_){}}
+ return r;
+}));
+/* ملف جوّه الصفحة → ffmpeg الحقيقي → ملف راجع للصفحة. بيستخدمه تصدير MOV/MKV
+   و aacFix بدل محرك الـwasm لما البرنامج المثبّت موجود. */
+ipcMain.handle("tc-run",guarded(async(e,opt)=>{
+ const o=opt||{};
+ if(!ffmpegPath())return {ok:false,err:"ffmpeg missing"};
+ if(tcProc)return {ok:false,err:"busy"};
+ const dir=path.join(app.getPath("temp"),"goby-tc");try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ const ts=Date.now();
+ const inP=path.join(dir,"in_"+ts+"."+(o.ext||"mp4"));
+ const outP=path.join(dir,"out_"+ts+"."+(o.outExt||"mp4"));
+ let data=null;
+ try{
+  fs.writeFileSync(inP,o.data?Buffer.from(o.data):Buffer.alloc(0));
+  const args=(o.args||["-y","-i","{in}","-c","copy","{out}"]).map(a=>String(a).replace(/\{in\}/g,inP).replace(/\{out\}/g,outP));
+  const r=await runFF(args,+((o.dur)||0));
+  if(!r.ok)return r;
+  if(!fs.existsSync(outP))return {ok:false,err:"no output file"};
+  data=fs.readFileSync(outP);
+  return {ok:true,data,bytes:data.length,path:o.keep?outP:null};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+ finally{
+  setTimeout(()=>{for(const f of [inP,o.keep?null:outP])try{f&&fs.unlinkSync(f)}catch(_){}},60000);
+ }
+}));
+ipcMain.handle("tc-cancel",guarded(async()=>{
+ const p=tcProc;
+ if(!p)return {ok:true,already:true};
+ try{p.__canceled=true;killTree(p.pid)}catch(e){}
+ return {ok:true};
+}));
+
+/* ===== سيلف-تست للبرنامج المثبّت (--selftest) =====
+   بيتشغل في الـCI على نسخة ويندوز المثبّتة: يحفظ مشروع كملف في Documents،
+   يفتحه تاني، يصدّر MP4 بـ ffmpeg اللي بيتشحن، ويصوّر النافذة عند كل خطوة.
+   مفيش نقر على واجهة، بس ده البرنامج نفسه بيشتغل مش المتصفح. */
+function selftestDir(){
+ try{return path.join(app.getPath("documents"),"Goby mon","selftest")}
+ catch(e){const f=path.join(require("os").tmpdir(),"goby-selftest");stEarly("documents path failed, using "+f+" ("+String(e&&e.message||e)+")");return f}
+}
+const stConsole=[];
+/* كل خطوة ليها مهلة. مفيش await ممكن يعلّق العملية من غير أثر. */
+function stTimeout(p,ms,label){
+ return Promise.race([
+  Promise.resolve(p).then(v=>({v})),
+  new Promise(res=>setTimeout(()=>res({to:label||"timeout"}),ms))
+ ]);
+}
+async function runSelfTest(){
+ stEarly("runSelfTest entered");
+ const dir=selftestDir();try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ stEarly("selftest dir="+dir+" exists="+(function(){try{return fs.existsSync(dir)}catch(_){return "?"}})());
+ const crypto=require("crypto");
+ const out={startedAt:new Date().toISOString(),app:app.getVersion(),packaged:app.isPackaged,ffmpeg:ffmpegPath(),steps:[],ok:false};
+ const logFile=path.join(dir,"selftest.log"),jsonFile=path.join(dir,"selftest.json");
+ const log=m=>{try{fs.appendFileSync(logFile,new Date().toISOString()+" "+m+"\n")}catch(_){}};
+ const save=()=>{try{out.console=stConsole.slice(0,40);fs.writeFileSync(jsonFile,JSON.stringify(out,null,1))}catch(_){}};
+ const size=f=>{try{return fs.statSync(f).size}catch(_){return 0}};
+ const sha=f=>{try{return crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex").slice(0,12)}catch(_){return ""}};
+ const js=(code)=>{try{return win.webContents.executeJavaScript(code,true)}catch(e){return Promise.reject(e)}};
+ /* كل خطوة بتتكتب على القرص قبل وبعد ما تشتغل */
+ const step=async(name,ms,fn)=>{
+  const t0=Date.now();log("start "+name);
+  let r={ok:false,err:"not run"};
+  try{
+   const got=await stTimeout(Promise.resolve().then(fn),ms,name);
+   if(got&&got.to!==undefined)r={ok:false,err:"timeout after "+ms+"ms"};
+   else r=got.v===undefined?{ok:true}:got.v;
+   if(!r||typeof r!=="object")r={ok:!!r};
+  }catch(e){r={ok:false,err:String(e&&e.message||e)}}
+  out.steps.push(Object.assign({step:name,ms:Date.now()-t0},r));
+  save();log("end "+name+" "+JSON.stringify(r).slice(0,240));
+  return r;
+ };
+ const shot=n=>step("shot:"+n,10000,async()=>{
+  let img=null;
+  try{win.webContents.invalidate()}catch(_){}
+  await new Promise(r=>setTimeout(r,400));
+  img=await win.capturePage();
+  if(!img||(typeof img.isEmpty==="function"&&img.isEmpty()))return {ok:false,err:"empty capture"};
+  const f=path.join(dir,n+".png");fs.writeFileSync(f,img.toPNG());
+  return {ok:true,file:n+".png",bytes:size(f),sha1:sha(f)};
+ });
+ /* صمام أمان: لو أي حاجة علّقت، بنكتب اللي وصلنا ونخرج بكود غير صفر */
+ const watchdog=setTimeout(()=>{out.err="hard timeout (200s)";out.ok=false;save();log("WATCHDOG exit");try{app.exit(4)}catch(_){try{process.exit(4)}catch(__){}}},200000);
+ save();log("selftest start app="+app.getVersion()+" packaged="+app.isPackaged+" ffmpeg="+String(ffmpegPath()));
+ try{
+  const ready=await step("ready",60000,async()=>{
+   for(let i=0;i<60;i++){
+    await new Promise(r=>setTimeout(r,1000));
+    const got=await stTimeout(js("!!(window.__gobySelfTest&&window.S&&window.PS)"),5000,"poll");
+    if(got&&got.to===undefined&&got.v===true)return {ok:true,seconds:i+1};
+   }
+   return {ok:false,err:"app never became ready in 60s"};
+  });
+  if(!ready.ok){
+   await step("diag",8000,async()=>{
+    const got=await stTimeout(js("({rs:document.readyState,s:typeof window.S,ps:typeof window.PS,hook:typeof window.__gobySelfTest,scripts:document.scripts.length,last:[...document.scripts].slice(-4).map(x=>String(x.src).split('/').pop())})"),8000,"diag");
+    return got&&got.to===undefined?{ok:true,info:got.v}:{ok:false,err:"diag timeout"};
+   });
+  }
+  await shot("1-boot");
+  const projPath=path.join(dir,"selftest.gobymon");
+  try{fs.unlinkSync(projPath)}catch(_){}
+  const proj=await step("project",30000,async()=>{
+   const got=await stTimeout(js("window.__gobySelfTest?"+"window.__gobySelfTest("+JSON.stringify(projPath)+"):{ok:false,err:'no hook'}"),40000,"project");
+   if(got&&got.to!==undefined)return {ok:false,err:"hook did not settle"};
+   const r=got.v||{ok:false,err:"no result"};
+   return Object.assign({},r,{bytes:size(projPath)});
+  });
+  out.project=proj;
+  await shot("2-project-saved");
+  /* تصدير فعلي بـffmpeg اللي بيتشحن. mpeg4 مش libx264: بناء LGPL مفيهوش x264. */
+  const mp4=path.join(dir,"export.mp4");
+  try{fs.unlinkSync(mp4)}catch(_){}
+  out.export=await step("export",30000,async()=>{
+   const r=await runFF(["-y","-f","lavfi","-i","color=c=black:s=320x180:d=2","-c:v","mpeg4","-q:v","5","-movflags","+faststart",mp4],2);
+   return Object.assign({},r,{file:"export.mp4",bytes:size(mp4)});
+  });
+  /* لو ffmpeg علّق، اقتل شجرته عشان العملية متفضلش ماسكة */
+  if(!out.export||!out.export.ok){try{if(tcProc)killTree(tcProc.pid)}catch(_){}}
+  /* نفس اللي تصدير MOV/MKV بيعمله: نسخ الفيديو في حاوية تانية */
+  const mkv=path.join(dir,"export.mkv");
+  try{fs.unlinkSync(mkv)}catch(_){}
+  out.remux=await step("remux",30000,async()=>{
+   if(!out.export||!out.export.ok)return {ok:false,err:"encode step failed"};
+   const r=await runFF(["-y","-i",mp4,"-c:v","copy","-f","matroska",mkv],2);
+   return Object.assign({},r,{file:"export.mkv",bytes:size(mkv)});
+  });
+  if(!out.remux||!out.remux.ok){try{if(tcProc)killTree(tcProc.pid)}catch(_){}}
+  await shot("3-export-done");
+ }catch(e){out.err=String(e&&e.message||e);log("fatal "+out.err)}
+ clearTimeout(watchdog);
+ const shas=out.steps.map(x=>x.sha1).filter(Boolean);
+ out.framesDistinct=new Set(shas).size>1;
+ out.ok=!!(out.project&&out.project.ok&&out.project.bytes>1000
+           &&out.export&&out.export.ok&&out.export.bytes>1000
+           &&out.remux&&out.remux.ok&&out.remux.bytes>1000);
+ save();log("done ok="+out.ok);
+ setTimeout(()=>{try{app.exit(out.ok?0:3)}catch(_){try{process.exit(out.ok?0:3)}catch(__){}}},600);
+}
+/* قائمة ملف: حفظ/فتح/آخر الملفات — بتتبني تاني كل ما الملفات الحديثة تتغير */
+function buildMenu(){
+const recent=loadRecent();
+const recentItems=recent.length?recent.map(p=>({label:path.basename(p),sublabel:p,click:()=>win&&win.webContents.send("menu",{what:"projOpenPath",path:p})}))
+  :[{label:"مفيش ملفات لسه",enabled:false}];
+Menu.setApplicationMenu(Menu.buildFromTemplate([
+  {label:"ملف",submenu:[
+    {label:"فتح ملف مشروع...",accelerator:"Ctrl+Shift+O",click:()=>win&&win.webContents.send("menu","projOpen")},
+    {label:"حفظ المشروع",accelerator:"Ctrl+S",click:()=>win&&win.webContents.send("menu","projSave")},
+    {label:"حفظ باسم...",accelerator:"Ctrl+Shift+S",click:()=>win&&win.webContents.send("menu","projSaveAs")},
+    {label:"آخر الملفات",submenu:recentItems},
+    {label:"إظهار ملف المشروع في المجلد",click:()=>{try{shell.showItemInFolder(recentPath||"")}catch(e){}}},
+    {type:"separator"},
+    {label:"استيراد...",accelerator:"Ctrl+O",click:()=>win&&win.webContents.send("menu","import")},
+    {type:"separator"},
+    {label:"تصدير الفيديو",accelerator:"Ctrl+E",click:()=>win&&win.webContents.send("menu","export")},
+    {type:"separator"},
+    {label:"خروج",role:"quit"}]},
+  {label:"تحرير",submenu:[{role:"undo"},{role:"redo"},{type:"separator"},{role:"cut"},{role:"copy"},{role:"paste"},{type:"separator"},{label:"تحديد كل عناصر التايم لاين",accelerator:"Ctrl+A",click:()=>win&&win.webContents.send("menu","selectAll")}]},
+  {label:"عرض",submenu:[{role:"reload"},{role:"togglefullscreen"},{role:"zoomIn"},{role:"zoomOut"},{role:"resetZoom"},{role:"toggleDevTools"}]},
+  {label:"مساعدة",submenu:[{label:"المصادر والتراخيص",click:()=>win&&win.webContents.executeJavaScript("window.showCredits&&showCredits()")},{label:"نسخة التطبيق",click:()=>dialog.showMessageBox(win,{message:"Goby mon "+app.getVersion()+"\nElectron "+process.versions.electron})}]}
+]));}
+
+/* ===== المشروع كملف على القرص =====
+   البرنامج المثبّت بيحفظ المشروع كملف حقيقي المستخدم شايفه: Save / Save As / Open
+   بنوافذ النظام، وآخر الملفات في القائمة. الحفظ هنا بيكتب نص المشروع زي ما هو،
+   فصيغة الملف نفسها بتتقرر فوق في التطبيق (مشروع + مجلد ميديا، أو ملف واحد). */
+let recentPath=null;
+const recent=[];
+function rememberRecent(p){
+ recentPath=p;
+ const i=recent.indexOf(p);if(i>=0)recent.splice(i,1);
+ recent.unshift(p);if(recent.length>10)recent.length=10;
+ try{fs.writeFileSync(path.join(app.getPath("userData"),"recent.json"),JSON.stringify(recent))}catch(e){}
+ try{win&&win.webContents.send("proj-recent",recent)}catch(e){}
+ try{buildMenu()}catch(e){}
+}
+function loadRecent(){
+ try{const a=JSON.parse(fs.readFileSync(path.join(app.getPath("userData"),"recent.json"),"utf8"));if(Array.isArray(a))a.filter(x=>typeof x==="string").slice(0,10).forEach(x=>recent.push(x))}catch(e){}
+ return recent;
+}
+ipcMain.handle("proj-save-as",guarded(async(e,{text,data,name})=>{
+ try{
+  const r=await dialog.showSaveDialog(win,{title:"حفظ المشروع",defaultPath:path.join(app.getPath("documents"),String(name||"مشروع")+".goby"),
+   filters:[{name:"مشروع Goby",extensions:["goby"]},{name:"كل الملفات",extensions:["*"]}]});
+  if(r.canceled||!r.filePath)return {ok:false,canceled:true};
+  fs.writeFileSync(r.filePath,data?Buffer.from(data):String(text));
+  rememberRecent(r.filePath);
+  try{win&&win.setTitle("Goby mon — "+r.filePath)}catch(e){}
+  return {ok:true,path:r.filePath};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-save-to",guarded(async(e,{text,data,path:p})=>{
+ try{
+  if(!p)return {ok:false,err:"no path"};
+  fs.writeFileSync(p,data?Buffer.from(data):String(text));
+  rememberRecent(p);
+  try{win&&win.setTitle("Goby mon — "+p)}catch(e){}
+  return {ok:true,path:p};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-open",guarded(async()=>{
+ try{
+  const r=await dialog.showOpenDialog(win,{title:"فتح مشروع",properties:["openFile"],
+   filters:[{name:"مشروع Goby",extensions:["goby","json"]},{name:"كل الملفات",extensions:["*"]}]});
+  if(r.canceled||!r.filePaths[0])return {ok:false,canceled:true};
+  const p=r.filePaths[0];
+  rememberRecent(p);
+  return {ok:true,path:p,text:fs.readFileSync(p,"utf8")};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-read",guarded(async(e,{path:p})=>{
+ try{const buf=fs.readFileSync(p);return {ok:true,path:p,text:buf.toString("utf8"),data:buf}}catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-recent",guarded(async()=>{
+ const list=loadRecent();
+ return {ok:true,items:list.map(p=>({path:p,name:path.basename(p),exists:fs.existsSync(p)})),current:recentPath};
+}));
+ipcMain.handle("proj-reveal",guarded(async(e,{path:p})=>{
+ try{const t=p||recentPath;if(!t)return {ok:false,err:"no file"};shell.showItemInFolder(t);return {ok:true}}catch(err){return {ok:false,err:String(err)}}
+}));
+/* مجلد الميديا اللي بيعيش جنب ملف المشروع */
+ipcMain.handle("proj-media-dir",guarded(async(e,{path:p})=>{
+ try{
+  const dir=p.replace(/\.[^.\\/]+$/,"")+".media";
+  fs.mkdirSync(dir,{recursive:true});
+  return {ok:true,dir};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-export-dir",guarded(async()=>{
+ try{
+  const d=path.join(app.getPath("documents"),"Goby mon","projects");
+  fs.mkdirSync(d,{recursive:true});
+  return {ok:true,dir:d};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-media-write",guarded(async(e,{dir,name,data})=>{
+ try{
+  fs.mkdirSync(dir,{recursive:true});
+  const f=path.join(dir,String(name).replace(/[^\w.-]+/g,"_"));
+  fs.writeFileSync(f,Buffer.from(data));
+  return {ok:true,path:f};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("proj-media-read",guarded(async(e,{path:p})=>{
+ try{return {ok:true,data:fs.readFileSync(p)}}catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+
+ipcMain.handle("save-file",guarded(async(e,{name,data})=>{
+  const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath("videos"),name)});
+  if(r.canceled||!r.filePath)return {ok:false};
+  fs.writeFileSync(r.filePath,Buffer.from(data));return {ok:true,path:r.filePath};
+}));
+ipcMain.handle("pick-files",guarded(async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:["openFile","multiSelections"],filters:[{name:"ميديا",extensions:["mp4","mov","mkv","avi","webm","mp3","wav","m4a","png","jpg","jpeg","gif","webp","srt"]}]});
+  if(!r.canceled)(r.filePaths||[]).forEach(p=>picked.add(p));
+  return r.canceled?[]:r.filePaths;
+}));
+ipcMain.handle("pick-font-folder",async()=>{
+  const r=await dialog.showOpenDialog(win,{properties:["openDirectory"]});
+  if(r.canceled||!r.filePaths[0])return {fonts:[]};
+  const dir=r.filePaths[0],out=[];
+  const walk=(d,depth)=>{if(depth>2)return;for(const f of fs.readdirSync(d)){const p=path.join(d,f);let st;try{st=fs.statSync(p)}catch(e){continue}
+    if(st.isDirectory())walk(p,depth+1);
+    else if(/\.(ttf|otf|woff2?)$/i.test(f)){try{out.push({name:path.basename(f).replace(/\.[^.]+$/,""),data:fs.readFileSync(p)})}catch(e){}}}};
+  walk(dir,0);
+  return {fonts:out};
+});
+/* ===== قياسات حقيقية للأداء (كرت الشاشة / الذاكرة / قرص العمل) ===== */
+ipcMain.handle("perf-gpu",async()=>{
+ const out={feature:null,devices:[]};
+ try{out.feature=app.getGPUFeatureStatus()}catch(e){}
+ try{const i=await app.getGPUInfo("basic");out.devices=((i&&i.gpuDevice)||[]).map(d=>({vendorId:d.vendorId||"",deviceString:d.deviceString||"",driverVersion:d.driverVersion||""}))}catch(e){}
+ return out;
+});
+ipcMain.handle("perf-mem",async()=>{try{const m=process.getSystemMemoryInfo();return {total:m.total,free:m.free,swapTotal:m.swapTotal,swapFree:m.swapFree}}catch(e){return {total:0,free:0}}});
+ipcMain.handle("scratch-pick",async()=>{try{const r=await dialog.showOpenDialog(win,{properties:["openDirectory","createDirectory"]});if(r.canceled||!r.filePaths[0])return {ok:false};return {ok:true,dir:r.filePaths[0]}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
+const SCR_PRE="goby-autosave-";
+function scrList(dir){try{return fs.readdirSync(dir).filter(f=>f.indexOf(SCR_PRE)===0).map(f=>{let sz=0;try{sz=fs.statSync(path.join(dir,f)).size}catch(e){}return {f,sz}})}catch(e){return []}}
+ipcMain.handle("scratch-info",async(e,dir)=>{
+ try{
+  const st=fs.statSync(dir);if(!st.isDirectory())return {ok:false,err:"مش مجلد"};
+  let free=0,total=0;
+  try{const s=fs.statfsSync?fs.statfsSync(dir):null;if(s){free=s.bavail*s.bsize;total=s.blocks*s.bsize}}catch(e){}
+  const L=scrList(dir);let bytes=0;L.forEach(x=>{bytes+=x.sz});
+  return {ok:true,files:L.length,bytes:bytes,free:free,total:total};
+ }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+});
+ipcMain.handle("scratch-write",async(e,o)=>{
+ try{
+  o=o||{};const dir=String(o.dir||"");if(!dir)return {ok:false,err:"مفيش مجلد"};
+  const name=String(o.name||"").replace(/[^A-Za-z0-9._-]/g,"");if(name.indexOf(SCR_PRE)!==0)return {ok:false,err:"اسم غير مسموح"};
+  const reserve=Math.max(0,+o.reserve||0);
+  const L=scrList(dir);let bytes=0;L.forEach(x=>{bytes+=x.sz});
+  L.sort((a,b)=>(a.f<b.f?-1:1));
+  while(reserve&&bytes>reserve&&L.length){const x=L.shift();try{fs.unlinkSync(path.join(dir,x.f));bytes-=x.sz}catch(e){break}}
+  fs.writeFileSync(path.join(dir,name),String(o.text||""),"utf8");
+  return {ok:true,path:path.join(dir,name),size:fs.statSync(path.join(dir,name)).size};
+ }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+});
+ipcMain.handle("scratch-purge",async(e,dir)=>{
+ let n=0;try{for(const x of scrList(dir)){try{fs.unlinkSync(path.join(dir,x.f));n++}catch(e){}}}catch(e){}
+ return {ok:true,removed:n};
+});
+ipcMain.handle("open-external",guarded(async(e,u)=>{try{const url=String(u||"");if(!/^https?:\/\//i.test(url))return {ok:false};await shell.openExternal(url);return {ok:true}}catch(err){return {ok:false,err:String(err)}}}));
+ipcMain.handle("read-file",guarded(async(e,p)=>{
+ try{
+  const fp=path.resolve(String(p||""));
+  const okInside=fp.startsWith(APP_ROOT+path.sep)||fp===APP_ROOT;
+  /* الملفات اللي جوه مجلد البرنامج بس، أو اللي المستخدم اختارها بنفسه من نافذة الحوار */
+  if(!okInside&&!picked.has(fp)){logLine("read-file-blocked",{p:fp});return null}
+  return fs.readFileSync(fp);
+ }catch(err){return null}
+}));
+
+/* ===== VoiceStudio: الطلبات بتخرج من هنا مش من الصفحة (سيرفرهم بيعمل CORS-block للمتصفح) ===== */
+/* الموديولات دي بتشغّل خدمة بايثون؛ بنحمّلها أول استخدام بدل الإقلاع */
+let ttsSvc=null,ttsTried=false;
+function ttsGet(){if(ttsTried)return ttsSvc;ttsTried=true;try{ttsSvc=require("./tts")}catch(e){try{console.error("tts: module missing ->",String(e&&e.message||e))}catch(_){}}return ttsSvc}
+ipcMain.handle("tts-start",async()=>{const t=ttsGet();return t?t.start():{ok:false,state:"failed",detail:"tts module missing"}});
+ipcMain.handle("tts-status",async()=>{const t=ttsGet();return t?t.status():{state:"failed",detail:"tts module missing"}});
+ipcMain.handle("tts-stop",async()=>{try{const t=ttsGet();t&&t.stop()}catch(e){}return true});
+app.on("will-quit",()=>{try{ttsSvc&&ttsSvc.stop()}catch(e){}});
+let vs=null,vsTried=false;
+function vsGet(){if(vsTried)return vs;vsTried=true;try{vs=require("./voicestudio")}catch(e){try{console.error("voicestudio: module missing ->",String(e&&e.message||e))}catch(_){}}return vs}
+const VS_MISSING={ok:false,err:"voicestudio module missing"};
+ipcMain.handle("vs-status",async()=>{const vs=vsGet();if(!vs)return Object.assign({status:null},VS_MISSING);try{return {ok:true,status:await vs.probe(false)}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
+ipcMain.handle("vs-voices",async()=>{const vs=vsGet();if(!vs)return Object.assign({voices:[]},VS_MISSING);try{return await vs.voices()}catch(e){return {ok:false,voices:[],detail:String(e&&e.message||e)}}});
+ipcMain.handle("vs-speak",async(e,o)=>{const vs=vsGet();if(!vs)return Object.assign({},VS_MISSING);try{return await vs.speak(o||{})}catch(e){return {ok:false,detail:String(e&&e.message||e)}}});

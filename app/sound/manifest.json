@@ -1,0 +1,212 @@
+{
+  "name": "goby-mon scene sound",
+  "base": "sound/",
+  "mix": 1.0,
+  "note": "Every entry must be a real recording of a real object with a verified free licence. No generated audio, no synthesis, no TTS. src stays null until a licence-verified file is in place; the engine skips a slot with no src, so the scene runs before the files arrive. Each entry records where it came from, the licence as the source states it, and what was changed. Gains are set so the street bed sits under the events: measured RMS of the 20 s mix was flat at ~0.037 with the bed at 0.5, which buried every footfall, so the bed came down to 0.16 and the one-shots came up. Rebalanced by ear and by measurement: the bed was 9 dB under the footsteps, so the bed came up to read as a street and the step one-shots came down 4 dB. Sync untouched. Four slots filled: CC0 fabric rustle and radio-noise loops, CC BY 4.0 Tomos two-stroke engine (loop + edited pass). Licence line and source recorded per file; no Pixabay or share-alike material in the repo. With the radio and cloth loops live, the bed came down 1.1 dB (0.42 -> 0.37) so the measured step-to-bed gap stays where it was set.",
+  "events": {
+    "street_bed": {
+      "kind": "loop",
+      "src": "crowd_shouting.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/crowd-shoutingspeaking-ambience",
+      "gain": 0.37,
+      "trigger": "continuous under the whole scene",
+      "file": "https://opengameart.org/sites/default/files/crowd_shouting.ogg",
+      "edited": "none, looped as delivered",
+      "ship": true
+    },
+    "kiosk_radio": {
+      "kind": "loop",
+      "src": "radio_kiosk.ogg",
+      "licence": "CC BY 3.0",
+      "source": "https://opengameart.org/content/arabesque",
+      "gain": 0.3,
+      "trigger": "continuous from t=2, level follows camera distance to the kiosk",
+      "file": "https://opengameart.org/sites/default/files/Arabesque.mp3",
+      "edited": "first 20.0 s of the original, high-pass 140 Hz and low-pass 2.8 kHz so it reads as a small kiosk speaker; level set to sit about 11 dB under the street bed",
+      "quality": "Vorbis q5 from the original MP3, 44.1 kHz stereo",
+      "ship": true,
+      "note": "a real oriental instrumental playing from the kiosk, filtered like a small radio. Chosen over Mirage because its level is steady (0.5 s RMS spread 3.0 dB against Mirage's 8.8 dB), so it stays under the bed instead of pumping in and out of it.",
+      "attribution": "Arabesque by Alexandr Zhelanov (OpenGameArt), CC BY 3.0"
+    },
+    "awning_cloth": {
+      "kind": "loop",
+      "src": "cloth_awning.ogg",
+      "licence": "CC0 1.0 (public domain)",
+      "source": "https://opengameart.org/content/fabric-rustling",
+      "gain": 0.27,
+      "trigger": "continuous, gusts keyed to the laundry swing",
+      "file": "https://opengameart.org/sites/default/files/rustling.ogg",
+      "edited": "26.9 s recording trimmed to 26.4 s with a 0.45 s equal-power crossfade at the loop seam; no other processing",
+      "quality": "Vorbis q6 from the original OGG, 44.1 kHz stereo",
+      "ship": true
+    },
+    "footstep_setts": {
+      "kind": "one-shot",
+      "src": "fallfantozi.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone",
+      "gain": 1.0,
+      "trigger": "one per step, 0.5 s apart during a walk window, level and rate vary per step",
+      "quality": "original OGG, 44.1 kHz stereo",
+      "ship": true,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original",
+      "file": "https://opengameart.org/sites/default/files/fallfantozi.ogg",
+      "slice": {
+        "start": 1.0,
+        "dur": 0.45
+      },
+      "edited": "single step read from a longer walk recording, non-destructive slice"
+    },
+    "tray_rattle": {
+      "kind": "one-shot",
+      "src": "cutlery.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/cutlery-sounds",
+      "gain": 0.45,
+      "trigger": "on every other footfall, while the tray is carried",
+      "file": "https://opengameart.org/sites/default/files/pick_cutlery_01_0.ogg",
+      "slice": {
+        "start": 0.12,
+        "dur": 0.35
+      },
+      "edited": "non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
+    },
+    "door_metal": {
+      "kind": "one-shot",
+      "src": "door_set.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/door-open-door-close-set",
+      "gain": 0.62,
+      "trigger": "t=15.18, the cafe door as the walker comes out",
+      "file": "https://opengameart.org/sites/default/files/montage-sfx-20121116%40113925.ogg",
+      "slice": {
+        "start": 0.52,
+        "dur": 0.7
+      },
+      "edited": "one door read from a door set, non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
+    },
+    "traffic_pass": {
+      "kind": "one-shot",
+      "src": "traffic.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/high-traffic-road-sounds",
+      "gain": 0.45,
+      "trigger": "distant car crossing the far end at t=4.2 and t=13.8",
+      "quality": "original OGG",
+      "ship": true,
+      "note": "used to prove the sync layer end to end; the release file must be the full-quality original",
+      "file": "https://opengameart.org/sites/default/files/gatve%20Varniu_3.ogg",
+      "slice": {
+        "start": 20.0,
+        "dur": 4.0
+      },
+      "edited": "non-destructive slice"
+    },
+    "tuktuk_engine": {
+      "kind": "loop",
+      "src": "tuktuk_engine.ogg",
+      "licence": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg",
+      "gain": 0.49,
+      "trigger": "continuous from t=17.9 to 20.4 as the tuk-tuk crosses",
+      "file": "https://upload.wikimedia.org/wikipedia/commons/e/eb/WWS_MotorcycleTOMOSD-9.ogg",
+      "attribution": "Work With Sounds / Technical Museum of Slovenia",
+      "edited": "4.0 s of steady idle (30.0-34.5 s of the original) with a 0.5 s equal-power crossfade loop; level matched, nothing else",
+      "quality": "Vorbis q6 from the original OGG, 48 kHz stereo",
+      "ship": true,
+      "note": "a small two-stroke moped engine (Tomos) standing in for the three-wheeler; the closest CC BY recording of that engine class found. Not a real tuk-tuk."
+    },
+    "tuktuk_pass": {
+      "kind": "one-shot",
+      "src": "tuktuk_pass.ogg",
+      "licence": "CC BY 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD-9.ogg",
+      "gain": 0.4,
+      "trigger": "one-shot at t=19.2 as the tuk-tuk passes the camera",
+      "file": "https://upload.wikimedia.org/wikipedia/commons/e/eb/WWS_MotorcycleTOMOSD-9.ogg",
+      "attribution": "Work With Sounds / Technical Museum of Slovenia",
+      "edited": "4.0 s window from 34.0 s of the same recording, 900 Hz low-pass for distance, and an approach/leave gain envelope applied in ffmpeg (0.5 s rise, 1.1 s hold, 2.4 s fall, +8 dB). No pitch shift, no synthesis.",
+      "quality": "Vorbis q6, 48 kHz stereo",
+      "ship": true,
+      "note": "the vehicle motion is an edit of a real engine recording, not a recorded pass-by."
+    },
+    "cafe_clink": {
+      "kind": "one-shot",
+      "src": "cutlery.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/cutlery-sounds",
+      "gain": 0.45,
+      "trigger": "t=11.6, glasses on the marble in the glass close-up",
+      "file": "https://opengameart.org/sites/default/files/pick_cutlery_01_0.ogg",
+      "slice": {
+        "start": 0.0,
+        "dur": 1.3
+      },
+      "edited": "non-destructive slice",
+      "ship": true,
+      "quality": "original OGG"
+    },
+    "chain_drop": {
+      "kind": "one-shot",
+      "label": "رنة جنزير",
+      "src": "foley/chain_rattle_keys_06.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.85,
+      "trigger": "card tool: the moment the card is released at t=0",
+      "quality": "original OGG 48 kHz stereo, 0.64 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "swing_creak_a": {
+      "kind": "one-shot",
+      "label": "صرير التأرجح",
+      "src": "foley/swing_creak_01.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.8,
+      "trigger": "card tool: each swing extreme (quarter period of the same pendulum)",
+      "quality": "original OGG 48 kHz stereo, 0.48 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "swing_creak_b": {
+      "kind": "one-shot",
+      "label": "صرير التأرجح (قصير)",
+      "src": "foley/swing_creak_02.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx",
+      "file": "https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip",
+      "author": "rubberduck",
+      "gain": 0.75,
+      "trigger": "card tool: alternating swing extremes, quieter as the swing decays",
+      "quality": "original OGG 48 kHz stereo, 0.39 s",
+      "edited": "none, used as delivered",
+      "ship": true
+    },
+    "spin_whoosh": {
+      "kind": "one-shot",
+      "label": "هوا اللفة",
+      "src": "foley/spin_whoosh_air.ogg",
+      "licence": "CC0 1.0",
+      "source": "https://opengameart.org/content/air-woosh-move",
+      "file": "https://opengameart.org/sites/default/files/air_move.wav",
+      "author": "Almitory",
+      "gain": 0.7,
+      "trigger": "card tool: a 3D card with rotation speed above zero",
+      "quality": "Vorbis q5 from the original 44.1 kHz mono WAV, 1.40 s",
+      "edited": "converted to Ogg Vorbis q5, no other processing",
+      "ship": true
+    }
+  },
+  "note_tools": "Tool sounds: real CC0 recordings, fired from each tool's own motion timeline. Fired in the studio preview and mixed into the exported file's audio track by the same schedule (SND.schedule / SND.tick / SND.exportBuffer). Per-tool on/off and level live in the studio, stored per tool id."
+}

@@ -1,0 +1,13 @@
+{
+  "name": "goby-mon",
+  "productName": "Goby mon",
+  "version": "0.99.472",
+  "description": "Goby mon - محرر فيديو عربي بالكامل (أوفلاين)",
+  "main": "main.js",
+  "author": "Fathy Ahmed",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  }
+}
