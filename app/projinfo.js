@@ -26,8 +26,15 @@
   if(!$("#pinfo")){
    const b=document.createElement("div");b.id="pinfo";
    b.innerHTML='<div class="inspTop"><span class="t">الخصائص</span><span class="k">بيانات المشروع</span></div><div class="projBlk"><div><label>الكادر</label><b id="piSz"></b></div><div><label>المعدل</label><b id="piFps"></b></div><div><label>المدة</label><b id="piDur"></b></div></div>';
-   insp.prepend(b);
-   new MutationObserver(()=>{const x=$("#pinfo")||b;if(insp.firstChild!==x)insp.prepend(x)}).observe(insp,{childList:true});
+   /* ترتيب واحد ثابت للهيدر: شريط التابات (#rightTabs) الأول، وبعده #pinfo.
+      قبل كده كان الكود بيفرض إن #pinfo هو firstChild، وui16 بيفرض إن #rightTabs هو
+      firstChild — فالاتنين كانوا بيفضلوا يزقّوا بعض ~٢٠٠ حركة/ثانية على مشروع واقف،
+      وكل حركة كانت بتفجّر settle() كامل (قياس layout + إعادة ستايل) كل فريم. */
+   const place=()=>{const x=$("#pinfo")||b,t=document.getElementById("rightTabs");
+    if(t&&t.parentElement===insp){if(x.parentElement!==insp||x.previousElementSibling!==t)insp.insertBefore(x,t.nextSibling)}
+    else if(x.parentElement!==insp||insp.firstElementChild!==x)insp.prepend(x)};
+   place();
+   new MutationObserver(place).observe(insp,{childList:true});
   }
   if(!$("#pvScrub")){
    const r=document.createElement("input");r.type="range";r.id="pvScrub";r.min=0;r.max=1000;r.step=1;r.value=0;r.title="شريط التشغيل";

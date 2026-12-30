@@ -247,8 +247,18 @@ html[data-ui16] body #insp #rightTabs button{
 html[data-ui16] body #insp #rightTabs button.on{background:var(--u-ac)!important;border-color:var(--u-ac)!important;color:var(--u-acink)!important}
 html[data-ui16] body #insp #rightBody{order:2;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:6px!important}
 html[data-ui16] body #insp>h3{display:none!important}
-html[data-ui16] body #insp .insG{padding:5px 7px!important;overflow-y:auto!important;flex:1 1 auto;min-height:0}
+/* مجموعات الخصائص (صوت/مؤثرات/خصائص) كانت flex:1 1 auto جوه #insp اللي هو flex column
+   بارتفاع 510px — فكانت بتتضغط كلها لـ10px لكل مجموعة (scrollHeight 5776 في 10px)،
+   يعني كنترولات الكليب الحقيقية مش قابلة للاستخدام ولا للوصول. تابات #inspTabs مخفية
+   في الواجهة الحالية فالمجموعات كلها ظاهرة، فالصح إن كل مجموعة تاخد ارتفاعها الطبيعي
+   والبورده نفسه (#insp) هو اللي يعمل سكرول. */
+html[data-ui16] body #insp .insG{padding:5px 7px!important;overflow-y:auto!important;flex:0 0 auto;min-height:0}
 html[data-ui16] body #insp #inspTabs{display:none!important}
+/* ليبل .ds-lab جوه البانل كان display:flex من غير wrap، فالنص الطويل كان بيتضغط
+   لعمود حرف واحد (ليبلات ٢٧٥-٣٣٨px طول والصورة عمود حروف). wrap + أطفال ثابتين
+   بيخلّي النص ياخد سطره كامل والقيمة تفضل جنبه. */
+html[data-ui16] body #insp .ds-lab{flex-wrap:wrap!important}
+html[data-ui16] body #insp .ds-lab>*{flex:0 0 auto}
 html[data-ui16] body #insp label{font:700 11px/1.4 Cairo,sans-serif!important;color:var(--u-mu)!important;margin:5px 0 2px!important}
 html[data-ui16] body #insp input,html[data-ui16] body #insp select{
   height:23px!important;border-radius:6px!important;background:var(--u-raise)!important;
