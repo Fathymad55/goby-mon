@@ -163,9 +163,31 @@
   /* تحسين الصوت: HPF + حضور + ترويب + ضغط + تطبيع للقمة */
   function enhanceChannel(d, sr, amount) {
     const a = clamp(amount, 0, 1);
+    /* مستوى الدخل قبل أي معالجة — بنرجعله في الآخر */
+    let inSum = 0;
+    for (let i = 0; i < d.length; i++) inSum += d[i] * d[i];
+    const inRms = Math.sqrt(inSum / Math.max(1, d.length));
     biquadRun(d, biquadCoeffs("highpass", 90, 0.707, 0, sr));
     biquadRun(d, biquadCoeffs("peaking", 2800, 1.1, 3.5 * a, sr));
-    biquadRun(d, biquadCoeffs("highshelf", 6500, 0.707, -4 * a, sr));
+    /* De-esser ديناميكي بدل الرف الثابت: بنفصل الباند العالي، بنقيس مغلفه،
+       وبنقلّله بس في اللحظات اللي فيها سيبيلانس — الرف الثابت كان بيعتّم
+       كل الحاجات العالية دايمًا وفايدته كانت نص ديسيبل بس. */
+    if (a > 0) {
+      const hp = Float32Array.from(d);
+      biquadRun(hp, biquadCoeffs("highpass", 5500, 0.707, 0, sr));
+      const atk = Math.exp(-1 / (0.002 * sr)), rel = Math.exp(-1 / (0.060 * sr));
+      const thr = dbToG(-34), maxCut = 12 * a;
+      let env = 0;
+      for (let i = 0; i < d.length; i++) {
+        const v = Math.abs(hp[i]);
+        env = v > env ? atk * env + (1 - atk) * v : rel * env + (1 - rel) * v;
+        if (env > thr) {
+          const over = Math.min(1, (20 * Math.log10(env / thr)) / 12);
+          const cut = Math.pow(10, (-maxCut * over) / 20);
+          d[i] += hp[i] * (cut - 1);
+        }
+      }
+    }
     /* ضغط بسيط بمغلف */
     const thr = dbToG(-20), ratio = 1 + 2.2 * a, atk = Math.exp(-1 / (0.008 * sr)), rel = Math.exp(-1 / (0.12 * sr));
     let env = 0;
@@ -178,13 +200,16 @@
         d[i] *= g;
       }
     }
-    /* تطبيع القمة لـ -1dBFS */
-    let pk = 0;
-    for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
-    if (pk > 0) {
-      const target = dbToG(-1) * 1;
-      const g = target / pk;
-      if (g < 1 || g > 1) for (let i = 0; i < d.length; i++) d[i] *= g;
+    /* مستوى ثابت: قبل كده كنا بنطبّع القمة لـ -1dBFS، وده كان بيرفع الكليب
+       ~7dB ويخرّب توازن الميكس (الفيدر بيقول 90% والكليب أعلى 10dB).
+       دلوقتي بنرجّع نفس RMS الدخل، وبنسقّط بس لو القمة عدت 0.99. */
+    let outSum = 0, pk = 0;
+    for (let i = 0; i < d.length; i++) { const v = d[i]; outSum += v * v; const av = v < 0 ? -v : v; if (av > pk) pk = av; }
+    const outRms = Math.sqrt(outSum / Math.max(1, d.length));
+    if (inRms > 1e-6 && outRms > 1e-6) {
+      let g = inRms / outRms;
+      if (pk * g > 0.99) g = 0.99 / pk;
+      for (let i = 0; i < d.length; i++) d[i] *= g;
     }
     return d;
   }
@@ -841,6 +866,8 @@
     try { toast(dn || en ? "المعالجة اتطبقت على كليبات المسار — هتتحسب في المعاينة والتصدير" : "المعالجة اتشالت من كليبات المسار"); } catch (e) { }
   }
 
+  try { G.applyProc = applyClipProc; } catch (e) { }
+
   /* ---------- رَك المؤثرات (EQ / ضغط / صدى) ---------- */
   const FIELDS = [
     ["hp", "High-pass (Hz)", 0, 400, 10],
@@ -1255,4 +1282,60 @@
     };
   }
   G.startVideoAudio = startBufAudio;
+})();
+
+/* =====================================================================
+   الجزء السابع: معالجة المسار بتتطبّق على أي كليب عليه — تلقائيًا
+   في كمتازيا معالجة المسار ملك المسار: أي كليب عليه بياخدها من غير ما
+   تلمس حاجة. هنا بنعمل نفس الحاجة: أول ما المسار يبقى عليه إزالة ضوضاء/
+   تحسين، كل كليباته (القديمة والجديدة) بتاخد القيمة، واللي بيتنقل لمسار
+   نضيف بيتشال منه.
+   ===================================================================== */
+(function () {
+  "use strict";
+  const G = window.GMAUD;
+  if (!G) return;
+
+  function syncTrack(tr) {
+    const dn = +(tr.denoise || 0), en = +(tr.enhance || 0);
+    const on = dn > 0 || en > 0;
+    let changed = 0;
+    for (const c of (S.clips || [])) {
+      if (String(c.track) !== String(tr.id)) continue;
+      if (c.type !== "audio" && c.type !== "media") continue;
+      c.p = c.p || {};
+      const curD = +(c.p.denoise || 0), curE = +(c.p.enhance || 0);
+      if (on) {
+        if (curD !== dn || curE !== en) {
+          c.p.denoise = dn; c.p.enhance = en;
+          c._procFrom = String(tr.id);
+          G.clipDirty(c); changed++;
+        }
+      } else if (c._procFrom === String(tr.id) && (curD || curE)) {
+        c.p.denoise = 0; c.p.enhance = 0;
+        delete c._procFrom;
+        G.clipDirty(c); changed++;
+      }
+    }
+    return changed;
+  }
+
+  function syncAll() {
+    let n = 0;
+    for (const tr of (S.tracks || [])) n += syncTrack(tr);
+    return n;
+  }
+  G.syncProc = syncAll;
+
+  /* بعد أي إضافة/لصق/سحب/تراجع: التايم لاين بيتبني من جديد، فبنزامن معاه */
+  const wrap = (name, after) => {
+    const f = window[name];
+    if (typeof f !== "function" || f.__gmSync) return;
+    const w = function () { const r = f.apply(this, arguments); try { after(); } catch (e) { } return r; };
+    w.__gmSync = 1;
+    window[name] = w;
+  };
+  wrap("buildTL", syncAll);
+  wrap("addClip", syncAll);
+  setTimeout(() => { try { syncAll(); } catch (e) { } }, 1500);
 })();
