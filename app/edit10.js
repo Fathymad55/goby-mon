@@ -63,7 +63,9 @@
   const fmt=document.createElement("select");fmt.id="seqFmt";fmt.className="ds-in";fmt.style.cssText="flex:0 0 96px";
   fmt.innerHTML='<option value="image/png">PNG</option><option value="image/jpeg">JPEG</option>';
   const stepSel=document.createElement("select");stepSel.id="seqStep";stepSel.className="ds-in";stepSel.style.cssText="flex:0 0 110px";
-  stepSel.innerHTML='<option value="1">كل فريم</option><option value="2">كل فريمين</option><option value="5">كل 5 فريمات</option><option value="0.5">نص ثانية</option><option value="1">ثانية</option>';
+  /* القيمة هنا عدد فريمات: «ثانية» لازم تبقى فريم/ثانية كاملة (30 على 30fps).
+     كانت 1 زي «كل فريم» بالظبط، فـ«ثانية» كانت بتصدّر كل فريم (مشروع ثانيتين = 61 صورة). */
+  stepSel.innerHTML='<option value="1">كل فريم</option><option value="2">كل فريمين</option><option value="5">كل 5 فريمات</option><option value="0.5">نص ثانية</option><option value="1" data-sec="1">ثانية</option>';
   stepSel.selectedIndex=0;
   const go=document.createElement("button");go.type="button";go.id="seqGo";go.className="ds-btn gh";go.textContent="صدّر التسلسل";
   const st=document.createElement("div");st.id="seqSt";st.style.cssText="color:#8fa0c8;font-size:11px;margin-top:6px;min-height:14px";
@@ -76,6 +78,8 @@
    const rg=el.querySelector("#exRange"),t0el=el.querySelector("#exT0"),t1el=el.querySelector("#exT1");
    const t0=rg&&rg.checked?Math.max(0,+t0el.value||0):0, t1=rg&&rg.checked?Math.min(S.dur,+t1el.value||S.dur):S.dur;
    const fps=(typeof FPS==="function"?FPS():30);
+   /* «ثانية» بتتقرأ كعدد فريمات، فقيمتها فريم/ثانية المشروع مش 1 */
+   try{const so=stepSel.querySelector('option[data-sec]');if(so)so.value=String(fps)}catch(e){}
    const per=+stepSel.value||1;
    const step=per>=1?per/fps:per;
    const fmtv=fmt.value,q=fmtv==="image/jpeg"?0.92:undefined;

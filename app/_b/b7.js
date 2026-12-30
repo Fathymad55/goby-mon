@@ -7156,7 +7156,7 @@ RQ.runOne=async(j)=>{
    if(RQ.stop)break;
    S.t=Math.min(S.dur,(i/fps)%Math.max(.1,S.dur));req();
    await new Promise(r=>setTimeout(r,40));
-   const b=await RQ.frameBlob();
+   const b=await RQ.frameFullBlob();
    if(b){total+=b.size;ok++}
    j.bytes=total;j.note="إطارات "+ok+"/"+n;
    RQ.paint();
