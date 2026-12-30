@@ -280,10 +280,17 @@
     var hidden = document.body.classList.contains("noinsp");
     return libw + "px minmax(0,1fr) " + (hidden ? 0 : inspw) + "px";
   }
+  var _colsKey = "", _colsVal = "";
   function applyCols() {
     var app = byId("app");
     if (!app || innerWidth <= 820) return;
+    /* applyCols بتتنادى من settle() مع كل دفعة mutation في الصفحة. قراءة
+       getComputedStyle (متغيرات CSS) في كل مرة بتجبر style+layout. اللي بيغيّر
+       القيمة فعلاً هو عرض النافذة وحالة لوحة الخصائص — لو ما اتغيروش مفيش داعي نقيس. */
+    var key = innerWidth + "|" + (document.body.classList.contains("noinsp") ? 1 : 0);
+    if (key === _colsKey && _colsVal && app.style.getPropertyValue("grid-template-columns") === _colsVal) return;
     var want = colsWant();
+    _colsKey = key; _colsVal = want;
     if (app.style.getPropertyValue("grid-template-columns") !== want || !app.style.getPropertyPriority("grid-template-columns")) {
       app.style.setProperty("grid-template-columns", want, "important");
     }

@@ -875,9 +875,14 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
    * ================================================================ */
   function markNarrowClips() {
     var nodes = document.querySelectorAll('#lanes .clip');
+    var z = (typeof S !== 'undefined' && S) ? S.zoom : 0;
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      var w = el.getBoundingClientRect().width;
+      /* العرض معروف من الحالة نفسها: fillLane بيحط width = max(14, dur*zoom).
+         قراءة getBoundingClientRect لكل كليب كانت layout إجباري ×عدد الكليبات
+         في كل بناء تايم لاين (٣٧ مللي عند ٣٠٠ كليب، وبتتكرر مع كل mutation). */
+      var c = (z && typeof clipById === 'function') ? clipById(el.dataset.id) : null;
+      var w = c ? Math.max(14, c.dur * z) : el.getBoundingClientRect().width;
       el.classList.toggle('tcTiny', w > 0 && w < 30);
       el.classList.toggle('tcNarrow', w >= 30 && w < 64);
     }

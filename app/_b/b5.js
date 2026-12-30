@@ -5520,15 +5520,16 @@ addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
 // ===== fade handles with curve (in/out) =====
 function fadeG(c,lt){const P=c.p;let g=1;const fi=P.fi||0,fo=P.fo||0;if(fi>0&&lt<fi)g*=Math.pow(Math.max(0,lt/fi),Math.pow(2,2*(P.fic||0)));const rem=c.dur-lt;if(fo>0&&rem<fo)g*=Math.pow(Math.max(0,rem/fo),Math.pow(2,2*(P.foc||0)));return g}
 function fadeDecor(){document.querySelectorAll("#lanes .clip").forEach(el=>{const c=clipById(el.dataset.id);if(!c||!["media","audio","text","shape","bg"].includes(c.type))return;if(el.querySelector(".fd"))return;
- const P=c.p;const d=document.createElement("div");d.className="fd";d.style.cssText="position:absolute;inset:0;pointer-events:none;overflow:visible";
- d.innerHTML=`<svg style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible"></svg><i class="fh" data-s="in"></i><i class="fh" data-s="out"></i>`;el.appendChild(d);
- const render=()=>{const W=Math.max(14,c.dur*S.zoom),H=el.offsetHeight||36;
+ const P=c.p;const d=document.createElement("div");d.className="fd";d.style.cssText="position:absolute;inset:0;pointer-events:none;overflow:visible";el.appendChild(d);
+ /* ارتفاع الكليب معروف من ارتفاع مساره — نفس اللي fillLane بيحطه بالظبط. قراءة
+    el.offsetHeight لكل كليب كانت layout إجباري ×عدد الكليبات في كل بناء (٨٦ مللي عند
+    ٣٠٠ كليب)، ورسم المنحنيات بقى كتابة DOM واحدة بدل أربع لكل كليب. */
+ const render=()=>{const W=Math.max(14,c.dur*S.zoom);const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-6)||36;
   const curve=(len,cc,rev)=>{const n=24,pts=[];for(let i=0;i<=n;i++){const x=len*i/n,g=Math.pow(i/n,Math.pow(2,2*cc));pts.push([rev?W-x:x,H*(1-g)])}return pts};
   const poly=(pts,end)=>{const s=pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ");return `<polygon points="${s} ${end}" fill="#0007"/><polyline points="${s}" fill="none" stroke="#fff" stroke-width="1.6"/>`};
   const fi=Math.min(W*.9,(P.fi||0)*S.zoom),fo=Math.min(W*.9,(P.fo||0)*S.zoom);let svg="";
   if(fi>1)svg+=poly(curve(fi,P.fic||0,false),`${fi},0 0,0`);if(fo>1)svg+=poly(curve(fo,P.foc||0,true),`${W-fo},0 ${W},0`);
-  const sv=d.querySelector("svg");sv.setAttribute("width",W);sv.setAttribute("height",H);sv.innerHTML=svg;
-  d.querySelector('[data-s=in]').style.left=(fi-8)+"px";d.querySelector('[data-s=out]').style.left=(W-fo-8)+"px"};
+  d.innerHTML=`<svg width="${W}" height="${H}" style="position:absolute;left:0;top:0;pointer-events:none;overflow:visible">${svg}</svg><i class="fh" data-s="in" style="left:${fi-8}px"></i><i class="fh" data-s="out" style="left:${W-fo-8}px"></i>`};
  render();
  el.__fdRender=render;
  if(!document.body.dataset.fdBound){document.body.dataset.fdBound="1";
