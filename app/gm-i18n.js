@@ -26,6 +26,26 @@
   for (var k in PACK) { if (PACK[k]) addPair(PACK[k][0], PACK[k][1]); }
   function addPairs(list) { for (var i = 0; i < list.length; i++) addPair(list[i][0], list[i][1]); }
 
+  /* حروف الوحدات المفردة (ع/ط/ث في شريط المشروع، ش/ي في الميكسر):
+     بتترجم في سياق الكلاس بتاعها بس، عشان أي حرف تاني في التطبيق ما يتلمسش. */
+  var UNITS = (g.GM_I18N_UNITS || []).map(function (u) { return { sel: u[0], ar: u[1], en: u[2] }; });
+  function unitText(el, raw) {
+    if (!UNITS.length || !el || !el.closest) return null;
+    var body = String(raw).trim(); if (!body) return null;
+    var en = curLang() === 'en';
+    for (var i = 0; i < UNITS.length; i++) {
+      var u = UNITS[i];
+      var from = en ? u.ar : u.en, to = en ? u.en : u.ar;
+      if (body !== from) continue;
+      if (el.closest(u.sel)) {
+        var lead = (String(raw).match(/^\s*/) || [''])[0];
+        var trail = (String(raw).match(/\s*$/) || [''])[0];
+        return lead + to + trail;
+      }
+    }
+    return null;
+  }
+
   var FR = [], RV = [];
   (function buildRules() {
     for (var i = 0; i < RULES.length; i++) {
@@ -114,6 +134,8 @@
         while ((n = walker.nextNode())) {
           var p = n.parentNode;
           if (!p || SKIP_TAG[p.nodeName] || skipped(p)) continue;
+          var uv = unitText(p.nodeType === 1 ? p : p.parentElement, n.nodeValue);
+          if (uv != null) { if (uv !== n.nodeValue) todo.push([n, uv]); continue; }
           if (!/[\u0600-\u06FF]/.test(n.nodeValue) && !(en === false && /[A-Za-z]{3}/.test(n.nodeValue))) continue;
           var v = t(n.nodeValue);
           if (v !== n.nodeValue) todo.push([n, v]);

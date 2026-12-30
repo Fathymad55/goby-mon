@@ -52,6 +52,10 @@ html[dir=ltr] body #names { direction: ltr !important; }
 html[dir=ltr] body .clip .cl { direction: ltr !important; unicode-bidi: plaintext; }
 
 /* ---------- 5) الإنجليزي: نفس الخط، محاذاة صح ---------- */
+/* لوحة الخصائص كانت بتفضل direction:rtl في الإنجليزي، فالنص المقصوص كان بيبان «…operties»
+   بنقط في الأول. بنخليها ltr في الإنجليزي بس، والتخطيط نفسه ما بيتغيرش. */
+html[dir=ltr] body #insp { direction: ltr !important; }
+html[dir=ltr] body #insp .inspTop, html[dir=ltr] body #insp .inspTop .t { direction: ltr !important; }
 html.lang-en body #insp label, html.lang-en body #insp h3, html.lang-en body #libEmpty,
 html.lang-en body #rightBody, html.lang-en body .gmsec, html.lang-en body #insp .ds-sect { text-align: left !important; }
 html.lang-en body input, html.lang-en body textarea, html.lang-en body select { text-align: left; }
