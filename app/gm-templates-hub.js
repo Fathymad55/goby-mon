@@ -221,9 +221,9 @@
   /* التاج على بيل، والبيل بيوصل تحت النص بحوالي ٠.٦٢ من المقاس،
      فالمسافة بتتحسب من آخر البيل مش من آخر حبر الكلمة. */
   if(spec.pill) tagBottom=Math.max(tagBottom, L.tagY+t.tag*.62*kk);
-  var clearTag=Math.round(t.tag*.55*kk);
+  var clearTag=Math.round(t.tag*(L.wide?1.35:.55)*kk);
   var slotTop=(L.wide&&L.colBottom?L.colBottom:L.slot.y)-Math.round((framePad(spec)+8)*kk);
-  var wrapW=(L.wide&&L.textW)?Math.round(L.textW*0.98):null;
+  var wrapW=(L.wide&&L.textW)?Math.round(L.textW*0.92):null;
   function blockBottom(size){
    var bm=blockMetrics(spec.sample.title,size,'Cairo Black',900,spec.titleCol,L.refW,L.w,wrapW);
    return {top:bm.top*kk, bottom:bm.bottom*kk, n:bm.n};
@@ -255,10 +255,7 @@
  function applyFit(spec,L){
   try{ fixWide(spec,L,L.w,L.h) }catch(e){}
   try{ capAdjust(spec,L) }catch(e){}
-  var key=fitKey(spec,L);
-  var f=FIT[key];
-  if(!f){ try{ f=fitOf(spec,L) }catch(e){ f=null } }
-  if(f){ L.titleY=f.titleY; L.ts.title=f.titleSize; if(f.srcY!=null)L.srcY=f.srcY }
+  try{ var f=fitOf(spec,L); if(f){ L.titleY=f.titleY; L.ts.title=f.titleSize; if(f.srcY!=null)L.srcY=f.srcY } }catch(e){}
   return L;
  }
  /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
@@ -279,14 +276,14 @@
   var titleLines=null, titleSize=t.title;
   /* في العريض: بنسيب المحرك يلفّ العنوان بعرض العمود نفسه (p.cw) — كده لو المستخدم
      عدّل النص بعدين يفضل جوّه العمود، بدل ما يتكسر عند ٨٦٪ من الكادر ويدخل على الفيديو. */
-  var cwW=(L.wide&&txW)?+(txW/L.w).toFixed(4):null;
+  var cwW=(L.wide&&txW)?+(txW*0.92/L.w).toFixed(4):null;
   var TITLE_OUT={key:'title',text:spec.sample.title,x:txX,y:L.titleY,size:titleSize,col:spec.titleCol,font:'Cairo Black',weight:900,maxW:txW||undefined,al:align,lines:titleLines,cw:cwW};
   out.push(TITLE_OUT);
   if(spec.sample.src){
    /* سطر المصدر بيتحط تحت آخر حبر في العنوان (بما فيه النقط النازلة زي ياء «الحيتان»
       اللي Cairo Black بيرسمها مربعات تحت السطر) + مسافة واضحة، مش رقم ثابت. */
    var kk=L.w/L.refW;
-   var bmT=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w,(L.wide&&L.textW)?Math.round(L.textW*0.98):null);
+   var bmT=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w,(L.wide&&L.textW)?Math.round(L.textW*0.92):null);
    var nLines=(titleLines&&titleLines.length>1)?titleLines.length:bmT.n;
    var tBottom=Math.round((bmT.bottom+(nLines-bmT.n)*t.title*lhNow()/2)*kk);
    var sTop=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW).top*kk;
@@ -333,8 +330,8 @@
   try{ capAdjust(spec,L) }catch(e){}
   var capCw=(L.card&&L.card.w)?+(L.card.w*0.94/L.w).toFixed(4):null;
   out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined,cw:capCw});
-  out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
-  out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
+  out.push({key:'logo',text:'افتكاسات',x:(L.logoX!=null?L.logoX:cx),y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
+  out.push({key:'series',text:spec.sample.series,x:(L.seriesX!=null?L.seriesX:cx),y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
   return out;
  }
  /* ================= ١) ماذا لو ================= */
@@ -454,11 +451,20 @@
     x.fillStyle=g; x.beginPath(); x.arc(bx,by,rad,0,7); x.fill();
    });
    var ux=(L.wide&&L.textX!=null)?L.textX:w*.5;
-   x.fillStyle='rgba(255,216,77,.9)'; rr(x,ux-110*k,L.titleY+70*k,220*k,7*k,4*k); x.fill();
+   if(L.wide){ /* في العريض العنوان في عمود، فمفيش خط تحت الاسم */ } else {
+   /* مكان الخط من آخر حبر العنوان بعد اللفّ (كان رقم ثابت فبقى يقطع الكلمة) */
+   var uw2=220*k, uy2=L.titleY+70*k;
+   try{
+    var wW2=(L.wide&&L.textW)?Math.round(L.textW*0.96):null;
+    var bmU=blockMetrics(spec.sample.title,L.ts.title,'Cairo Black',900,'#7357D8',L.refW,L.w,wW2);
+    uy2=L.titleY+bmU.bottom*(L.w/L.refW)+14*k;
+    uw2=Math.min(240*k,Math.max(120*k,Math.round(bmU.n>1?200*k:220*k)));
+   }catch(e){}
+   x.fillStyle='rgba(255,216,77,.9)'; rr(x,ux-uw2/2,uy2,uw2,7*k,4*k); x.fill(); }
    x.save(); x.shadowColor='rgba(58,43,120,.22)'; x.shadowBlur=30*k; x.shadowOffsetY=16*k;
    x.fillStyle='#EDE9FF'; rr(x,L.slot.x,L.slot.y,L.slot.w,L.slot.h,L.slot.rad); x.fill(); x.restore();
    if(!L.wide){ x.fillStyle='rgba(255,216,77,.75)'; rr(x,w*.5-70*k,L.capY+62*k,140*k,6*k,3*k); x.fill(); }
-   else if(L.textX!=null){ x.fillStyle='rgba(255,216,77,.75)'; rr(x,L.textX-70*k,L.capY+72*k,140*k,6*k,3*k); x.fill(); }
+   else { x.fillStyle='rgba(255,216,77,.75)'; rr(x,w*.5-70*k,L.capY+24*k,140*k,6*k,3*k); x.fill(); }
   },
   paintTop:function(x,t,w,h,L){
    var k=w/1080, sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h, r=L.slot.rad;
@@ -559,6 +565,7 @@
     أول العمود. الرأسي والمربع مش بيدخلوا هنا خالص. */
  function fixWide(spec,L,w,h){
   if(!L.wide){
+   if(spec&&spec.id==='songs'&&w===h) L.tagY=(L.tagY||0)+10;
    /* الرأسي/المربع: بننزّل نافذة الصورة شوية (لو فيه مكان قبل الكابشن) عشان العنوان
       ياخد سطرين بحجم كبير من غير ما يزحم الصورة. */
    var k=w/1080, sh2=Math.round(h*0.021);
@@ -568,15 +575,37 @@
   }
   /* عمود النص ٢٦٪ وكفاية: العنوان بيلفّ بعرضه (p.cw)، فالنافذة تفضل كبيرة
      والفراغ في الكادر يقل. */
-  var minCol=Math.round(w*0.30), gap=Math.round(w*0.035);
+  var minCol=Math.round(w*0.38), gap=Math.round(w*0.035);
   if(L.slot.x<minCol+gap){
    var sw=Math.round(w*0.96)-(minCol+gap), sh=Math.round(sw*9/16);
    if(sh>Math.round(h*0.78)){ sh=Math.round(h*0.78); sw=Math.round(sh*16/9) }
    L.slot={x:Math.round(w*0.96)-sw,y:L.slot.y,w:sw,h:sh,rad:L.slot.rad||Math.round(w*0.01)};
   }
+  /* في الأغاني: نكبر النافذة لحد ٨٤٪ من الارتفاع عشان الشريط الفاضي تحت يقل */
+  /* النافذة بتاخد اللي فاضل من العرض بنسبة 16:9 (بحد أقصى ٦٢٪ من الارتفاع) */
+  var availW=Math.round(w*0.96)-gap-minCol;
+  if(availW>Math.round(w*0.30)){
+   var sw2=Math.min(availW,Math.round((h*0.62)*16/9)), sh2=Math.round(sw2*9/16);
+   L.slot={x:Math.round(w*0.96)-sw2,y:Math.round(h*0.06),w:sw2,h:sh2,rad:L.slot.rad};
+  }
   L.textW=Math.max(minCol,Math.round(L.slot.x-gap));
   L.textX=Math.round(w*0.03)+Math.round(L.textW/2);
   L.colBottom=Math.round(L.slot.y+L.slot.h);
+  /* الكارت والوردمارك في العريض: ننزلهم شوية عشان الشريط الفاضي تحت النافذة يقل */
+  if(L.card&&L.wide){
+   if(spec&&spec.id==='songs'){
+    var shs=Math.round(h*0.64), sws=Math.round(shs*16/9);
+    L.slot={x:Math.round(w*0.96)-sws,y:Math.round(h*0.06),w:sws,h:shs,rad:L.slot.rad};
+    L.textW=Math.max(Math.round(w*0.24),Math.round(L.slot.x-Math.round(w*0.035)));
+    L.textX=Math.round(w*0.03)+Math.round(L.textW/2);
+    L.colBottom=L.slot.y+L.slot.h;
+    L.capY=Math.round(h*0.795);
+    L.tagY=Math.round(h*0.064);
+   } else {
+    L.capY=Math.max(L.capY,Math.round(h*0.78));
+   }
+   L.logoY=Math.round(h*0.915); L.seriesY=Math.round(h*0.968);
+  }
   if(L.card){ L.card.w=Math.round(w*0.92); L.card.x=Math.round(w*0.04) }
   return L;
  }
@@ -689,7 +718,7 @@
   var first=String(text||'').split(/\s+/)[0]||String(text||'');
   var ink=inkOff(first,size,font,weight,col,refW);
   var half=(wm.n-1)*size*lhNow()/2;
-  return {n:wm.n, top:ink.top-half, bottom:ink.bottom+half+size*lhNow()*0.6};
+  return {n:wm.n, top:ink.top-half-size*lhNow()*0.25, bottom:ink.bottom+half+size*lhNow()*0.6};
  }
 
 
@@ -939,6 +968,13 @@
    var lh=Math.round((tx.size||60)*1.28), y0=tx.y-Math.round((lines.length-1)*lh/2);
    lines.forEach(function(ln,i){
     var one=Object.assign({},tx,{text:ln,y:y0+i*lh,lines:null});
+    /* المحرك بيكشف كلمة الكاراوكي لما وقتها يجي، فالسطر بيبان ناقص لحد آخر الكليب.
+       عشان السطر يبقى كامل من أول فريم: نسخة ثابتة (نفس اللون والموضع) تحتها،
+       ونسخة الكاراوكي فوقها بتلوّن اللي اتغنى. */
+    if(tx.cap&&tx.karaoke){
+     var base=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:ln,p:textP(Object.assign({},one,{karaoke:false}),L)});
+     base.cap=true; base.karaokeBase=1;
+    }
     var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:ln,p:textP(one,L)});
     if(tx.cap){ c.cap=true; try{ c.words=capWords(ln,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
    });
@@ -1463,7 +1499,7 @@
   specs:SPECS, load:load, buildDub:buildDub, save:saveTemplate, apply:applyUserTemplate,
   replace:replaceGroup, groups:mediaGroups, mine:lsGet, mount:mount, repaint:drawAll,
   dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) },
-  defaultText:null, defText:function(){return DEFTEXT}, setLH:function(v){ try{ if(+v>0){ window.GM_LH=+v; FIT={} } }catch(e){} }, outroGeom:outroGeom, layoutFor:function(id){ try{ var sp=byId(id); if(!sp)return null; var L=fixWide(sp,wideTune(sp,layFor(S.w,S.h),S.w,S.h),S.w,S.h); applyFit(sp,L); return {slot:L.slot,card:L.card,capY:L.capY,logoY:L.logoY,seriesY:L.seriesY,ts:L.ts,titleY:L.titleY,srcY:L.srcY,wide:L.wide} }catch(e){ return null } }, _dbg:{wrap:wrapMeasure,block:blockMetrics,fit:fitOf,lay:layFor,ink:inkOff,lh:lhNow}, outroDur:function(){return OUTRO_DUR}, inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
+  defaultText:null, defText:function(){return DEFTEXT}, setLH:function(v){ try{ if(+v>0){ window.GM_LH=+v; FIT={} } }catch(e){} }, outroGeom:outroGeom, layoutFor:function(id){ try{ var sp=byId(id); if(!sp)return null; var L=fixWide(sp,wideTune(sp,layFor(S.w,S.h),S.w,S.h),S.w,S.h); applyFit(sp,L); return {slot:L.slot,card:L.card,capY:L.capY,logoY:L.logoY,seriesY:L.seriesY,ts:L.ts,titleY:L.titleY,srcY:L.srcY,wide:L.wide} }catch(e){ return null } }, _dbg:{wrap:wrapMeasure,block:blockMetrics,fit:fitOf,lay:layFor,ink:inkOff,lh:lhNow,texts:function(id){var sp=byId(id||(CUR&&CUR.id));if(!sp)return null;var L=fixWide(sp,wideTune(sp,layFor(S.w,S.h),S.w,S.h),S.w,S.h);return {list:textsFor(sp,L),titleY:L.titleY,tagY:L.tagY,ts:L.ts,wide:L.wide,textW:L.textW,colBottom:L.colBottom}}}, outroDur:function(){return OUTRO_DUR}, inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
  };
  try{ setTimeout(mount,1200) }catch(e){}
 })();
