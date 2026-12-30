@@ -9784,8 +9784,12 @@ const CAM3=(()=>{
   if(!c||c.type==="audio")return null;
   return c;
  }catch(e){return null}};
- const st=()=>{const o=OVR();if(o)return o.cam;const c=ownClip();if(c)return c.cam3||(c.cam3=def());return S.cam3||(S.cam3=def())};
- const KS=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c)return c.camK3||(c.camK3=[]);return S.camK3||(S.camK3=[])};
+ /* القراءة ممنوع تغيّر حالة. قبل كده أي قراءة (state/at/paint/حتى الرسم) كانت
+    بتولّد كاميرا فاضية على الكليب المحدد، والكاميرا الفاضية دي بتغطي كاميرا المشروع
+    في draw — فالبريسيت والتصدير كانوا بيطلعوا من غير حركة. الكاميرا الخاصة بقت
+    حاجة صريحة: موجودة بس لو حد عملها بزرار «كاميرا الكليب». */
+ const st=()=>{const o=OVR();if(o)return o.cam;const c=ownClip();if(c&&c.cam3)return c.cam3;return S.cam3||(S.cam3=def())};
+ const KS=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c&&c.cam3)return c.camK3||(c.camK3=[]);return S.camK3||(S.camK3=[])};
  let ease="ease";
  const EZ=k=>((typeof EASE!=="undefined"&&EASE[k])||[0,u=>u])[1];
  /* كل قيمة كاميرا لازم تبقى رقم. مشروع محفوظ من نسخة قديمة (أو كاميرا ناقصة خاصية)
@@ -9925,7 +9929,8 @@ const CAM3=(()=>{
   /* من غير كده الطبقات مش معلّمة 3D، والفلتر في draw() بيتخطاها فالكاميرا تتسجل من غير أثر */
   ensure3D();const base=at(S.t);
   const kf=[{t:0,v:Object.assign({},base,{az:0}),e:"lin"},{t:+(S.dur).toFixed(3),v:Object.assign({},base,{az:360}),e:"lin"}];
-  const c=ownClip();if(c){c.camK3=kf}else{S.camK3=kf}
+  /* المدار بيروح لكاميرا المشروع — كاميرا كليب خاصة بقت حاجة صريحة مش تلقائية */
+  const ks=KS();ks.length=0;for(const k of kf)ks.push(k);
   req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية")}
 
  /* ---- توحيد مكان الإعدادات: أي لوحة بتقعد في نفس مكان لوحة الخصائص وبنفس شكلها ---- */
@@ -9989,7 +9994,12 @@ const CAM3=(()=>{
   const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
-  const clipB=q("#c3clip");if(clipB)clipB.onclick=()=>{S.camMode="clip";req();paint();toast("كاميرا 3D بقت للكليب المحدد")};
+  /* كاميرا خاصة للكليب بقت صريحة: بتتعمل هنا بس، وبتاخد نسخة من كاميرا المشروع
+     عشان ما تبدأش من الصفر وتلغي الحركة اللي متظبطة. */
+  const clipB=q("#c3clip");if(clipB)clipB.onclick=()=>{const c=ownClip();
+   if(!c){toast("اختار كليب الأول");return}
+   c.cam3=Object.assign(def(),S.cam3||{});c.camK3=(S.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));c.cam3Own=true;
+   S.camMode="clip";req();paint();toast("كاميرا خاصة للكليب ده")};
   const projB=q("#c3proj");if(projB)projB.onclick=()=>{const c=(typeof sel==="function")?sel():null;
    if(!c||c.type==="audio"){toast("اختار كليب الأول");return}
    S.cam3=Object.assign(def(),c.cam3||{},{});S.camK3=(c.camK3||[]).map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));
