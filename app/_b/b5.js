@@ -10217,6 +10217,9 @@ const CAM3=(()=>{
  }
  // بترسم فريم 3D واحد على كانفس WebGL وبترجّع الكانفس (أو null لو WebGL مش متاح)
  let MBA=null;
+ /* جودة موشن البلر: 0 = تلقائي (8 عيّنات وقت التشغيل، 16 عند الوقوف)، 1 = عالي (16 دايمًا).
+    التصدير بيستخدم عالي مهما كان الاختيار: التصدير مش محتاج 60 فريم — محتاج أحسن صورة. */
+ let MBQ=0;try{MBQ=(localStorage.getItem("goby_mbq")==="1")?1:0}catch(e){}
  function drawGL(ctx,list,t,w,h){const g=init();if(!g)return null;const gl=g.gl,cw=ctx.canvas.width,ch=ctx.canvas.height;
   if(g.c.width!==cw||g.c.height!==ch){g.c.width=cw;g.c.height=ch}
   const cm=at(t),vp=viewProj(cm,w,h),nT=S.tracks.length;
@@ -10304,8 +10307,9 @@ const CAM3=(()=>{
    const dAng=Math.abs((+b.az||0)-(+a.az||0))+Math.abs((+b.el||0)-(+a.el||0))+Math.abs((+b.roll||0)-(+a.roll||0));
    const dPos=Math.hypot((+b.tx||0)-(+a.tx||0),(+b.ty||0)-(+a.ty||0),(+b.tz||0)-(+a.tz||0));
    const dD=Math.abs((+b.d||1)-(+a.d||1))*1200;
-   N=Math.max(4,Math.min(16,Math.ceil(Math.max(dAng/0.45,dPos/6,dD/6))));
-   if(S&&S.playing)N=Math.min(N,8);
+   const capExp=!!(typeof window!=="undefined"&&window.__EXPORTING);
+   const cap=capExp?16:(MBQ?16:((S&&S.playing)?8:16));
+   N=Math.max(4,Math.min(cap,Math.ceil(Math.max(dAng/0.45,dPos/6,dD/6))));
   }catch(e){}
   if(!MBA||MBA.width!==cw||MBA.height!==ch){MBA=document.createElement("canvas");MBA.width=cw;MBA.height=ch}
   /* الجمع بـ lighter مش source-over: كل فريم فرعي بيضيف ألفا 1/N فالنتيجة ألفا 1 بالظبط
@@ -10395,7 +10399,7 @@ const CAM3=(()=>{
   /* سطر التغطية: كام الطبقة اتكبّرت عشان الكورنرات تفضل مليانة، وهل وصلنا للسقف */
   const _ci=coverInfo();
   const covRow=!_ci?"":(_ci.capped
-   ?`<div id="c3cov" style="font-size:10.5px;color:#fbbf24;margin-top:6px;line-height:1.45">⚠️ المدار ${Math.round(_ci.ang)}° أوسع من اللي طبقة مسطّحة تغطيه${_ci.need>=399?"":" (محتاج ×"+_ci.need.toFixed(1)+")"} — التكبير وقف عند ×${_ci.k.toFixed(2)} والكورنرات هتبان.${_ci.safeAng!=null?(" أقصى مدار آمن للطبقة دي ≈"+Math.round(_ci.safeAng)+"°."):""} قلّل المدار أو كبّر الطبقة بنفسك.</div>`
+   ?`<div id="c3cov" style="font-size:10.5px;color:#fbbf24;margin-top:6px;line-height:1.45">⚠️ المدار ${Math.round(_ci.ang)}° أوسع من اللي الطبقة تغطيه — قلّل المدار${_ci.safeAng!=null?(" لحد ≈"+Math.round(_ci.safeAng)+"°"):""} أو كبّر الطبقة.</div>`
    :`<div id="c3cov" style="font-size:10.5px;color:#7dd3a0;margin-top:6px">الكورنرات مليانة — الطبقة مكبّرة ×${_ci.k.toFixed(2)} (أقصى مدار في الكليب ${Math.round(_ci.ang)}°)</div>`);
   const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
@@ -10405,6 +10409,8 @@ const CAM3=(()=>{
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3af" ${afOn()?"checked":""}> تركيز تلقائي — الفوكس يتبع الكليب اللي الكاميرا رايحة عليه</label>
   <div id="c3fz" style="font-size:10.5px;color:#8b9bb8;margin-top:2px">${afOn()?("الفوكس دلوقتي على: "+((LASTFOCUS.name||"—")+" · Z "+Math.round(LASTFOCUS.z))):("فوكس ثابت على Z "+Math.round(+cm.dofF||0))}</div>
   ${covRow}
+  <div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:10.5px;color:#9fb0cf"><span>جودة البلر</span><button class="ds-btn" id="c3q0" style="flex:1;font-size:10px;${MBQ?'':'border:2px solid #4ade80;background:#0b2a1c;font-weight:800;'}">${MBQ?'':'✓ '}تلقائي</button><button class="ds-btn" id="c3q1" style="flex:1;font-size:10px;${MBQ?'border:2px solid #4ade80;background:#0b2a1c;font-weight:800;':''}">${MBQ?'✓ ':''}عالي</button></div>
+  <div style="font-size:9.5px;color:#7f8ea8;margin-top:2px">تلقائي: ٨ عيّنات وقت التشغيل و١٦ عند الوقوف · عالي: ١٦ دايمًا · التصدير بيستخدم عالي مهما كان الاختيار.</div>
   ${Object.keys(PR).filter(k=>LKEYS.indexOf(k)<0&&k!=="lr"&&k!=="lg"&&k!=="lb"&&k!=="dofAF").map(row).join("")}
   <div class="ds-sect" style="margin:10px 0 0;font-size:11px;color:#9fb0cf">إضاءة 3D</div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input type="color" id="c3lc" value="${lhex}" title="لون الإضاءة" style="width:46px;height:30px;padding:0;border-radius:8px;background:none;border:1px solid #ffffff26;flex:0 0 auto"><button class="ds-btn" id="c3lp" style="flex:1;font-size:10.5px">إضاءة جانبية</button><button class="ds-btn" id="c3lo" style="flex:1;font-size:10.5px">إطفاء</button></div>
@@ -10414,6 +10420,8 @@ const CAM3=(()=>{
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
   const q=s=>P.querySelector(s);
   const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
+  const setQ=v=>{MBQ=v?1:0;try{localStorage.setItem("goby_mbq",MBQ?"1":"0")}catch(e){}paint();try{req()}catch(e){}};
+  const q0=q("#c3q0"),q1=q("#c3q1");if(q0)q0.onclick=()=>setQ(0);if(q1)q1.onclick=()=>setQ(1);
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
   q("#c3ms").onchange=e=>{mouse=e.target.checked};
   const afEl=q("#c3af");if(afEl)afEl.onchange=e=>{const b2=st();b2.dofAF=e.target.checked?1:0;req();paint();toast(e.target.checked?"التركيز التلقائي شغال — الفوكس بيتبع الكليب اللي الكاميرا رايحة عليه":"التركيز ثابت على Z "+Math.round(+at(S.t).dofF||0))};
