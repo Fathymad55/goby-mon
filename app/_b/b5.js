@@ -10037,6 +10037,110 @@ const CAM3=(()=>{
   const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1],Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
   const Sc=[w,0,0,0, 0,h,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, +(tx||0),+(ty||0),z,1];
   return mul(new Float32Array(Tm),mul(new Float32Array(Ry),mul(new Float32Array(Rx),new Float32Array(Sc))))}
+ /* زوايا المستوى بعد الإسقاط في إحداثيات NDC (الكادر من -1 لـ1). */
+ const quadOfV=(M,vpX)=>{const a=mul(vpX.VP,M);
+  const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+  const q=[pj(-.5,-.5),pj(.5,-.5),pj(.5,.5),pj(-.5,.5)];
+  return q.every(Boolean)?q:null};
+ /* نقطة جوّه مضلع محدّب؟ (كل حروف المضلع في نفس الجانب) */
+ const inQuad=(Q,P)=>{let pos=0,neg=0;
+  for(let i=0;i<4;i++){const A=Q[i],B=Q[(i+1)%4];
+   const d=(B[0]-A[0])*(P[1]-A[1])-(B[1]-A[1])*(P[0]-A[0]);
+   if(d>1e-9)pos++;else if(d<-1e-9)neg++}
+  return !(pos&&neg)};
+ const FC4=[[-1,-1],[1,-1],[1,1],[-1,1]];
+ /* المستوى مغطّي الكادر كله؟ (أربع كورنرات الكادر جوّاه) — ده الاختبار الحقيقي،
+    مش حساب مساحة ولا عرض/ارتفاع: المدار بيلف المستوى والمنظور بيقصّر حرف ويسطّح التاني. */
+ const coversFrame=(M,vpX)=>{const Q=quadOfV(M,vpX);if(!Q)return false;
+  for(const P of FC4)if(!inQuad(Q,P))return false;return true};
+ /* ---- أوفرسكان ثابت للطبقة اللي بتغطي الكادر ----
+    المدار بيلف المستوى، والمنظور بيصغّر الحرف البعيد ويكبّر الحرف القريب. يعني حتى لو
+    الطبقة مقاس الكادر بالظبط، الحرف البعيد بيسيب كورنر أسود. الحل: نكبّر الطبقة بمقدار
+    ثابت — بيتحسب مرة واحدة للكليب كله من كيفريمات الكاميرا (عينات على الكيفريمات + نص
+    الطريق بينهم + أطراف الكليب) وبعد كده بيتطبق على كل الفريمات. مش حل هندسي لكل فريم:
+    ده كان بيعمل تقطيع في المقاس مع كل حركة، وتكلفته في كل فريم.
+    الحساب مش تقريبي: لكل كورنر من كورنرات الكادر بنشوف شعاعه بيقطع مستوى الطبقة فين،
+    وبعدها بنحسب التكبير اللي يخلي النقطة دي جوّه حدود الطبقة. 1/cos(الزاوية) مش كفاية
+    لأن المنظور بيسطّح الحرف البعيد أكتر من cos (الحرف القريب بيكبر والحرف البعيد بيصغر).
+    COV_MAX سقف التمدد (جودة الصورة): فوقه بنقف وبنحذر في اللوحة.
+    الطبقة الصغيرة (لوجو/شكل) مقاسها مقصود فمش بتاخد أوفرسكان — بس اللي بتغطي الكادر. */
+ const COV_MAX=4;
+ const covCache=new WeakMap();
+ const NEUT={on:true,az:0,el:0,d:1,roll:0,fov:50,tx:0,ty:0,tz:0};
+ const sc3of=P=>(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3;
+ const zof=(c,P)=>{const tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr));return (P.z3||0)+(S.tracks.length-ti)*.02};
+ /* محاور المستوى في العالم (R = Ry*Rx زي model) */
+ const axesOf=(rx,ry)=>{const cx=Math.cos(rx*R),sx=Math.sin(rx*R),cy=Math.cos(ry*R),sy=Math.sin(ry*R);
+  return {e1:[cy,0,-sy],e2:[sx*sy,cx,sx*cy]}};
+ /* أقل تكبير يخلّي الطبقة تغطي الكادر عند كاميرا معيّنة.
+    لكل كورنر كادر: بنحل تقاطع شعاعه مع مستوى الطبقة (إحداثيات محلية u,v)، والتكبير
+    المطلوب = أكبر (2|u|/w , 2|v|/h) على الكورنرات الأربعة. Infinity = مش ممكن تغطية
+    (المدار عدّى الحد اللي الطبقة عنده بتختفي، أو الشعاع بيقطع المستوى ورا الكاميرا). */
+ const kNeed=(vpX,w,h,z,rx,ry,x3,y3)=>{const V=vpX.VP,{e1,e2}=axesOf(rx,ry);
+  const lin=(P)=>[V[0]*P[0]+V[4]*P[1]+V[8]*P[2], V[1]*P[0]+V[5]*P[1]+V[9]*P[2], V[3]*P[0]+V[7]*P[1]+V[11]*P[2]];
+  const C0=[V[0]*x3+V[4]*y3+V[8]*z+V[12], V[1]*x3+V[5]*y3+V[9]*z+V[13], V[3]*x3+V[7]*y3+V[11]*z+V[15]];
+  const L1=lin(e1),L2=lin(e2);
+  let k=1;
+  for(const c of FC4){const nx=c[0],ny=c[1];
+   const a11=L1[0]-nx*L1[2], a12=L2[0]-nx*L2[2], b1=nx*C0[2]-C0[0];
+   const a21=L1[1]-ny*L1[2], a22=L2[1]-ny*L2[2], b2=ny*C0[2]-C0[1];
+   const det=a11*a22-a12*a21;
+   if(!isFinite(det)||Math.abs(det)<1e-9)return Infinity;
+   const u=(b1*a22-b2*a12)/det, v=(a11*b2-a21*b1)/det;
+   const wp=C0[2]+u*L1[2]+v*L2[2];
+   if(!(wp>1e-6))return Infinity;               /* نقطة التقاطع ورا الكاميرا */
+   const kk=Math.max(2*Math.abs(u)/Math.max(1e-6,w),2*Math.abs(v)/Math.max(1e-6,h));
+   if(kk>k)k=kk}
+  return k};
+ /* الطبقة بتغطي الكادر في وضعها الأساسي (كاميرا محايدة، عمق صفر)؟ العنصر الصغير لأ. */
+ const isCoverClip=(c,P,w,h)=>{const sc3=sc3of(P),x3=+(P.x3||0),y3=+(P.y3||0);
+  return coversFrame(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3),viewProj(NEUT,w,h))};
+ const covTimes=c=>{const t0=+c.start||0,t1=t0+(+c.dur||1);let ts=[t0,t1];
+  try{for(const k of KS()){const kt=+k.t;if(kt>t0&&kt<t1)ts.push(kt)}}catch(e){}
+  ts.sort((a,b)=>a-b);const md=[];for(let i=0;i<ts.length-1;i++)md.push((ts[i]+ts[i+1])/2);
+  ts=ts.concat(md).sort((a,b)=>a-b);
+  if(ts.length>13){const o=[];for(let i=0;i<13;i++)o.push(ts[Math.round(i*(ts.length-1)/12)]);return o}
+  return ts};
+ /* البصمة: أي تغيير في كيفريمات الكاميرا أو في مقاس/عمق/ميل الطبقة بيلغي الحساب */
+ const covSig=(c,P,w,h)=>{let s="";try{s=KS().map(a=>[(+a.t||0).toFixed(2),(+a.v.az||0).toFixed(1),(+a.v.el||0).toFixed(1),(+a.v.d||1).toFixed(2),(+a.v.roll||0).toFixed(1),(+a.v.fov||50).toFixed(0),(+a.v.tx||0).toFixed(0),(+a.v.ty||0).toFixed(0),(+a.v.tz||0).toFixed(0)].join(",")).join(";")}catch(e){}
+  return [w,h,sc3of(P),(P.z3||0),(P.x3||0),(P.y3||0),(P.rx||0),(P.ry||0),S.tracks.length].join("|")+"#"+s};
+ const covCalc=(c,P,w,h)=>{if(!isCoverClip(c,P,w,h))return {need:1,k:1,tmax:+S.t||0};
+  let need=1,tmax=+c.start||0,worst=0;
+  for(const tt of covTimes(c)){const Q=frag(c,tt),cm=at(tt);
+   const kk=kNeed(viewProj(cm,w,h),w,h,zof(c,Q),Q.rx||0,Q.ry||0,+(Q.x3||0),+(Q.y3||0));
+   const tilt=Math.abs(Math.cos((+cm.az||0)*R)*Math.cos((+cm.el||0)*R));
+   if(kk>need){need=kk;tmax=tt;worst=tilt}}
+  if(!isFinite(need))need=400;
+  if(need<1)need=1;
+  return {need,k:Math.min(COV_MAX,need),tmax}};
+ const covK=(c,P,w,h)=>{if(!isCoverClip(c,P,w,h))return 1;
+  const sig=covSig(c,P,w,h),e=covCache.get(c);if(e&&e.sig===sig)return e.k;
+  const r=covCalc(c,P,w,h);
+  covCache.set(c,{sig,k:r.k});return r.k};
+ /* معلومات الأوفرسكان للكليب المحدد — اللوحة بتستخدمها عشان تقول للمستخدم كام التكبير
+    المطلوب وهل وصل للسقف. بترجع null لو الطبقة مش طبقة تغطية (لوجو/شكل صغير). */
+ function coverInfo(){try{
+  const c=ownClip();if(!c||!c.p||!c.p.d3)return null;
+  const w=Math.max(2,+S.w||1280),h=Math.max(2,+S.h||720),P=frag(c,+S.t||0);
+  if(!isCoverClip(c,P,w,h))return null;
+  const r=covCalc(c,P,w,h);
+  let ang=0;
+  for(const tt of covTimes(c)){const cm=at(tt),d=Math.abs(Math.cos((+cm.az||0)*R)*Math.cos((+cm.el||0)*R));
+   const a2=Math.acos(Math.max(0,Math.min(1,d)))/R;if(a2>ang)ang=a2}
+  /* أقصى مدار آمن للطبقة دي: أكبر زاوية لسه التكبير بتاعها جوّه السقف.
+     بندوّر عليها بالتنصيف على نفس الحساب (الزاوية بتزوّد التكبير بشكل مطّرد). */
+  let safeAng=null;
+  if(r.need>COV_MAX+.01){
+   const Q=frag(c,r.tmax),base=at(r.tmax);
+   let lo=0,hi=ang;
+   for(let i=0;i<14;i++){const mid=(lo+hi)/2;
+    const cm=Object.assign({},base,{az:mid});
+    const kk=kNeed(viewProj(cm,w,h),w,h,zof(c,Q),Q.rx||0,Q.ry||0,+(Q.x3||0),+(Q.y3||0));
+    if(kk<=COV_MAX)lo=mid;else hi=mid}
+   safeAng=lo;
+  }
+  return {need:r.need,k:r.k,ang,capped:r.need>r.k+.01,safeAng};
+ }catch(e){return null}}
  // ---- WebGL ----
  let G=null,tried=false;
  function init(){if(G||tried)return G;tried=true;
@@ -10104,35 +10208,15 @@ const CAM3=(()=>{
   const scrH=M=>{const a=mul(vp.VP,M);
    const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
    const p1=pj(-.5,-.5),p2=pj(-.5,.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
-  /* زوايا المستوى بعد الإسقاط في إحداثيات NDC (الكادر من -1 لـ1).
-     coverK = أقل تكبير مطلوب عشان المستوى يغطي الكادر كله (1 أو أقل = مغطّي). */
-  const quadOf=M=>{const a=mul(vp.VP,M);
-   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
-   const q=[pj(-.5,-.5),pj(.5,-.5),pj(.5,.5),pj(-.5,.5)];
-   return q.every(Boolean)?q:null};
-  const coverK=M=>{const Q=quadOf(M);if(!Q)return 1;
-   const C=[(Q[0][0]+Q[1][0]+Q[2][0]+Q[3][0])/4,(Q[0][1]+Q[1][1]+Q[2][1]+Q[3][1])/4];
-   const sd=(A,B,P)=>{const ex=B[0]-A[0],ey=B[1]-A[1],L=Math.hypot(ex,ey)||1e-6;
-    return (ex*(P[1]-A[1])-ey*(P[0]-A[0]))/L};
-   const sgn=Math.sign(sd(Q[0],Q[1],C))||1;
-   let k=1;const FC=[[-1,-1],[1,-1],[1,1],[-1,1]];
-   for(let i=0;i<4;i++){const A=Q[i],B=Q[(i+1)%4];
-    const dC=sgn*sd(A,B,C);if(dC<=1e-6)return 1;
-    for(const P of FC){const dP=sgn*sd(A,B,P);if(dP<0){const kk=1-dP/dC;if(kk>k)k=kk}}}
-   return k};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    /* مقاس وموضع كل طبقة في العالم: sc3 (مقاس) وx3/y3 (إزاحة أفقية/رأسية بوحدات الكادر) */
    const sc3=(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3, x3=+(P.x3||0), y3=+(P.y3||0);
    let M=model(w*sc3,h*sc3,z,P.rx||0,P.ry||0,x3,y3);
-   /* قاعدة التغطية: الطبقة اللي بتغطي الكادر عند العمق صفر لازم تفضل مغطية عند أي عمق
-      (قرب/بعد/مدار). العنصر الصغير (لوجو/شكل/مربع) مقاسه مقصود فمش بيتكبّر تلقائي.
-      الحساب هندسي على زوايا المستوى بعد الإسقاط، مش على العرض والارتفاع بس — عشان
-      المدار بيلف المستوى والزوايا تطلع برة الكادر حتى لو العرض أكبر من الكادر. */
-   /* «بتغطي الكادر» بتتحسب من مقاس الطبقة نفسه (sc3>=1) مش من إسقاطها بالكاميرا الحالية:
-      لو حسبناها بالإسقاط، أي كاميرا ملفوفة بتخلّي كل الطبقات «مش مغطية» والقاعدة تتعطل. */
-   {const kq=coverK(M);
-    if(kq>1.0005&&isFinite(kq)&&kq<20&&sc3>=0.98)
-     M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
+   /* قاعدة التغطية: الطبقة اللي بتغطي الكادر لازم تفضل مغطية عند أي عمق وعند أي مدار.
+      التكبير رقم ثابت للكليب كله (covK) — بيتحسب من الكيفريمات مرة واحدة، فالحركة
+      بتفضل ناعمة من غير تقطيع في المقاس، والكورنرات ما بتفضاش في أي فريم. */
+   {const kq=covK(c,P,w,h);
+    if(kq>1.0005)M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
     else if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
      if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}}
    const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
@@ -10175,7 +10259,19 @@ const CAM3=(()=>{
   const mb=Math.max(0,Math.min(1,+at(t).mblur||0));
   if(mb<=0){const c=drawGL(ctx,list,t,w,h);if(!c)return false;
    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(c,0,0,cw,ch);ctx.restore();return true}
-  const N=4,shut=mb*.09;
+  /* عدد الفريمات الفرعية من مسافة حركة الكاميرا جوّه مدى الغالق. 4 فريمات ثابتة كانت
+     بتسيب أشباح متقطعة (خطوات باينة) في المدار السريع، والقياس على 60°/ث (5.4° جوّه
+     الغالق) طلّع إن أقل عدد يبان ناعم هو 12 (≈0.45° بين كل عيّنة والتانية).
+     السقف 16، ووقت التشغيل 8 (الفريم لازم يفضل سريع). البلور شغال بس لما mblur > 0. */
+  const shut=mb*.09;
+  let N=4;
+  try{const a=at(t-shut/2),b=at(t+shut/2);
+   const dAng=Math.abs((+b.az||0)-(+a.az||0))+Math.abs((+b.el||0)-(+a.el||0))+Math.abs((+b.roll||0)-(+a.roll||0));
+   const dPos=Math.hypot((+b.tx||0)-(+a.tx||0),(+b.ty||0)-(+a.ty||0),(+b.tz||0)-(+a.tz||0));
+   const dD=Math.abs((+b.d||1)-(+a.d||1))*1200;
+   N=Math.max(4,Math.min(16,Math.ceil(Math.max(dAng/0.45,dPos/6,dD/6))));
+   if(S&&S.playing)N=Math.min(N,8);
+  }catch(e){}
   if(!MBA||MBA.width!==cw||MBA.height!==ch){MBA=document.createElement("canvas");MBA.width=cw;MBA.height=ch}
   /* الجمع بـ lighter مش source-over: كل فريم فرعي بيضيف ألفا 1/N فالنتيجة ألفا 1 بالظبط
      ومتوسط حقيقي للفريمات. لو جمعنا بـ source-over الطبقات بتبقى شفافة جزئيًا (غلط). */
@@ -10261,6 +10357,11 @@ const CAM3=(()=>{
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
   const LKEYS=["lx","ly","lz","lint","lrng","lcone","lshade"];
   const lhex="#"+[cm.lr,cm.lg,cm.lb].map(v=>Math.round(Math.max(0,Math.min(1,+v||0))*255).toString(16).padStart(2,"0")).join("");
+  /* سطر التغطية: كام الطبقة اتكبّرت عشان الكورنرات تفضل مليانة، وهل وصلنا للسقف */
+  const _ci=coverInfo();
+  const covRow=!_ci?"":(_ci.capped
+   ?`<div id="c3cov" style="font-size:10.5px;color:#fbbf24;margin-top:6px;line-height:1.45">⚠️ المدار ${Math.round(_ci.ang)}° أوسع من اللي طبقة مسطّحة تغطيه${_ci.need>=399?"":" (محتاج ×"+_ci.need.toFixed(1)+")"} — التكبير وقف عند ×${_ci.k.toFixed(2)} والكورنرات هتبان.${_ci.safeAng!=null?(" أقصى مدار آمن للطبقة دي ≈"+Math.round(_ci.safeAng)+"°."):""} قلّل المدار أو كبّر الطبقة بنفسك.</div>`
+   :`<div id="c3cov" style="font-size:10.5px;color:#7dd3a0;margin-top:6px">الكورنرات مليانة — الطبقة مكبّرة ×${_ci.k.toFixed(2)} (أقصى مدار في الكليب ${Math.round(_ci.ang)}°)</div>`);
   const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`;
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
@@ -10268,6 +10369,7 @@ const CAM3=(()=>{
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3af" ${afOn()?"checked":""}> تركيز تلقائي — الفوكس يتبع الكليب اللي الكاميرا رايحة عليه</label>
   <div id="c3fz" style="font-size:10.5px;color:#8b9bb8;margin-top:2px">${afOn()?("الفوكس دلوقتي على: "+((LASTFOCUS.name||"—")+" · Z "+Math.round(LASTFOCUS.z))):("فوكس ثابت على Z "+Math.round(+cm.dofF||0))}</div>
+  ${covRow}
   ${Object.keys(PR).filter(k=>LKEYS.indexOf(k)<0&&k!=="lr"&&k!=="lg"&&k!=="lb"&&k!=="dofAF").map(row).join("")}
   <div class="ds-sect" style="margin:10px 0 0;font-size:11px;color:#9fb0cf">إضاءة 3D</div>
   <div style="display:flex;gap:6px;align-items:center;margin-top:5px"><input type="color" id="c3lc" value="${lhex}" title="لون الإضاءة" style="width:46px;height:30px;padding:0;border-radius:8px;background:none;border:1px solid #ffffff26;flex:0 0 auto"><button class="ds-btn" id="c3lp" style="flex:1;font-size:10.5px">إضاءة جانبية</button><button class="ds-btn" id="c3lo" style="flex:1;font-size:10.5px">إطفاء</button></div>
@@ -10398,7 +10500,7 @@ const CAM3=(()=>{
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX}
 })();
 window.CAM3=CAM3;
 ;
