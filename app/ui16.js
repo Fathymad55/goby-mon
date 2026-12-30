@@ -420,6 +420,7 @@
   setInterval(function () {
     keepCssLast(); applyCols();
     try { applySet(); } catch (e) {}
+    try { watchExport(); } catch (e) {}
     var lib = byId("lib");
     if (lib && !byId("uiCats")) renderLib();
     if (!byId("uTopBar")) { var t = byId("top"); if (t) { t.__ui16 = 0; buildTop(); } }
@@ -447,9 +448,6 @@
       document.body.classList.toggle("u-noanim", !+SET.anim);
       if (window.S) { try { S.vol = +SET.vol; S.mute = !!+SET.mute; } catch (e) {} }
       try { if (typeof pqSet === "function" && Math.abs((window.S ? S.q : 0) - SET.quality) > 0.01) pqSet(+SET.quality, true); } catch (e) {}
-      /* إعدادات التصدير مش بتتطبق من هنا: applySet بتتنادى كل ٩٠٠ مللي، وكانت
-         بترجّع خانات نافذة التصدير (المدى، الجودة، المقاس) لقيم الإعدادات كل
-         أقل من ثانية، فتلمس شغل المستخدم. بتتطبق مرة واحدة عند فتح النافذة. */
       try {
         if (typeof lang !== "undefined" && lang && SET.lang !== lang) {
           var bl = byId("bLang"); if (bl) bl.click();
@@ -466,36 +464,34 @@
       if (mul && String(mul.value) !== m) { mul.value = m; mul.dispatchEvent(new Event("input", { bubbles: true })); mul.dispatchEvent(new Event("change", { bubbles: true })); }
       if (k && SET.expKind && k.value !== SET.expKind) { k.value = SET.expKind; k.dispatchEvent(new Event("change", { bubbles: true })); }
       if (nm && SET.expName && !nm.value) { nm.value = SET.expName; nm.dispatchEvent(new Event("change", { bubbles: true })); }
-      var rw = byId("exResW"), rh = byId("exResH"), rr = byId("exRange");
+      var rw = byId("exResW"), rh = byId("exResH");
       if (rw && rh && SET.expRes) {
         var q = String(SET.expRes).split("x");
         if (String(rw.value) !== q[0]) { rw.value = q[0]; rw.dispatchEvent(new Event("input", { bubbles: true })); rw.dispatchEvent(new Event("change", { bubbles: true })); }
         if (String(rh.value) !== q[1]) { rh.value = q[1]; rh.dispatchEvent(new Event("input", { bubbles: true })); rh.dispatchEvent(new Event("change", { bubbles: true })); }
       }
-      if (rr) { var want = SET.expRange === "range"; if (rr.checked !== want) { rr.checked = want; rr.dispatchEvent(new Event("change", { bubbles: true })); } }
+
     } catch (e) {}
   }
-  function hookExport() {
-    if (window.__ui16exp) return;
-    window.__ui16exp = 1;
-    /* إعدادات التصدير بتتطبق مرة واحدة لحظة ما النافذة تفتح، ومش بتلمس أي خانة بعد كده.
-       قبل كده كانت بتتنفذ كمان بعد الضغط على «ابدأ التصدير» وعلى ٤ مؤقتات، فكانت
-       بترجّع «تصدير جزء فقط» لأول ما المستخدم يعلّمها — والتصدير يطلع المشروع كله. */
-    var done = false;
-    document.addEventListener("click", function (e) {
-      var b = e.target && e.target.closest && e.target.closest("#bExp");
-      if (!b) return;
-      done = false;
-      [120, 450].forEach(function (t) {
-        setTimeout(function () {
-          if (done) return;
-          var d = byId("expDlg");
-          if (!d || d.classList.contains("hide")) return;
-          applyExport(); done = true;
-        }, t);
+  /* الإعدادات بتتطبق مرة واحدة لحظة ما نافذة التصدير تتفتح — مش كل شوية،
+     ومش بنلمس «نطاق التصدير» خالص لأنه قرار المستخدم لكل تصدير. */
+  var expWasOpen = false;
+  function watchExport() {
+    var d = byId("expDlg");
+    if (!d) return;
+    /* #expDlg عنصر div بيتفتح بـdisplay:flex — مش <dialog> */
+    var cs = getComputedStyle(d);
+    var open = !!(d.open || d.hasAttribute("open") || (cs.display !== "none" && cs.visibility !== "hidden" && d.getBoundingClientRect().height > 20));
+    if (open && !expWasOpen) {
+      expWasOpen = true;
+      /* مرتين بس بعد الفتح: النافذة بتحط بريسيتها الافتراضي بعد أول لحظة */
+      [160, 700].forEach(function (t) {
+        setTimeout(function () { try { applyExport(); } catch (e) {} }, t);
       });
-    }, true);
+    }
+    if (!open) expWasOpen = false;
   }
+  function hookExport() { watchExport(); }
 
   function applyCanvas() {
     try {
@@ -587,7 +583,6 @@
       p.appendChild(row("الصيغة", sel([["mp4", "MP4"], ["webm", "WebM"], ["mov", "MOV"], ["mkv", "MKV"], ["wav", "WAV"], ["mp3", "MP3"]], SET.expKind || "mp4", function (v) { SET.expKind = v; }), "بتتطبق على نافذة التصدير"));
       p.appendChild(row("جودة التصدير", sel([["high", "عالية (100%)"], ["mid", "متوسطة (75%)"], ["low", "سريعة (50%)"]], SET.expQuality, function (v) { SET.expQuality = v; }), "بتتطبق على نافذة التصدير"));
       p.appendChild(row("دقة التصدير", sel([["1920x1080", "1080p"], ["2560x1440", "1440p"], ["3840x2160", "4K"], ["1080x1920", "رأسي 1080×1920"]], SET.expRes || "1920x1080", function (v) { SET.expRes = v; }), "بتتطبق على نافذة التصدير"));
-      p.appendChild(row("نطاق التصدير", sel([["all", "المشروع كله"], ["range", "المقطع المحدد"]], SET.expRange || "all", function (v) { SET.expRange = v; })));
       p.appendChild(row("فتح المجلد بعد التصدير", sw(SET.openFolder, function (v) { SET.openFolder = v; }), "في نسخة الديسكتوب"));
       p.appendChild(row("مكان الحفظ", V("مجلد التنزيلات"), "بيتحدد من المتصفح"));
       p.appendChild(row("", btn("افتح نافذة التصدير", function () { var b = byId("bExp"); if (b) b.click(); }, true)));
