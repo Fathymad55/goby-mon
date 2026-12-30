@@ -6475,7 +6475,7 @@ function hideLabels(){
   else{const lbl=(b.dataset.tip||b.textContent||"").trim();if(lbl){b.dataset.tip=lbl;b.dataset.sc=""}}
   const _tip=(b.dataset.tip||b.title||b.textContent||"").trim();const al=(_tip||"زر")+(b.dataset.sc?" ("+b.dataset.sc+")":"");b.setAttribute("aria-label",al);if(!b.title)b.title=al;
   [...b.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.trim()){const sp=document.createElement("span");sp.className="tlb";sp.textContent=n.textContent;n.replaceWith(sp)}});
-  b.classList.add("ib")})}
+  if(b.querySelector(".ic"))b.classList.add("ib");else b.classList.remove("ib")})}
 function chromeSet(id,text,badge){const b=document.getElementById(id);if(!b)return;
  let st=badge;if(st==null){const p=String(text).split(":");st=p.length>1?p.slice(1).join(":").trim():String(text).trim()}
  let bd=b.querySelector(".bdg");if(!bd){bd=document.createElement("i");bd.className="bdg";b.appendChild(bd)}

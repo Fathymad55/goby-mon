@@ -74,10 +74,28 @@
 #tl #names .lrow .rz:hover::after{background:#6c8cff}
 /* خط المسار اللي بتسحب عليه — عشان يبان إن أي عنصر ينفع على أي مسار */
 #lanes .lane.tcDrop{background:linear-gradient(#2b3a5c,#233049)!important;box-shadow:inset 0 0 0 1px #6c8cff88}
+/* (٦) شريط أدوات التايم لاين: سطر واحد وارتفاع ثابت في العربي والإنجليزي */
+/* html body قبلها عشان تكسب أي قاعدة تانية بـ!important (زي layoutfit) */
+html body #tlbar{flex-wrap:nowrap!important;height:34px!important;min-height:34px!important;max-height:34px!important;
+  overflow:visible!important;align-items:center!important;row-gap:0!important;padding-top:0!important;padding-bottom:0!important}
+html body #tlbar>button{flex:0 0 auto!important;height:26px!important;min-height:26px!important;max-height:26px!important;
+  padding:0 8px!important;font-size:11.5px!important;line-height:1!important;white-space:nowrap!important;margin:0 1px!important}
+html body #tlbar>button .tlb{font-size:11.5px!important;line-height:1!important}
+html body #tlbar #zoom{flex:0 1 118px!important;min-width:64px!important;height:18px!important;margin:0 2px!important}
+html body #tlbar #cnt{flex:0 0 auto!important;font-size:10.5px!important;white-space:nowrap!important}
+html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-size:14px!important;font-weight:800!important}
+#tlCamMore{position:fixed;z-index:80;background:#1b1f29;border:1px solid #39405a;border-radius:11px;
+  box-shadow:0 16px 38px #000b,0 0 0 1px #ffffff0f inset;padding:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;max-width:min(560px,calc(100vw - 24px));font:12px/1.2 Cairo,system-ui,sans-serif;direction:inherit}
+#tlCamMore .h{grid-column:1/-1;font-size:11px;color:#93a0bd;font-weight:700;padding:1px 3px 4px;border-bottom:1px solid #2c3247;margin-bottom:2px}
+#tlCamMore button{height:29px;border-radius:8px;background:#262c3b;border:1px solid #3a4157;color:#e7ebf3;
+  font:700 11.5px/1 Cairo,system-ui,sans-serif;padding:0 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#tlCamMore button:hover{background:#33405c;border-color:#5a6cff}
+#tlCamMore button:disabled{opacity:.4;cursor:default}
 /* شريط موجة صوت كليب الفيديو (تحت المصغرات) */
 #lanes .clip.haswv{--wv:1}
 `;
-  document.head.appendChild(css);
+  (document.body || document.head).appendChild(css);
 
   /* ================================================================
    * ١) السكرول: LTR + ضمان إننا بنبدأ من 0:00
@@ -380,9 +398,139 @@
   try { hdrBuild(); } catch (e) {}
   setTimeout(function () { try { hdrBuild(); } catch (e) {} }, 60);
 
+
+  /* ================================================================
+   * ٦) شريط أدوات التايم لاين: سطر واحد + قائمة منسدلة للي مبياخدش مكان
+   * ----------------------------------------------------------------
+   * العربي أطول من الإنجليزي، فالشريط كان بيلف سطرين (فرق ٢٧px في ارتفاع
+   * التايم لاين). هنا: الارتفاع ثابت ٣٤px، والأزرار اللي مش بتدخل مكان
+   * بتتحول لقائمة فوق الشريط، بتقفل أول ما تختار منها حاجة.
+   * ================================================================ */
+  var bar = document.getElementById('tlbar');
+  var HID = [];               /* ids اللي إحنا خفيناها عشان تروح للقائمة */
+  /* أقل الأزرار أهمية الأول: تتشال للقائمة بس لما المساحة ما تكفيش */
+  var DROP = ['bUng', 'bGrp', 'bAfx', 'bAst', 'bMark', 'bTL', 'bTR', 'bRip', 'bDup', 'bDel',
+              'bKeys', 'nw-dial', 'bSnapT', 'bText', 'nw-box', 'bFit', 'cnt',
+              'bAddA', 'bAddV', 'bZi', 'bZo', 'zoom', 'bSplit'];
+
+  function barKids() {
+    return [].slice.call(bar.children).filter(function (e) {
+      return e.tagName === 'BUTTON' || (e.id && e.id !== '');
+    });
+  }
+  /* قياس صريح: مجموع عرض الأزرار الظاهرة + هوامشها، بدل scrollWidth
+     (اللي بيتلخبط لما يكون اتجاه الشريط RTL والمحتوى LTR) */
+  function contentWidth() {
+    var w = 0;
+    barKids().forEach(function (el) {
+      if (el.style.display === 'none' || !el.getBoundingClientRect) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width) return;
+      var cs = getComputedStyle(el);
+      w += r.width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+    });
+    return w;
+  }
+  function overflowing() { return contentWidth() > bar.clientWidth - 6; }
+
+  function layoutBar() {
+    if (!bar || !bar.children.length) return;
+    HID = [];
+    /* ١) نظهر كل حاجة الأول: على ١٩٢٠ كل الأدوات بتدخل في سطر واحد زي الأصل */
+    barKids().forEach(function (el) {
+      if (el.id === 'tlMore') return;
+      el.style.display = ''; delete el.dataset.tlcamHide;
+    });
+    var moreBtn = document.getElementById('tlMore');
+    if (moreBtn) moreBtn.style.display = 'none';
+    /* ٢) طالما فيه زيادة: نشيل الأقل أهمية ونحطها في القائمة */
+    for (var i = 0; i < DROP.length && overflowing(); i++) {
+      var el = document.getElementById(DROP[i]);
+      if (el && el.parentNode === bar && el.style.display !== 'none') {
+        el.style.display = 'none'; el.dataset.tlcamHide = '1'; HID.push(el.id);
+      }
+    }
+    /* ٤) زر «⋯» بيظهر بس لو فيه حاجة جوه القائمة */
+    var more = document.getElementById('tlMore');
+    if (more) more.style.display = HID.length ? '' : 'none';
+  }
+
+  var panel = null;
+  function closeMore() {
+    if (panel) { panel.remove(); panel = null; }
+  }
+  function openMore() {
+    closeMore();
+    var more = document.getElementById('tlMore');
+    if (!more || !HID.length) return;
+    panel = document.createElement('div');
+    panel.id = 'tlCamMore';
+    panel.setAttribute('dir', (document.documentElement.getAttribute('dir') === 'rtl') ? 'rtl' : 'ltr');
+    var head = document.createElement('div');
+    head.className = 'h';
+    head.textContent = 'أدوات التايم لاين';
+    panel.appendChild(head);
+    HID.forEach(function (id) {
+      var src = document.getElementById(id);
+      if (!src) return;
+      var b = document.createElement('button');
+      var txt = (src.textContent || '').trim() || (src.title || id);
+      b.textContent = txt;
+      b.title = src.title || txt;
+      b.disabled = !!src.disabled;
+      b.onclick = function () {
+        try { src.click(); } catch (e) {}
+        closeMore();
+        setTimeout(layoutBar, 0);
+      };
+      panel.appendChild(b);
+    });
+    document.body.appendChild(panel);
+    /* فوق الشريط، وملزوق في حافته */
+    var br = bar.getBoundingClientRect();
+    var ph = panel.offsetHeight || 120;
+    panel.style.left = Math.max(6, Math.min(br.left + 4, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+    /* فوق الشريط لو فيه مكان، وإلا تحت الشريط (زي كمتازيا) */
+    var top = br.top - ph - 6;
+    if (top < 6) top = Math.min(window.innerHeight - ph - 6, br.bottom + 6);
+    panel.style.top = Math.max(6, top) + 'px';
+    setTimeout(function () {
+      document.addEventListener('pointerdown', outside, true);
+      document.addEventListener('keydown', onEsc, true);
+    }, 0);
+  }
+  function outside(e) {
+    if (panel && !panel.contains(e.target) && e.target.id !== 'tlMore') closeMore();
+  }
+  function onEsc(e) { if (e.key === 'Escape') closeMore(); }
+
+  if (bar) {
+    var moreBtn = document.getElementById('tlMore');
+    if (!moreBtn) {
+      moreBtn = document.createElement('button');
+      moreBtn.id = 'tlMore';
+      bar.appendChild(moreBtn);
+    }
+    moreBtn.textContent = '⋯';
+    moreBtn.title = 'بقية أدوات التايم لاين';
+    moreBtn.style.order = '6';
+    moreBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (panel) closeMore(); else openMore(); };
+    bar.addEventListener('click', function () { setTimeout(layoutBar, 30); });
+    window.addEventListener('resize', function () { setTimeout(layoutBar, 60); });
+    if (window.I18N && I18N.on) { try { I18N.on(function () { setTimeout(layoutBar, 80); }); } catch (e) {} }
+    var _bLangBtn = document.getElementById('bLang');
+    if (_bLangBtn) _bLangBtn.addEventListener('click', function () { setTimeout(layoutBar, 250); });
+    layoutBar();
+    setTimeout(layoutBar, 300);
+    setTimeout(layoutBar, 1200);
+    setTimeout(layoutBar, 2500);
+  }
+
   window.TLCAM = {
     zoomAtCursor: zoomAtCursor,
     hdr: hdrBuild,
-    get version() { return '1.0'; }
+    bar: layoutBar,
+    barOpen: openMore,
+    get version() { return '1.1'; }
   };
 })();
