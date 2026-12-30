@@ -14,7 +14,7 @@ const APP = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'ap
 const ORDER = {
   b5: ["expsess.js", "sfx.js", "models3d.js", "plates.js", "bus.js", "busedit.js", "busindex.js", "busscene.js", "busmedia.js", "asstdict.js", "assistprofile.js", "assistcraft.js", "assistcaps.js", "assistant.js", "relay-client.js", "bridge.js", "app.js", "modload.js", "fxchain.js", "gradeassist.js", "subjectmask.js", "amask.js", "ffimp.js", "proxy.js", "pvzoom.js", "mb.js", "projinfo.js", "layoutfit.js", "facecore.js", "facepuppet.js", "facepuppet-track.js", "objtrack.js", "otrk-ui.js", "ttsui.js", "asr.js", "tlgest.js", "pstore.js", "vmask.js", "cam3d.js", "cam3presets.js", "worklog.js", "depthstack.js", "expguard.js", "expres.js", "physx.js", "app.tail.js"],
   b6: ["cards.js", "perf.js", "fxpackui.js", "p2d.js", "settings.js", "edit2.js", "edit3.js", "edit4.js", "edit5.js", "edit6.js", "edit7.js", "edit8.js", "draw.js", "edit9.js", "viz.js", "edit10.js", "kfx.js", "matte.js", "mpath.js", "kcurve.js", "assx.js", "sizeest.js", "lutx.js", "scenedet.js", "autocut.js", "beats.js", "noise.js", "remux.js", "freeze.js", "groups.js", "safeareas.js", "nested.js", "parent.js", "mods.js", "a12.js", "audiofx.js", "mg.js", "mp.js", "cv.js", "presets.js", "st-core.js", "st-cpp3d.js", "st-letters3d.js", "animimg.js", "toolmedia.js", "phys2d.js", "st-phys2d.js"],
-  b9: ['expv3.js']
+  b9: ['expv3.js', 'efx-ae.js']
 };
 const HEADER = n => `/* ==== ${n} ==== */\n`;
 function read(p){ return fs.readFileSync(path.join(APP, p), 'utf8'); }
