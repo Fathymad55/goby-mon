@@ -52,7 +52,8 @@ function createWin(){
   }catch(e){}
   win=new BrowserWindow({width:WW,height:WH,minWidth:MW,minHeight:MH,center:true,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
-  win.loadFile(path.join(__dirname,"app","index.html"));
+  /* مقياس الأداء: --perfbench بيفتح البرنامج على وضع القياس (?perfbench=1). من غيره مفيش أي تغيير. */
+  win.loadFile(path.join(__dirname,"app","index.html"), process.argv.indexOf("--perfbench")>=0?{query:{perfbench:"1"}}:undefined);
   if(SELFTEST){
     let stStarted=false;
     const stGo=(why)=>{if(stStarted)return;stStarted=true;

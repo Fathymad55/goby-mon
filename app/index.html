@@ -762,6 +762,8 @@ html[dir=rtl] #lib #grid{width:100%!important;max-width:100%!important;overflow-
 <script defer src="_b/b9.js"></script>
 <script defer src="perf-lazy.js"></script>
 <script defer src="perf-ram.js"></script>
+<!-- مقياس الأداء للمستخدم: بيتحمّل بس لو العنوان فيه ?perfbench=1 (صفر تأثير على التشغيل العادي) -->
+<script>if(/[?&]perfbench=1/.test(location.search)){var _pbs=document.createElement("script");_pbs.src="gm-perfbench.js";_pbs.defer=true;document.head.appendChild(_pbs)}</script>
 <script defer src="perf-exp.js"></script>
 <script defer src="capstudio.js"></script>
 <script defer src="gm-templates-hub.js"></script>
