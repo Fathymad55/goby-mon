@@ -1231,7 +1231,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     نفسها)، فالموديل ما كانش بيحمّل خالص. بنجرّب الاتنين. */
  const mpRoot=()=>{try{return new URL(MP_DIR,document.baseURI).href}catch(e){return MP_DIR}};
  const WASM_DIRS=()=>{const r=mpRoot().replace(/\/+$/,"");return [r,r+"/wasm"]};
- const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1.5,erode:0,despill:1,bg:'#101820',ready:0};
+ const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1.5,erode:0,despill:1,bg:'',ready:0};
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';
 
  /* ---- فيديو: ماسك مسبق الحساب في worker (بره الـmain thread) ---- */
@@ -1330,14 +1330,16 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
       /* الحقيقة هي categoryMask (غير صفر = الشخص، متأكد بالقياس على الصور).
          قناة الثقة كانت بتطلع احتمال الخلفية في الموديل ده، فاستخدامها مباشرة
          كان بيقلب القناع. بنستخدمها بس لو الكاتيجوري مش موجود. */
-      let cp=null;
-      if(r.categoryMask&&r.categoryMask.width===oc.width){
+      let cp=null,cpw=0,cph=0;
+      if(r.categoryMask){
        const u=r.categoryMask.getAsUint8Array();cp=new Uint8Array(u.length);
        for(let k=0;k<u.length;k++)cp[k]=u[k]?0:255;
-      }else if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=1-a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
+       cpw=r.categoryMask.width;cph=r.categoryMask.height;
+      }else if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}  /* قناة الثقة = احتمال الشخص */
+       cpw=c.width;cph=c.height}
       if(cp)dropSmall(cp,oc.width,oc.height,0.004);
       const changed=d.fill&&cp&&c&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
-      self.postMessage({t:'mask',i:d.i,changed,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
+      self.postMessage({t:'mask',i:d.i,changed,mw:cpw,mh:cph,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
    const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    wk=new Worker(u,{type:'module'});
@@ -1446,7 +1448,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   try{v.pause()}catch(e){}
   const w=await wkBoot();
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-  const masks=new Array(n);let i=0,bad=0,filled=0;
+  const masks=new Array(n);let i=0,bad=0,filled=0,mw0=0,mh0=0;
   const doFill=fillOn;
   for(;i<n;i++){
    if(shouldStop&&shouldStop())throw new Error('__CANCEL__');
@@ -1466,6 +1468,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     });
     const arr=m&&m.m?new Uint8Array(m.m):null;
     let nz=0;if(arr)for(let k=0;k<arr.length;k+=7){if(arr[k]>8)nz++}
+    if(m&&m.mw&&!mw0){mw0=m.mw;mh0=m.mh}
     if(arr&&nz*7>arr.length*0.01){masks[i]=arr;if(m.changed)filled++;break}
     masks[i]=arr||null;
     await new Promise(function(r){setTimeout(r,120)});
@@ -1473,7 +1476,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    if(!masks[i]||masks[i].every(function(x){return x<=8}))bad++;
    if(onProg)onProg((i+1)/n);
   }
-  vMasks=masks;vMeta={fps:fps,w:W,h:H,n:n,bad:bad,filled:filled};
+  vMasks=masks;vMeta={fps:fps,w:W,h:H,mw:mw0||W,mh:mh0||H,n:n,bad:bad,filled:filled};
   return vMeta;
  }
  /* تقليم الحافة: بنقشّر الماسك بكسل أو اتنين من برّه قبل التكبير،
@@ -1597,6 +1600,17 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     منفصل على البسط والمقام (normalized convolution) على دقة صغيرة. */
  const BGC=document.createElement('canvas');
  function bgField(srcImg,al,w,h,W,H){
+  /* الحقل ناعم بطبيعته، فبنحسبه على 320 بكسل بالكتير — على الدقة الكاملة
+     كان بياكل ذاكرة ضخمة والريندرر بيقع عند التصدير 1080p. */
+  const cap=320;
+  if(Math.max(w,h)>cap){
+   const k=cap/Math.max(w,h);
+   const w2=Math.max(8,Math.round(w*k)),h2=Math.max(8,Math.round(h*k));
+   const al2=new Uint8Array(w2*h2);
+   for(let y=0;y<h2;y++){const sy=Math.min(h-1,Math.floor(y*h/h2));
+    for(let x=0;x<w2;x++)al2[y*w2+x]=al[Math.min(w-1,Math.floor(x*w/w2))+sy*w]}
+   al=al2;w=w2;h=h2;
+  }
   const c=document.createElement('canvas');c.width=w;c.height=h;
   const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(srcImg,0,0,w,h);
   const d=g.getImageData(0,0,w,h).data,N=w*h;
@@ -1725,6 +1739,8 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   gf.filter='none';
   return AFIN;
  }
+ let sidN=0;
+ const stillCache={key:'',cv:document.createElement('canvas')};
  function base(){ return (document.baseURI||location.href).replace(/[^/]*$/,''); }
  async function init(){
   if(seg)return seg;
@@ -1748,7 +1764,14 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    if(last)throw last;
    return seg;
   })();
-  try{ return await loading; }catch(e){ err=String((e&&e.message)||e); loading=null; throw e; }
+  try{ return await loading; }catch(e){
+   const raw=String((e&&(e.message||e.type))||e);
+   let webgl=false;
+   try{const c=document.createElement('canvas');webgl=!!(c.getContext('webgl2')||c.getContext('webgl'))}catch(_){}
+   err=webgl?('الملفات أو الـwasm مش قادرين يتحمّلوا: '+raw)
+     :('جهازك مش بيدعم WebGL المطلوب لإزالة الخلفية (شغّل تسريع الرسومات) — '+raw);
+   loading=null; throw new Error(err);
+  }
  }
 
  function loadImg(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error('image_load_failed')); im.src=src; }); }
@@ -1758,17 +1781,20 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   if(maskCache&&maskKey===key)return maskCache;
   const res=seg.segment(srcCanvas);
   const conf=res.confidenceMasks&&res.confidenceMasks[0];
-  let data=conf?conf.getAsFloat32Array():null;
-  /* categoryMask هو المرجع (غير صفر = الشخص) — قناة الثقة في الموديل ده
-     احتمال الخلفية، فاستخدامها لوحدها بيقلب القناع. */
+  /* المقاس لازم ييجي من نفس الماسك اللي بنقراه. قبل كده كنا بنقرا
+     categoryMask بمقاس confidenceMask — ولما المقاسين يختلفوا القراية
+     بتتزحلق وبتطلع مستطيلات بدل حدود الشخص. */
+  let data=null,mw=0,mh=0;
   if(res.categoryMask){
-   const u=res.categoryMask.getAsUint8Array(),f3=new Float32Array(u.length);
-   for(let k=0;k<u.length;k++)f3[k]=u[k]?0:1;
-   data=f3;
+   const u=res.categoryMask.getAsUint8Array();
+   mw=res.categoryMask.width;mh=res.categoryMask.height;
+   data=new Float32Array(u.length);
+   for(let k=0;k<u.length;k++)data[k]=u[k]?0:1;   /* غير صفر = خلفية */
+  }else if(conf){
+   data=conf.getAsFloat32Array();mw=conf.width;mh=conf.height;
+  }else{
+   mw=srcCanvas.width;mh=srcCanvas.height;data=new Float32Array(mw*mh);
   }
-  /* قناة الثقة مش مضمون إنها الشخص — بنحددها من categoryMask */
-
-  const mw=conf?conf.width:srcCanvas.width, mh=conf?conf.height:srcCanvas.height;
   const out=document.createElement('canvas'); out.width=mw; out.height=mh;
   const og=out.getContext('2d'); const im=og.createImageData(mw,mh);
   const s=Math.max(0.01,Math.min(1,strength==null?0.6:strength));
@@ -1817,9 +1843,18 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    note(g,W,H,err?('الموديل مش اشتغل: '+String(err).slice(0,70)):'دوس «شيل الخلفية» لتشغيل الموديل');
    return;
   }
+  /* للصور: النتيجة ثابتة طول ما الإعدادات والمقاس ما اتغيروش، فبنكاش الطبقة
+     النهائية. من غير الكاش كانت المعاينة تعيد الحساب ٦٠ مرة في الثانية
+     والتصدير يفضل يلف على نفس الشغل. */
+  if(srcImg&&!srcImg.__sid)try{srcImg.__sid='s'+(++sidN)}catch(e){}
+  const stKey=ma?null:['L',W,H,srcImg.__sid||'',p.strength,p.feather,p.erode,p.despill,p.bg].join('|');
+  if(stKey&&stillCache.key===stKey){
+   if(p.bg){ g.fillStyle=p.bg; g.fillRect(0,0,W,H); }
+   g.drawImage(stillCache.cv,0,0); return;
+  }
   const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
   sc.getContext('2d').drawImage(srcImg,0,0,W,H);
-  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.w)||W,(vMeta&&vMeta.h)||H,p.strength,0):maskFor(sc,p.strength,p.feather,0);
+  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.mw)||(vMeta&&vMeta.w)||W,(vMeta&&vMeta.mh)||(vMeta&&vMeta.h)||H,p.strength,0):maskFor(sc,p.strength,p.feather,0);
   const alpha=alphaAt(mask,W,H,p.feather,p.erode);
   if(matteOnly){
    g.fillStyle='#000'; g.fillRect(0,0,W,H); g.drawImage(alpha,0,0,W,H); return;
@@ -1842,6 +1877,8 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     unmixEdge(layer,Bf,W,H);
    }catch(e){}
   }
+  if(stKey){stillCache.key=stKey;stillCache.cv.width=W;stillCache.cv.height=H;
+   const sc2=stillCache.cv.getContext('2d');sc2.clearRect(0,0,W,H);sc2.drawImage(layer,0,0);}
   g.drawImage(layer,0,0);
  }
 
@@ -1894,7 +1931,19 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     if(v.readyState>=1)go();else v.addEventListener('loadedmetadata',go,{once:true});
     return;
    }
-   const r=new FileReader(); r.onload=()=>ctx.set({src:r.result,vsrc:''}); r.readAsDataURL(f); };
+   const r=new FileReader();
+   r.onload=()=>{
+    /* المقاس لازم ياخد نسبة الصورة نفسها — قبل كده الصورة كانت بتتمدد على
+       كانفس 1280×720 فالشخص يطلع عريض في المعاينة والتصدير. */
+    const im=new Image();
+    im.onload=()=>{
+     const maxSide=1280,k=Math.min(1,maxSide/Math.max(im.naturalWidth,im.naturalHeight));
+     ctx.set({src:r.result,vsrc:'',w:Math.round(im.naturalWidth*k),h:Math.round(im.naturalHeight*k)});
+    };
+    im.onerror=()=>ctx.set({src:r.result,vsrc:''});
+    im.src=r.result;
+   };
+   r.readAsDataURL(f); };
   const st=document.createElement('span'); st.id='bcStat'; st.style.cssText='font:700 12px CairoSB,sans-serif;color:#9fb3c8';
   const rng=document.createElement('input'); rng.type='range'; rng.id='bcStr'; rng.min='1'; rng.max='100'; rng.value=String(Math.round((p.strength==null?0.6:p.strength)*100));
   rng.style.cssText='flex:1;min-width:120px';
@@ -1922,7 +1971,12 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    l.appendChild(c); l.appendChild(document.createTextNode(label)); return l; };
   const bgLab=document.createElement('label'); bgLab.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
   const bg=document.createElement('input'); bg.type='color'; bg.value=p.bg||'#101820'; bg.oninput=()=>ctx.set({bg:bg.value});
-  bgLab.appendChild(document.createTextNode('خلفية بديلة')); bgLab.appendChild(bg);
+  const trLab=document.createElement('label'); trLab.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
+  const tr=document.createElement('input'); tr.type='checkbox'; tr.checked=!p.bg; tr.style.cssText='width:15px;height:15px;accent-color:#2f7d5b;cursor:pointer';
+  tr.title='الشفافية بتتحفظ في PNG — الفيديو MP4 مابيدعمش شفافية';
+  tr.onchange=()=>ctx.set({bg:tr.checked?'':(bg.value||'#101820')});
+  trLab.appendChild(tr); trLab.appendChild(document.createTextNode('خلفية شفافة'));
+  box.appendChild(trLab);
   box.appendChild(mkChk('عرض المات','matte'));
   box.appendChild(mkChk('إزالة الهالة الفاتحة','despill'));
   {const el=document.createElement('label');el.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
@@ -1982,7 +2036,6 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  var fillOn=true;
  window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}},setFill:function(v){fillOn=!!v;return fillOn},getFill:function(){return fillOn}};
 })();
-;
 /* ==== st-facepuppet.js ==== */
 /* st-facepuppet.js — أداة «وش بيتكلم»: تختار صورة وش + ملف صوت، والفم بيتحرك مع الكلام لوحده،
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */

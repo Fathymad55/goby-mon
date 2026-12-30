@@ -125,7 +125,7 @@ async function mpCut(el,opt){
  if(conf){
   try{
    const inv=mpPersonInverted(conf.getAsFloat32Array(),conf.width,conf.height,res.categoryMask);
-   A=mpAlpha(conf.getAsFloat32Array(),conf.width,conf.height,w,h,opt.threshold,opt.feather,true); /* القناة احتمال الخلفية */
+   A=mpAlpha(conf.getAsFloat32Array(),conf.width,conf.height,w,h,opt.threshold,opt.feather,false); /* القناة = احتمال الشخص (مقاس ٨٧٥×١٣١٣: 1 في الوش و0 في الركن) */
   }catch(e){A=null}
  }
  if(!A){
