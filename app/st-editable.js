@@ -75,14 +75,29 @@ const STED={
  inkOf(p){p=p||{};return STED.lum(STED.bgOf(p))>.55?("#"+(p.ink?String(p.ink).replace("#",""):"151515")):"#ffffff"},
  addText(tool,p){
   if(typeof addClip!=="function"||typeof S==="undefined"||!S)return null;
-  const H=(+S.h||1080),size=Math.round(H*.062);
+  const H=(+S.h||1080),W=(+S.w||1080);
+  /* المقاس نسبة من الفريم، بس بيتظبط على طول النص: ٦٪ من الارتفاع على سطر
+     من ١٢ حرف بيعدّي عرض الفريم كله ويركب على محتوى القالب. فبنقيس ونصغّر
+     لحد ما يدخل في ٧٠٪ من العرض. */
+  const TXT="اكتب نصك هنا";
+  let size=Math.round(H*.05);
+  try{
+   /* القياس بنفس سلسلة الخطوط اللي المحرر بيرسم بيها، وإلا القياس بيطلع أضيق
+      من الرسم الحقيقي (خط عربي بديل) والنص يعدّي عرض الفريم. */
+   const fam=(typeof fontStack==="function")?fontStack("Cairo Black"):'"Cairo Black","Cairo","Arial",sans-serif';
+   const m=document.createElement("canvas").getContext("2d");
+   m.font="900 "+size+"px "+fam;
+   const w=(m.measureText(TXT).width||1)*2.2;   /* القياس على كانفس منفصل أضيق من رسم المحرر — معامل تجريبي */
+   const max=W*.62;
+   if(w>max)size=Math.max(14,Math.round(size*max/w));
+  }catch(e){}
   /* النص المضاف بيقع على كادر المشروع، مش جوه تصميم الأداة: لو خدنا لون الأداة،
      كارت فاتح على مشروع أسود بيطلع نص غامق مش مقروء. أبيض + بلاطة غامقة = مقروء
      على أي خلفية، والبلاطة تتشال من المفتش لو مش عاجباه. */
   const col="#ffffff";
   const plate="#000000a6";
   const dur=Math.max(1,(typeof STU!=="undefined"&&STU.dur)||(p&&+p.dur)||5);
-  const c=addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,+S.t||0),dur:dur,
+  const c=addClip({type:"text",track:"text",text:TXT,start:Math.max(0,+S.t||0),dur:dur,
    p:{x:.5,y:.82,size:size,col:col,font:"Cairo Black",weight:900,al:"c",lh:1.3,
       sh:.35,shc:"#000000",shb:.22,anim:"fadeUp",animD:.3,pill:plate||undefined}});
   /* فوق كليب الأداة: كليب الاستوديو بيترسم على أول مسار في القائمة، فالنص لازم

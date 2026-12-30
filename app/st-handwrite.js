@@ -195,7 +195,10 @@
   /* سن القلم في مساحة الشاشة بعد الكاميرا */
   if (scene.pen && +p.pen) {
    const px = scene.pen.x * cam.s + cam.tx, py = scene.pen.y * cam.s + cam.ty;
-   const ps = Math.max(3, scene.px * .07 * (+p.penSize || 1) * cam.s);
+   /* الوزن في أداة الكتابة اليدوية = سماكة القلم: مفيش fillText هنا، الحروف
+     بتترسم خطوط، فوزن الخط مابيتأثرش. wgt من ٦٠ لـ٢٠٠ بيضخّم/يرقّق القلم. */
+  const wgtK = Math.pow(Math.max(0.4, Math.min(2.5, (+p.wgt || 100) / 100)), 1.2);
+  const ps = Math.max(3, scene.px * .07 * (+p.penSize || 1) * cam.s * wgtK);
    x.save();
    x.globalAlpha = .9; x.fillStyle = INKS[Math.min(INKS.length - 1, +p.ink || 0)][0];
    x.beginPath(); x.arc(px, py - scene.px * .3 * cam.s, ps, 0, 7); x.fill();
