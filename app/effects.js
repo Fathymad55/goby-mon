@@ -140,7 +140,7 @@ const OVER={
    for(let i=0;i<14;i++){const a=-.5+i*.09+Math.sin(t*.3+i)*.01;c.globalAlpha=.06+.05*rnd(i);c.fillStyle="#ffe6a8";
     c.beginPath();c.moveTo(ox,oy);c.lineTo(ox+Math.cos(a)*w*2,oy+Math.sin(a)*h*2);c.lineTo(ox+Math.cos(a+.03)*w*2,oy+Math.sin(a+.03)*h*2);c.closePath();c.fill()}
    blob(c,ox,oy,w*.6,"#fff3c4",.35);c.restore()}],
- flare:["عدسة (Lens flare)",(c,w,h,t)=>{c.save();c.globalCompositeOperation="screen";
+ flare:["عدسة",(c,w,h,t)=>{c.save();c.globalCompositeOperation="screen";
    const x=w*(.3+.4*Math.abs(Math.sin(t*.4))),y=h*.28;
    blob(c,x,y,w*.06,"#fff6d8",.9);
    for(let i=1;i<=4;i++){const k=i*.22;blob(c,x+(w/2-x)*k*2,y+(h/2-y)*k*2,w*(.03+.02*rnd(i)),i%2?"#8ec5ff":"#ffd28e",.35)}c.restore()}],

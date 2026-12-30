@@ -3798,3 +3798,20 @@ window.GM_I18N_RULES = [
   R.unshift(['^دخول تكبير من (\\d+)% — (\\w+)$', 'دخول تكبير من $1% — $2', 'Enter zoom from $1% — $2']);
   R.unshift(['^خروج تصغير لـ(\\d+)% — (\\w+)$', 'خروج تصغير لـ$1% — $2', 'Exit zoom out to $1% — $2']);
 })();
+
+/* ==== delta ب-١: أسماء اتعرّبت في المصدر (عدسة / موجة / دم رذاذ / دم بقعة) ==== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var ADD = {
+  'عدسة': 'Lens flare',
+  'موجة': 'Wave',
+  'دم رذاذ ١': 'Blood splat 1', 'دم رذاذ ٢': 'Blood splat 2', 'دم رذاذ ٣': 'Blood splat 3',
+  'دم رذاذ ٤': 'Blood splat 4', 'دم رذاذ ٥': 'Blood splat 5', 'دم رذاذ ٦': 'Blood splat 6',
+  'دم رذاذ ٧': 'Blood splat 7', 'دم رذاذ ٨': 'Blood splat 8', 'دم رذاذ ٩': 'Blood splat 9',
+  'دم بقعة ١': 'Blood stain 1', 'دم بقعة ٢': 'Blood stain 2', 'دم بقعة ٣': 'Blood stain 3',
+  'دم بقعة ٤': 'Blood stain 4', 'دم بقعة ٥': 'Blood stain 5', 'دم بقعة ٦': 'Blood stain 6',
+  };
+  for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+  R.unshift(['^عدسة (\\d+)$', 'عدسة $1', 'Lens flare $1']);
+})();

@@ -22,7 +22,7 @@ function glRun(i,A,B,prog,w,h){const gl=glInit(),p=glProg(i);if(!p)return null;c
   if(ty==="float")gl.uniform1f(loc,v);else if(ty==="int")gl.uniform1i(loc,v);else if(ty==="bool")gl.uniform1i(loc,v?1:0);else if(ty==="vec2")gl.uniform2fv(loc,v);else if(ty==="vec3")gl.uniform3fv(loc,v);else if(ty==="vec4")gl.uniform4fv(loc,v);else if(ty==="ivec2")gl.uniform2iv(loc,v)}
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return GLE.c}
 // register as TRANS entries gl:<name>
-GLT.forEach((t,i)=>{if(t[0]==="cannabisleaf")return;TRANS["gl:"+t[0]]={n:"GL "+t[0],f:()=>({}),gl:i}});
+GLT.forEach((t,i)=>{if(t[0]==="cannabisleaf")return;TRANS["gl:"+t[0]]={n:String(t[0]).replace(/([a-z0-9])([A-Z])/g,"$1 $2"),f:()=>({}),gl:i}});
 function glThumb(T){const k=document.createElement("canvas");k.width=k.height=96;const x=k.getContext("2d");x.fillStyle="#15161e";x.fillRect(0,0,96,96);
  setTimeout(()=>{try{const mkc=(c1,c2)=>{const c=document.createElement("canvas");c.width=c.height=96;const g=c.getContext("2d"),gr=g.createLinearGradient(0,0,96,96);gr.addColorStop(0,c1);gr.addColorStop(1,c2);g.fillStyle=gr;g.fillRect(0,0,96,96);g.fillStyle="#fff";g.beginPath();g.arc(48,48,22,0,7);g.fill();return c};
   const r=glRun(T.gl,mkc("#ff9a4a","#e63a7a"),mkc("#3aa0ff","#5a3ae6"),.5,96,96);if(r)x.drawImage(r,0,0);else{x.fillStyle="#888";x.font="11px sans-serif";x.textAlign="center";x.fillText("غير مدعوم",48,50)}}catch(e){}},30+Math.random()*400);return k}
