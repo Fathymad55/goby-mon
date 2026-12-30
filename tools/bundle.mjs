@@ -1,0 +1,41 @@
+#!/usr/bin/env node
+/* tools/bundle.mjs — يعيد بناء حزم _b/bN.js من ملفات الموديولات.
+   التطبيق في المتصفح بيقرأ _b/b1..b9.js (مش الملفات المفردة)، فأي تعديل في موديول
+   لازم يتنقل للحزمة. القاعدة اللي بتبني بيها الحزم (مطابقة بايت للنسخة المشحونة):
+     لكل موديول: علامة البداية + محتوى الملف + سطر جديد لو ناقص + ";"
+   b5 فيها app.js مقسوم (أول 4568 سطر تحت العلامة، والباقي ملزوق في آخر الحزمة)،
+   وبنعيد بناءها زي ما هي عشان الـdiff يفضل على قد التعديل بس.
+   الاستخدام:  node tools/bundle.mjs [--check]
+*/
+import fs from 'fs';
+import path from 'path';
+const APP = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'app');
+const ORDER = {
+  b6: ["cards.js", "perf.js", "fxpackui.js", "p2d.js", "settings.js", "edit2.js", "edit3.js", "edit4.js", "edit5.js", "edit6.js", "edit7.js", "edit8.js", "draw.js", "edit9.js", "viz.js", "edit10.js", "kfx.js", "matte.js", "mpath.js", "kcurve.js", "assx.js", "sizeest.js", "lutx.js", "scenedet.js", "autocut.js", "beats.js", "noise.js", "remux.js", "freeze.js", "groups.js", "safeareas.js", "nested.js", "parent.js", "mods.js", "a12.js", "audiofx.js", "mg.js", "mp.js", "cv.js", "presets.js", "st-core.js", "st-cpp3d.js", "st-letters3d.js", "animimg.js", "toolmedia.js"],
+  b9: ['expv3.js']
+};
+const HEADER = n => `/* ==== ${n} ==== */\n`;
+function read(p){ return fs.readFileSync(path.join(APP, p), 'utf8'); }
+function bundle(names){
+  let out = '';
+  for (const n of names) { const s = read(n); out += HEADER(n) + s + (s.endsWith('\n') ? '' : '\n') + ';\n'; }
+  return out;
+}
+function markersOf(txt){
+  const out = []; txt.split('\n').forEach(l => { const m = l.match(/^\/\* ==== (.+) ==== \*\/$/); if (m) out.push(m[1]); });
+  return out;
+}
+const check = process.argv.includes('--check');
+for (const b of Object.keys(ORDER)) {
+  const file = path.join(APP, '_b', b + '.js');
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  const cur = old ? markersOf(old) : null;
+  if (cur && cur.join('|') !== ORDER[b].join('|')) {
+    console.error(`${b}: manifest مختلف عن الحزمة الموجودة — مش هلمسها`);
+    process.exitCode = 2; continue;
+  }
+  const next = bundle(ORDER[b]);
+  if (check) { console.log(`${b}: ${next === old ? 'مطابقة' : 'مختلفة'}`); continue; }
+  if (next !== old) { fs.writeFileSync(file, next); console.log(`${b}: اتبنت (${ORDER[b].length} موديول)`); }
+  else console.log(`${b}: زي ما هي`);
+}

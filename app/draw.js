@@ -2,7 +2,12 @@
    كل ستايل دالة بترسم على الكانفس في أي لحظة زمنية، فبيشتغل في المعاينة والتصدير بنفس الكود.
    جاليري بفئات وبحث ومفضلة، والضغط على أي ستايل بيضيفه كليب على التايم لاين. */
 (function(){
- if(window.DRAW)return;
+ /* الموديولات اللي قبلنا (patches في آخر app.js) بتعمل window.DRAW={render} قبل ما نوصل،
+    فالحارس القديم كان بيرجع من هنا وبيقتل الجاليري وDRAW.register — وأي موديول بعده (viz، إلخ)
+    كان بيرمي استثناء ويوقف باقي الحزمة (remux وSTC وغيرهم). الحارس بقى على register نفسه،
+    والـrender القديم بيتسلسل بعد بتاعنا عشان باتشات dubframe/gshape تفضل شغالة. */
+ if(window.DRAW&&window.DRAW.register)return;
+ const __PREVDRAW=(window.DRAW&&window.DRAW.render)||null;
  const G={};
  const CATS={shape:"أشكال هندسية",line:"خطوط وشبكات",part:"جزيئات وضوء",pat:"أنماط",fx:"حبيبات وتشويه",viz:"فيجوالايزرز"};
  function add(id,n,cat,fn,def){G[id]={id,n,cat,fn,def:def||{}}}
@@ -394,6 +399,12 @@
   }
  };
  window.DRAW=DRAW;
+ if(__PREVDRAW){const __core=DRAW.render;DRAW.render=function(ctx,c,lt,w,h,P){
+  /* كليب الباتشات (بيتعمل بـkind زي dubframe/gshape وأي باتش جديد) بيروح لسلسلة
+     الباتشات القديمة، وكليب المحرك (بيتعمل بـgen عن طريق DRAW.add) بيروح للرسم هنا.
+     الفرق بينهم في البيانات نفسها (kind مقابل gen) مش في قائمة أسماء مكتوبة. */
+  if(c&&c.kind){try{return __PREVDRAW.apply(this,arguments)}catch(e){}}
+  return __core.apply(this,arguments)}}
  /* ---------- جاليري ---------- */
  const FK="goby.drawfav";
  let favs=[];try{favs=JSON.parse(localStorage.getItem(FK)||"[]")||[]}catch(e){favs=[]}
