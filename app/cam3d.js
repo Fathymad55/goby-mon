@@ -248,9 +248,16 @@ const CAM3=(()=>{
   el.style.boxShadow="0 12px 26px #000a";
   el.style.zIndex="86";
   if(r){
-   el.style.left=Math.round(r.left)+"px";el.style.top=Math.round(r.top)+"px";
+   let L=Math.round(r.left), T=Math.round(r.top), W=Math.round(r.width), H=Math.round(r.height);
+   /* بانل الكاميرا 3D ميقعدش فوق لوحة الخصائص — ياخد مكانه جنبها على الشمال
+      (لو مفيش مساحة، يفضل زي الأول) عشان الكنترولات تفضل قابلة للكليك */
+   if(el.id==="cam3P"){
+    const leftOf=Math.round(r.left)-W-8;
+    if(leftOf>=8){ L=leftOf; H=Math.min(H,Math.round(window.innerHeight-T-8)) }
+   }
+   el.style.left=L+"px";el.style.top=T+"px";
    el.style.right="auto";el.style.bottom="auto";
-   el.style.width=Math.round(r.width)+"px";el.style.height=Math.round(r.height)+"px";
+   el.style.width=W+"px";el.style.height=H+"px";
    el.style.maxHeight="none";
   }else{
    el.style.left="12px";el.style.right="12px";el.style.width="auto";
