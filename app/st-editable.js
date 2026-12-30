@@ -202,5 +202,4 @@ try{
   }catch(e){}
  };
  STED.retro();
- try{setInterval(STED.retro,2000)}catch(e){}
 }catch(e){}
