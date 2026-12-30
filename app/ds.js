@@ -240,6 +240,7 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px color
 #insp label{display:flex;align-items:center;gap:6px;margin:9px 0 3px;color:var(--mu);font-size:11px;font-weight:600;line-height:1.5}
 /* نص جوه صف اللوحة ميتعصرش: الـspan كان بينضغط لـ39px والنص يخرج بره اللوحة (قياس: 15 صف) */
 #insp label:has(>input[type=checkbox]),#insp div:has(>input[type=checkbox]){flex-wrap:wrap;row-gap:2px}
+#insp .insG{overflow-x:clip}
 #insp h3{margin:2px 0 10px;font-size:12.5px;font-weight:800;color:var(--tx);letter-spacing:.2px}
 #insp .row{gap:8px}
 #insp .row>*{flex:1;min-width:0}

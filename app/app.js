@@ -1263,6 +1263,10 @@ function insp(){
      والبناء الجديد بيمسحه في نفس الفريم، فمكانش بيظهر للمستخدم. هنا بنعيد تشغيل السلسلة
      بعد البناء والأساس واقف، فأقسام الموديولات تفضل ظاهرة على اللوحة الجديدة. */
   try{_inspReplay=true;window.insp()}catch(e){}finally{_inspReplay=false}
+  /* اللوحة بتتزح أفقيًا 8px (سكرول بار رأسي + RTL) فأول حرفين من الصفوف الطويلة بيتقصّوا.
+     overflow-x:clip بتلغي الـscroll container الأفقي، فمفيش إزاحة. لازم inline+important
+     لأن سكرول بار اللوحة بيحط overflow-y:auto!important على نفس العنصر. */
+  try{var _ib=$("#insp");if(_ib)_ib.style.setProperty('overflow-x','clip','important')}catch(e){}
   if(_inspPend){_inspPend=false;insp()}});
 }
 
