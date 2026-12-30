@@ -209,6 +209,11 @@
     ولو مش لاقي مكان قبل الفيديو بيصغّر بالتدريج. لو أي حاجة فشلت، التخطيط
     الثابت اللي فوق هو الـfallback — الدالة بترجع من غير ما تلمس L. */
  var FIT={};
+ function fitKey(spec,L){
+  var t=(spec&&spec.sample&&spec.sample.title)||'', h=0;
+  for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;
+  return spec.id+'|'+L.w+'x'+L.h+'|'+t.length+'|'+h;
+ }
  function fitOf(spec,L){
   var t=L.ts, kk=L.w/L.refW;
   var tagB=inkOff(spec.sample.tag,t.tag,'Tajawal',700,spec.accent,L.refW);
@@ -217,49 +222,124 @@
      فالمسافة بتتحسب من آخر البيل مش من آخر حبر الكلمة. */
   if(spec.pill) tagBottom=Math.max(tagBottom, L.tagY+t.tag*.62*kk);
   var clearTag=Math.round(t.tag*.55*kk);
-  var slotTop=(L.wide&&L.colBottom?L.colBottom:L.slot.y)-Math.round(16*kk);
-  var tb=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW);
-  var wantTop=tagBottom+clearTag;
-  var ty=Math.max(L.titleY, wantTop-tb.top*kk);
-  var n=0;
-  while(ty+tb.bottom*kk>slotTop&&n<5){
-   t.title=Math.max(40,Math.round(t.title*.93));
-   tb=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW);
-   ty=Math.max(L.titleY, wantTop-tb.top*kk); n++;
+  var slotTop=(L.wide&&L.colBottom?L.colBottom:L.slot.y)-Math.round((framePad(spec)+8)*kk);
+  function blockBottom(size){
+   var bm=blockMetrics(spec.sample.title,size,'Cairo Black',900,spec.titleCol,L.refW,L.w);
+   return {top:bm.top*kk, bottom:bm.bottom*kk, n:bm.n};
   }
-  if(ty+tb.bottom*kk>slotTop) ty=slotTop-tb.bottom*kk;
+  var tb=blockBottom(t.title);
+  var wantTop=tagBottom+clearTag;
+  var ty=Math.max(L.titleY, wantTop-tb.top);
+  /* الرأسي/المربع: العنوان بياخد سطرين لحد ما يملا المساحة فوق الصورة (الريلز
+     بيتشاف على موبايل، فالعنوان لازم يبقى كبير)، وبيبدأ تحت التاج على طول. */
+  if(!L.wide){
+   var srcNeed=spec.sample.src?Math.round(t.src*lhNow()+t.src*.9)*kk:0;
+   var room=slotTop-wantTop-srcNeed, pick=null;
+   for(var sz=t.title;sz>=56;sz-=2){
+    var b2=blockBottom(sz);
+    if(b2.bottom-b2.top<=room){ pick={size:sz,b:b2}; break }
+   }
+   if(pick){ t.title=pick.size; tb=pick.b; ty=Math.round(wantTop-tb.top) }
+  }
+  var n=0;
+  while(ty+tb.bottom>slotTop&&n<10){
+   t.title=Math.max(32,Math.round(t.title*.93));
+   tb=blockBottom(t.title);
+   ty=wantTop-tb.top; n++;
+  }
+  if(ty+tb.bottom>slotTop) ty=slotTop-tb.bottom;
   L.titleY=Math.round(ty);
   return {titleY:L.titleY, titleSize:t.title};
  }
  function applyFit(spec,L){
-  var f=FIT[spec.id+'|'+L.w+'x'+L.h];
+  try{ fixWide(spec,L,L.w,L.h) }catch(e){}
+  try{ capAdjust(spec,L) }catch(e){}
+  var key=fitKey(spec,L);
+  var f=FIT[key];
   if(!f){ try{ f=fitOf(spec,L) }catch(e){ f=null } }
   if(f){ L.titleY=f.titleY; L.ts.title=f.titleSize; if(f.srcY!=null)L.srcY=f.srcY }
   return L;
  }
  /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
  function textsFor(spec,L){
+  try{ fixWide(spec,L,L.w,L.h) }catch(e){}
   var t=L.ts, cx=Math.round(L.w/2), sc=L.wide?1:(L.w/1080);
-  /* في العريض التاج والعنوان والمصدر بيقعدوا في عمود النص على الشمال */
+  /* في العريض التاج والعنوان والمصدر في عمود على الشمال، والتحاذي شمال من أول العمود
+     (مش توسيط) عشان ما يتقصّش عند حرف الكادر ولا يدخل على الفيديو. */
   var txX=(L.wide&&L.textX!=null)?L.textX:cx;
   var txW=(L.wide&&L.textW)?Math.round(L.textW*0.96):null;
+  var colL=(L.wide&&L.textX!=null)?Math.round(L.textX-L.textW/2):null;
+  var align='c';
   var out=[];
   try{ fitOf(spec,L) }catch(e){}
-  out.push({key:'tag',text:spec.sample.tag,x:txX,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill,maxW:txW||undefined});
-  out.push({key:'title',text:spec.sample.title,x:txX,y:L.titleY,size:t.title,col:spec.titleCol,font:'Cairo Black',weight:900,maxW:txW||undefined});
+  var tagX=txX;
+  out.push({key:'tag',text:spec.sample.tag,x:tagX,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill,maxW:txW||undefined,al:align});
+  /* العنوان: في العريض بيتكسر لسطرين على عرض العمود بدل ما يخرج منه */
+  var titleLines=null, titleSize=t.title;
+  if(L.wide&&txW){
+   var wr=wrapTitle(spec.sample.title,t.title,Math.round(txW*0.92),'Cairo Black',900,3);
+   titleLines=wr.lines; titleSize=wr.size;
+   /* لازم يدخل في ارتفاع العمود كمان: (لحد آخر العمود − بداية تحت التاج) */
+   var avail=L.colBottom-L.tagY-Math.round(L.ts.tag*2.2);
+   var g=0;
+   while(g<10&&titleSize>28&&(titleLines.length*titleSize*lhNow())>avail){
+    titleSize-=2;
+    var wr2=wrapTitle(spec.sample.title,titleSize,Math.round(txW*0.92),'Cairo Black',900,3);
+    titleLines=wr2.lines; g++;
+   }
+   t.title=titleSize;
+  }
+  var TITLE_OUT={key:'title',text:spec.sample.title,x:txX,y:L.titleY,size:titleSize,col:spec.titleCol,font:'Cairo Black',weight:900,maxW:txW||undefined,al:align,lines:titleLines};
+  out.push(TITLE_OUT);
   if(spec.sample.src){
    /* سطر المصدر بيتحط تحت آخر حبر في العنوان (بما فيه النقط النازلة زي ياء «الحيتان»
       اللي Cairo Black بيرسمها مربعات تحت السطر) + مسافة واضحة، مش رقم ثابت. */
    var kk=L.w/L.refW;
-   var tBottom=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW).bottom*kk;
+   var bmT=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w);
+   var nLines=(titleLines&&titleLines.length>1)?titleLines.length:bmT.n;
+   var tBottom=Math.round((bmT.bottom+(nLines-bmT.n)*t.title*lhNow()/2)*kk);
    var sTop=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW).top*kk;
    var clear=Math.round(t.src*kk);
    L.srcY=Math.round(L.titleY+tBottom+clear-sTop);
-   out.push({key:'src',text:spec.sample.src,x:txX,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700,maxW:txW||undefined});
+   /* سطر المصدر لازم يخلص قبل إطار الصورة. في الرأسي/المربع الصورة بتتحرك لفوق
+      طول الكليب، فالمسافة بتتحسب من أعلى نقطة بيوصلها الإطار مش من موضعه الثابت. */
+   var minY=.5;
+   try{ var kkf=spec.kf&&spec.kf(spec.dur||12); if(kkf&&kkf.y)kkf.y.forEach(function(q){ if(q[1]<minY)minY=q[1] }) }catch(e){}
+   var frameTop=(L.wide&&L.colBottom?L.colBottom:Math.round(L.slot.y+(minY-.5)*L.slot.h))-Math.round((framePad(spec)+8)*kk);
+   var srcInk=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW);
+   var over=Math.round(L.srcY+srcInk.bottom*kk-frameTop);
+   if(over>0){
+    var tagInk=inkOff(spec.sample.tag,t.tag,'Tajawal',700,spec.accent,L.refW);
+    var tagBot=L.tagY+tagInk.bottom*kk+(spec.pill?t.tag*.62*kk:0);
+    var bmS=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w);
+    var room=Math.max(0,Math.round((L.titleY+bmS.top*kk)-(tagBot+t.tag*.55*kk)));
+    var shift=Math.min(over,room);
+    L.titleY-=shift; L.srcY-=shift; over-=shift;
+    var guard=0;
+    while(over>0&&guard<8){
+     t.title=Math.max(40,Math.round(t.title*.94));
+     bmS=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w);
+     L.titleY=Math.round(tagBot+t.tag*.55*kk-bmS.top*kk);
+     L.srcY=Math.round(L.titleY+bmS.bottom*kk+clear-srcInk.top*kk);
+     over=Math.round(L.srcY+srcInk.bottom*kk-frameTop); guard++;
+    }
+    /* لسه مش داخل: نصغّر العنوان شوية كمان — من غير ما نوصل لمقاس مش مقروء */
+    var g2=0;
+    while(over>0&&t.title>28&&g2<14){
+     t.title-=2;
+     bmS=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w);
+     L.titleY=Math.round(tagBot+t.tag*.55*kk-bmS.top*kk);
+     L.srcY=Math.round(L.titleY+bmS.bottom*kk+clear-srcInk.top*kk);
+     over=Math.round(L.srcY+srcInk.bottom*kk-frameTop); g2++;
+    }
+   }
+   try{ if(TITLE_OUT){ TITLE_OUT.y=L.titleY; TITLE_OUT.size=t.title } }catch(e){}
+   out.push({key:'src',text:spec.sample.src,x:txX,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700,maxW:txW||undefined,al:align});
   }
-  FIT[spec.id+'|'+L.w+'x'+L.h]={titleY:L.titleY,titleSize:t.title,srcY:spec.sample.src?L.srcY:null};
-  var capX=(L.wide&&L.textX!=null&&spec.id==='songs')?txX:cx;
-  var capW=(L.wide&&L.textX!=null&&spec.id==='songs')?txW:null;
+  FIT[fitKey(spec,L)]={titleY:L.titleY,titleSize:t.title,srcY:spec.sample.src?L.srcY:null};
+  /* الكابشن في العريض تحت الفيديو على العرض الكامل — مش جوّه عمود النص */
+  var capX=cx, capW=null;
+  try{ capAdjust(spec,L) }catch(e){}
   out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined});
   out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
@@ -422,7 +502,7 @@
  /* معاينة عامة: خلفية القالب + بلوك الفيديو + النصوص + طبقة الفريم */
  function genericPreview(spec){
   return function(x,t,w,h){
-   var L=wideTune(spec,layFor(w,h),w,h), k=w/L.refW, s=L.slot;
+   var L=fixWide(spec,wideTune(spec,layFor(w,h),w,h),w,h), k=w/L.refW, s=L.slot;
    spec.paintBg.call(spec,x,t,w,h,L);
    var g=x.createLinearGradient(s.x,s.y,s.x+s.w,s.y+s.h);
    g.addColorStop(0,spec.ph1||'#101A22'); g.addColorStop(1,spec.ph2||'#0A1016');
@@ -437,7 +517,11 @@
    x.moveTo(s.x+s.w/2-q*.32,cy-q*.44); x.lineTo(s.x+s.w/2-q*.32,cy+q*.44); x.lineTo(s.x+s.w/2+q*.48,cy); x.closePath(); x.fill();
    x.restore();
    setDefaultText(spec,L);
-  textsFor(spec,L).forEach(function(tx){ paintText(x,tx,w,h,k) });
+  textsFor(spec,L).forEach(function(tx){
+   var lines=(tx.lines&&tx.lines.length>1)?tx.lines:[tx.text];
+   var lh=Math.round((tx.size||60)*1.28), y0=tx.y-Math.round((lines.length-1)*lh/2);
+   lines.forEach(function(ln,i){ paintText(x,Object.assign({},tx,{text:ln,y:y0+i*lh}),w,h,k) });
+  });
    spec.paintTop.call(spec,x,t,w,h,L);
   }
  }
@@ -474,6 +558,289 @@
   x.fillStyle='#E9A83A'; x.beginPath(); x.moveTo(w*.28-14*k,1724*k-8*k); x.lineTo(w*.28-14*k,1724*k+22*k); x.lineTo(w*.28+10*k,1724*k+7*k); x.closePath(); x.fill();
   x.restore();
  };
+
+
+ /* ===== 16:9: عمود النص لازم يبقى عمود حقيقي =====
+    توزيع 16:9 بيسيب على الشمال شريط ضيق (٢١٪ من العرض في الأغاني)، والنص بيتوسّط
+    فيه فيتقصّ من حرف الكادر ويدخل على الفيديو. هنا: العمود بياخد ٣٤٪ من العرض على
+    الأقل، ولو النافذة واخدة أكتر بنصغّرها بنفس نسبة 16:9، والنص بيتحاذى شمال من
+    أول العمود. الرأسي والمربع مش بيدخلوا هنا خالص. */
+ function fixWide(spec,L,w,h){
+  if(!L.wide){
+   /* الرأسي/المربع: بننزّل نافذة الصورة شوية (لو فيه مكان قبل الكابشن) عشان العنوان
+      ياخد سطرين بحجم كبير من غير ما يزحم الصورة. */
+   var k=w/1080, sh2=Math.round(h*0.021);
+   var capTop=L.capY-(L.card?L.card.h/2:0)-Math.round(10*k);
+   if(L.slot.y+L.slot.h+sh2+Math.round(34*k)<capTop) L.slot.y+=sh2;
+   return L;
+  }
+  var minCol=Math.round(w*0.34), gap=Math.round(w*0.055);
+  if(L.slot.x<minCol+gap){
+   var sw=Math.round(w*0.96)-(minCol+gap), sh=Math.round(sw*9/16);
+   if(sh>Math.round(h*0.78)){ sh=Math.round(h*0.78); sw=Math.round(sh*16/9) }
+   L.slot={x:Math.round(w*0.96)-sw,y:L.slot.y,w:sw,h:sh,rad:L.slot.rad||Math.round(w*0.01)};
+  }
+  L.textW=Math.max(minCol,Math.round(L.slot.x-gap));
+  L.textX=Math.round(w*0.03)+Math.round(L.textW/2);
+  L.colBottom=Math.round(L.slot.y+L.slot.h);
+  if(L.card){ L.card.w=Math.round(w*0.92); L.card.x=Math.round(w*0.04) }
+  return L;
+ }
+ var MWC=null;
+ function measureW(text,size,font,weight){
+  try{
+   if(!MWC){ MWC=document.createElement('canvas').getContext('2d') }
+   MWC.font=(weight||900)+' '+size+'px "'+(font||'Cairo Black')+'", Cairo, Tajawal, sans-serif';
+   return MWC.measureText(text).width;
+  }catch(e){ return String(text||'').length*size*.5 }
+ }
+ /* كسر العنوان لسطور بعرض العمود: أكبر مقاس ممكن، وبحد أقصى سطرين */
+ function wrapTitle(text,size,maxW,font,weight,maxLines){
+  var words=String(text||'').split(/\s+/).filter(Boolean), best=null;
+  for(var sz=size;sz>=Math.max(24,Math.round(size*0.34));sz-=2){
+   var lines=[],cur='';
+   for(var i=0;i<words.length;i++){
+    var t=cur?cur+' '+words[i]:words[i];
+    if(measureW(t,sz,font,weight)>maxW&&cur){ lines.push(cur); cur=words[i] } else cur=t;
+   }
+   if(cur)lines.push(cur);
+   var widest=0; lines.forEach(function(l){ widest=Math.max(widest,measureW(l,sz,font,weight)) });
+   if(lines.length<=maxLines&&widest<=maxW){ best={size:sz,lines:lines}; break }
+  }
+  if(!best){
+   var s2=Math.max(24,Math.round(size*0.34)), ls=[], c2='';
+   for(var j=0;j<words.length;j++){ var t2=c2?c2+' '+words[j]:words[j]; if(measureW(t2,s2,font,weight)>maxW&&c2){ ls.push(c2); c2=words[j] } else c2=t2 }
+   if(c2)ls.push(c2);
+   best={size:s2,lines:ls};
+  }
+  return best;
+ }
+
+
+ /* ===== ارتفاع النص بعد اللفّ =====
+    drawText بيلف السطر عند ٨٦٪ من عرض الكادر، فالعنوان الطويل بيطلع ٢–٣ سطور.
+    أي حساب لمكان عنصر تاني (سطر المصدر، أو حدود نافذة الفيديو) لازم يتحسب من
+    الارتفاع النهائي بعد اللفّ مش من سطر واحد. */
+ var LH_DEF=1.3;
+ function lhNow(){ try{ return (typeof window.GM_LH==='number'&&window.GM_LH>0)?window.GM_LH:(window.S&&window.S.lhDef)||LH_DEF }catch(e){ return LH_DEF } }
+ var WRAPC=null;
+ function wrapMeasure(text,size,font,weight,w){
+  /* المحرك بيلف عند ٠.٨٦ من العرض، بس قياسه بيمشي على الذرّات (تشكيل/وصل عربي)
+     وبيلف أكتر من measureText. بنقيس على ٠.٧٨ وبنزوّد نص سطر احتياطي. */
+  var maxW=w*0.78, words=String(text||'').split(/\s+/).filter(Boolean), lines=[], cur='';
+  if(!WRAPC){ try{ WRAPC=document.createElement('canvas').getContext('2d') }catch(e){ WRAPC=null } }
+  function mw(t){
+   try{ WRAPC.font=(weight||900)+' '+size+'px "'+(font||'Cairo Black')+'", Cairo, Tajawal, sans-serif'; return WRAPC.measureText(t).width }
+   catch(e){ return t.length*size*.5 }
+  }
+  for(var i=0;i<words.length;i++){
+   var t=cur?cur+' '+words[i]:words[i];
+   if(mw(t)>maxW&&cur){ lines.push(cur); cur=words[i] } else cur=t;
+  }
+  if(cur||!lines.length)lines.push(cur);
+  var widest=0; lines.forEach(function(l){ var q=mw(l); if(q>widest)widest=q });
+  return {n:lines.length,lines:lines,widest:widest,lh:size*lhNow()};
+ }
+
+
+ /* الكابشن: الكارت يكفي سطوره، وأعلى حبره ما يلزقش في إطار الصورة الأبيض
+    (الإطار بيمتد ٢٦px تحت النافذة، فبنسيب ٨px كمان). */
+ function capAdjust(spec,L){
+  var kk=L.w/L.refW;
+  var wm=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
+  if(wm.n>1&&L.card) L.card.h=Math.round(L.card.h+(wm.n-1)*L.ts.cap*lhNow());
+  var bmC=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
+  var blockTop=bmC.top*kk;
+  var limit=L.slot.y+L.slot.h+Math.round((framePad(spec)+10)*kk);
+  if(L.capY+blockTop<limit) L.capY=Math.round(limit-blockTop);
+  /* الكارت نفسه (مش حبر النص) لازم يبقى تحت النافذة كمان */
+  if(L.card){
+   var cardTop=L.capY-L.card.h*0.5;
+   if(cardTop<limit){ var needC=Math.round(limit-cardTop); L.capY+=needC }
+  }
+  /* الوردمارك واسم السلسلة لازم يفضلوا تحت كارت الكابشن بمسافة، وإلا الكلمة
+     بتركب على حرف الكارت (حصل في 1:1 لما الكارت كبر لسطرين). */
+  if(L.card){
+   /* الكارت + الوردمارك + اسم السلسلة لازم يدخلوا كلهم فوق بعض. لو مش داخلين،
+      بنصغّر الكابشن درجة درجة (وكمان ارتفاع الكارت) لحد ما يدخلوا. */
+   var guard=0;
+   while(guard<10){
+    var cardBot=L.capY+L.card.h*0.5, gap=Math.round(12*kk);
+    var logoTop=L.logoY-L.ts.logo*0.58;
+    if(cardBot+gap<=logoTop)break;
+    var maxDown=Math.round((L.h-Math.round(12*kk))-(L.seriesY+L.ts.series*0.9));
+    if(maxDown>0){
+     var mv=Math.min(Math.round(cardBot+gap-logoTop),maxDown);
+     L.logoY+=mv; L.seriesY+=mv;
+     if(mv>=Math.round(cardBot+gap-logoTop))break;
+    }
+    /* لسه مش داخل: نصغّر الكابشن وارتفاع الكارت */
+    L.ts.cap=Math.max(34,Math.round(L.ts.cap*.90));
+    var wm2=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
+    L.card.h=Math.min(Math.round(L.card.h*.88),Math.max(Math.round(wm2.n*L.ts.cap*lhNow()*1.12),Math.round(L.ts.cap*1.6)));
+    var bm2=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
+    var lim2=L.slot.y+L.slot.h+Math.round(34*kk);
+    if(L.capY+bm2.top*kk<lim2) L.capY=Math.round(lim2-bm2.top*kk);
+    guard++;
+   }
+  }
+  return L;
+ }
+
+
+ /* حدود كتلة النص بعد اللفّ: inkOff بيرسم النص كامل على كانفس القياس فبيلفّ
+    هو كمان، فبنقيس سطر واحد (أول كلمة) ونزوّد نص ارتفاع السطور الزيادة. */
+ function blockMetrics(text,size,font,weight,col,refW,w){
+  var wm=wrapMeasure(text,size,font,weight,w);
+  var first=String(text||'').split(/\s+/)[0]||String(text||'');
+  var ink=inkOff(first,size,font,weight,col,refW);
+  var half=(wm.n-1)*size*lhNow()/2;
+  return {n:wm.n, top:ink.top-half, bottom:ink.bottom+half+size*lhNow()*0.6};
+ }
+
+
+ /* مساحة الرسم الفعلية حوالين نافذة الفيديو (بالبكسل عند عرض ١٠٨٠):
+    حقائق: إطار أبيض ٢٦ + كومة ورق مايلة بتطلع لفوق/تنزل تحت ~٤٠
+    ماذا لو: خط ٣ + شرطات الأركان · أغاني: خط ٩ · دوبلاج: إطار الصورة */
+ function framePad(spec){
+  var id=(spec&&spec.id)||'';
+  if(id==='facts')return 68;
+  if(id==='whatif')return 18;
+  if(id==='songs')return 16;
+  return 26;
+ }
+
+ /* ================= الأوترو الموحّد للسلاسل =================
+ /* ================= الأوترو الموحّد للسلاسل =================
+ /* الأوترو مربوط بنهاية المحتوى: أي قص أو تمديد في الحلقة بيحرّكه معاها،
+    ومش مربوط برقم فريم ثابت. */
+ function syncOutro(){
+  try{
+   var clips=S.clips||[], has=false, end=0;
+   for(var i=0;i<clips.length;i++){
+    var c=clips[i];
+    if(c.p&&c.p.followEnd){ has=true; continue }
+    var e=(c.start||0)+(c.dur||0); if(e>end)end=e;
+   }
+   if(!has)return;
+   var st=Math.round(end*1000)/1000;
+   for(var j=0;j<clips.length;j++){
+    var d=clips[j];
+    if(d.p&&d.p.followEnd&&Math.abs((d.start||0)-st)>0.001)d.start=st;
+   }
+   var want=st+OUTRO_DUR;
+   if(Math.abs((S.dur||0)-want)>0.02)S.dur=want;
+  }catch(e){}
+ }
+
+ /* ================= الأوترو الموحّد للسلاسل =================
+    المستخدم ثبّت أوترو واحد: دايرة حبر بتترسم على ورق الحلقة، وبعدها
+    «افتكاسات» بتتكتب حرف حرف بخط Cairo Black — على نفس ورق وألوان السلسلة،
+    ومقاسه بيتحسب من الكادر عشان يفضل نضيف في الرأسي والأفقي والمربع.
+    في العريض (16:9) الاسم بياخد نص عرض الكادر تقريبًا، فالحلقة بتقرأ من بعيد
+    على يوتيوب؛ والدايرة بتبقى بيضاوية بنفس نسبة الكادر عشان تفضل حوالي الاسم. */
+ var OUTRO_DUR=3.2, PEN_SRC='assets/sfx/pen-writing-paper.ogg';
+ var OUTRO={
+  facts:{ink:'#292823', paper:'#F0EADC', grain:.045},
+  whatif:{ink:'#DFEDFF', paper:'#2A1622', grain:.05},
+  songs:{ink:'#7357D8', paper:'#F8F7F2', grain:.03}
+ };
+ function outroOf(spec){ return OUTRO[spec.id]||OUTRO.facts }
+ function tplDur(spec){ return spec.verticalOnly?(spec.dur||12):((spec.dur||12)+OUTRO_DUR) }
+ /* ورق الأوترو: نفس خلفية السلسلة من غير كومة الصور وقصاصة الكابشن */
+ function outroPaper(x,w,h,spec){
+  var o=outroOf(spec);
+  if(spec.id==='whatif'){
+   var g=x.createLinearGradient(0,0,0,h);
+   g.addColorStop(0,'#2A1622'); g.addColorStop(.55,'#3A1F2B'); g.addColorStop(1,'#160B11');
+   x.fillStyle=g; x.fillRect(0,0,w,h);
+   var rg=x.createRadialGradient(w*.5,h*.44,0,w*.5,h*.44,Math.max(w,h)*.7);
+   rg.addColorStop(0,'rgba(255,216,77,.12)'); rg.addColorStop(1,'rgba(0,0,0,0)');
+   x.fillStyle=rg; x.fillRect(0,0,w,h);
+  }else{
+   x.fillStyle=o.paper; x.fillRect(0,0,w,h);
+  }
+  grain(x,w,h,240,o.grain,7);
+  var vg=x.createRadialGradient(w/2,h/2,Math.min(w,h)*.10,w/2,h/2,Math.max(w,h)*.70);
+  vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(0,0,0,.20)');
+  x.fillStyle=vg; x.fillRect(0,0,w,h);
+ }
+ /* مقاس الاسم والدايرة: رأسي/مربع دايرة، عريض بيضاوي أعرض عشان الاسم يبقى كبير */
+ function outroGeom(w,h){
+  var wide=(w/h)>=1.2, size, ww;
+  var cv=document.createElement('canvas').getContext('2d');
+  var fam2='"Cairo Black", Cairo, Tajawal, sans-serif';
+  if(wide){
+   size=Math.round(Math.min(w*.105,h*.20));
+   cv.font='900 '+size+'px '+fam2; ww=cv.measureText('افتكاسات').width;
+   var want=w*.47;
+   if(ww>0||ww===0){ if(Math.abs(ww-want)>1){ size=Math.max(14,Math.round(size*want/ww)); cv.font='900 '+size+'px '+fam2; ww=cv.measureText('افتكاسات').width } }
+   var rx=Math.max(ww*.70,size*2.0), ry=Math.min(h*.42,Math.max(ww*.40,size*1.85));
+   return {size:size,ww:ww,rx:rx,ry:ry,wide:true};
+  }
+  var R=Math.min(w,h)*.30, maxW=R*1.34;
+  size=Math.round(Math.min(w*.115,h*.13));
+  cv.font='900 '+size+'px '+fam2; ww=cv.measureText('افتكاسات').width;
+  if(ww>maxW){ size=Math.max(14,Math.round(size*maxW/ww)); cv.font='900 '+size+'px '+fam2; ww=cv.measureText('افتكاسات').width }
+  return {size:size,ww:ww,rx:R,ry:R,wide:false};
+ }
+ function outroPaint(x,lt,w,h,spec){
+  var o=outroOf(spec);
+  outroPaper(x,w,h,spec);
+  var t=Math.max(0,lt||0), cxp=w/2, cyp=h/2, G=outroGeom(w,h);
+  var word='افتكاسات', size=G.size, ww=G.ww;
+  x.save(); x.direction='rtl'; x.textBaseline='middle';
+  x.font='900 '+size+'px "Cairo Black", Cairo, Tajawal, sans-serif';
+  /* ١) حلقة الحبر بتترسم (٠ ← ١.٢ث) — بإيد مش بمسطرة:
+     نصف القطر بيرعش، سماكة الستروك بتزيد وتقل مع ضغط القلم، والقلم بيكمّل شوط
+     أطول من اللفة فيعدّي على بدايته ويرفع في الآخر. */
+  var pC=Math.max(0,Math.min(1,t/1.2));
+  if(pC>0){
+   var tilt=-0.05, a0=-Math.PI*.62, sweep=Math.PI*2*1.055, steps=220;
+   var n=Math.max(2,Math.round(steps*pC));
+   x.save(); x.lineCap='round'; x.lineJoin='round'; x.strokeStyle=o.ink;
+   var ct=Math.cos(tilt), stl=Math.sin(tilt);
+   function ringPt(u){
+    var a=a0+sweep*u;
+    var wob=1+.017*Math.sin(u*7.1+.6)+.011*Math.sin(u*17.3+1.2)+.006*Math.sin(u*31.7+.4);
+    var ox=Math.cos(a)*G.rx*wob, oy=Math.sin(a)*G.ry*wob;
+    return [cxp+ox*ct-oy*stl, cyp+ox*stl+oy*ct];
+   }
+   for(var i=0;i<n;i++){
+    var u0=i/steps, u1=(i+1)/steps;
+    if(u0>pC)break;
+    var uu=Math.min(pC,u1);
+    var A=ringPt(u0), B=ringPt(uu);
+    var press=.60+.40*Math.sin(Math.PI*Math.min(1,u0))+.09*Math.sin(u0*23.0+2.1);
+    var lift=(u0>0.94)?(1-(u0-0.94)/0.06*.6):1;
+    x.globalAlpha=.80+.20*Math.min(1,Math.max(.2,press));
+    x.lineWidth=Math.max(1.3,size*.088*Math.max(.22,press*lift));
+    x.beginPath(); x.moveTo(A[0],A[1]); x.lineTo(B[0],B[1]); x.stroke();
+   }
+   x.restore();
+  }
+  /* ٢) «افتكاسات» حرف حرف (١.٠ ← ٢.٧ث) — البادئة بتترسم والباقي بيتقصّ */
+  var pL=Math.max(0,Math.min(1,(t-1.0)/1.7));
+  if(pL>0){
+   var chars=Array.from(word), shown=pL*chars.length, x0=cxp+ww/2, pwPrev=0;
+   x.save(); x.fillStyle=o.ink; x.textAlign='right';
+   for(var ci=1;ci<=chars.length;ci++){
+    var frac=Math.min(1,Math.max(0,shown-(ci-1)));
+    if(frac<=0)break;
+    var pre=chars.slice(0,ci).join(''), pw=x.measureText(pre).width;
+    var left=x0-pw, cut=left+(pw-pwPrev)*frac;
+    x.save(); x.beginPath();
+    x.rect(left-2,cyp-size*.95,(cut-left)+2,size*1.9);
+    if(pwPrev>0)x.rect(x0-pwPrev-1,cyp-size*.95,pwPrev+2,size*1.9);
+    x.clip(); x.fillText(pre,x0,cyp); x.restore();
+    pwPrev=pw;
+   }
+   x.restore();
+  }
+  x.restore();
+ }
+
+
 
  /* ================= ستايل النص الجديد =================
     المستخدم طلب: أي نص يضيفه في القالب ياخد ستايل القالب تلقائي، ويقدر يغيّر وزنه.
@@ -516,6 +883,7 @@
      الخطوط حقيقية: Cairo Black variable (200–900) وTajawal 400/700/900 — مش bold مصطنع. */
   var p={x:tx.x/L.w,y:tx.y/L.h,size:Math.round(tx.size*(L.w/L.refW)),col:tx.col,font:tx.font,
          weight:(tx.weight||900),sh:0,shc:'transparent',shb:0};
+  if(tx.al)p.al=tx.al;
   if(tx.pill)p.pill=tx.pill;
   if(tx.stroke)p.stroke=tx.stroke;
   if(tx.karaoke){ p.karaoke=1; p.kcol='#FFD84D' }
@@ -564,7 +932,7 @@
   var size=sizeOf(CUR);
   var sp={id:spec.id,w:size.w,h:size.h,dur:spec.dur};
   resetProject(sp);
-  var L=wideTune(spec,layFor(size.w,size.h),size.w,size.h);
+  var L=fixWide(spec,wideTune(spec,layFor(size.w,size.h),size.w,size.h),size.w,size.h);
   var tr=makeLayers();
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.bg,start:0,dur:S.dur,p:{role:'bg'}});
   var v=pushClip({type:'media',track:tr.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,
@@ -572,10 +940,22 @@
   try{ if(spec.kf)v.kf=spec.kf(S.dur) }catch(e){}
   setDefaultText(spec,L);
   textsFor(spec,L).forEach(function(tx){
-   var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:tx.text,p:textP(tx,L)});
-   if(tx.cap){ c.cap=true; try{ c.words=capWords(tx.text,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
+   var lines=(tx.lines&&tx.lines.length>1)?tx.lines:[tx.text];
+   var lh=Math.round((tx.size||60)*1.28), y0=tx.y-Math.round((lines.length-1)*lh/2);
+   lines.forEach(function(ln,i){
+    var one=Object.assign({},tx,{text:ln,y:y0+i*lh,lines:null});
+    var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:ln,p:textP(one,L)});
+    if(tx.cap){ c.cap=true; try{ c.words=capWords(ln,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
+   });
   });
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.top,start:0,dur:S.dur,p:{role:'top'}});
+  /* الأوترو الموحّد: كليب واحد بيرسم ورق السلسلة + دايرة الحبر + الاسم حرف حرف،
+     ومعاه تسجيل قلم حقيقي (Public domain) على مسار الصوت. */
+  var bodyDur=S.dur;
+  pushClip({type:'code',kind:'gmtpl-outro:'+spec.id,track:tr.top,start:bodyDur,dur:OUTRO_DUR,p:{role:'outro',followEnd:1}});
+  var auT=(S.tracks||[]).filter(function(t){return t.k==='audio'})[0];
+  if(auT)pushClip({type:'audio',track:auT.id,start:bodyDur,dur:OUTRO_DUR,name:'قلم على ورق',src:PEN_SRC,n:['pen-writing-paper.ogg'],'in':0,vol:.5,mute:false,fadeIn:0,fadeOut:0,p:{followEnd:1}});
+  S.dur=bodyDur+OUTRO_DUR;
   finishBuild('القالب اتحمّل: '+spec.name+' · '+size.w+'×'+size.h+' — بدّل الفيديو من «استبدال ميديا القالب»');
  }
  /* دوبلاج: بنستخدم بناء القالب الرسمي زي ما هو، وبنضيف فوقه سلوت الفيديو
@@ -649,6 +1029,11 @@
   if(prev&&prev.__gmtpl) return;
   window.DRAW=window.DRAW||{};
   var hook=function(ctx,c,lt,w,h,P){
+   if(c&&c.p&&c.p.followEnd){ try{ syncOutro() }catch(e){} }
+   if(c&&typeof c.kind==='string'&&c.kind.indexOf('gmtpl-outro:')===0){
+    var osp=byId(c.kind.slice(12));
+    if(osp){ ctx.save(); try{ outroPaint(ctx,lt,w,h,osp) }catch(e){} ctx.restore(); return }
+   }
    if(c&&typeof c.kind==='string'&&c.kind.indexOf('gmtpl:')===0){
     var spec=byId(c.kind.slice(6));
     if(spec){
@@ -822,7 +1207,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('.gmcap'),function(el){
    var card=el.closest('[data-tpl]'); var sp=card&&byId(card.dataset.tpl);
-   if(sp) el.textContent=(sp.verticalOnly?sizeOf('v'):sz).w+'×'+(sp.verticalOnly?sizeOf('v'):sz).h+' · '+(sp.dur||12)+'ث';
+   if(sp) el.textContent=(sp.verticalOnly?sizeOf('v'):sz).w+'×'+(sp.verticalOnly?sizeOf('v'):sz).h+' · '+tplDur(sp)+'ث';
   });
   drawAll();
   if(!silent)toastIt('مقاس القوالب: '+sz.label+' ('+sz.w+'×'+sz.h+')');
@@ -974,7 +1359,7 @@
  function rulesDialog(spec){
   if(spec.id==='dub'&&typeof window.gmDubNotes==='function'){ try{ window.gmDubNotes(); return }catch(e){} }
   var html='<ol style="margin:0;padding-inline-start:18px">'+(spec.rules||[]).map(function(r){ return '<li style="margin-bottom:4px">'+esc(r)+'</li>' }).join('')+'</ol>'+
-   '<div style="margin-top:10px;color:#6b7280;font-size:11px">'+spec.w+'×'+spec.h+' · '+(spec.dur||12)+'ث'+(spec.tag?(' · '+spec.tag):'')+'</div>';
+   '<div style="margin-top:10px;color:#6b7280;font-size:11px">'+spec.w+'×'+spec.h+' · '+tplDur(spec)+'ث'+(spec.tag?(' · '+spec.tag):'')+'</div>';
   modal('قواعد «'+spec.name+'»',html,null);
  }
  function saveDialog(){
@@ -1083,7 +1468,7 @@
   specs:SPECS, load:load, buildDub:buildDub, save:saveTemplate, apply:applyUserTemplate,
   replace:replaceGroup, groups:mediaGroups, mine:lsGet, mount:mount, repaint:drawAll,
   dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) },
-  defaultText:null, defText:function(){return DEFTEXT}, inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
+  defaultText:null, defText:function(){return DEFTEXT}, setLH:function(v){ try{ if(+v>0){ window.GM_LH=+v; FIT={} } }catch(e){} }, outroGeom:outroGeom, layoutFor:function(id){ try{ var sp=byId(id); if(!sp)return null; var L=fixWide(sp,wideTune(sp,layFor(S.w,S.h),S.w,S.h),S.w,S.h); applyFit(sp,L); return {slot:L.slot,card:L.card,capY:L.capY,logoY:L.logoY,seriesY:L.seriesY,ts:L.ts,titleY:L.titleY,srcY:L.srcY,wide:L.wide} }catch(e){ return null } }, _dbg:{wrap:wrapMeasure,block:blockMetrics,fit:fitOf,lay:layFor,ink:inkOff,lh:lhNow}, outroDur:function(){return OUTRO_DUR}, inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
  };
  try{ setTimeout(mount,1200) }catch(e){}
 })();

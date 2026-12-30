@@ -157,6 +157,16 @@ window.EXPS=(function(){
   "use": "دوران / انتقال"
  },
  {
+  "id": "penwrite",
+  "ar": "قلم بيكتب على ورق",
+  "file": "assets/sfx/pen-writing-paper.ogg",
+  "dur": 3.2,
+  "licence": "Public domain",
+  "src": "https://commons.wikimedia.org/wiki/File:Writing_with_inkpen.ogg",
+  "author": "stephan (pdsounds.org pen01)",
+  "use": "كتابة / أوترو"
+ },
+ {
   "id": "winch",
   "ar": "سلسلة تقيلة",
   "file": "assets/sfx/chain_heavy_winch.ogg",

@@ -32,6 +32,12 @@ MIT: https://github.com/tabler/tabler-icons/blob/main/LICENSE
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
+## Sounds (assets/sfx/) — real recordings
+
+| File | Use | Licence | Source |
+|---|---|---|---|
+| pen-writing-paper.ogg | قلم بيكتب على ورق — أوترو السلاسل | Public domain | https://commons.wikimedia.org/wiki/File:Writing_with_inkpen.ogg (artist: stephan, pdsounds.org pen01; trimmed 3.2s, mono, +12dB, no other processing) |
+
 ## Libraries (vendor/) — MIT
 
 | File | Use | Licence | Source |
