@@ -166,13 +166,49 @@
   }
   return L;
  }
+
+ /* حبر النص الحقيقي: بنقيس آخر بكسل فيه حبر تحت واول بكسل فوق، بنفس رندر التطبيق،
+    عشان المسافة بين العنوان وسطر المصدر تتحسب بالبكسل مش بتخمين. القياس على مقاس المرجع
+    (1080 او 1920) وبعدين بيتضرب في k زي باقي النصوص. */
+ var INKCACHE={}, INKSTAT={n:0,hit:0};
+ /* مفيش كاش والخطوط لسه بتتحمّل: القياس وقتها بيكون بخط بديل وممكن يفضل غلط */
+ function fontsReady(){ try{ return !(document.fonts&&document.fonts.status&&document.fonts.status!=='loaded') }catch(e){ return true } }
+ function inkOff(text,size,font,weight,col,refW){
+  var fb={top:-size*.55,bottom:size*.42};
+  var key=(text||'')+'|'+size+'|'+font+'|'+(weight||900)+'|'+(refW||1080);
+  INKSTAT.n++;
+  if(INKCACHE[key]){ INKSTAT.hit++; return INKCACHE[key] }
+  try{
+   if(!window.drawText||!text)return fb;
+   var cw=Math.max(320,Math.round(refW||1080)), ch=Math.round(size*3.6);
+   var cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+   var cx=cv.getContext('2d'); cx.clearRect(0,0,cw,ch);
+   var clip={type:'text',text:text,start:0,dur:1,p:{x:.5,y:.5,size:size,col:col||'#000',font:font,weight:weight,sh:0,shc:'transparent',shb:0}};
+   window.drawText(cx,clip,0,cw,ch,cw/2,ch/2);
+   var d=cx.getImageData(0,0,cw,ch).data, top=1e9, bot=-1;
+   for(var y=0;y<ch;y++){ var row=y*cw*4; for(var x2=0;x2<cw;x2++){ if(d[row+x2*4+3]>12){ if(y<top)top=y; if(y>bot)bot=y } } }
+   if(bot<0){ if(fontsReady())INKCACHE[key]=fb; return fb }
+   var res={top:top-ch/2, bottom:bot-ch/2};
+   if(fontsReady())INKCACHE[key]=res;
+   return res;
+  }catch(e){ return fb }
+ }
  /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
  function textsFor(spec,L){
   var t=L.ts, cx=Math.round(L.w/2), sc=L.wide?1:(L.w/1080);
   var out=[];
   out.push({key:'tag',text:spec.sample.tag,x:cx,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill});
   out.push({key:'title',text:spec.sample.title,x:cx,y:L.titleY,size:t.title,col:spec.titleCol,font:'Cairo Black',weight:900});
-  if(spec.sample.src) out.push({key:'src',text:spec.sample.src,x:cx,y:L.srcY||(L.titleY+Math.round(t.title*1.15*sc)),size:t.src,col:spec.srcCol,font:'Tajawal',weight:700});
+  if(spec.sample.src){
+   /* سطر المصدر بيتحط تحت آخر حبر في العنوان (بما فيه النقط النازلة زي ياء «الحيتان»
+      اللي Cairo Black بيرسمها مربعات تحت السطر) + مسافة واضحة، مش رقم ثابت. */
+   var kk=L.w/L.refW;
+   var tBottom=inkOff(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW).bottom*kk;
+   var sTop=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW).top*kk;
+   var clear=Math.round(t.src*kk);
+   L.srcY=Math.round(L.titleY+tBottom+clear-sTop);
+   out.push({key:'src',text:spec.sample.src,x:cx,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700});
+  }
   out.push({key:'cap',text:spec.sample.cap,x:cx,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke});
   out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
@@ -939,7 +975,8 @@
  window.GMTPL={
   specs:SPECS, load:load, buildDub:buildDub, save:saveTemplate, apply:applyUserTemplate,
   replace:replaceGroup, groups:mediaGroups, mine:lsGet, mount:mount, repaint:drawAll,
-  dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) }
+  dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) },
+  inkOff:inkOff, inkStats:function(){return {calls:INKSTAT.n, hits:INKSTAT.hit, keys:Object.keys(INKCACHE).length}}, inkReset:function(){ INKCACHE={}; INKSTAT.n=0; INKSTAT.hit=0 }
  };
  try{ setTimeout(mount,1200) }catch(e){}
 })();
