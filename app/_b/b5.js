@@ -5729,7 +5729,10 @@ async function expRun(X){
      if(st.last&&st.last.canvas){__swapped.push([c,v]);c.el=st.last.canvas;continue}
     }catch(e){}
    }
-   if(Math.abs(v.currentTime-want)>.001){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want;setTimeout(f,1500)})}}
+   /* أول فريم (i===0): العنصر بيكون عند 0 من غير فريم مفكوك، فالرسم بيطلع أسود. بنستنى
+      loadeddata وبعدها بنعمل seek قسري 1 مللي عشان الفريم يتفكّ فعلاً قبل draw. */
+   if(i===0&&v.readyState<2){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("loadeddata",f);r()}};v.addEventListener("loadeddata",f);setTimeout(f,1500)})}
+   if(Math.abs(v.currentTime-want)>.001||(i===0&&v.currentTime<.001)){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want+((i===0&&want<.001)?1e-3:0);setTimeout(f,1500)})}}
   if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
   /* فريم مقاوم للفشل: بنحاول 3 مرات بتأخير متزايد، ولو فشل برضه بنتخطاه ونسجّله
      بدل ما التصدير كله يقع. الفريم المتخطّى بيتسجل في __EXPSKIP وفي ملخص التصدير. */
