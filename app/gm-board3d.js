@@ -642,6 +642,15 @@
        <option value="700" ${(+P.fw||700)===700?"selected":""}>عريض ٧٠٠</option>
        <option value="900" ${(+P.fw||700)===900?"selected":""}>تقيل ٩٠٠</option></select></div>
      </div>
+     ${(function(){const e2=mediaEl(P.img);if(!e2||e2.tagName!=="VIDEO")return "";
+      const vd=isFinite(e2.duration)&&e2.duration>0?+e2.duration.toFixed(1):30;
+      return `<div class="ds-row" style="margin-top:6px">
+      <div><label class="ds-lab">بداية الفيديو (ث) <b id="b3dinv">${(+P.in||0).toFixed(1)}</b></label>
+       <input type="range" id="b3din" min="0" max="${vd}" step=".1" value="${Math.min(vd,+P.in||0)}" style="width:100%"></div>
+      <div><label class="ds-lab">السرعة <b id="b3dspdv">${(+P.speed||1).toFixed(2)}</b></label>
+       <input type="range" id="b3dspd" min=".25" max="2" step=".05" value="${+P.speed||1}" style="width:100%"></div>
+     </div>
+     <label class="ds-lab"><input type="checkbox" id="b3dsnd" ${P.mute===false?"checked":""}> صوت الفيديو (مقفول افتراضيًا)</label>`})()}
      <label class="ds-lab">الختم (وقت اللقطة)</label>
      <input class="ds-in" id="b3dstamp" value="${String(P.stamp==null?"23:41":P.stamp).replace(/"/g,"&quot;")}">
      <div class="ds-row" style="margin-top:6px">
@@ -695,6 +704,10 @@
    if(q("b3dfit"))q("b3dfit").onchange=e=>{S0();c.p.fit=e.target.value;req()};
    if(q("b3dfw"))q("b3dfw").onchange=e=>{S0();c.p.fw=+e.target.value;req()};
    if(q("b3dstamp"))q("b3dstamp").oninput=e=>{c.p.stamp=e.target.value;req()};
+   /* بداية الفيديو وسرعته: موجودين في الرسم من الأول، وبقوا متاحين من غير كود */
+   if(q("b3din"))q("b3din").oninput=e=>{c.p.in=+e.target.value;const v=q("b3dinv");if(v)v.textContent=(+e.target.value).toFixed(1);req()};
+   if(q("b3dspd"))q("b3dspd").oninput=e=>{c.p.speed=+e.target.value;const v=q("b3dspdv");if(v)v.textContent=(+e.target.value).toFixed(2);req()};
+   if(q("b3dsnd"))q("b3dsnd").onchange=e=>{c.p.mute=e.target.checked?false:true;req()};
    if(q("b3dmark"))q("b3dmark").onchange=e=>{S0();c.p.mark=e.target.value;req()};
    if(q("b3dink"))q("b3dink").oninput=e=>{c.p.ink=e.target.value;req()};
    if(q("b3dtxt"))q("b3dtxt").oninput=e=>{c.p.txt=e.target.value;req()};
