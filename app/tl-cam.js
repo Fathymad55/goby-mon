@@ -774,12 +774,13 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
     buildTL(); insp(); req();
     toast('اتعملت فجوة ' + sec.toFixed(2) + 'ث عند ' + t.toFixed(2) + 'ث — ' + moved + ' عنصر اتحرك');
   }
-  /* «حذف + سد الفراغ» في كل الحالات:
-     - بيشيل المحدد، وبعدين في كل مسار (غير المقفول) بياخد أول عنصر جاي بعده
-       ويلزقه مكان أول عنصر اتشال — يعني الفراغ اللي سابه العنصر بيتقفل بالكامل،
-       مش بس بمدة العنصر. (لو العنصر مش أول حاجة، اللي بعده بيلزق في مكانه.)
-     - المسار المقفول مايتلمسش خالص، والعنصر المقفول كمان.
-     - فراغ أقل من فريم بيتقفل بالكامل، فمفيش كليب بعرض صفر ولا شريحة صغيرة.
+  /* «حذف + سد الفراغ»:
+     - بيتشال المحدد بس. مفيش أي عنصر تاني بيتحذف مهما كان واقع جوه النطاق،
+       ومفيش قصّ لعنصر مش محدد — الشغل اللي مش قدام المستخدم مايتلمسش.
+     - في كل مسار غير مقفول: العناصر اللي بتبدأ بعد نهاية النطاق بتتزحلق شمال
+       بمدة النطاق، وبتقف عند آخر عنصر قبلها لو هتتعارض معاه (مفيش تراكب).
+     - المسار المقفول مايتلمسش خالص.
+     - فراغ أقل من فريم بيتقفل بالكامل، فمفيش شريحة صغيرة.
      - آخر المشروع بيتقصّر لو مفيش حاجة بعده (مفيش فراغ فاضي في الآخر). */
   function tcRipple() {
     var L = (typeof mselList === 'function' ? mselList() : []);
@@ -790,44 +791,38 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
     if (d <= eps) { toast('العنصر المحدد بعرض صفر'); return; }
     var ids = L.map(function (c) { return c.id; });
     snap();
-    /* المحدد نفسه بيتشال */
+    /* الحذف على المحدد بس — مفيش أي عنصر تاني بيتشال مهما كان واقع فين */
     S.clips = S.clips.filter(function (c) { return ids.indexOf(c.id) < 0; });
-    var moved = 0, trimmed = 0, dropped = 0, report = [];
+    var moved = 0, report = [];
     var fps = (+S.fps || 30), frame = 1 / fps;
-    var out = [];
-    S.clips.forEach(function (c) {
-      var t = (S.tracks || []).find(function (x) { return x.id === c.track; });
-      if (!t || t.lock) { out.push(c); return; }        /* مسار مقفول: مايتلمسش */
-      var st = +c.start || 0, en = st + (+c.dur || 0);
-      if (st >= e0 - eps) {                              /* بعد النطاق: يزحف شمال بمدة النطاق */
-        c.start = Math.max(0, +(st - d).toFixed(4));
-        if (c.start < frame) c.start = 0;                /* فراغ أقل من فريم بيتقفل خالص */
-        moved++; report.indexOf(t.n) < 0 && report.push(t.n); out.push(c); return;
-      }
-      if (en <= s0 + eps) { out.push(c); return; }        /* قبله خالص: زي ما هو */
-      if (st >= s0 - eps && en <= e0 + eps) {             /* جوه النطاق بالكامل */
-        dropped++; report.indexOf(t.n) < 0 && report.push(t.n); return;
-      }
-      if (st < s0 - eps && en <= e0 + eps) {              /* بادئ قبله وبيخلص جواه */
-        c.dur = +(s0 - st).toFixed(4);
-      } else if (st < s0 - eps && en > e0 + eps) {        /* بيعدّي النطاق: يتقصّ بنفس المدة */
-        c.dur = +((en - st) - d).toFixed(4);
-      } else {                                            /* بادئ جوه النطاق وبيخلص بعده */
-        try { c.p = c.p || {}; c.p.in = (c.p.in || 0) + (e0 - st); } catch (_) {}
-        c.start = +s0.toFixed(4);
-        c.dur = +(en - e0).toFixed(4);
-      }
-      trimmed++; report.indexOf(t.n) < 0 && report.push(t.n);
-      if ((+c.dur || 0) > eps) out.push(c);
+    /* كل مسار غير مقفول: اللي بيبدأ بعد نهاية النطاق بيتزحلق شمال بمدة النطاق،
+       وبيتوقف عند آخر عنصر قبله لو هيتعارض معاه — مفيش قص ومفيش تراكب.
+       اللي بيبدأ جوه النطاق أو قبله مايتلمسش خالص. */
+    (S.tracks || []).forEach(function (t) {
+      if (t.lock) return;
+      var cs = S.clips.filter(function (c) { return c.track === t.id; })
+                      .sort(function (a, b) { return (+a.start || 0) - (+b.start || 0); });
+      var prevEnd = 0, touched = false;
+      cs.forEach(function (c) {
+        var st = +c.start || 0, en = st + (+c.dur || 0);
+        if (st >= e0 - eps) {
+          var ns = Math.max(0, st - d);
+          if (ns < prevEnd) ns = prevEnd;                       /* مفيش تراكب مع اللي قبله */
+          if (prevEnd > 0 && ns - prevEnd < frame) ns = prevEnd; /* فراغ أقل من فريم يتقفل */
+          else if (prevEnd <= 0 && ns < frame) ns = 0;           /* أول عنصر في المسار: فراغ أقل من فريم = صفر */
+          ns = +ns.toFixed(4);
+          if (Math.abs(ns - st) > eps) { c.start = ns; moved++; touched = true; }
+          en = ns + (+c.dur || 0);
+        }
+        if (en > prevEnd) prevEnd = en;
+      });
+      if (touched) report.push(t.n);
     });
-    var keepAll = out;
-    var tracksTouched = report.length;    S.clips = keepAll;
     S.sel = null; S.msel = [];
     var maxEnd = Math.max.apply(null, [0].concat(S.clips.map(function (c) { return c.start + c.dur; })));
     S.dur = Math.max(1, Math.ceil(maxEnd));     /* مفيش فراغ فاضي في الآخر */
     buildTL(); insp(); req();
-    toast('اتحذف ' + L.length + ' عنصر — سد فراغ ' + d.toFixed(2) + 'ث في ' + tracksTouched + ' مسار'
-      + ' (اتحرك ' + moved + ' · اتقص ' + trimmed + ' · اتشال ' + dropped + ')'
+    toast('اتحذف ' + L.length + ' عنصر (المحدد بس) — اتزحلق ' + moved + ' عنصر في ' + report.length + ' مسار'
       + (report.length ? ' — ' + report.join(' · ') : ''));
   }
 
