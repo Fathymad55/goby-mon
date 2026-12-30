@@ -7,7 +7,7 @@
 (function(){
  if(window.ASRUI)return;
  const MODELS={
-  fast:{dir:"ar-w2v2",label:"سريع — wav2vec2 عربي (86 ميجا)",mb:86,kind:"ctc",ram:"~٣٠٠ ميجا"},
+  fast:{dir:"ar-eg-w2v2",label:"مصري — wav2vec2 عامية (303 ميجا)",mb:303,kind:"ctc",ram:"~٩٠٠ ميجا"},
   accurate:{dir:"whisper-small",remote:"Xenova/whisper-small",label:"أدق — whisper-small (249 ميجا · محتاج ~٢ جيجا رام فاضية)",mb:249,kind:"whisper",ram:"~2000"}
  };
  /* موديلات جاهزة في الكود بس مش ظاهرة لحد ما تتجرّب على جهاز حقيقي:
@@ -60,6 +60,13 @@
 
  const $=s=>document.querySelector(s);
  const status=m=>{const e=$("#asrSt");if(e)e.textContent=m};
+ function setBar(f){
+  const w=$("#asrBar"),b=$("#asrFill");
+  if(!w||!b)return;
+  if(f==null){w.style.display="none";b.style.width="0";return}
+  w.style.display="block";
+  b.style.width=Math.max(2,Math.min(100,Math.round((f||0)*100)))+"%";
+ }
 
  async function lib(){
   if(T)return T;
@@ -109,13 +116,49 @@
   if(cur)segs.push(cur);
   return segs.map(s=>({start:+s.start.toFixed(2),end:+s.end.toFixed(2),text:s.text}));
  }
+ let WK=null;
+ function wkInit(dir,onSt){
+  return new Promise((res,rej)=>{
+   try{
+    if(!WK){
+     WK=new Worker(new URL('asr-worker.js',document.baseURI).href,{type:'module'});
+     WK.onerror=function(e){try{WK.terminate()}catch(_){} WK=null; rej(new Error('الخيط المنفصل وقع: '+((e&&e.message)||'')))};
+    }
+    let done=false;
+    WK.onmessage=function(ev){
+     const d=ev.data||{};
+     if(d.type==='ready'){done=true;res()}
+     else if(d.type==='stage'){onSt&&onSt("الخيط: "+d.msg,0)}
+     else if(d.type==='error'){done=true;rej(new Error(d.err||'فشل تحميل الموديل في الخيط'))}
+    };
+    onSt&&onSt("بيحمّل الموديل في خيط منفصل…",0);
+    WK.postMessage({type:'init',dir:dir,pageBase:document.baseURI});
+    setTimeout(function(){if(!done)rej(new Error('الموديل اتأخر في الخيط'))},240000);
+   }catch(e){rej(e)}
+  });
+ }
+ function ctcViaWorker(audio,dir,onSt){
+  return wkInit(dir,onSt).then(function(){
+   return new Promise(function(res,rej){
+    let fin=false;
+    WK.onmessage=function(ev){
+     const d=ev.data||{};
+     if(d.type==='progress')onSt&&onSt("بيفرّغ… "+Math.round(d.frac*100)+"% — قطعة "+(d.c+1)+" من "+d.total,d.frac);
+     else if(d.type==='done'){fin=true;res({text:d.text,segments:d.segments})}
+     else if(d.type==='error'){fin=true;rej(new Error(d.err||'فشل الخيط'))}
+    };
+    WK.postMessage({type:'run',audio:audio,chunk:12});
+    setTimeout(function(){if(!fin)rej(new Error('التفريغ اتأخر في الخيط'))},600000);
+   });
+  }).catch(function(e){try{WK&&WK.terminate()}catch(_){} WK=null; throw e});
+ }
  async function transcribe(audio,modelKey,onSt){
   const L=await lib(), m=MODELS[modelKey]||MODELS_HIDDEN[modelKey];
   if(!LOADED[m.dir]){
    onSt&&onSt("بيحمّل موديل "+m.label+"… (أول مرة بس)");
    if(m.kind==="ctc"){
     const proc=await L.AutoProcessor.from_pretrained(m.dir);
-    const net=await L.AutoModelForCTC.from_pretrained(m.dir,{dtype:"q4"});
+    const net=await L.AutoModelForCTC.from_pretrained(m.dir,{dtype:"q8"});
     LOADED[m.dir]={proc,net};
    }else{
     /* الموديل الأدق (249 ميجا) مش جوّه التطبيق: ملفاته أكبر من حد جيت هَب (100 ميجا للملف)،
@@ -135,13 +178,45 @@
    }
   }
   const o=LOADED[m.dir];
-  onSt&&onSt("بيفرّغ…");
+  onSt&&onSt("بيفرّغ…",0);
   if(m.kind==="ctc"){
+   /* الخيط المنفصل الأول: الموديل المصري تقيل، ولو اشتغل في الصفحة بيقتل التاب على المقاطع الطويلة */
+   try{
+    if(window.GM_ASR_WORKER!==true)throw new Error("worker off");
+    const wr=await ctcViaWorker(audio,m.dir,onSt);
+    if(wr&&wr.segments&&wr.segments.length){
+     const W0=await loadWords();
+     wr.segments.forEach(function(s){s.text=fixWords(s.text,W0)});
+     return {text:wr.segments.map(function(s){return s.text}).join(" "),segments:wr.segments,via:"worker"};
+    }
+   }catch(e){ try{console.warn("asr worker:",String((e&&e.message)||e))}catch(_){} }
    const vocab=await (await fetch("vendor/asr/"+m.dir+"/vocab.json")).json();
-   const inputs=await o.proc(audio);
-   const out=await o.net(inputs);
-   const {words,frames}=ctcDecode(out.logits,vocab);
-   const frameSec=(audio.length/16000)/frames;
+   /* الصوت الطويل بيتقسّم لقطع 12 ثانية بتداخل نص ثانية: شريط التقدم بيتحرك فعليًا،
+      والذاكرة متتفرقعش، والكلمة اللي على الحد مبتتقصّش (بناخد تداخل ونرمي المكرر). */
+   const CH=6*16000, OV=16000/4, FR=320;   /* 320 عينة = 20 مللي = فريم واحد */
+   const chunks=Math.max(1,Math.ceil(audio.length/CH));
+   const allWords=[]; let frames=0;
+   for(let c=0;c<chunks;c++){
+    const keepFrom=Math.floor(c*CH/FR);
+    const a0=Math.max(0,c*CH-(c?OV:0)), b0=Math.min(audio.length,(c+1)*CH);
+    onSt&&onSt("بيفرّغ… "+Math.round(c/chunks*100)+"% — قطعة "+(c+1)+" من "+chunks,c/chunks);
+    const inp=await o.proc(audio.subarray(a0,b0));
+    const out=await o.net(inp);
+    const dd=ctcDecode(out.logits,vocab);
+    /* تحرير التنسورات بعد كل قطعة: من غيرها الذاكرة بتتراكم على القطع وتقفل التاب */
+    try{for(const k in inp){const v=inp[k];if(v&&v.dispose)v.dispose()}}catch(e){}
+    try{if(out.logits&&out.logits.dispose)out.logits.dispose()}catch(e){}
+    const base=Math.floor(a0/FR);
+    for(let wi=0;wi<dd.words.length;wi++){
+     const w=dd.words[wi], t0=w.t0+base;
+     if(t0<keepFrom)continue;
+     allWords.push({t0:t0,t1:w.t1+base,text:w.text});
+    }
+    frames=Math.max(frames,Math.floor(b0/FR));
+   }
+   onSt&&onSt("بيجمّع الكابشن…",1);
+   const words=allWords;
+   const frameSec=(audio.length/16000)/Math.max(1,frames);
    const segs=group(words,frameSec,42,3.6);
    const W=await loadWords();
    segs.forEach(s=>{s.text=fixWords(s.text,W)});
@@ -183,6 +258,8 @@
   #asrBtns button{flex:1;min-width:120px;padding:9px;border-radius:9px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font-family:inherit;font-weight:700;cursor:pointer}
   #asrBtns button.pri{background:linear-gradient(180deg,#43d685,#2aa866);color:#07230f;border-color:#2aa866}
   #asrSt{margin-top:8px;font-size:12px;color:#8fd8b0;min-height:16px}
+  #asrBar{display:none;height:7px;background:#0d131c;border:1px solid #2b3a52;border-radius:5px;margin-top:6px;overflow:hidden}
+  #asrFill{display:block;height:100%;width:0;background:linear-gradient(90deg,#43d685,#2aa866);transition:width .18s linear}
   #asrNote{margin-top:6px;font-size:11px;color:#8b93a7;line-height:1.6}`;
   document.head.appendChild(st);
  }
@@ -199,6 +276,7 @@
    <label>النص (تقدر تعدّله قبل الإضافة)</label>
    <textarea id="asrTxt" placeholder="هيظهر هنا بعد التفريغ…"></textarea>
    <div id="asrSt"></div>
+   <div id="asrBar"><i id="asrFill"></i></div>
    <div id="asrNote">الموديل «سريع» عربي بحت وسريع. «أدق» بيحمّل عند الطلب وبياخد رام أكتر. مفيش نت ومفيش مفتاح — كله من ملفات التطبيق.</div>
   </div>`;
   document.body.appendChild(ov);
@@ -235,17 +313,31 @@
    const audio=await pickAudio();
    const key=$("#asrModel").value;
    const t0=performance.now();
-   const r=await transcribe(audio,key,status);
+   setBar(0);
+   const r=await transcribe(audio,key,(m,f)=>{status(m);setBar(f)});
    const ms=Math.round(performance.now()-t0);
    lastSegs=r.segments;
    $("#asrTxt").value=r.text||"";
    $("#asrAdd").disabled=!r.segments||!r.segments.length;
    $("#asrSrt").disabled=!r.segments||!r.segments.length;
+   setBar(null);
    status("خلص في "+(ms/1000).toFixed(1)+" ث — "+r.segments.length+" مقطع، صوت "+(audio.length/16000).toFixed(1)+" ث");
-  }catch(e){ const msg=String(e&&e.message||e); status("فشل: "+(/fetch|network|Failed/i.test(msg)?"الموديل مش موجود محليًا ومفيش نت لتحميله — جرّب «سريع»":msg)) }
+  }catch(e){ setBar(null); const msg=String(e&&e.message||e); status("فشل: "+(/fetch|network|Failed/i.test(msg)?"الموديل مش موجود محليًا ومفيش نت لتحميله — جرّب «سريع»":msg)) }
   finally{ busy=false; $("#asrGo").disabled=false }
  }
+ /* التفريغ التلقائي مخفي افتراضيًا لحد ما مشكلة الذاكرة على الملفات الطويلة تتصلح:
+    الموديل المصري (303 ميجا) بيدي 4/4 كلمات على مقطع 6 ث، بس التاب بيموت على مقطع 28 ث.
+    بيتفتح بـ: ?asr=1 أو localStorage["goby.asr.dev"]="1" أو window.GM_ASR_DEV=true. */
+ function asrDev(){
+  try{
+   if(window.GM_ASR_DEV===true)return true;
+   if(/[?&]asr=1(&|$)/.test(String(location.search||"")))return true;
+   return localStorage.getItem("goby.asr.dev")==="1";
+  }catch(e){return false}
+ }
+ window.__ASRDEV=asrDev;
  function mount(){
+  if(!asrDev())return;
   const top=document.getElementById("top"); if(!top||document.getElementById("bASR"))return;
   const b=document.createElement("button"); b.id="bASR"; b.title="تفريغ الصوت لنص + كابشن أوفلاين (موديل محلي)"; b.textContent="🎙 تفريغ الصوت";
   const ref=document.getElementById("bTTS")||document.getElementById("bQ")||document.getElementById("bSet");

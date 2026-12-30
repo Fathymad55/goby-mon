@@ -6265,6 +6265,7 @@ insp=function(){
 if(window.MODS&&MODS.register){
  MODS.register("mp",{label:"MediaPipe",wake:()=>mpLoad().then(()=>{}),sleep:()=>{}});
 }
+;
 /* ==== cv.js ==== */
 /* ==========================================================
    cv.js — OpenCV.js (Apache-2.0, OpenCV 4.10.0)

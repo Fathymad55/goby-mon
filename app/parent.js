@@ -77,10 +77,10 @@
 
  const kids=id=>S.clips.filter(c=>c.parent===id);
 
- function init(){
-  if(window.__parInit)return;window.__parInit=1;
-  const _insp=insp;insp=function(){
-   _insp();const c=sel();if(!c)return;const el=document.getElementById("insp");if(!el)return;
+ function injectPC(){
+  const el=document.getElementById("insp");if(!el)return;
+  if(el.querySelector("#parSel"))return;   /* متحقنش مرتين */
+  const c=sel();if(!c)return;
    const par=c.parent?S.clips.find(x=>x.id===c.parent):null;
    const opts=S.clips.filter(x=>x.id!==c.id).map(x=>{
     const nm=(x.name||x.text||x.kind||x.type||"كليب")+"";
@@ -97,7 +97,17 @@
    const b1=document.getElementById("parSet"),b2=document.getElementById("parClr");
    if(b1)b1.onclick=()=>{const v=s?s.value:"";if(!v)return toast("اختار كليب الأب الأول");setParent(c,+v)};
    if(b2)b2.onclick=()=>setParent(c,null);
-  };
+ }
+ function init(){
+  if(window.__parInit)return;window.__parInit=1;
+  /* الحقن بعد آخر repaint: مراقب على #insp بيعيد الحقن كل ما البانل يتمسح ويتعاد بناؤه،
+     بدل ما نلفّ insp() — اللف بيفقد الحقن لو أي موديول تاني أعاد تعريف insp بعده. */
+  const hook=()=>{
+   const el=document.getElementById("insp");if(!el)return false;
+   if(!window.__parObs){window.__parObs=new MutationObserver(()=>{try{injectPC()}catch(e){}});window.__parObs.observe(el,{childList:true});}
+   try{injectPC()}catch(e){}
+   return true};
+  if(!hook()){setTimeout(hook,800);setTimeout(hook,2000);setTimeout(hook,4000);}
  }
  if(document.readyState==="loading")addEventListener("DOMContentLoaded",()=>setTimeout(init,250));else setTimeout(init,250);
  setTimeout(init,1500);

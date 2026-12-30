@@ -2082,7 +2082,8 @@ function ui(h, ctx) {
  function sizeFor(tool,p,frame){
   if(frame&&FRAMES[frame])return {w:FRAMES[frame].w,h:FRAMES[frame].h};
   if(p&&p.frame&&FRAMES[p.frame])return {w:FRAMES[p.frame].w,h:FRAMES[p.frame].h};
-  /* «تلقائي» لأداة مشهد كامل بيتبع مقاس المشروع نفسه */
+  /* «تلقائي» لأداة مشهد كامل بيتبع مقاس المشروع نفسه، مش مقاس افتراضي ثابت —
+     عشان لو المستخدم غيّر الكانفس لـ1080×1080 التصدير يخرج بنفس المقاس. */
   if(!frame||frame==="auto"){
    try{ if(!OVERLAY.has(tool&&tool.id)&&window.S&&+S.w>0&&+S.h>0) return {w:Math.round(+S.w),h:Math.round(+S.h)} }catch(e){}
   }

@@ -10805,6 +10805,9 @@ window.CAM3=CAM3;
  window.PHYS={pendulum,spring,settleTime,clamp};
 })();
 ;
+/* ==== app.tail.js ==== */
+/* باقي app.js الملزوق في آخر b5 (المصدر app.js مش بيوصله) — ده الكود الشغّال فعلاً؛
+   متتحركش من مكانه: ترتيب التحميل بيعتمد على إنه بعد physx. */
 
 
 /* ---- شريط علوي أيقونات فقط: كل زر بيبقى أيقونة موحّدة 26x26 والاسم في tooltip ---- */
@@ -13836,3 +13839,4 @@ setInterval(shapeProps,700);
   }
   setInterval(mount,700);
 })();
+;

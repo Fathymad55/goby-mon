@@ -3,7 +3,7 @@
 (function(){
  let ff=null,loading=null;const B="vendor/ffmpeg/";
  /* الـcore (٣٢ ميجا) بقى من CDN بكاش سنة كاملة؛ الملف md5 مطابق للنسخة اللي كانت جوّه البناء */
- const FFC=["https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/","https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"];
+ const FFC=["core/","https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/","https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"];
  function sc(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load "+src));document.head.appendChild(s)})}
  async function load(onmsg){
   if(ff)return ff;if(loading)return loading;

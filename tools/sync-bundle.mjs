@@ -4,6 +4,10 @@
    التطبيق اللي بيتحمّل فعلاً بيقرأ app/_b/b1..b9.js، مش الملفات المفردة.
    فأي تعديل في موديول لازم يتنقل للحزمة، وإلا التعديل مش بيوصل للمستخدم.
 
+   app.js مقسوم جوه b5: الجزء الأول تحت العلامة `app.js` ومصدره app/app.js،
+   والجزء الملزوق في آخر الحزمة (بعد physx) علامته `app.tail.js` ومصدره app/app.tail.js.
+   الاتنين موديولات عادية دلوقتي، فالفحص بيغطيهم زي أي موديول تاني.
+
    الشكل المتّبع في كل حزمة (زي ما tools/bundle.mjs بيبني):
      /* ==== اسم-الملف ==== *\/
      <محتوى الملف بالحرف>
@@ -44,7 +48,7 @@ function expectedFor(name) {
 }
 
 const bundles = fs.readdirSync(path.join(APP, '_b')).filter(f => /^b\d+\.js$/.test(f)).sort();
-let bad = 0, fixed = 0, checked = 0, missing = [], split = [];
+let bad = 0, fixed = 0, checked = 0, missing = [];
 for (const bf of bundles) {
   const file = path.join(APP, '_b', bf);
   let txt = fs.readFileSync(file, 'utf8');
@@ -54,14 +58,6 @@ for (const bf of bundles) {
   /* من الآخر للأول عشان الإزاحة تفضل صح */
   for (const b of [...blocks].reverse()) {
     if (only.length && !only.includes(b.name)) continue;
-    /* app.js مقسوم جوه b5 (جزء تحت العلامة والباقي ملزوق) ومتباعد عن المصدر
-       في مئات السطور — بنبلّغ عنه كتحذير بدل ما نفشل الفحص كله. */
-    if (b.name === 'app.js') {
-      const cur = txt.slice(b.start, b.end), src = fs.readFileSync(path.join(APP, 'app.js'), 'utf8');
-      const cl = cur.split('\n').length - 2, sl = src.split('\n').length - 1;
-      if (cl !== sl) split.push(`${bf}:app.js ${cl} سطر في الحزمة مقابل ${sl} في المصدر`);
-      continue;
-    }
     const exp = expectedFor(b.name);
     if (exp == null) { missing.push(bf + ':' + b.name); continue; }
     checked++;
@@ -80,6 +76,5 @@ for (const bf of bundles) {
   if (changed) fs.writeFileSync(file, txt);
 }
 if (missing.length) console.log('⚠ موديولات في الحزم من غير ملف مصدر: ' + missing.join(', '));
-if (split.length) console.log('⚠ ' + split.join(' · ') + ' — بيتزامن بالباتش المباشر على الملفين');
 console.log(FIX ? `اتزامن ${fixed} موديول (كان فيه ${bad} فرق من ${checked})` : `فحصت ${checked} موديول — ${bad} فرق`);
 process.exit(!FIX && bad ? 1 : 0);
