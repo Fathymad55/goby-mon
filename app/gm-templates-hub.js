@@ -58,38 +58,50 @@
  }
  function imgNow(src){ var p=IMG[src]; return (p&&p.__done)?p.__img:null }
  function warmImgs(list){ (list||[]).forEach(function(s){ loadImg(s).then(function(i){ if(i){ IMG[s].__done=1; IMG[s].__img=i; try{ if(window.GMTPL&&GMTPL.repaint)GMTPL.repaint() }catch(e){} } }) }) }
- /* نص المعاينة: نفس مقاسات ومحاذاة كليب النص الحقيقي */
+ /* نص المعاينة: نفس مقاسات ومحاذاة كليب النص الحقيقي، مع لف السطر لو طويل */
  function paintText(x,tx,w,h,k){
   var size=(tx.size||90)*k;
   x.save(); x.direction='rtl'; x.textAlign='center'; x.textBaseline='middle';
   x.font=(tx.weight||800)+' '+size+'px '+fam(tx.font);
-  var tw0=x.measureText(tx.text).width, maxW=w*.9;
-  if(tw0>maxW){ size=Math.max(8,size*maxW/tw0); x.font=(tx.weight||800)+' '+size+'px '+fam(tx.font) }
-  var px=tx.x*w, py=tx.y*h;
-  if(tx.pill){ x.fillStyle=tx.pill; var tw=x.measureText(tx.text).width; rr(x,px-tw/2-size*.35,py-size*.62,tw+size*.7,size*1.24,size*.6); x.fill() }
-  if(tx.stroke){ x.lineWidth=size*.11; x.strokeStyle=tx.stroke; x.lineJoin='round'; x.strokeText(tx.text,px,py) }
-  x.fillStyle=tx.col||'#fff'; x.fillText(tx.text,px,py);
+  var px=tx.x, py=tx.y, maxW=(tx.maxW||w*.9), lines=[tx.text];
+  if(x.measureText(tx.text).width>maxW){
+   var words=String(tx.text).split(' '), out=[], cur='';
+   for(var i=0;i<words.length;i++){
+    var tt=cur?cur+' '+words[i]:words[i];
+    if(x.measureText(tt).width>maxW&&cur){ out.push(cur); cur=words[i] } else cur=tt;
+   }
+   if(cur)out.push(cur);
+   if(out.length)lines=out;
+  }
+  var lh=size*1.25, y0=py-(lines.length-1)*lh/2;
+  lines.forEach(function(l,i){
+   var yy=y0+i*lh;
+   if(tx.pill){ var ww=x.measureText(l).width; x.fillStyle=tx.pill; rr(x,px-ww/2-size*.4,yy-size*.62,ww+size*.8,size*1.24,size*.62); x.fill() }
+   if(tx.stroke){ x.lineWidth=size*.11; x.strokeStyle=tx.stroke; x.lineJoin='round'; x.strokeText(l,px,yy) }
+   x.fillStyle=tx.col||'#fff'; x.fillText(l,px,yy);
+  });
   x.restore();
  }
  /* سلوت فاضي: بيبان مكان الفيديو لحد ما المستخدم يستبدله.
     بيترسم بنفس نسبة كادر القالب (مش نسبة السلوت) عشان الرسم بـ fit:'cover'
     يحطه بالظبط جوه نافذة السلوت. */
- function slotPlaceholder(spec){
-  var W=540, H=Math.round(W*(spec.h||1920)/(spec.w||1080)), k=W/1080;
-  var s=spec.slot, sx=s.x*W, sy=s.y*H, sw=s.w*W, sh=s.h*H, r=(s.rad||0)*k;
+ function slotPlaceholder(spec,pw,ph){
+  var PW=pw||1080, PH=ph||1920, L=layFor(PW,PH);
+  var W=540, H=Math.round(W*PH/PW), k=W/PW;
+  var sx=L.slot.x*k, sy=L.slot.y*k, sw=L.slot.w*k, sh=L.slot.h*k, r=Math.max(2,L.slot.rad*k);
   var cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   var x=cv.getContext('2d');
   var g=x.createLinearGradient(sx,sy,sx+sw,sy+sh);
   g.addColorStop(0,spec.ph1||'#101A22'); g.addColorStop(1,spec.ph2||'#0A1016');
   x.fillStyle=g; x.fillRect(sx,sy,sw,sh);
-  x.save(); x.strokeStyle='rgba(255,255,255,.26)'; x.lineWidth=3*k*2; x.setLineDash([14*k*2,10*k*2]);
-  rr(x,sx+9*k,sy+9*k,sw-18*k,sh-18*k,Math.max(4,r-6*k)); x.stroke(); x.restore();
+  x.save(); x.strokeStyle='rgba(255,255,255,.26)'; x.lineWidth=Math.max(1.5,6*k); x.setLineDash([14*k,10*k]);
+  rr(x,sx+9*k,sy+9*k,sw-18*k,sh-18*k,Math.max(3,r-6*k)); x.stroke(); x.restore();
   var cy=sy+sh*.42, rad=Math.min(sw,sh)*.085;
   x.fillStyle='rgba(255,255,255,.14)'; x.beginPath(); x.arc(sx+sw/2,cy,rad,0,7); x.fill();
   x.fillStyle=spec.accent||'#E9A83A'; x.beginPath();
   x.moveTo(sx+sw/2-rad*.34,cy-rad*.46); x.lineTo(sx+sw/2-rad*.34,cy+rad*.46); x.lineTo(sx+sw/2+rad*.5,cy); x.closePath(); x.fill();
   x.textAlign='center'; x.textBaseline='middle'; x.direction='rtl';
-  var fs=Math.max(20*k,Math.min(sw,sh)*.072);
+  var fs=Math.max(14,Math.min(sw,sh)*.075);
   x.fillStyle='rgba(255,255,255,.94)'; x.font='800 '+Math.round(fs)+'px '+fam('Tajawal');
   x.fillText('بدّل الفيديو من هنا',sx+sw/2,cy+rad*1.85);
   x.fillStyle='rgba(255,255,255,.58)'; x.font='700 '+Math.round(fs*.66)+'px '+fam('Tajawal');
@@ -116,61 +128,100 @@
  /* ---- حركة ناعمة مشتركة: نفس منحنى الكي فريم اللي على كليب الميديا ---- */
  function smooth(p){ p=p<0?0:p>1?1:p; return p*p*(3-2*p) }
  function drift(t,dur,from,to){ return from+(to-from)*smooth(t/Math.max(.001,dur||1)) }
+
+ /* ================= مقاسات القوالب =================
+    المستخدم طلب القوالب "wide and vertical and all sizes"، فالتخطيط بيتحسب
+    من مقاس الكادر: رأسي 9:16 · أفقي 16:9 · مربع 1:1 · 4:5. */
+ var SIZES=[
+  {id:'v', label:'رأسي 9:16', short:'9:16', w:1080, h:1920},
+  {id:'w', label:'أفقي 16:9', short:'16:9', w:1920, h:1080},
+  {id:'s', label:'مربع 1:1',  short:'1:1',  w:1080, h:1080},
+  {id:'f', label:'4:5',       short:'4:5',  w:1080, h:1350}
+ ];
+ var CUR='v';
+ function sizeOf(id){ for(var i=0;i<SIZES.length;i++) if(SIZES[i].id===id) return SIZES[i]; return SIZES[0] }
+ function sizeFor(w,h){ for(var i=0;i<SIZES.length;i++) if(SIZES[i].w===w&&SIZES[i].h===h) return SIZES[i]; return null }
+
+ /* تخطيط واحد بيتحسب من المقاس. كل الأرقام بالبكسل في كادر المشروع. */
+ function layFor(w,h){
+  var ar=w/h, wide=ar>=1.2, mid=!wide&&ar>0.62, refW=wide?1920:1080;
+  var L={w:w,h:h,wide:wide,mid:mid,refW:refW};
+  if(wide){
+   L.slot={x:Math.round(w*0.31), y:Math.round(h*0.30), w:Math.round(w*0.38), h:Math.round(h*0.38), rad:Math.round(w*0.014)};
+   L.tagY=Math.round(h*0.062); L.titleY=Math.round(h*0.145); L.srcY=Math.round(h*0.212);
+   L.capY=Math.round(h*0.802); L.logoY=Math.round(h*0.925); L.seriesY=Math.round(h*0.972);
+   L.card={x:Math.round(w*0.12), y:Math.round(h*0.75), w:Math.round(w*0.76), h:Math.round(h*0.115)};
+   L.ts={tag:34,title:84,cap:52,logo:62,series:30,src:24};
+  }else{
+   var pad=Math.round(w*0.055), sw=w-2*pad;
+   var sh=Math.round(Math.min(sw, h*(mid?0.40:0.47)));
+   var sy=Math.round(h*(mid?0.255:0.198))+18;
+   L.slot={x:pad,y:sy,w:sw,h:sh,rad:Math.round(w*0.024)};
+   L.tagY=Math.round(h*0.055); L.titleY=Math.round(h*(mid?0.125:0.138));
+   L.capY=mid?Math.round(h*0.78):Math.round(h*0.795);
+   L.srcY=Math.round(L.titleY+62);
+   L.logoY=Math.round(h*(mid?0.925:0.918)); L.seriesY=Math.round(h*(mid?0.965:0.962));
+   L.card={x:Math.round(w*0.07), y:Math.round(L.capY-(mid?h*0.045:h*0.05)), w:Math.round(w*0.86), h:Math.round(h*0.10)};
+   L.ts={tag:36,title:84,cap:58,logo:62,series:30,src:26};
+  }
+  return L;
+ }
+ /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
+ function textsFor(spec,L){
+  var t=L.ts, cx=Math.round(L.w/2), sc=L.wide?1:(L.w/1080);
+  var out=[];
+  out.push({key:'tag',text:spec.sample.tag,x:cx,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill});
+  out.push({key:'title',text:spec.sample.title,x:cx,y:L.titleY,size:t.title,col:spec.titleCol,font:'Cairo Black',weight:900});
+  if(spec.sample.src) out.push({key:'src',text:spec.sample.src,x:cx,y:L.srcY||(L.titleY+Math.round(t.title*1.15*sc)),size:t.src,col:spec.srcCol,font:'Tajawal',weight:700});
+  out.push({key:'cap',text:spec.sample.cap,x:cx,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke});
+  out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
+  out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
+  return out;
+ }
  /* ================= ١) ماذا لو ================= */
  var PWHAT=pal('s-whatif');
  var WHAT={
-  id:'whatif', name:'ماذا لو', tag:'سلسلة ماذا لو', w:1080, h:1920, dur:12,
-  accent:PWHAT.accent||'#FFD84D', ph1:'#2A1420', ph2:'#160B11',
-  desc:'سؤال كبير فوق + فيديو مربّع بإطار ذهبي + كابشن على كارت. زوم بطيء.',
-  slot:{x:90/1080, y:380/1920, w:900/1080, h:900/1920, rad:26},
+  id:'whatif', name:'ماذا لو', tag:'سلسلة ماذا لو', dur:12,
+  accent:PWHAT.accent||'#FFD84D', titleCol:PWHAT.text_primary||'#DFEDFF', capCol:'#DFEDFF',
+  logoCol:PWHAT.accent||'#FFD84D', seriesCol:PWHAT.text_secondary||'#9A8A94',
+  ph1:'#2A1420', ph2:'#160B11', pill:'#FFD84D1f',
+  desc:'سؤال كبير فوق + فيديو بإطار ذهبي + كابشن على كارت. متاح رأسي وأفقي ومربع.',
+  sample:{tag:'ماذا لو', title:'ماذا لو اختفت الكهرباء سنة كاملة؟', cap:'العالم كله يرجع لعصر الظلام من تاني', series:'ماذا لو • حلقة جديدة'},
   rules:['السؤال هو العنوان الكبير فوق، والإجابة في الكابشن — حلقة = سؤال واحد.','زوم وحركة كاميرا بطيئة طول الحلقة، ومفيش ثانية ساكنة.','الكابشن بيتكتب كلمة كلمة مع صوت الراوي.','الصوت من تطبيقات المستخدم (صوت مصر)، ومفيش موسيقى.','الأرقام باللاتيني، والخط واحد واضح.'],
   kf:function(d){ return {sc:[[0,1,'ease'],[d,1.08,'ease']]} },
-  texts:[
-   {key:'tag', text:'ماذا لو', x:.5, y:.055, size:36, col:PWHAT.accent||'#FFD84D', font:'Tajawal', weight:700, pill:'#FFD84D1f'},
-   {key:'title', text:'ماذا لو اختفت الكهرباء سنة كاملة؟', x:.5, y:.138, size:84, col:PWHAT.text_primary||'#DFEDFF', font:'Cairo Black', weight:900},
-   {key:'caption', text:'العالم كله يرجع لعصر الظلام من تاني', x:.5, y:.795, size:58, col:'#DFEDFF', font:'Tajawal', weight:800, cap:true},
-   {key:'logo', text:'افتكاسات', x:.5, y:.918, size:62, col:PWHAT.accent||'#FFD84D', font:'Lalezar', weight:400},
-   {key:'series', text:'ماذا لو • حلقة جديدة', x:.5, y:.962, size:30, col:PWHAT.text_secondary||'#9A8A94', font:'Tajawal', weight:700}
-  ],
-  paintBg:function(x,t,w,h){
-   var k=w/1080, s=this.slot;
+  paintBg:function(x,t,w,h,L){
    var g=x.createLinearGradient(0,0,0,h);
    g.addColorStop(0,'#2A1622'); g.addColorStop(.55,'#3A1F2B'); g.addColorStop(1,'#160B11');
    x.fillStyle=g; x.fillRect(0,0,w,h);
-   /* وهج بيتنفّس ورا الفيديو */
-   var gx=w*(.5+.16*Math.sin(t*.55)), gy=h*(.34+.05*Math.cos(t*.7)), rad=w*.95;
+   var gx=w*(.5+.16*Math.sin(t*.55)), gy=h*(.34+.05*Math.cos(t*.7)), rad=Math.max(w,h)*.75;
    var rg=x.createRadialGradient(gx,gy,0,gx,gy,rad);
    rg.addColorStop(0,'rgba(255,216,77,.17)'); rg.addColorStop(.45,'rgba(255,216,77,.05)'); rg.addColorStop(1,'rgba(0,0,0,0)');
    x.fillStyle=rg; x.fillRect(0,0,w,h);
-   /* خطوط قطرية خفيفة */
-   x.save(); x.globalAlpha=.08; x.strokeStyle='#DFEDFF'; x.lineWidth=Math.max(.6,1.1*k);
+   x.save(); x.globalAlpha=.08; x.strokeStyle='#DFEDFF'; x.lineWidth=Math.max(.6,w/1080*1.1);
    var step=h/13;
    for(var i=-2;i<15;i++){ var yy=h*(i/13)+((t*16)%step); x.beginPath(); x.moveTo(0,yy); x.lineTo(w,yy-h*.16); x.stroke() }
    x.restore();
    /* ظل الفيديو */
-   x.save(); x.shadowColor='rgba(0,0,0,.55)'; x.shadowBlur=34*k; x.shadowOffsetY=20*k;
-   x.fillStyle='rgba(0,0,0,.55)'; rr(x,s.x*w,s.y*h,s.w*w,s.h*h,s.rad*k); x.fill(); x.restore();
+   x.save(); x.shadowColor='rgba(0,0,0,.55)'; x.shadowBlur=34*(w/1080); x.shadowOffsetY=20*(w/1080);
+   x.fillStyle='rgba(0,0,0,.55)'; rr(x,L.slot.x,L.slot.y,L.slot.w,L.slot.h,L.slot.rad); x.fill(); x.restore();
    /* كارت الكابشن */
-   var cy=.795*h, chh=190*k, cw=Math.min(w*.88,940*k);
+   var k=w/1080, cy=L.capY, cw=L.card.w, chh=L.card.h;
    x.save(); x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=18*k; x.shadowOffsetY=8*k;
    x.fillStyle='rgba(90,48,64,.62)'; rr(x,(w-cw)/2,cy-chh/2,cw,chh,26*k); x.fill(); x.restore();
    x.fillStyle='rgba(255,216,77,.85)'; rr(x,(w-cw)/2+40*k,cy+chh/2-26*k,cw-80*k,6*k,3*k); x.fill();
    grain(x,w,h,200,.05,17);
   },
-  paintTop:function(x,t,w,h){
-   var k=w/1080, s=this.slot, sx=s.x*w, sy=s.y*h, sw=s.w*w, sh=s.h*h, r=s.rad*k;
-   x.save();
-   rr(x,sx,sy,sw,sh,r); x.clip();
+  paintTop:function(x,t,w,h,L){
+   var k=w/1080, sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h, r=L.slot.rad;
+   x.save(); rr(x,sx,sy,sw,sh,r); x.clip();
    var ig=x.createLinearGradient(0,sy,0,sy+sh*.22);
    ig.addColorStop(0,'rgba(0,0,0,.35)'); ig.addColorStop(1,'rgba(0,0,0,0)');
-   x.fillStyle=ig; x.fillRect(sx,sy,sw,sh*.24);
-   x.restore();
+   x.fillStyle=ig; x.fillRect(sx,sy,sw,sh*.24); x.restore();
    x.save(); x.strokeStyle='rgba(255,216,77,.62)'; x.lineWidth=Math.max(1.5,3*k); rr(x,sx,sy,sw,sh,r); x.stroke();
-   /* أركان ذهبية */
    x.strokeStyle='rgba(255,216,77,.95)'; x.lineWidth=Math.max(2,6*k); x.lineCap='round';
-   var L=42*k;
-   [[sx+r,sy],[sx+sw-r,sy],[sx+r,sy+sh],[sx+sw-r,sy+sh]].forEach(function(p,i){
-    var dir=i<2?1:-1; x.beginPath(); x.moveTo(p[0]-L/2,p[1]); x.lineTo(p[0]+L/2,p[1]); x.stroke();
+   var Ln=42*k;
+   [[sx+r,sy],[sx+sw-r,sy],[sx+r,sy+sh],[sx+sw-r,sy+sh]].forEach(function(p){
+    x.beginPath(); x.moveTo(p[0]-Ln/2,p[1]); x.lineTo(p[0]+Ln/2,p[1]); x.stroke();
    });
    x.restore();
   }
@@ -178,51 +229,42 @@
  /* ================= ٢) سلسلة الحقائق ================= */
  var PFACT=pal('s-facts');
  var FACT={
-  id:'facts', name:'سلسلة الحقائق', tag:'سلسلة الحقائق / الأحداث', w:1080, h:1920, dur:14,
-  accent:PFACT.accent||'#C84630', ph1:'#D9CFC0', ph2:'#BFB29C',
-  desc:'لوح ورق دافي + كومة صور بتحرّك لفوق + قصاصة كابشن كلمة كلمة + اللوجو.',
-  slot:{x:130/1080, y:430/1920, w:820/1080, h:900/1920, rad:6},
+  id:'facts', name:'سلسلة الحقائق', tag:'سلسلة الحقائق / الأحداث', dur:14,
+  accent:PFACT.accent||'#C84630', titleCol:PFACT.text_primary||'#292823', capCol:'#292823',
+  logoCol:'#292823', seriesCol:PFACT.text_secondary||'#6B6459', srcCol:PFACT.text_secondary||'#6B6459',
+  ph1:'#D9CFC0', ph2:'#BFB29C', pill:'#29282310',
+  desc:'لوح ورق دافي + كومة صور + قصاصة كابشن كلمة كلمة. متاح رأسي وأفقي ومربع.',
+  sample:{tag:'سلسلة الحقائق', title:'وادي الحيتان', src:'المصدر: هيئة المساحة الجيولوجية', cap:'قبل 40 مليون سنة كان هنا بحر', series:'سلسلة الحقائق'},
   rules:['لوح ورق دافي + صور أرشيف حقيقية، والكابشن على قصاصة ورق.','القصاصة بتكبر مع الكلمات: حوالي ٣ كلمات في السطر.','الصور بتتحرك لفوق مع الكلام (كاميرا من فوق لتحت).','المؤثرات الصوتية حقيقية وبحدود ٥٪ من صوت الراوي.','مفيش مواضيع مكررة، واللوجو آخر الحلقة حرف حرف.'],
   kf:function(d){ return {y:[[0,.505,'ease'],[d,.478,'ease']]} },
-  texts:[
-   {key:'title', text:'وادي الحيتان', x:.5, y:.115, size:78, col:PFACT.text_primary||'#292823', font:'Cairo Black', weight:900},
-   {key:'source', text:'المصدر: هيئة المساحة الجيولوجية', x:.5, y:.168, size:28, col:PFACT.text_secondary||'#6B6459', font:'Tajawal', weight:700},
-   {key:'caption', text:'قبل 40 مليون سنة كان هنا بحر', x:.5, y:.775, size:62, col:'#292823', font:'Tajawal', weight:800, cap:true},
-   {key:'logo', text:'افتكاسات', x:.5, y:.895, size:64, col:'#292823', font:'Lalezar', weight:400},
-   {key:'series', text:'سلسلة الحقائق', x:.5, y:.94, size:30, col:PFACT.text_secondary||'#6B6459', font:'Tajawal', weight:700}
-  ],
-  paintBg:function(x,t,w,h){
-   var k=w/1080, s=this.slot;
+  paintBg:function(x,t,w,h,L){
+   var k=w/1080;
    x.fillStyle=PFACT.background||'#F0EADC'; x.fillRect(0,0,w,h);
    var R=rnd(31); x.save(); x.globalAlpha=.05; x.strokeStyle='#8A7A5E'; x.lineWidth=Math.max(.5,k);
    for(var i=0;i<30;i++){ var yy=R()*h; x.beginPath(); x.moveTo(0,yy); x.lineTo(w,yy+(R()*18-9)*k); x.stroke() }
    x.restore();
-   var vg=x.createRadialGradient(w/2,h*.45,h*.15,w/2,h*.5,h*.95);
+   var vg=x.createRadialGradient(w/2,h*.45,Math.min(w,h)*.15,w/2,h*.5,Math.max(w,h)*.75);
    vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(96,74,40,.18)');
    x.fillStyle=vg; x.fillRect(0,0,w,h);
-   /* كومة الصور: ورق مايل ورا الصورة، بيتحرك معاها لفوق */
-   var dy=(drift(t,this.dur,.505,.478)-.5)*h;
-   var cx=s.x*w, cy=s.y*h+dy, sw=s.w*w, sh=s.h*h;
-   var stack=[[-3.4,-26*k,'#E2D5BD',18*k],[2.6,20*k,'#F8F1E3',12*k]];
-   stack.forEach(function(L){
-    x.save(); x.translate(cx+sw/2,cy+sh/2); x.rotate(L[0]*Math.PI/180);
+   var dy=(drift(t,this.dur,.505,.478)-.5)*L.slot.h;
+   var cx=L.slot.x, cy=L.slot.y+dy, sw=L.slot.w, sh=L.slot.h;
+   [[-3.4,-26*k,'#E2D5BD',18*k],[2.6,20*k,'#F8F1E3',12*k]].forEach(function(S2){
+    x.save(); x.translate(cx+sw/2,cy+sh/2); x.rotate(S2[0]*Math.PI/180);
     x.shadowColor='rgba(60,45,20,.35)'; x.shadowBlur=16*k; x.shadowOffsetY=8*k;
-    x.fillStyle=L[2]; x.fillRect(-sw/2-8*k+L[3]*0,-sh/2+L[1],sw+16*k,sh+16*k);
+    x.fillStyle=S2[2]; x.fillRect(-sw/2-8*k,-sh/2+S2[1],sw+16*k,sh+16*k);
     x.restore();
    });
-   /* ظل الصورة نفسها */
    x.save(); x.shadowColor='rgba(50,38,18,.45)'; x.shadowBlur=26*k; x.shadowOffsetY=16*k;
    x.fillStyle='#FFFDF7'; x.fillRect(cx-14*k,cy-14*k,sw+28*k,sh+28*k); x.restore();
    /* قصاصة الكابشن */
-   var scw=Math.min(w*.86,880*k), schh=210*k, scx=(w-scw)/2, scy=.775*h-90*k;
+   var scw=L.card.w, schh=L.card.h, scx=(w-scw)/2, scy=L.capY-schh*.55;
    tornPaper(x,scx,scy,scw,schh,9,PFACT.surface||'#FAF3E6');
-   /* علامة الأكسنت على شمال القصاصة */
    x.save(); x.fillStyle=PFACT.accent||'#C84630'; rr(x,scx+34*k,scy+schh*.5-30*k,8*k,60*k,4*k); x.fill(); x.restore();
    grain(x,w,h,260,.045,23);
   },
-  paintTop:function(x,t,w,h){
-   var k=w/1080, s=this.slot, dy=(drift(t,this.dur,.505,.478)-.5)*h;
-   var sx=s.x*w, sy=s.y*h+dy, sw=s.w*w, sh=s.h*h;
+  paintTop:function(x,t,w,h,L){
+   var k=w/1080, dy=(drift(t,this.dur,.505,.478)-.5)*L.slot.h;
+   var sx=L.slot.x, sy=L.slot.y+dy, sw=L.slot.w, sh=L.slot.h;
    x.save();
    x.strokeStyle='#FFFDF7'; x.lineWidth=26*k; x.strokeRect(sx-13*k,sy-13*k,sw+26*k,sh+26*k);
    x.strokeStyle='rgba(0,0,0,.10)'; x.lineWidth=Math.max(1,2*k); x.strokeRect(sx,sy,sw,sh);
@@ -232,40 +274,32 @@
  /* ================= ٣) سلسلة الأغاني ================= */
  var PSONG=pal('s-songs');
  var SONG={
-  id:'songs', name:'سلسلة الأغاني', tag:'سلسلة الأغاني', w:1080, h:1920, dur:14,
-  accent:PSONG.accent||'#FFD84D', ph1:'#EDE9FF', ph2:'#D9D0F8',
+  id:'songs', name:'سلسلة الأغاني', tag:'سلسلة الأغاني', dur:14,
+  accent:PSONG.accent||'#FFD84D', titleCol:PSONG.text_primary||'#7357D8', capCol:PSONG.text_secondary||'#5B44AD',
+  logoCol:PSONG.text_primary||'#7357D8', seriesCol:PSONG.text_secondary||'#5B44AD',
+  ph1:'#EDE9FF', ph2:'#D9D0F8', pill:'#7357D814',
   desc:'ستايل فلات: بقع بنفسجي وذهبي بتتحرك + الكلمة اللي بتتقال بتتلون ذهبي.',
-  slot:{x:40/1080, y:340/1920, w:1000/1080, h:1000/1920, rad:30},
+  sample:{tag:'سلسلة الأغاني', title:'اسم الأغنية', cap:'وبنحبك يا دنيا وبنحبك يا دنيا', series:'سلسلة الأغاني', karaoke:true},
   rules:['فلات أنيميشن وكاميرا ثابتة، ومشاهد كتير على كلمات الأغنية.','الكابشن سطر كامل، والكلمة اللي بتتقال بتتلون ذهبي.','في المقاطع الموسيقية تظهر الفرقة بالآلات المناسبة.','نفس خط السلسلة بستايل كتابة مختلف.'],
   kf:function(d){ return {sc:[[0,1.03,'ease'],[d,1,'ease']]} },
-  texts:[
-   {key:'title', text:'اسم الأغنية', x:.5, y:.105, size:74, col:PSONG.text_primary||'#7357D8', font:'Cairo Black', weight:900},
-   {key:'lyric', text:'وبنحبك يا دنيا وبنحبك يا دنيا', x:.5, y:.795, size:62, col:PSONG.text_secondary||'#5B44AD', font:'Tajawal', weight:800, cap:true, karaoke:true},
-   {key:'logo', text:'افتكاسات', x:.5, y:.895, size:58, col:PSONG.text_primary||'#7357D8', font:'Lalezar', weight:400}
-  ],
-  paintBg:function(x,t,w,h){
-   var k=w/1080, s=this.slot;
+  paintBg:function(x,t,w,h,L){
+   var k=w/1080;
    x.fillStyle=PSONG.background||'#F8F7F2'; x.fillRect(0,0,w,h);
-   /* بقع فلات بتتحرك */
-   var blobs=[[.16,.14,.30,'rgba(115,87,216,.20)'],[.86,.30,.34,'rgba(255,216,77,.32)'],
-              [.10,.72,.36,'rgba(115,87,216,.16)'],[.92,.88,.30,'rgba(255,216,77,.26)']];
-   blobs.forEach(function(b,i){
+   [[.16,.14,.30,'rgba(115,87,216,.20)'],[.86,.30,.34,'rgba(255,216,77,.32)'],
+    [.10,.72,.36,'rgba(115,87,216,.16)'],[.92,.88,.30,'rgba(255,216,77,.26)']].forEach(function(b,i){
     var bx=w*(b[0]+.03*Math.sin(t*.42+i*1.7)), by=h*(b[1]+.022*Math.cos(t*.36+i));
-    var rad=w*b[2];
+    var rad=Math.max(w,h)*b[2]*.8;
     var g=x.createRadialGradient(bx,by,0,bx,by,rad);
     g.addColorStop(0,b[3]); g.addColorStop(1,'rgba(255,255,255,0)');
     x.fillStyle=g; x.beginPath(); x.arc(bx,by,rad,0,7); x.fill();
    });
-   /* خط ذهبي تحت العنوان */
-   x.fillStyle='rgba(255,216,77,.9)'; rr(x,w*.5-110*k,.152*h,220*k,7*k,4*k); x.fill();
-   /* خط ذهبي رفيع تحت سطر الكلمات */
-   x.fillStyle='rgba(255,216,77,.75)'; rr(x,w*.5-70*k,.845*h,140*k,6*k,3*k); x.fill();
-   /* ظل الفيديو */
+   x.fillStyle='rgba(255,216,77,.9)'; rr(x,w*.5-110*k,L.titleY+70*k,220*k,7*k,4*k); x.fill();
    x.save(); x.shadowColor='rgba(58,43,120,.22)'; x.shadowBlur=30*k; x.shadowOffsetY=16*k;
-   x.fillStyle='#EDE9FF'; rr(x,s.x*w,s.y*h,s.w*w,s.h*h,s.rad*k); x.fill(); x.restore();
+   x.fillStyle='#EDE9FF'; rr(x,L.slot.x,L.slot.y,L.slot.w,L.slot.h,L.slot.rad); x.fill(); x.restore();
+   if(!L.wide){ x.fillStyle='rgba(255,216,77,.75)'; rr(x,w*.5-70*k,L.capY+62*k,140*k,6*k,3*k); x.fill(); }
   },
-  paintTop:function(x,t,w,h){
-   var k=w/1080, s=this.slot, sx=s.x*w, sy=s.y*h, sw=s.w*w, sh=s.h*h, r=s.rad*k;
+  paintTop:function(x,t,w,h,L){
+   var k=w/1080, sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h, r=L.slot.rad;
    x.save();
    x.strokeStyle='rgba(255,255,255,.92)'; x.lineWidth=Math.max(2,9*k); rr(x,sx,sy,sw,sh,r); x.stroke();
    x.strokeStyle='rgba(115,87,216,.35)'; x.lineWidth=Math.max(1,2*k); rr(x,sx-2*k,sy-2*k,sw+4*k,sh+4*k,r+2*k); x.stroke();
@@ -274,34 +308,33 @@
  };
  /* ================= ٤) دوبلاج كوميدى ================= */
  var DUB={
-  id:'dub', name:'دوبلاج كوميدى', tag:'دوبلاج', w:1080, h:1920, dur:12,
+  id:'dub', name:'دوبلاج كوميدى', tag:'دوبلاج', dur:12, verticalOnly:true, w:1080, h:1920,
   accent:'#E9A83A', ph1:'#0F2224', ph2:'#07181A',
   desc:'مشهد جاهز: قصاصة ورق + إطار فيديو + لوجو + شريط الحلقة. الفيديو بيتستبدل والكادر بيفضل.',
-  rules:['دوبلاج عامية بالكامل زي حوار المشهد.','لكل شخصية صوت من نفس جنسها.','كل جملة على حركة شفايفها في الصورة.','الصوت الأصلي بيتشال (mute) قبل التصدير.','الصورة copy بدون إعادة ترميز.','الكابشن جملة واحدة، ٤ كلمات كحد أقصى، نكتة مش وصف للمشهد.','التصدير: 1080×1920 · 25fps · H.264 CRF 24 · AAC 192k.'],
   /* نافذة الفيديو جوه إطار gm-dub-slot2.png: الإطار من 108 لـ 972 ومن 300 لـ 1380،
      والخط الأخضر 2px جوه، فالفيديو بيمسك من 112 لـ 968 ومن 304 لـ 1376 */
-  slot:{x:112/1080, y:304/1920, w:856/1080, h:1072/1920, rad:28}
+  slot:{x:112/1080, y:304/1920, w:856/1080, h:1072/1920, rad:28},
+  rules:['دوبلاج عامية بالكامل زي حوار المشهد.','لكل شخصية صوت من نفس جنسها.','كل جملة على حركة شفايفها في الصورة.','الصوت الأصلي بيتشال (mute) قبل التصدير.','الصورة copy بدون إعادة ترميز.','الكابشن جملة واحدة، ٤ كلمات كحد أقصى، نكتة مش وصف للمشهد.','التصدير: 1080×1920 · 25fps · H.264 CRF 24 · AAC 192k.']
  };
- /* معاينة عامة لأي قالب: خلفية القالب + بلوك الفيديو + النصوص + طبقة الفريم */
+ /* معاينة عامة: خلفية القالب + بلوك الفيديو + النصوص + طبقة الفريم */
  function genericPreview(spec){
   return function(x,t,w,h){
-   var k=w/1080, s=spec.slot;
-   spec.paintBg.call(spec,x,t,w,h);
-   var sx=s.x*w, sy=s.y*h, sw=s.w*w, sh=s.h*h, r=(s.rad||0)*k;
-   var g=x.createLinearGradient(sx,sy,sx+sw,sy+sh);
+   var L=layFor(w,h), k=w/L.refW, s=L.slot;
+   spec.paintBg.call(spec,x,t,w,h,L);
+   var g=x.createLinearGradient(s.x,s.y,s.x+s.w,s.y+s.h);
    g.addColorStop(0,spec.ph1||'#101A22'); g.addColorStop(1,spec.ph2||'#0A1016');
-   x.save(); rr(x,sx,sy,sw,sh,r); x.clip(); x.fillStyle=g; x.fillRect(sx,sy,sw,sh);
-   var ph=(t%6)/6, lx=sx-sw*.5+sw*2*ph;
-   var lg=x.createLinearGradient(lx-sw*.25,0,lx+sw*.25,0);
+   x.save(); rr(x,s.x,s.y,s.w,s.h,s.rad); x.clip(); x.fillStyle=g; x.fillRect(s.x,s.y,s.w,s.h);
+   var ph=(t%6)/6, lx=s.x-s.w*.5+s.w*2*ph;
+   var lg=x.createLinearGradient(lx-s.w*.25,0,lx+s.w*.25,0);
    lg.addColorStop(0,'rgba(255,255,255,0)'); lg.addColorStop(.5,'rgba(255,255,255,.14)'); lg.addColorStop(1,'rgba(255,255,255,0)');
-   x.fillStyle=lg; x.fillRect(sx,sy,sw,sh);
-   var cy=sy+sh*.44, rr2=Math.min(sw,sh)*.10;
-   x.fillStyle='rgba(255,255,255,.13)'; x.beginPath(); x.arc(sx+sw/2,cy,rr2,0,7); x.fill();
+   x.fillStyle=lg; x.fillRect(s.x,s.y,s.w,s.h);
+   var cy=s.y+s.h*.44, q=Math.min(s.w,s.h)*.10;
+   x.fillStyle='rgba(255,255,255,.13)'; x.beginPath(); x.arc(s.x+s.w/2,cy,q,0,7); x.fill();
    x.fillStyle=spec.accent||'#E9A83A'; x.beginPath();
-   x.moveTo(sx+sw/2-rr2*.32,cy-rr2*.44); x.lineTo(sx+sw/2-rr2*.32,cy+rr2*.44); x.lineTo(sx+sw/2+rr2*.48,cy); x.closePath(); x.fill();
+   x.moveTo(s.x+s.w/2-q*.32,cy-q*.44); x.lineTo(s.x+s.w/2-q*.32,cy+q*.44); x.lineTo(s.x+s.w/2+q*.48,cy); x.closePath(); x.fill();
    x.restore();
-   spec.texts.forEach(function(tx){ paintText(x,tx,w,h,k) });
-   spec.paintTop.call(spec,x,t,w,h);
+   textsFor(spec,L).forEach(function(tx){ paintText(x,tx,w,h,k) });
+   spec.paintTop.call(spec,x,t,w,h,L);
   }
  }
  WHAT.preview=genericPreview(WHAT); FACT.preview=genericPreview(FACT); SONG.preview=genericPreview(SONG);
@@ -313,7 +346,6 @@
   else { var g=x.createLinearGradient(0,0,0,h); g.addColorStop(0,'#0B2426'); g.addColorStop(1,'#061415'); x.fillStyle=g; x.fillRect(0,0,w,h) }
   var slot=imgNow('assets/gm-dub-slot2.png');
   var sx=s.x*w, sy=s.y*h, sw=s.w*w, sh=s.h*h;
-  /* بلوك الفيديو جوه الإطار */
   var vg=x.createLinearGradient(sx,sy,sx+sw,sy+sh); vg.addColorStop(0,'#16292c'); vg.addColorStop(1,'#0b1a1c');
   x.save(); rr(x,sx,sy,sw,sh,s.rad*k); x.clip(); x.fillStyle=vg; x.fillRect(sx,sy,sw,sh);
   var ph=(t%6)/6, lx=sx-sw*.5+sw*2*ph;
@@ -325,18 +357,17 @@
   x.fillStyle='#E9A83A'; x.beginPath(); x.moveTo(sx+sw/2-q*.32,cy-q*.44); x.lineTo(sx+sw/2-q*.32,cy+q*.44); x.lineTo(sx+sw/2+q*.48,cy); x.closePath(); x.fill();
   x.restore();
   if(slot) x.drawImage(slot,0,0,w,h);
-  /* القصاصة + الكابشن + اللوجو + الشريط */
   var capTxt='أنا أبيض بالليل';
   x.save(); x.font='700 '+(76*k)+'px '+fam('Tajawal'); x.direction='rtl';
   var capW=x.measureText(capTxt).width; x.restore();
   var scrW=Math.max(220*k,capW+150*k);
   tornPaper(x,(w-scrW)/2,96*k,scrW,158*k,7,'#F3E8CD');
-  paintText(x,{text:capTxt,x:.5,y:(96+44+76*.55)/1920,size:76,col:'#261A0C',font:'Tajawal',weight:700},w,h,k);
-  paintText(x,{text:'افتكاسات',x:.5,y:(1610+104*.62)/1920,size:104,col:'#E9A83A',font:'Lalezar',weight:400},w,h,k);
-  paintText(x,{text:'الحلقة الأولى • مسرح مصر',x:.5,y:(1752+32*.62)/1920,size:32,col:'#B0AA9C',font:'Tajawal',weight:500},w,h,k);
+  paintText(x,{text:capTxt,x:w/2,y:(96+44+76*.55)*k,size:76,col:'#261A0C',font:'Tajawal',weight:700},w,h,k);
+  paintText(x,{text:'افتكاسات',x:w/2,y:(1610+104*.62)*k,size:104,col:'#E9A83A',font:'Lalezar',weight:400},w,h,k);
+  paintText(x,{text:'الحلقة الأولى • مسرح مصر',x:w/2,y:(1752+32*.62)*k,size:32,col:'#B0AA9C',font:'Tajawal',weight:500},w,h,k);
   x.save(); x.strokeStyle='rgba(233,168,58,.43)'; x.lineWidth=Math.max(1,2*k);
-  x.beginPath(); x.moveTo(w*.28,1724*k/1); x.lineTo(w*.72,1724*k/1); x.stroke();
-  x.fillStyle='#E9A83A'; x.beginPath(); x.moveTo(w*.28-14*k,1724*k/1-8*k); x.lineTo(w*.28-14*k,1724*k/1+22*k); x.lineTo(w*.28+10*k,1724*k/1+7*k); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(w*.28,1724*k); x.lineTo(w*.72,1724*k); x.stroke();
+  x.fillStyle='#E9A83A'; x.beginPath(); x.moveTo(w*.28-14*k,1724*k-8*k); x.lineTo(w*.28-14*k,1724*k+22*k); x.lineTo(w*.28+10*k,1724*k+7*k); x.closePath(); x.fill();
   x.restore();
  };
  var SPECS=[DUB,WHAT,FACT,SONG];
@@ -346,16 +377,16 @@
   c.id=S.uid++; c.trIn=c.trIn||'none'; c.trOut=c.trOut||'none'; c.trD=c.trD||.5; c.filt=c.filt||'none'; c.p=c.p||{};
   S.clips.push(c); return c;
  }
- function textP(tx){
-  var p={x:tx.x,y:tx.y,size:tx.size,col:tx.col,font:tx.font,sh:0,shc:'transparent',shb:0};
+ function textP(tx,L){
+  var p={x:tx.x/L.w,y:tx.y/L.h,size:Math.round(tx.size*(L.w/L.refW)),col:tx.col,font:tx.font,sh:0,shc:'transparent',shb:0};
   if(tx.pill)p.pill=tx.pill;
   if(tx.stroke)p.stroke=tx.stroke;
   if(tx.karaoke){ p.karaoke=1; p.kcol='#FFD84D' }
   return p;
  }
- function slotP(spec){
-  var s=spec.slot;
-  return {fit:'cover',cl:s.x,cr:1-(s.x+s.w),ct:s.y,cb:1-(s.y+s.h),rad:s.rad||0,vol:1};
+ function slotP(L){
+  return {fit:'cover',cl:L.slot.x/L.w,cr:1-(L.slot.x+L.slot.w)/L.w,
+          ct:L.slot.y/L.h,cb:1-(L.slot.y+L.slot.h)/L.h,rad:L.slot.rad||0,vol:1};
  }
  /* ترتيب المسارات = ترتيب الطبقات: الأول في المصفوفة بيتـرسم آخر حاجة (فوق).
     عشان كده: طبقة القالب فوق، بعدها النص، بعدها الفيديو، وفي الآخر الخلفية. */
@@ -393,17 +424,21 @@
   if(msg)toastIt(msg);
  }
  function buildSeries(spec){
-  resetProject(spec);
-  var L=makeLayers();
-  pushClip({type:'code',kind:'gmtpl:'+spec.id,track:L.bg,start:0,dur:S.dur,p:{role:'bg'}});
-  var v=pushClip({type:'media',track:L.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,el:slotPlaceholder(spec),p:slotP(spec)});
+  var size=sizeOf(CUR);
+  var sp={id:spec.id,w:size.w,h:size.h,dur:spec.dur};
+  resetProject(sp);
+  var L=layFor(size.w,size.h);
+  var tr=makeLayers();
+  pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.bg,start:0,dur:S.dur,p:{role:'bg'}});
+  var v=pushClip({type:'media',track:tr.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,
+                  el:slotPlaceholder(spec,size.w,size.h),p:slotP(L)});
   try{ if(spec.kf)v.kf=spec.kf(S.dur) }catch(e){}
-  spec.texts.forEach(function(tx){
-   var c=pushClip({type:'text',track:L.text,start:0,dur:S.dur,text:tx.text,p:textP(tx)});
+  textsFor(spec,L).forEach(function(tx){
+   var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:tx.text,p:textP(tx,L)});
    if(tx.cap){ c.cap=true; try{ c.words=capWords(tx.text,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
   });
-  pushClip({type:'code',kind:'gmtpl:'+spec.id,track:L.top,start:0,dur:S.dur,p:{role:'top'}});
-  finishBuild('القالب اتحمّل: '+spec.name+' — بدّل الفيديو من «استبدال ميديا القالب»');
+  pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.top,start:0,dur:S.dur,p:{role:'top'}});
+  finishBuild('القالب اتحمّل: '+spec.name+' · '+size.w+'×'+size.h+' — بدّل الفيديو من «استبدال ميديا القالب»');
  }
  /* دوبلاج: بنستخدم بناء القالب الرسمي زي ما هو، وبنضيف فوقه سلوت الفيديو
     على مسار تحت مسار الإطار بالظبط، فالكادر والقصاصة واللوجو ما بيتغيّروش. */
@@ -419,7 +454,7 @@
   /* الفيديو فوق صورة الإطار (المسار اللي فوقه في المصفوفة بيترسم بعده)،
      فالخط الأخضر والظل والانعكاس بتاع الإطار بيفضلوا باينين حواليه */
   if(idx>=0) S.tracks.splice(idx,0,tr); else S.tracks.push(tr);
-  var v=pushClip({type:'media',track:tr.id,start:0,dur:Math.max(10,S.dur||12),name:'فيديو القالب',slot:1,tplId:'dub',el:slotPlaceholder(spec),p:slotP(spec)});
+  var v=pushClip({type:'media',track:tr.id,start:0,dur:Math.max(10,S.dur||12),name:'فيديو القالب',slot:1,tplId:'dub',el:slotPlaceholder(spec,1080,1920),p:slotP(layFor(1080,1920))});
   orderDubLayers();
   return v;
  }
@@ -459,7 +494,10 @@
   try{
    var spec=byId(id);
    if(!spec)return;
-   if(id==='dub')buildDub(); else buildSeries(spec);
+   if(id==='dub'){
+    if(CUR!=='v'){ toastIt('قالب الدوبلاج ريلز 1080×1920 بس — رجّعت المقاس الرأسي') ; setSize('v',true) }
+    buildDub();
+   } else buildSeries(spec);
   }catch(e){ toastIt('تحميل القالب فشل: '+(e&&e.message||e)) }
  }
  /* ================= رسم طبقات القوالب جوه الرندر ================= */
@@ -475,8 +513,9 @@
     if(spec){
      ctx.save();
      try{
-      if(c.p&&c.p.role==='top') spec.paintTop.call(spec,ctx,lt,w,h);
-      else spec.paintBg.call(spec,ctx,lt,w,h);
+      var L=layFor(w,h);
+      if(c.p&&c.p.role==='top') spec.paintTop.call(spec,ctx,lt,w,h,L);
+      else spec.paintBg.call(spec,ctx,lt,w,h,L);
      }catch(e){}
      ctx.restore(); return;
     }
@@ -601,7 +640,7 @@
    if(o.type==='media'||o.type==='audio'){
     var m=o.mediaName&&byName[o.mediaName];
     if(m){ o.el=m.el; o.file=m.file }
-    else{ miss++; if(o.slot){ var sp=(o.tplId&&byId(o.tplId))||DUB; o.el=slotPlaceholder(sp) } }
+    else{ miss++; if(o.slot){ var sp=(o.tplId&&byId(o.tplId))||DUB; o.el=slotPlaceholder(sp,tpl.w||1080,tpl.h||1920) } }
    }
    S.clips.push(o);
   });
@@ -619,6 +658,49 @@
   c.style.cssText='width:'+(w||72)+'px!important;height:'+(h||128)+'px!important;aspect-ratio:auto!important;object-fit:fill;border-radius:8px;flex:0 0 auto;background:#0b0e14;display:block';
   return c;
  }
+ function pvDims(sz){ var W=200, H=Math.round(W*sz.h/sz.w); if(H>320){ H=320; W=Math.round(H*sz.w/sz.h) } return {w:W,h:H} }
+ /* اختيار مقاس القوالب: بيتطبق على المعاينات وعلى التحميل */
+ function setSize(id,silent){
+  CUR=id;
+  var sz=sizeOf(id);
+  live.forEach(function(it){
+   if(!it.spec||it.spec.verticalOnly)return;
+   var dm=pvDims(sz);
+   it.cv.width=dm.w; it.cv.height=dm.h;
+   it.cv.style.aspectRatio=sz.w+'/'+sz.h;
+  });
+  var bar=document.getElementById('gmtplSizes');
+  if(bar){
+   Array.prototype.forEach.call(bar.querySelectorAll('button'),function(b){
+    var on=b.dataset.s===CUR;
+    b.style.background=on?'#2f6df6':'#1c2027';
+    b.style.borderColor=on?'#2f6df6':'#2a2f38';
+    b.style.color=on?'#fff':'#cfd3da';
+   });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.gmcap'),function(el){
+   var card=el.closest('[data-tpl]'); var sp=card&&byId(card.dataset.tpl);
+   if(sp) el.textContent=(sp.verticalOnly?sizeOf('v'):sz).w+'×'+(sp.verticalOnly?sizeOf('v'):sz).h+' · '+(sp.dur||12)+'ث';
+  });
+  drawAll();
+  if(!silent)toastIt('مقاس القوالب: '+sz.label+' ('+sz.w+'×'+sz.h+')');
+ }
+ function sizeBar(){
+  var d=document.createElement('div'); d.id='gmtplSizes';
+  d.style.cssText='grid-column:1/-1;display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:2px 0 4px';
+  var lab=document.createElement('span'); lab.textContent='المقاس';
+  lab.style.cssText='font:800 10.5px Cairo,sans-serif;color:#8b90a0;margin-inline-end:2px';
+  d.appendChild(lab);
+  SIZES.forEach(function(sz){
+   var b=document.createElement('button'); b.type='button'; b.dataset.s=sz.id; b.textContent=sz.short;
+   b.title=sz.label+' — '+sz.w+'×'+sz.h;
+   b.style.cssText='width:auto!important;flex:0 0 auto;padding:4px 8px;border-radius:8px;border:1px solid #2a2f38;background:#1c2027;color:#cfd3da;font:800 10px Cairo,sans-serif;cursor:pointer';
+   if(sz.id===CUR){ b.style.background='#2f6df6'; b.style.borderColor='#2f6df6'; b.style.color='#fff' }
+   b.onclick=function(e){ e.stopPropagation(); setSize(sz.id) };
+   d.appendChild(b);
+  });
+  return d;
+ }
  function cardFor(spec){
   var d=document.createElement('div');
   d.id='gmtplCard-'+spec.id; d.dataset.fav='1'; d.dataset.tpl=spec.id;
@@ -627,13 +709,15 @@
   d.onmouseenter=function(){ d.style.borderColor='#4f8cff' };
   d.onmouseleave=function(){ d.style.borderColor='#2a2f38' };
   d.title=spec.name+' — '+spec.desc+'\nدوس لتحميل القالب على المشروع';
-  var cv=document.createElement('canvas'); cv.width=180; cv.height=320;
-  cv.style.cssText='width:100%!important;height:auto!important;aspect-ratio:9/16!important;display:block;background:#0b0e14;object-fit:fill';
+  var sz=spec.verticalOnly?sizeOf('v'):sizeOf(CUR);
+  var dm=pvDims(sz);
+  var cv=document.createElement('canvas'); cv.width=dm.w; cv.height=dm.h;
+  cv.style.cssText='width:100%!important;height:auto!important;aspect-ratio:'+sz.w+'/'+sz.h+'!important;display:block;background:#0b0e14;object-fit:fill';
   d.appendChild(cv);
   var cap=document.createElement('div');
   cap.style.cssText='padding:3px 4px 4px;text-align:center';
   cap.innerHTML='<div style="font:800 10px/1.35 Cairo,sans-serif;color:#e6e8ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+spec.name+'</div>'+
-   '<div style="font:700 8.5px/1.3 Cairo,sans-serif;color:#6b7280">'+spec.w+'×'+spec.h+' · '+(spec.dur||12)+'ث</div>';
+   '<div class="gmcap" style="font:700 8.5px/1.3 Cairo,sans-serif;color:#6b7280">'+sz.w+'×'+sz.h+' · '+(spec.dur||12)+'ث</div>';
   d.appendChild(cap);
   var q=document.createElement('button'); q.type='button'; q.textContent='؟';
   q.title='قواعد القالب';
@@ -792,7 +876,7 @@
   try{
    var changed=false;
    (S.clips||[]).forEach(function(c){
-    if(c.slot&&!c.el){ var sp=byId(c.tplId||'dub')||DUB; c.el=slotPlaceholder(sp); changed=true }
+    if(c.slot&&!c.el){ var sp=byId(c.tplId||'dub')||DUB; c.el=slotPlaceholder(sp,S.w||1080,S.h||1920); changed=true }
    });
    if(changed){ try{ if(window.reqFull)reqFull(); else req() }catch(e){} }
   }catch(e){}
@@ -816,6 +900,7 @@
    hd.style.cssText='grid-column:1/-1;font:800 11.5px Cairo,sans-serif;color:#cfd3da';
    hd.textContent='قوالب افتكاسات';
    box.appendChild(hd);
+   box.appendChild(sizeBar());
    SPECS.forEach(function(spec){ box.appendChild(cardFor(spec)) });
    var tb=toolbar(); tb.style.gridColumn='1/-1'; box.appendChild(tb);
    var mine=document.createElement('div'); mine.id='gmtplMine';
@@ -854,7 +939,7 @@
  window.GMTPL={
   specs:SPECS, load:load, buildDub:buildDub, save:saveTemplate, apply:applyUserTemplate,
   replace:replaceGroup, groups:mediaGroups, mine:lsGet, mount:mount, repaint:drawAll,
-  dialog:{ save:saveDialog, replace:replaceDialog }, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) }
+  dialog:{ save:saveDialog, replace:replaceDialog }, setSize:setSize, sizes:SIZES, cur:function(){return CUR}, preview:function(id,cv){ var s=byId(id); if(s&&cv)s.preview(cv.getContext('2d'),1.5,cv.width,cv.height) }
  };
  try{ setTimeout(mount,1200) }catch(e){}
 })();
