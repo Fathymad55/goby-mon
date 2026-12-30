@@ -11525,6 +11525,7 @@ window.CAM3=CAM3;
     pnl.appendChild(rs);
   }
   function mount(){
+    if(window.S&&window.S.playing)return;
     var sp=document.getElementById('setPanel');
     if(!sp)return;
     var vis=getComputedStyle(sp).display!=='none'&&sp.offsetHeight>100;
@@ -11711,6 +11712,7 @@ window.CAM3=CAM3;
     box.appendChild(seq);
   }
   function mount(){
+    if(window.S&&window.S.playing)return;
     var sp=document.getElementById('setPanel'); if(!sp)return;
     if(getComputedStyle(sp).display==='none'||sp.offsetHeight<100)return;
     var host=sp.querySelector('.setBody')||document.getElementById('setBody'); if(!host)return;
@@ -11726,6 +11728,9 @@ window.CAM3=CAM3;
   var KEY='gmVerCollapsed';
   var collapsed=false; try{collapsed=localStorage.getItem(KEY)==='1'}catch(e){}
   function findBar(){
+    /* أثناء التشغيل: المسح ده بيقرا offsetHeight لكل عنصر تحت #top (layout إجباري)
+       كل ٩٠٠ مللي وبيقطع الفريم. بنأجّله لحد ما التشغيل يقف. */
+    if(window.S&&window.S.playing)return null;
     var els=Array.prototype.slice.call(document.querySelectorAll('#top *,body>div,body>*'));
     for(var i=0;i<els.length;i++){
       var e=els[i]; if(!e||e.id==='gmVerBtn')continue;

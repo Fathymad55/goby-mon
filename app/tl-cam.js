@@ -646,6 +646,7 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
       var pend = 0;
       new MutationObserver(function () {
         if (pend) return;
+        if (window.S && S.playing) return;
         pend = 1;
         setTimeout(function () { pend = 0; try { layoutBar(); } catch (e) {} }, 120);
       }).observe(bar, { childList: true, subtree: false, attributes: true, attributeFilter: ['class', 'style'] });
