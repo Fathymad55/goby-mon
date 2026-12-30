@@ -7661,8 +7661,32 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
      النتيجة: القطع بتمشي على شكل الفن — اللوجو بيتقطع على خطوطه مش على شبكة.
      كل قطعة بتتحفظ كصورة جاهزة (الفن مقصوص على خليتها) فالرسم بعد كده drawImage واحدة. */
   var ART = new Map(), ART_MAX = 6;
+
+  /* ---------- اتجاه الضربة ونقطة الاصطدام ----------
+     p.hitDir (بالدرجات، 0 = يمين، 90 = تحت في إحداثيات الشاشة) = الاتجاه اللي القطع بتطير فيه.
+     نقطة الاصطدام = الحافة المقابلة لاتجاه الضربة (افتراضي)، أو p.hitX/p.hitY لو المستخدم حدّدها.
+     لو hitDir مش موجود خالص → null، والمحرك بيرجع للسلوك القديم حرفيًا (مشاريع قديمة متتكسرش). */
+  function hitInfo(p, box) {
+    if (p.hitDir == null || !isFinite(+p.hitDir)) return null;
+    var a = (+p.hitDir) * Math.PI / 180;
+    var ux = Math.cos(a), uy = Math.sin(a);
+    var f = clamp(p.focus == null ? 0.6 : +p.focus, 0, 1);
+    var hx, hy;
+    if (p.hitAt === "center" || (p.hitX != null && p.hitY != null)) {
+      hx = p.hitX != null ? clamp(+p.hitX, 0, 1) : 0.5;
+      hy = p.hitY != null ? clamp(+p.hitY, 0, 1) : 0.5;
+    } else {
+      var sx = Math.abs(ux) > 1e-4 ? 0.5 / Math.abs(ux) : Infinity;
+      var sy = Math.abs(uy) > 1e-4 ? 0.5 / Math.abs(uy) : Infinity;
+      var s = Math.min(sx, sy) * 0.9;
+      hx = 0.5 - ux * s; hy = 0.5 - uy * s;
+    }
+    return { ux: ux, uy: uy, hx: hx, hy: hy, f: f };
+  }
+
   function artCells(p, cut) {
-    var key = JSON.stringify([p.elem, p.text, p.shape, p.color, p.media, p.shards, p.seed, cut, p.fontWeight, p.textAspect]);
+    var key = JSON.stringify([p.elem, p.text, p.shape, p.color, p.media, p.shards, p.seed, cut, p.fontWeight, p.textAspect,
+      p.hitDir == null ? null : p.hitDir, p.hitAt || null, p.hitX == null ? null : p.hitX, p.hitY == null ? null : p.hitY, p.focus == null ? null : p.focus]);
     var hit = ART.get(key);
     if (hit) return hit;
     var box = elemBox(p, 1);
@@ -7681,13 +7705,29 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     }
     var res = { rw: RW, rh: RH, art: art, cells: [] };
     if (!pix.length) { ART.set(key, res); return res; }
-    /* بذور متباعدة: أول واحدة عند مركز الشكل، وكل واحدة بعدها أبعد نقطة عن أقرب بذرة */
+    /* نقطة الاصطدام: لو المستخدم مختارش نقطة، بتتاخد من الحافة اللي في وش اتجاه الضربة
+       (الحاجة اللي بتتضرب بتتضرب من برّه، مش من نصّها). لو مفيش hitDir → سلوك قديم بالظبط. */
+    var H = hitInfo(p, box);
+    /* بذور متباعدة: أول واحدة عند نقطة الاصطدام (أو مركز الشكل)، وكل واحدة بعدها أبعد نقطة
+       عن أقرب بذرة — والاختيار بيترجّح ناحية نقطة الاصطدام عشان القطع تبقى أصغر هناك. */
     var sx = 0, sy = 0, i, j;
     for (i = 0; i < pix.length; i++) { sx += pix[i][0]; sy += pix[i][1]; }
     sx /= pix.length; sy /= pix.length;
+    var bias = null, hpx = sx, hpy = sy;
+    if (H && H.f > 0) {
+      hpx = H.hx * RW; hpy = H.hy * RH;
+      var dmax = 1e-6;
+      bias = new Float64Array(pix.length);
+      for (i = 0; i < pix.length; i++) {
+        var bx = (pix[i][0] - hpx) / RW, by = (pix[i][1] - hpy) / RH;
+        bias[i] = Math.sqrt(bx * bx + by * by);
+        if (bias[i] > dmax) dmax = bias[i];
+      }
+      for (i = 0; i < pix.length; i++) bias[i] = 1 + 3.5 * H.f * (1 - bias[i] / dmax);
+    }
     var seeds = [], best = -1, bi = 0;
     for (i = 0; i < pix.length; i++) {
-      var d0 = (pix[i][0] - sx) * (pix[i][0] - sx) + (pix[i][1] - sy) * (pix[i][1] - sy);
+      var d0 = (pix[i][0] - hpx) * (pix[i][0] - hpx) + (pix[i][1] - hpy) * (pix[i][1] - hpy);
       if (best < 0 || d0 < best) { best = d0; bi = i; }
     }
     seeds.push(pix[bi]);
@@ -7695,7 +7735,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     for (i = 0; i < pix.length; i++) mind[i] = (pix[i][0] - seeds[0][0]) ** 2 + (pix[i][1] - seeds[0][1]) ** 2;
     for (var s = 1; s < K; s++) {
       var far = -1, fi = 0;
-      for (i = 0; i < pix.length; i++) if (mind[i] > far) { far = mind[i]; fi = i; }
+      for (i = 0; i < pix.length; i++) { var sc0 = bias ? mind[i] * bias[i] : mind[i]; if (sc0 > far) { far = sc0; fi = i; } }
       seeds.push(pix[fi]);
       for (i = 0; i < pix.length; i++) {
         var dd = (pix[i][0] - seeds[s][0]) ** 2 + (pix[i][1] - seeds[s][1]) ** 2;
@@ -7748,7 +7788,8 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
 
   function bake(p, W, H) {
     var key = JSON.stringify([p.elem, p.text, p.shape, p.mask, p.media, p.gravity, p.bounce, p.friction,
-      p.impulse, p.spin, p.mode, p.count, p.shards, p.size, p.seed, p.dur, p.textAspect, p.cut || "alpha"]);
+      p.impulse, p.spin, p.mode, p.count, p.shards, p.size, p.seed, p.dur, p.textAspect, p.cut || "alpha",
+      p.hitDir == null ? null : p.hitDir, p.hitAt || null, p.hitX == null ? null : p.hitX, p.hitY == null ? null : p.hitY, p.focus == null ? null : p.focus]);
     var hit = CACHE.get(key);
     if (hit) return hit;
 
@@ -7778,12 +7819,28 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       } else {
         shards = shardGrid(p, box, 1);
       }
+      /* اتجاه الضربة: القطع اللي في اتجاه الضربة بتطير أبعد وأسرع، واللي في الضد تفضل قريبة.
+         من غير hitDir السلوك زي الأول بالظبط (sp شعاعي + عشوائية + -0.4 لفوق). */
+      var HI = hitInfo(p, box);
+      var hpx0 = HI ? (HI.hx - 0.5) * box.w : 0, hpy0 = HI ? (HI.hy - 0.5) * box.h : 0;
+      var span0 = 0.5 * Math.hypot(box.w, box.h);
       for (i = 0; i < shards.length; i++) {
         var sh = shards[i];
         var ang = Math.atan2(sh.cy, sh.cx) + (r() - 0.5) * 0.5;
         var sp = imp * 0.3 * (0.55 + 0.9 * r());
-        bodies.push({ x: 0.5 + sh.cx, y: 0.5 + sh.cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 0.4,
-          rad: Math.max(0.012, sh.rad), ang: 0, va: (r() - 0.5) * spin * 1.4, shard: sh, e: e0, mu: mu });
+        var vx0 = Math.cos(ang) * sp, vy0 = Math.sin(ang) * sp - 0.4;
+        if (HI && HI.f > 0) {
+          var along = (sh.cx - hpx0) * HI.ux + (sh.cy - hpy0) * HI.uy;
+          var al = clamp(along / Math.max(1e-3, span0), -1, 1);       /* -1 = عكس الضربة، +1 = معاها */
+          var wgt = 0.3 + 1.5 * (0.5 + 0.5 * al);                     /* 0.3 .. 1.8 */
+          var push = imp * 0.55 * HI.f * (0.6 + 0.8 * r()) * wgt;
+          vx0 = vx0 * (1 - 0.65 * HI.f) + HI.ux * push;
+          /* رفع -0.4 القديم كان بيقلل استجابة الدفعة (ثابت مش متأثر بالقوة)، فبيتشال في مسار الضربة */
+          vy0 = Math.sin(ang) * sp * (1 - 0.65 * HI.f) + HI.uy * push;
+        }
+        bodies.push({ x: 0.5 + sh.cx, y: 0.5 + sh.cy, vx: vx0, vy: vy0,
+          rad: Math.max(0.012, sh.rad), crad: Math.max(0.012, sh.rad) * (HI ? 0.3 : 1),
+          ang: 0, va: (r() - 0.5) * spin * 1.4, shard: sh, e: e0, mu: mu });
       }
     } else if (mode === "collide") {
       var n = clamp(Math.round(p.count || 5), 2, 24);
@@ -7828,9 +7885,12 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
         if (b.x + b.rad > wallR) { b.x = wallR - b.rad; b.vx = -Math.abs(b.vx) * b.e; b.va *= -0.7; }
       }
       /* تصادم جسم-جسم (دوائر): اندفاع مع ارتداد + احتكاك */
-      for (i = 0; i < nb; i++) for (j = i + 1; j < nb; j++) {
+      /* نافذة انفصال: قطع الانفجار بتبدأ متلاصقة، فتصحيح التراكب بينها في أول 0.12 ث
+         كان بيغلب قوة الانفجار نفسها. بنشيل التصادم بين القطع في النافذة دي بس (مسار hitDir). */
+      var sepWin = HI && t < 0.12;
+      if (!sepWin) for (i = 0; i < nb; i++) for (j = i + 1; j < nb; j++) {
         var A = bodies[i], B = bodies[j];
-        var dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), rr = A.rad + B.rad;
+        var dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy), rr = (A.crad || A.rad) + (B.crad || B.rad);
         if (d > 0 && d < rr) {
           var nx = dx / d, ny = dy / d, pen = rr - d;
           A.x -= nx * pen * 0.5; A.y -= ny * pen * 0.5; B.x += nx * pen * 0.5; B.y += ny * pen * 0.5;
@@ -8004,6 +8064,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     shape: "circle", mask: "none", media: "",
     gravity: 1.8, bounce: 0.45, friction: 0.35, impulse: 2.2, spin: 0.8,
     mode: "fall", count: 5, shards: 7, cut: "alpha", dust: 0.7, size: 0.42, seed: 7,
+    hitDir: -35, focus: 0.6, hitAt: "edge",
     shadow: 1, bg: "#00000000", dur: 4, w: 1080, h: 1080
   };
 
@@ -8025,7 +8086,12 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     }
   }
 
+  var LASTUI = null;
   function ui(h, ctx) {
+    /* بنحتفظ بآخر (حاوية، ctx) عشان لو الوضع/نوع العنصر اتغيّر نعيد بناء اللوحة —
+       من غير كده الخيارات المشروطة (التقطيع/عدد القطع/اتجاه الضربة) ما كانتش بتظهر
+       إلا لو المستخدم قفل الأداة وفتحها تاني. */
+    LASTUI = { h: h, ctx: ctx };
     var p = ctx.get();
     var E = window.PHYS2D || { masks: ["none"] };
     function sel(k, label, opts, val) {
@@ -8064,6 +8130,9 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       (p.mode === "collide" ? rng("count", "عدد الأجسام", 2, 24, 1, p.count) : "") +
       (p.mode === "explode" ? sel("cut", "طريقة التقطيع", [{ v: "alpha", n: "من شفافية الفن (أحسن)" }, { v: "grid", n: "شبكة مربعات" }], p.cut || "alpha") : "") +
       (p.mode === "explode" ? rng("shards", "عدد القطع", 2, 40, 1, p.shards) : "") +
+      (p.mode === "explode" ? rng("hitDir", "اتجاه الضربة °", -180, 180, 5, p.hitDir == null ? -35 : p.hitDir) : "") +
+      (p.mode === "explode" ? rng("focus", "قوة اتجاه الضربة", 0, 1, 0.05, p.focus == null ? 0.6 : p.focus) : "") +
+      (p.mode === "explode" ? sel("hitAt", "نقطة الاصطدام", [{ v: "edge", n: "أقرب حافة (تلقائي)" }, { v: "center", n: "المركز" }], p.hitAt || "edge") : "") +
       rng("dust", "الغبار عند الاصطدام", 0, 1, 0.05, p.dust) +
       rng("seed", "البذرة (شكل التكسير)", 1, 99, 1, p.seed) +
       '<div class="ds-row" style="margin-top:8px"><div><label class="ds-lab">اللون</label><input type="color" data-c="color" value="' + (p.color || "#F8F7F2").slice(0, 7) + '"></div>' +
@@ -8081,6 +8150,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       s.onchange = function () {
         var o = {}; o[s.dataset.s] = s.value;
         ctx.set(o, s.dataset.s === "elem");
+        if (s.dataset.s === "mode" || s.dataset.s === "elem") { try { ui(LASTUI.h, LASTUI.ctx) } catch (e) {} }
       };
     });
     h.querySelectorAll("[data-t]").forEach(function (i) {

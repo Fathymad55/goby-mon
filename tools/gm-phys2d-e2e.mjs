@@ -14,7 +14,7 @@ const OUT = opt('outdir', '/tmp/phys2d-e2e');
 const MEDIA = opt('media', '/tmp/phys2d-media');
 const PORT = +opt('port', 8911);
 const CHROME = opt('chrome', process.env.CHROME || '/usr/bin/google-chrome');
-const T1 = +opt('t1', 16.8);
+const T1 = +opt('t1', 19.6);
 const BENCH_ONLY = args.includes('--bench-only');
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -116,7 +116,11 @@ report.project = await page.evaluate(() => {
     { dur: 2.8, params: { elem: 'image', media: 'skin.png', mask: 'star', mode: 'fall', gravity: 1.7, bounce: 0.4, friction: 0.5, impulse: 1.4, spin: 1.2, size: 0.46, dust: 0.6, bg, seed: 5 } },
     { dur: 2.8, params: { elem: 'video', media: 'tex.mp4', mask: 'hex', mode: 'fall', gravity: 1.6, bounce: 0.45, friction: 0.4, impulse: 1.5, spin: 0.7, size: 0.44, dust: 0.6, bg, seed: 9 } },
     { dur: 2.8, params: { elem: 'image', media: 'logo.png', mask: 'none', mode: 'explode', cut: 'alpha', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.5, dust: 1, bg, seed: 17 } },
-    { dur: 2.8, params: { elem: 'word', text: 'GOBY', color: '#F8F7F2', mask: 'square', mode: 'explode', cut: 'grid', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.46, dust: 1, bg, seed: 17 } }
+    { dur: 2.8, params: { elem: 'word', text: 'GOBY', color: '#F8F7F2', mask: 'square', mode: 'explode', cut: 'grid', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.46, dust: 1, bg, seed: 17 } },
+    /* اتجاه الضربة: نفس اللوجو ونفس القوة، ضربة من تحت-شمال (القطع تطير فوق-يمين) */
+    { dur: 2.8, params: { elem: 'image', media: 'logo.png', mask: 'none', mode: 'explode', cut: 'alpha', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.5, dust: 1, bg, seed: 17, hitDir: -35, focus: 0.6, hitAt: 'edge' } },
+    /* نفس القوة بالظبط، الضربة من الاتجاه المضاد */
+    { dur: 2.8, params: { elem: 'image', media: 'logo.png', mask: 'none', mode: 'explode', cut: 'alpha', gravity: 1.9, bounce: 0.5, friction: 0.3, impulse: 1.9, spin: 5, shards: 9, size: 0.5, dust: 1, bg, seed: 17, hitDir: 145, focus: 0.6, hitAt: 'edge' } }
   ];
   const made = [];
   let t = 0;
