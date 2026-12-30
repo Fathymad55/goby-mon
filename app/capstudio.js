@@ -443,7 +443,7 @@
  async function asrLib(onSt){
   if(_asr)return _asr;
   onSt&&onSt("بحمّل محرك المحاذاة…");
-  const bases=["https://goby-app.pages.dev/asr/","./vendor/asr/"];
+  const bases=["./vendor/asr/","https://goby-app.pages.dev/asr/"];
   let T=null,base=null,lastErr=null;
   for(const b of bases){
    try{ T=await import(b+"transformers.min.js"); base=b; break }catch(e){ lastErr=e }
