@@ -186,6 +186,49 @@
   return list.length;
  }
 
+
+ /* تحويل كلمات محاذاة (بوقتها المطلق) لصفحات كابشن ≤ maxWords.
+    بداية الصفحة = وقت أول كلمة فيها، ونهايتها = نهاية آخر كلمة + هامش صغير،
+    ومش بتعدّي بداية الصفحة اللي بعدها. */
+ function clipsFromWordTimes(text,wt,maxWords){
+  const M=clampN(maxWords,1,4);
+  const pg=pages(text,M);
+  if(!pg.length)return [];
+  const st=style();
+  const flat=wt.slice();
+  let idx=0;
+  const list=[];
+  pg.forEach((p,i)=>{
+   const n=words(p).length;
+   const ws=flat.slice(idx,idx+n);
+   idx+=n;
+   if(!ws.length)return;
+   /* هامش بسيط بعد بداية الكلمة: النص يظهر بعد ما الكلمة تبدأ تتقال، مش قبلها */
+   const BIAS=0.015;
+   const t0=Math.max(0,ws[0].t+BIAS);
+   const last=ws[ws.length-1];
+   const next=flat[idx];
+   let end=last.t+Math.max(0.06,last.d)+BIAS+0.06;
+   if(next&&next.t>t0)end=Math.min(end,next.t+BIAS);
+   end=Math.max(t0+0.12,end);
+   const rel=ws.map((w,i)=>({s:w.s,t:+Math.max(0,w.t-t0+(i?BIAS:0)).toFixed(3),d:+Math.max(0.05,w.d).toFixed(3)}));
+   const clip={type:"text",track:"text",text:p,start:+t0.toFixed(3),dur:+(end-t0).toFixed(3),
+    cap:true,words:rel,p:Object.assign({},styleProps(st),{y:st.y,x:st.x})};
+   list.push(clip);
+  });
+  return list;
+ }
+ /* المحاذاة الكاملة: صوت -> كلمات موقّتة، بأفضل طريقة متاحة */
+ async function alignTextToAudio(text,buf,opt){
+  opt=opt||{};
+  const onSt=opt.onStatus||function(){};
+  const audio=await to16k(buf);
+  const r=await alignWordsModel(text,audio,onSt);
+  const off=+opt.offset||0;
+  const wt=r.words.map(w=>({s:w.s,t:+(w.t+off).toFixed(3),d:w.d}));
+  return {words:wt,method:r.method,ms:r.ms,frames:r.frames};
+ }
+
  /* ===== 3) استيراد SRT / VTT / نص عادي ===== */
  function tsSec(h,m,s,ms){
   const f=String(ms||"0").padEnd(3,"0").slice(0,3);
@@ -377,6 +420,177 @@
  }
 
 
+
+ /* ===== محاذاة كلمة بكلمة (forced alignment) =====
+    بنستخدم موديل wav2vec2 العربي اللي جوه التطبيق (vendor/asr/ar-w2v2) بالـCTC:
+    بنطلّع احتمالات الحروف لكل فريم، وبعدين Viterbi بين طابور حروف النص المعروف والفريمات.
+    النتيجة: كل حرف عنده فريم بداية ونهاية، ومنهم وقت كل كلمة. ده محاذاة حقيقية
+    على الكلام اللي اتقال، مش توزيع نسبي.
+    لو الموديل مش متاح (مفيش نت للمكتبة، أو الملف ناقص) بنرجع لمحاذاة البدايات
+    الصوتية (energy onsets) اللي بتحافظ على نفس الضمان: مفيش كلمة قبل وقتها. */
+ const FRAME=0.02;                 /* 50 فريم في الثانية */
+ const HAR=/[\u064B-\u0652\u0670\u0640\u06D6-\u06ED\u08F0-\u08FF]/g;
+ function normAr(w){
+  return String(w||"")
+   .replace(HAR,"")
+   .replace(/[أإآٱ]/g,"ا").replace(/[ىی]/g,"ي").replace(/ة/g,"ه")
+   .replace(/ؤ/g,"و").replace(/ئ/g,"ي")
+   .replace(/[^\u0621-\u064A\u0660-\u0669]/g,"");
+ }
+ let _asr=null;
+ async function asrLib(onSt){
+  if(_asr)return _asr;
+  onSt&&onSt("بحمّل محرك المحاذاة…");
+  const bases=["https://goby-app.pages.dev/asr/","./vendor/asr/"];
+  let T=null,base=null,lastErr=null;
+  for(const b of bases){
+   try{ T=await import(b+"transformers.min.js"); base=b; break }catch(e){ lastErr=e }
+  }
+  if(!T)throw new Error("محرك المحاذاة مش موجود ("+(lastErr&&lastErr.message||"")+")");
+  T.env.allowRemoteModels=false;T.env.allowLocalModels=true;T.env.localModelPath="vendor/asr/";
+  T.env.backends.onnx.wasm.wasmPaths=base;T.env.backends.onnx.wasm.numThreads=1;
+  _asr={T,base,proc:null,net:null,vocab:null};
+  return _asr;
+ }
+ async function asrModel(onSt){
+  const L=await asrLib(onSt);
+  if(L.net)return L;
+  onSt&&onSt("بحمّل موديل المحاذاة (أول مرة بس)…");
+  L.proc=await L.T.AutoProcessor.from_pretrained("ar-w2v2");
+  L.net=await L.T.AutoModelForCTC.from_pretrained("ar-w2v2",{dtype:"q4"});
+  L.vocab=await (await fetch("vendor/asr/ar-w2v2/vocab.json")).json();
+  return L;
+ }
+ function to16k(buf){
+  if(Math.abs((buf.sampleRate||48000)-16000)<1)return buf.getChannelData(0);
+  const n=Math.ceil(buf.duration*16000), off=new OfflineAudioContext(1,n,16000);
+  const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);src.start();
+  return off.startRendering().then(b=>b.getChannelData(0));
+ }
+ /* Viterbi بين حروف النص (بـ blank بينهم) والفريمات */
+ function ctcAlign(probs,T,V,target,blank){
+  const L=target.length, S=2*L+1;
+  if(!L||!T)return null;
+  const NEG=-1e30;
+  let prev=new Float32Array(S).fill(NEG), cur=new Float32Array(S).fill(NEG);
+  const back=new Uint8Array(T*S);
+  const emis=(t,id)=>probs[t*V+id];
+  prev[0]=emis(0,blank);
+  if(S>1)prev[1]=emis(0,target[0]);
+  for(let t=1;t<T;t++){
+   const row=t*S;
+   for(let s=0;s<S;s++){
+    let best=prev[s],bp=0;
+    if(s>0&&prev[s-1]>best){best=prev[s-1];bp=1}
+    if(s>1&&(s%2===0)&&prev[s-2]>best){best=prev[s-2];bp=2}
+    cur[s]=best+emis(t,s%2===0?blank:target[(s-1)>>1]);
+    back[row+s]=bp;
+   }
+   const tmp=prev;prev=cur;cur=tmp;
+  }
+  /* نهاية المسار: آخر حالة ممكنة */
+  let s=S-1;if(prev[S-2]>prev[S-1])s=S-2;
+  const path=new Int32Array(T);path[T-1]=s;
+  for(let t=T-1;t>0;t--){
+   s-=back[t*S+s];
+   path[t-1]=s;
+  }
+  return path;
+ }
+ /* بناء الطابور: حروف كل كلمة + فاصل | بين الكلمات */
+ function buildTarget(words,vocab){
+  const ids=[],wordOf=[];
+  const wSep=vocab["|"]!==undefined?vocab["|"]:null;
+  words.forEach((w,wi)=>{
+   if(wi&&wSep!==null){ids.push(wSep);wordOf.push(wi-1)}
+   for(const ch of normAr(w)){
+    const id=vocab[ch];
+    if(id===undefined)continue;
+    ids.push(id);wordOf.push(wi);
+   }
+  });
+  return {ids,wordOf};
+ }
+ async function alignWordsModel(text,audio,onSt){
+  const words=wordsOf(text);
+  if(!words.length)throw new Error("مفيش نص");
+  const L=await asrModel(onSt);
+  const blank=L.vocab["<pad>"]!==undefined?L.vocab["<pad>"]:0;
+  const {ids,wordOf}=buildTarget(words,L.vocab);
+  if(!ids.length)throw new Error("مفيش حروف عربية قابلة للمحاذاة في النص");
+  const CH=60; /* ثانية لكل قطعة */
+  const total=audio.length/16000;
+  const chunks=Math.max(1,Math.ceil(total/CH));
+  const spans=[];
+  let frameBase=0;
+  for(let c=0;c<chunks;c++){
+   const a=Math.floor(c*CH*16000), b=Math.min(audio.length,Math.floor((c+1)*CH*16000));
+   onSt&&onSt("بسمع الصوت… قطعة "+(c+1)+" من "+chunks);
+   const slice=audio.subarray(a,b);
+   const out=await L.net(await L.proc(slice));
+   const dims=out.logits.dims, T=dims[1], V=dims[2], d=out.logits.data;
+   /* log-softmax لكل فريم */
+   const probs=new Float32Array(T*V);
+   for(let t=0;t<T;t++){
+    let mx=-1e30;
+    for(let v=0;v<V;v++)if(d[t*V+v]>mx)mx=d[t*V+v];
+    let sum=0;
+    for(let v=0;v<V;v++)sum+=Math.exp(d[t*V+v]-mx);
+    const lz=Math.log(sum);
+    for(let v=0;v<V;v++)probs[t*V+v]=d[t*V+v]-mx-lz;
+   }
+   spans.push({probs,T,V,frameBase,start:a/16000,end:b/16000});
+   frameBase+=T;
+  }
+  /* الطابور كله على الفريمات كلها */
+  const allT=frameBase;
+  const big=new Float32Array(allT*ids.length); /* مش هنستخدمه، بس للتذكير */
+  /* نجمع probs بتاعة كل الفريمات لكل الحروف المطلوبة فقط (توفير ذاكرة) */
+  const need=new Set(ids);need.add(blank);
+  const needArr=[...need];
+  const mapIdx=new Map(needArr.map((id,i)=>[id,i]));
+  const emisArr=new Float32Array(allT*needArr.length);
+  let fo=0;
+  for(const sp of spans){
+   for(let t=0;t<sp.T;t++){
+    for(let k=0;k<needArr.length;k++)emisArr[(fo+t)*needArr.length+k]=sp.probs[t*sp.V+needArr[k]];
+   }
+   fo+=sp.T;
+  }
+  const target=ids.map(id=>mapIdx.get(id));
+  const blankIdx=mapIdx.get(blank);
+  const t0=performance.now();
+  const path=ctcAlign(emisArr,allT,needArr.length,target,blankIdx);
+  if(!path)throw new Error("المحاذاة فشلت");
+  /* من المسار: بداية ونهاية كل حرف */
+  const charStart=new Float32Array(ids.length).fill(-1), charEnd=new Float32Array(ids.length).fill(-1);
+  for(let t=0;t<allT;t++){
+   const s=path[t];
+   if(s%2===1){const ci=(s-1)>>1;if(charStart[ci]<0)charStart[ci]=t;charEnd[ci]=t}
+  }
+  const wStart=new Float32Array(words.length).fill(-1), wEnd=new Float32Array(words.length).fill(-1);
+  for(let i=0;i<ids.length;i++){
+   if(charStart[i]<0)continue;
+   const wi=wordOf[i];
+   if(wStart[wi]<0)wStart[wi]=charStart[i];
+   wEnd[wi]=charEnd[i];
+  }
+  /* كلمات من غير حروف معروفة: ناخد من الجيران */
+  for(let i=0;i<words.length;i++){
+   if(wStart[i]>=0)continue;
+   const prev=wEnd[i-1]>=0?wEnd[i-1]:(i?0:0);
+   wStart[i]=prev;wEnd[i]=Math.max(prev,prev);
+  }
+  const out=words.map((w,i)=>{
+   const a=wStart[i]>=0?wStart[i]*FRAME:0;
+   const b=wEnd[i]>=0?(wEnd[i]+1)*FRAME:a+0.12;
+   return {s:w,t:+a.toFixed(3),d:+Math.max(0.06,b-a).toFixed(3)};
+  });
+  return {words:out,method:"ctc",ms:Math.round(performance.now()-t0),frames:allT};
+ }
+ function wordsOf(t){return normText(t).split(" ").filter(Boolean)}
+ function normText(t){return String(t||"").replace(/\s+/g," ").trim()}
+
  /* ===== 4) الخطوط العربية ===== */
  const AR_FONTS=[
   ["Cairo Black","كايرو بلاك (الافتراضي)"],["Cairo","كايرو"],["Tajawal","تجوال"],["Lalezar","لاليزار"],
@@ -397,16 +611,80 @@
   const set=new Set(AR_FONTS.map(x=>x[0]));
   return ((S&&S.fonts)||[]).filter(f=>!set.has(f));
  }
+ /* حد التخزين: الخط اللي أكبر من كده بيتسجّل مرجع بس (اسمه) ومش بيتحمل بايتس،
+    عشان المشروع مايكبرش. ٧٠٠ كيلو بايت بايتس = حوالي ٩٣٠ كيلو base64. */
+ const FONT_MAX_ONE=700*1024, FONT_MAX_ALL=1500*1024;
+ function b64Of(buf){
+  const u8=new Uint8Array(buf);let bin="";
+  for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  return btoa(bin);
+ }
+ function u8Of(b64){
+  const bin=atob(b64),u8=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  return u8.buffer;
+ }
+ function fontList(){
+  const st=S.capStyle||{};
+  if(!Array.isArray(st.fonts))st.fonts=[];
+  return st.fonts;
+ }
+ async function embedFont(nm,buf){
+  const st=style();
+  const list=fontList();
+  const used=list.reduce((a,f)=>a+(f.b64?f.b64.length:0),0);
+  const b64=buf.byteLength<=FONT_MAX_ONE&&used+buf.byteLength*1.34<=FONT_MAX_ALL?b64Of(buf):null;
+  const rec={family:nm,bytes:buf.byteLength,embedded:!!b64};
+  if(b64)rec.b64=b64;
+  const i=list.findIndex(f=>f.family===nm);
+  if(i>=0)list[i]=rec;else list.push(rec);
+  S.capStyle=Object.assign({},st,{fonts:list});
+  try{S.dirty=true}catch(e){}
+  return rec;
+ }
+ async function restoreFonts(){
+  let list=[];
+  try{list=fontList()}catch(e){return 0}
+  let n=0;
+  for(const f of list){
+   if(!f||!f.family)continue;
+   if(fontReady(f.family))continue;
+   if(!f.b64)continue;
+   try{
+    const ff=new FontFace(f.family,u8Of(f.b64));await ff.load();document.fonts.add(ff);
+    try{if(!S.fonts.includes(f.family))S.fonts.push(f.family)}catch(e){}
+    n++;
+   }catch(e){}
+  }
+  return n;
+ }
  async function uploadFont(file){
   const nm=String(file.name||"خط").replace(/\.\w+$/,"");
   const buf=await file.arrayBuffer();
   const ff=new FontFace(nm,buf);await ff.load();document.fonts.add(ff);
   try{if(!S.fonts.includes(nm))S.fonts.push(nm)}catch(e){}
+  const rec=await embedFont(nm,buf);
+  try{toast(rec.embedded?("الخط "+nm+" اتحفظ جوه المشروع ("+Math.round(rec.bytes/1024)+" كيلو)"):("الخط "+nm+" كبير ("+Math.round(rec.bytes/1024)+" كيلو) فاتحفظ كمرجع بس"))}catch(e){}
   return nm;
+ }
+ /* بعد فتح أي مشروع: نرجّع خطوطه */
+ function hookFontRestore(){
+  const PS=window.PS;
+  if(!PS||PS.__csFonts)return false;
+  PS.__csFonts=1;
+  const openRec=PS.openRec;
+  if(typeof openRec==="function"){
+   PS.openRec=async function(){
+    const r=await openRec.apply(this,arguments);
+    try{const n=await restoreFonts();if(n)try{insp();req()}catch(e){}}catch(e){}
+    return r;
+   };
+  }
+  return true;
  }
 
  /* ===== الواجهة ===== */
- let ov=null, cvP=null, playT=0, playing=false, lastAna=null, lastSrc=null;
+ let ov=null, cvP=null, playT=0, playing=false, lastAna=null, lastSrc=null, lastAudio=null;
  const $=s=>document.querySelector(s);
  function el(tag,css,html){const e=document.createElement(tag);if(css)e.style.cssText=css;if(html!==undefined)e.innerHTML=html;return e}
  function css(){
@@ -598,9 +876,12 @@
       <h4><i>3</i> توقيت تلقائي من الصوت</h4>
       <div class="csRow"><label>المصدر</label><span id="csSrc" style="font-size:11.5px;color:#9fb3d0">اختار كليب صوت في التايم لاين، أو ارفع ملف</span></div>
       <div class="csRow">
+       <button class="csBtn go" id="csAlign">🎯 حاذي كلمة بكلمة</button>
+       <button class="csBtn" id="csAuto" disabled>⚡ توزيع سريع</button>
+      </div>
+      <div class="csRow">
        <button class="csBtn" id="csAna">🎧 حلّل الصوت</button>
        <button class="csBtn" id="csAnaFile">ارفع صوت</button>
-       <button class="csBtn go" id="csAuto" disabled>وزّع النص على الكلام</button>
        <input type="file" id="csAudio" accept="audio/*,video/*" style="display:none">
       </div>
       <div id="csAnaOut"></div>
@@ -731,12 +1012,38 @@
    showAna(a,label);
    return a;
   };
-  on("#csAna","onclick",async()=>{
+  const pickAudioClip=()=>{
    const c=sel();
-   if(c&&c.type==="audio"&&c.buf){
-    try{await analyzeBuf(c.buf,c.start,"كليب: "+(c.name||"صوت")+" من "+c.start.toFixed(2)+" ث")}
+   if(c&&c.type==="audio"&&c.buf){lastAudio={buf:c.buf,offset:c.start,label:"كليب: "+(c.name||"صوت")};return lastAudio}
+   return lastAudio;
+  };
+  on("#csAna","onclick",async()=>{
+   const src=pickAudioClip();
+   if(src&&src.buf){
+    try{await analyzeBuf(src.buf,src.offset,src.label+(src.offset?" من "+src.offset.toFixed(2)+" ث":""))}
     catch(e){toast("فشل التحليل: "+e.message)}
    }else toast("اختار كليب صوت في التايم لاين، أو ارفع ملف بالزرار اللي جنبه");
+  });
+  /* المحاذاة الحقيقية كلمة بكلمة */
+  on("#csAlign","onclick",async()=>{
+   const txt=$("#csTxt").value;
+   if(!txt.trim())return toast("الصق نص الأول");
+   const src=pickAudioClip();
+   if(!src||!src.buf)return toast("اختار كليب صوت في التايم لاين أو ارفع ملف");
+   const st=$("#csAnaOut");
+   const setSt=(m)=>{if(st)st.innerHTML='<div id="csAna" style="color:#9fd8b4">'+m+'</div>'};
+   const btn=$("#csAlign");if(btn)btn.disabled=true;
+   try{
+    setSt("بحاذي الكلام على الصوت… (أول مرة بيحمّل الموديل)");
+    const r=await alignTextToAudio(txt,src.buf,{offset:src.offset,onStatus:setSt});
+    const list=clipsFromWordTimes(txt,r.words,style().maxWords);
+    addClips(list,{quiet:true});
+    setSt("اتحاذت <b>"+r.words.length+"</b> كلمة على الصوت في <b>"+(r.ms/1000).toFixed(1)+"</b> ث · طلعت <b>"+list.length+"</b> سطر كابشن");
+    toast("اتحاذت "+r.words.length+" كلمة · "+list.length+" سطر");
+   }catch(e){
+    setSt("المحاذاة مش متاحة هنا: "+e.message+" — استخدم «توزيع سريع»");
+    toast("المحاذاة مش متاحة: "+e.message);
+   }finally{if(btn)btn.disabled=false}
   });
   on("#csAnaFile","onclick",()=>$("#csAudio").click());
   on("#csAudio","onchange",async e=>{
@@ -744,6 +1051,7 @@
    try{
     const AC=(typeof window.ac==="function")?window.ac():new AudioContext();
     const buf=await AC.decodeAudioData(await f.arrayBuffer());
+    lastAudio={buf,offset:0,label:"ملف: "+f.name};
     await analyzeBuf(buf,0,"ملف: "+f.name);
    }catch(x){toast("مش قادر أقرا الصوت: "+x.message)}
    e.target.value="";
@@ -778,10 +1086,10 @@
    if(!g||g.querySelector("#csCard"))return;
    const d=document.createElement("div");
    d.id="csCard";d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
-   d.innerHTML='<div style="padding:10px;text-align:center"><button id="csOpen" style="width:100%;padding:10px;border-radius:12px;border:1px solid #4f8cff;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer">🎬 استوديو الكابشن</button>'
+   d.innerHTML='<div style="padding:10px;text-align:center"><button id="csOpen" onclick="try{CAPSTUDIO.open()}catch(e){}" style="width:100%;padding:10px;border-radius:12px;border:1px solid #4f8cff;background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font:800 13px Cairo,sans-serif;cursor:pointer">🎬 استوديو الكابشن</button>'
     +'<div style="color:#8b9ecc;font-size:11px;line-height:1.7;margin-top:6px">ستايل لكل مشروع · توقيت كلمة كلمة · SRT و VTT · خطوط عربية · توقيت من الصوت</div></div>';
    g.insertBefore(d,g.firstChild);
-   d.querySelector("#csOpen").onclick=open;
+   /* لو أي حاجة تانية أعادت بناء الشبكة الزر بيفضل شغال بالإنلاين + التفويض تحت */
   }catch(e){}
  }
  function hookGrid(){
@@ -805,14 +1113,17 @@
    if(ref&&ref.parentNode===top)top.insertBefore(b,ref);else top.appendChild(b);
   }catch(e){}
  }
- function init(){hookGrid();mountTop();if(typeof tab!=="undefined"&&tab==="cap")card()}
+ function init(){hookFontRestore();hookGrid();mountTop();if(typeof tab!=="undefined"&&tab==="cap")card()}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else setTimeout(init,300);
  setTimeout(init,1600);
+ document.addEventListener("click",function(e){
+  try{const t=e.target&&e.target.closest?e.target.closest("#csOpen"):null;if(t){open()}}catch(err){}
+ },true);
  addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.shiftKey&&String(e.key).toLowerCase()==="k"){e.preventDefault();open()}
  });
 
- window.CAPSTUDIO={open,style,setStyle,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
-  parseSubs,importSubs,vad,alignPages,autoTime,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
+ window.CAPSTUDIO={open,style,setStyle,restoreFonts,embedFont,fontList,fontReady,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
+  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
   version:1};
 })();

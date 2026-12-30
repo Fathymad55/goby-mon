@@ -7048,7 +7048,9 @@ window.SBK=SBK;
    ========================================================== */
 (function(){
  if(window.__prewarmStarted)return;window.__prewarmStarted=1;
- if(window.PERF&&window.PERF.prewarmOK&&!window.PERF.prewarmOK())return;
+ window.__prewarmBoot=run; /* محور الأداء: البوابة بتستدعيه عند فتح تاب 3D بدل التحميل بدري */
+ /* محور الأداء: البوابة بتمنع التسخين التلقائي بس، التعريفات بتفضل جاهزة عشان __prewarmBoot يشتغل عند الطلب */
+ var __perfGate=!!(window.PERF&&window.PERF.prewarmOK&&!window.PERF.prewarmOK());
  const MODELS={man:"vendor/models/adult_man.glb",woman:"vendor/models/woman_slim_cast.glb",teen:"vendor/models/teen_lite.glb"};
  window.__GLB_CACHE=window.__GLB_CACHE||{};
  function script(src){return new Promise(ok=>{if(document.querySelector('script[src="'+src+'"]'))return ok(true);
@@ -7069,7 +7071,7 @@ window.SBK=SBK;
  /* مش بنسخّن على شبكة موبايل مقنّنة أو لما المستخدم موفّر بيانات: 7 ميجا مجسمات مش مستاهلة
     تتحمّل قبل ما يحتاجها — نفس سياسة ffmpeg في app.js. التسخين بيحصل أول ما يفتح الشخصيات. */
  function metered(){try{const c=navigator.connection||{};return !!c.saveData||/(^|-)2g|(^|-)3g/.test(String(c.effectiveType||''))}catch(e){return false}}
- setTimeout(()=>{if(metered())return;idle(()=>{try{run()}catch(e){}},6000)},2500);
+ if(!__perfGate)setTimeout(()=>{if(metered())return;idle(()=>{try{run()}catch(e){}},6000)},2500);
 })();
 ;
 /* ==== render-queue.js ==== */

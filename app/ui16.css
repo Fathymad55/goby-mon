@@ -554,3 +554,75 @@ html[data-ui16] body #expDlg .ds-card .ds-chk{min-height:24px!important}
 html[data-ui16] body #expDlg .ds-card .ds-row .ds-in{flex:1 1 120px!important;max-width:100%!important}
 html[data-ui16] body #expDlg #exT0,html[data-ui16] body #expDlg #exT1,
 html[data-ui16] body #expDlg #exResW,html[data-ui16] body #expDlg #exResH{flex:0 0 112px!important}
+
+/* ---------- 20. عيوب التخطيط على 1024: مفيش زرار بره الشاشة ومفيش نص مقصوص ---------- */
+/* (أ) الشريط العلوي: الحاوية تقدر تنكمش، وزر التصدير ثابت في مكانه */
+html[data-ui16] #top #uTopBar{flex:0 1 auto!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin}
+html[data-ui16] #top #bExp{flex:0 0 auto!important;min-width:0!important}
+@media(max-width:1200px){
+  html[data-ui16] #top #brandTxt{display:none!important}
+  html[data-ui16] #top #brand{margin:0!important}
+  html[data-ui16] #top .tb-g>button,
+  html[data-ui16] #top .tb-g>.tb-b,
+  html[data-ui16] #top .tb-g>select{width:24px!important;height:24px!important;padding:0!important;min-width:24px!important}
+  html[data-ui16] #top .tb-g>button>svg,
+  html[data-ui16] #top .tb-g .tb-ic{width:16px!important;height:16px!important}
+  html[data-ui16] #top .tb-g{padding:0 1px!important}
+  html[data-ui16] #top #bExp{padding:0 8px!important;margin-inline-start:3px!important}
+}
+@media(max-width:1080px){
+  html[data-ui16] #top .tb-g>button,
+  html[data-ui16] #top .tb-g>.tb-b,
+  html[data-ui16] #top .tb-g>select{width:22px!important;min-width:22px!important;height:22px!important}
+  html[data-ui16] #top .tb-g>button>svg,
+  html[data-ui16] #top .tb-g .tb-ic{width:15px!important;height:15px!important}
+  html[data-ui16] #top #bExp{font-size:11px!important;padding:0 7px!important;gap:4px!important}
+  html[data-ui16] #top #bExp svg{width:14px!important;height:14px!important}
+}
+
+/* (ب) تصنيفات المكتبة: النص بيلتف بدل ما يتقص */
+html[data-ui16] body #lib #uiCats .u-cat{
+  height:auto!important;min-height:25px!important;
+  white-space:normal!important;text-overflow:clip!important;overflow:visible!important;
+  line-height:1.25!important;text-align:center!important;justify-content:center!important;
+  padding:3px 4px!important;word-break:break-word!important;
+}
+html[data-ui16] body #lib #uiCats .u-cat>span{white-space:normal!important;text-overflow:clip!important;overflow:visible!important;line-height:1.25!important}
+
+/* (ج) تابات الخصائص: عرض كل تاب على قد كلامه، والصف بيلتف */
+html[data-ui16] body #insp #rightTabs{flex-wrap:wrap!important;gap:3px!important}
+html[data-ui16] body #insp #rightTabs button{
+  flex:1 1 auto!important;min-width:max-content!important;
+  padding:3px 7px!important;white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;
+}
+
+/* ---------- 20ب: ضبط أدق بعد القياس ---------- */
+@media(max-width:1080px){
+  html[data-ui16] #top .tb-g>button,
+  html[data-ui16] #top .tb-g>.tb-b,
+  html[data-ui16] #top .tb-g>select{width:21px!important;min-width:21px!important;height:21px!important}
+}
+html[data-ui16] body #lib #uiCats .u-cat{padding:4px!important;line-height:1.3!important}
+html[data-ui16] body #lib #uiCats .u-cat>span{line-height:1.3!important}
+
+/* ---------- 20ج: عمود التصنيفات أعرض شوية والكلام بيلتف عند المسافة بس ---------- */
+html[data-ui16] body #lib{grid-template-columns:100px minmax(0,1fr)!important}
+html[data-ui16] body #lib #uiCats .u-cat{
+  word-break:normal!important;overflow-wrap:break-word!important;hyphens:none!important;
+  gap:5px!important;
+}
+html[data-ui16] body #lib #uiCats .u-cat>span{word-break:normal!important;overflow-wrap:break-word!important}
+
+/* ---------- 20د: شريط المستند وصف تابات المكتبة على 1024 ---------- */
+@media(max-width:1200px){
+  /* حقول المشروع تاخد عرضها الطبيعي، والشريط نفسه هو اللي يسكرول بدل ما يضغط الحقول */
+  html[data-ui16] body #wstabs #projbar{flex:0 0 auto!important;min-width:0!important;overflow:visible!important}
+  html[data-ui16] body #wstabs #pjW,
+  html[data-ui16] body #wstabs #pjH{width:46px!important;min-width:46px!important}
+  html[data-ui16] body #wstabs #pjName{width:120px!important;min-width:96px!important}
+  html[data-ui16] body #wstabs #pjFps{width:auto!important;min-width:52px!important}
+  html[data-ui16] body #wstabs #pjDur{width:52px!important;min-width:52px!important}
+  html[data-ui16] body #wstabs{overflow-x:auto!important;scrollbar-width:thin}
+}
+/* صف تابات المكتبة بيلتف بدل ما يتقص */
+html[data-ui16] body #lib #uiTabs{flex-wrap:wrap!important;overflow-x:hidden!important}

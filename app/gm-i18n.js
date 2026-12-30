@@ -56,6 +56,13 @@
     var en = curLang() === 'en';
     var hit = en ? A2E[s] : E2A[s];
     if (hit != null) return hit;
+    /* سطور مركبة بـ« • »: بنترجم كل جزء لوحده */
+    if (s.indexOf(' • ') > 0) {
+      var parts = s.split(' • '), changed = false, mapped = parts.map(function (x) {
+        var y = core(x, depth + 1); if (y !== x) changed = true; return y;
+      });
+      if (changed) return mapped.join(' • ');
+    }
     var list = en ? FR : RV;
     for (var i = 0; i < list.length; i++) {
       var m = list[i].re.exec(s);
@@ -214,16 +221,8 @@
 
   function setLang(l) {
     if (l !== 'ar' && l !== 'en') return;
-    /* ارتفاع شريط أدوات التايم لاين بيتغير مع طول النص. بنقيسه في العربي قبل التبديل،
-       وفي الإنجليزي بنحجز نفس الارتفاع، عشان التخطيط يفضل متطابق في أي عرض. */
-    var barH = 0, bar = d.getElementById('tlbar');
-    if (bar) {
-      if (l === 'en') barH = Math.round(bar.getBoundingClientRect().height);
-      bar.style.removeProperty('min-height');
-    }
     try { g.I18N.setLang(l); } catch (e) {}
     afterLang();
-    if (l === 'en' && bar && barH > 0) { try { bar.style.setProperty('min-height', barH + 'px', 'important'); } catch (e) { bar.style.minHeight = barH + 'px'; } }
   }
 
   /* ---------- 6b) الستايل بتاعنا لازم يفضل آخر حاجة في المستند ---------- */

@@ -29,7 +29,7 @@
   var h=heap(); if(h>peak)peak=h;
   return {heapMB:mb(h), peakMB:mb(peak), baseMB:mb(base), deltaMB:mb(h-base), samples:samples, counts:counts()};
  }
- window.PERF={stats:stats, free:free, mark:mark, heap:heap};
+ window.PERF=Object.assign(window.PERF||{},{stats:stats, free:free, mark:mark, heap:heap});
 
  function mark(tag){
   var h=heap(); base=base||h; last=h; samples++;

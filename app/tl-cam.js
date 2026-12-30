@@ -76,14 +76,15 @@
 #lanes .lane.tcDrop{background:linear-gradient(#2b3a5c,#233049)!important;box-shadow:inset 0 0 0 1px #6c8cff88}
 /* (٦) شريط أدوات التايم لاين: سطر واحد وارتفاع ثابت في العربي والإنجليزي */
 /* html body قبلها عشان تكسب أي قاعدة تانية بـ!important (زي layoutfit) */
-html body #tlbar{flex-wrap:nowrap!important;height:34px!important;min-height:34px!important;max-height:34px!important;
-  overflow:visible!important;align-items:center!important;row-gap:0!important;padding-top:0!important;padding-bottom:0!important}
-html body #tlbar>button{flex:0 0 auto!important;height:26px!important;min-height:26px!important;max-height:26px!important;
+html body #tl #tlbar{flex-wrap:nowrap!important;height:34px!important;min-height:34px!important;max-height:34px!important;
+  overflow:hidden!important;align-items:center!important;row-gap:0!important;padding-top:0!important;padding-bottom:0!important}
+html body #tl #tlbar>button{flex:0 0 auto!important;height:26px!important;min-height:26px!important;max-height:26px!important;
   padding:0 8px!important;font-size:11.5px!important;line-height:1!important;white-space:nowrap!important;margin:0 1px!important}
-html body #tlbar>button .tlb{font-size:11.5px!important;line-height:1!important}
-html body #tlbar #zoom{flex:0 1 118px!important;min-width:64px!important;height:18px!important;margin:0 2px!important}
-html body #tlbar #cnt{flex:0 0 auto!important;font-size:10.5px!important;white-space:nowrap!important}
-html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-size:14px!important;font-weight:800!important}
+html body #tl #tlbar>button .tlb{font-size:11.5px!important;line-height:1!important}
+html body #tl #tlbar #zoom{flex:0 1 118px!important;min-width:64px!important;height:18px!important;margin:0 2px!important}
+html body #tl #tlbar #cnt{flex:0 0 auto!important;font-size:10.5px!important;white-space:nowrap!important}
+html body #tl #tlbar>button.tcamOff,html body #tl #tlbar>span.tcamOff,html body #tl #tlbar>input.tcamOff{display:none!important}
+html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-size:14px!important;font-weight:800!important}
 #tlCamMore{position:fixed;z-index:80;background:#1b1f29;border:1px solid #39405a;border-radius:11px;
   box-shadow:0 16px 38px #000b,0 0 0 1px #ffffff0f inset;padding:7px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
   gap:5px;max-width:min(560px,calc(100vw - 24px));font:12px/1.2 Cairo,system-ui,sans-serif;direction:inherit}
@@ -92,6 +93,10 @@ html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-s
   font:700 11.5px/1 Cairo,system-ui,sans-serif;padding:0 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 #tlCamMore button:hover{background:#33405c;border-color:#5a6cff}
 #tlCamMore button:disabled{opacity:.4;cursor:default}
+/* (٧) الإفلات من المكتبة: تلوين المسار اللي هينزل عليه + خط وقت الإفلات */
+#lanes .lane.tcDrop{background:linear-gradient(#26364f,#1d2839)!important;box-shadow:inset 0 0 0 1px #6c8cffcc}
+#lanes .lane.tcDrop.lock{background:linear-gradient(#3a2020,#2a1818)!important;box-shadow:inset 0 0 0 1px #ff6b6bcc}
+#tcDropLine{position:absolute;top:0;bottom:0;width:0;border-left:2px solid #ffd166;z-index:19;pointer-events:none;display:none;box-shadow:0 0 6px #ffd16688}
 /* شريط موجة صوت كليب الفيديو (تحت المصغرات) */
 #lanes .clip.haswv{--wv:1}
 `;
@@ -408,6 +413,8 @@ html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-s
    * ================================================================ */
   var bar = document.getElementById('tlbar');
   var HID = [];               /* ids اللي إحنا خفيناها عشان تروح للقائمة */
+  /* الأساسيات اللي ما تتشالش أبداً */
+  var KEEP = ['bAddV', 'bAddA', 'bSplit', 'bText', 'bSnapT', 'bZo', 'bZi', 'bFit', 'zoom', 'cnt', 'tlMore'];
   /* أقل الأزرار أهمية الأول: تتشال للقائمة بس لما المساحة ما تكفيش */
   var DROP = ['bUng', 'bGrp', 'bAfx', 'bAst', 'bMark', 'bTL', 'bTR', 'bRip', 'bDup', 'bDel',
               'bKeys', 'nw-dial', 'bSnapT', 'bText', 'nw-box', 'bFit', 'cnt',
@@ -418,41 +425,77 @@ html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-s
       return e.tagName === 'BUTTON' || (e.id && e.id !== '');
     });
   }
-  /* قياس صريح: مجموع عرض الأزرار الظاهرة + هوامشها، بدل scrollWidth
-     (اللي بيتلخبط لما يكون اتجاه الشريط RTL والمحتوى LTR) */
+  function isVisible(el) {
+    if (!el || el.classList.contains('tcamOff')) return false;
+    var cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    var r = el.getBoundingClientRect();
+    return r.width > 0 || r.height > 0;
+  }
+  /* المساحة الحقيقية اللي الأزرار واخداها = من أقصى شمال لأقصى يمين،
+     مش مجموع العروض (المسافات بينهم بتضيع في الجمع) */
   function contentWidth() {
-    var w = 0;
+    var min = Infinity, max = -Infinity;
     barKids().forEach(function (el) {
-      if (el.style.display === 'none' || !el.getBoundingClientRect) return;
+      if (!isVisible(el)) return;
       var r = el.getBoundingClientRect();
       if (!r.width) return;
-      var cs = getComputedStyle(el);
-      w += r.width + (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+      if (r.left < min) min = r.left;
+      if (r.right > max) max = r.right;
     });
-    return w;
+    if (min === Infinity) return 0;
+    return max - min;
   }
-  function overflowing() { return contentWidth() > bar.clientWidth - 6; }
+  function overflowing() { return contentWidth() > bar.clientWidth - 8; }
 
   function layoutBar() {
     if (!bar || !bar.children.length) return;
+    /* نخلّي الستايل بتاعنا آخر حاجة في الصفحة، عشان يغلب أي قاعدة بتتضاف بعده */
+    try { if (css.parentNode) document.body.appendChild(css); } catch (e) {}
     HID = [];
-    /* ١) نظهر كل حاجة الأول: على ١٩٢٠ كل الأدوات بتدخل في سطر واحد زي الأصل */
+    /* ١) كل حاجة ظاهرة (ما عدا اللي التطبيق نفسه طاويه) */
     barKids().forEach(function (el) {
       if (el.id === 'tlMore') return;
-      el.style.display = ''; delete el.dataset.tlcamHide;
+      el.classList.remove('tcamOff'); delete el.dataset.tlcamHide;
     });
     var moreBtn = document.getElementById('tlMore');
-    if (moreBtn) moreBtn.style.display = 'none';
-    /* ٢) طالما فيه زيادة: نشيل الأقل أهمية ونحطها في القائمة */
-    for (var i = 0; i < DROP.length && overflowing(); i++) {
-      var el = document.getElementById(DROP[i]);
-      if (el && el.parentNode === bar && el.style.display !== 'none') {
-        el.style.display = 'none'; el.dataset.tlcamHide = '1'; HID.push(el.id);
-      }
+    if (moreBtn) moreBtn.classList.add('tcamOff');
+
+    /* المعيار الحقيقي: مفيش زر خارج حدود الشريط (شمال أو يمين) */
+    var fits = function () {
+      var br = bar.getBoundingClientRect();
+      var ok = true;
+      barKids().forEach(function (el) {
+        if (!isVisible(el)) return;
+        var r = el.getBoundingClientRect();
+        if (!r.width) return;
+        if (r.left < br.left + 2 || r.right > Math.min(br.right, document.documentElement.clientWidth) - 6) ok = false;
+      });
+      return ok;
+    };
+    var hide = function (el) {
+      if (!el || el.id === 'tlMore' || el.classList.contains('tcamOff')) return false;
+      if (!isVisible(el)) return false;
+      el.classList.add('tcamOff');
+      el.dataset.tlcamHide = '1';
+      HID.push(el.id || el.className || el.tagName);
+      return true;
+    };
+
+    /* ٢) نشيل الأقل أهمية بالتدريج */
+    for (var i = 0; i < DROP.length && !fits(); i++) hide(document.getElementById(DROP[i]));
+    /* ٣) لو لسه: أي زر مش من الأساسيات */
+    if (!fits()) {
+      barKids().forEach(function (el) {
+        if (!fits() && KEEP.indexOf(el.id) < 0) hide(el);
+      });
     }
-    /* ٤) زر «⋯» بيظهر بس لو فيه حاجة جوه القائمة */
-    var more = document.getElementById('tlMore');
-    if (more) more.style.display = HID.length ? '' : 'none';
+    /* ٤) آخر حل: زوم/عدد العناصر كمان (الأساسيات الحقيقية بس تفضل) */
+    if (!fits()) {
+      ['bFit', 'bKeys', 'cnt', 'zoom'].forEach(function (id) { if (!fits()) hide(document.getElementById(id)); });
+    }
+    /* ٥) زر «⋯» بيظهر بس لو فيه حاجة جوه القائمة */
+    if (moreBtn) moreBtn.classList.toggle('tcamOff', !HID.length);
   }
 
   var panel = null;
@@ -516,7 +559,9 @@ html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-s
     moreBtn.style.order = '6';
     moreBtn.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (panel) closeMore(); else openMore(); };
     bar.addEventListener('click', function () { setTimeout(layoutBar, 30); });
-    window.addEventListener('resize', function () { setTimeout(layoutBar, 60); });
+    window.addEventListener('resize', function () {
+      [0, 80, 250, 600].forEach(function (d) { setTimeout(layoutBar, d); });
+    });
     if (window.I18N && I18N.on) { try { I18N.on(function () { setTimeout(layoutBar, 80); }); } catch (e) {} }
     var _bLangBtn = document.getElementById('bLang');
     if (_bLangBtn) _bLangBtn.addEventListener('click', function () { setTimeout(layoutBar, 250); });
@@ -524,13 +569,189 @@ html body #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-s
     setTimeout(layoutBar, 300);
     setTimeout(layoutBar, 1200);
     setTimeout(layoutBar, 2500);
+    /* أي محور تاني بيضيف/يغيّر أزرار → نعيد الحساب (بدون حلقة لا نهائية) */
+    try {
+      var pend = 0;
+      new MutationObserver(function () {
+        if (pend) return;
+        pend = 1;
+        setTimeout(function () { pend = 0; try { layoutBar(); } catch (e) {} }, 120);
+      }).observe(bar, { childList: true, subtree: false, attributes: true, attributeFilter: ['class', 'style'] });
+    } catch (e) {}
+  }
+
+
+  /* ================================================================
+   * ٧) السحب من مكتبة الوسائط وإفلاته على التايم لاين
+   * ----------------------------------------------------------------
+   * كان: بينزل على المسار اللي إنت سايبه، لكن لو المسار مقفول بيفضل ينزل
+   * عليه، ولو مشغول بيروح لمسار تاني من نوع تاني بدون ما تقول.
+   * بقى: مقفول/مخفي = رفض + سبب، مشغول = أقرب مسار فاضي فوق (زي سحب
+   * الكليب)، وفيه تلوين للمسار وخط للوقت وانت بتسحب.
+   * ================================================================ */
+  var dropLine = null;
+  function timeAtX(clientX) {
+    var r = inner.getBoundingClientRect();
+    return Math.max(0, (clientX - r.left) / (S.zoom || 1));
+  }
+  function snapDropTime(t) {
+    if (S.nosnap) return Math.max(0, t);
+    var z = S.zoom || 1, tol = 8 / z, best = t, bd = tol;
+    var pts = [S.t, 0].concat(S.clips.reduce(function (a, c) { return a.concat([c.start, c.start + c.dur]); }, []));
+    for (var i = 0; i < pts.length; i++) {
+      var d = Math.abs(pts[i] - t);
+      if (d < bd) { bd = d; best = pts[i]; }
+    }
+    return Math.max(0, best);
+  }
+  function laneUnder(x, y) {
+    var el = document.elementFromPoint(x, y);
+    return el && el.closest ? el.closest('.lane') : null;
+  }
+  function mediaIdxFromDT(dt) {
+    try {
+      var raw = dt.getData('text/plain');
+      if (/^\d+$/.test(raw) && S.media && S.media[+raw]) return +raw;
+    } catch (e) {}
+    return -1;
+  }
+  function showDrop(ln, clientX) {
+    if (ln) {
+      var tr = S.tracks.find(function (t) { return t.id === +ln.dataset.id; });
+      ln.classList.add('tcDrop');
+      if (tr && (tr.lock || tr.hid)) ln.classList.add('lock');
+      else ln.classList.remove('lock');
+    }
+    if (!dropLine) {
+      dropLine = document.createElement('div');
+      dropLine.id = 'tcDropLine';
+      inner.appendChild(dropLine);
+    }
+    var r = inner.getBoundingClientRect();
+    dropLine.style.left = Math.round(clientX - r.left) + 'px';
+    dropLine.style.display = 'block';
+  }
+  function clearDrop() {
+    lanes.querySelectorAll('.lane.tcDrop').forEach(function (l) { l.classList.remove('tcDrop', 'lock'); });
+    if (dropLine) dropLine.style.display = 'none';
+  }
+
+  document.addEventListener('dragover', function (e) {
+    if (window.__TILEDRAG || !e.dataTransfer) return;
+    if (mediaIdxFromDT(e.dataTransfer) < 0) return;
+    e.preventDefault();
+    try { e.dataTransfer.dropEffect = 'copy'; } catch (_) {}
+    showDrop(laneUnder(e.clientX, e.clientY), e.clientX);
+  }, true);
+  document.addEventListener('dragleave', function (e) {
+    if (e.relatedTarget || e.clientX <= 0 || e.clientY <= 0) clearDrop();
+  }, true);
+  document.addEventListener('dragend', clearDrop, true);
+
+  document.addEventListener('drop', function (e) {
+    if (window.__TILEDRAG) return;                 /* بلاطات الأدوات ليها مسارها */
+    var idx = mediaIdxFromDT(e.dataTransfer);
+    if (idx < 0) return;                            /* مش إفلات من مكتبة الوسائط */
+    if (typeof addClip !== 'function') return;
+    e.preventDefault(); e.stopPropagation();        /* بنمسك الحالة بدل المسار القديم */
+    clearDrop();
+    var m = S.media[idx];
+    var ln = laneUnder(e.clientX, e.clientY);
+    var tr = ln ? S.tracks.find(function (t) { return t.id === +ln.dataset.id; }) : null;
+    if (tr && (tr.lock || tr.hid)) {
+      toast('الطبقة «' + tr.n + '» ' + (tr.lock ? 'مقفولة' : 'مخفية') + ' — افتحها الأول عشان تنزل عليها');
+      return;
+    }
+    var isA = m.kind === 'audio';
+    var dur = isA ? m.dur : (m.kind === 'video' ? m.dur : (S.defDur || 5));
+    var base = isA
+      ? { type: 'audio', buf: m.buf, name: m.name, dur: m.dur, p: { vol: .5 } }
+      : { type: 'media', el: m.el, file: m.file, name: m.name, dur: dur, p: { fit: 'cover', kb: m.kind === 'image', vol: 1 } };
+    base.start = snapDropTime(timeAtX(e.clientX));
+    if (tr) {
+      base.track = tr.id;
+      if (typeof noOverlap === 'function' && !noOverlap(tr.id, base)) {
+        var r2 = jumpUp([base], tr.id);
+        var nm = (S.tracks.find(function (t) { return t.id === r2.id; }) || {}).n || '';
+        toast(r2.made ? 'المسار مشغول — اتعمل مسار جديد «' + nm + '»' : 'المسار مشغول — العنصر اتحط على «' + nm + '»');
+      }
+    } else {
+      /* إفلات في الفراغ تحت المسارات: أول مسار فاضي من نفس النوع */
+      var t3 = (typeof freeTrack === 'function') ? freeTrack(isA ? 'audio' : 'media', base.start, dur) : null;
+      base.track = t3 ? t3.id : (isA ? 'audio' : 'media');
+    }
+    var c = addClip(base);
+    try { revealClip(c); } catch (_) {}
+    var tname = (S.tracks.find(function (t) { return t.id === c.track; }) || {}).n || '';
+    toast((isA ? 'صوت' : 'عنصر') + ' نزل على «' + tname + '» عند ' + c.start.toFixed(2) + 'ث');
+  }, true);
+
+  /* ================================================================
+   * ٨) الفجوات: إدراج فجوة عند المؤشر + حذف وسد الفراغ
+   * ================================================================ */
+  function insertGap(sec, tracksOnly) {
+    sec = Math.max(0.04, +sec || 1);
+    var t = Math.max(0, +S.t || 0);
+    var moved = 0;
+    snap();
+    S.clips.forEach(function (c) {
+      if (tracksOnly != null && c.track !== tracksOnly) return;
+      if (c.start >= t - 1e-6) { c.start += sec; moved++; }
+    });
+    S.dur = Math.max(S.dur || 0, Math.ceil(Math.max.apply(null, [0].concat(S.clips.map(function (c) { return c.start + c.dur; })))));
+    buildTL(); insp(); req();
+    toast('اتعملت فجوة ' + sec.toFixed(2) + 'ث عند ' + t.toFixed(2) + 'ث — ' + moved + ' عنصر اتحرك');
+  }
+  function rippleAll() {
+    var L = (typeof mselList === 'function' ? mselList() : []);
+    if (!L.length) { toast('اختار عنصر الأول'); return; }
+    var mn = Math.min.apply(null, L.map(function (c) { return c.start; }));
+    var mx = Math.max.apply(null, L.map(function (c) { return c.start + c.dur; }));
+    var d = mx - mn;
+    snap();
+    S.clips = S.clips.filter(function (c) { return L.indexOf(c) < 0; });
+    S.clips.forEach(function (c) { if (c.start >= mx - 1e-6) c.start = Math.max(0, c.start - d); });
+    S.sel = null; S.msel = [];
+    S.dur = Math.max(1, Math.ceil(Math.max.apply(null, [0].concat(S.clips.map(function (c) { return c.start + c.dur; })))));
+    buildTL(); insp(); req();
+    toast('اتحذف ' + L.length + ' عنصر وسدّ الفراغ في كل المسارات (' + d.toFixed(2) + 'ث)');
+  }
+
+  /* قائمة الزر الأيمن: نضيف بندين فوق القائمة الموجودة */
+  if (typeof window.showCM === 'function') {
+    var _showCM = window.showCM;
+    window.showCM = function (x, y, c) {
+      var r = _showCM.apply(this, arguments);
+      try {
+        var cm = document.getElementById('cm');
+        if (!cm || !cm.style.display || cm.style.display === 'none') return r;
+        var mk = function (icon, label, fn) {
+          var b = document.createElement('button');
+          b.innerHTML = (typeof ICON === 'function' ? ICON(icon, 24) : '') + '<span>' + label + '</span>';
+          b.dataset.tlcam = '1';
+          b.onclick = function () { try { hideCM(); } catch (e) {} fn(); };
+          return b;
+        };
+        var b1 = mk('plus', 'إدراج فجوة عند المؤشر…', function () {
+          var v = window.prompt('مدة الفجوة بالثواني (بتتحرك كل العناصر بعد المؤشر):', '1');
+          if (v === null) return;
+          insertGap(parseFloat(v) || 1);
+        });
+        var b2 = mk('rip', 'حذف وسد الفراغ في كل المسارات', rippleAll);
+        cm.appendChild(b1);
+        cm.appendChild(b2);
+      } catch (e) {}
+      return r;
+    };
   }
 
   window.TLCAM = {
+    insertGap: insertGap,
+    rippleAll: rippleAll,
     zoomAtCursor: zoomAtCursor,
     hdr: hdrBuild,
     bar: layoutBar,
     barOpen: openMore,
-    get version() { return '1.1'; }
+    get version() { return '1.2'; }
   };
 })();

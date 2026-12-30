@@ -11811,9 +11811,13 @@ window.CAM3=CAM3;
     try{
       var list=[['Tajawal','assets/fonts/Tajawal-Bold.ttf','700'],['Tajawal','assets/fonts/Tajawal-Bold.ttf','900'],['Tajawal','assets/fonts/Tajawal-Bold.ttf','bold'],['Tajawal','assets/fonts/Tajawal-Medium.ttf','500'],['Tajawal','assets/fonts/Tajawal-Medium.ttf','600'],['Lalezar','assets/fonts/Lalezar-Regular.ttf','400'],['Lalezar','assets/fonts/Lalezar-Regular.ttf','900']];
       window.__GMFONTP=[];
+      /* ملف الخط الواحد كان بيتجاب لحد ٣ مرات (وزن ٧٠٠/٩٠٠/bold على نفس الملف) —
+         بنجيب البايتات مرة واحدة ونعمل منها FontFace لكل وزن. */
+      var __ffCache={};
+      var fetchBuf=function(url){ if(!__ffCache[url])__ffCache[url]=fetch(url).then(function(r){return r.arrayBuffer()}); return __ffCache[url] };
       list.forEach(function(f){
         try{
-          var pr=fetch(f[1]).then(function(r){ return r.arrayBuffer() }).then(function(buf){
+          var pr=fetchBuf(f[1]).then(function(buf){
             var ff=new FontFace(f[0],buf,{weight:f[2]});
             return ff.load().then(function(l){ try{document.fonts.add(l)}catch(e){}; return l });
           }).catch(function(){ return null });

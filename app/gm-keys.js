@@ -81,8 +81,8 @@
   cmd('freeze', 'edit', 'فريز فريم عند المؤشر', ['KeyF'], function () {
     if (window.FREEZE && FREEZE.freeze) FREEZE.freeze(null, 2).then(function (r) { if (r && r.err) say(r.err); });
   });
-  cmd('group', 'edit', 'تجميع المحدد', ['Ctrl+KeyG'], function () { if (window.EDIT5 && EDIT5.group) EDIT5.group(); });
-  cmd('ungroup', 'edit', 'فك التجميع', ['Ctrl+Shift+KeyG'], function () { if (window.EDIT5 && EDIT5.ungroup) EDIT5.ungroup(); });
+  cmd('group', 'edit', 'تجميع المحدد', ['Ctrl+Alt+KeyG'], function () { if (window.EDIT5 && EDIT5.group) EDIT5.group(); });
+  cmd('ungroup', 'edit', 'فك التجميع', ['Ctrl+Alt+Shift+KeyG'], function () { if (window.EDIT5 && EDIT5.ungroup) EDIT5.ungroup(); });
 
   /* --- تشغيل وتنقّل --- */
   cmd('play', 'play', 'تشغيل / إيقاف', ['Space'], function () { var s = ST(); if (s.playing) F('pause'); else F('play'); });
@@ -95,7 +95,7 @@
 
   /* --- ملف --- */
   cmd('save', 'file', 'حفظ المشروع', ['Ctrl+KeyS'], function () { doSave(false); });
-  cmd('saveAs', 'file', 'حفظ باسم', ['Ctrl+Shift+KeyS'], function () { doSave(true); });
+  cmd('saveAs', 'file', 'حفظ باسم', ['Ctrl+Alt+KeyS'], function () { doSave(true); });
   cmd('open', 'file', 'فتح مشروع', ['Ctrl+KeyO'], function () { var P = window.PS; if (P && P.openPanel) P.openPanel(); else F('openImportDialog'); });
   cmd('newProj', 'file', 'مشروع جديد', ['Ctrl+KeyN'], function () { var P = window.PS; if (P && P.newProject) P.newProject().then(function () { HIST.reset(); say('مشروع جديد'); }); });
   cmd('import', 'file', 'استيراد ملفات', ['Ctrl+KeyI'], function () { F('openImportDialog'); });
@@ -577,9 +577,37 @@
           body.appendChild(mk('div', 'gmk-grp', GROUPNAME[g] || g));
           groups[g].forEach(function (k) { body.appendChild(rowOf(k, paint)); });
         });
+        if (!filter) body.appendChild(extNote());
       }
       paint();
       return ov;
+    }
+
+    /* اختصارات أجزاء تانية في البرنامج — مش بتتعدل من هنا، وعشان كده مش بنستخدم تركيباتها */
+    var EXT = [
+      ['Ctrl + G', 'توليد صورة (أداة التوليد)'],
+      ['Ctrl + M', 'حركة الصور'],
+      ['Ctrl + ,', 'الإعدادات'],
+      ['Ctrl + Shift + R', 'التسجيل'],
+      ['Ctrl + Shift + C', 'كابشن'],
+      ['Ctrl + Alt + M', 'مراقبة الذاكرة'],
+      ['Ctrl + Alt + R', 'الراوي'],
+      ['Ctrl + Alt + D', 'لوحة الموديولات']
+    ];
+    var EXTBY = { 'Ctrl+KeyG': 'توليد صورة', 'Ctrl+KeyM': 'حركة الصور', 'Ctrl+Comma': 'الإعدادات',
+      'Ctrl+Shift+KeyR': 'التسجيل', 'Ctrl+Shift+KeyC': 'كابشن', 'Ctrl+Alt+KeyM': 'مراقبة الذاكرة',
+      'Ctrl+Alt+KeyR': 'الراوي', 'Ctrl+Alt+KeyD': 'لوحة الموديولات' };
+    function extNote() {
+      var w = mk('div');
+      w.appendChild(mk('div', 'gmk-grp', 'اختصارات أجزاء تانية (مش من هنا)'));
+      w.appendChild(mk('p', 'gmk-note', 'التركيبات دي بتاعة أدوات تانية جوه البرنامج، عشان كده مفيش أمر هنا واخدها. لو ربطت أمر بتركيبة منهم، أداتهم بتقف — الشاشة بتمنعك وتقولك مين ماسكها.'));
+      EXT.forEach(function (r) {
+        var row = mk('div', 'gmk-row');
+        row.appendChild(mk('span', 'gmk-lbl', r[1]));
+        row.appendChild(mk('span', 'gmk-chip', r[0]));
+        w.appendChild(row);
+      });
+      return w;
     }
 
     function rowOf(k, repaint) {
@@ -599,6 +627,7 @@
           if (/^(Shift|Control|Alt|Meta)(Left|Right)?$/.test(e.code || '')) return;
           var own = ownerOf(cb, k);
           if (own) { say('التركيبة دي مستخدمة في «' + own.label + '»'); capturing = null; repaint(); return; }
+          if (EXTBY[cb]) { say('التركيبة دي بتاعة «' + EXTBY[cb] + '» — مش هينفع تاخدها'); capturing = null; repaint(); return; }
           custom[k.id] = [cb]; saveKeys(); capturing = null; repaint();
           say('«' + k.label + '» بقى ' + pretty(cb));
         };

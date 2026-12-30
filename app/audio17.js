@@ -709,11 +709,11 @@
 #audMix .gm-nm{flex:0 0 92px;display:flex;flex-direction:column;gap:2px;font-weight:700}
 #audMix .gm-nm i{font-style:normal;font-size:10px;color:var(--mu);font-weight:600}
 #audMix .gm-f{flex:1;min-width:60px;accent-color:var(--ac)}
-#audMix .gm-pan{flex:0 0 78px;accent-color:var(--ac)}
+#audMix .gm-pan{flex:1 1 130px;min-width:110px;accent-color:var(--ac)}
 #audMix .gm-b{flex:0 0 26px;height:24px;padding:0;border-radius:7px;border:1px solid var(--ln);background:#0006;color:var(--mu);font:800 10.5px Cairo,sans-serif;cursor:pointer}
 #audMix .gm-b.on{background:var(--ac);border-color:var(--ac);color:#0b120e}
 #audMix .gm-val{flex:0 0 40px;text-align:center;direction:ltr;font:700 10.5px ui-monospace,monospace;color:var(--mu)}
-#audMix .gm-m{width:22px;height:30px;border:1px solid var(--ln);border-radius:4px;background:#0f1013}
+#audMix .gm-m{width:26px;height:30px;border:1px solid var(--ln);border-radius:4px;background:#0f1013}
 #audMix .gm-tools{display:flex;gap:5px;flex-wrap:wrap}
 #audMix .gm-tools button{padding:3px 8px;border-radius:7px;border:1px solid var(--ln);background:#0006;color:var(--tx);font:700 10.5px Cairo,sans-serif;cursor:pointer}
 #audMix .gm-tools button.on{border-color:var(--ac);color:var(--ac)}
@@ -772,7 +772,7 @@
       </div>
       <div class="gm-l2" style="direction:ltr">
         <span class="gm-lb">ش</span>
-        <input class="gm-pan" type="range" min="-100" max="100" step="2" value="${Math.round(pan * 100)}" title="بان (يمين/شمال)">
+        <input class="gm-pan" type="range" min="-100" max="100" step="1" value="${Math.round(pan * 100)}" title="بان: -100 شمال / +100 يمين">
         <span class="gm-lb">ي</span>
         <span class="gm-val" data-panv="1">${Math.round(pan * 100)}</span>
         <button class="gm-b${tr.mute ? " on" : ""}" data-m="1" title="كتم">M</button>
@@ -858,6 +858,14 @@
         <input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${f[k]}">
         <b data-v="${k}">${k === "hp" ? Math.round(f[k]) : r2(f[k])}</b>
       </label>`).join("") + `
+      <label class="gm-fld">إزالة ضوضاء
+        <input type="range" data-proc="denoise" min="0" max="1" step="0.05" value="${num(tr.denoise, 0)}">
+        <b data-pv="denoise">${Math.round(num(tr.denoise, 0) * 100)}%</b>
+      </label>
+      <label class="gm-fld">تحسين الصوت
+        <input type="range" data-proc="enhance" min="0" max="1" step="0.05" value="${num(tr.enhance, 0)}">
+        <b data-pv="enhance">${Math.round(num(tr.enhance, 0) * 100)}%</b>
+      </label>
       <div class="gm-tools" style="width:100%">
         <button data-preset="voice">صوت واضح</button>
         <button data-preset="dialogue">حوار</button>
@@ -875,6 +883,19 @@
         btn.classList.toggle("on", G.fxActive(tr.fx));
         try { S.dirty = true; } catch (e) { }
         rebuildLive(tr);
+      };
+    });
+    /* شدة إزالة الضوضاء والتحسين: السلايدر بيعدّل، والمعالجة بتتحسب بعد ما
+       تسيب الزرار (كل حركة كانت هتعيد معالجة الكليب من الأول). */
+    rack.querySelectorAll("input[data-proc]").forEach(inp => {
+      inp.oninput = () => {
+        const k = inp.dataset.proc;
+        tr[k] = +inp.value;
+        const v = rack.querySelector(`b[data-pv="${k}"]`);
+        if (v) v.textContent = Math.round(+inp.value * 100) + "%";
+        try { S.dirty = true; } catch (e) { }
+        clearTimeout(tr._procT);
+        tr._procT = setTimeout(() => { applyClipProc(tr); rackBuild(rack, tr, btn); }, 320);
       };
     });
     rack.querySelectorAll("[data-preset]").forEach(b => {
