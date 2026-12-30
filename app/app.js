@@ -206,15 +206,29 @@ let CS=1;function draw(ctx,t,w,h,scale,opt){CS=scale;
   ctx.drawImage(LAYC,0,0);ctx.restore()}
  ctx.restore();
  if(c3.length){
-  /* الكليب اللي عليه كاميرا خاصة بيترسم لوحده بكاميرته، والباقي بكاميرا المشروع */
+  /* الكليب اللي عليه كاميرا خاصة بيترسم بكاميرته، والباقي بكاميرا المشروع.
+     الحالة العادية (مفيش ولا كليب بكاميرا خاصة): مسار واحد زي الأول بالظبط — صفر تكلفة.
+     لو فيه كاميرا خاصة، بنقسّم pass لكل مسار بترتيب المسارات، عشان الكليب اللي عنده
+     كاميرا ما يترسمش بعد كل الطبقات ويغطّي اللي فوقه في التايم لاين. */
   const isOwn=c=>(c.cam3Own||(S.camMode||"clip")==="clip")&&c.cam3;
   const own=c3.filter(isOwn),glob=c3.filter(c=>!isOwn(c));
   const _ovr=window.__CAM3OVR;
+  const pass=(list,cam,ks)=>{if(!list||!list.length)return;
+   window.__CAM3OVR={cam:cam,k:ks||[]};
+   const ok=CAM3.render(ctx,list,t,w,h);if(!ok)for(const c of list)drawClipMB(ctx,c,t,w,h)};
   try{
-   if(glob.length){window.__CAM3OVR={cam:(S.cam3||CAM3.def()),k:S.camK3||[]};
-    const ok=CAM3.render(ctx,glob,t,w,h);if(!ok)for(const c of glob)drawClipMB(ctx,c,t,w,h)}
-   for(const c of own){window.__CAM3OVR={cam:c.cam3,k:c.camK3||[]};
-    const ok=CAM3.render(ctx,[c],t,w,h);if(!ok)drawClipMB(ctx,c,t,w,h)}
+   if(!own.length){pass(glob,S.cam3||CAM3.def(),S.camK3)}
+   else{
+    const ord=S.tracks.map(x=>x.id),byT={};
+    for(const c of c3){const i=ord.indexOf(c.track),k=i<0?9999:i;(byT[k]=byT[k]||[]).push(c)}
+    for(let ti=S.tracks.length-1;ti>=0;ti--){
+     const L=byT[ti];if(!L||!L.length)continue;
+     pass(L.filter(c=>!isOwn(c)),S.cam3||CAM3.def(),S.camK3);
+     for(const c of L.filter(isOwn))pass([c],c.cam3,c.camK3);
+    }
+    const R=byT[9999];
+    if(R&&R.length){pass(R.filter(c=>!isOwn(c)),S.cam3||CAM3.def(),S.camK3);for(const c of R.filter(isOwn))pass([c],c.cam3,c.camK3)}
+   }
   }finally{window.__CAM3OVR=_ovr}
  }
  if(projCam){const kx=w/(S.w||w),ky=h/(S.h||h);ctx.save();ctx.translate(w/2,h/2);ctx.scale(projCam.z,projCam.z);ctx.rotate(-(projCam.rot||0));ctx.translate(-projCam.x*kx,-projCam.y*ky)}
