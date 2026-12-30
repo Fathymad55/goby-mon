@@ -37,6 +37,7 @@ contextBridge.exposeInMainWorld("montageNative",{
   tts:{start:()=>ipcRenderer.invoke("tts-start"),status:()=>ipcRenderer.invoke("tts-status"),stop:()=>ipcRenderer.invoke("tts-stop")},
   /* التعليق الصوتي: توليد مجاني بدون مفتاح — الطلب بيخرج من الـmain (الخدمة مش بتبعت CORS) */
   narrSay:(o)=>ipcRenderer.invoke("narr-say",o),
+  narrSot:(o)=>ipcRenderer.invoke("narr-sot",o),
   narrPing:()=>ipcRenderer.invoke("narr-ping"),
   voiceStudio:{
     status:()=>ipcRenderer.invoke("vs-status"),

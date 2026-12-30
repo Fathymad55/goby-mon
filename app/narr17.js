@@ -117,15 +117,71 @@ function chunkText(text,max){
 }
 
 /* ================= مسارات التوليد (قابلة للتبديل) ================= */
+/* ---------- Gemini TTS: الطلب مطابق لتوثيق Gemini 3.8 TTS الحالي ----------
+   POST https://generativelanguage.googleapis.com/v1beta/interactions
+   {model, input:[{type:"user_input",content:[{type:"text",text,
+     annotations:[{type:"speech_metadata",style}]}]}],
+    response_format:{type:"audio",mime_type:"audio/wav",sample_rate:24000},
+    generation_config:{speech_config:[{voice}]}}
+   الصوت الراجع base64 في steps[].content[].data (وفيه احتياطي لـoutput_audio وcandidates).
+   طالبين WAV صريح بدل ما نعتمد على الافتراضي، عشان لو الافتراضي اتغيّر لـPCM خام الصوت يفضل بيتفك. */
+var GEM={url:"https://generativelanguage.googleapis.com/v1beta/interactions",model:"gemini-3.8-flash-tts"};
+function gemApiErr(j){
+ try{var o=Array.isArray(j)?j[0]:j;return (o&&o.error&&o.error.message)||null}catch(e){return null}
+}
+function gemAudio(j){
+ try{
+  var steps=j.steps||[],i,k,cs,c;
+  for(i=0;i<steps.length;i++){
+   cs=steps[i].content||[];
+   for(k=0;k<cs.length;k++){
+    c=cs[k];
+    if(c&&c.data&&(c.type==="audio"||/audio/i.test(String(c.type||c.mime_type||""))))return c.data;
+    if(c&&c.data&&typeof c.data==="string"&&c.data.length>200)return c.data;
+   }
+  }
+  if(j.output_audio&&j.output_audio.data)return j.output_audio.data;
+  var cand=j.candidates||[];
+  for(i=0;i<cand.length;i++){
+   var ps=(cand[i].content&&cand[i].content.parts)||[];
+   for(k=0;k<ps.length;k++){
+    if(ps[k].inlineData&&ps[k].inlineData.data)return ps[k].inlineData.data;
+    if(ps[k].inline_data&&ps[k].inline_data.data)return ps[k].inline_data.data;
+   }
+  }
+ }catch(e){}
+ return null;
+}
+async function geminiOne(text,o){
+ var key=String(ST.gkey||"").trim();
+ if(!key){var e1=new Error("KEY_MISSING");e1.nokey=1;throw e1}
+ var body={
+  model:GEM.model,
+  input:[{type:"user_input",content:[{type:"text",text:text,
+   annotations:(o&&o.style)?[{type:"speech_metadata",style:o.style}]:[]}]}],
+  response_format:{type:"audio",mime_type:"audio/wav",sample_rate:24000},
+  generation_config:{speech_config:[{voice:(o&&o.voice)||ST.gvoice||"Charon"}]}
+ };
+ var r;
+ try{
+  r=await fetch(GEM.url,{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify(body)});
+ }catch(err){throw new Error("NET:"+String((err&&err.message)||err))}
+ var raw="";try{raw=await r.text()}catch(e){}
+ var j=null;try{j=JSON.parse(raw)}catch(e){}
+ if(!r.ok){var em=gemApiErr(j)||("HTTP "+r.status);var e2=new Error(em);e2.status=r.status;e2.gem=1;throw e2}
+ var d=gemAudio(j);
+ if(!d)throw new Error("الرد مفيهوش صوت");
+ return await decodeBytes(d);
+}
 function gemErr(e){
  var m=String((e&&e.message)||e);
- if(/API key not valid|API_KEY_INVALID|INVALID_ARGUMENT/i.test(m))return "المفتاح مش مقبول عند جوجل. اتأكد إنه مفتاح Gemini API من AI Studio وإنه متفعّل.";
- if(/HTTP 400|\b400\b/.test(m))return "جوجل رفض الطلب (400). أشهر سبب: المفتاح غلط أو مش مفتاح Gemini API من AI Studio. جرّب «اختبار المفتاح» فوق، ولو المفتاح سليم جرّب نص أقصر.";
- if(/HTTP 401|HTTP 403|\b403\b/.test(m))return "المفتاح مش مسموح له بالخدمة دي. اتأكد إن TTS متاح لحسابك في AI Studio.";
- if(/HTTP 404|\b404\b/.test(m))return "الموديل مش متاح لحسابك — جرّب مفتاح تاني أو استخدم «مترجم جوجل» المجاني.";
- if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return "خلصت حصة اليوم المجانية للمفتاح ده. جرب تاني بعد ما تتجدد، أو بدّل على «مترجم جوجل» المجاني.";
- if(/Failed to fetch|NetworkError|network|load failed/i.test(m))return "مفيش اتصال بالإنترنت — المسار ده بيولّد على السحابة.";
- if(/الرد مفيهوش صوت/.test(m))return "جوجل رجّع رد من غير صوت. جرّب نص أقصر أو صوت تاني.";
+ if(e&&e.nokey)return "المفتاح ناقص: مسار Gemini محتاج مفتاح مجاني من AI Studio — اطلبه من aistudio.google.com/apikey، الصقه في خانة «المفتاح» واضغط حفظ. ولو مش عايز مفتاح خالص: «مترجم جوجل» و«soundoftext» شغالين مجانًا بدون مفتاح في تطبيق ويندوز.";
+ if(/API key not valid|API_KEY_INVALID|API key expired|API key not/i.test(m))return "المفتاح مش مقبول عند جوجل ("+m+"). اتأكد إنه مفتاح Gemini API من AI Studio وإنه متفعّل، أو اطلب مفتاح جديد.";
+ if(/quota|RESOURCE_EXHAUSTED|429|rate limit|exceeded/i.test(m))return "خلصت الحصة المجانية للمفتاح ده أو ضربت حد المعدل ("+m+"). استنى شوية، أو بدّل على مسار مجاني بدون مفتاح.";
+ if(/PERMISSION_DENIED|403|not authorized|disabled/i.test(m))return "المفتاح مش مسموح له بالخدمة دي ("+m+"). اتأكد إن Gemini TTS متاح لحسابك في AI Studio.";
+ if(/NOT_FOUND|404|not found/i.test(m))return "الموديل مش متاح للمفتاح ده ("+m+"). جرّب مفتاح تاني أو مسار مجاني.";
+ if(/^NET:/.test(m))return "مفيش اتصال بجوجل — مسار Gemini بيولّد على السحابة فمحتاج نت.";
+ if(/مفيش صوت/.test(m))return "جوجل رجّع رد من غير صوت. جرّب نص أقصر أو صوت تاني.";
  return m;
 }
 var PROV={
@@ -138,12 +194,21 @@ var PROV={
    if(!r||!r.ok)throw new Error((r&&r.err)||"مفيش رد من خدمة الصوت");
    return await decodeBytes(r.data);
   }},
+ sot:{id:"sot",name:"soundoftext — مجاني بدون مفتاح (خدمة خارجية)",max:170,
+  note:"خدمة مجانية بدون مفتاح ولا حساب، ومستقلة عن جوجل. النص بيروح لسيرفر soundoftext ويرجع ملف mp3. بتشتغل جوّه تطبيق ويندوز.",
+  ready:function(){return !!(window.montageNative&&window.montageNative.narrSot)},
+  why:function(){return "المتصفح بيمنع الصفحة تقرا الملف الصوتي من سيرفر الخدمة (CORS). افتح تطبيق ويندوز، أو استخدم Gemini بمفتاحك، أو سيرفر محلي."},
+  one:async function(text,o){
+   var r=await window.montageNative.narrSot({text:text,voice:"ar-AE"});
+   if(!r||!r.ok)throw new Error((r&&r.err)||"مفيش رد من soundoftext");
+   return await decodeBytes(r.data);
+  }},
  gemini:{id:"gemini",name:"Gemini TTS — مفتاحك المجاني",max:1200,
   note:"أعلى جودة وأقرب للعامية المصرية، وفيه صوت Charon اللي اعتمدته للتعليق. المفتاح بيتحفظ على جهازك بس ومش بيتبعت لحد غير جوجل.",
-  ready:function(){return !!ST.gkey&&typeof window.ttsOne==="function"},
-  why:function(){return ST.gkey?"مسار Gemini مش محمّل في النسخة دي":"محتاج مفتاح Gemini مجاني الأول — اطلبه من aistudio.google.com/apikey والصقه في اللوحة."},
+  ready:function(){return !!String(ST.gkey||"").trim()},
+  why:function(){return "المفتاح ناقص — اطلبه مجانًا من aistudio.google.com/apikey والصقه في خانة «المفتاح» واضغط حفظ. أو استخدم مسار مجاني بدون مفتاح."},
   one:async function(text,o){
-   try{return await window.ttsOne(text,o.voice||ST.gvoice,o.style||ST.gstyle,ST.gkey)}
+   try{return await geminiOne(text,o)}
    catch(e){throw new Error(gemErr(e))}
   }},
  local:{id:"local",name:"سيرفر محلي — أوفلاين",max:400,
@@ -162,7 +227,7 @@ var PROV={
    return await decodeBytes(await r.arrayBuffer());
   }}
 };
-function provOrder(){return ["gtts","gemini","local"]}
+function provOrder(){return ["gtts","sot","gemini","local"]}
 function curProv(){return PROV[ST.prov]||PROV.gtts}
 
 /* ================= التوليد ================= */
@@ -490,7 +555,7 @@ function buildUI(){
  +'<div class="nrRow" id="nrStyleRow" style="display:none"><label>الأسلوب</label><input type="text" id="nrStyle"></div>'
  +'<div class="nrRow" id="nrKeyRow" style="display:none"><label>المفتاح</label><input type="password" id="nrKey" placeholder="الصق مفتاح Gemini هنا">'
  +'<button id="nrKeyS">حفظ</button><button id="nrKeyT">اختبار المفتاح</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#7fd8b0;font-size:12px">اطلب مفتاح مجاني</a></div>'
- +'<div class="nrRow" id="nrLocRow" style="display:none"><label>عنوان السيرفر</label><input type="text" id="nrUrl"><label style="min-width:auto">الصوت</label><input type="text" id="nrLv" style="max-width:110px"><button id="nrTest">اختبار</button></div>'
+ +'<div class="nrRow" id="nrLocRow" style="display:none"><label>عنوان السيرفر</label><input type="text" id="nrUrl"><label style="min-width:auto">الصوت</label><input type="text" id="nrLv" style="max-width:110px"><button id="nrTest">اختبار</button><button id="nrBoot">شغّل الخدمة المدمجة</button></div>'
  +'<div class="nrRow" id="nrGtRow" style="display:none"><label>اللغة</label><select id="nrLang"><option value="ar">عربي</option><option value="en">English</option></select></div>'
  +'<div class="nrHd">النص</div>'
  +'<textarea id="nrTxt" placeholder="اكتب أو الصق التعليق بالعامية المصرية. بيتقسّم تلقائي عند نهاية كل جملة، وكل جملة بتاخد توقيتها الحقيقي."></textarea>'
@@ -604,6 +669,21 @@ async function onInsert(){
  GEN.busy=false;busyUI(false);
  paintAt();
 }
+async function onBoot(){
+ var t=window.montageNative&&window.montageNative.tts;
+ if(!t)return msg("مفيش خدمة صوت مدمجة في النسخة دي — شغّل السيرفر بنفسك وحط عنوانه فوق","#nrGMsg");
+ msg("بيشغّل خدمة الصوت… أول مرة بتنزّل الموديل مرة واحدة، بعدها أوفلاين","#nrGMsg");
+ try{await t.start()}catch(e){}
+ var base=String(ST.lurl||"http://127.0.0.1:3901").replace(/\/+$/,""),i,st2;
+ for(i=0;i<40;i++){
+  await new Promise(function(r){setTimeout(r,1500)});
+  st2=null;try{st2=await t.status()}catch(e){}
+  if(st2&&st2.state==="failed")return msg("الخدمة وقفت: "+((st2.detail||"")+" "+(st2.log||"")).trim(),"#nrGMsg");
+  try{var h=await fetch(base+"/health",{cache:"no-store"});if(h.ok)return msg("الخدمة شغالة ✓ اضغط «اختبار» أو ولّد على طول","#nrGMsg")}catch(e){}
+  if(st2&&st2.log)msg("بيشغّل… "+st2.log,"#nrGMsg");
+ }
+ msg("الخدمة لسه بتحمّل — استنى شوية وبعدين اضغط «اختبار»","#nrGMsg");
+}
 async function onKeyTest(){
  var k=String($("#nrKey").value||"").trim()||ST.gkey;
  if(!k)return msg("الصق المفتاح الأول (أو احفظه) وبعدين اختبره","#nrGMsg");
@@ -666,6 +746,7 @@ function wireUI(){
   msg("اتحفظ المفتاح على جهازك بس ✓","#nrGMsg");
  };
  $("#nrTest").onclick=onTest;
+ $("#nrBoot").onclick=onBoot;
  $("#nrKeyT").onclick=onKeyTest;
  $("#nrPrev").onclick=onPreview;
  $("#nrIns").onclick=onInsert;

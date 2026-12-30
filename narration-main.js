@@ -95,6 +95,53 @@ async function say(o) {
   return { ok: true, mime: "audio/mpeg", data, parts: parts.length, bytes: data.length };
 }
 
+
+/* ================= soundoftext — مسار مجاني تاني بدون مفتاح =================
+   خدمة عامة مجانية: POST /sounds بيرجّع id، وبعدين GET /sounds/:id بيرجّع
+   مكان ملف mp3. مش بنعتمد عليها كأساس (النص بيروح لسيرفرهم) لكنها احتياطي
+   لما مترجم جوجل يرفض الطلب. */
+const SOT_API = "https://api.soundoftext.com";
+const SOT_VOICE = "ar-AE";
+async function sotOne(text, voice) {
+  const post = await fetch(SOT_API + "/sounds", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ engine: "Google", data: { text: text, voice: voice || SOT_VOICE } })
+  });
+  if (!post.ok) return { ok: false, err: "soundoftext رفض الطلب (HTTP " + post.status + ")" };
+  const j = await post.json().catch(() => null);
+  if (!j || !j.success || !j.id) return { ok: false, err: (j && j.message) || "soundoftext مرجّعش رقم طلب" };
+  const until = Date.now() + 45000;
+  let loc = null;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 700));
+    const st = await fetch(SOT_API + "/sounds/" + j.id);
+    if (!st.ok) continue;
+    const sj = await st.json().catch(() => null);
+    if (sj && sj.status === "Done" && sj.location) { loc = sj.location; break; }
+    if (sj && sj.status === "Error") return { ok: false, err: "soundoftext فشل في تحويل النص" };
+  }
+  if (!loc) return { ok: false, err: "soundoftext اتأخر — جرّب تاني أو استخدم مترجم جوجل" };
+  const f = await fetch(loc);
+  if (!f.ok) return { ok: false, err: "مش قادر أنزّل الملف من soundoftext (HTTP " + f.status + ")" };
+  const buf = Buffer.from(await f.arrayBuffer());
+  if (buf.length < 512) return { ok: false, err: "soundoftext رجّع ملف فاضي" };
+  return { ok: true, data: buf, mime: "audio/mpeg" };
+}
+async function sotSay(o) {
+  const text = String((o && o.text) || "").trim();
+  if (!text) return { ok: false, err: "النص فاضي" };
+  const parts = chunkText(text);
+  if (!parts.length) return { ok: false, err: "مفيش نص يتقرا" };
+  const bufs = [];
+  for (const part of parts) {
+    const r = await sotOne(part, (o && o.voice) || SOT_VOICE);
+    if (!r.ok) return { ok: false, err: r.err, part: bufs.length + 1, parts: parts.length };
+    bufs.push(r.data);
+  }
+  const data = Buffer.concat(bufs);
+  return { ok: true, mime: "audio/mpeg", data, parts: parts.length, bytes: data.length };
+}
+
 /* الربط بالـmain: كل معالج بيتنادى من صفحتنا المحلية بس (guarded عند main.js) */
 function wire(ipcMain, guarded, log) {
   ipcMain.handle("narr-say", guarded(async (e, o) => {
@@ -107,6 +154,15 @@ function wire(ipcMain, guarded, log) {
     }
   }));
   ipcMain.handle("narr-ping", guarded(() => ({ ok: true, langs: ["ar", "ar-EG", "en"] })));
+  ipcMain.handle("narr-sot", guarded(async (e, o) => {
+    try {
+      const r = await sotSay(o || {});
+      if (!r.ok && log) log("narr-sot-fail", { err: r.err, part: r.part });
+      return r;
+    } catch (err) {
+      return { ok: false, err: String((err && err.message) || err) };
+    }
+  }));
 }
 
-module.exports = { say, wire, chunkText };
+module.exports = { say, sotSay, wire, chunkText };
