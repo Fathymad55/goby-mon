@@ -3094,7 +3094,9 @@ function fmt(t){const m=Math.floor(t/60),s=t-m*60;return String(m).padStart(2,"0
    لأن المتصفح مش هيشغّل الصوت برضه. أول لمسة بتفتح الصوت مرة واحدة. */
 let _acGesture=false;
 function _acArm(){if(_acGesture)return;_acGesture=true;
- const go=()=>{try{if(actx&&actx.state==="suspended")actx.resume()}catch(e){}
+ /* بنعمل الـAudioContext عند أول لمسة للصفحة (قبل دوسة play بشرطة زمن)، مش جوّه play:
+    إنشاؤه أول مرة بياكل وقت في اللحظة اللي المستخدم مستني فيها الحركة. */
+ const go=()=>{try{ac()}catch(e){}try{if(actx&&actx.state==="suspended")actx.resume()}catch(e){}
   window.removeEventListener("pointerdown",go,true);window.removeEventListener("keydown",go,true)};
  window.addEventListener("pointerdown",go,true);window.addEventListener("keydown",go,true)}
 function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)()}
@@ -3117,7 +3119,18 @@ function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(
  if(performance.now()-(S._lr||0)<1000/FPS()-3){loop();return}S._lr=performance.now();renderNow();followPH();fpsN++;if(performance.now()-fpsT>1000){$("#fps").textContent=fpsN+" fps";fpsN=0;fpsT=performance.now()}loop()})}
 let _lthT=0;
 function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req();
- clearTimeout(_lthT);_lthT=setTimeout(()=>{try{layerThumbs()}catch(e){}},220)}
+ clearTimeout(_lthT);_lthT=setTimeout(()=>{try{layerThumbs()}catch(e){}try{prewarmAt(S.t)}catch(e){}},220)}
+/* تسخين الفيديو عند رأس التشغيل: من غير كده أول دوسة play بتستنى
+   seek + تحميل الفريم (readyState=1) فالمعاينة بتفضل واقفة ~١٠٠-١٥٠ مللي. */
+function prewarmAt(t){for(const c of (S.clips||[])){
+ if(c.type!=="media")continue;if(!(t>=c.start&&t<c.start+c.dur))continue;
+ const el=c.el;if(!el||el.tagName!=="VIDEO")continue;
+ if(el.readyState>=3)continue;
+ try{el.preload="auto"}catch(e){}
+ const want=Math.max(0,(t-c.start)*(c.p&&c.p.speed||1)+((c.p&&c.p.in)||0));
+ if(!el.seeking&&Math.abs(el.currentTime-want)>.05)try{el.currentTime=want}catch(e){}
+}}
+try{setTimeout(()=>{try{prewarmAt(S.t)}catch(e){}},1200)}catch(e){}
 $("#play").onclick=()=>S.playing?pause():play();
 $("#bStart").onclick=()=>seek(0);$("#bBack").onclick=()=>seek(S.t-1);$("#bFwd").onclick=()=>seek(S.t+1);
 $("#bLoop").onclick=()=>{S.loop=!S.loop;chromeSet("bLoop","تكرار: "+(S.loop?"نعم":"لا"))};
