@@ -159,7 +159,7 @@
     var btn = document.getElementById('asstRelayOn');
     if (btn) btn.textContent = st.on ? 'إيقاف' : 'تشغيل';
   }
-  try { fetch('version.json').then(function (r) { return r.json(); }).then(function (v) { if (v && v.version) window.BUILD_VERSION = v.version; }).catch(function () {}); } catch (e) {}
+  try { fetch('version.json').then(function (r) { return r.json(); }).then(function (v) { if (v && v.version) window.SERVER_VERSION = v.version; }).catch(function () {}); } catch (e) {}
   window.ASSTBRIDGE = {
     clearQueue: function () { try { return relay ? relay.clear().catch(function () { return -1; }) : Promise.resolve(0); } catch (e) { return Promise.resolve(0); } },
     cfg: function () { return { url: ls(K_URL) || RELAY, keySet: !!ls(K_KEY), on: ls(K_ON) === '1' }; },
