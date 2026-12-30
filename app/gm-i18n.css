@@ -8,6 +8,8 @@
 
 /* ---------- 1) نفس شبكة RTL بالظبط: صف تابات + المكتبة/المعاينة/الخصائص ---------- */
 html[dir=ltr] body #app {
+  /* نفس أعمدة RTL بالظبط. من غير !important عشان أي قواعد مقاس (layoutfit) تغلب الاتنين بالتساوي. */
+  grid-template-columns: 320px 1fr 300px;
   grid-template-areas: "top top top" "tabs tabs tabs" "lib prev insp" "tl tl tl" !important;
 }
 
