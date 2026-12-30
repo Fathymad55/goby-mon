@@ -3729,7 +3729,16 @@ async function expRun(X){
   for(const c of vids()){if(t<c.start||t>=c.start+c.dur)continue;const v=c.el,sp=c.p.speed||1,want=c.p.rev?(c.p.in||0)+Math.max(0,c.dur-(t-c.start))*sp:(t-c.start)*sp+(c.p.in||0);
    if(X.mb&&X.mb.get(c.id)){
     try{const st=X.mb.get(c.id);
-     while((!st.last||st.last.timestamp<want-0.001)){const n=await st.it.next();if(n.done)break;st.last=n.value}
+     /* اختيار الفريم: الفريم اللي *بيحتوي* الزمن (آخر فريم بدايته <= want) زي المعاينة
+        بالظبط. قبل كده كنا بناخد أول فريم بدايته >= want، فالتصدير كان بيطلع فريم
+        متأخر (٤٠ مللي عند 25fps) عند أي زمن مش واقع على حدود فريم. الفريم اللي بيعدّي
+        الزمن بنحتفظ بيه للفريم الجاي بدل ما نرميه. */
+     if(st.pending&&st.pending.timestamp<=want+0.001){st.last=st.pending;st.pending=null}
+     while(!st.last||st.last.timestamp<want-0.001){
+      const n=await st.it.next();if(n.done)break;
+      if(n.value.timestamp>want+0.001){st.pending=n.value;break}
+      st.last=n.value;
+     }
      if(st.last&&st.last.canvas){__swapped.push([c,v]);c.el=st.last.canvas;continue}
     }catch(e){}
    }

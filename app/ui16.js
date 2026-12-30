@@ -492,7 +492,10 @@
     /* لو المستخدم اختار بروفايل تصدير بعد ما النافذة فتحت، البروفايل هو اللي يكسب:
        الإعدادات المحفوظة كانت بتتطبق تاني بعد 160 و700 مللي وبتكتب فوق نسبة
        الفريمات بتاعة البروفايل (بروفايل 4K مثلًا كان بيطلع 100% بدل 50%). */
-    if (window.__exProfPicked) return;
+    /* أي لمسة من المستخدم في نافذة التصدير (صيغة، نسبة، دقة، بروفايل) بتمنع
+       الإعدادات المحفوظة من إنها تكتب فوق اختياره بعد 160/700 مللي.
+       ده اللي كان بيخلي M4A يطلع فيديو MP4: الصيغة كانت بترجع mp4 بعد الدوسة. */
+    if (window.__exUserTouched || window.__exProfPicked) return;
     var mul = byId("exMul"), k = byId("exKind"), nm = byId("pjName");
     var m = SET.expQuality === "high" ? "100" : SET.expQuality === "mid" ? "75" : "50";
     try {
@@ -536,9 +539,22 @@
         setTimeout(function () { try { applyExport(); } catch (e) {} }, t);
       });
     }
-    if (!open) { expWasOpen = false; window.__exProfPicked = 0; document.body.classList.remove("u-expopen"); }
+    if (!open) { expWasOpen = false; window.__exProfPicked = 0; window.__exUserTouched = false; document.body.classList.remove("u-expopen"); }
   }
   function hookExport() { watchExport(); }
+  /* «المستخدم لمس نافذة التصدير»: مستمع على مستوى الصفحة (capture) لأن النافذة
+     بتتعمل بعد الإقلاع، واللمسة ممكن تحصل قبل ما watchExport يلاحظ إنها اتفتحت. */
+  try {
+    if (!window.__exTouchHook) {
+      window.__exTouchHook = 1;
+      var markTouch = function (e) {
+        try { if (e && e.target && e.target.closest && e.target.closest('#expDlg')) window.__exUserTouched = true; } catch (_) { }
+      };
+      ['pointerdown', 'mousedown', 'touchstart', 'click', 'change', 'input', 'keydown'].forEach(function (ev) {
+        document.addEventListener(ev, markTouch, true);
+      });
+    }
+  } catch (e) {}
 
   function applyCanvas() {
     try {
