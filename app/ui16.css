@@ -1,0 +1,347 @@
+/* =====================================================================
+   ui16.css — طبقة الواجهة (محور الواجهة)
+   الهدف: شكل كمتازيا — رمادي محايد + أكسنت أخضر واحد، كل أداة ظاهرة
+   ومصنّفة، إنسبكتور يبان ويختفي من غير ما يبوّظ حاجة، RTL كامل،
+   ومسافات متساوية من غير قطع على 1366×768 و1920×1080.
+   بيتحمّل بعد الستايلات اللي بيحقنها التطبيق وقت التشغيل (ui16.js
+   بيعيد لزقه آخر حاجة في <head> عشان يكسب أي قاعدة سابقة).
+   ===================================================================== */
+
+/* ---------- 1. التوكنز: رمادي محايد + أخضر واحد ---------- */
+html[data-ui16]{--u-libw:380px;--u-inspw:300px;--u-gap:8px;--u-r:9px;--u-top:46px}
+html[data-ui16] body{
+  --bg:#15171a;          /* خلفية التطبيق */
+  --p1:#1d2024;          /* اللوحات */
+  --p2:#262a2f;          /* عناصر التحكم */
+  --ln:#333940;          /* الحدود */
+  --tx:#e9ecef;          /* النص الأساسي */
+  --mu:#9aa2ac;          /* نص ثانوي — تباين 5.1:1 على p1 */
+  --ac:#3ecf8e;          /* الأكسنت الأخضر */
+  --ac2:#3ecf8e;
+  --u-panel:#1d2024; --u-raise:#262a2f; --u-raise2:#2f343a;
+  --u-line:#333940; --u-line2:#414851;
+  --u-tx:#e9ecef; --u-tx2:#b8bec6; --u-mu:#9aa2ac;
+  --u-ac:#3ecf8e; --u-acd:#2bb277; --u-acink:#062018;
+  --u-libw:380px; --u-inspw:300px; --u-gap:8px; --u-r:9px;
+  --u-top:46px;
+}
+html[data-ui16] body{background:var(--bg);color:var(--tx)}
+
+/* ---------- 2. الهيكل: مكتبة شمال | معاينة | خصائص يمين ---------- */
+html[data-ui16] #app{
+  direction:ltr;                     /* ترتيب الأعمدة فيزيائي، ثابت في العربي والإنجليزي */
+  grid-template-rows:var(--u-top) 30px minmax(0,1fr) minmax(220px,40vh)!important;
+  grid-template-columns:var(--u-libw) minmax(0,1fr) var(--u-inspw)!important;
+  grid-template-areas:"top top top" "tabs tabs tabs" "lib prev insp" "tl tl tl"!important;
+  padding:0!important; gap:0;
+  background:var(--bg);
+}
+html[data-ui16] #lib{direction:rtl;grid-area:lib!important;grid-column:1!important;grid-row:3!important}
+html[data-ui16] #prev{direction:rtl;grid-area:prev!important;grid-column:2!important;grid-row:3!important}
+html[data-ui16] #insp{direction:rtl;grid-area:insp!important;grid-column:3!important;grid-row:3!important}
+html[data-ui16] #top{direction:rtl;grid-area:top!important;grid-row:1!important}
+html[data-ui16] #wstabs{direction:rtl;grid-area:tabs!important;grid-row:2!important}
+html[data-ui16] #tl{direction:ltr;grid-area:tl!important;grid-row:4!important}
+
+/* حدود الألواح: خط واحد هادي على الجهتين */
+html[data-ui16] #lib{border-inline:0!important;border-left:0!important;border-right:1px solid var(--u-line)!important;background:var(--u-panel)!important}
+html[data-ui16] #insp{border:0!important;border-left:1px solid var(--u-line)!important;background:var(--u-panel)!important}
+html[data-ui16] #prev{background:#101215!important}
+html[data-ui16] #tl{background:var(--u-panel)!important;border-top:1px solid var(--u-line)!important}
+
+/* ---------- 3. الشريط العلوي: مجموعات أدوات، كلها ظاهرة ---------- */
+html[data-ui16] #top{
+  display:flex!important;align-items:center!important;gap:0!important;
+  padding:0 8px!important;height:var(--u-top)!important;min-height:var(--u-top)!important;
+  background:var(--u-panel)!important;border-bottom:1px solid var(--u-line)!important;
+  overflow:hidden!important;flex-wrap:nowrap!important;
+}
+html[data-ui16] #top #brand{order:1;display:flex!important;align-items:center!important;gap:7px!important;margin:0 0 0 2px!important;flex:0 0 auto!important;height:30px!important}
+html[data-ui16] #top #logo3d{width:24px!important;height:24px!important;border-radius:7px!important}
+html[data-ui16] #top #brandTxt{font-size:13px!important;font-weight:800!important;color:var(--u-tx)!important;white-space:nowrap!important}
+@media(max-width:1500px){html[data-ui16] #top #verTag{display:none!important}}
+html[data-ui16] #top #verTag{font-size:10px!important;color:var(--u-mu)!important;background:#ffffff0f!important;border:1px solid #ffffff17!important;border-radius:6px!important;padding:1px 5px!important;margin-inline-start:4px!important}
+html[data-ui16] #top .sp{order:3;flex:1 1 auto!important;min-width:4px!important}
+
+/* مجموعة أدوات */
+html[data-ui16] #top .tb-g{
+  display:flex;align-items:center;gap:1px;flex:0 0 auto;
+  padding:0 2px;position:relative;height:34px;
+}
+html[data-ui16] #top .tb-g+.tb-g{border-inline-start:1px solid var(--u-line)}
+html[data-ui16] #top .tb-g>.tb-b,
+html[data-ui16] #top .tb-g>button,
+html[data-ui16] #top .tb-g>select{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:5px!important;
+  height:30px!important;min-width:26px!important;padding:0 3px!important;
+  background:transparent!important;border:1px solid transparent!important;border-radius:8px!important;
+  color:var(--u-tx2)!important;font:700 12px/1 Cairo,sans-serif!important;white-space:nowrap!important;
+  box-shadow:none!important;cursor:pointer;
+}
+html[data-ui16] #top .tb-g>.tb-b:hover,
+html[data-ui16] #top .tb-g>button:hover,
+html[data-ui16] #top .tb-g>select:hover{background:var(--u-raise2)!important;border-color:var(--u-line2)!important;color:var(--u-tx)!important}
+html[data-ui16] #top .tb-g>.tb-b.on,
+html[data-ui16] #top .tb-g>button.on{background:#3ecf8e1f!important;border-color:#3ecf8e66!important;color:var(--u-ac)!important}
+html[data-ui16] #top .tb-g>button>svg,html[data-ui16] #top .tb-g .tb-ic{width:19px;height:19px;flex:0 0 auto;display:block}
+html[data-ui16] #top .tb-g .tb-lbl{display:none;font-size:12px;font-weight:700;white-space:nowrap}
+html[data-ui16] #top .tb-g .tb-lbl:empty{display:none}
+
+/* حاوية المجموعات */
+html[data-ui16] #top .tb-bar{order:2;display:flex;align-items:center;gap:0;flex:0 1 auto;min-width:0;overflow:hidden;height:100%}
+/* شريط المستند: المشروع + مساحات العمل */
+html[data-ui16] #wstabs .u-sep{width:1px;height:16px;background:var(--u-line);margin:0 9px;flex:0 0 auto}
+html[data-ui16] #wstabs #projbar{margin-inline-end:0}
+
+/* على 1920 فيه مكان: الأسماء تبان جنب الأيقونات */
+/* الأزرار كلها لون واحد — التطبيق بيحط خلفيات ملوّنة لبعضها */
+html[data-ui16] #top #bNew,html[data-ui16] #top #bOpenProj,html[data-ui16] #top #bSaveProj,html[data-ui16] #top #bPF,html[data-ui16] #top #bProj,html[data-ui16] #top #bTsc,html[data-ui16] #top #bUndo,html[data-ui16] #top #bRedo,html[data-ui16] #top #bTTS,html[data-ui16] #top #bCap,html[data-ui16] #top #bSrt,html[data-ui16] #top #bRec,html[data-ui16] #top #bASR,html[data-ui16] #top #bImgGen,html[data-ui16] #top #bImgMot,html[data-ui16] #top #chgBtn,html[data-ui16] #top #bWB,html[data-ui16] #top #bAspect,html[data-ui16] #top #bLang,html[data-ui16] #top #bQ,html[data-ui16] #top #bFloat,html[data-ui16] #top #bInsp,html[data-ui16] #top #bAsst,html[data-ui16] #top #enpNavBtn,html[data-ui16] #top #bDS,html[data-ui16] #top #bMix,html[data-ui16] #top #bCam3,html[data-ui16] #top #bStudio,html[data-ui16] #top #bFonts,html[data-ui16] #top #bPal,html[data-ui16] #top #bSet,html[data-ui16] #top #bCred,html[data-ui16] #top #bPLIB,html[data-ui16] #top #bNewShell,html[data-ui16] #top #bExp2{background:none!important;background-image:none!important;background-color:transparent!important;box-shadow:none!important;filter:none!important;border-color:transparent!important;color:var(--u-tx2)!important;border-radius:8px!important}
+html[data-ui16] #top #bNew:hover,html[data-ui16] #top #bOpenProj:hover,html[data-ui16] #top #bSaveProj:hover,html[data-ui16] #top #bPF:hover,html[data-ui16] #top #bProj:hover,html[data-ui16] #top #bTsc:hover,html[data-ui16] #top #bUndo:hover,html[data-ui16] #top #bRedo:hover,html[data-ui16] #top #bTTS:hover,html[data-ui16] #top #bCap:hover,html[data-ui16] #top #bSrt:hover,html[data-ui16] #top #bRec:hover,html[data-ui16] #top #bASR:hover,html[data-ui16] #top #bImgGen:hover,html[data-ui16] #top #bImgMot:hover,html[data-ui16] #top #chgBtn:hover,html[data-ui16] #top #bWB:hover,html[data-ui16] #top #bAspect:hover,html[data-ui16] #top #bLang:hover,html[data-ui16] #top #bQ:hover,html[data-ui16] #top #bFloat:hover,html[data-ui16] #top #bInsp:hover,html[data-ui16] #top #bAsst:hover,html[data-ui16] #top #enpNavBtn:hover,html[data-ui16] #top #bDS:hover,html[data-ui16] #top #bMix:hover,html[data-ui16] #top #bCam3:hover,html[data-ui16] #top #bStudio:hover,html[data-ui16] #top #bFonts:hover,html[data-ui16] #top #bPal:hover,html[data-ui16] #top #bSet:hover,html[data-ui16] #top #bCred:hover,html[data-ui16] #top #bPLIB:hover,html[data-ui16] #top #bNewShell:hover,html[data-ui16] #top #bExp2:hover{background:var(--u-raise2)!important;border-color:var(--u-line2)!important;color:var(--u-tx)!important}
+
+/* الشريط أيقونات زي كمتازيا — الاسم في التلميح، مش نص جنب كل أيقونة */
+html[data-ui16] #top .tb-g .tb-lbl{display:none!important}
+
+/* زر التصدير — الأساسي الوحيد الملوّن */
+html[data-ui16] #top #bExp{order:4;
+  display:inline-flex!important;align-items:center!important;gap:7px!important;
+  height:32px!important;padding:0 10px!important;margin-inline-start:6px!important;
+  background:linear-gradient(180deg,#46d99a,#2bb277)!important;border:1px solid #2bb277!important;
+  color:var(--u-acink)!important;border-radius:9px!important;font:800 12px/1 Cairo,sans-serif!important;
+  box-shadow:0 2px 10px #3ecf8e33!important;flex:0 0 auto!important;
+}
+html[data-ui16] #top #bExp:hover{filter:brightness(1.06)}
+html[data-ui16] #top #bExp svg{width:17px;height:17px}
+
+/* شريط المشروع (اسم + مقاس + فريمات + مدة) */
+html[data-ui16] #projbar{
+  display:flex!important;align-items:center!important;gap:3px!important;flex:0 1 auto!important;
+  min-width:0!important;overflow:hidden!important;height:32px!important;
+  background:var(--u-raise)!important;border:1px solid var(--u-line)!important;border-radius:9px!important;
+  padding:0 6px!important;
+}
+html[data-ui16] #projbar input{
+  background:transparent!important;border:0!important;border-radius:6px!important;
+  height:24px!important;padding:0 4px!important;color:var(--u-tx)!important;font:700 12px/1 Cairo,sans-serif!important;
+}
+html[data-ui16] #projbar input:hover,html[data-ui16] #projbar input:focus{background:#ffffff10!important}
+html[data-ui16] #projbar #pjName{width:118px!important;text-align:right}
+html[data-ui16] #projbar #pjW,html[data-ui16] #projbar #pjH{width:44px!important;text-align:center;direction:ltr}
+html[data-ui16] #projbar #pjDur{width:38px!important;text-align:center;direction:ltr}
+html[data-ui16] #projbar .pj-u{font-size:10px;color:var(--u-mu)}
+html[data-ui16] #projbar select{
+  width:auto!important;background:transparent!important;border:0!important;color:var(--u-tx2)!important;
+  font:700 11.5px/1 Cairo,sans-serif!important;height:24px!important;padding:0 2px!important;
+}
+html[data-ui16] #projbar .nw-dial{width:18px!important;height:18px!important;min-width:18px!important;flex:0 0 18px!important;
+  border:1px solid var(--u-line2)!important;background:var(--u-panel)!important;color:var(--u-mu)!important;font-size:10px!important}
+html[data-ui16] #projbar>span:not(.pj-u){font-size:11px;color:var(--u-mu)}
+
+/* عناصر الشريط القديمة اللي مش في مجموعة (نسخة الموبايل / تجارب) */
+html[data-ui16] #top #bMore{display:none!important}
+html[data-ui16] #topMenu{display:none!important}
+html[data-ui16] #top #mobInsp,html[data-ui16] #top #mobLib,html[data-ui16] #top #bCam{display:none!important}
+html[data-ui16] #top .tb-g>*:not(.tb-b){display:none!important}
+html[data-ui16] #top #uTopBar>*:not(.tb-g){display:none!important}
+/* أي أيقونة ملوّنة قديمة بترجع تتحقن في أزرار الشريط تتشال بالستايل نفسه */
+html[data-ui16] #top .tb-b>svg.ic,html[data-ui16] #top .tb-b>svg.ig{display:none!important}
+html[data-ui16] #top .tb-b::before,html[data-ui16] #top .tb-b::after{content:none!important;display:none!important;background:none!important}
+html[data-ui16] #top .tb-b{background-image:none!important;background-color:transparent!important;box-shadow:none!important;filter:none!important;border-radius:8px!important}
+html[data-ui16] #top .tb-b>.bdg{display:none!important}
+/* مفيش عنصر غريب في الشريط: البراند + المجموعات + مسافة + التصدير بس */
+html[data-ui16] #top>*:not(#brand):not(#uTopBar):not(.sp):not(#bExp):not(#projbar){display:none!important}
+html[data-ui16] #top #bDemoFast,html[data-ui16] #top #bDemoDoc,html[data-ui16] #top #bDemoTalk,html[data-ui16] #top #gmVerBtn{display:none!important}
+
+/* ---------- 4. تابات المساحات (فوق المكتبة) ---------- */
+html[data-ui16] #wstabs{
+  display:flex!important;align-items:center!important;gap:2px!important;
+  padding:0 8px!important;height:30px!important;background:var(--u-panel)!important;
+  border-bottom:1px solid var(--u-line)!important;overflow-x:auto!important;overflow-y:hidden!important;
+  scrollbar-width:none!important;
+}
+html[data-ui16] #wstabs::-webkit-scrollbar{height:0}
+html[data-ui16] #wstabs button{
+  height:24px!important;padding:0 10px!important;border:1px solid transparent!important;
+  background:transparent!important;color:var(--u-mu)!important;border-radius:7px!important;
+  font:700 11.5px/1 Cairo,sans-serif!important;white-space:nowrap!important;flex:0 0 auto!important;
+}
+html[data-ui16] #wstabs button:hover{background:var(--u-raise)!important;color:var(--u-tx2)!important}
+html[data-ui16] #wstabs button.on{background:#3ecf8e1a!important;border-color:#3ecf8e4d!important;color:var(--u-ac)!important}
+
+/* ---------- 5. المكتبة: عمود تصنيفات ظاهر + تابات المجموعة + الشبكة ---------- */
+html[data-ui16] body #lib{
+  display:grid!important;
+  grid-template-columns:104px minmax(0,1fr)!important;
+  grid-template-rows:auto minmax(0,1fr)!important;
+  grid-template-areas:"cats tabs" "cats grid"!important;
+  gap:0!important;overflow:hidden!important;min-height:0!important;padding:0!important;
+}
+/* عمود التابات القديم (86px) اتشال — التصنيفات بقت العمود الشمال */
+html[data-ui16] body #lib>#tabs{display:none!important}
+
+/* صف التصنيفات */
+html[data-ui16] body #lib #uiCats{
+  grid-area:cats;display:flex;flex-direction:column;gap:3px;padding:6px 5px;
+  background:#191c20;border-inline-end:1px solid var(--u-line);overflow-y:auto;min-height:0;
+}
+html[data-ui16] body #lib #uiCats .u-cat{
+  display:flex;align-items:center;gap:5px;height:30px;padding:0 6px;width:100%;
+  justify-content:flex-start;overflow:hidden;
+  background:var(--u-raise);border:1px solid var(--u-line);border-radius:7px;
+  color:var(--u-tx2);font:700 10.5px/1 Cairo,sans-serif;cursor:pointer;white-space:nowrap;text-overflow:ellipsis;
+}
+html[data-ui16] body #lib #uiCats .u-cat:hover{background:var(--u-raise2);color:var(--u-tx);border-color:var(--u-line2)}
+html[data-ui16] body #lib #uiCats .u-cat.on{background:#3ecf8e1f;border-color:#3ecf8e66;color:var(--u-ac)}
+html[data-ui16] body #lib #uiCats .u-cat svg{width:15px;height:15px;flex:0 0 auto}
+
+/* صف تابات المجموعة المفتوحة — كلها ظاهرة، مفيش تاب مخفي */
+html[data-ui16] body #lib #uiTabs{
+  grid-area:tabs;display:flex;flex-wrap:wrap;gap:4px;padding:6px;min-height:0;
+  background:#1a1d21;border-bottom:1px solid var(--u-line);max-height:72px;overflow-y:auto;
+}
+html[data-ui16] body #lib #uiTabs .u-tab{
+  height:24px;padding:0 9px;border-radius:999px;background:#ffffff0a;
+  border:1px solid #ffffff14;color:var(--u-tx2);font:700 11.5px/1 Cairo,sans-serif;
+  cursor:pointer;white-space:nowrap;
+}
+html[data-ui16] body #lib #uiTabs .u-tab:hover{background:#ffffff14;color:var(--u-tx)}
+html[data-ui16] body #lib #uiTabs .u-tab.on{background:var(--u-ac);border-color:var(--u-ac);color:var(--u-acink);font-weight:800}
+
+/* الشبكة */
+html[data-ui16] body #lib>#grid{
+  grid-area:grid;position:static!important;inset:auto!important;min-height:0!important;
+  width:auto!important;max-width:none!important;max-height:none!important;height:auto!important;
+  margin:0!important;padding:7px!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+  background:transparent!important;display:grid!important;align-content:start!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;z-index:auto!important;
+}
+html[data-ui16] body #lib>#medialib{flex:0 0 auto!important;max-height:42%!important;min-height:0!important;overflow:hidden!important}
+html[data-ui16] body #lib>#libEmpty{flex:1 1 auto;min-height:0}
+
+/* ---------- 6. الإنسبكتور ---------- */
+html[data-ui16] body #insp{
+  padding:0!important;display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;min-height:0!important;background:var(--u-panel)!important;
+}
+html[data-ui16] body #insp>#inspBar{order:0;
+  position:static!important;display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:6px;margin:0!important;padding:6px 8px!important;border-radius:0!important;
+  background:var(--u-panel)!important;border-bottom:1px solid var(--u-line)!important;flex:0 0 auto!important;
+}
+html[data-ui16] body #insp>#inspBar b{font:800 12px/1 Cairo,sans-serif;color:var(--u-tx2)}
+html[data-ui16] body #insp .gmX{
+  width:22px!important;height:22px!important;border-radius:6px!important;
+  border:1px solid var(--u-line2)!important;background:var(--u-raise)!important;color:var(--u-tx2)!important;
+  font:700 11px/1 Cairo,sans-serif!important;display:grid!important;place-items:center!important;cursor:pointer;padding:0!important;
+}
+html[data-ui16] body #insp .gmX:hover{background:#b3261e!important;border-color:#b3261e!important;color:#fff!important}
+html[data-ui16] body.noinsp #insp{display:none!important;min-width:0!important;padding:0!important;border:0!important}
+html[data-ui16] body #insp #rightTabs{order:-1;
+  position:static!important;padding:6px 7px!important;gap:4px!important;flex:0 0 auto!important;
+  background:var(--u-panel)!important;border-bottom:1px solid var(--u-line)!important;
+}
+html[data-ui16] body #insp #rightTabs button{
+  height:24px!important;font:700 11px/1 Cairo,sans-serif!important;border-radius:7px!important;
+  background:#ffffff0a!important;border:1px solid #ffffff14!important;color:var(--u-tx2)!important;
+}
+html[data-ui16] body #insp #rightTabs button.on{background:var(--u-ac)!important;border-color:var(--u-ac)!important;color:var(--u-acink)!important}
+html[data-ui16] body #insp #rightBody{order:2;flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;padding:8px!important}
+html[data-ui16] body #insp>h3{display:none!important}
+html[data-ui16] body #insp .insG{padding:8px 9px!important;overflow-y:auto!important;flex:1 1 auto;min-height:0}
+html[data-ui16] body #insp #inspTabs{display:none!important}
+html[data-ui16] body #insp label{font:700 11.5px/1.5 Cairo,sans-serif!important;color:var(--u-mu)!important;margin:8px 0 3px!important}
+html[data-ui16] body #insp input,html[data-ui16] body #insp select{
+  height:26px!important;border-radius:7px!important;background:var(--u-raise)!important;
+  border:1px solid var(--u-line)!important;color:var(--u-tx)!important;font:600 12px/1 Cairo,sans-serif!important;
+  padding:0 7px!important;
+}
+html[data-ui16] body #insp input[type=range]{height:20px!important;padding:0!important;background:transparent!important;border:0!important}
+html[data-ui16] body #insp .gmsec{
+  margin:10px 0 4px!important;padding:5px 7px!important;border-radius:7px!important;
+  background:var(--u-raise)!important;border:1px solid var(--u-line)!important;
+}
+html[data-ui16] body #insp .gmsec .gmst{font:800 11.5px/1.2 Cairo,sans-serif!important;color:var(--u-tx2)!important}
+html[data-ui16] body #insp .ds-sect{font:800 11.5px/1.4 Cairo,sans-serif!important;color:var(--u-tx2)!important}
+
+/* ---------- 7. المعاينة وشريط التشغيل ---------- */
+html[data-ui16] #stage{padding:10px!important}
+html[data-ui16] #cv{border-radius:6px!important;box-shadow:0 10px 34px #000a!important}
+html[data-ui16] body #ctl{
+  max-width:calc(100% - 20px)!important;gap:4px!important;
+  direction:rtl!important;display:flex!important;align-items:center!important;gap:6px!important;
+  padding:5px 10px!important;background:var(--u-panel)!important;border:1px solid var(--u-line)!important;
+  border-radius:12px!important;box-shadow:0 10px 26px #0009!important;
+}
+html[data-ui16] body #ctl .tc,html[data-ui16] body #ctl .tcR{direction:ltr!important;flex:0 0 auto!important;min-width:106px!important;overflow:visible!important;text-overflow:clip!important;font-family:ui-monospace,monospace!important;
+  font-size:11.5px!important;color:var(--u-tx2)!important;background:#ffffff0a!important;
+  border-radius:7px!important;padding:3px 8px!important;min-width:96px!important;text-align:center!important}
+html[data-ui16] body #ctl button{
+  background:transparent!important;border:1px solid transparent!important;border-radius:8px!important;
+  height:28px!important;min-width:26px!important;color:var(--u-tx2)!important;padding:0 3px!important;flex:0 0 auto!important;
+  font:700 11.5px/1 Cairo,sans-serif!important;
+}
+html[data-ui16] body #ctl button:hover{background:var(--u-raise2)!important;color:var(--u-tx)!important}
+html[data-ui16] body #ctl #play{background:var(--u-ac)!important;border-color:var(--u-ac)!important;border-radius:9px!important;
+  width:34px!important;height:30px!important;display:grid!important;place-items:center!important}
+html[data-ui16] body #ctl #play svg{width:16px;height:16px;fill:var(--u-acink)!important}
+html[data-ui16] body #ctl #fps{font-size:10.5px!important;color:var(--u-mu)!important}
+html[data-ui16] body #ctl input[type=range]{direction:rtl!important;width:74px!important;flex:0 1 auto!important;min-width:40px!important}
+
+/* ---------- 8. التايم لاين (من الشمال لليمين زي كمتازيا) ---------- */
+html[data-ui16] body #tlbar{
+  display:flex!important;flex-wrap:wrap!important;gap:3px!important;align-items:center!important;
+  padding:3px 8px!important;overflow:visible!important;row-gap:2px!important;background:var(--u-panel)!important;border-bottom:1px solid var(--u-line)!important;
+  min-height:34px!important;overflow:visible!important;
+}
+html[data-ui16] body #tlbar button{
+  height:25px!important;padding:0 5px!important;font-size:10.5px!important;flex:0 0 auto!important;border-radius:7px!important;
+  background:var(--u-raise)!important;border:1px solid var(--u-line)!important;color:var(--u-tx2)!important;
+  font:700 11.5px/1 Cairo,sans-serif!important;
+}
+html[data-ui16] body #tlbar button:hover{background:var(--u-raise2)!important;color:var(--u-tx)!important;border-color:var(--u-line2)!important}
+html[data-ui16] body #tlbar .tlCoreBtn{flex:0 0 auto!important;font-size:10.5px!important;padding:0 6px!important;background:var(--u-raise)!important;border:1px solid var(--u-line)!important;height:26px!important;padding:0 10px!important;border-radius:7px!important}
+html[data-ui16] body #tlbar .tlCoreBtn .tlb{font-size:10.5px!important;color:var(--u-tx2)!important}
+html[data-ui16] body #tlbar input[type=range]{width:86px!important;direction:ltr!important;flex:0 0 auto!important}
+html[data-ui16] body #tlbar .nw-box,html[data-ui16] body #tlbar .nw-dial{display:none!important}
+html[data-ui16] body #tlbar #cnt{font-size:11px!important;color:var(--u-mu)!important}
+html[data-ui16] body #names{background:var(--u-panel)!important;border-right:1px solid var(--u-line)!important}
+html[data-ui16] body #tl #names .nm,html[data-ui16] body #names>div{color:var(--u-tx2)!important}
+
+/* ---------- 9. RTL كامل ---------- */
+html body,html[data-ui16] body input,html[data-ui16] body select,html[data-ui16] body textarea{font-family:Cairo,Tajawal,system-ui,sans-serif}
+html[data-ui16][dir=rtl] body #insp label,
+html[data-ui16][dir=rtl] body #insp h3,
+html[data-ui16][dir=rtl] body #libEmpty,
+html[data-ui16][dir=rtl] body #rightBody,
+html[data-ui16][dir=rtl] body .gmsec,
+html[data-ui16][dir=rtl] body #insp .ds-sect{text-align:right!important}
+/* الأرقام والقيم تفضل LTR جوه أي حقل */
+html[data-ui16] body input[type=number],html[data-ui16] body input[data-nw],html[data-ui16] body .tc,html[data-ui16] body .num,html[data-ui16] body code{direction:ltr;unicode-bidi:isolate}
+/* الشرائح: من اليمين للشمال (ما عدا شريط التايم لاين اللي محوره LTR) */
+html[data-ui16] body #insp input[type=range],html[data-ui16] body #ctl input[type=range]{direction:rtl!important;width:74px!important;flex:0 1 auto!important;min-width:40px!important}
+/* السكرول بار رفيع وهادي */
+html[data-ui16] body *{scrollbar-width:thin;scrollbar-color:#4a515a transparent}
+html[data-ui16] body *::-webkit-scrollbar{width:9px;height:9px}
+html[data-ui16] body *::-webkit-scrollbar-track{background:transparent}
+html[data-ui16] body *::-webkit-scrollbar-thumb{background:#4a515a;border-radius:9px;border:2px solid transparent;background-clip:content-box}
+html[data-ui16] body *::-webkit-scrollbar-thumb:hover{background:#5b636d;background-clip:content-box}
+
+/* ---------- 10. عناصر عامة ---------- */
+html[data-ui16] body button{border-radius:8px;font-family:inherit}
+html[data-ui16] body :focus-visible{outline:2px solid var(--u-ac);outline-offset:2px}
+html[data-ui16] body #toast{background:#0e1013f2!important;border:1px solid var(--u-line2)!important;color:var(--u-tx)!important;border-radius:10px!important}
+html[data-ui16] body #tip{background:#0e1013f5!important;border:1px solid var(--u-line2)!important;color:var(--u-tx)!important;
+  border-radius:8px!important;font:700 11.5px/1.3 Cairo,sans-serif!important;padding:5px 8px!important;box-shadow:0 8px 22px #000a!important}
+html[data-ui16] body #mvTog{display:none!important}   /* مكرر مع زر الخصائص في الشريط */
+html[data-ui16] body #perfBtn,html[data-ui16] body #anvBtn,html[data-ui16] body #anvBd,html[data-ui16] body #anvDrw{display:none!important} /* زر «تشويش» العائم كان فوق الشريط العلوي */   /* مكرر مع زر الخصائص في الشريط */
+
+/* الأيقونات الملوّنة القديمة في الشريط العلوي والتابات: نشيل البلاطة الملوّنة */
+html[data-ui16] body #top .tb-g button>svg.ic,html[data-ui16] body #top .tb-g button>svg.ic *{filter:none}
+html[data-ui16] body #top .tb-g button>svg.ic rect[fill^="url"],html[data-ui16] body #top .tb-g button>svg.ic>defs{display:none!important}
+
+/* ---------- 11. على الشاشات الصغيرة نحافظ على ترتيب مقروء ---------- */
+@media(max-width:820px){
+  html[data-ui16] #app{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:var(--u-top) 30px minmax(0,1fr) minmax(200px,40vh)!important;
+    grid-template-areas:"top" "tabs" "prev" "tl"!important}
+  html[data-ui16] #lib,html[data-ui16] #insp{display:none!important}
+}
