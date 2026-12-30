@@ -7768,7 +7768,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
  document.head.appendChild(css);
  const tip=document.createElement("div");tip.id="dragTip";document.body.appendChild(tip);
  const ln=document.createElement("div");ln.id="snapLn";document.getElementById("inner").appendChild(ln);
- const RTLD=()=>{try{return (document.documentElement.getAttribute("dir")||"rtl")==="rtl"}catch(e){return true}};
+ const RTLD=()=>{try{return (typeof tlRTL==="function")?!!tlRTL():false}catch(e){return false}};
  const TLW=()=>{try{return parseFloat(document.getElementById("inner").style.width)||0}catch(e){return 0}};
  const CX=c=>{const z=S.zoom||1;return RTLD()?Math.round((TLW()-(c.start+c.dur)*z)*100)/100:Math.round(c.start*z*100)/100};
  const TXt=t=>{const z=S.zoom||1;return RTLD()?Math.round((TLW()-t*z)*100)/100:Math.round(t*z*100)/100};
@@ -7829,7 +7829,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    if(rtInfo)tip.textContent=rtInfo;
    tip.style.left=Math.min(innerWidth-120,Math.max(4,px-30))+"px";tip.style.top=Math.max(4,py-46)+"px";
    if(mode==="m"){const l=document.elementsFromPoint(px,py).find(x=>x.classList&&x.classList.contains("lane"));
-    if(l&&+l.dataset.id!==c.track&&kindOfTrack(+l.dataset.id)===kindOfTrack(c.track)){const t=S.tracks.find(t=>t.id===+l.dataset.id);
+    if(l&&+l.dataset.id!==c.track){const t=S.tracks.find(t=>t.id===+l.dataset.id);
      if(t&&!t.lock&&!t.hid){
       const sameTrack=els.every(it=>it.c.track===c.track);
       if(sameTrack){for(const it of els){it.c.track=+l.dataset.id;if(it.el)l.appendChild(it.el);if(it.el)it.el.style.left=CX(it.c)+"px"}}
