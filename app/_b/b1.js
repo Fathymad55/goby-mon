@@ -897,7 +897,10 @@
   ids.map(id=>S.clips.find(x=>x.id===id)).filter(Boolean).forEach((c,idx)=>{
    const span=want>0?Math.min(want,c.dur):c.dur;
    const k=c.kf||(c.kf={});
-   const par=p[2].par?1+idx*0.5:1;   /* الطبقة اللي فوق بتتحرك أكتر = إحساس عمق */
+   /* العمق الحقيقي لو الطبقة عليها z3 (كاميرا 3D): القريبة بتتحرك أكتر والبعيدة أقل.
+      الطبقة اللي مالهاش عمق بتاخد ترتيب التحديد زي الأول (توافق مع المشاريع القديمة). */
+   const _z=(c.p&&c.p.z3!=null&&isFinite(+c.p.z3))?+c.p.z3:null;
+   const par=p[2].par?(_z!=null?Math.max(.25,Math.min(2.5,1+(_z/800)*.5)):1+idx*0.5):1;
    const set=(prop,pairs)=>{
     if(!pairs)return;
     k[prop]=pairs.map(([f,v])=>[+(f*span).toFixed(3),v==null?null:v,"smooth"]).filter(r=>r[1]!=null);

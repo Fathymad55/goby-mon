@@ -1452,7 +1452,16 @@ setTimeout(function(){try{CAM.mount()}catch(e){setTimeout(function(){try{CAM.mou
   /* إحداثيات الكاميرا متسجلة بمقاس المشروع، والرسم ممكن يكون بمقاس أصغر (معاينة/تصدير)،
      فبنحوّلها لمقاس الرسم — من غير كده الكليب يطلع برة الكادر وتبقى الشاشة سوداء. */
   const kx=w/((S&&S.w)||w), ky=h/((S&&S.h)||h);
-  ctx.translate(w/2,h/2);ctx.scale(cm.z,cm.z);ctx.rotate(-(cm.rot||0));ctx.translate(-cm.x*kx,-cm.y*ky);
+  /* الكادر لازم يفضل مليان. قبل كده بان 200 بكسل كان بيسيب 18.5% من الكادر أسود،
+     وزوم أوت كان بيسيب 36%. الحل أوفرسكان تلقائي: بنكبّر قد ما البان محتاج بالظبط
+     (قد ما الكاميرا تبعد عن النص)، فالحركة بتفضل كاملة والكادر بيفضل مليان،
+     والزوم مابينزلش تحت 1 لأن تحت 1 معناها صورة أصغر من الكادر = أسود حوالينها. */
+  const wantX=cm.x*kx, wantY=cm.y*ky, dx=wantX-w/2, dy=wantY-h/2;
+  const need=Math.max(1,1+2*Math.abs(dx)/w,1+2*Math.abs(dy)/h);
+  const z=Math.max(need,Math.min(8,+cm.z||1));
+  const hw=w/(2*z), hh=h/(2*z);
+  const cx=Math.max(hw,Math.min(w-hw,wantX)), cy=Math.max(hh,Math.min(h-hh,wantY));
+  ctx.translate(w/2,h/2);ctx.scale(z,z);ctx.rotate(-(cm.rot||0));ctx.translate(-cx,-cy);
   try{return orig.apply(this,arguments)}finally{ctx.restore()}
   };
  }

@@ -9785,7 +9785,7 @@ if(!tlgestTry()){
    كل خصائص الكاميرا ليها كي فريم وتخفيف (easing). مفيش حاجة هنا بتحتاج سيرفر أو مفتاح. */
 const CAM3=(()=>{
  const R=Math.PI/180;
- const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],dofAF:["تركيز تلقائي (يتبع الكليب)",0,1,1,1],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,0]};
+ const PR={az:["مدار أفقي °",-720,720,1,0],el:["ارتفاع °",-89,89,1,0],d:["المسافة (dolly) ×",.2,5,.01,1],roll:["ميل جانبي °",-180,180,1,0],fov:["مجال الرؤية °",15,120,1,50],tx:["هدف X",-1500,1500,1,0],ty:["هدف Y",-1500,1500,1,0],tz:["هدف Z",-2000,2000,1,0],dof:["عمق الميدان (قوة)",0,1,.01,0],dofF:["مسافة التركيز Z",-2000,2000,10,0],dofAF:["تركيز تلقائي (يتبع الكليب)",0,1,1,1],focal:["عدسة — بُعد بؤري (مم)",12,200,1,35],fnum:["فتحة العدسة f/",1,22,.1,4],mblur:["موشن بلور كاميرا (قوة)",0,1,.01,0],proj:["إسقاط كاميرا (ثبات المقاس)",0,1,1,1]};
  /* إضاءة 3D: مصدر واحد (نقطة/سبوت) في نفس فضاء العالم اللي الطبقات عليه (z3).
     الشدة = 0 معناها مفيش إضاءة خالص، والرسم بيفضل زي ما هو بالحرف.
     lr/lg/lb لون الإضاءة (0..1 لكل قناة) وبتتظبط من عيّنة اللون في اللوحة. */
@@ -9900,12 +9900,38 @@ const CAM3=(()=>{
   const scrW=M=>{const a=mul(vp.VP,M);
    const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
    const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
+  const scrH=M=>{const a=mul(vp.VP,M);
+   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+   const p1=pj(-.5,-.5),p2=pj(-.5,.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
+  /* زوايا المستوى بعد الإسقاط في إحداثيات NDC (الكادر من -1 لـ1).
+     coverK = أقل تكبير مطلوب عشان المستوى يغطي الكادر كله (1 أو أقل = مغطّي). */
+  const quadOf=M=>{const a=mul(vp.VP,M);
+   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+   const q=[pj(-.5,-.5),pj(.5,-.5),pj(.5,.5),pj(-.5,.5)];
+   return q.every(Boolean)?q:null};
+  const coverK=M=>{const Q=quadOf(M);if(!Q)return 1;
+   const C=[(Q[0][0]+Q[1][0]+Q[2][0]+Q[3][0])/4,(Q[0][1]+Q[1][1]+Q[2][1]+Q[3][1])/4];
+   const sd=(A,B,P)=>{const ex=B[0]-A[0],ey=B[1]-A[1],L=Math.hypot(ex,ey)||1e-6;
+    return (ex*(P[1]-A[1])-ey*(P[0]-A[0]))/L};
+   const sgn=Math.sign(sd(Q[0],Q[1],C))||1;
+   let k=1;const FC=[[-1,-1],[1,-1],[1,1],[-1,1]];
+   for(let i=0;i<4;i++){const A=Q[i],B=Q[(i+1)%4];
+    const dC=sgn*sd(A,B,C);if(dC<=1e-6)return 1;
+    for(const P of FC){const dP=sgn*sd(A,B,P);if(dP<0){const kk=dC/(dC-dP);if(kk>k)k=kk}}}
+   return k};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    /* مقاس وموضع كل طبقة في العالم: sc3 (مقاس) وx3/y3 (إزاحة أفقية/رأسية بوحدات الكادر) */
    const sc3=(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3, x3=+(P.x3||0), y3=+(P.y3||0);
    let M=model(w*sc3,h*sc3,z,P.rx||0,P.ry||0,x3,y3);
-   if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
-    if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}
+   /* قاعدة التغطية: الطبقة اللي بتغطي الكادر عند العمق صفر لازم تفضل مغطية عند أي عمق
+      (قرب/بعد/مدار). العنصر الصغير (لوجو/شكل/مربع) مقاسه مقصود فمش بيتكبّر تلقائي.
+      الحساب هندسي على زوايا المستوى بعد الإسقاط، مش على العرض والارتفاع بس — عشان
+      المدار بيلف المستوى والزوايا تطلع برة الكادر حتى لو العرض أكبر من الكادر. */
+   {const kq=coverK(M);
+    if(kq>1.0005&&isFinite(kq)&&kq<20&&coverK(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3))<=1.0001)
+     M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
+    else if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
+     if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}}
    const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
   /* التركيز بيتحسب بعد ما الطبقات اتجمعت: القرار على الكليب الأقرب لنقطة التصويب */
   const fz=focusZ(cm,items).z;
