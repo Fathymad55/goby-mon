@@ -105,6 +105,7 @@
    'html body #insp .row{display:flex!important;gap:6px!important;flex-wrap:wrap!important}'+
    'html body #insp .row>div{flex:1 1 0!important;min-width:0!important}'+
    'html body #insp input,html body #insp select{min-width:0!important;width:100%!important}'+
+   'html body #insp input[type=checkbox]{width:15px!important;height:15px!important;flex:0 0 auto!important}'+
    /* زر X */
    '.gmbar{display:flex;align-items:center;justify-content:space-between;gap:6px;position:sticky;top:0;z-index:39;background:#1c1e25;border-bottom:1px solid #2f323b;padding:3px 4px;margin:-4px -4px 4px;border-radius:6px}'+
    '.gmbar b{font:800 11.5px/1.2 Cairo,sans-serif;color:#d8dbe2}'+
