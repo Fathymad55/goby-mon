@@ -9917,7 +9917,7 @@ const CAM3=(()=>{
    let k=1;const FC=[[-1,-1],[1,-1],[1,1],[-1,1]];
    for(let i=0;i<4;i++){const A=Q[i],B=Q[(i+1)%4];
     const dC=sgn*sd(A,B,C);if(dC<=1e-6)return 1;
-    for(const P of FC){const dP=sgn*sd(A,B,P);if(dP<0){const kk=dC/(dC-dP);if(kk>k)k=kk}}}
+    for(const P of FC){const dP=sgn*sd(A,B,P);if(dP<0){const kk=1-dP/dC;if(kk>k)k=kk}}}
    return k};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    /* مقاس وموضع كل طبقة في العالم: sc3 (مقاس) وx3/y3 (إزاحة أفقية/رأسية بوحدات الكادر) */
@@ -9927,8 +9927,10 @@ const CAM3=(()=>{
       (قرب/بعد/مدار). العنصر الصغير (لوجو/شكل/مربع) مقاسه مقصود فمش بيتكبّر تلقائي.
       الحساب هندسي على زوايا المستوى بعد الإسقاط، مش على العرض والارتفاع بس — عشان
       المدار بيلف المستوى والزوايا تطلع برة الكادر حتى لو العرض أكبر من الكادر. */
+   /* «بتغطي الكادر» بتتحسب من مقاس الطبقة نفسه (sc3>=1) مش من إسقاطها بالكاميرا الحالية:
+      لو حسبناها بالإسقاط، أي كاميرا ملفوفة بتخلّي كل الطبقات «مش مغطية» والقاعدة تتعطل. */
    {const kq=coverK(M);
-    if(kq>1.0005&&isFinite(kq)&&kq<20&&coverK(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3))<=1.0001)
+    if(kq>1.0005&&isFinite(kq)&&kq<20&&sc3>=0.98)
      M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
     else if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
      if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}}
