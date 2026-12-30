@@ -1,0 +1,161 @@
+/* Goby mon — st-editable.js
+   طبقة «كل قالب قابل للتعديل»: وزن الخط لأي أداة، إضافة نص عريض حقيقي، وميديا مشتركة.
+   ملف مستقل عشان كل الأدوات تاخده من غير ما نعدّل أي ملف أداة أو نعيد بناء حزمة b6.
+   بيحمّل من index.html بعد الحزم وقبل أي أداة (الأدوات بتتسجل عند أول فتح). */
+/* ==========================================================
+   STED — طبقة «كل قالب قابل للتعديل»
+   المستخدم طلب: كل قالب لازم يسمح بتبديل الميديا (صورة أو فيديو مع حفظ
+   الحركة)، وتعديل أي نص وإضافة نص جديد، وتحكم في الوزن لحد العريض.
+   أدوات الاستوديو بترسم نصها على كانفس، فمفيش كليب نص نتعدّله — فالتغطية
+   هنا مركزية وبتشتغل على كل أداة من غير ما نلمس ملفاتها:
+   ١) الوزن: بنلفّ خاصية font على سياق رسم الأداة، فأي خط بتكتبه بيتحوّل
+      لوزن المستخدم (٦٠٪–٢٠٠٪). نفس الكود بيرسم المعاينة والتصدير.
+   ٢) نص جديد: زرار بيضيف كليب نص حقيقي على التايم لاين بلون القالب
+      ووزنه العريض — يتعدّل ويتحرّك ويتغيّر وزنه من المفتش.
+   ٣) ميديا: STED.media بياخد صورة أو فيديو من مكتبة المشروع ويرسمه
+      بـ TMEDIA (نفس حساب الملاءمة والقص في المعاينة والتصدير).
+   ========================================================== */
+const STED={
+ ver:1,
+ /* ---------- ١) وزن الخط ---------- */
+ hook(cv,p){
+  if(!cv||!cv.getContext)return;
+  let x=null;try{x=cv.getContext("2d")}catch(e){return}
+  if(!x)return;
+  x.__stP=p||x.__stP||null;
+  if(x.__stFont)return;
+  let d=null;try{d=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,"font")}catch(e){}
+  if(!d||!d.set||!d.get)return;
+  x.__stFont=1;
+  Object.defineProperty(x,"font",{configurable:true,enumerable:true,
+   get(){return this.__stF||""},
+   set(v){
+    let s=String(v==null?"":v);
+    const w=+(this.__stP&&this.__stP.wgt)||100;
+    if(w!==100){
+     let hit=0;
+     s=s.replace(/(^|[\s,])([1-9]00)(?=\s+\d)/,function(m,a,n){hit=1;return a+Math.round(Math.max(100,Math.min(900,+n*w/100)))});
+     if(/^\s*bold\s+/i.test(s))s=s.replace(/^(\s*)bold(\s+)/i,"$1"+(w>100?900:400)+"$2");
+     else if(!hit&&w>100)s=Math.round(Math.min(900,400*w/100))+" "+s;   /* خط من غير وزن مكتوب */
+    }
+    this.__stF=s;d.set.call(this,s);
+   }});
+ },
+ /* ---------- ٢) نص جديد على التايم لاين ---------- */
+ lum(c){
+  const s=String(c||"").trim();
+  let m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+  if(!m)return .5;
+  let h=m[1];if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  const r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255;
+  return .2126*r+.7152*g+.0722*b;
+ },
+ bgOf(p){p=p||{};return p.bg||p.panel||p.bgc||p.background||"#101014"},
+ inkOf(p){p=p||{};return STED.lum(STED.bgOf(p))>.55?("#"+(p.ink?String(p.ink).replace("#",""):"151515")):"#ffffff"},
+ addText(tool,p){
+  if(typeof addClip!=="function"||typeof S==="undefined"||!S)return null;
+  const H=(+S.h||1080),size=Math.round(H*.062);
+  const col=STED.inkOf(p||{});
+  const light=STED.lum(STED.bgOf(p||{}))>.55;   /* خلفية فاتحة: بلاطة غامقة تحت النص عشان يبان */
+  const plate=light?"#000000a6":"";
+  const dur=Math.max(1,(typeof STU!=="undefined"&&STU.dur)||(p&&+p.dur)||5);
+  const c=addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,+S.t||0),dur:dur,
+   p:{x:.5,y:.82,size:size,col:col,font:"Cairo Black",weight:900,al:"c",lh:1.3,
+      sh:.35,shc:"#000000",shb:.22,anim:"fadeUp",animD:.3,pill:plate||undefined}});
+  /* فوق كليب الأداة: كليب الاستوديو بيترسم على أول مسار في القائمة، فالنص لازم
+     يبقى في مسار نص فوقه — غير كده الأداة بتغطيه وميبانش. */
+  try{
+   const tr={id:(typeof S.tid==="number"?S.tid++:("st"+Date.now().toString(36))),k:"text",n:"نص فوق القوالب"};
+   S.tracks.unshift(tr);c.track=tr.id;
+   if(typeof buildTL==="function")buildTL();
+   if(typeof insp==="function")insp();
+   if(typeof req==="function")req();
+  }catch(e){}
+  try{toast("اتضاف كليب نص — عدّله من المفتش، والوزن من ١٠٠ لـ ٩٠٠")}catch(e){}
+  return c;
+ },
+ /* ---------- ٣) ميديا مشتركة ---------- */
+ mediaList(){try{return ((S&&S.media)||[]).filter(m=>m&&(m.kind==="image"||m.kind==="video"))}catch(e){return[]}},
+ mediaEl(nm){const m=STED.mediaList().find(x=>x.name===nm);return (m&&(m.el||(m.frames&&m.frames[0]&&m.frames[0].image)))||null},
+ /* بطاقة ميديا لأداة مفيهاش ميديا: اختيار من مكتبة المشروع أو من الجهاز */
+ mediaUI(h,ctx,opt){
+  opt=opt||{};const key=opt.key||"img",p=ctx.get()||{};
+  const card=document.createElement("div");card.className="ds-card";card.style.margin="10px 0 0";card.setAttribute("data-sted-media","1");
+  const list=STED.mediaList();
+  card.innerHTML=`<div class="ds-hd"><span class="ds-ic">▣</span><b>${opt.title||"الميديا"}</b></div>
+   <label class="ds-lab" style="margin-top:0">صورة أو فيديو من مكتبة المشروع</label>
+   <select class="ds-in" data-med>
+    <option value="">— بدون —</option>
+    ${list.map(m=>`<option value="${String(m.name).replace(/"/g,"&quot;")}" ${p[key]===m.name?"selected":""}>${String(m.name).replace(/</g,"&lt;")}${m.kind==="video"?" · فيديو":""}</option>`).join("")}
+   </select>
+   <div class="ds-acts" style="margin-top:6px"><button class="ds-btn" data-pick style="flex:1">استورد من الجهاز</button></div>
+   <input type="file" data-file accept="image/*,video/*" style="display:none">
+   <p class="ds-note" data-note style="margin:6px 0 0"></p>`;
+  h.appendChild(card);
+  const sel=card.querySelector("[data-med]"),file=card.querySelector("[data-file]"),note=card.querySelector("[data-note]");
+  const fill=()=>{const cur=p[key]||"";
+   sel.innerHTML='<option value="">— بدون —</option>'+STED.mediaList().map(m=>
+    '<option value="'+String(m.name).replace(/"/g,"&quot;")+'"'+(cur===m.name?" selected":"")+'>'+
+    String(m.name).replace(/</g,"&lt;")+(m.kind==="video"?" · فيديو":"")+'</option>').join("")};
+  const say=()=>{const m=STED.mediaList().find(x=>x.name===p[key]);
+   note.textContent=m?("المستخدم دلوقتي: "+m.name+(m.kind==="video"?" (فيديو)":" (صورة)")):"مفيش ميديا — القالب شغال بشكله الافتراضي."};
+  say();
+  sel.onchange=()=>{ctx.set({[key]:sel.value},true);say()};
+  card.querySelector("[data-pick]").onclick=()=>file.click();
+  file.onchange=()=>{
+   const f=file.files&&file.files[0];if(!f)return;
+   const u=URL.createObjectURL(f);
+   const take=(rec)=>{try{S.media.push(rec)}catch(e){}fill();ctx.set({[key]:rec.name},true);say()};
+   if(/^video\//i.test(f.type||"")){
+    const v=document.createElement("video");v.src=u;v.muted=true;v.playsInline=true;v.preload="auto";
+    v.onloadedmetadata=()=>take({name:f.name,kind:"video",el:v,dur:isFinite(v.duration)?v.duration:5});
+   }else{
+    const im=new Image();im.onload=()=>take({name:f.name,kind:"image",el:im});im.src=u;
+   }
+  };
+  return {card,sync:say};
+ },
+ /* ---------- البانل اللي بيتضاف لكل أداة ---------- */
+ panel(h,ctx,tool){
+  if(!h||!ctx||!tool)return;
+  try{if(h.querySelector&&h.querySelector("[data-sted]"))return}catch(e){}
+  const p=ctx.get()||{};
+  let draws=false;try{draws=String(tool.__stSrc||tool.render||"").indexOf("fillText")>=0}catch(e){}
+  const card=document.createElement("div");
+  card.className="ds-card";card.style.margin="10px 0 0";card.setAttribute("data-sted","1");
+  card.innerHTML=`<div class="ds-hd"><span class="ds-ic">Aa</span><b>النص والوزن</b></div>
+   ${draws?`<label class="ds-lab" style="margin-top:0">وزن خط القالب <span data-v="wgt">${+p.wgt||100}%</span></label>
+   <input type="range" data-rng="wgt" min="60" max="200" step="5" value="${+p.wgt||100}">
+   <p class="ds-note" style="margin:2px 0 8px">١٠٠٪ = وزن القالب الأصلي · لحد ٢٠٠٪ = العريض · لحد ٦٠٪ = الرفيع.</p>`:""}
+   <button class="ds-btn" data-addtext style="width:100%">أضف نص عريض على التايم لاين</button>
+   <p class="ds-note" style="margin:6px 0 0">النص الجديد كليب نص حقيقي: تحرّكه وتغيّر لونه وحجمه ووزنه من المفتش.</p>`;
+  h.appendChild(card);
+  const r=card.querySelector('[data-rng="wgt"]');
+  if(r)r.oninput=()=>{const v=+r.value;const lab=card.querySelector('[data-v="wgt"]');if(lab)lab.textContent=v+"%";
+   try{STCLIP.free(tool.id)}catch(e){}
+   ctx.set({wgt:v})};
+  const b=card.querySelector("[data-addtext]");
+  if(b)b.onclick=()=>{try{STED.addText(tool,ctx.get())}catch(e){try{toast("مش قادر أضيف نص: "+(e&&e.message||e))}catch(_){}}};
+  return card;
+ }
+};
+try{window.STED=STED}catch(e){}
+
+/* كل أداة بتتسجل بعد كده بتاخد الطبقة تلقائيًا: render بيتلف عشان الوزن،
+   وui بيتلف عشان البانل يضاف بعد إعدادات الأداة. */
+try{
+ const _reg=STC.reg.bind(STC);
+ STC.reg=function(def){
+  if(def&&typeof def.render==="function"&&!def.__stedR){
+   const r=def.render;
+   def.render=function(cv,p,t,st){try{STED.hook(cv,p)}catch(e){}return r.call(this,cv,p,t,st)};
+   def.__stSrc=String(r);def.__stedR=1;
+  }
+  if(def&&typeof def.ui==="function"&&!def.__stedU){
+   const u=def.ui;
+   def.ui=function(h,ctx){u.call(this,h,ctx);try{STED.panel(h,ctx,def)}catch(e){}};
+   def.__stedU=1;
+  }
+  return _reg(def);
+ };
+}catch(e){}
