@@ -1090,7 +1090,7 @@
     <div id="csLeft">
      <div class="csSec">
       <h4><i>2</i> نص وتوقيت</h4>
-      <textarea id="csTxt" placeholder="الصق النص هنا. كل جملة بتنتهي بنقطة أو علامة استفهام بتتقسم لوحدها."></textarea>
+      <textarea id="csTxt" placeholder="الصق نص أو SRT/VTT هنا. النص العادي بيتقسم بالجمل، وSRT بيتقرأ بتوقيتاته."></textarea>
       <div class="csRow" id="csInfo"></div>
       <div class="csRow">
        <button class="csBtn go" id="csGoCursor">وزّع من المؤشر</button>
@@ -1101,7 +1101,7 @@
        <button class="csBtn" id="csShorten">قصّر الأسطر لأربع كلمات</button>
        <input type="file" id="csFile" accept=".srt,.vtt,.txt,text/plain" style="display:none">
       </div>
-      <div class="csNote">الكلمة بتظهر في ميعادها، ومفيش نص بيظهر قبل ما يتقال. الحد ٤ كلمات على الشاشة.</div>
+      <div class="csNote">الكلمة بتظهر في ميعادها، ومفيش نص بيظهر قبل ما يتقال. الحد ٤ كلمات على الشاشة. لو لزقت SRT/VTT بيتقرأ بتوقيتاته هو، مش بتوزيع بالنص.</div>
      </div>
      <div class="csSec">
       <h4><i>3</i> توقيت تلقائي من الصوت</h4>
@@ -1215,14 +1215,26 @@
    }catch(x){toast("فشل الاستيراد: "+x.message)}
    e.target.value="";
   });
+  /* لو اللي في الصندوق SRT/VTT، التوقيتات هي اللي بتحكم — مش توزيع بالنص.
+     نفس المسار اللي بيستورده من ملف، بس من غير ما تحتاج تحفظ ملف الأول. */
+  const pasteSubs=(t,sub)=>{
+   const r=importSubs(t,{});
+   try{ $("#csTxt").value=sub.cues.map(c=>c.text).join(" ").slice(0,6000) }catch(e){}
+   try{ refreshAll() }catch(e){}
+   toast("اتقرأ كـ"+(sub.format==="vtt"?"VTT":"SRT")+": "+r.added+" كابشن بتوقيتاتها");
+  };
   on("#csGoCursor","onclick",()=>{
    const t=$("#csTxt").value;if(!t.trim())return toast("الصق نص الأول");
+   const sub=parseSubs(t);
+   if(/-->/.test(t)&&sub.cues.length)return pasteSubs(t,sub);
    const w=words(t).length, span=Math.max(2,w/2.6);
    const list=distributeText(t,+S.t||0,(+S.t||0)+span);
    addClips(list,{});
   });
   on("#csGoAudio","onclick",()=>{
    const t=$("#csTxt").value;if(!t.trim())return toast("الصق نص الأول");
+   const sub=parseSubs(t);
+   if(/-->/.test(t)&&sub.cues.length)return pasteSubs(t,sub);
    const c=sel();
    if(!c||c.type!=="audio")return toast("اختار كليب صوت في التايم لاين");
    const list=distributeText(t,c.start,c.start+c.dur);
