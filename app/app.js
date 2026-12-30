@@ -2418,7 +2418,10 @@ function cmOpen(x,y,c){try{showCM(x,y,c)}catch(e){}setTimeout(dedupeCM,0)}
 /* كليك يمين على كليب في التايم لاين: الليسنر كان متسجّل على عنصر #lanes الملتقط وقت
    التحميل، والتايم لاين بيتعاد بناؤه بعنصر جديد، فالحدث مش بيوصل للليسنر القديم خالص
    (مقيس: fired=0 مع إن الحدث بيوصل للكليب). على document بيمسك أي نسخة من التايم لاين. */
-document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest(".clip");if(!el)return;e.preventDefault();cmOpen(e.clientX,e.clientY,clipById(el.dataset.id))},true);
+document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest(".clip");if(!el)return;e.preventDefault();cmOpen(e.clientX,e.clientY,clipById(el.dataset.id));
+ /* كليك يمين على الكليب كان بيفتح قائمتين فوق بعض: قائمة التايم لاين دي، وقائمة كمتازيا
+    (#gmCM) اللي بتفتح بعدها في نفس الحدث. قائمة واحدة بس: نشيل التانية بعد ما الحدث يخلص. */
+ setTimeout(()=>{try{const g=document.getElementById("gmCM");if(g)g.remove()}catch(_){}},0)},true);
 {let lp;lanes.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;const el=e.target.closest(".clip");if(!el)return;const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{lp=null;showCM(x,y,clipById(el.dataset.id))},550)});
  ["pointerup","pointercancel"].forEach(ev=>lanes.addEventListener(ev,()=>{clearTimeout(lp)}));lanes.addEventListener("pointermove",e=>{if(lp&&e.pointerType==="touch"&&(Math.abs(e.movementX)>3||Math.abs(e.movementY)>3)){clearTimeout(lp);lp=null}})}
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&e.key==="c"){const c=sel();if(c){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}}if((e.ctrlKey||e.metaKey)&&e.key==="v")pasteClip();if((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();dup()}if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="c"){e.preventDefault();copyProps()}if((e.ctrlKey||e.metaKey)&&e.altKey&&e.key.toLowerCase()==="v"){e.preventDefault();pasteProps("all")}});
