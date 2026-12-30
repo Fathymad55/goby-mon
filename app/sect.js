@@ -253,9 +253,19 @@ function build(){
 })();
 /* إعادة بناء الشريط مرة عشان التبويبات الجديدة تظهر */
 (function(){
- function boot(){try{buildTabs();buildGrid()}catch(e){}}
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(boot,120)});
- else setTimeout(boot,120);
- setTimeout(boot,900);
+ /* boot كان بيتبنى مرتين (120 مللي و900 مللي)، وكل مرة buildGrid بتعيد بناء كل
+    بلاطات المكتبة (158 مللي long task). التانية بقت بتبني بس لو التبويبات اتغيرت. */
+ function sig(){try{return document.querySelectorAll("#tabs button").length+"|"+document.querySelectorAll("#grid .it").length}catch(e){return ""}}
+ var last="";
+ function boot(force){
+  try{
+   var now=sig();
+   if(!force&&now===last)return;
+   buildTabs();buildGrid();last=sig();
+  }catch(e){}
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(function(){boot(true)},120)});
+ else setTimeout(function(){boot(true)},120);
+ setTimeout(function(){boot(false)},900);
 })();
 })();
