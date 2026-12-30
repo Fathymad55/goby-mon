@@ -25,7 +25,8 @@
  /* الأرقام في اللوحة لاتينية (0-9) زي ما اتفقنا، والنصوص عربي */
 
  /* ---------- الإعدادات الافتراضية للأداة ---------- */
- const DEF={cTol:7,lTol:150,soft:9,feather:2,choke:0,smooth:0,amt:1,inv:false,only:true,pw:10,pfeather:6};
+ const DEF={cTol:7,lTol:150,soft:9,feather:2,choke:0,smooth:0,amt:1,inv:false,only:true,pw:10,pfeather:6,
+  drcol:"#ffff00",drw:1.1,dra:0,drb:100,drdur:.5,drdelay:0,drglow:true,drsh:false,drkeep:true};
  let cfg=Object.assign({},DEF);
  try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j)cfg=Object.assign(cfg,j)}catch(e){}
  const saveCfg=()=>{try{localStorage.setItem(LS,JSON.stringify(cfg))}catch(e){}};
@@ -299,6 +300,48 @@
   ctx.drawImage(A,0,0);ctx.restore();
  }
 
+
+ /* ---------- الخط المتحرك على المسار (Trim Paths + Stroke Style) ---------- */
+ function drawStroke(ctx,c,t,W,H){
+  const p=c&&c.selmask&&c.selmask.path,d=p&&p.draw;
+  if(!d||!d.on)return;
+  const pts=(p.pts||[]).map(q=>[q[0]*W,q[1]*H]);
+  if(pts.length<2)return;
+  const Q=p.closed?pts.concat([[pts[0][0],pts[0][1]]]):pts;
+  const cum=[0];let tot=0;
+  for(let i=1;i<Q.length;i++){tot+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);cum.push(tot)}
+  if(tot<2)return;
+  const dur=Math.max(.05,+d.dur||.5),delay=Math.max(0,+d.delay||0);
+  const prog=clamp((t-(c.start||0)-delay)/dur,0,1);
+  if(prog>=1&&d.keep===false)return;
+  const a0=clamp((+d.a||0)/100,0,1),b0=clamp((d.b===undefined?100:+d.b)/100,0,1);
+  const lo=Math.min(a0,b0),hi=Math.max(a0,b0);
+  const from=tot*lo,to=from+tot*(hi-lo)*prog;
+  if(to-from<.5)return;
+  const lw=Math.max(.6,W*clamp(+d.w||1.1,.05,8)/100);
+  const P2=new Path2D();let started=false;
+  for(let i=1;i<Q.length;i++){
+   const s=cum[i-1],e=cum[i];if(e<from)continue;
+   const L=Math.max(1e-6,e-s);
+   const u0=Math.max(0,(from-s)/L),u1=Math.min(1,(to-s)/L);
+   if(u1<=0)break;
+   const x0=Q[i-1][0]+(Q[i][0]-Q[i-1][0])*u0,y0=Q[i-1][1]+(Q[i][1]-Q[i-1][1])*u0;
+   const x1=Q[i-1][0]+(Q[i][0]-Q[i-1][0])*u1,y1=Q[i-1][1]+(Q[i][1]-Q[i-1][1])*u1;
+   if(!started){P2.moveTo(x0,y0);started=true}else P2.lineTo(x0,y0);
+   P2.lineTo(x1,y1);
+   if(e>=to)break;
+  }
+  if(!started)return;
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  ctx.lineCap="round";ctx.lineJoin="round";ctx.lineWidth=lw;
+  const col=d.col||"#ffff00";ctx.strokeStyle=col;
+  if(d.shadow){ctx.save();ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=lw*1.2;
+   ctx.shadowOffsetX=lw*.9;ctx.shadowOffsetY=lw*.9;ctx.stroke(P2);ctx.restore()}
+  if(d.glow){ctx.save();ctx.shadowColor=col;ctx.shadowBlur=lw*2*(+d.glowR||1);ctx.stroke(P2);ctx.restore()}
+  ctx.stroke(P2);
+  ctx.restore();
+ }
+
  /* Tint: تدرّج بين لون غامق ولون فاتح حسب سطوع البكسل (زي Tint في AE) */
  let TLUT=null,TLUTKEY="";
  function tintLUT(dark,light){
@@ -333,12 +376,17 @@
    window[nm]=function(ctx,c,t,w,h){
     if(window.__selInner)return raw.apply(this,arguments);
     const o=ownOf(c);
-    if(!o||!o.selmask.on||o.selmask.type==="none")return raw.apply(this,arguments);
+    const dr=!!(o&&o.selmask&&o.selmask.path&&o.selmask.path.draw&&o.selmask.path.draw.on);
+    const mk=!!(o&&o.selmask&&o.selmask.on&&o.selmask.type!=="none");
+    if(!mk&&!dr)return raw.apply(this,arguments);
     if(window.__selBusy)return raw.apply(this,arguments);
     window.__selBusy=1;
-    try{return drawMasked.call(this,ctx,c,t,w,h,raw)}
-    catch(e){try{console.warn("sel mask",e)}catch(_){};return raw.apply(this,arguments)}
+    let out;
+    try{out=mk?drawMasked.call(this,ctx,c,t,w,h,raw):raw.apply(this,arguments)}
+    catch(e){out=raw.apply(this,arguments)}
     finally{window.__selBusy=0}
+    if(dr){try{drawStroke(ctx,o,t,ctx.canvas.width,ctx.canvas.height)}catch(e){}}
+    return out;
    };
   });
  }
@@ -556,6 +604,11 @@
   const col=(m&&m.color&&m.color.col)||(c&&c.selmask&&c.selmask.color&&c.selmask.color.col)||"";
   const pm=c&&c.selmask&&c.selmask.type==="path"?c.selmask.path:null;
   if(pm){cfg.pw=(pm.stroke&&pm.stroke.w)||10;cfg.pfeather=pm.feather||0}
+  const dr0=(pm&&pm.draw)||{};
+  const dr={on:!!dr0.on,col:dr0.col||cfg.drcol,w:dr0.w===undefined?cfg.drw:dr0.w,a:dr0.a===undefined?cfg.dra:dr0.a,
+   b:dr0.b===undefined?cfg.drb:dr0.b,dur:dr0.dur===undefined?cfg.drdur:dr0.dur,delay:dr0.delay===undefined?cfg.drdelay:dr0.delay,
+   glow:dr0.glow===undefined?cfg.drglow:!!dr0.glow,shadow:dr0.shadow===undefined?!!cfg.drsh:!!dr0.shadow,keep:dr0.keep!==false};
+  const drOn=dr.on;
   P.innerHTML=`
    <div class="gs-hd"><b>تحديد</b><span class="gs-tag">${c?("كليب "+(c.type==="media"?"وسائط":c.type)):"مفيش كليب"}</span>
     <button class="gs-x" id="gsX" title="إغلاق">×</button></div>
@@ -595,6 +648,20 @@
     ${R("pw","عرض الحد",1,40,1)}
     ${R("pfeather","ريشة المسار (بكسل)",0,40,1)}
    </div>
+   <div class="gs-sec">
+    <div class="gs-sh">خط متحرك على المسار</div>
+    <label class="gs-ck"><input type="checkbox" id="gsDrOn" ${drOn?"checked":""}> شغّل الخط</label>
+    <div class="gs-row"><input type="color" id="gsDrCol" value="${dr.col||cfg.drcol}" style="width:38px;height:30px;border:none;background:none;padding:0">
+     <span style="font-size:11.5px;color:#cbd6ea">لون الخط</span></div>
+    ${R("drw","السمك (% من عرض الفريم)",0.2,4,0.1)}
+    ${R("dra","يبدأ من %",0,100,1)}
+    ${R("drb","يخلص عند %",0,100,1)}
+    ${R("drdur","مدة الرسم (ثانية)",0.1,6,0.1)}
+    ${R("drdelay","تأخير (ثانية)",0,10,0.1)}
+    <label class="gs-ck"><input type="checkbox" id="gsDrGlow" ${dr.glow?"checked":""}> جلو (١× السمك)</label>
+    <label class="gs-ck"><input type="checkbox" id="gsDrSh" ${dr.shadow?"checked":""}> ظل</label>
+    <label class="gs-ck"><input type="checkbox" id="gsDrKeep" ${dr.keep!==false?"checked":""}> يفضل ظاهر بعد ما يخلص</label>
+   </div>
    <div class="gs-note">الماسك بيتحفظ مع الكليب وبيتصدّر مع الفيديو. اختار كليب صورة أو فيديو الأول.</div>`;
   const q=id=>P.querySelector("#"+id);
   q("gsX").onclick=()=>{openPanel=false;P.style.display="none";setPick(false)};
@@ -624,6 +691,11 @@
      if(k==="pw")mm.stroke.w=+inp.value;else mm.feather=+inp.value;
      MC.delete(cc.id);rq();return;
     }
+    if(mm&&k.indexOf("dr")===0){
+     const map={drw:"w",dra:"a",drb:"b",drdur:"dur",drdelay:"delay"};
+     const f=map[k];if(!f)return;
+     mm.draw=mm.draw||{on:true,col:cfg.drcol};mm.draw[f]=+inp.value;rq();return;
+    }
     if(c&&c.selmask&&c.selmask.on&&c.selmask.type==="color"){applyColorLive(c)}else rq()};
   });
   q("gsOnly").onchange=e=>{cfg.only=e.target.checked;saveCfg();
@@ -638,6 +710,18 @@
   q("gsDel").onclick=()=>clearPath();
   q("gsFill").onchange=e=>{const cc=selC();const mm=pathOf(cc,false);if(!mm)return;mm.path.fill=e.target.checked;MC.delete(cc.id);rq()};
   q("gsStroke").onchange=e=>{const cc=selC();const mm=pathOf(cc,false);if(!mm)return;mm.path.stroke.on=e.target.checked;MC.delete(cc.id);rq();paint()};
+  const drPath=()=>{const cc=selC();const mm=pathOf(cc,false);return mm?mm.path:null};
+  const drWrite=()=>{const p=drPath();if(!p)return null;
+   p.draw=Object.assign({col:cfg.drcol,w:cfg.drw,a:cfg.dra,b:cfg.drb,dur:cfg.drdur,delay:cfg.drdelay,
+    glow:!!cfg.drglow,shadow:!!cfg.drsh,keep:!!cfg.drkeep},p.draw||{});
+   return p};
+  q("gsDrOn").onchange=e=>{const p=drWrite();if(!p){toast("ارسم مسار بالقلم الأول");e.target.checked=false;return}
+   if(e.target.checked)try{snap()}catch(_){}
+   p.draw.on=e.target.checked;rq();paint()};
+  q("gsDrCol").oninput=e=>{const p=drWrite();if(!p)return;cfg.drcol=e.target.value;saveCfg();p.draw.col=e.target.value;rq()};
+  q("gsDrGlow").onchange=e=>{const p=drWrite();if(!p)return;cfg.drglow=e.target.checked;saveCfg();p.draw.glow=e.target.checked;rq()};
+  q("gsDrSh").onchange=e=>{const p=drWrite();if(!p)return;cfg.drsh=e.target.checked;saveCfg();p.draw.shadow=e.target.checked;rq()};
+  q("gsDrKeep").onchange=e=>{const p=drWrite();if(!p)return;cfg.drkeep=e.target.checked;saveCfg();p.draw.keep=e.target.checked;rq()};
   q("gsApply").onclick=()=>{applyColor();paint()};
   setTimeout(denum,30);setTimeout(denum,220);
   q("gsClear").onclick=()=>{clearMask();paint()};
