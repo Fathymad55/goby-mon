@@ -1232,8 +1232,12 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
 (function(){
  const ID="bgcut";
  const MP_DIR=(window.MP_BASE||"./vendor/mp/");
- const WASM_DIR=MP_DIR+'wasm/';
- const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1,erode:1,despill:1,bg:'#101820',ready:0};
+ /* المسار من عنوان الصفحة مش من عنوان السكربت — والأهم: فولدر الـwasm
+    كان مكتوب 'vendor/mp/wasm' وهو مش موجود في الشحنة (الملفات جوه vendor/mp
+    نفسها)، فالموديل ما كانش بيحمّل خالص. بنجرّب الاتنين. */
+ const mpRoot=()=>{try{return new URL(MP_DIR,document.baseURI).href}catch(e){return MP_DIR}};
+ const WASM_DIRS=()=>{const r=mpRoot().replace(/\/+$/,"");return [r,r+"/wasm"]};
+ const DEF={w:1280,h:720,src:'',strength:0.6,matte:0,feather:1.5,erode:0,despill:1,bg:'#101820',ready:0};
  let seg=null,loading=null,err=null,maskCache=null,maskKey='';
 
  /* ---- فيديو: ماسك مسبق الحساب في worker (بره الـmain thread) ---- */
@@ -1286,19 +1290,32 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
     let seg=null;
     self.onmessage=async(e)=>{const d=e.data||{};
      if(d.t==='init'){try{const b=URL.createObjectURL(new Blob([d.txt],{type:'text/javascript'}));const mod=await import(b);
-      const fs=await mod.FilesetResolver.forVisionTasks(d.wasm);
-      seg=await mod.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:d.model,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
+      let last=null;
+      for(const dir of (d.wasm||[])){
+       try{
+        const fs=await mod.FilesetResolver.forVisionTasks(dir);
+        seg=await mod.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:d.model,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
+        last=null;break;
+       }catch(e){last=e}
+      }
+      if(last)throw last;
       self.postMessage({t:'ready'})}catch(err){self.postMessage({t:'err',where:'init',m:String((err&&err.message)||err)})}return}
      if(d.t==='frame'){try{const oc=new OffscreenCanvas(d.bmp.width,d.bmp.height);const g=oc.getContext('2d',{willReadFrequently:!!d.fill});g.drawImage(d.bmp,0,0);d.bmp.close();
       const r=seg.segment(oc);const c=r.confidenceMasks&&r.confidenceMasks[0];const a=c?c.getAsFloat32Array():null;
-      let cp=null;if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
+      /* قناة الثقة الواحدة مش مضمون إنها الشخص: بنقارن متوسطها بنسبة بكسل
+         الشخص في categoryMask ونعكس لو طلعت الخلفية. */
+      let inv=false;
+      if(a&&r.categoryMask){const u=r.categoryMask.getAsUint8Array();let mc=0;for(let k=0;k<a.length;k+=7)mc+=a[k];
+       mc/=Math.ceil(a.length/7);let nz=0,tot=0;for(let k=0;k<u.length;k+=7){tot++;if(u[k])nz++}
+       const pc=nz/Math.max(1,tot);inv=Math.abs(mc-pc)>Math.abs((1-mc)-pc)}
+      let cp=null;if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){let v=a[k];if(inv)v=1-v;cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
       const changed=d.fill&&cp&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
       self.postMessage({t:'mask',i:d.i,changed,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
    const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    wk=new Worker(u,{type:'module'});
    const ready=new Promise(function(res,rej){const on=function(e){const d=e.data||{};if(d.t==='ready'){wk.removeEventListener('message',on);res()}else if(d.t==='err'){wk.removeEventListener('message',on);rej(new Error(d.where+': '+d.m))}};wk.addEventListener('message',on)});
-   wk.postMessage({t:'init',txt:txt,wasm:new URL(WASM_DIR,base()).href,model:new URL(MP_DIR+'selfie_segmenter.tflite',base()).href});
+   wk.postMessage({t:'init',txt:txt,wasm:WASM_DIRS().map(u=>new URL(u,base()).href),model:new URL(MP_DIR+'selfie_segmenter.tflite',base()).href});
    await ready;return wk;
   })();
   return wkReady;
@@ -1522,6 +1539,62 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   og.putImageData(im,0,0);return out;
  }
 
+ /* ===== الحافة على مقاس الصورة النهائية =====
+    الماسك بيطلع من الموديل بدقة 256، والتكبير المباشر كان بيعمل درج مربّع
+    (كل بكسل ماسك = 5 بكسلات في 1280). هنا بنكبّره على مرحلتين بنعومة،
+    والتقليم والريشة بقوا بالبكسل الحقيقي مش بكسل الماسك. */
+ const AUP=document.createElement('canvas'),AUP2=document.createElement('canvas'),AFIN=document.createElement('canvas');
+ function erodeA(a,w,h,r){
+  const tmp=new Uint8Array(w*h),out=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){
+   const row=y*w;
+   for(let x=0;x<w;x++){
+    let m=255;
+    for(let k=-r;k<=r;k++){const xx=x+k<0?0:(x+k>w-1?w-1:x+k);const v=a[row+xx];if(v<m)m=v}
+    tmp[row+x]=m;
+   }
+  }
+  for(let x=0;x<w;x++){
+   for(let y=0;y<h;y++){
+    let m=255;
+    for(let k=-r;k<=r;k++){const yy=y+k<0?0:(y+k>h-1?h-1:y+k);const v=tmp[yy*w+x];if(v<m)m=v}
+    out[y*w+x]=m;
+   }
+  }
+  return out;
+ }
+ function alphaAt(mask,W,H,featherPx,erodePx){
+  if(AUP.width!==W||AUP.height!==H){AUP.width=W;AUP.height=H}
+  const ga=AUP.getContext('2d',{willReadFrequently:true});
+  ga.setTransform(1,0,0,1,0,0);ga.globalCompositeOperation='source-over';ga.globalAlpha=1;ga.filter='none';
+  ga.clearRect(0,0,W,H);ga.imageSmoothingEnabled=true;ga.imageSmoothingQuality='high';
+  const mw=mask.width,mh=mask.height;
+  if(mw*2<W){
+   const bw=Math.max(mw*2,2),bh=Math.max(mh*2,2);
+   if(AUP2.width!==bw||AUP2.height!==bh){AUP2.width=bw;AUP2.height=bh}
+   const gb=AUP2.getContext('2d');gb.clearRect(0,0,bw,bh);gb.imageSmoothingEnabled=true;gb.imageSmoothingQuality='high';
+   gb.drawImage(mask,0,0,bw,bh);
+   ga.drawImage(AUP2,0,0,W,H);
+  }else ga.drawImage(mask,0,0,W,H);
+  const ep=Math.max(0,Math.min(4,Math.round(erodePx||0)));
+  if(ep){
+   const im=ga.getImageData(0,0,W,H),d=im.data,A=new Uint8Array(W*H);
+   for(let i=0;i<A.length;i++)A[i]=d[i*4+3];
+   const E=erodeA(A,W,H,ep);
+   for(let i=0,p2=0;i<E.length;i++,p2+=4){d[p2]=255;d[p2+1]=255;d[p2+2]=255;d[p2+3]=E[i]}
+   ga.putImageData(im,0,0);
+  }
+  const fe=Math.max(0,Math.min(4,featherPx==null?0:+featherPx));
+  if(!fe)return AUP;
+  if(AFIN.width!==W||AFIN.height!==H){AFIN.width=W;AFIN.height=H}
+  const gf=AFIN.getContext('2d');
+  gf.setTransform(1,0,0,1,0,0);gf.globalCompositeOperation='source-over';gf.globalAlpha=1;
+  gf.clearRect(0,0,W,H);
+  gf.filter='blur('+fe.toFixed(1)+'px)';
+  gf.drawImage(AUP,0,0);
+  gf.filter='none';
+  return AFIN;
+ }
  function base(){ return (document.baseURI||location.href).replace(/[^/]*$/,''); }
  async function init(){
   if(seg)return seg;
@@ -1531,10 +1604,18 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    const txt=await (await fetch(u)).text();
    const burl=URL.createObjectURL(new Blob([txt],{type:'text/javascript'}));
    const mod=await import(burl);
-   const fileset=await mod.FilesetResolver.forVisionTasks(new URL(WASM_DIR,base()).href);
-   seg=await mod.ImageSegmenter.createFromOptions(fileset,{
-    baseOptions:{modelAssetPath:new URL(MP_DIR+'selfie_segmenter.tflite',base()).href,delegate:'CPU'},
-    runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
+   const model=new URL(MP_DIR+'selfie_segmenter.tflite',base()).href;
+   let last=null;
+   for(const dir of WASM_DIRS()){
+    try{
+     const fileset=await mod.FilesetResolver.forVisionTasks(new URL(dir,base()).href);
+     seg=await mod.ImageSegmenter.createFromOptions(fileset,{
+      baseOptions:{modelAssetPath:model,delegate:'CPU'},
+      runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:true});
+     last=null;break;
+    }catch(e){last=e}
+   }
+   if(last)throw last;
    return seg;
   })();
   try{ return await loading; }catch(e){ err=String((e&&e.message)||e); loading=null; throw e; }
@@ -1547,7 +1628,15 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   if(maskCache&&maskKey===key)return maskCache;
   const res=seg.segment(srcCanvas);
   const conf=res.confidenceMasks&&res.confidenceMasks[0];
-  const data=conf?conf.getAsFloat32Array():null;
+  let data=conf?conf.getAsFloat32Array():null;
+  /* قناة الثقة مش مضمون إنها الشخص — بنحددها من categoryMask */
+  let inv=false;
+  if(data&&res.categoryMask){
+   let mc=0;for(let k=0;k<data.length;k+=7)mc+=data[k];mc/=Math.ceil(data.length/7);
+   const u=res.categoryMask.getAsUint8Array();let nz=0,tot=0;for(let k=0;k<u.length;k+=7){tot++;if(u[k])nz++}
+   const pc=nz/Math.max(1,tot);inv=Math.abs(mc-pc)>Math.abs((1-mc)-pc);
+  }
+  if(data&&inv){const f2=new Float32Array(data.length);for(let k=0;k<data.length;k++)f2[k]=1-data[k];data=f2}
   const mw=conf?conf.width:srcCanvas.width, mh=conf?conf.height:srcCanvas.height;
   const out=document.createElement('canvas'); out.width=mw; out.height=mh;
   const og=out.getContext('2d'); const im=og.createImageData(mw,mh);
@@ -1559,7 +1648,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    let a=(v-lo)/Math.max(0.001,(hi-lo)); a=a<0?0:(a>1?1:a);
    av[i]=Math.round(a*255);
   }
-  const rv=refineAlpha(av,mw,mh,erode);
+  const rv=refineAlpha(av,mw,mh,0);  /* التقليم بقى على بكسل الصورة النهائية في alphaAt */
   for(let i=0,p=0;i<mw*mh;i++,p+=4){
    im.data[p]=255; im.data[p+1]=255; im.data[p+2]=255; im.data[p+3]=rv[i];
   }
@@ -1599,14 +1688,15 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   }
   const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
   sc.getContext('2d').drawImage(srcImg,0,0,W,H);
-  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.w)||W,(vMeta&&vMeta.h)||H,p.strength,p.erode):maskFor(sc,p.strength,p.feather,p.erode);
+  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.w)||W,(vMeta&&vMeta.h)||H,p.strength,0):maskFor(sc,p.strength,p.feather,0);
+  const alpha=alphaAt(mask,W,H,p.feather,p.erode);
   if(matteOnly){
-   g.fillStyle='#000'; g.fillRect(0,0,W,H); g.drawImage(mask,0,0,W,H); return;
+   g.fillStyle='#000'; g.fillRect(0,0,W,H); g.drawImage(alpha,0,0,W,H); return;
   }
   if(p.bg){ g.fillStyle=p.bg; g.fillRect(0,0,W,H); }
   const layer=document.createElement('canvas'); layer.width=W; layer.height=H;
   const lg=layer.getContext('2d'); lg.drawImage(srcImg,0,0,W,H);
-  lg.globalCompositeOperation='destination-in'; lg.drawImage(mask,0,0,W,H);
+  lg.globalCompositeOperation='destination-in'; lg.drawImage(alpha,0,0,W,H);
   /* إزالة الهالة الفاتحة: بنقدّر لون الخلفية حوالين الشخص ونشيله من بكسلات الحافة */
   if(p.despill!==0){
    try{
@@ -1704,9 +1794,15 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   box.appendChild(mkChk('عرض المات','matte'));
   box.appendChild(mkChk('إزالة الهالة الفاتحة','despill'));
   {const el=document.createElement('label');el.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
-   const er=document.createElement('input');er.type='range';er.min='0';er.max='3';er.step='1';er.value=String(p.erode==null?1:p.erode);er.style.width='80px';
+   const er=document.createElement('input');er.type='range';er.min='0';er.max='3';er.step='1';er.value=String(p.erode==null?0:p.erode);er.style.width='80px';
+   er.title='بيقصّ الحافة للداخل بالبكسل الحقيقي — بيشيل الهالة الفاتحة بس بيقصّ من الشعر';
    er.oninput=()=>ctx.set({erode:Number(er.value)});
-   el.appendChild(document.createTextNode('تقليم الحافة'));el.appendChild(er);box.appendChild(el);}
+   el.appendChild(document.createTextNode('تقليم الحافة (بكسل)'));el.appendChild(er);box.appendChild(el);}
+  {const el=document.createElement('label');el.style.cssText='font:700 12px CairoSB,sans-serif;color:#dfe9ff;display:flex;gap:6px;align-items:center';
+   const fe=document.createElement('input');fe.type='range';fe.min='0';fe.max='3';fe.step='0.5';fe.value=String(p.feather==null?1.5:p.feather);fe.style.width='80px';
+   fe.title='نعومة الحافة بالبكسل — الريشة هي اللي بتشيل درج الشعر المربّع';
+   fe.oninput=()=>ctx.set({feather:Number(fe.value)});
+   el.appendChild(document.createTextNode('ريشة الحافة (بكسل)'));el.appendChild(fe);box.appendChild(el);}
   box.appendChild(bgLab);
   adv.appendChild(box); host.appendChild(adv);
 
