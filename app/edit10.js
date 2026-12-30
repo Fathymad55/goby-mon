@@ -38,10 +38,18 @@
   const files=[],total=Math.max(1,Math.floor((t1-t0)/step)+1);let i=0;
   const oldT=S.t,oldPlay=S.playing;
   try{S.playing=false}catch(e){}
+  /* الفريم كان بيتسحب من كانفس المعاينة (S.w*S.q)، فصور الـZIP كانت بتطلع بنص دقة
+     المشروع. بنرسم كل فريم على كانفس بمقاس المشروع الكامل — نفس طريقة إطار PNG. */
+  if(!SEQ._fc)SEQ._fc=document.createElement("canvas");
+  const fc=SEQ._fc;
   for(let t=t0;t<=t1+1e-6;t+=step){
    try{S.t=Math.min(t,S.dur);if(typeof renderNow==="function")renderNow();else if(typeof req==="function")req()}catch(e){}
    await new Promise(r=>setTimeout(r,0));
-   const b=await blobOf(cv,fmt,q);
+   try{const W=Math.max(2,Math.round(S.w||1)),H=Math.max(2,Math.round(S.h||1));
+     if(fc.width!==W||fc.height!==H){fc.width=W;fc.height=H}
+     (window.draw||draw)(fc.getContext("2d"),S.t,S.w,S.h,1);
+   }catch(e){}
+   const b=await blobOf(fc,fmt,q);
    if(b){const buf=new Uint8Array(await b.arrayBuffer());files.push({name:"frame_"+String(i+1).padStart(4,"0")+(fmt==="image/jpeg"?".jpg":".png"),data:buf})}
    i++; if(onProg)onProg(i,total);
   }
