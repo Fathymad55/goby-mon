@@ -481,7 +481,11 @@ function renderNow(){
  let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify(CAM3.state()):""}catch(e){}
  /* بصمة الكليبات الظاهرة وقت المؤشر: تغيير باراميتر (نص، لون، مسافة، مدة…) كان
     ما بيلغيش إعادة الرسم، فمقابض الأدوات بتبان ميتة في الكادر. */
- let _clipSig="";try{const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}catch(e){}
+ /* البصمة دي بتتستخدم بس عشان نتخطى الرسم لما مفيش تغيير — وده مش بيحصل أثناء
+    التشغيل (التشغيل بيرسم كل فريم مهما كانت البصمة). فحسابها كل فريم كان شغل ضايع:
+    لفة على كل الكليبات + ٣ JSON.stringify لكل كليب ظاهر = كلام جاهز للـGC ٣٠ مرة
+    في الثانية (كانت ٦.٧٪ من وقت الـmain thread في التشغيل). */
+ let _clipSig="";try{if(!S.playing){const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}}catch(e){}
  const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  /* مشهد ساكن (صور/نص/خلفيات بدون فيديو أو كي فريمات أو أداة استوديو): الصورة
