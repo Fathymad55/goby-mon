@@ -542,7 +542,34 @@
    for(const g of gapsList){
     if(g[1]-g[0]>0.15&&w.t<g[0]-0.02&&w.t+w.d>g[1]+0.02){w.d=+Math.max(0.05,g[0]-w.t).toFixed(3);break}
    }
+   /* آخر كلمة قبل سكتة: الكلام بيكمل بعد آخر حرف شوية (مدّ الحرف/زفير)، فبنمدّ
+      نهايتها لحد ما الصوت يهدى فعلاً، بشرط ما تلمسش الكلمة اللي بعدها. */
+   /* آخر كلمة جوه مقطع كلام: بنمدّ نهايتها لحد آخر المقطع (ناقص ٤٠ مللي)،
+      بشرط إن مفيش كلمة بعدها جوه نفس المقطع. الكلام اللي مفيش عليه كلمة
+      بيدخل في الكلمة اللي قبله بدل ما السطر يختفي والكلام لسه شغال. */
+   const segEnd=segs.find(s=>w.t>=s.start-0.02&&w.t<=s.end+0.02);
+   const nextW=out[i+1];
+   if(segEnd&&(!nextW||nextW.t>segEnd.end)&&w.t+w.d<segEnd.end-0.04){
+    w.d=+Math.max(0.05,segEnd.end-0.04-w.t).toFixed(3);
+   }
    if(i&&w.t<out[i-1].t+out[i-1].d*0)w.t=Math.max(w.t,out[i-1].t+0.01);
+  }
+  /* مقطع كلام من غير أي كلمة عليه: الكلام بيتكلم فيه، فبنمدّ الكلمة اللي قبله
+     لحد آخر المقطع بدل ما نسيبه فاضي (سطر يختفي والكلام لسه شغال). */
+  for(const sg of segs){
+   const inside=out.some(w=>w.t>=sg.start-0.02&&w.t<=sg.end+0.02);
+   if(inside)continue;
+   let prev=null,next=null;
+   for(const w of out){
+    if(w.t+w.d<=sg.start+0.06)prev=w;
+    if(!next&&w.t>=sg.end-0.02)next=w;
+   }
+   if(prev&&(!next||next.t>=sg.end)&&prev.t+prev.d<sg.end-0.05){
+    let endTo=sg.end-0.04;
+    /* ما نعدّيش سكتة تانية */
+    for(const g of gapsList){if(g[0]>prev.t+0.05&&g[0]<endTo)endTo=Math.min(endTo,g[0]-0.02)}
+    if(endTo>prev.t+0.05)prev.d=+Math.max(0.05,endTo-prev.t).toFixed(3);
+   }
   }
   return out;
  }
