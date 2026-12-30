@@ -407,12 +407,44 @@ function setCapOn(c,on){
  try{req()}catch(e){};try{insp()}catch(e){}
  return !!c.cap;
 }
+/* الكلمة اللي بتتقسم عند حد العمود: آخر قطعة ما تبقّاش أقل من ٣ حروف —
+   اللينك كان بيسيب «1» لوحده في آخر سطر. لو العمود نفسه أضيق من ٣ حروف،
+   القاعدة ما بتتطبّقش (مستحيل) والقطعة بتفضل زي ما هي. */
+function tailFix(ctx,parts,size,P,maxW,minCh){
+ minCh=minCh||3;
+ if(!parts||parts.length<2)return parts;
+ try{
+  if(P)lsFont(ctx,P,size,false);
+  if(ctx.measureText("ممم").width>maxW)return parts;
+ }catch(e){return parts}
+ const last=parts[parts.length-1],prev=parts[parts.length-2];
+ if(!last||last.length>=minCh||!prev)return parts;
+ const need=minCh-last.length;
+ if(prev.length<=need)return parts;
+ parts[parts.length-2]=prev.slice(0,prev.length-need);
+ parts[parts.length-1]=prev.slice(prev.length-need)+last;
+ return parts;
+}
 function capDraw(ctx,c,lt,size,px,py,w,h){
  const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
  const sp=ctx.measureText(" ").width;
- const ws=c.words.map(x=>({s:x.s,t:x.t,dir:capDir(x.s)||par,lat:!AR_RE.test(x.s)&&LT_RE.test(x.s)}));
- ws.forEach(x=>{lsFont(ctx,P,size,x.lat);x.w=ctx.measureText(x.s).width});lsFont(ctx,P,size,false);
- const maxW=Math.max(40,(P.cw||.86)*w),rows=[];let cur=[],cw=0;
+ const maxW=Math.max(40,(P.cw||.86)*w);
+ /* الكلمة الأطول من العمود بتتقسم بنفس قاعدة النص العادي (TXTM): قبل كده كانت
+    بتفضل سطر لوحدها وتخرج برّه الكادر، لأن اللف في الكابشن كان بيلف كلمات بس. */
+ const ws=[];
+ (c.words||[]).forEach((x,i)=>{
+  const lat=!AR_RE.test(x.s)&&LT_RE.test(x.s),dir=capDir(x.s)||par;
+  lsFont(ctx,P,size,lat);const ww=ctx.measureText(x.s).width;
+  if(ww<=maxW+.5){ws.push({s:x.s,t:x.t,dir:dir,lat:lat,w:ww,src:i});return}
+  let cur2="",parts=[];
+  for(const ch of String(x.s)){const tt=cur2+ch;lsFont(ctx,P,size,lat);
+   if(cur2&&ctx.measureText(tt).width>maxW){parts.push(cur2);cur2=ch}else cur2=tt}
+  if(cur2||!parts.length)parts.push(cur2);
+  tailFix(ctx,parts,size,P,maxW);
+  for(const pt of parts){lsFont(ctx,P,size,lat);ws.push({s:pt,t:x.t,dir:dir,lat:lat,w:ctx.measureText(pt).width,src:i,part:true})}
+ });
+ lsFont(ctx,P,size,false);
+ const rows=[];let cur=[],cw=0;
  for(const x of ws){const add=(cur.length?sp:0)+x.w;if(cur.length&&cw+add>maxW){rows.push(cur);cur=[x];cw=x.w}else{cur.push(x);cw+=add}}
  if(cur.length)rows.push(cur);
  /* نفس القياس الحقيقي: أكبر صعود ونزول في السطر، فالسطور ما تتراكبش في الكابشن كمان */
@@ -433,8 +465,8 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
    const edge=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2,ph=lh*.95,pyy=y0+ri*lh;
    ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-off0-pw+pad:edge+off0-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
  rows.forEach((r,ri)=>{const y=y0+ri*lh;let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
-  for(const x of r){const idx=ws.indexOf(x),vis=mode==="word"?(idx===k):(idx<=k);
-   if(vis&&(mode!=="word"||idx===k)){const _ad=Math.min(P.animD||.22,.12);const pr=clamp((lt-x.t)/_ad);
+  for(const x of r){const idx=ws.indexOf(x),vis=lt>=x.t-.001;
+   if(vis){const _ad=Math.min(P.animD||.22,.12);const pr=clamp((lt-x.t)/_ad);
     const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
     const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
     ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";lsFont(ctx,P,size,x.lat);
@@ -445,8 +477,8 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
     if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else{ctx.shadowColor=P.shc||"transparent";ctx.shadowBlur=P.glow?size*.5:0}
     if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";ctx.strokeText(x.s,dx,dy)}
     if(!P.hollow){const _fk=fauxBoldK(P,size);
-     if(_fk>0&&!x.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=((P.karaoke&&lt>=x.t+((c.words&&c.words[idx]&&c.words[idx].d)||0)*.999)?(P.kcol||"#ffd166"):(P.col||"#fff"));ctx.strokeText(x.s,dx,dy)}}
-    if(!P.hollow){const _wd=(c.words&&c.words[idx]&&c.words[idx].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
+     if(_fk>0&&!x.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=((P.karaoke&&lt>=x.t+((c.words&&c.words[x.src!=null?x.src:idx]&&c.words[x.src!=null?x.src:idx].d)||0)*.999)?(P.kcol||"#ffd166"):(P.col||"#fff"));ctx.strokeText(x.s,dx,dy)}}
+    if(!P.hollow){const _src=(x.src!=null?x.src:idx);const _wd=(c.words&&c.words[_src]&&c.words[_src].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
     ctx.restore()}
    x0=par==="rtl"?x0-x.w-sp:x0+x.w+sp}});
  c._bb={w:bw+(P.pill?size*.9:size*.3),h:_bh,lines:rows.length,step:lh,top:_top};
@@ -2520,7 +2552,7 @@ const TXTM=(function(){
    if(mWide(ctx,tt,size,P)<=maxW){cur=tt;continue}
    if(cur){lines.push(cur);cur=""}
    if(mWide(ctx,wd,size,P)<=maxW){cur=wd;continue}
-   const ch=brk(ctx,wd,size,P,maxW);
+   const ch=tailFix(ctx,brk(ctx,wd,size,P,maxW),size,P,maxW);
    for(let i=0;i<ch.length-1;i++)lines.push(ch[i]);
    cur=ch[ch.length-1]||"";
   }
