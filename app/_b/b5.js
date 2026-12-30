@@ -3857,7 +3857,7 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
   if(i.dataset.f)c[i.dataset.f]=v;
   else if(i.dataset.p==="sw100"){c.p.sw=Math.max(0,Math.min(100,v))/100*0.4;if(v>0&&!c.p.stroke)c.p.stroke="#000000";if(v===0)delete c.p.stroke}
   else c.p[i.dataset.p]=v;
-  if(i.dataset.p==="text")c.text=v;if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
+  if(i.dataset.p==="text")c.text=v;if(i.dataset.p==="font")preloadFont(v);if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
  if(c.type==="media"&&window.GRADE){
   const glab={ex:"gvEx",ct:"gvCt",sa:"gvSa",gm:"gvGm",tp:"gvTp",tn:"gvTn",li:"gvLi",ga:"gvGa",vg:"gvVg"};
   el.querySelectorAll("[data-g]").forEach(i=>{i.oninput=()=>{c.g=c.g||{};c.g[i.dataset.g]=+i.value;const b=$("#"+glab[i.dataset.g]);if(b)b.textContent=(+i.value).toFixed(i.dataset.g==="li"?3:2);req()};i.onchange=()=>{S.dirty=true;req()}});
@@ -5091,6 +5091,16 @@ window.TXTM=TXTM;
 try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"Cairo Black";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
  +'@font-face{font-family:"Cairo";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
  +'@font-face{font-family:"VIP Hala Bold";src:url("assets/fonts/VIPHala-Bold.otf") format("opentype");font-weight:400 900;font-display:swap}';document.head.appendChild(_st)}catch(e){}
+/* الخطوط بتتحمّل بشكل غير متزامن: أول فريم بعد اختيار خط جديد كان بيترسم بالخط
+   البديل (عرض مختلف تمامًا: VIP Hala 880px قبل التحميل مقابل 989px بعده) وبيفضل
+   كده لحد أي إعادة رسم تانية. loadingdone بيرسم أول ما أي خط يخلص، وpreloadFont
+   بتستدعى وقت اختيار الخط نفسه. */
+try{document.fonts.addEventListener("loadingdone",function(){try{_rSig="";req()}catch(e){}})}catch(e){}
+function preloadFont(fam){
+ if(!fam)return;
+ try{document.fonts.load('900 40px "'+fam+'"').then(function(){try{_rSig="";req()}catch(e){}}).catch(function(){})}catch(e){}
+}
+window.preloadFont=preloadFont;
 /* أي خط مستورد اسمه فيه hala بيتسجّل كمان باسم VIP Hala Bold عشان الافتراضي يشتغل */
 function halaAlias(buf,fam){try{if(/hala/i.test(fam)&&fam!=="VIP Hala Bold"){document.fonts.add(new FontFace("VIP Hala Bold",buf));if(window.S&&S.fonts&&!S.fonts.includes("VIP Hala Bold"))S.fonts.push("VIP Hala Bold")}}catch(e){}}
 const FDB=()=>new Promise((res,rej)=>{const r=indexedDB.open("montage",1);r.onupgradeneeded=()=>r.result.createObjectStore("fd");r.onsuccess=()=>res(r.result);r.onerror=rej});
@@ -5300,7 +5310,7 @@ function fontPicker(c){
     row.textContent=n;row.title=n;
     row.onmouseenter=()=>{if(!on)row.style.background="#ffffff0f"};
     row.onmouseleave=()=>{if(!on)row.style.background="transparent"};
-    row.onclick=()=>{snap();c.p.font=n;req();o.remove();insp();toast("الخط: "+n)};
+    row.onclick=()=>{snap();c.p.font=n;preloadFont(n);req();o.remove();insp();toast("الخط: "+n)};
     box.appendChild(row);
    });
    if(!fams.length)box.innerHTML='<div style="color:#8b9bb8;font-size:12px;padding:10px">مفيش خطوط بالبحث ده</div>';
