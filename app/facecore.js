@@ -7,7 +7,7 @@
  const LIPS_IN=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
  let fl=null,loading=null,err=null;
  const base=()=>document.baseURI;
- const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
+ const MPB=(window.MP_BASE||"./vendor/mp/");
  async function init(){
   if(fl)return fl; if(loading)return loading;
   loading=(async()=>{

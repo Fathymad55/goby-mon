@@ -4,7 +4,7 @@
    النتيجة بتتحول canvas شفاف بيتحط مكان الصورة، فالمعاينة
    والتصدير بياخدوا نفس النتيجة من غير أي مسار خاص.
    ========================================================== */
-const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
+const MPB=(window.MP_BASE||"./vendor/mp/");
 let _mpP=null;
 function mpLoad(){
  if(_mpP)return _mpP;

@@ -7775,7 +7775,7 @@ html body #tl #names{width:max(176px,var(--namew,0px))!important;min-width:176px
  const LIPS_IN=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
  let fl=null,loading=null,err=null;
  const base=()=>document.baseURI;
- const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
+ const MPB=(window.MP_BASE||"./vendor/mp/");
  async function init(){
   if(fl)return fl; if(loading)return loading;
   loading=(async()=>{
@@ -9050,7 +9050,7 @@ if(!tlgestTry()){
    بدقته الأصلية (حد أقصى 1280). الكروما كي موجود أصلا في خصائص الكليب (P.key) ويشتغل بعد العزل. */
 (function(){
  const VM={};let segP=null;
- const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
+ const MPB=(window.MP_BASE||"./vendor/mp/");
  const AW=384;
  async function getSeg(){if(segP)return segP;
   segP=(async()=>{const {M}=await mpLoad();const fs=await M.FilesetResolver.forVisionTasks(MPB+"wasm");

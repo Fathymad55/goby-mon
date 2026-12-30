@@ -3,7 +3,7 @@
    بدقته الأصلية (حد أقصى 1280). الكروما كي موجود أصلا في خصائص الكليب (P.key) ويشتغل بعد العزل. */
 (function(){
  const VM={};let segP=null;
- const MPB=(window.MP_BASE||"https://goby-app.pages.dev/mp/");
+ const MPB=(window.MP_BASE||"./vendor/mp/");
  const AW=384;
  async function getSeg(){if(segP)return segP;
   segP=(async()=>{const {M}=await mpLoad();const fs=await M.FilesetResolver.forVisionTasks(MPB+"wasm");
