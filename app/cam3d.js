@@ -354,6 +354,9 @@ const CAM3=(()=>{
    if(el.id==="cam3P"){
     const leftOf=Math.round(r.left)-W-8;
     if(leftOf>=8){ L=leftOf; H=Math.min(H,Math.round(window.innerHeight-T-8)) }
+    /* مفيش مساحة على الشمال: بنحصر اللوحة في المساحة الفاضية ونصغّر عرضها بدل ما تقعد
+       فوق لوحة الخصائص وتمنع الكليك عليها */
+    else{ W=Math.min(W,Math.max(150,Math.round(r.left)-16)); L=8 }
    }
    el.style.left=L+"px";el.style.top=T+"px";
    el.style.right="auto";el.style.bottom="auto";
