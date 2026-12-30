@@ -1,6 +1,20 @@
 window.BUILD_VERSION="0.99.472";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
+
+/* ===== أولوية التفاعل: الشغل الخلفي يسيب الطريق لأول دوسة =====
+   ~12 لوب خلفي (مصغّرات، معاينات، حرّاس layout) شغالين على الطول، كل واحد 40–160 مللي،
+   فدوسة play بتستنى في الطابور. العلامة دي بتتحدد مع أي تفاعل (pointerdown/keydown/play)
+   وبتفضل 500 مللي، وكل لوب خلفي بيشوفها ويأجّل نفسه دورة. العلامة بتتشال بالوقت لوحدها
+   فمفيش لوب بيفضل واقف. */
+window.__GM_URGENT=0;
+window.__GM_URG_MARK=function(){try{window.__GM_URGENT=performance.now()+500}catch(e){}};
+window.__GM_URG=function(){try{return performance.now()<window.__GM_URGENT}catch(e){return false}};
+try{
+ ['pointerdown','keydown','wheel','touchstart'].forEach(function(ev){
+  window.addEventListener(ev,function(){window.__GM_URG_MARK()},{capture:true,passive:true});
+ });
+}catch(e){}
 try{window.__gobySessionStart=window.__gobySessionStart||Date.now()}catch(e){}
 const VERSION=(window.BUILD_VERSION||"0.0.0");
 const S={w:1920,h:1080,dur:12,t:0,playing:false,zoom:80,sel:null,msel:[],defDur:5,prop:null,uid:1,q:.5,loop:false,fonts:["Cairo Black","Cairo","Tajawal","Amiri","Noto Naskh Arabic","Almarai","Reem Kufi","Noto Kufi Arabic","Arial"],
@@ -536,7 +550,7 @@ function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.
   const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=((c.p.vol!=null)?c.p.vol:(c.type==="audio"?.5:1))*(c.p.gain??1);if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=t0c+rem*q/(N-1);cv2[q]=(c.p.vol??.5)*(c.p.gain??1)*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);var _o=g;if(c.p.pan){var _pn=a.createStereoPanner();_pn.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_pn);_o=_pn}_o.connect(dest||(typeof audTrack==="function"?audTrack(c.track).g:a.destination));if(dest)g.connect(a.destination.constructor?dest:dest);
   const when=a.currentTime+Math.max(0,c.start-S.t),off=Math.max(0,S.t-c.start)+(c.p.in||0);s.start(when,off*(c.p.speed||1),Math.max(.01,(c.dur-Math.max(0,S.t-c.start))*(c.p.speed||1)));srcs.push(s)}}
 function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[]}
-function play(){if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();try{if(window.audStartMeter)audStartMeter()}catch(e){}loop()}
+function play(){try{if(window.__GM_URG_MARK)window.__GM_URG_MARK()}catch(e){}if(S.playing)return;if(S.t>=S.dur-.01)S.t=0;S.playing=true;t0=performance.now();tStart=S.t;startAudio();try{if(window.audStartMeter)audStartMeter()}catch(e){}loop()}
 function pause(){S.playing=false;stopAudio();try{if(window.audStopMeter)audStopMeter()}catch(e){}S.clips.forEach(c=>c.el?.pause?.());cancelAnimationFrame(raf);req()}
 function FPS(){return +(localStorage.montage_fps||30)}
 function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(performance.now()-t0)/1000;
@@ -1371,6 +1385,8 @@ function _thumbIdleNow(){
  setTimeout(_thumbDrain,16)
 }
 function _thumbFlush(){_thumbTimer=0;if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
+ /* مصغّر واحد ممكن ياخد 84 مللي — بنأجّل الدفعة كلها لو المستخدم لسه بيدوس */
+ if(window.__GM_URG&&window.__GM_URG()){_thumbTimer=setTimeout(_thumbFlush,150);return}
  const t0=performance.now();
  while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();try{it[1](it[0].getContext("2d"),96)}catch(e){}}
  if(_thumbQ.length)_thumbTimer=setTimeout(_thumbFlush,0);else _thumbQ=null}
@@ -4098,7 +4114,12 @@ function logoStart(){
  document.title=APPNAME;
  const cv=document.getElementById("logo3d");
  if(cv){const g=cv.getContext("2d"),t0=performance.now();
-  const tick=()=>{logoFrame(g,cv.width,(performance.now()-t0)/1000);cv._raf=requestAnimationFrame(tick)};
+  /* الشعار بيرسم كل فريم (45–114 مللي للفريم). أثناء التفاعل بينزل لـ10 فريم/ثانية
+     بدل 60 — نفس الحركة، بس مش بيزاحم دوسة المستخدم. */
+  let _lLast=-1e9;
+  const tick=(now)=>{now=now||performance.now();
+   if(!(window.__GM_URG&&window.__GM_URG())||now-_lLast>100){_lLast=now;logoFrame(g,cv.width,(performance.now()-t0)/1000)}
+   cv._raf=requestAnimationFrame(tick)};
   if(!matchMedia("(prefers-reduced-motion: reduce)").matches)tick();else logoFrame(g,cv.width,0)}
  try{const ic=document.createElement("canvas");ic.width=ic.height=128;logoFrame(ic.getContext("2d"),128,1.2);
   const l=document.querySelector('link[rel="icon"]')||document.head.appendChild(Object.assign(document.createElement("link"),{rel:"icon"}));l.href=ic.toDataURL("image/png")}catch(e){}
