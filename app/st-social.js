@@ -54,6 +54,9 @@
   for(const w of words){const test=line?line+" "+w:w;if(x.measureText(test).width>W-pad*2){lines.push(line);line=w}else line=test}
   if(line)lines.push(line);
   let ty=H*(p.fmt==="story"?.42:.46);
+  /* ستايل «مقسوم» بيرسم شريط عند 42–48% من الارتفاع. في 1:1 العنوان كان بيبدأ عند 0.46H
+     فالشريط بيقطعه نصين. بننزّل أول سطر تحت الشريط + مسافة عنوان كاملة. */
+  if(p.style==="split"){const bandEnd=H*.48;ty=Math.max(ty,bandEnd+tsize*1.15)}
   const gradTxt=()=>{const g=x.createLinearGradient(0,ty-tsize,0,ty);g.addColorStop(0,"#ffffff");g.addColorStop(1,"#ffffffdd");return g};
   lines.slice(0,4).forEach((l,i)=>{
    x.save();

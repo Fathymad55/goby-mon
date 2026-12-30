@@ -30,6 +30,8 @@
   let q;try{q=JSON.parse(JSON.stringify(p||{}))}catch(e){q=Object.assign({},p)}
   if("w" in q||"h" in q){q.w=W;q.h=H}
   if("aspect" in q)q.aspect=W>H*1.2?"16:9":H>W*1.2?"9:16":"1:1";
+  /* إرشادات الأمان/الشبكة إرشادات شاشة بس — عمرها ما تدخل الملف المصدَّر */
+  if("safe" in q)q.safe=0;
   if("fmt" in q)q.fmt=H>W*1.2?"story":W>H*1.2?"cover":"post";
   if(mode==="alpha"||mode==="qtrle"||mode==="chroma"){
    if("bgOn" in q)q.bgOn=0;

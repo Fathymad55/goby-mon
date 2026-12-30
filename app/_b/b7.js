@@ -544,7 +544,10 @@ STU.exportPNG=async function(){
  if(!this.sz&&this.syncSz)this.syncSz();
  let full=this.cv;
  if(this.sz){full=document.createElement("canvas");full.width=this.sz.w;full.height=this.sz.h}
- this.tool.render(full,this.params,this.t,{dur:this.dur});
+ /* الـPNG بيتصدّر من this.params مباشرة (مش من patched)، فلازم نشيل إرشادات الأمان هنا كمان */
+ let _p=this.params;
+ try{_p=JSON.parse(JSON.stringify(this.params||{}));if('safe' in _p)_p.safe=0;if('grid' in _p)_p.grid=0;}catch(e){_p=this.params}
+ this.tool.render(full,_p,this.t,{dur:this.dur});
  const ok=await stExportPNG(full,"studio-"+(this.tool.id)+"-"+Math.round(this.t*100)+".png");
  if(typeof toast==="function")toast(ok?"اتصدّرت صورة PNG":"التصدير فشل — جرّب تاني");
 };
@@ -2090,6 +2093,8 @@ function ui(h, ctx) {
   let q;try{q=JSON.parse(JSON.stringify(p||{}))}catch(e){q=Object.assign({},p)}
   if("w" in q||"h" in q){q.w=W;q.h=H}
   if("aspect" in q)q.aspect=W>H*1.2?"16:9":H>W*1.2?"9:16":"1:1";
+  /* إرشادات الأمان/الشبكة إرشادات شاشة بس — عمرها ما تدخل الملف المصدَّر */
+  if("safe" in q)q.safe=0;
   if("fmt" in q)q.fmt=H>W*1.2?"story":W>H*1.2?"cover":"post";
   if(mode==="alpha"||mode==="qtrle"||mode==="chroma"){
    if("bgOn" in q)q.bgOn=0;
