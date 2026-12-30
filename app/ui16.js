@@ -447,7 +447,9 @@
       document.body.classList.toggle("u-noanim", !+SET.anim);
       if (window.S) { try { S.vol = +SET.vol; S.mute = !!+SET.mute; } catch (e) {} }
       try { if (typeof pqSet === "function" && Math.abs((window.S ? S.q : 0) - SET.quality) > 0.01) pqSet(+SET.quality, true); } catch (e) {}
-      try { applyExport(); } catch (e) {}
+      /* إعدادات التصدير مش بتتطبق من هنا: applySet بتتنادى كل ٩٠٠ مللي، وكانت
+         بترجّع خانات نافذة التصدير (المدى، الجودة، المقاس) لقيم الإعدادات كل
+         أقل من ثانية، فتلمس شغل المستخدم. بتتطبق مرة واحدة عند فتح النافذة. */
       try {
         if (typeof lang !== "undefined" && lang && SET.lang !== lang) {
           var bl = byId("bLang"); if (bl) bl.click();
