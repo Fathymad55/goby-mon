@@ -175,8 +175,39 @@
   x.fillStyle="rgba(10,19,31,.28)";x.fillRect(0,0,W,H)}
  function warmOsm(pts,W,H){const key=pts.map(q=>q[0].toFixed(2)+q[1].toFixed(2)).join("|");if(window.__geoWarm===key)return;window.__geoWarm=key;let n=0;
   for(const z of [5,6,7,8,9,10]){for(const q of pts){const nn=Math.pow(2,z),tx=Math.floor((q[0]+180)/360*nn),my=merY(q[1]),ty=Math.floor((180-my)/360*nn);for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){if(n++>260)return;gtile(z,tx+dx,ty+dy)}}}}
+ /* أسماء الدول العربية للخريطة الأساسية — الخريطة كانت بتطلع سادة من غير أسماء،
+    والاسم العربي بيفرّق كتير للمشاهد اللي بيتفرج مش بيقرا خرايط.
+    المركز بيتحسب مرة واحدة وبيتخزن (مركز مساحة أكبر حلقة) عشان الرسم يفضل سريع. */
+ const ARN={Egypt:"مصر","Saudi Arabia":"السعودية",Sudan:"السودان","South Sudan":"جنوب السودان",Libya:"ليبيا",Ethiopia:"إثيوبيا",Eritrea:"إريتريا",Djibouti:"جيبوتي",Somalia:"الصومال",Somaliland:"صوماليلاند",Kenya:"كينيا",Uganda:"أوغندا",Chad:"تشاد","Central African Republic":"أفريقيا الوسطى","Democratic Republic of the Congo":"الكونغو الديمقراطية",Yemen:"اليمن",Jordan:"الأردن",Israel:"إسرائيل",Palestine:"فلسطين",Lebanon:"لبنان",Syria:"سوريا",Iraq:"العراق",Iran:"إيران",Turkey:"تركيا",Greece:"اليونان",Cyprus:"قبرص","Northern Cyprus":"شمال قبرص"};
+ const CCT={};
+ function cCenter(c){
+  if(CCT[c.n])return CCT[c.n];
+  let best=null,ba=0;
+  for(const r of c.r){let a=0,b=1e9,d=-1e9,e=1e9,f=-1e9;
+   r.forEach(q=>{a=Math.max(a,(q[0]-r[0][0])*(q[1]-r[0][1]));b=Math.min(b,q[0]);d=Math.max(d,q[0]);e=Math.min(e,q[1]);f=Math.max(f,q[1])});
+   const ar=(d-b)*(f-e);if(ar>ba){ba=ar;best={r,bb:[b,e,d,f]}}}
+  if(!best){CCT[c.n]=null;return null}
+  /* مركز المساحة (shoelace) على أكبر حلقة — أدق من مركز المستطيل */
+  const r=best.r;let cx=0,cy=0,A=0;
+  for(let i=0;i<r.length;i++){const p1=r[i],p2=r[(i+1)%r.length];const f2=(p1[0]*p2[1]-p2[0]*p1[1]);A+=f2;cx+=(p1[0]+p2[0])*f2;cy+=(p1[1]+p2[1])*f2}
+  if(Math.abs(A)<1e-9){cx=(best.bb[0]+best.bb[2])/2;cy=(best.bb[1]+best.bb[3])/2}else{cx/=(3*A);cy/=(3*A)}
+  CCT[c.n]={lon:cx,lat:cy,bb:best.bb};return CCT[c.n];
+ }
  function drawBase(x,W,H,k,X,Y,sp){x.fillStyle="#0a131f";x.fillRect(0,0,W,H);
   if(window.GEO_NE&&!window.__NOC)for(const c of GEO_NE){x.fillStyle="#1c2d3e";x.strokeStyle="#3d5873";x.lineWidth=1.4*k;x.lineJoin="round";for(const r of c.r){x.beginPath();r.forEach((q,i)=>i?x.lineTo(X(q[0]),Y(q[1])):x.moveTo(X(q[0]),Y(q[1])));x.closePath();x.fill();x.stroke()}}
+  /* أسماء الدول — بتترسم قبل أي حاجة تانية، وبتتخطى لو مش داخلة أو هتتراكب */
+  if(window.GEO_NE&&!window.__NON&&!window.__NOG){const taken=[];
+   for(const c of GEO_NE){const nm=ARN[c.n];if(!nm)continue;const ct=cCenter(c);if(!ct)continue;
+    const bx0=X(ct.bb[0]),bx1=X(ct.bb[2]),by0=Y(ct.bb[3]),by1=Y(ct.bb[1]);
+    const bw=bx1-bx0,bh=by1-by0;if(bw<70*k||bh<44*k)continue;
+    const px=X(ct.lon),py=Y(ct.lat);if(px<-40*k||px>W+40*k||py<20*k||py>H-20*k)continue;
+    const sz=Math.max(17*k,Math.min(34*k,bw*.055));x.font=F(sz,600);x.direction="rtl";x.textAlign="center";x.textBaseline="middle";
+    const tw=x.measureText(nm).width,hh=sz*1.25,r=[px-tw/2-8*k,py-hh/2-4*k,px+tw/2+8*k,py+hh/2+4*k];
+    if(taken.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))continue;
+    taken.push(r);
+    x.fillStyle="rgba(0,0,0,.55)";for(const[a,b2] of [[-1,0],[1,0],[0,-1],[0,1]])x.fillText(nm,px+a,py+b2);
+    x.fillStyle="#93a8bd";x.fillText(nm,px,py)}
+  }
   if(window.__NOG)return;const st=nice(sp/6);x.strokeStyle="rgba(120,150,180,.12)";x.lineWidth=1*k;x.beginPath();const lo0=Math.floor((-180)/st)*st;
   for(let lo=Math.floor((vx0(X,W))/st)*st;lo<=vx1(X,W);lo+=st){x.moveTo(X(lo),0);x.lineTo(X(lo),H)}
   for(let la=Math.floor(vlat(Y,H,1)/st)*st;la<=vlat(Y,0,1);la+=st){x.moveTo(0,Y(la));x.lineTo(W,Y(la))}x.stroke()}
@@ -199,7 +230,7 @@
   // أي مرحلة وأي جزء
   let acc=0,li=0,lf=0;for(let i=0;i<legs.length;i++){if(D<=acc+legs[i].km||i===legs.length-1){li=i;lf=Math.max(0,Math.min(1,(D-acc)/legs[i].km));break}acc+=legs[i].km}
   const done=D>=tot-1e-9,allPts=[];legs.forEach(l=>l.geo.forEach(q=>allPts.push(q)));
-  const fit=fitView(allPts,W,H,1.45);const head=ptAt(legs[li].geo,cums[li],lf);
+  const fit=fitView(allPts,W,H,1.9);const head=ptAt(legs[li].geo,cums[li],lf);
   let cam=fit;if(p.cam==="follow"){const ext=legs.map(l=>{const f=fitView(l.geo,W,H,1);return f.sp});const avg=ext.reduce((a,b)=>a+b,0)/ext.length;const fsp=Math.max(.04,Math.min(fit.sp,avg*1.6));
    const fol={cx:head[0],cy:merY(head[1]),sp:fsp};const b1=sm(prog(t,t0,t0+1.2))*(1-sm(prog(t,dur-1.2,dur-.2)));
    cam={cx:lerp(fit.cx,fol.cx,b1),cy:lerp(fit.cy,fol.cy,b1),sp:Math.exp(lerp(Math.log(fit.sp),Math.log(fol.sp),b1))}}
