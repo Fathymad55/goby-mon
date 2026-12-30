@@ -20,7 +20,8 @@ var LSK="goby.narr17";
 var DEF={mode:"rec",prov:"gtts",gkey:"",gvoice:"Charon",
  gstyle:"اقرأ بالعامية المصرية بنبرة وثائقية واضحة، من غير مبالغة",
  glang:"ar",lurl:"http://127.0.0.1:3901",lvoice:"M1",lmodel:"tts",
- mic:"",ns:true,ec:true,agc:false,norm:true,play:true,cd:0,cap:true,duck:false,duckLvl:0.35};
+ mic:"",ns:true,ec:true,agc:false,norm:true,play:true,cd:0,cap:true,duck:false,duckLvl:0.35,
+ where:"cursor"};
 var ST=load();
 function load(){var o={};try{o=JSON.parse(localStorage.getItem(LSK)||"{}")||{}}catch(e){o={}}
  var r={},k;for(k in DEF)r[k]=(o[k]===undefined?DEF[k]:o[k]);return r}
@@ -28,7 +29,11 @@ function save(){try{localStorage.setItem(LSK,JSON.stringify(ST))}catch(e){}}
 var GAP=0.18;                    /* سكتة قصيرة بين جمل التوليد */
 
 /* ================= أدوات صغيرة ================= */
-function $(s,r){return (r||document).querySelector(s)}
+/* البحث جوّه لوحة التعليق الأول: موديول تاني (noise.js) بيستخدم نفس الـid
+   (#nrBox و#nrGo) جوّه المفتّش، فـdocument.querySelector كان بيرجّع زرّ «نقّي الصوت»
+   بدل زرّ التسجيل بعد أول تسجيل — فالزر ما كانش بيتغيّر لـ«وقّف التسجيل»
+   والعدّاد ما كانش بيتحدّث. البحث من جوّه OV بيخلّينا نكلّم عناصرنا إحنا. */
+function $(s,r){var sc=r||OV;if(sc&&sc.querySelector){var e=sc.querySelector(s);if(e)return e}return document.querySelector(s)}
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function nf(x,d){d=d==null?1:d;x=isFinite(x)?x:0;return x.toFixed(d)}
@@ -337,7 +342,27 @@ function syncCaps(){
 }
 
 /* ================= التسجيل المباشر من المايك ================= */
-var R={on:false,stream:null,mr:null,chunks:[],t0:0,start:0,an:null,raf:0,played:false,levels:[],mime:"",node:null};
+var R={on:false,stream:null,mr:null,chunks:[],t0:0,start:0,an:null,raf:0,played:false,levels:[],mime:"",node:null,
+ endAt:0,cancel:false,scene:""};
+/* المشهد اللي التعليق هيتسجل عليه: الكليب المحدد، وإلا الكليب اللي تحت المؤشر */
+function sceneTarget(){
+ var c=null,k;
+ try{if(S.sel!=null&&typeof clipById==="function")c=clipById(S.sel)}catch(e){}
+ if(!c||c.type==="audio"){
+  c=null;
+  try{var t=+S.t||0,list=S.clips||[];
+   for(k=0;k<list.length;k++){var x=list[k];if(!x||x.type==="audio")continue;
+    if(t>=x.start-.001&&t<=x.start+(x.dur||0)+.001){c=x;break}}
+  }catch(e){}
+ }
+ if(!c)return null;
+ return {clip:c,start:Math.max(0,+c.start||0),end:Math.max(0,(+c.start||0)+(+c.dur||0)),name:c.name||"مشهد"};
+}
+function sceneLabel(){
+ var t=sceneTarget();
+ if(!t)return "مفيش مشهد محدد — حدد كليب في التايم لاين أو حط المؤشر عليه";
+ return t.name+" · "+tfmt(t.start)+" → "+tfmt(t.end)+" ("+nf(t.end-t.start,1)+"ث)";
+}
 function stopStream(){
  try{if(R.node)R.node.disconnect()}catch(e){}
  try{if(R.stream)R.stream.getTracks().forEach(function(t){t.stop()})}catch(e){}
@@ -363,12 +388,18 @@ function paintGo(on){
 }
 function paintMeter(db,pk){
  var bar=$("#nrLvl"),tx=$("#nrDb");
+ var pct=Math.max(0,Math.min(100,(db+60)/60*100));
+ var col=(db>-2?"#e0564a":(db>-10?"#e6b23c":"#3ecf8e"));
  if(bar){
-  var pct=Math.max(0,Math.min(100,(db+60)/60*100));
   bar.style.width=pct.toFixed(1)+"%";
   bar.style.background=(db>-2?"#e0564a":(db>-10?"#e6b23c":"var(--ac,#3ecf8e)"));
  }
  if(tx)tx.textContent=(db<=-59.5?"-∞":nf(db,0))+" dB";
+ /* نفس المؤشر في الشريط العائم (اللي بيبان وقت التسجيل والمشروع شغال) */
+ var fb=$("#nrFLvl");
+ if(fb){fb.style.width=pct.toFixed(1)+"%";fb.style.background=col}
+ var fd=$("#nrFDb");
+ if(fd)fd.textContent=(db<=-59.5?"-∞":nf(db,0))+" dB";
 }
 function paintWave(){
  var cv=$("#nrWave");if(!cv)return;
@@ -395,7 +426,15 @@ function meterLoop(){
   var rms=Math.sqrt(sum/buf.length),db=20*Math.log10(Math.max(1e-6,rms));
   R.levels.push(pk);if(R.levels.length>240)R.levels.shift();
   paintMeter(db,pk);paintWave();
-  var tt=$("#nrTimer");if(tt)tt.textContent=tfmt((performance.now()-R.t0)/1000);
+  var secs=(performance.now()-R.t0)/1000;
+  var tt=$("#nrTimer");if(tt)tt.textContent=tfmt(secs);
+  var ft=$("#nrFTimer");if(ft)ft.textContent=tfmt(secs);
+  /* تسجيل مربوط بمشهد: بيقف لوحده عند آخر المشهد */
+  if(R.endAt>0){
+   var cur=R.start+secs;
+   try{if(S.playing&&+S.t>0)cur=+S.t}catch(e){}
+   if(cur>=R.endAt-0.02){stopRec();return}
+  }
   R.raf=requestAnimationFrame(frame);
  }
  frame();
@@ -407,6 +446,11 @@ async function startRec(){
  if(R.on)return;
  var miss=ensureGlobals();
  if(miss.length)return msg("المحرر مش جاهز لسه ("+miss.join("، ")+")");
+ var tgt=null;
+ if(ST.where==="scene"){
+  tgt=sceneTarget();
+  if(!tgt)return msg("مفيش مشهد محدد — حدد كليب في التايم لاين أو حط المؤشر عليه الأول");
+ }
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return msg("المتصفح ده مش بيدعم المايك");
  try{
   msg("بيطلب إذن المايك…");
@@ -430,12 +474,19 @@ async function startRec(){
   R.mr.onstop=finishRec;
   var cd=+ST.cd||0;
   for(var k=cd;k>0;k--){msg("بيبدأ بعد "+k+"…");await new Promise(function(r){setTimeout(r,1000)})}
-  R.start=Math.max(0,S.t||0);
+  R.start=tgt?tgt.start:Math.max(0,S.t||0);
+  R.endAt=tgt?tgt.end:0;
+  R.scene=tgt?tgt.name:"";
+  R.cancel=false;
+  if(tgt){try{seek(tgt.start)}catch(e){try{S.t=tgt.start}catch(e2){}}}
   R.t0=performance.now();
   R.mr.start(250);
   R.on=true;paintGo(true);
+  if(OV)OV.classList.add("nrRec");            /* لوحة مصغّرة: المعاينة تفضل باينة */
+  var fa=$("#nrFAt");
+  if(fa)fa.textContent=tgt?("على "+tgt.name+" · "+tfmt(tgt.start)+"→"+tfmt(tgt.end)):"";
   if(ST.play){try{if(typeof play==="function"){play();R.played=true}}catch(e){}}
-  msg("بيسجّل… اتكلم عادي. المؤشر بيتحرك لو «شغّل المشروع» مفعّل.");
+  msg(tgt?("بيسجّل على المشهد «"+tgt.name+"» — بيقف لوحده عند "+tfmt(tgt.end)):"بيسجّل… اتكلم عادي. المؤشر بيتحرك لو «شغّل المشروع» مفعّل.");
   meterLoop();
  }catch(e){
   var m=String((e&&e.message)||e);
@@ -452,14 +503,30 @@ function stopRec(){
  try{cancelAnimationFrame(R.raf)}catch(e){}
  try{if(R.mr&&R.mr.state!=="inactive")R.mr.stop()}catch(e){}
  if(R.played){try{if(typeof pause==="function")pause()}catch(e){}R.played=false}
+ if(OV)OV.classList.remove("nrRec");
  paintGo(false);
  msg("بيجهّز الكليب…");
+}
+/* إلغاء: نفس إيقاف التسجيل بس من غير ما يدخل كليب على التايم لاين */
+function cancelRec(){
+ if(!R.on){try{if(OV)OV.classList.remove("nrRec")}catch(e){}return}
+ R.cancel=true;
+ stopRec();
+ msg("بيتم إلغاء التسجيل…");
 }
 async function finishRec(){
  try{
   var blob=new Blob(R.chunks,{type:R.mime||"audio/webm"});
   R.chunks=[];
   stopStream();
+  if(R.cancel){                                    /* إلغاء: مفيش كليب */
+   R.cancel=false;R.endAt=0;R.scene="";
+   paintMeter(-100,0);
+   try{if(OV)OV.classList.remove("nrRec")}catch(e){}
+   msg("اتلغى التسجيل — مفيش كليب على التايم لاين");
+   say("اتلغى التسجيل");
+   return;
+  }
   if(!blob.size)throw new Error("مفيش صوت اتسجّل — اتأكد إن المايك شغال");
   var buf=await decodeBytes(await blob.arrayBuffer());
   if(!buf||!buf.duration||buf.duration<0.15)throw new Error("التسجيل قصير جدًا");
@@ -470,11 +537,15 @@ async function finishRec(){
   try{if(typeof revealClip==="function")revealClip(clip)}catch(e){}
   try{buildTL();insp();req()}catch(e){}
   var extra=g?(" — الجهارة اتظبطت "+nf(20*Math.log10(g),1)+" dB"):"";
-  msg("تم ✓ "+nf(buf.duration,1)+" ثانية على مسار الصوت عند "+tfmt(R.start)+extra);
+  var sc=R.scene?(" على المشهد «"+R.scene+"»"):"";
+  msg("تم ✓ "+nf(buf.duration,1)+" ثانية على مسار الصوت عند "+tfmt(R.start)+sc+extra);
   say("التعليق دخل التايم لاين ("+nf(buf.duration,1)+"ث)");
   paintMeter(-100,0);
+  R.endAt=0;R.scene="";
  }catch(e){
   msg("فشل: "+String((e&&e.message)||e));
+  R.endAt=0;R.scene="";
+  try{if(OV)OV.classList.remove("nrRec")}catch(_){}
  }
 }
 
@@ -517,6 +588,21 @@ function css(){
  ".nrHr{height:1px;background:var(--ln,#333940);margin:12px 0}",
  ".nrHd{font-size:12px;font-weight:800;color:var(--tx,#e9ecef);margin:2px 0 4px}",
  "#nrSyncRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
+/* الشريط العائم وقت التسجيل: اللوحة بتتصغّر عشان المعاينة تفضل باينة والمستخدم يتكلم على الصورة */
+"#nrFloat{display:none}",
+"#nrOv.nrRec{background:transparent;pointer-events:none;align-items:flex-end;justify-content:center;padding:0 0 16px}",
+"#nrOv.nrRec #nrBox{display:none}",
+"#nrOv.nrRec #nrFloat{display:flex;pointer-events:auto;align-items:center;gap:10px;background:#14171bee;border:1px solid #3a4149;border-radius:14px;padding:8px 12px;box-shadow:0 12px 34px #000b;color:#e9ecef;font:13px/1.4 Cairo,Tajawal,system-ui,sans-serif;direction:rtl;max-width:min(720px,96vw);flex-wrap:wrap;justify-content:center}",
+"#nrFloat .nrFDot{width:10px;height:10px;border-radius:50%;background:#e0564a;animation:nrBlink 1.1s infinite}",
+"@keyframes nrBlink{50%{opacity:.25}}",
+"#nrFTimer{font:700 15px ui-monospace,monospace;min-width:68px;text-align:center}",
+"#nrFMeter{width:150px;height:10px;border-radius:99px;background:#0f1114;border:1px solid #333940;overflow:hidden}",
+"#nrFLvl{display:block;height:100%;width:0;background:#3ecf8e;transition:width .06s linear}",
+"#nrFDb{font:700 11.5px ui-monospace,monospace;color:#9aa2ac;min-width:56px;text-align:center}",
+"#nrFAt{font-size:11.5px;color:#9aa2ac}",
+"#nrFStop,#nrFCancel{background:#262a2f;border:1px solid #333940;color:#e9ecef;border-radius:9px;padding:6px 12px;cursor:pointer;font:inherit;font-weight:700}",
+"#nrFStop{background:#e0564a;border-color:#e0564a;color:#fff}",
+"#nrFStop:hover{filter:brightness(1.06)}#nrFCancel:hover{border-color:#e0564a}",
  ".nrTag{font:700 10.5px Cairo,sans-serif;border-radius:6px;padding:2px 6px;background:#ffffff12;color:var(--mu,#9aa2ac)}"
  ].join("");
  document.head.appendChild(s);
@@ -549,7 +635,10 @@ function buildUI(){
  +'<div class="nrRow"><label>قبل التسجيل</label>'
  +'<select id="nrCD"><option value="0"'+(+ST.cd===0?" selected":"")+'>من غير عدّ</option><option value="3"'+(+ST.cd===3?" selected":"")+'>3 ثواني</option><option value="5"'+(+ST.cd===5?" selected":"")+'>5 ثواني</option></select>'
  +'<label style="min-width:auto"><input type="checkbox" id="nrPlay"'+(ST.play?" checked":"")+'> شغّل المشروع وأنا بسجّل</label></div>'
- +'<div class="nrRow"><label>المستوى</label><div id="nrMeter"><i id="nrLvl"></i></div><b id="nrDb" dir="ltr" style="min-width:64px;text-align:center">-∞ dB</b></div>'
+ +'<div class="nrRow"><label>مكان التسجيل</label>'
++'<select id="nrWhere"><option value="cursor"'+(ST.where!=="scene"?" selected":"")+'>عند مكان المؤشر</option><option value="scene"'+(ST.where==="scene"?" selected":"")+'>على المشهد المحدد</option></select></div>'
++'<div class="nrNote" id="nrSceneInfo" style="margin:2px 0 6px"></div>'
++'<div class="nrRow"><label>المستوى</label><div id="nrMeter"><i id="nrLvl"></i></div><b id="nrDb" dir="ltr" style="min-width:64px;text-align:center">-∞ dB</b></div>'
  +'<canvas id="nrWave" width="720" height="64"></canvas>'
  +'<div class="nrRow"><button id="nrGo" class="nrPri">● ابدأ التسجيل</button><span id="nrTimer">00:00.0</span>'
  +'<span style="color:var(--mu,#9aa2ac);font-size:11.5px">بيتحط على مسار الصوت عند مكان المؤشر</span></div>'
@@ -577,7 +666,11 @@ function buildUI(){
  +'<div id="nrSyncRow"><b class="nrHd" style="margin:0">مزامنة</b>'
  +'<button id="nrSync">زامن الكابشن مع الصوت المحدد</button>'
  +'<span style="color:var(--mu,#9aa2ac);font-size:11.5px">اختار كليب الصوت (أو حط المؤشر فوقه) — الكابشن اللي فوقه هياخد بدايته ومدته</span></div>'
- +'</div>';
+ +'</div>'
+ +'<div id="nrFloat" dir="rtl"><i class="nrFDot"></i><b id="nrFTimer">00:00.0</b>'
+ +'<div id="nrFMeter"><i id="nrFLvl"></i></div><b id="nrFDb">-∞ dB</b>'
+ +'<button id="nrFStop" type="button">■ وقّف</button><button id="nrFCancel" type="button">✕ إلغاء</button>'
+ +'<span id="nrFAt"></span></div>';
  document.body.appendChild(OV);
  wireUI();
 }
@@ -608,8 +701,14 @@ function paintProv(){
 }
 function show(sel,on){var e=$(sel);if(e)e.style.display=on?"":"none"}
 function paintAt(){
- var e=$("#nrAt");if(!e)return;
- try{e.textContent="هيتحط عند "+tfmt(S.t||0)}catch(err){e.textContent=""}
+ var e=$("#nrAt");if(e){
+  try{e.textContent=ST.where==="scene"?"على المشهد المحدد":"هيتحط عند "+tfmt(S.t||0)}catch(err){e.textContent=""}
+ }
+ var si=$("#nrSceneInfo");
+ if(si){
+  if(ST.where==="scene"){si.textContent=sceneLabel();si.className="nrNote"+(sceneTarget()?"":" bad")}
+  else{si.textContent="التسجيل بيتحط عند مكان المؤشر، ولو «شغّل المشروع» مفعّل بيتكلم على الصورة وهي شغالة.";si.className="nrNote"}
+ }
 }
 function mode(m){
  ST.mode=m;save();
@@ -734,6 +833,9 @@ function wireUI(){
  for(i=0;i<seg.length;i++)seg[i].onclick=function(){mode(this.dataset.m)};
 
  $("#nrGo").onclick=function(){R.on?stopRec():startRec()};
+ $("#nrWhere").onchange=function(){ST.where=this.value;save();paintAt();msg("")};
+ $("#nrFStop").onclick=stopRec;
+ $("#nrFCancel").onclick=cancelRec;
  $("#nrMicR").onclick=function(){paintMics();msg("اتحدّثت قائمة الأمايك")};
  $("#nrMic").onchange=function(){ST.mic=this.value;save()};
  $("#nrNS").onchange=function(){ST.ns=this.checked;save()};
@@ -785,7 +887,7 @@ function open(){
 function close(){
  try{clearInterval(atTimer)}catch(e){}
  if(R.on)stopRec();
- if(OV)OV.classList.add("nrHide");
+ if(OV){OV.classList.remove("nrRec");OV.classList.add("nrHide")}
 }
 
 /* ================= أزرار الفتح في الواجهة ================= */
