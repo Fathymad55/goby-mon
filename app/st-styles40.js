@@ -398,5 +398,19 @@
    };
   }
  }catch(e){}
- window.STYLES40={list:function(){return S.map(function(s){return {id:s.id,name:s.n}})},defs:S,render:render,demo:DEMO,byId:byId};
+ /* ---- وسوم الستايل: بحث المكتبة بيفهمها (نص / دفع / آلة كاتبة / بولارويد / نعناعي) ---- */
+ var TAGCAM={push:'دفع',pull:'سحب',panUp:'بان لفوق',panDown:'بان لتحت',driftL:'انزياح شمال',driftR:'انزياح يمين',tilt:'ميل',breath:'تنفّس',static:'ثابت'};
+ var TAGREV={word:'كلمة كلمة',line:'سطر سطر',type:'آلة كاتبة',mask:'قناع',slideUp:'انزلاق'};
+ var TAGTAPE={none:'من غير ورق',torn:'ورق ممزق',polaroid:'بولارويد',kraft:'كرافت',glass:'زجاج',strip:'شريط',sheet:'ورقة',tape:'شريط لاصق',tag:'تاج',card:'كارت',poster:'بوستر',film:'فيلم',notebook:'دفتر',stamp:'ختم',bubble:'فقاعة',ribbon:'شريط حرير',cut:'حواف مقصوصة'};
+ var TAGPAL={navy:'كحلي',cream:'كريمي',gold:'ذهبي',dark:'داكن',steel:'ستيل',mint:'نعناعي',whatif:'ماذا لو',facts:'حقائق',songs:'أغاني',doc:'وثائقي',noir:'نوار',sky:'سماوي'};
+ function tagsOf(s){
+  var t=['نص','ستايل','text','style'];
+  if(TAGCAM[s.cam])t.push(TAGCAM[s.cam],s.cam);
+  if(TAGREV[s.rev])t.push(TAGREV[s.rev],s.rev);
+  if(TAGTAPE[s.paper])t.push(TAGTAPE[s.paper],s.paper);
+  if(TAGPAL[s.pal])t.push(TAGPAL[s.pal],s.pal);
+  t.push(s.cam==='static'?'ثابت':'حركة كاميرا');
+  return t;
+ }
+ window.STYLES40={list:function(){return S.map(function(s){return {id:s.id,name:s.n}})},defs:S,render:render,demo:DEMO,byId:byId,tags:tagsOf};
 })();
