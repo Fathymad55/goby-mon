@@ -1,0 +1,63 @@
+# بناء نسخة ويندوز ونشر التحديث على GitHub Releases.
+#
+# ليه هنا: بناء مثبّت NSIS بيتعمل على ويندوز نفسه (rcedit/NSIS محتاجين ويندوز
+# أو wine). الرنر ده ويندوز حقيقي، فالملف اللي بيطلع هو اللي المستخدم بينزّله.
+#
+# اللي بيتنشر: Goby-mon-<ver>-setup.exe + .blockmap + latest.yml
+# وده اللي electron-updater بيدوّر عليه.
+
+name: release-win
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "تنشر Release على GitHub؟"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: تثبيت الاعتماديات
+        run: npm install --no-audit --no-fund
+
+      - name: فحص رقم النسخة
+        run: node tools/version.mjs --check
+
+      - name: بناء المثبّت
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISH: ${{ (github.event_name == 'push') || (inputs.publish == true) }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then
+            node tools/build-win.mjs --publish
+          else
+            node tools/build-win.mjs
+          fi
+
+      - name: رفع الملفات
+        uses: actions/upload-artifact@v4
+        with:
+          name: goby-mon-win-${{ github.run_number }}
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+            release/build-info.json
+          retention-days: 30

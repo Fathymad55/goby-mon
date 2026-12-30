@@ -88,3 +88,76 @@ contextBridge.exposeInMainWorld("montageNative",{
   },
   onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}
 });
+
+/* ===== شارة التحديث التلقائي =====
+   main.js بيبعت "upd-state" من electron-updater، ومفيش واجهة في app/ بتقرا الحالة دي.
+   الشارة بتتبني هنا في الـpreload (بتشوف نفس الـDOM) عشان ما نلمسش ملفات المحاور.
+   الحالات: checking (مش بتظهر) · downloading (شريط تقدم) · ready (زرار إعادة تشغيل). */
+(function(){
+  try{
+    var TXT={
+      ar:{dl:"بينزّل تحديث",ready:"التحديث جاهز",hint:"هيتركّب لوحده لما تقفل البرنامج",go:"إعادة التشغيل الآن",later:"بعدين",failed:"التحديث فشل"},
+      en:{dl:"Downloading update",ready:"Update ready",hint:"It installs automatically when you quit",go:"Restart now",later:"Later",failed:"Update failed"}
+    };
+    function lang(){
+      try{var l=localStorage.getItem("goby.lang");if(l==="en"||l==="ar")return l}catch(e){}
+      try{if((document.documentElement.lang||"").indexOf("en")===0)return "en"}catch(e){}
+      return "ar";
+    }
+    var box=null,txtEl=null,barEl=null,goEl=null,laterEl=null;
+    function build(){
+      if(box||!document.body)return box;
+      var L=TXT[lang()];
+      box=document.createElement("div");box.id="gm-upd-badge";
+      box.setAttribute("dir",lang()==="en"?"ltr":"rtl");
+      box.style.cssText="position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:2147483000;"+
+        "display:none;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;"+
+        "background:#11161f;border:1px solid #2b3646;box-shadow:0 8px 24px rgba(0,0,0,.45);"+
+        "font:13px/1.5 system-ui,'Segoe UI',Tahoma,sans-serif;color:#e8eef7";
+      var col=document.createElement("div");
+      col.style.cssText="display:flex;flex-direction:column;gap:6px;min-width:200px";
+      txtEl=document.createElement("div");txtEl.style.cssText="white-space:nowrap";
+      barEl=document.createElement("div");
+      barEl.style.cssText="height:3px;border-radius:2px;background:#22303f;overflow:hidden;display:none";
+      var inner=document.createElement("div");
+      inner.style.cssText="height:100%;width:0;background:#4c9ffe;transition:width .3s";
+      barEl.appendChild(inner);barEl._inner=inner;
+      col.appendChild(txtEl);col.appendChild(barEl);box.appendChild(col);
+      goEl=document.createElement("button");goEl.textContent=L.go;
+      goEl.style.cssText="display:none;padding:6px 10px;border-radius:8px;border:1px solid #3a6ea8;background:#1b2a3c;color:#e8eef7;font:inherit;cursor:pointer";
+      goEl.onclick=function(){try{goEl.disabled=true;goEl.textContent="…";ipcRenderer.invoke("upd-restart")}catch(e){}};
+      laterEl=document.createElement("button");laterEl.textContent=L.later;
+      laterEl.style.cssText="padding:6px 8px;border-radius:8px;border:1px solid #2b3646;background:transparent;color:#9fb0c6;font:inherit;cursor:pointer";
+      laterEl.onclick=function(){box.style.display="none"};
+      box.appendChild(goEl);box.appendChild(laterEl);
+      document.body.appendChild(box);
+      return box;
+    }
+    function show(st){
+      if(!st||!st.state)return;
+      var b=build();if(!b)return;
+      var L=TXT[lang()];
+      if(st.state==="downloading"){
+        b.style.display="flex";barEl.style.display="block";
+        goEl.style.display="none";laterEl.style.display="none";
+        var p=Math.max(0,Math.min(100,st.percent||0));
+        txtEl.textContent=L.dl+(st.version?" "+st.version:"")+" — "+p+"%";
+        barEl._inner.style.width=p+"%";
+      }else if(st.state==="ready"){
+        b.style.display="flex";barEl.style.display="none";
+        goEl.style.display="inline-block";laterEl.style.display="inline-block";
+        txtEl.textContent=L.ready+(st.version?" "+st.version:"")+" — "+L.hint;
+      }else if(st.state==="error"){
+        b.style.display="flex";barEl.style.display="none";
+        goEl.style.display="none";laterEl.style.display="inline-block";
+        txtEl.textContent=L.failed;
+      }else{
+        b.style.display="none";
+      }
+    }
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){build()});
+    ipcRenderer.on("upd-state",function(e,st){try{show(st)}catch(_){}});
+    /* للاختبار اليدوي من الـdevtools: gmUpdDemo("downloading",42) */
+    try{window.__gmUpdShow=show}catch(_){}
+  }catch(e){}
+})();

@@ -383,5 +383,20 @@
    defaults:function(){return {kind:'n01',title:DEMO.title,sub:DEMO.sub,tag:DEMO.tag,dur:6}},
    size:function(){return {w:1080,h:1920}}, render:render, ui:ui, destroy:function(){}});
  }catch(e){}
+ /* ---- عدّاد الاستخدام: أي ستايل بيتحط على التايم لاين بيتعد في قسم «الأكثر استخدامًا»
+    جوه مكتبة البريستس. العدّاد نفسه مخزّن في presets-lib.js (PLIB.styleUsed). ---- */
+ try{
+  if(window.STCLIP&&STCLIP.addToTimeline&&!STCLIP.__use40){
+   STCLIP.__use40=1;
+   var _addT=STCLIP.addToTimeline;
+   STCLIP.addToTimeline=function(proj){
+    var c=_addT.apply(this,arguments);
+    try{
+     if(c&&proj&&proj.tool==="styles40"&&proj.params&&window.PLIB&&PLIB.styleUsed)PLIB.styleUsed(proj.params.kind,c.id);
+    }catch(e){}
+    return c;
+   };
+  }
+ }catch(e){}
  window.STYLES40={list:function(){return S.map(function(s){return {id:s.id,name:s.n}})},defs:S,render:render,demo:DEMO,byId:byId};
 })();

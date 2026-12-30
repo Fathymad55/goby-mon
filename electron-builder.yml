@@ -1,0 +1,79 @@
+# electron-builder.yml — تغليف ويندوز (NSIS) + تحديث تلقائي تفاضلي
+#
+# الملف ده هو مصدر إعدادات البناء الوحيد. البناء بيتم بـ:
+#   node tools/build-win.mjs            (مثبّت .exe واحد في release/)
+#   node tools/build-win.mjs --publish  (نفس الملف + رفعه كـRelease على GitHub)
+#
+# رقم النسخة بييجي من app/version.json عن طريق package.json (tools/version.mjs).
+
+appId: com.fathymad55.gobymon
+productName: Goby mon
+copyright: "Fathy Ahmed"
+
+directories:
+  output: release
+  buildResources: build
+
+# اللي بيتحط جوه التطبيق. الملفات الثقيلة (أصول/فيندور/موديلات) بره الـasar
+# عشان تتضغط لوحدها، فأي تعديل في الكود مش بيعيد تنزيلها.
+files:
+  - package.json
+  - main.js
+  - preload.js
+  - rec-main.js
+  - narration-main.js
+  - tts.js
+  - voicestudio.js
+  - "app/**/*"
+  - "!app/**/*.bak"
+  - "!app/**/*.map"
+  - "!**/*.md"
+
+asar: true
+
+asarUnpack:
+  - "app/assets/**/*"
+  - "app/vendor/**/*"
+  - "app/models/**/*"
+  - "app/stock/**/*"
+  - "app/sound/**/*"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: app/3-icon-512.png
+  artifactName: "Goby-mon-${version}-setup.${ext}"
+  requestedExecutionLevel: asInvoker
+  # ffmpeg.exe بيتشحن في resources/ffmpeg — main.js بيدوّر عليه هناك.
+  extraResources:
+    - from: resources/ffmpeg
+      to: ffmpeg
+      filter:
+        - "**/*"
+
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: "Goby mon"
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  # التفاضلي: app.asar بيتخزن من غير ضغط، فأي تعديل في الكود
+  # بيكلّف حجم التعديل بس مش الملف كله.
+  differentialPackage: "store-asar"
+  artifactName: "Goby-mon-${version}-setup.${ext}"
+
+# مصدر التحديثات: Releases على GitHub. لازم الريبو يبقى عام
+# عشان التطبيق يقرا latest.yml من غير توكن.
+publish:
+  provider: github
+  owner: Fathymad55
+  repo: goby-mon
+  releaseType: release
+
+# electron-updater المستخدم في التطبيق 6.8.x — بيكتب خريطة v2 وهي اللي بيقراها.
+electronUpdaterCompatibility: ">=6.8.10"

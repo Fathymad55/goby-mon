@@ -8789,6 +8789,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
  var TABS=[["trans","انتقالات"],["in","دخولات"],["out","خروجات"],["anim","تحريك"],["pal","ألوان"]];
  var state={tab:"trans",q:"",sel:null,raf:0,t0:0};
  var ov=null,pv=null,pvg=null,pvName=null,grid=null,searchEl=null,tabEl=null,statEl=null,applyBtn=null;
+ var useBar=null,useRow=null,useNote=null;
 
  function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e}
  function transKeys(io){
@@ -8803,6 +8804,83 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   return out;
  }
  function palList(){return (window.PALETTES||[]).map(function(p,i){return {k:p.id||String(i),n:p.name,p:p,kind:"pal"}})}
+
+ /* ---- «الأكثر استخدامًا»: عدّاد استخدام حقيقي للستايلات الأربعين ----
+    العدّاد بيتخزن على الجهاز في localStorage (مفتاح لوحده: حفظ الإعدادات في ui16
+    بيكتب الأوبجكت كله، فأي مفتاح جواه بيتمسح مع أول حفظ)، وبيزيد مرة واحدة كل
+    ما ستايل يتحط على التايم لاين — من القسم ده أو من لوحة الأداة. */
+ var USE_KEY="goby.plib.use40",USE_MAX=8,LAST_CLIP=null;
+ function useMap(){try{var v=JSON.parse(localStorage.getItem(USE_KEY)||"{}");return v&&typeof v==="object"?v:{}}catch(e){return{}}}
+ function useSave(m){try{localStorage.setItem(USE_KEY,JSON.stringify(m))}catch(e){}}
+ function useCount(id){return +useMap()[id]||0}
+ function styleUsed(id,clipId){
+  if(!id)return;
+  /* القسم ولوحة الأداة الاتنين بينادوا على نفس الإضافة — الكليب الواحد بيتعد مرة */
+  if(clipId!=null){if(LAST_CLIP===clipId)return;LAST_CLIP=clipId}
+  var m=useMap();m[id]=(+m[id]||0)+1;useSave(m);
+  try{paintUsed()}catch(e){}
+ }
+ function usedList(){
+  var defs=(window.STYLES40&&window.STYLES40.defs)||[];
+  if(!defs.length)return [];
+  var m=useMap();
+  /* الأعلى استخدامًا الأول، ولو التعادل بيرجع لترتيب الأربعين */
+  return defs.map(function(s,i){return {id:s.id,n:s.n,c:+m[s.id]||0,i:i}})
+   .sort(function(a,b){return (b.c-a.c)||(a.i-b.i)})
+   .slice(0,USE_MAX);
+ }
+ function ensureStyles(){
+  if(window.STYLES40)return Promise.resolve(true);
+  if(window.__plibS40)return window.__plibS40;
+  var pr;
+  if(window.STU&&STU.loadTool)pr=STU.loadTool("styles40");
+  else pr=new Promise(function(res){
+   var s=document.createElement("script");s.src="st-styles40.js";s.async=true;
+   s.onload=function(){res(!!window.STYLES40)};s.onerror=function(){res(false)};
+   document.head.appendChild(s);
+  });
+  window.__plibS40=Promise.resolve(pr).then(function(ok){window.__plibS40=null;return ok});
+  return window.__plibS40;
+ }
+ function addStyle(id){
+  var tool=(window.STC&&STC.get)?STC.get("styles40"):null;
+  if(!tool){ensureStyles().then(function(ok){if(ok)addStyle(id);else toast&&toast("الستايلات مش متحمّلة")});return null}
+  var params={kind:id};
+  try{params=Object.assign({},tool.defaults?tool.defaults():{},{kind:id})}catch(e){}
+  var c=null;
+  try{c=window.STCLIP&&STCLIP.addToTimeline({tool:"styles40",params:params,dur:params.dur||6})}catch(e){}
+  if(!c){toast&&toast("مش قادر أضيف — التايم لاين لسه مش جاهز");return null}
+  styleUsed(id,c.id);
+  return c;
+ }
+ function paintUsed(){
+  if(!useRow)return;
+  var L=usedList();
+  if(!L.length){if(useBar)useBar.style.display="none";return}
+  useBar.style.display="";
+  useRow.innerHTML="";
+  var used=L.filter(function(x){return x.c>0}).length;
+  if(useNote)useNote.textContent=used?("أعلى "+L.length+" — بترتيب عدد المرات على التايم لاين"):("أول "+L.length+" من الـ٤٠ لحد ما تبدأ تستخدم");
+  var frag=document.createDocumentFragment();
+  L.forEach(function(it){
+   var b=el("button","position:relative;flex:none;display:flex;flex-direction:column;gap:4px;align-items:center;padding:6px;border-radius:12px;cursor:pointer;border:1px solid #ffffff22;background:linear-gradient(160deg,#1b2036,#0f1322);color:#dfe9ff;font:700 11px CairoSB,sans-serif");
+   var cv=document.createElement("canvas");cv.width=118;cv.height=66;
+   cv.style.cssText="width:118px;height:66px;border-radius:8px;background:#0d1117";
+   try{if(window.STYLES40&&STYLES40.render)STYLES40.render(cv,{kind:it.id,dur:6},2.4)}catch(e){}
+   b.appendChild(cv);
+   var nm=el("span","font-size:11px;line-height:1.3;text-align:center;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",it.n);
+   b.appendChild(nm);
+   if(it.c>0){
+    var bd=el("span","position:absolute;top:4px;inset-inline-start:4px;padding:1px 6px;border-radius:999px;background:#ffd166;color:#20180a;font:800 10px CairoSB,sans-serif;box-shadow:0 2px 6px #0008",it.c+"×");
+    b.appendChild(bd);
+   }
+   b.title=it.n+(it.c?(" — اتستخدمت "+it.c+" مرة"):" — لسه ما استخدمتش");
+   b.dataset.id=it.id;
+   b.onclick=function(){addStyle(it.id)};
+   frag.appendChild(b);
+  });
+  useRow.appendChild(frag);
+ }
 
  function items(){
   var q=state.q.trim();
@@ -8976,6 +9054,18 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   var x=el("button","padding:8px 14px;border-radius:10px;border:1px solid #ffffff26;background:#1b2230;color:#dfe9ff;cursor:pointer;font:700 12px CairoSB,sans-serif","إغلاق");
   x.onclick=close;head.appendChild(x);
   card.appendChild(head);
+  /* قسم «الأكثر استخدامًا» فوق المكتبة — الستايلات الأربعين اللي بتتستخدم كل يوم */
+  useBar=el("div","display:flex;flex-direction:column;gap:6px;padding:10px 14px 0;flex:none");
+  var uh=el("div","display:flex;align-items:center;gap:8px");
+  uh.appendChild(el("b","font-size:12.5px;color:#ffd166","الأكثر استخدامًا"));
+  useNote=el("span","font:700 10.5px CairoSB,sans-serif;color:#8fa3bf","");
+  useNote.id="plibUseNote";
+  uh.appendChild(useNote);
+  useBar.appendChild(uh);
+  useRow=el("div","display:flex;gap:8px;overflow:auto;padding-bottom:4px");
+  useRow.id="plibUse";
+  useBar.appendChild(useRow);
+  card.appendChild(useBar);
   tabEl=el("div","display:flex;gap:6px;padding:10px 14px;flex-wrap:wrap");
   TABS.forEach(function(t){
    var b=el("button","padding:8px 14px;border-radius:10px;border:1px solid #ffffff26;background:#131a2b;color:#cfdcf5;cursor:pointer;font:800 12px CairoSB,sans-serif",t[1]);
@@ -9000,14 +9090,16 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   ov.appendChild(card);
   document.body.appendChild(ov);
   setTab(tab||"trans");
+  if(window.STYLES40)paintUsed();
+  else{useRow.textContent="بيتحمّل…";ensureStyles().then(function(ok){if(ok)paintUsed();else if(useRow)useRow.textContent="مش قادر أحمّل الستايلات"})}
  }
  function close(){
   if(state.raf)cancelAnimationFrame(state.raf);
   state.raf=0;state.sel=null;
   if(ov){ov.remove();ov=null}
-  grid=null;pvg=null;
+  grid=null;pvg=null;useBar=null;useRow=null;useNote=null;
  }
- window.PLIB={open:open,close:close,state:state};
+ window.PLIB={open:open,close:close,state:state,styleUsed:styleUsed,used:usedList,addStyle:addStyle,useCount:useCount,USE_KEY:USE_KEY};
  /* زرار المكتبة في الشريط العلوي */
  function mount(){
   var top=document.getElementById("top");
