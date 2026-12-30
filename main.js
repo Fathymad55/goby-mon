@@ -80,8 +80,16 @@ app.whenReady().then(()=>{
     autoUpdater.on("download-progress",pr=>sendU({state:"downloading",percent:Math.round((pr&&pr.percent)||0),transferred:Math.round((pr&&pr.transferred)||0),total:Math.round((pr&&pr.total)||0),full:updFull}));
     autoUpdater.on("update-not-available",()=>sendU({state:"current",version:app.getVersion()}));
     autoUpdater.on("update-downloaded",i=>sendU({state:"ready",version:i&&i.version,full:updFull}));
-    autoUpdater.on("error",()=>{});
-    setTimeout(()=>{autoUpdater.checkForUpdates().catch(()=>{})},8000);
+    autoUpdater.on("error",e=>sendU({state:"error",message:String((e&&e.message)||e)}));
+    setTimeout(()=>{autoUpdater.checkForUpdates().catch(e=>sendU({state:"error",message:String((e&&e.message)||e)}))},8000);
+  }
+  /* عرض تجريبي لحالة التحديث: --upd-demo بيمرر نفس الحالات اللي electron-updater
+     بيبعتها، عشان نتأكد إن الشريط في الواجهة بيظهر من غير ما نستنى ريليز حقيقي. */
+  if(process.argv.indexOf("--upd-demo")>=0){
+    const demoU=st=>{try{if(win&&!win.isDestroyed())win.webContents.send("upd-state",st)}catch(e){}};
+    setTimeout(()=>demoU({state:"checking"}),1200);
+    setTimeout(()=>demoU({state:"downloading",version:"0.99.473",percent:42,transferred:18e6,total:42e6,full:410e6}),2600);
+    setTimeout(()=>demoU({state:"ready",version:"0.99.473",full:410e6}),5200);
   }
 });
 app.on("window-all-closed",()=>{if(process.platform!=="darwin")app.quit()});
@@ -89,8 +97,8 @@ app.on("activate",()=>{if(!win)createWin()});
 ipcMain.handle("win-min",()=>{try{win&&win.minimize()}catch(e){}return true});
 ipcMain.handle("win-max",()=>{try{if(win){win.isMaximized()?win.unmaximize():win.maximize()}}catch(e){}return true});
 ipcMain.handle("win-close",()=>{try{win&&win.close()}catch(e){}return true});
-ipcMain.handle("upd-check",async()=>{try{if(autoUpdater)await autoUpdater.checkForUpdates()}catch(e){}return true});
-ipcMain.handle("upd-restart",async()=>{try{if(autoUpdater)autoUpdater.quitAndInstall()}catch(e){}return true});
+ipcMain.handle("upd-check",async()=>{try{if(!autoUpdater)return {ok:false,err:"updater missing"};await autoUpdater.checkForUpdates();return {ok:true}}catch(e){const m=String((e&&e.message)||e);try{win&&win.webContents.send("upd-state",{state:"error",message:m})}catch(_){}return {ok:false,err:m}}});
+ipcMain.handle("upd-restart",async()=>{try{if(!autoUpdater)return {ok:false,err:"updater missing"};autoUpdater.quitAndInstall();return {ok:true}}catch(e){return {ok:false,err:String((e&&e.message)||e)}}});
 /* ===== ترميز/تحويل محلي بـ ffmpeg الحقيقي =====
    ffmpeg.exe بيتشحن مع البرنامج (resources/ffmpeg/ffmpeg.exe)، والتقدم بيتقرا من
    -progress pipe:1، والإلغاء بيقتل شجرة العملية كلها (مش الأب بس). الصفحة بتفضل
