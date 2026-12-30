@@ -312,7 +312,13 @@
   /* الكيفريمات بتوقيت التايم لاين: at(t) بتتنادى بالتوقيت العام، فكليب بيبدأ عند ٥ ث
      كان بيوصل لآخر قيمة قبل ما يظهر أصلًا. */
   if(c&&+c.start)for(const k of fx.keys)k.t=+(k.t+ +c.start).toFixed(3);
-  if(c){c.cam3=Object.assign(base(),{on:true});c.camK3=fx.keys;c.cam3Own=true}
+  if(c){
+   c.cam3=Object.assign(base(),{on:true});c.camK3=fx.keys;c.cam3Own=true;
+   /* كاميرا المشروع بتاخد نفس الحركة كمان: الطبقات التانية اللي مالهاش كاميرا خاصة
+      (نص/صور في مشهد متعدد الطبقات) بتترسم بكاميرا المشروع — من غير كده البريسيت
+      على طبقة واحدة كان بيحرّكها لوحدها والبارالاكس بين الطبقات يضيع. */
+   S.cam3=Object.assign({},c.cam3);S.camK3=fx.keys.map(k=>({t:k.t,v:Object.assign({},k.v),e:k.e}));
+  }
   else{st().cam3=Object.assign(base(),{on:true});st().camK3=fx.keys}
   try{buildTL()}catch(e){}try{req()}catch(e){}
   toast("بريسيت «"+p.n+"» اتطبق"+(fx.notes.length?" — "+fx.notes.length+" إصلاح تلقائي":""));
