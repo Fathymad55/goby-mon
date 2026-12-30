@@ -484,12 +484,13 @@
     var open = !!(d.open || d.hasAttribute("open") || (cs.display !== "none" && cs.visibility !== "hidden" && d.getBoundingClientRect().height > 20));
     if (open && !expWasOpen) {
       expWasOpen = true;
+      document.body.classList.add("u-expopen");
       /* مرتين بس بعد الفتح: النافذة بتحط بريسيتها الافتراضي بعد أول لحظة */
       [160, 700].forEach(function (t) {
         setTimeout(function () { try { applyExport(); } catch (e) {} }, t);
       });
     }
-    if (!open) expWasOpen = false;
+    if (!open) { expWasOpen = false; document.body.classList.remove("u-expopen"); }
   }
   function hookExport() { watchExport(); }
 

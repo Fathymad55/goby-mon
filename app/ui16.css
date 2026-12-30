@@ -514,3 +514,43 @@ html[data-theme="light"] body #ctl .tc{background:#eef1f4!important;color:#1b1f2
 /* ---------- 16. مقياس خط الواجهة ---------- */
 html[data-uiscale="s"] body{font-size:12px}
 html[data-uiscale="l"] body{font-size:14.5px}
+
+/* ---------- 17. نافذة التصدير: مفيش عنصر يطلع بره البطاقة ---------- */
+html[data-ui16] body #expDlg .ds-card{max-width:calc(100vw - 20px)!important;max-height:calc(100vh - 20px)!important;overflow-y:auto!important;overflow-x:hidden!important}
+html[data-ui16] body #expDlg .ds-card .ds-row{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;max-width:100%!important}
+html[data-ui16] body #expDlg .ds-card .ds-row>*{min-width:0!important;max-width:100%!important;flex:0 1 auto!important}
+html[data-ui16] body #expDlg .ds-card button{max-width:100%!important;white-space:normal!important;height:auto!important;min-height:28px!important}
+html[data-ui16] body #expDlg .ds-card *{box-sizing:border-box!important}
+html[data-ui16] body #expDlg #exProf{display:flex!important;flex-wrap:wrap!important;gap:4px!important;max-width:100%!important}
+html[data-ui16] body #expDlg #exProf>*{flex:0 1 auto!important;min-width:0!important}
+
+/* ---------- 18. ونافذة التصدير مفتوحة: مفيش عناصر عائمة بره النافذة ---------- */
+html[data-ui16] body.u-expopen #expLogBox,
+html[data-ui16] body.u-expopen #bNew3D,
+html[data-ui16] body.u-expopen #bCam3P,
+html[data-ui16] body.u-expopen #bCam3,
+html[data-ui16] body.u-expopen #mvTog{display:none!important}
+@media(min-width:1400px){
+  html[data-ui16] body #expDlg .ds-card{max-width:520px!important;width:520px!important}
+}
+html[data-ui16] body #expDlg .ds-card{padding:10px 12px!important}
+html[data-ui16] body #expDlg .ds-card .ds-row{margin:2px 0!important}
+
+/* ---------- 19. كثافة نافذة التصدير: خانات الأرقام مش بعرض البطاقة ---------- */
+html[data-ui16] body #expDlg #exT0,
+html[data-ui16] body #expDlg #exT1,
+html[data-ui16] body #expDlg #exResW,
+html[data-ui16] body #expDlg #exResH{
+  width:112px!important;max-width:112px!important;height:26px!important;
+  flex:0 0 112px!important;padding:0 8px!important;font-size:12px!important;text-align:center!important;
+}
+html[data-ui16] body #expDlg .ds-card .ds-lab{
+  font-size:11.5px!important;margin:6px 0 2px!important;line-height:1.5!important;
+}
+html[data-ui16] body #expDlg .ds-card .ds-in{
+  height:26px!important;font-size:12px!important;padding:0 8px!important;
+}
+html[data-ui16] body #expDlg .ds-card .ds-chk{min-height:24px!important}
+html[data-ui16] body #expDlg .ds-card .ds-row .ds-in{flex:1 1 120px!important;max-width:100%!important}
+html[data-ui16] body #expDlg #exT0,html[data-ui16] body #expDlg #exT1,
+html[data-ui16] body #expDlg #exResW,html[data-ui16] body #expDlg #exResH{flex:0 0 112px!important}
