@@ -101,7 +101,9 @@ function addClip(c,sel=true){
     خطوة واحدة زي أي إضافة عنصر — دوسة تراجع واحدة بترجّع الخلفية القديمة. */
  try{if(_bgOld)toast("الخلفية القديمة اتشالت")}catch(e){}
  /* النص الجديد افتراضيًا بيتكتب كلمة كلمة ومتزامن مع الصوت اللي تحته */
- try{if(c.type==="text"&&(!c.words||!c.words.length)&&!c.cap)capFit(c)}catch(e){}
+ /* النص الجديد بيظهر كامل من أول فريم. الكشف كلمة بكلمة بقى اختيار صريح
+    من لوحة النص (كشف كلمة بكلمة)، مش افتراضي — قبل كده أي عنوان بيتضاف كان
+    بيتحوّل لكابشن كلمة كلمة من غير ما المستخدم يطلب. */
  if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);if(sel)S.sel=c.id;
  /* الكاميرا 3D شغالة؟ الطبقة الجديدة تدخل المشهد فوراً بدل ما تفضل مسطّحة */
  try{if(window.CAM3&&S.cam3&&S.cam3.on&&CAM3.ensure3D)CAM3.ensure3D(true)}catch(e){}
@@ -392,15 +394,35 @@ function capFit(c){
  c.cap=true;
  c.p=c.p||{};if(!c.p.cm)c.p.cm="line";
 }
+/* تشغيل/إطفاء الكشف كلمة بكلمة لكليب نص واحد — نقطة واحدة بتستخدمها
+   كل أماكن التوجل (لوحة الخصائص وكرت تعديل النص) عشان الحالة تفضل واحدة. */
+function setCapOn(c,on){
+ if(!c||c.type!=="text")return false;
+ try{snap()}catch(e){}
+ if(on){
+  c.cap=true;
+  try{capFit(c)}catch(e){}
+  if(!c.words||!c.words.length)c.cap=false;
+ }else{c.cap=false;c.words=[]}
+ try{req()}catch(e){};try{insp()}catch(e){}
+ return !!c.cap;
+}
 function capDraw(ctx,c,lt,size,px,py,w,h){
  const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
  const sp=ctx.measureText(" ").width;
  const ws=c.words.map(x=>({s:x.s,t:x.t,dir:capDir(x.s)||par,lat:!AR_RE.test(x.s)&&LT_RE.test(x.s)}));
- ws.forEach(x=>{ctx.font=txtFont(P,size,x.lat);x.w=ctx.measureText(x.s).width});ctx.font=txtFont(P,size,false);
- const maxW=w*.86,rows=[];let cur=[],cw=0;
+ ws.forEach(x=>{lsFont(ctx,P,size,x.lat);x.w=ctx.measureText(x.s).width});lsFont(ctx,P,size,false);
+ const maxW=Math.max(40,(P.cw||.86)*w),rows=[];let cur=[],cw=0;
  for(const x of ws){const add=(cur.length?sp:0)+x.w;if(cur.length&&cw+add>maxW){rows.push(cur);cur=[x];cw=x.w}else{cur.push(x);cw+=add}}
  if(cur.length)rows.push(cur);
- const lh=size*1.3,y0=py-(rows.length-1)*lh/2,rowW=rows.map(r=>r.reduce((s,x)=>s+x.w,0)+sp*(r.length-1)),bw=Math.max(...rowW);
+ /* نفس القياس الحقيقي: أكبر صعود ونزول في السطر، فالسطور ما تتراكبش في الكابشن كمان */
+ let _A=0,_D=0;
+ for(const r of rows){let a=0,d=0;for(const x of r){lsFont(ctx,P,size,x.lat);const mm=ctx.measureText(x.s);a=Math.max(a,mm.actualBoundingBoxAscent||0);d=Math.max(d,mm.actualBoundingBoxDescent||0)}_A=Math.max(_A,a);_D=Math.max(_D,d)}
+ ctx.font=txtFont(P,size,false);
+ const _nat=_A+_D+Math.max(2,size*.03),lh=Math.max(_nat,size*(P.lh||1.3));
+ const _bh=(rows.length-1)*lh+_nat;
+ let _top=py-_bh/2;if(_top<0)_top=0;if(_top+_bh>h)_top=Math.max(0,h-_bh);
+ const y0=_top+_A,rowW=rows.map(r=>r.reduce((s,x)=>s+x.w,0)+sp*(r.length-1)),bw=Math.max(...rowW);
  let k=-1;for(let i=0;i<ws.length;i++)if(lt>=ws[i].t-.001)k=i;
  if(P.pill){rows.forEach((r,ri)=>{const wi=k>=0?r.indexOf(ws[k]):-1;
    if(mode==="word"&&wi<0)return;
@@ -415,7 +437,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
    if(vis&&(mode!=="word"||idx===k)){const _ad=Math.min(P.animD||.22,.12);const pr=clamp((lt-x.t)/_ad);
     const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
     const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
-    ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";ctx.font=txtFont(P,size,x.lat);
+    ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";lsFont(ctx,P,size,x.lat);
     if(an.blur)ctx.filter=`blur(${an.blur}px)`;
     const dx=cx+(an.tx||0),dy=y+(an.ty||0);
     if(an.rot||an.sx||an.sy){ctx.translate(dx,dy);if(an.rot)ctx.rotate(an.rot);ctx.scale(an.sx||1,an.sy||1);ctx.translate(-dx,-dy)}
@@ -425,11 +447,11 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
     if(!P.hollow){const _wd=(c.words&&c.words[idx]&&c.words[idx].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
     ctx.restore()}
    x0=par==="rtl"?x0-x.w-sp:x0+x.w+sp}});
- c._bb={w:bw+(P.pill?size*.9:size*.3),h:rows.length*lh};
+ c._bb={w:bw+(P.pill?size*.9:size*.3),h:_bh,lines:rows.length,step:lh,top:_top};
 }
 function convNums(txt,style){if(!txt)return txt;if(style==="lat")return String(txt).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)});if(style==="ind")return String(txt).replace(/[0-9]/g,function(d){return String.fromCharCode(0x0660+ +d)});return txt}
 function drawText(ctx,c,lt,w,h,px,py){
- const P=c.p,_ad0=c.cap?Math.min(P.animD||.22,.12):(P.animD||.6),an=(TANIM[P.anim||"none"]||TANIM.none)[1](clamp(lt/_ad0),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
+ const P=c.p,_ad0=c.cap?Math.min(P.animD||.22,.12):(P.animD||.6),an=(TANIM[P.anim||"none"]||TANIM.none)[1](clamp(lt/_ad0),h,w);let size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
  if(P.numStyle){c=Object.assign({},c,{text:convNums(c.text||"",P.numStyle)})}
  ctx.save();ctx.globalAlpha*=an.a??1;if(an.blur)ctx.filter=`blur(${an.blur}px)`;
  let an2={};if(P.animOut&&P.animOut!=="none"){const rem=c.dur-lt,dd=P.animD||.6;if(rem<dd)an2=TANIM[P.animOut][1](clamp(rem/dd),h,w)}
@@ -437,14 +459,30 @@ function drawText(ctx,c,lt,w,h,px,py){
  ctx.globalAlpha*=(an2.a??1);if(an2.blur)ctx.filter=`blur(${an2.blur}px)`;
  const rollY=P.roll?(h+size*1.2)-(clamp(lt/Math.max(.1,c.dur),0,1))*(h+size*2.4):0;
  ctx.translate(px+(an.tx||0)+(an2.tx||0)+(mv.tx||0),py+(an.ty||0)+(an2.ty||0)+(mv.ty||0)+rollY);ctx.rotate((an.rot||0)+(an2.rot||0)+(mv.rot||0));ctx.scale((an.sx||1)*(an2.sx||1)*(mv.s||1),(an.sy||1)*(an2.sy||1)*(mv.s||1));ctx.translate(-px,-py);
- ctx.font=txtFont(P,size,false);ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.textBaseline="middle";ctx.direction="rtl";try{if(P.ls)ctx.letterSpacing=(P.ls*size).toFixed(2)+"px"}catch(e){}
+ ctx.font=txtFont(P,size,false);ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.textBaseline="alphabetic";ctx.direction="rtl";try{ctx.letterSpacing="0px"}catch(e){}
  if(c.cap&&c.words&&c.words.length){capDraw(ctx,c,lt,size,px,py,w,h);ctx.restore();return}
  let txt=c.text||"";if(an.chars!==undefined)txt=txt.slice(0,Math.ceil(txt.length*an.chars));
- const maxW=w*.86,words=txt.split(" "),lines=[];let cur="";
- for(const wd of words){const tt=cur?cur+" "+wd:wd;if(mWide(ctx,tt,size,P)>maxW&&cur){lines.push(cur);cur=wd}else cur=tt}lines.push(cur);
- const lh=size*(P.lh||1.3),y0=py-(lines.length-1)*lh/2;const bw=Math.max(...lines.map(l=>mWide(ctx,l,size,P)));c._bb={w:bw+(P.pill?size*.9:size*.3),h:lines.length*lh};const ax=P.al==="l"?px-bw/2:P.al==="r"?px+bw/2:px;
- if(P.pill){const mw=Math.max(...lines.map(l=>mWide(ctx,l,size,P)))+size*.9;ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(px-mw/2,py-lines.length*lh/2-size*.1,mw,lines.length*lh+size*.2,size*.5);ctx.fill()}
- lines.forEach((l,i)=>{const y=y0+i*lh;
+ /* اللف والمسافة بين السطور من محرك القياس: مسافة السطر = أكبر صعود+نزول
+    حقيقي في الخط (مش size*1.3 اللي كان بيخلي السطور تتراكب في العربي)،
+    وعرض العمود = P.cw (افتراضي 86% من الكادر). */
+ const maxW=Math.max(40,(P.cw||.86)*w);
+ let L=TXTM.layout(ctx,txt,size,P,maxW);
+ /* كتلة أطول من الكادر: نصغّر الحجم بالتدريج لحد ما تدخل — النص ما يخرجش من الكادر */
+ const availH=Math.max(40,h*.94);
+ if(L.height>availH){let g=0;
+  while(L.height>availH&&g++<14&&size>((P.size||90)*.35)){
+   size=Math.max((P.size||90)*.35,size*Math.max(.55,Math.min(.97,availH/L.height)));
+   L=TXTM.layout(ctx,txt,size,P,maxW)}
+  ctx.font=txtFont(P,size,false)}
+ const lines=L.lines,lh=L.lineStep,bw=L.width;
+ /* صندوق النص جوه الكادر: ما يتقصّش عند الحدود */
+ let top=py-L.height/2;if(top<0)top=0;if(top+L.height>h)top=Math.max(0,h-L.height);
+ let bx0=P.al==="l"?px:P.al==="r"?px-bw:px-bw/2;
+ if(bw<=w){if(bx0<0)bx0=0;if(bx0+bw>w)bx0=w-bw}
+ const ax=P.al==="l"?bx0:P.al==="r"?bx0+bw:bx0+bw/2;
+ c._bb={w:bw+(P.pill?size*.9:size*.3),h:L.height,lines:L.count,step:lh,top,left:bx0};
+ if(P.pill){const mw=bw+size*.9;ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(bx0-size*.45,top-size*.1,mw,L.height+size*.2,size*.5);ctx.fill()}
+ lines.forEach((l,i)=>{const y=top+i*lh+L.ascent;
   if(P.ext){ctx.shadowColor="transparent";for(let k=Math.round(size*.09);k>=1;k--){ctx.fillStyle=P.ext;paintLine(ctx,l,ax,y,size,P,"fill",k*.6,k)}}
   if(P.hsh){ctx.shadowColor="transparent";ctx.fillStyle=P.hsh;paintLine(ctx,l,ax,y,size,P,"fill",size*.06,size*.06)}
   if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else if(P.shc!==undefined||P.shb!==undefined){ctx.shadowColor=P.shc||"#0009";ctx.shadowBlur=(P.shb??.18)*size;ctx.shadowOffsetX=(P.shx||0)*size;ctx.shadowOffsetY=(P.shy??.06)*size}else if(!P.hsh&&!P.ext){ctx.shadowColor="#0009";ctx.shadowBlur=size*.18;ctx.shadowOffsetY=size*.06}else ctx.shadowColor="transparent";
@@ -1174,7 +1212,7 @@ function _inspBuildCore(){const el=$("#insp"),c=sel();
  if(!c){el.innerHTML=`<h3>المشروع</h3><label>المدة (ثانية)</label><input type="number" id="pd" value="${S.dur}" min="1"><label>المدة الافتراضية للعناصر الجديدة (ثانية)</label><input type="number" id="dd" value="${S.defDur||5}" min=".1" step=".1"><p style="color:var(--mu);line-height:1.7">اختار عنصر من التايم لاين عشان تعدل عليه، أو ضيف من المكتبة. اسحب العنصر للتحريك، واسحب حرفه للتقصير. مسافة = تشغيل، S = قص.</p>`;$("#pd")&&($("#pd").onchange=e=>{S.dur=Math.max(1,+e.target.value);buildTL()});$("#dd")&&($("#dd").onchange=e=>{S.defDur=Math.max(.1,+e.target.value);toast("المدة الافتراضية "+S.defDur+" ثانية")});return}
  let h=`<div class="inspSec"><span class="inspSecT">خصائص العنصر</span><span class="inspSecK">${({text:"نص",media:"ميديا",studio:"أداة استوديو",bg:"خلفية",audio:"صوت",shape:"شكل",code:"رسم بالكود",fx:"تأثير"})[c.type]||c.type}</span></div><h3 class="inspName">${label(c)}</h3><div class="row"><div><label>البداية</label><input type="number" step=".1" data-f="start" value="${c.start.toFixed(2)}"></div><div><label>المدة</label><input type="number" step=".1" data-f="dur" value="${c.dur.toFixed(2)}"></div></div>`;
  if(c.type==="text")h+=`<label>النص</label><input data-p="text" value="${c.text}"><div class="row"><div><label>الحجم</label><input type="number" data-p="size" value="${c.p.size||90}"></div><div><label>اللون</label><input type="color" data-p="col" value="${c.p.col||"#ffffff"}"></div></div><label>سُمك الحد الخارجي <b class="ds-slv" id="swv">${Math.round((c.p.sw||0)/0.4*100)}</b></label><div class="row"><input type="range" min="0" max="100" step="1" data-p="sw100" value="${Math.round((c.p.sw||0)/0.4*100)}"><div><label>لون الحد</label><input type="color" data-p="stroke" value="${c.p.stroke||"#000000"}"></div></div><label>الخط <a id="fpick" style="color:var(--ac);cursor:pointer">+ فولدر خطوط</a></label><select data-p="font">${fontOpts(c.p.font||"Cairo")}</select><div id="fpv" style="margin:6px 0 2px;padding:8px 10px;border:1px dashed #ffffff26;border-radius:10px;text-align:center;font-size:19px;line-height:1.5;font-weight:800;font-family:'${c.p.font||"Cairo"}','Cairo','Arial',sans-serif'">الدولية ٢١ — افتكاسات 123</div><label>شكل الأرقام</label><select data-p="numStyle"><option value="" ${!c.p.numStyle?"selected":""}>زي ما هي</option><option value="ind" ${c.p.numStyle==="ind"?"selected":""}>هندية ١٢٣</option><option value="lat" ${c.p.numStyle==="lat"?"selected":""}>عربية 123</option></select><label>حركة النص</label><select data-p="anim">${opt(TANIM,c.p.anim||"none",v=>v[0])}</select>`;
- if(c.type==="text")h+=`<label>الشكل والمحاذاة</label><div class="row"><div><label>الوزن</label><input type="number" min="100" max="900" step="100" data-p="weight" value="${c.p.weight||800}"></div><div><label class="ds-chk"><input type="checkbox" data-p="it" ${c.p.it?"checked":""}><span>مائل</span></label></div></div><label>المحاذاة</label><select data-p="al"><option value="c" ${(c.p.al||"c")==="c"?"selected":""}>في النص</option><option value="l" ${c.p.al==="l"?"selected":""}>شمال</option><option value="r" ${c.p.al==="r"?"selected":""}>يمين</option></select><div class="row"><div><label>ارتفاع السطر <b class="ds-slv" id="lhv">${(c.p.lh||1.3).toFixed(2)}</b></label><input type="range" min="1" max="2.4" step=".02" data-p="lh" value="${c.p.lh||1.3}"></div><div><label>تباعد الحروف <b class="ds-slv" id="lsv">${(c.p.ls||0).toFixed(2)}</b></label><input type="range" min="-0.05" max="0.6" step=".01" data-p="ls" value="${c.p.ls||0}"></div></div><label>ظل النص</label><div class="row"><div><label>اللون</label><input type="color" data-p="shc" value="${c.p.shc||"#000000"}"></div><div><label>البلور <b class="ds-slv" id="shbv">${(c.p.shb??0.18).toFixed(2)}</b></label><input type="range" min="0" max="0.6" step=".01" data-p="shb" value="${c.p.shb??0.18}"></div></div><label>حد تاني ومفرّغ</label><div class="row"><div><label>لون الحد التاني</label><input type="color" data-p="stroke2" value="${c.p.stroke2||"#000000"}"></div><div><label class="ds-chk"><input type="checkbox" data-p="hollow" ${c.p.hollow?"checked":""}><span>نص مفرّغ (حد بس)</span></label></div></div>`;
+ if(c.type==="text")h+=`<label>الشكل والمحاذاة</label><div class="row"><div><label>الوزن</label><input type="number" min="100" max="900" step="100" data-p="weight" value="${c.p.weight||800}"></div><div><label class="ds-chk"><input type="checkbox" data-p="it" ${c.p.it?"checked":""}><span>مائل</span></label></div></div><label class="ds-chk" style="margin:8px 0 2px"><input type="checkbox" id="tcapOn" ${c.cap?"checked":""}><span>كشف كلمة بكلمة</span></label><label>المحاذاة</label><select data-p="al"><option value="c" ${(c.p.al||"c")==="c"?"selected":""}>في النص</option><option value="l" ${c.p.al==="l"?"selected":""}>شمال</option><option value="r" ${c.p.al==="r"?"selected":""}>يمين</option></select><div class="row"><div><label>ارتفاع السطر <b class="ds-slv" id="lhv">${(c.p.lh||1.3).toFixed(2)}</b></label><input type="range" min="1" max="2.4" step=".02" data-p="lh" value="${c.p.lh||1.3}"></div><div><label>تباعد الحروف <b class="ds-slv" id="lsv">${(c.p.ls||0).toFixed(2)}</b></label><input type="range" min="-0.05" max="0.6" step=".01" data-p="ls" value="${c.p.ls||0}"></div></div><label>ظل النص</label><div class="row"><div><label>اللون</label><input type="color" data-p="shc" value="${c.p.shc||"#000000"}"></div><div><label>البلور <b class="ds-slv" id="shbv">${(c.p.shb??0.18).toFixed(2)}</b></label><input type="range" min="0" max="0.6" step=".01" data-p="shb" value="${c.p.shb??0.18}"></div></div><label>حد تاني ومفرّغ</label><div class="row"><div><label>لون الحد التاني</label><input type="color" data-p="stroke2" value="${c.p.stroke2||"#000000"}"></div><div><label class="ds-chk"><input type="checkbox" data-p="hollow" ${c.p.hollow?"checked":""}><span>نص مفرّغ (حد بس)</span></label></div></div>`;
  if(c.type==="text")h+=`<label>كاريوكي (الكلمة بتتلوّن بعد نطقها)</label><div class="row"><label class="ds-chk"><input type="checkbox" data-p="karaoke" ${c.p.karaoke?"checked":""}><span>تشغيل</span></label><div><label>لون الكلمة</label><input type="color" data-p="kcol" value="${c.p.kcol||"#ffd166"}"></div></div><label class="ds-chk"><input type="checkbox" data-p="roll" ${c.p.roll?"checked":""}><span>كريديت متحرك (النص بيطلع لفوق)</span></label>`;
  if(c.type==="shape")h+=`<div class="row"><div><label>اللون</label><input type="color" data-p="col" value="${c.p.col}"></div><div><label>الحجم</label><input type="range" min=".05" max="1" step=".01" data-p="w" value="${c.p.w}"></div></div>`;
  if(c.type==="code")h+=`<label>ستايل الرسم</label><div class="ds-note" style="margin:0 0 6px">${c.name||c.gen||""}</div><div class="row"><div><label>لون ١</label><input type="color" data-p="c1" value="${c.p.c1||"#6c8cff"}"></div><div><label>لون ٢</label><input type="color" data-p="c2" value="${c.p.c2||"#ff4d8d"}"></div></div><label>السرعة</label><input type="range" min=".1" max="3" step=".05" data-p="sp" value="${c.p.sp??1}"><label>الكثافة</label><input type="range" min="0" max="1" step=".05" data-p="den" value="${c.p.den??.5}">`;
@@ -1240,6 +1278,7 @@ if(c.type==="media"&&window.GRADE){
 if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked":""} style="width:auto"> إزالة الخلفية الخضراء (Chroma Key)</label>${c.p.key?`<div class="row"><div><label>لون الخلفية</label><input type="color" data-p="keyCol" value="${c.p.keyCol||"#00ff00"}"></div></div><label>الحساسية</label><input type="range" min=".05" max=".9" step=".01" data-p="keyTol" value="${c.p.keyTol??.35}"><label>نعومة الحواف</label><input type="range" min="0" max=".5" step=".01" data-p="keySoft" value="${c.p.keySoft??.15}">`:""}`;
  if(["text","shape","media","bg"].includes(c.type))h+=`<label>دخول</label><select data-f="trIn">${opt(TRANS,c.trIn,v=>v.n)}</select><label>خروج</label><select data-f="trOut">${opt(TRANS,c.trOut,v=>v.n)}</select><label>مدة الانتقال</label><input type="range" min=".1" max="2" step=".05" data-f="trD" value="${c.trD}"><label>فلتر</label><select data-f="filt">${opt(FILT,c.filt,v=>v[0])}</select><label>شفافية</label><input type="range" min="0" max="1" step=".05" data-p="op" value="${c.p.op??1}">`;
  el.innerHTML=h;$("#fpick")&&($("#fpick").onclick=()=>fontMgr());$("#ck")&&($("#ck").onchange=e=>{c.p.key=e.target.checked;if(c.p.key&&!c.p.keyMode&&c.p.keyCol==null&&window.CKEY2)c.p.keyMode="auto";insp();req()});
+ const _tc0=$("#tcapOn");if(_tc0)_tc0.onchange=()=>{setCapOn(c,_tc0.checked);try{toast(c.cap?"النص بيظهر كلمة كلمة":"النص بيظهر كامل مرة واحدة")}catch(e){}};
  el.querySelectorAll("[data-f],[data-p]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="number"?"onchange":"oninput";i[ev]=()=>{let v=i.type==="checkbox"?i.checked:(i.type==="number"||i.type==="range"?+i.value:i.value);if(i.dataset.f==="pal")v=+v;
   if(i.dataset.f)c[i.dataset.f]=v;
   else if(i.dataset.p==="sw100"){c.p.sw=Math.max(0,Math.min(100,v))/100*0.4;if(v>0&&!c.p.stroke)c.p.stroke="#000000";if(v===0)delete c.p.stroke}
@@ -2361,13 +2400,17 @@ const AR_RE=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]
 const ARL_RE=/[\u0620-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const LT_RE=/[A-Za-z0-9\u00C0-\u024F]/;
 function txtFont(P,size,lat){const w=P.bold===false?500:(P.weight||900);return (P.it?"italic ":"")+w+" "+size+"px "+(lat?LAT_STACK:fontStack(P.font))}
+/* تباعد الحروف بيتطبق على اللاتيني بس: في العربي بيقطع وصل الحروف
+   («ورشة» كانت بتطلع «و ر ش ة» عند تباعد 0.2). القياس والرسم بيمشوا على نفس القاعدة
+   عشان اللف يفضل مطابق للمرسوم. */
+function lsFont(ctx,P,size,lat){ctx.font=txtFont(P,size,lat);try{ctx.letterSpacing=(lat&&P.ls)?(P.ls*size).toFixed(2)+"px":"0px"}catch(e){}}
 function scriptRuns(s){const out=[];let cur="",cl=null;const str=String(s==null?"":s);
  for(const ch of str){let lat=null;if(LT_RE.test(ch))lat=true;else if(AR_RE.test(ch))lat=false;
   if(lat===null){cur+=ch;continue}
   if(cl===null){cl=lat;cur+=ch;continue}
   if(lat!==cl){out.push({s:cur,lat:cl});cur=ch;cl=lat}else cur+=ch}
  if(cur)out.push({s:cur,lat:!!cl});return out}
-function mWide(ctx,l,size,P){const L=atomsLayout(l);if(L.a.length<2){ctx.font=txtFont(P,size,L.a[0]?L.a[0].lat:false);return ctx.measureText(l).width}return atomsTotal(ctx,L,size,P)}
+function mWide(ctx,l,size,P){const L=atomsLayout(l);if(L.a.length<2){lsFont(ctx,P,size,L.a[0]?L.a[0].lat:false);return ctx.measureText(l).width}return atomsTotal(ctx,L,size,P)}
 /* تقسيم السطر كلمات: كل كلمة بخطها (عربي Hala / لاتيني Cairo)، والمسافات بتتوزّع بين
    الكلمات المتجاورة بصريًا بعد عكس ترتيب المقاطع للاتجاه العربي. */
 function lineAtoms(l){const out=[];const toks=String(l==null?"":l).split(/(\s+)/);let gap=false;
@@ -2385,20 +2428,91 @@ function atomsLayout(l){const a=lineAtoms(l),v=atomsVisual(a),gaps=[];
  gaps.push(false);
  return {a,v,gaps}}
 function atomsTotal(ctx,L,size,P){let t=0;
- for(const x of L.a){ctx.font=txtFont(P,size,x.lat);t+=ctx.measureText(x.s).width}
- ctx.font=txtFont(P,size,false);const spW=ctx.measureText(" ").width;let g=0;
+ for(const x of L.a){lsFont(ctx,P,size,x.lat);t+=ctx.measureText(x.s).width}
+ lsFont(ctx,P,size,false);const spW=ctx.measureText(" ").width;let g=0;
  for(const b of L.gaps)if(b)g++;return t+g*spW}
 function paintLine(ctx,l,ax,y,size,P,mode,dx,dy){
  const L=atomsLayout(l),a=L.a,v=L.v,base=txtFont(P,size,false);
- if(a.length<2){ctx.font=txtFont(P,size,a[0]?a[0].lat:false);(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));ctx.font=base;return}
- const w={};for(const x of a){ctx.font=txtFont(P,size,x.lat);w[x.idx]=ctx.measureText(x.s).width}
+ /* اتجاه السطر من نص السطر نفسه: السطر اللاتيني الكامل كان بيترسم بـrtl (rtl ثابتة
+    على الكليب)، فالعلامات في آخره (نقطة/شرطة/قوس) كانت تقفز لأول السطر — ده اللي كان
+    بيخلّي اللينك «…/path/» يطلع «/…path». */
+ const _ld=AR_RE.test(l)?"rtl":"ltr";
+ if(a.length<2){lsFont(ctx,P,size,a[0]?a[0].lat:false);ctx.direction=_ld;(mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,l,ax+(dx||0),y+(dy||0));ctx.font=base;try{ctx.letterSpacing="0px"}catch(e){};return}
+ const w={};for(const x of a){lsFont(ctx,P,size,x.lat);w[x.idx]=ctx.measureText(x.s).width}
  ctx.font=base;const spW=ctx.measureText(" ").width;
  const total=atomsTotal(ctx,L,size,P);
  let x=P.al==="l"?ax:P.al==="r"?ax-total:ax-total/2;
- for(let i=0;i<v.length;i++){const p=v[i];ctx.font=txtFont(P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
+ for(let i=0;i<v.length;i++){const p=v[i];lsFont(ctx,P,size,p.lat);ctx.textAlign="center";ctx.direction=p.lat?"ltr":"rtl";
   (mode==="stroke"?ctx.strokeText:ctx.fillText).call(ctx,p.s,x+w[p.idx]/2+(dx||0),y+(dy||0));x+=w[p.idx];
   if(L.gaps[i])x+=spW}
  ctx.textAlign=P.al==="l"?"left":P.al==="r"?"right":"center";ctx.direction="rtl";ctx.font=base}
+/* ===== محرك قياس النص =====
+   المشكلة اللي بيحلها: ارتفاع السطر كان size*1.3 والحرف العربي بخط البرنامج
+   صعوده+نزوله أكبر من كده (134px مقابل 117px عند حجم 90)، فالسطور كانت تتراكب.
+   هنا بنقيس الصعود والنزول الحقيقيين بـmeasureText لكل كلمة بخطها (عربي/لاتيني)،
+   ومنهم بنبني مسافة السطر وارتفاع الكتلة. وكمان اللف بيحصل عند حدود العمود،
+   والكلمة الأطول من العمود بتتقسم بدل ما تخرج برّه الكادر. */
+const TXTM=(function(){
+ const _cv=document.createElement("canvas"),_cx=_cv.getContext("2d");
+ function metrics(ctx,l,size,P){
+  const L=atomsLayout(l),a=L.a;let A=0,D=0,W=0;
+  if(a.length<2){
+   lsFont(ctx,P,size,a.length?a[0].lat:false);
+   const m=ctx.measureText(l);
+   A=m.actualBoundingBoxAscent||size*.78;D=m.actualBoundingBoxDescent||size*.22;W=m.width;
+   return{A,D,W};
+  }
+  for(const x of a){lsFont(ctx,P,size,x.lat);const m=ctx.measureText(x.s);
+   A=Math.max(A,m.actualBoundingBoxAscent||0);D=Math.max(D,m.actualBoundingBoxDescent||0)}
+  W=atomsTotal(ctx,L,size,P);
+  return{A,D,W};
+ }
+ function brk(ctx,wd,size,P,maxW){
+  const out=[];let cur="";
+  for(const ch of String(wd)){const tt=cur+ch;
+   if(cur&&mWide(ctx,tt,size,P)>maxW){out.push(cur);cur=ch}else cur=tt}
+  if(cur||!out.length)out.push(cur);
+  return out;
+ }
+ function wrap(ctx,txt,size,P,maxW){
+  const words=String(txt==null?"":txt).split(" "),lines=[];let cur="";
+  for(const wd of words){
+   const tt=cur?cur+" "+wd:wd;
+   if(mWide(ctx,tt,size,P)<=maxW){cur=tt;continue}
+   if(cur){lines.push(cur);cur=""}
+   if(mWide(ctx,wd,size,P)<=maxW){cur=wd;continue}
+   const ch=brk(ctx,wd,size,P,maxW);
+   for(let i=0;i<ch.length-1;i++)lines.push(ch[i]);
+   cur=ch[ch.length-1]||"";
+  }
+  lines.push(cur);
+  return lines;
+ }
+ function layout(ctx,txt,size,P,maxW){
+  P=P||{};ctx=ctx||_cx;
+  maxW=Math.max(8,+maxW||1e9);
+  const lines=wrap(ctx,txt,size,P,maxW);
+  const rows=lines.map(function(l){return metrics(ctx,l,size,P)});
+  let A=0,D=0,W=0;
+  for(const r of rows){A=Math.max(A,r.A);D=Math.max(D,r.D);W=Math.max(W,r.W)}
+  const nat=A+D+Math.max(2,size*.03);
+  const step=Math.max(nat,size*(P.lh||1.3));
+  const height=(lines.length-1)*step+nat;
+  return{lines,rows,count:lines.length,ascent:A,descent:D,lineBox:nat,lineStep:step,height,width:W,maxW,overflow:W>maxW+.5};
+ }
+ /* للقوالب/المحاور التانية: ارتفاع النص النهائي بعد اللف لأي نص وستايل ووزن وعرض عمود.
+    TXTM.height(text,{size,weight,font,bold,it,ls,lh,w,cw,maxW}) ->
+    {count,height,lineStep,width,lines,ascent,descent} */
+ function height(txt,opt){
+  opt=opt||{};
+  const P={font:opt.font,bold:opt.bold,weight:opt.weight,it:opt.it,ls:opt.ls,lh:opt.lh};
+  const size=+(opt.size||90);
+  const maxW=+(opt.maxW||((opt.cw||.86)*(opt.w||1920)));
+  return layout(_cx,txt,size,P,maxW);
+ }
+ return{layout,height,wrap,metrics};
+})();
+window.TXTM=TXTM;
 /* لو ملف الخط اتحط في assets/fonts بالاسم ده بيتحمّل تلقائيًا من غير أي إعداد. */
 try{const _st=document.createElement("style");_st.id="defFontFace";_st.textContent='@font-face{font-family:"Cairo Black";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
  +'@font-face{font-family:"Cairo";src:url("assets/fonts/Cairo-Variable.ttf") format("truetype");font-weight:200 900;font-display:swap}'
@@ -2644,6 +2758,7 @@ function fontPicker(c){
  el.insertAdjacentHTML("afterbegin",`<div class="txcard">
   <div class="txhead"><span class="txico">✎</span><b>تعديل النص</b><span class="txbadge">${(c.text||"").length} حرف</span></div>
   <textarea id="txq" rows="2" class="txq" style="font-family:'${P.font||"Cairo"}',sans-serif">${(c.text||"").replace(/</g,"&lt;")}</textarea>
+  <label class="ds-chk" style="margin:6px 0 2px"><input type="checkbox" id="txcap" ${c.cap?"checked":""}><span>كشف كلمة بكلمة</span></label>
   <div class="txfrow"><button id="fsel" class="txfs txfbtn" title="اختار خط من كل الخطوط">${P.font||"Cairo"} <b style="opacity:.6">▾</b></button><button id="ffav" class="txfav" title="مفضلة (أقصى 10)">${FAV().includes(P.font||"Cairo")?IGF("star",14):IG("star",14)}</button></div>
   <div class="txprev" id="txprev" style="font-family:'${P.font||"Cairo"}',sans-serif">أبجد هوّز — ${P.font||"Cairo"}</div>
   <div class="txsect">الألوان</div>
@@ -2660,6 +2775,11 @@ function fontPicker(c){
   <div class="tx2col"><div><label>دخول</label><select data-tp="anim">${op(an,P.anim)}</select></div><div><label>خروج</label><select data-tp="animOut">${op(an,P.animOut)}</select></div></div>
   <label>حركة مستمرة</label><select data-tp="mv">${op(Object.entries(TMOVEN),P.mv)}</select>
  </div>`);
+ const tc=$("#txcap");
+ if(tc)tc.onchange=()=>{
+  setCapOn(c,tc.checked);
+  try{toast(c.cap?"النص بيظهر كلمة كلمة":"النص بيظهر كامل مرة واحدة")}catch(e){}
+ };
  $("#fsel").onclick=()=>fontPicker(c);
  $("#ffav").onclick=()=>{const f=P.font||"Cairo",a=FAV(),i=a.indexOf(f);if(i>=0)a.splice(i,1);else{if(a.length>=10)return toast("أقصى حد 10 خطوط مفضلة");a.unshift(f)}localStorage.setItem("montage_fav",JSON.stringify(a));insp()};
  const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;if(c.cap)try{capFit(c)}catch(e){};const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";req()};
