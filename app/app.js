@@ -4760,6 +4760,81 @@ function tscProject(o){ // o:{W,H,fps,dur,name,ext,hasAudio}
   timeline:{id:3,sceneTrack:{scenes:[{duration:fr/F,title:"",type:"",csml:{tracks:[{trackIndex:0,medias:[clip]}]}}]},trackAttributes:[{ident:"Track 1",audioMuted:false,videoHidden:false,magnetic:false,matte:0,metadata:{IsLocked:"False",trackHeight:"48"}}],
    captionAttributes:{enabled:true,fontName:"Arial",fontSize:64,backgroundColor:[0,0,0,191],foregroundColor:[255,255,255,255],lang:"en",alignment:0,defaultFontSize:true,opacity:0.5,backgroundEnabled:true,backgroundOnlyAroundText:true},backgroundColor:[0,0,0,255]},
   metadata:{CanvasZoom:100,Date:"2026-01-01 00:00:00 AM",IsAutoSave:"0",Language:"ENU",ProjectDimensionsChanged:"0"}}}
+/* ===== استيراد مشروع كمتازيا (.tscproj) — الجزء المتحقق منه فقط =====
+   اللي بنعمله هنا: فتح الـzip، قراءة project.tscproj، وقراءة المسارات والكليبات
+   ببدايتها ومدتها وmediaStart وملف الميديا بتاعها. الأنواع اللي مش معروفة عندنا
+   بترجع في unknownTypes بدل ما نتخمّن شكلها؛ النصوص والتحويلات والتأثيرات
+   مستنية ملف كامتازيا ٢٠٢٦ حقيقي — شوف tscParseProject. */
+async function tscReadZip(blob){
+ const u=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(u.buffer);
+ let e=-1;const lo=Math.max(0,u.length-66000);
+ for(let i=u.length-22;i>=lo;i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+ if(e<0)throw new Error("الملف مش zip سليم");
+ const n=dv.getUint16(e+10,true),cdOff=dv.getUint32(e+16,true),out={};let p=cdOff;
+ for(let k=0;k<n;k++){
+  if(p+46>u.length||dv.getUint32(p,true)!==0x02014b50)break;
+  const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true);
+  const nameLen=dv.getUint16(p+28,true),extraLen=dv.getUint16(p+30,true),commLen=dv.getUint16(p+32,true);
+  const lho=dv.getUint32(p+42,true);
+  const name=new TextDecoder().decode(u.subarray(p+46,p+46+nameLen));
+  const lnameLen=dv.getUint16(lho+26,true),lextraLen=dv.getUint16(lho+28,true);
+  const ds=lho+30+lnameLen+lextraLen;
+  out[name]={method:method,raw:u.subarray(ds,ds+csize)};
+  p+=46+nameLen+extraLen+commLen;
+ }
+ return out;
+}
+async function tscEntryBytes(entry){
+ if(!entry)return null;
+ if(entry.method===0)return entry.raw;
+ if(typeof DecompressionStream!=="function")throw new Error("المتصفح مش بيفك ضغط zip");
+ const st=new Blob([entry.raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+ return new Uint8Array(await new Response(st).arrayBuffer());
+}
+/* proj → موديل وسيط. أي _type مش متأكد منه بيتحسب في unknownTypes. */
+function tscParseProject(proj){
+ const F=+proj.editRate||+proj.videoFormatFrameRate||30;
+ const srcs={};(proj.sourceBin||[]).forEach(function(s){if(s&&s.id!=null)srcs[s.id]=s.src});
+ const scenes=(proj.timeline&&proj.timeline.sceneTrack&&proj.timeline.sceneTrack.scenes)||[];
+ const clips=[],unknown={},tracks=[];
+ scenes.forEach(function(sc,si){
+  const trs=(sc.csml&&sc.csml.tracks)||[];
+  trs.forEach(function(tr){
+   const ti=+tr.trackIndex||0;
+   if(tracks.indexOf(ti)<0)tracks.push(ti);
+   (tr.medias||[]).forEach(function(m){
+    const t=String(m._type||"");
+    /* src ممكن تكون على الكليب نفسه أو جوّه video/audio (زي ما مصدّرنا بيكتبها) */
+    const srcId=(m.src!=null)?m.src:((m.video&&m.video.src!=null)?m.video.src:((m.audio&&m.audio.src!=null)?m.audio.src:null));
+    const c={track:ti+1,scene:si,start:(+m.start||0)/F,dur:Math.max(0,+m.duration||0)/F,
+     mediaStart:(+m.mediaStart||0)/F,src:(srcId!=null&&srcs[srcId]!=null)?srcs[srcId]:null,_type:t};
+    if(t==="UnifiedMedia"||t==="VMFile"||t==="IMFile")c.kind="media";
+    else if(t==="AMFile")c.kind="audio";
+    else{c.kind="unknown";unknown[t||"(بدون _type)"]=(unknown[t||"(بدون _type)"]||0)+1}
+    clips.push(c);
+   });
+  });
+ });
+ return {title:proj.title||"",width:proj.width,height:proj.height,fps:F,version:proj.version,
+  authoringClientName:proj.authoringClientName||null,clips:clips,trackIndexes:tracks,unknownTypes:unknown};
+}
+/* ملف .tscproj (zip) → {project, media:{name:Uint8Array}} */
+async function tscImport(file){
+ const z=await tscReadZip(file);
+ const names=Object.keys(z);
+ const key=names.filter(function(k){return /project\.tscproj$/i.test(k)})[0]||names.filter(function(k){return /\.tscproj$/i.test(k)})[0];
+ if(!key)throw new Error("مفيش project.tscproj جوه الـzip");
+ const proj=JSON.parse(new TextDecoder().decode(await tscEntryBytes(z[key])));
+ const parsed=tscParseProject(proj);
+ const media={};
+ for(const nm of names){
+  if(/^media\//i.test(nm)||/\.(mp4|mov|webm|mp3|wav|m4a|png|jpe?g|gif)$/i.test(nm)){
+   try{media[nm]=await tscEntryBytes(z[nm])}catch(e){}
+  }
+ }
+ return {project:parsed,media:media,raw:proj,entry:key};
+}
+try{window.tscReadZip=tscReadZip;window.tscParseProject=tscParseProject;window.tscImport=tscImport}catch(e){}
 let TSCBUSY=false;
 async function tscPackage(blob,ext,hasAudio){
   const u=URL.createObjectURL(blob),v=document.createElement("video");v.muted=true;v.preload="metadata";v.src=u;
