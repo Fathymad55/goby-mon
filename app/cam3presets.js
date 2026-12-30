@@ -281,11 +281,30 @@
   return {keys:out,notes};
  }
  /* ====== تطبيق ====== */
+ /* الكليب المحدد هو هدف البريسيت: الرسم بيدّي الكليب كاميرته الخاصة (cam3/camK3)
+    قبل كاميرا المشروع، فأي كليب عنده كاميرا فاضية كان بيتجاهل بريسيت اتكتب على
+    كاميرا المشروع — يعني «اتطبق» ومفيش أي حركة على الفيديو. */
+ function tgt(){
+  try{const c=(typeof sel==="function")?sel():null;if(!c||c.type==="audio"||c.type==="fx")return null;return c}catch(e){return null}
+ }
  function apply(id){
   const p=pr(id);if(!p)return;
-  let f;try{f={keys:p.make()}}catch(e){toast("البريسيت محتاج طبقة 3D الأول");return}
+  const c=tgt();
+  /* الكاميرا 3D مش بتأثر غير على الطبقات اللي عليها p.d3 (الفلتر في draw بيرمي
+     الباقي)، فبريسيت على كليب فيديو عادي كان بيتطبق على الفاضي. */
+  if(c){c.p=c.p||{};if(!c.p.d3)c.p.d3=true;if(c.p.z3===undefined)c.p.z3=0}
+  /* مدة الحركة: لو سايبة 0 بناخد طول الكليب مش طول المشروع — فيديو ٣ ث في مشروع
+     طويل كانت الحركة بتخلص في أول ١٥٪ منه فتبان ثابتة. */
+  const durSave=P.dur;
+  if(c&&!(P.dur>0))P.dur=Math.max(.4,+c.dur||0);
+  let f;try{f={keys:p.make()}}catch(e){P.dur=durSave;toast("البريسيت محتاج طبقة 3D الأول");return}
+  P.dur=durSave;
   const fx=fix(f.keys);
-  st().cam3=Object.assign(base(),{on:true});st().camK3=fx.keys;
+  /* الكيفريمات بتوقيت التايم لاين: at(t) بتتنادى بالتوقيت العام، فكليب بيبدأ عند ٥ ث
+     كان بيوصل لآخر قيمة قبل ما يظهر أصلًا. */
+  if(c&&+c.start)for(const k of fx.keys)k.t=+(k.t+ +c.start).toFixed(3);
+  if(c){c.cam3=Object.assign(base(),{on:true});c.camK3=fx.keys;c.cam3Own=true}
+  else{st().cam3=Object.assign(base(),{on:true});st().camK3=fx.keys}
   try{buildTL()}catch(e){}try{req()}catch(e){}
   toast("بريسيت «"+p.n+"» اتطبق"+(fx.notes.length?" — "+fx.notes.length+" إصلاح تلقائي":""));
   paint();
