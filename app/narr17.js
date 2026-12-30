@@ -343,7 +343,7 @@ function syncCaps(){
 
 /* ================= التسجيل المباشر من المايك ================= */
 var R={on:false,stream:null,mr:null,chunks:[],t0:0,start:0,an:null,raf:0,played:false,levels:[],mime:"",node:null,
- endAt:0,cancel:false,scene:""};
+ endAt:0,cancel:false,scene:"",rev:null,retryCtx:null};
 /* المشهد اللي التعليق هيتسجل عليه: الكليب المحدد، وإلا الكليب اللي تحت المؤشر */
 function sceneTarget(){
  var c=null,k;
@@ -474,9 +474,11 @@ async function startRec(){
   R.mr.onstop=finishRec;
   var cd=+ST.cd||0;
   for(var k=cd;k>0;k--){msg("بيبدأ بعد "+k+"…");await new Promise(function(r){setTimeout(r,1000)})}
-  R.start=tgt?tgt.start:Math.max(0,S.t||0);
-  R.endAt=tgt?tgt.end:0;
-  R.scene=tgt?tgt.name:"";
+  var rc=R.retryCtx;
+  R.start=tgt?tgt.start:(rc?rc.start:Math.max(0,S.t||0));
+  R.endAt=tgt?tgt.end:(rc?rc.endAt:0);
+  R.scene=tgt?tgt.name:(rc?rc.scene:"");
+  R.retryCtx=null;
   R.cancel=false;
   if(tgt){try{seek(tgt.start)}catch(e){try{S.t=tgt.start}catch(e2){}}}
   R.t0=performance.now();
@@ -531,22 +533,130 @@ async function finishRec(){
   var buf=await decodeBytes(await blob.arrayBuffer());
   if(!buf||!buf.duration||buf.duration<0.15)throw new Error("التسجيل قصير جدًا");
   var g=ST.norm?normalize(buf,-3):0;
-  var name="تعليق "+clock();
-  try{S.media=S.media||[];S.media.push({name:name,kind:"audio",buf:buf,dur:buf.duration})}catch(e){}
-  var clip=addClip({type:"audio",track:"audio",start:R.start,dur:buf.duration,name:name,buf:buf,p:{vol:1}});
-  try{if(typeof revealClip==="function")revealClip(clip)}catch(e){}
-  try{buildTL();insp();req()}catch(e){}
-  var extra=g?(" — الجهارة اتظبطت "+nf(20*Math.log10(g),1)+" dB"):"";
-  var sc=R.scene?(" على المشهد «"+R.scene+"»"):"";
-  msg("تم ✓ "+nf(buf.duration,1)+" ثانية على مسار الصوت عند "+tfmt(R.start)+sc+extra);
-  say("التعليق دخل التايم لاين ("+nf(buf.duration,1)+"ث)");
-  paintMeter(-100,0);
+  /* مش بنحط الكليب على التايم لاين على طول: بنعرض مراجعة الأول (اسمع/وافق/سجّل تاني). */
+  var ctxR={start:R.start,endAt:R.endAt,scene:R.scene,gain:g};
   R.endAt=0;R.scene="";
+  paintMeter(-100,0);
+  openReview(buf,ctxR,blob);
  }catch(e){
   msg("فشل: "+String((e&&e.message)||e));
   R.endAt=0;R.scene="";
   try{if(OV)OV.classList.remove("nrRec")}catch(_){}
  }
+}
+
+/* ================= مراجعة التسجيل قبل الاستخدام ================= */
+var REV=null,revUrl="",revTimer=0,revBuf=null,revCtx=null;
+var REV_MAX_MS=5*60*1000;   /* سقف: لو المودال فتح ونسي، القطعة بتتحرر من الذاكرة بعد 5 دقايق */
+
+function revFree(){
+ try{clearTimeout(revTimer)}catch(e){}
+ revTimer=0;
+ if(revUrl){try{URL.revokeObjectURL(revUrl)}catch(e){}revUrl=""}
+ revBuf=null;revCtx=null;
+}
+function revHide(){ if(REV)REV.style.display="none"; }
+
+function revUI(){
+ if(REV)return REV;
+ if(!document.getElementById("nrRevCss")){
+  var st=el("style");st.id="nrRevCss";
+  st.textContent=
+   "#nrRev{position:fixed;inset:0;z-index:1300;background:#000b;display:none;align-items:center;justify-content:center;padding:16px;direction:rtl}"
+  +"#nrRevBox{width:min(560px,100%);background:#1d2024;border:1px solid #333940;border-radius:16px;padding:14px 16px;color:#e9ecef;font-size:13px}"
+  +"#nrRevH{display:flex;align-items:center;gap:10px;margin-bottom:6px}"
+  +"#nrRevH b{font-size:15px}"
+  +"#nrRevDur{margin-inline-start:auto;font:700 13px ui-monospace,monospace;color:#9aa2ac}"
+  +"#nrRevWave{width:100%;height:80px;border-radius:10px;border:1px solid #333940;display:block}"
+  +"#nrRevAt{color:#9aa2ac;font-size:12px;margin:8px 0 2px;line-height:1.6}"
+  +"#nrRevBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}"
+  +"#nrRevBtns button{border-radius:10px;padding:9px 14px;font:700 13px Cairo,sans-serif;cursor:pointer;background:#262a2f;border:1px solid #333940;color:#e9ecef}"
+  +"#nrRevCommit{background:#3ecf8e!important;border-color:#3ecf8e!important;color:#062018!important}"
+  +"#nrRevHint{color:#9aa2ac;font-size:11.5px;margin-top:8px}";
+  document.head.appendChild(st);
+ }
+ REV=el("div");REV.id="nrRev";
+ REV.innerHTML='<div id="nrRevBox">'
+  +'<div id="nrRevH"><b>🎧 راجع التسجيل</b><span id="nrRevDur"></span></div>'
+  +'<canvas id="nrRevWave" width="1040" height="160"></canvas>'
+  +'<audio id="nrRevAudio" controls preload="auto" style="width:100%;margin:10px 0 2px"></audio>'
+  +'<div id="nrRevAt"></div>'
+  +'<div id="nrRevBtns"><button id="nrRevCommit">حطّها على التايم لاين</button><button id="nrRevRetry">سجّل تاني</button><button id="nrRevCancel">إلغاء</button></div>'
+  +'<div id="nrRevHint">مفيش حاجة بتتحط على التايم لاين غير لما تدوس «حطّها على التايم لاين» · Esc = إلغاء</div>'
+  +'</div>';
+ document.body.appendChild(REV);
+ REV.querySelector("#nrRevCommit").onclick=commitReview;
+ REV.querySelector("#nrRevRetry").onclick=retryReview;
+ REV.querySelector("#nrRevCancel").onclick=cancelReview;
+ return REV;
+}
+
+function revWave(buf){
+ var cv=REV.querySelector("#nrRevWave");if(!cv||!buf)return;
+ var w=cv.width,h=cv.height,g=cv.getContext("2d");
+ g.fillStyle="#0f1114";g.fillRect(0,0,w,h);
+ var d=buf.getChannelData(0),step=Math.max(1,Math.floor(d.length/w)),mid=h/2;
+ g.fillStyle="#3ecf8e";
+ for(var x=0;x<w;x++){
+  var pk=0;
+  for(var i=0;i<step;i++){var v=d[x*step+i];if(v===undefined)break;var a=v<0?-v:v;if(a>pk)pk=a}
+  var bh=Math.max(1,pk*mid*.95);
+  g.fillRect(x,mid-bh,1,bh*2);
+ }
+}
+
+function openReview(buf,ctxR,blob){
+ revFree();
+ revBuf=buf;revCtx=ctxR;
+ revUI();
+ var dur=buf?buf.duration:0;
+ var at=$("#nrRevAt");
+ if(at){
+  var sc=ctxR.scene?(" · المشهد «"+ctxR.scene+"»"):"";
+  var g=ctxR.gain?(" · الجهارة اتظبطت \u200E"+nf(20*Math.log10(ctxR.gain),1)+" dB\u200E"):"";
+  at.textContent="هيتحط على مسار الصوت عند "+tfmt(ctxR.start)+sc+g;
+ }
+ var d=$("#nrRevDur");if(d)d.textContent=tfmt(dur);
+ try{
+  if(blob&&blob.size){revUrl=URL.createObjectURL(blob);var au=$("#nrRevAudio");if(au){au.src=revUrl;try{au.load()}catch(e){}}}
+ }catch(e){}
+ revWave(buf);
+ REV.style.display="flex";
+ msg("سجّلت "+nf(dur,1)+" ثانية — اسمعها وقرر.");
+ revTimer=setTimeout(function(){
+  if(!revBuf)return;
+  revFree();revHide();
+  msg("المراجعة فضلت مفتوحة 5 دقايق — التسجيل اتمسح من الذاكرة ومحدش اتحط على التايم لاين.");
+ },REV_MAX_MS);
+}
+
+function commitReview(){
+ if(!revBuf||!revCtx)return;
+ var buf=revBuf,ctxR=revCtx,name="تعليق "+clock(),clip=null;
+ try{S.media=S.media||[];S.media.push({name:name,kind:"audio",buf:buf,dur:buf.duration})}catch(e){}
+ clip=addClip({type:"audio",track:"audio",start:ctxR.start,dur:buf.duration,name:name,buf:buf,p:{vol:1}});
+ try{if(typeof revealClip==="function")revealClip(clip)}catch(e){}
+ try{buildTL();insp();req()}catch(e){}
+ var extra=ctxR.gain?(" — الجهارة اتظبطت "+nf(20*Math.log10(ctxR.gain),1)+" dB"):"";
+ var sc=ctxR.scene?(" على المشهد «"+ctxR.scene+"»"):"";
+ msg("تم ✓ "+nf(buf.duration,1)+" ثانية على مسار الصوت عند "+tfmt(ctxR.start)+sc+extra);
+ say("التعليق دخل التايم لاين ("+nf(buf.duration,1)+"ث)");
+ revFree();revHide();
+}
+
+function retryReview(){
+ if(!revCtx)return;
+ var c=revCtx;
+ revFree();revHide();
+ R.retryCtx={start:c.start,endAt:c.endAt,scene:c.scene};
+ msg("بنسجّل تاني على نفس النقطة ("+tfmt(c.start)+")…");
+ try{startRec()}catch(e){msg("مش قادر أبدأ: "+String((e&&e.message)||e))}
+}
+
+function cancelReview(){
+ revFree();revHide();
+ msg("اتلغى التسجيل — مفيش كليب على التايم لاين");
+ say("اتلغى التسجيل");
 }
 
 /* ================= الواجهة ================= */
@@ -871,8 +981,9 @@ function wireUI(){
   if(r.ok)say(r.msg);
  };
  document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&REV&&REV.style.display!=="none"){e.preventDefault();e.stopPropagation();cancelReview();return}
   if(e.key==="Escape"&&OV&&!OV.classList.contains("nrHide")){close();}
- });
+ },true);
 }
 var atTimer=0;
 function open(){
@@ -886,6 +997,7 @@ function open(){
 }
 function close(){
  try{clearInterval(atTimer)}catch(e){}
+ if(REV&&REV.style.display!=="none"){revFree();revHide();}
  if(R.on)stopRec();
  if(OV){OV.classList.remove("nrRec");OV.classList.add("nrHide")}
 }
