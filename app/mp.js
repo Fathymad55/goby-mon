@@ -84,12 +84,11 @@ function mpBlur(A,w,h,r){
    الاتنين في نفس النداء). قبل كده الكود كان بيفترض إنها الشخص على طول. */
 function mpPersonInverted(conf,mw,mh,cat){
  if(!cat)return false;
- const f=conf,mc=f.reduce((a,b)=>a+b,0)/Math.max(1,f.length);
- const cw=cat.width,ch=cat.height,u=cat.getAsUint8Array();
- let nz=0,tot=0;
- for(let i=0;i<u.length;i+=7){tot++;if(u[i])nz++}
- const pc=nz/Math.max(1,tot);
- return Math.abs(mc-pc)>Math.abs((1-mc)-pc);
+ const u=cat.getAsUint8Array(),step=Math.max(1,Math.floor(conf.length/20000));
+ let sp=0,np=0,sb=0,nb=0;
+ for(let k=0;k<conf.length;k+=step){ if(u[k]){sp+=conf[k];np++} else {sb+=conf[k];nb++} }
+ if(!np||!nb)return false;
+ return (sp/np)<(sb/nb);   /* الشخص لازم يكون أعلى ثقة — لو أقل، القناة معكوسة */
 }
 /* قناع ثقة → ألفا 0..255 على مقاس الصورة: عتبة بنطاق ناعم + ريشة */
 function mpAlpha(conf,mw,mh,w,h,thr,feather,inv){
@@ -126,7 +125,7 @@ async function mpCut(el,opt){
  if(conf){
   try{
    const inv=mpPersonInverted(conf.getAsFloat32Array(),conf.width,conf.height,res.categoryMask);
-   A=mpAlpha(conf.getAsFloat32Array(),conf.width,conf.height,w,h,opt.threshold,opt.feather,inv);
+   A=mpAlpha(conf.getAsFloat32Array(),conf.width,conf.height,w,h,opt.threshold,opt.feather,true); /* القناة احتمال الخلفية */
   }catch(e){A=null}
  }
  if(!A){
@@ -137,7 +136,7 @@ async function mpCut(el,opt){
    const my=Math.min(m.height-1,Math.floor(y*m.height/h));
    for(let x=0;x<w;x++){
     const mx=Math.min(m.width-1,Math.floor(x*m.width/w));
-    A[y*w+x]=md&&md[my*m.width+mx]?255:0;
+    A[y*w+x]=md&&md[my*m.width+mx]?0:255; /* غير صفر = خلفية */
    }
   }
  }

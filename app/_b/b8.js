@@ -1280,6 +1280,17 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   return changed;
  }
 
+ /* اتجاه قناة الثقة: بنقارن قيمتها جوه بكسلات «الشخص» في categoryMask
+    بقيمتها برّه — مقارنة مزدوجة على نفس البكسلات، مش متوسطات (المتوسطات
+    بتغش لما الشخص بياخد نص الكادر). ولو النتيجة مش واضحة بنرجع للكاتيجوري. */
+ function polInv(a,cat){
+  if(!a||!cat)return false;
+  const u=cat.getAsUint8Array(),step=Math.max(1,Math.floor(a.length/20000));
+  let sp=0,np=0,sb=0,nb=0;
+  for(let k=0;k<a.length;k+=step){ if(u[k]){sp+=a[k];np++} else {sb+=a[k];nb++} }
+  if(!np||!nb)return false;
+  return (sp/np)<(sb/nb);
+ }
  function wkBoot(){
   if(wkReady)return wkReady;
   wkReady=(async()=>{
@@ -1287,6 +1298,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    const code=`
     self.importScripts=function(u){try{const x=new XMLHttpRequest();x.open('GET',u,false);x.send();(0,eval)(x.responseText)}catch(e){self.postMessage({t:'err',where:'imp',m:String(e&&e.message||e)})}};
     ${repairHoles.toString()}
+    ${polInv.toString()}
     let seg=null;
     self.onmessage=async(e)=>{const d=e.data||{};
      if(d.t==='init'){try{const b=URL.createObjectURL(new Blob([d.txt],{type:'text/javascript'}));const mod=await import(b);
@@ -1302,14 +1314,15 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
       self.postMessage({t:'ready'})}catch(err){self.postMessage({t:'err',where:'init',m:String((err&&err.message)||err)})}return}
      if(d.t==='frame'){try{const oc=new OffscreenCanvas(d.bmp.width,d.bmp.height);const g=oc.getContext('2d',{willReadFrequently:!!d.fill});g.drawImage(d.bmp,0,0);d.bmp.close();
       const r=seg.segment(oc);const c=r.confidenceMasks&&r.confidenceMasks[0];const a=c?c.getAsFloat32Array():null;
-      /* قناة الثقة الواحدة مش مضمون إنها الشخص: بنقارن متوسطها بنسبة بكسل
-         الشخص في categoryMask ونعكس لو طلعت الخلفية. */
-      let inv=false;
-      if(a&&r.categoryMask){const u=r.categoryMask.getAsUint8Array();let mc=0;for(let k=0;k<a.length;k+=7)mc+=a[k];
-       mc/=Math.ceil(a.length/7);let nz=0,tot=0;for(let k=0;k<u.length;k+=7){tot++;if(u[k])nz++}
-       const pc=nz/Math.max(1,tot);inv=Math.abs(mc-pc)>Math.abs((1-mc)-pc)}
-      let cp=null;if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){let v=a[k];if(inv)v=1-v;cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
-      const changed=d.fill&&cp&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
+      /* الحقيقة هي categoryMask (غير صفر = الشخص، متأكد بالقياس على الصور).
+         قناة الثقة كانت بتطلع احتمال الخلفية في الموديل ده، فاستخدامها مباشرة
+         كان بيقلب القناع. بنستخدمها بس لو الكاتيجوري مش موجود. */
+      let cp=null;
+      if(r.categoryMask&&r.categoryMask.width===oc.width){
+       const u=r.categoryMask.getAsUint8Array();cp=new Uint8Array(u.length);
+       for(let k=0;k<u.length;k++)cp[k]=u[k]?0:255;
+      }else if(a){cp=new Uint8Array(a.length);for(let k=0;k<a.length;k++){const v=1-a[k];cp[k]=v<=0?0:(v>=1?255:(v*255)|0)}}
+      const changed=d.fill&&cp&&c&&c.width===oc.width&&c.height===oc.height?repairHoles(cp,g.getImageData(0,0,oc.width,oc.height).data,oc.width,oc.height):0;
       self.postMessage({t:'mask',i:d.i,changed,w:c?c.width:0,h:c?c.height:0,m:cp?cp.buffer:null},cp?[cp.buffer]:[])}catch(err){self.postMessage({t:'err',where:'frame',m:String((err&&err.message)||err)})}return}
     };`;
    const u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
@@ -1514,8 +1527,11 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   const im=lg.getImageData(0,0,W,H),d=im.data,F=fgFull;
   for(let i=0;i<d.length;i+=4){
    const a=d[i+3];
-   if(!a||a>=250)continue;
-   let k=1.6*(1-a/255); if(k>1)k=1;
+   if(!a||a>=235)continue;
+   /* التصحيح كان 1.6 وبيقدر يوصل ١ (استبدال لون كامل) — ولما تقدير لون
+      الشخص يطلع ملوّن غلط (خلفية صفرا + كنبة) بيسيب حلقة وردية على الشعر.
+      خفّفناه وبقى بيبطّل عند 0.55 ومش بيلمس البكسلات شبه المعتمة. */
+   let k=1.1*(1-a/255); if(k>0.55)k=0.55;
    for(let c=0;c<3;c++)d[i+c]=d[i+c]+(F[i+c]-d[i+c])*k;
   }
   lg.putImageData(im,0,0);
@@ -1629,14 +1645,15 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   const res=seg.segment(srcCanvas);
   const conf=res.confidenceMasks&&res.confidenceMasks[0];
   let data=conf?conf.getAsFloat32Array():null;
-  /* قناة الثقة مش مضمون إنها الشخص — بنحددها من categoryMask */
-  let inv=false;
-  if(data&&res.categoryMask){
-   let mc=0;for(let k=0;k<data.length;k+=7)mc+=data[k];mc/=Math.ceil(data.length/7);
-   const u=res.categoryMask.getAsUint8Array();let nz=0,tot=0;for(let k=0;k<u.length;k+=7){tot++;if(u[k])nz++}
-   const pc=nz/Math.max(1,tot);inv=Math.abs(mc-pc)>Math.abs((1-mc)-pc);
+  /* categoryMask هو المرجع (غير صفر = الشخص) — قناة الثقة في الموديل ده
+     احتمال الخلفية، فاستخدامها لوحدها بيقلب القناع. */
+  if(res.categoryMask){
+   const u=res.categoryMask.getAsUint8Array(),f3=new Float32Array(u.length);
+   for(let k=0;k<u.length;k++)f3[k]=u[k]?0:1;
+   data=f3;
   }
-  if(data&&inv){const f2=new Float32Array(data.length);for(let k=0;k<data.length;k++)f2[k]=1-data[k];data=f2}
+  /* قناة الثقة مش مضمون إنها الشخص — بنحددها من categoryMask */
+
   const mw=conf?conf.width:srcCanvas.width, mh=conf?conf.height:srcCanvas.height;
   const out=document.createElement('canvas'); out.width=mw; out.height=mh;
   const og=out.getContext('2d'); const im=og.createImageData(mw,mh);
@@ -1700,8 +1717,10 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
   /* إزالة الهالة الفاتحة: بنقدّر لون الخلفية حوالين الشخص ونشيله من بكسلات الحافة */
   if(p.despill!==0){
    try{
-    const mw=mask.width,mh=mask.height;
-    const bsm=fgEstimate(srcImg,mw,mh,alphaOf(mask));
+    const mw=Math.max(2,Math.round(mask.width/4)),mh=Math.max(2,Math.round(mask.height/4));
+    const mc=document.createElement('canvas');mc.width=mw;mc.height=mh;
+    mc.getContext('2d').drawImage(mask,0,0,mw,mh);
+    const bsm=fgEstimate(srcImg,mw,mh,alphaOf(mc));
     const bc=document.createElement('canvas');bc.width=mw;bc.height=mh;
     bc.getContext('2d').putImageData(new ImageData(bsm,mw,mh),0,0);
     const bf=document.createElement('canvas');bf.width=W;bf.height=H;
@@ -1850,7 +1869,6 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  var fillOn=true;
  window.BGCUT={init:init,load:load,render:function(cv,src,opts){ draw(cv,src,opts||{},!!(opts&&opts.matte)); },state:function(){return {ready:!!seg,loading:!!loading,error:err};},video:function(){return vEl},masks:function(){return {list:vMasks,meta:vMeta}},setFill:function(v){fillOn=!!v;return fillOn},getFill:function(){return fillOn}};
 })();
-;
 /* ==== st-facepuppet.js ==== */
 /* st-facepuppet.js — أداة «وش بيتكلم»: تختار صورة وش + ملف صوت، والفم بيتحرك مع الكلام لوحده،
    مع رمش تلقائي. التحليل كله محلي على الجهاز (FACE.envelope + FACE.puppet من facepuppet.js). */
