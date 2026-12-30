@@ -4711,6 +4711,7 @@ function atomsVisual(a){const blocks=[];
 function atomsLayout(l){const a=lineAtoms(l),v=atomsVisual(a),gaps=[];
  for(let i=0;i+1<v.length;i++){const p=v[i],q=v[i+1];
   gaps.push(!(Math.abs(p.idx-q.idx)===1&&!a[Math.max(p.idx,q.idx)].gap))}
+ gaps.push(false);
  return {a,v,gaps}}
 function atomsTotal(ctx,L,size,P){let t=0;
  for(const x of L.a){ctx.font=txtFont(P,size,x.lat);t+=ctx.measureText(x.s).width}

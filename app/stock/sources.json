@@ -1,8 +1,8 @@
 {
-  "_note": "كتالوجات بعيدة. البعيد بيتحمّل أول مرة تبويب «خامات» يفتح، في الخلفية، ولو فشل المكتبة بتفضل شغالة على stock/catalog.json المحلي.",
+  "_note": "كتالوجات الدفعات الثلاث محلية جوّه الـzip (batch1/batch2/batch3) وبتتقرا من غير شبكة. ملفات الميديا والمصغّرات نفسها (videos/ images/ thumbs/) لسه على goby-stock.pages.dev — الستوك أونلاين بطبيعته، وباقي البرنامج بيشتغل أوفلاين بالكامل.",
   "catalogs": [
-    "https://goby-stock.pages.dev/catalog.json",
-    "https://goby-stock.pages.dev/batch2/catalog.json",
-    "https://goby-stock.pages.dev/batch3/catalog.json"
+    "stock/batch1/catalog.json",
+    "stock/batch2/catalog.json",
+    "stock/batch3/catalog.json"
   ]
 }

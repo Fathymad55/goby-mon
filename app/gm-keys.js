@@ -457,6 +457,10 @@
       var b = document.getElementById('gmSaveBadge');
       if (b) b.textContent = lastMsg || ('حفظ تلقائي كل ' + (cfg.every ? cfg.every + 'ث' : '— مغلق'));
     }
+    function statusText() {
+      if (lastAt && isEn()) return 'Last auto-save ' + dayClock(lastAt);
+      return lastMsg || (isEn() ? 'Auto-save is running in the background' : 'الحفظ التلقائي شغال في الخلفية');
+    }
     function restore(rec) {
       var o;
       try { o = JSON.parse(rec.json); } catch (e) { say('النسخة دي تالفة'); return Promise.resolve(false); }
@@ -476,7 +480,7 @@
     }
     return {
       save: save, list: list, remove: remove, restore: restore, tick: tick, paintBadge: paintBadge,
-      cfg: cfg, cfgSave: cfgSave, get lastAt() { return lastAt; }, get lastMsg() { return lastMsg; }, log: LOG
+      cfg: cfg, cfgSave: cfgSave, get lastAt() { return lastAt; }, get lastMsg() { return lastMsg; }, log: LOG, statusText: statusText
     };
   })();
   HIST.setVers(VER);
@@ -533,7 +537,7 @@
   var st = document.createElement('style'); st.id = 'gmKeysCss'; st.textContent = CSS;
   document.head.appendChild(st);
 
-  var live = { ov: null };
+  var live = { ov: null, kind: null, tab: null };
 
   function closeWin() { if (live.ov) { live.ov.remove(); live.ov = null; } }
 
@@ -543,11 +547,11 @@
 
     function open() {
       closeWin();
-      var ov = mk('div', 'gmk-ov'); ov.id = 'gmKeysUI';
+      var ov = mk('div', 'gmk-ov'); ov.id = 'gmKeysUI'; ov.setAttribute('data-i18n-skip', '1');
       var win = mk('div', 'gmk-win');
       win.appendChild(mk('div', 'gmk-hd', '<b>الاختصارات</b><span class="gmk-sp"></span>'));
       var head = win.firstChild;
-      var search = mk('input', 'gmk-in'); search.placeholder = 'دوّر على أمر…'; search.style.maxWidth = '220px';
+      var search = mk('input', 'gmk-in'); search.placeholder = T('دوّر على أمر…'); search.style.maxWidth = '220px';
       search.oninput = function () { filter = search.value.trim(); paint(); };
       head.appendChild(search);
       var x = mk('button', 'gmk-x', '×'); x.title = 'إغلاق'; x.onclick = closeWin; head.appendChild(x);
@@ -559,7 +563,9 @@
       };
       fbar.appendChild(all);
       win.appendChild(fbar);
-      ov.appendChild(win); document.body.appendChild(ov); live.ov = ov;
+      ov.appendChild(win); document.body.appendChild(ov); live.ov = ov; live.kind = 'keys';
+      try { ov.setAttribute('dir', isEn() ? 'ltr' : 'rtl'); } catch (e) {}
+      localizeTree(ov); watchTree(ov);
       ov.onmousedown = function (e) { if (e.target === ov) closeWin(); };
       function paint() {
         body.innerHTML = '';
@@ -671,7 +677,7 @@
   function openPanel(tab) {
     closeWin();
     var curTab = tab || 'versions';
-    var ov = mk('div', 'gmk-ov'); ov.id = 'gmHistUI';
+    var ov = mk('div', 'gmk-ov'); ov.id = 'gmHistUI'; ov.setAttribute('data-i18n-skip', '1');
     var win = mk('div', 'gmk-win');
     var head = mk('div', 'gmk-hd', '<b>السجل والنسخ</b><span class="gmk-sp"></span>');
     var x = mk('button', 'gmk-x', '×'); x.onclick = closeWin; head.appendChild(x);
@@ -680,7 +686,9 @@
     var body = mk('div', 'gmk-body');
     var fbar = mk('div', 'gmk-fbar');
     win.appendChild(tabs); win.appendChild(body); win.appendChild(fbar);
-    ov.appendChild(win); document.body.appendChild(ov); live.ov = ov;
+    ov.appendChild(win); document.body.appendChild(ov); live.ov = ov; live.kind = 'panel'; live.tab = curTab;
+    try { ov.setAttribute('dir', isEn() ? 'ltr' : 'rtl'); } catch (e) {}
+    localizeTree(ov); watchTree(ov);
     ov.onmousedown = function (e) { if (e.target === ov) closeWin(); };
 
     function tabBtn(id, label) {
@@ -702,7 +710,7 @@
       for (var i = inf.count - 1; i >= 0; i--) {
         (function (i) {
           var r = mk('div', 'gmk-row' + (i === inf.idx ? ' gmk-hi' : ''));
-          var n = mk('span', 'gmk-lbl', (i === inf.idx ? '● ' : '') + (i + 1) + '. ' + (inf.labels[i] || 'بداية'));
+          var n = mk('span', 'gmk-lbl', (i === inf.idx ? '● ' : '') + (i + 1) + '. ' + labEN(inf.labels[i] || 'بداية'));
           n.style.fontWeight = i === inf.idx ? '800' : '600';
           r.appendChild(n);
           r.appendChild(mk('span', 'gmk-chip', dayClock(inf.stamps[i])));
@@ -731,7 +739,7 @@
       sel.onchange = function () { cfg.every = +sel.value; VER.cfgSave(); VER.paintBadge(); say(cfg.every ? 'الحفظ التلقائي كل ' + cfg.every + ' ثانية' : 'الحفظ التلقائي مقفول'); };
       top.appendChild(sel);
       var keep = mk('select', 'gmk-sel');
-      [10, 20, 30, 50].forEach(function (n) { var op = document.createElement('option'); op.value = n; op.textContent = 'نحتفظ بـ ' + n; if (+cfg.keep === n) op.selected = true; keep.appendChild(op); });
+      [10, 20, 30, 50].forEach(function (n) { var op = document.createElement('option'); op.value = n; op.textContent = (isEn() ? 'Keep ' : 'نحتفظ بـ ') + n; if (+cfg.keep === n) op.selected = true; keep.appendChild(op); });
       keep.onchange = function () { cfg.keep = +keep.value; VER.cfgSave(); say('بنحتفظ بآخر ' + cfg.keep + ' نسخة تلقائية'); };
       top.appendChild(keep);
       var now = mk('button', 'gmk-btn pri', 'نسخة دلوقتي');
@@ -749,7 +757,8 @@
           if (r.th) { var im = document.createElement('img'); im.src = r.th; row.appendChild(im); }
           var mid = mk('div'); mid.style.cssText = 'flex:1;min-width:0';
           mid.appendChild(mk('div', 'gm-t', (r.kind === 'auto' ? 'حفظ تلقائي' : (r.kind === 'pre' ? 'قبل استرجاع' : (r.name || 'نسخة يدوية')))));
-          mid.appendChild(mk('div', 'gm-s', dayClock(r.ts) + ' · ' + (r.clips || 0) + ' عنصر · ' + (r.w || '?') + '×' + (r.h || '?') + ((r.media || []).length ? ' · ' + r.media.length + ' ملف' : '')));
+          var meta = dayClock(r.ts) + ' · ' + (r.clips || 0) + (isEn() ? ' clips' : ' عنصر') + ' · ' + (r.w || '?') + '×' + (r.h || '?') + ((r.media || []).length ? ' · ' + r.media.length + (isEn() ? ' files' : ' ملف') : '');
+          mid.appendChild(mk('div', 'gm-s', meta));
           row.appendChild(mid);
           var go = mk('button', 'gmk-btn pri', 'استرجاع');
           go.onclick = function () { go.disabled = true; VER.restore(r).then(function () { go.disabled = false; paint(); HIST.paintBtns(); }); };
@@ -761,7 +770,7 @@
         });
       });
       var status = mk('div', 'gmk-badge'); status.style.marginTop = '10px';
-      status.textContent = VER.lastMsg || 'الحفظ التلقائي شغال في الخلفية';
+      status.textContent = VER.statusText ? VER.statusText() : (VER.lastMsg || 'الحفظ التلقائي شغال في الخلفية');
       body.appendChild(status);
     }
     paint();
@@ -830,6 +839,123 @@
     window.addEventListener('drop', function () { softCommit(350); }, true);
   }
 
+  /* ================= 9b) اللغة ================= */
+  /* الزرار بتاعنا مش جوه قاموس الترجمة العام (كلمة شائعة زي «السجل» لو دخلت القاموس
+     هتترجم في كل حاجة). بنعلّمه data-i18n-skip وبنغيّر نصه إحنا على تغيير اللغة. */
+  function isEn() { try { return !!(window.I18N && I18N.lang === 'en'); } catch (e) { return false; } }
+  /* نصوص لوحاتنا إحنا بس (مش القاموس العام بتاع التطبيق) */
+  var EN = {
+    'السجل والنسخ': 'History & versions', 'خطوات الجلسة': 'Session steps', 'النسخ المحفوظة': 'Saved versions',
+    'تراجع (Ctrl+Z)': 'Undo (Ctrl+Z)', 'إعادة (Ctrl+Shift+Z)': 'Redo (Ctrl+Shift+Z)',
+    'روح': 'Go', 'إنت هنا': 'You are here', 'لسه مفيش خطوات': 'No steps yet', 'لسه مفيش نسخ محفوظة': 'No saved versions yet',
+    'حفظ تلقائي كل': 'Auto-save every', 'مقفول': 'Off', '30 ثانية': '30 sec', 'دقيقة': '1 min', 'دقيقتين': '2 min',
+    '5 دقايق': '5 min', 'نسخة دلوقتي': 'Save a version now', 'استرجاع': 'Restore', 'حذف': 'Delete',
+    'حفظ تلقائي': 'Auto-save', 'قبل استرجاع': 'Before restore', 'نسخة يدوية': 'Manual version',
+    'بجيب النسخ…': 'Loading versions…', 'الاختصارات': 'Shortcuts', 'دوّر على أمر…': 'Search a command…',
+    'غيّر': 'Change', 'افتراضي': 'Default', 'كل الافتراضي': 'Reset all', 'بدون': 'None',
+    'دوس التركيبة…': 'Press the combo…', 'إغلاق': 'Close',
+    'تحرير': 'Edit', 'تشغيل وتنقل': 'Playback & navigation', 'ملف': 'File', 'عرض وتايم لاين': 'View & timeline',
+    'اختصارات أجزاء تانية (مش من هنا)': 'Shortcuts of other tools (not editable here)',
+    'التركيبات دي بتاعة أدوات تانية جوه البرنامج، عشان كده مفيش أمر هنا واخدها. لو ربطت أمر بتركيبة منهم، أداتهم بتقف — الشاشة بتمنعك وتقولك مين ماسكها.':
+      'These combos belong to other tools in the app, so no command here takes them. If you bind one, that tool stops working — the screen blocks it and tells you who owns it.',
+    'اضغط «غيّر» وبعدها التركيبة الجديدة. Esc تلغي، Delete تشيل الاختصار.': 'Click Change, then press the new combo. Esc cancels, Delete clears it.',
+    'كل خطوة في الجلسة دي (تراجع كامل: كليبات، نص، مؤثرات، كاميرا، مسارات، مقاس المشروع). اضغط أي خطوة ترجع لها.':
+      'Every step in this session (full undo: clips, text, effects, camera, tracks, project size). Click any step to go back to it.',
+    'النسخ محفوظة على الجهاز ده جوه مخزن المشاريع (من غير ميديا ثقيلة). «قبل استرجاع» بتتعمل لوحدها قبل أي رجوع لنسخة قديمة.':
+      'Versions are kept on this device inside the project store (without heavy media). A "before restore" copy is made automatically before going back to an older version.',
+    'الحفظ التلقائي شغال في الخلفية': 'Auto-save is running in the background',
+    'الاختصارات كلها قابلة للتعديل. الشاشة الكاملة فيها بحث وكل الأوامر.': 'All shortcuts are editable. The full screen has search and every command.',
+    'افتح شاشة الاختصارات': 'Open the shortcuts screen',
+    'مشروع': 'Project', 'مدة المشروع': 'Project duration', 'مقاس المشروع': 'Project size', 'مسارات': 'Tracks',
+    'علامات': 'Markers', 'كاميرا': 'Camera', 'مشاهد': 'Scenes', 'مكتبة الملفات': 'Media library',
+    'تعديل': 'Edit', 'بداية': 'Start', 'خصائص': 'Properties', 'تحريك/توقيت': 'Move / timing',
+    'تعديل العناصر': 'Edit elements', 'نص': 'text', 'فيديو': 'video', 'صوت': 'audio', 'عنصر': 'element',
+    'خلفية': 'background', 'مؤثر': 'effect', 'مشهد': 'scene',
+    /* أسماء الأوامر الـ42 */
+    'تراجع': 'Undo', 'إعادة': 'Redo', 'قص': 'Cut', 'نسخ': 'Copy', 'لصق': 'Paste', 'تكرار': 'Duplicate',
+    'تحديد كل العناصر': 'Select all clips', 'حذف وسد الفراغ': 'Delete & close gap',
+    'تقسيم عند المؤشر': 'Split at playhead', 'قص أول العنصر للمؤشر': 'Trim start to playhead',
+    'قص آخر العنصر للمؤشر': 'Trim end to playhead', 'نص جديد عند المؤشر': 'New text at playhead',
+    'خصائص العنصر المحدد': 'Selected clip properties', 'نسخ خصائص العنصر': 'Copy clip properties',
+    'لصق الخصائص': 'Paste properties', 'علامة عند المؤشر': 'Marker at playhead',
+    'فريز فريم عند المؤشر': 'Freeze frame at playhead', 'تجميع المحدد': 'Group selection', 'فك التجميع': 'Ungroup',
+    'تشغيل / إيقاف': 'Play / pause', 'بداية المشروع': 'Go to start', 'نهاية المشروع': 'Go to end',
+    'إطار للخلف': 'Previous frame', 'إطار للأمام': 'Next frame', 'ثانية للخلف': 'Back one second',
+    'ثانية للأمام': 'Forward one second', 'حفظ المشروع': 'Save project', 'حفظ باسم': 'Save as',
+    'فتح مشروع': 'Open project', 'مشروع جديد': 'New project', 'استيراد ملفات': 'Import files',
+    'تصدير الفيديو': 'Export video', 'شاشة الاختصارات': 'Shortcuts screen',
+    'سجل التعديلات (تراجع متعدد)': 'Edit history (multi-step undo)', 'تكبير التايم لاين': 'Zoom timeline in',
+    'تصغير التايم لاين': 'Zoom timeline out', 'ملء التايم لاين': 'Fit timeline',
+    'مسار فيديو جديد': 'New video track', 'مسار صوت جديد': 'New audio track', 'مساحات الأمان': 'Safe areas',
+    /* أسماء أدوات تانية */
+    'توليد صورة (أداة التوليد)': 'Generate image (generator tool)', 'حركة الصور': 'Image motion',
+    'الإعدادات': 'Settings', 'التسجيل': 'Recording', 'كابشن': 'Captions', 'مراقبة الذاكرة': 'Memory monitor',
+    'الراوي': 'Narrator', 'لوحة الموديولات': 'Modules panel',
+    'مفيش أمر بالاسم ده': 'No command with that name',
+    'تشغيل وتنقّل': 'Playback & navigation', 'مسافة': 'Space'
+  };
+  function T(s) { return (isEn() && EN[s]) ? EN[s] : s; }
+  /* وصف خطوة بالعربي في السجل → إنجليزي في الوضع الإنجليزي */
+  function labEN(s) {
+    if (!isEn() || !s) return s;
+    var out = String(s);
+    if (EN[out]) return EN[out];
+    out = out.replace(/إضافة /g, 'Add ').replace(/حذف /g, 'Delete ');
+    out = out.replace(/تحريك (\d+) عناصر/g, 'Move $1 clips').replace(/خصائص (\d+) عناصر/g, 'Properties of $1 clips');
+    out = out.replace(/فيديو/g, 'video').replace(/صوت/g, 'audio').replace(/نص/g, 'text')
+             .replace(/عنصر/g, 'element').replace(/خلفية/g, 'background').replace(/مؤثر/g, 'effect').replace(/مشهد/g, 'scene');
+    out = out.replace(/عناصر/g, 'elements').replace(/و/g, ' & ');
+    return out;
+  }
+  /* ترجمة عُقد النص جوه لوحاتنا بالقاموس المحلي */
+  function localizeTree(root) {
+    if (!root || !isEn()) return root;
+    try {
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+      while ((n = w.nextNode())) list.push(n);
+      list.forEach(function (t) {
+        var k = String(t.nodeValue || '').trim();
+        if (k && EN[k] && k.length > 1) t.nodeValue = String(t.nodeValue).replace(k, EN[k]);
+      });
+      root.querySelectorAll('[title]').forEach(function (e) {
+        var k = e.getAttribute('title');
+        if (k && EN[k]) e.setAttribute('title', EN[k]);
+      });
+      root.querySelectorAll('[placeholder]').forEach(function (e) {
+        var k = e.getAttribute('placeholder');
+        if (k && EN[k]) e.setAttribute('placeholder', EN[k]);
+      });
+    } catch (e) {}
+    return root;
+  }
+  function watchTree(ov) {
+    if (!ov || !isEn()) return;
+    try {
+      var mo = new MutationObserver(function (recs) {
+        if (mo._b) return; mo._b = 1;
+        recs.forEach(function (r) {
+          Array.prototype.forEach.call(r.addedNodes || [], function (n) {
+            if (n.nodeType === 1) localizeTree(n);
+            else if (n.nodeType === 3 && n.parentNode) localizeTree(n.parentNode);
+          });
+        });
+        mo._b = 0;
+      });
+      mo.observe(ov, { childList: true, subtree: true });
+    } catch (e) {}
+  }
+  function paintLang() {
+    var b = document.getElementById('gmHistBtn');
+    if (!b) return;
+    var ar = !isEn();
+    var txt = ar ? 'السجل' : 'History';
+    var tip = ar ? 'السجل والنسخ (Ctrl+H)' : 'History & versions (Ctrl+H)';
+    if (b.textContent !== txt) b.textContent = txt;
+    if (b.title !== tip) b.title = tip;
+    b.setAttribute('data-i18n-skip', '1');
+    b.setAttribute('aria-label', txt);
+  }
+
   /* ================= 10) ربط التطبيق ================= */
   function hookApp() {
     /* snap() القديمة: بقت بتنوّر «فيه تعديل» بس — التراجع عندنا */
@@ -862,11 +988,13 @@
     var bar = document.getElementById('tlbar');
     if (bar && !document.getElementById('gmHistBtn')) {
       var b = document.createElement('button');
-      b.id = 'gmHistBtn'; b.textContent = 'السجل'; b.title = 'السجل والنسخ (Ctrl+H)';
+      b.id = 'gmHistBtn'; b.setAttribute('data-i18n-skip', '1');
+      b.textContent = 'السجل'; b.title = 'السجل والنسخ (Ctrl+H)';
       b.onclick = function (e) { if (e) { e.stopPropagation(); } openPanel('versions'); };
       if (kb && kb.parentNode === bar) bar.insertBefore(b, kb.nextSibling); else bar.appendChild(b);
     }
     HIST.paintBtns();
+    try { paintLang(); } catch (e) {}
   }
 
   function hookOnce() {
@@ -920,6 +1048,19 @@
     hookOnce();
     hookApp();
     window.addEventListener('keydown', onKey, true);
+    try {
+      if (window.I18N && I18N.on) I18N.on(function () {
+        try { paintLang(); } catch (e) {}
+        try {
+          if (live.ov) {
+            var kind = live.kind, tab = live.tab;
+            closeWin();
+            if (kind === 'keys') KEYS.open();
+            else openPanel(tab || 'versions');
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
     bindSettle();
     setInterval(poll, 1500);
     setInterval(function () { try { VER.tick(); } catch (e) {} }, 8000);
