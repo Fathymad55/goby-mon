@@ -5986,9 +5986,27 @@ function fxCard(c){
    <input type="range" id="fx_${k}" data-k="${k}" data-u="${u}" min="${mi}" max="${ma}" step="${st}" value="${fx[k]}">`).join("")}</div>`).join("");
  return DS.card({ic:IG("sliders",14),title:"أدوات الصوت — ٢٠ معالج",badge:fxHas(fx)?(fxCount(fx)+" شغّال"):"مفيش",
   sub:"المعالجة بتتحسب مرة واحدة على الكليب وبتتطبق في المعاينة والتصدير بنفس البافر.",
-  body:rows+`<div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button></div>
+  body:rows+`<div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button><button class="ds-btn gh" id="fxAuto">مستوى تلقائي</button></div>
    <p class="ds-note" id="fxMsg">${fxHas(fx)?fxCount(fx)+" معالج متطبّق على الكليب ده":"مفيش معالجة"}</p>`});
 }
+/* ضبط المستوى التلقائي: بيقيس جهارة الكليب (LUFS) ويكتب p.vol اللي يوصلها للهدف.
+   بيغيّر رقم الكليب نفسه، فالمعاينة والتصدير بياخدوا نفس القيمة بالظبط. */
+function gmAutoLevel(c,target){
+ if(!c||!c.p)return null;
+ target=target==null?-16:target;
+ const buf=(typeof bufferOf==="function")?(bufferOf(c)||c.buf):(c.buf||null);
+ if(!buf||typeof audLufs!=="function")return null;
+ const m=audLufs(buf);
+ if(!m||!isFinite(m.lufs))return null;
+ /* البافر بيدخل الخلط من غير p.vol (الفوليوم بيتطبق في الميكسر)، فالمطلوب
+    هو القيمة المطلقة اللي توصل البافر للهدف — مش ضربها في المستوى الحالي. */
+ let next=Math.pow(10,(target-m.lufs)/20);
+ next=Math.max(0,Math.min(2,next));
+ c.p.vol=Math.round(next*1000)/1000;
+ try{S.dirty=true}catch(e){}
+ return {before:m.lufs,after:target,vol:c.p.vol,target:target};
+}
+try{window.gmAutoLevel=gmAutoLevel}catch(e){}
 (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||(c.type!=="audio"&&!(c.type==="media"&&c.abuf)))return;
  const el=document.getElementById("insp");if(!el||document.getElementById("fx_gain"))return;
@@ -5998,7 +6016,9 @@ function fxCard(c){
  el.querySelectorAll(".ds-card input[type=range]").forEach(inp=>{
   inp.oninput=e=>{const k=e.target.dataset.k,u=e.target.dataset.u,v=+e.target.value;
    c.p.fx[k]=v;const lab=el.querySelector("#fxv_"+k);if(lab)lab.textContent=FXFMT(k,v,u);
-   delete c._fxbuf;c._fxkey=null;};
+   delete c._fxbuf;c._fxkey=null;
+   /* من غير كده المعاينة تفضل على البافر الجاف لحد ما المستخدم يدوس «تطبيق» */
+   clearTimeout(c._fxT);c._fxT=setTimeout(()=>{try{fxApply(c,true).then(()=>{try{req()}catch(e){}})}catch(e){}},350);};
  });
  el.querySelector("#fxGo").onclick=async()=>{
   const m=el.querySelector("#fxMsg");m.textContent="بحسب…";
@@ -6007,6 +6027,19 @@ function fxCard(c){
   insp();req();
  };
  el.querySelector("#fxClr").onclick=()=>{c.p.fx=Object.assign({},FXDEF);delete c._fxbuf;c._fxkey=null;insp();req()};
+ /* مستوى تلقائي: بيقيس جهارة الكليب (LUFS) ويظبط p.vol عشان يوصل لهدف.
+    بيكتب رقم في الكليب نفسه، فالمعاينة والتصدير بياخدوا نفس القيمة. */
+ const ab=el.querySelector("#fxAuto");
+ if(ab)ab.onclick=()=>{
+  const m=el.querySelector("#fxMsg");
+  const r=gmAutoLevel(c,-16);
+  if(!r){if(m)m.textContent="مفيش صوت في الكليب ده";return}
+  try{toast("مستوى الكليب اتظبط تلقائيًا على "+r.target+" LUFS")}catch(e){}
+  req();insp();
+  /* insp() بيعيد بناء الكارت، فالرسالة بتتحط بعده */
+  const m2=document.getElementById("fxMsg");
+  if(m2)m2.textContent="المستوى اتظبط: "+r.before.toFixed(1)+" LUFS ← "+r.target+" LUFS (المستوى "+Math.round(r.vol*100)+"%)";
+ };
 });
 if(window.MODS&&MODS.register){
  MODS.register("audiofx",{label:"أدوات الصوت",wake:()=>{},sleep:()=>{try{if(window.actx&&actx.state==="running")actx.suspend()}catch(e){}}});

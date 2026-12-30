@@ -357,7 +357,10 @@
     const an = ctx.createAnalyser ? ctx.createAnalyser() : null;
     let outNode = tail;
     if (an) { an.fftSize = 512; an.smoothingTimeConstant = 0.5; tail.connect(an); outNode = an; }
-    return { input, auto, trim, pan, an, out: outNode, nodes, fx: f };
+    /* الدك: عقدة مكسب في آخر السلسلة، منحناها بيتحسب من مسار المُشغِّل */
+    let duckG = null;
+    if (duckCfg(tr)) { duckG = ctx.createGain(); duckG.gain.value = 1; outNode.connect(duckG); outNode = duckG; nodes.push(duckG); }
+    return { input, auto, trim, pan, an, out: outNode, nodes, fx: f, duck: duckG };
   }
 
   function soloActive() {
@@ -385,6 +388,73 @@
     } catch (e) {
       try { gainParam.setValueAtTime(1, ctxNow); } catch (_) { }
     }
+  }
+
+  /* ------------------------------------------------------------------
+     3.5) الدك (ducking): الموسيقى تنزل لوحدها تحت الكلام.
+     المنحنى بيتحسب من عينات مسار المُشغِّل نفسه (مش تقدير)، وبيتطبّق
+     كـGainNode على مسار الموسيقى — نفس الدالة بالظبط في المعاينة والتصدير.
+     ------------------------------------------------------------------ */
+  function duckCfg(tr) {
+    const d = (tr && tr.duck) || null;
+    if (!d || !d.on) return null;
+    const amount = clamp(num(d.amount, 0.7), 0, 1);
+    const depth = amount * 18;                    /* أقصى خفض ١٨ dB */
+    if (depth < 0.5) return null;
+    return { by: d.by == null ? '' : String(d.by), depth: depth, thr: num(d.thr, -38) };
+  }
+  /* منحنى مكسب بنفس طول المدى: بلوك كل ١٠ مللي، بيهبط لما المُشغِّل بيتكلم
+     وبيرجع ببطء بعده. مصفوفة أرقام — مفيش عشوائية، فالتصدير = المعاينة. */
+  function duckCurve(tr, t0, dur) {
+    const cfg = duckCfg(tr);
+    if (!cfg || !(dur > 0)) return null;
+    const nb = Math.max(2, Math.min(4000, Math.round(dur * 100)));
+    const lvl = new Float32Array(nb);
+    const trig = (S.clips || []).filter(c => String(c.track) === cfg.by && (c.type === "audio" || c.type === "media"));
+    for (const c of trig) {
+      let b = null;
+      try { b = (c.type === "audio") ? bufferOf(c) : (G && G.mediaBuffer ? G.mediaBuffer(c) : c.abuf); } catch (e) { b = null; }
+      if (!b || !b.length) continue;
+      const sr = b.sampleRate || 48000, sp = num(c.p && c.p.speed, 1) || 1;
+      const d0 = b.getChannelData(0), d1 = b.numberOfChannels > 1 ? b.getChannelData(1) : d0;
+      const blockLen = Math.max(1, Math.round((dur / nb) * sr));
+      for (let i = 0; i < nb; i++) {
+        const t = t0 + (dur * i) / (nb - 1);
+        const lt = (t - num(c.start, 0)) * sp + num(c.p && c.p.in, 0);
+        if (lt < 0 || lt >= num(c.dur, b.duration) * sp) continue;
+        const s0 = Math.floor(lt * sr);
+        let acc = 0, cnt = 0;
+        for (let k = 0; k < blockLen; k++) {
+          const idx = s0 + k;
+          if (idx >= b.length) break;
+          const v = (d0[idx] + d1[idx]) * 0.5;
+          acc += v * v; cnt++;
+        }
+        if (cnt) { const r = Math.sqrt(acc / cnt); if (r > lvl[i]) lvl[i] = r; }
+      }
+    }
+    const thr = Math.pow(10, cfg.thr / 20);
+    const floor = Math.pow(10, -cfg.depth / 20);
+    const atk = Math.exp(-1 / (0.03 * 100)), rel = Math.exp(-1 / (0.35 * 100));
+    const out = new Float32Array(nb);
+    let g = 1;
+    for (let i = 0; i < nb; i++) {
+      const tg = lvl[i] > thr ? floor : 1;
+      g = tg < g ? atk * g + (1 - atk) * tg : rel * g + (1 - rel) * tg;
+      out[i] = g;
+    }
+    return out;
+  }
+  function scheduleDuck(param, tr, t0, dur, when) {
+    if (!param) return;
+    const w = when || 0;
+    try {
+      param.cancelScheduledValues(w);
+      const cv = duckCurve(tr, t0, dur);
+      if (!cv) { param.setValueAtTime(1, w); return; }
+      param.setValueAtTime(cv[0], w);
+      param.setValueCurveAtTime(cv, w, Math.max(0.05, dur));
+    } catch (e) { try { param.setValueAtTime(1, w); } catch (_) { } }
   }
 
   /* ------------------------------------------------------------------
@@ -452,6 +522,7 @@
     LIVE.chains.forEach((ch, k) => {
       const tr = ch.tr || {};
       scheduleEnv(ch.auto.gain, tr, fromT, dur, now, trackSpan(tr));
+      if (ch.duck) scheduleDuck(ch.duck.gain, tr, fromT, dur, now);
     });
   }
 
@@ -469,6 +540,7 @@
   window.GMAUD = {
     fxOf, fxActive, fxKeys: FXKEYS, envAt, trackSpan, buildChain, trimValue, trackOn,
     processBuffer, denoiseChannel, enhanceChannel, scheduleEnv, irBuffer, liveChain,
+    duckCfg, duckCurve, scheduleDuck,
     invalidate: () => { LIVE.chains.forEach((o) => { try { o.nodes.forEach(n => n.disconnect()); } catch (e) { } }); LIVE.chains.clear(); },
     chains: LIVE.chains
   };
@@ -542,6 +614,7 @@
           if (ch.pan) ch.pan.pan.value = Math.max(-1, Math.min(1, (typeof tr.pan === "number" ? tr.pan : 0)));
           const span = G.trackSpan(tr);
           G.scheduleEnv(ch.auto.gain, tr, off, Math.max(0.05, dur), 0, span);
+          if (ch.duck) G.scheduleDuck(ch.duck.gain, tr, off, Math.max(0.05, dur), 0);
         } catch (e) { ch = null; }
         chains.set(key, ch);
         return ch;
@@ -629,7 +702,25 @@
     }
   }
 
+  /* مؤثرات الكليب (٢٠ معالج في audiofx) كانت بتتحسب من طبقة لفّت
+     renderAudioOffline قبل ما audio17 يلفّه، فكانت بتضيع من التصدير.
+     دلوقتي بنحسبها هنا قبل أي رندر. */
+  async function applyClipFx() {
+    if (typeof fxApply !== "function" || typeof fxHas !== "function") return 0;
+    let n = 0;
+    for (const c of (S.clips || [])) {
+      try {
+        if (!c || !c.p || !fxHas(c.p.fx)) continue;
+        const key = JSON.stringify(fxNorm(c.p.fx));
+        if (c._fxkey === key && c._fxbuf) continue;
+        await fxApply(c, true); n++;
+      } catch (e) { }
+    }
+    return n;
+  }
+  G.applyClipFx = applyClipFx;
   window.renderAudioOffline = async function (dur, sr, off) {
+    try { await applyClipFx(); } catch (e) { }
     const b = await rawTrackRender(dur, sr, off);
     return loudStage(b, dur, sr, off);
   };
@@ -783,6 +874,33 @@
     });
   }
 
+  /* ---------- رَك الدك ---------- */
+  function duckBuild(rack, tr, btn) {
+    const d = Object.assign({ on: false, by: "", amount: 0.7, thr: -38 }, tr.duck || {});
+    const others = (S.tracks || []).filter(t => String(t.id) !== String(tr.id));
+    rack.innerHTML = `
+      <label class="gm-fld">المصدر (الكلام)
+        <select data-dby style="background:#0006;color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:3px">
+          ${others.map(t => `<option value="${t.id}"${String(d.by) === String(t.id) ? " selected" : ""}>${t.n || t.id}</option>`).join("")}
+        </select>
+      </label>
+      <label class="gm-fld">مقدار الخفض
+        <input type="range" data-dam min="0" max="1" step="0.05" value="${d.amount}">
+        <b data-dv>${Math.round(d.amount * 18)} dB</b>
+      </label>
+      <div class="gm-note" style="width:100%">الموسيقى تنزل تلقائيًا وقت الكلام وترجع بعده. الحساب من صوت المسار نفسه، والمعاينة والتصدير بنفس الأرقام.</div>`;
+    const sel = $("[data-dby]", rack), am = $("[data-dam]", rack), dv = $("[data-dv]", rack);
+    const apply = () => {
+      tr.duck = Object.assign({}, tr.duck, { on: true, by: sel.value, amount: +am.value });
+      dv.textContent = Math.round((+am.value) * 18) + " dB";
+      try { S.dirty = true; } catch (e) { }
+      /* السلسلة بتحتاج إعادة بناء عشان عقدة الدك تظهر */
+      try { G.invalidate(); } catch (e) { }
+      try { if (S.playing) { pause(); play(); } } catch (e) { }
+    };
+    sel.onchange = apply; am.oninput = apply;
+  }
+
   /* ---------- صف المسار ---------- */
   function strip(tr) {
     const vol = num(tr.vol, 1), pan = num(tr.pan, 0);
@@ -809,9 +927,11 @@
         <button data-dn="1" class="${num(tr.denoise, 0) ? "on" : ""}">إزالة ضوضاء</button>
         <button data-en="1" class="${num(tr.enhance, 0) ? "on" : ""}">تحسين الصوت</button>
         <button data-stem="1">WAV للمسار</button>
+        <button data-duck="1" class="${(tr.duck && tr.duck.on) ? "on" : ""}">دك</button>
       </div>
       <div class="gm-rack"></div>
-      <div class="gm-auto"></div>`;
+      <div class="gm-auto"></div>
+      <div class="gm-rack gm-duck"></div>`;
     bindStrip(row, tr);
     return row;
   }
@@ -830,6 +950,20 @@
     $("[data-s]", row).onclick = (e) => { tr.solo = !tr.solo; e.target.classList.toggle("on", !!tr.solo); try { S.dirty = true; } catch (x) { } (S.tracks || []).forEach(t => window.audTrackApply && audTrackApply(t)); };
 
     const rack = $(".gm-rack", row), auto = $(".gm-auto", row);
+    /* الدك: الموسيقى تنزل لوحدها تحت الكلام. المصدر = مسار الكلام. */
+    const bDuck = $("[data-duck]", row), duckRack = $(".gm-duck", row);
+    if (bDuck && duckRack) bDuck.onclick = () => {
+      const on = !(tr.duck && tr.duck.on);
+      tr.duck = Object.assign({ by: "", amount: 0.7, thr: -38 }, tr.duck || {}, { on: on });
+      if (!tr.duck.by) { const o2 = (S.tracks || []).find(t => String(t.id) !== String(tr.id)); if (o2) tr.duck.by = String(o2.id); }
+      bDuck.classList.toggle("on", on);
+      try { S.dirty = true; } catch (e) { }
+      duckBuild(duckRack, tr, bDuck);
+      duckRack.classList.toggle("on", on);
+      try { if (S.playing) { pause(); play(); } } catch (e) { }
+      try { toast(on ? "الدك شغّال: الموسيقى هتنزل تحت الكلام" : "الدك اتقفل"); } catch (e) { }
+    };
+    if (duckRack && tr.duck && tr.duck.on) duckBuild(duckRack, tr, bDuck);
     const bFx = $("[data-fx]", row), bAuto = $("[data-auto]", row), bDn = $("[data-dn]", row), bEn = $("[data-en]", row);
     bFx.onclick = () => { rack.classList.toggle("on"); if (rack.classList.contains("on")) rackBuild(rack, tr, bFx); };
     bAuto.onclick = () => { auto.classList.toggle("on"); if (auto.classList.contains("on")) autoBuild(auto, tr, bAuto); };
