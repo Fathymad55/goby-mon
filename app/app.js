@@ -521,7 +521,7 @@ try{if(window.I18N){langPaint();I18N.autoLocalize();I18N.localize(document.body)
 const _bLang=document.querySelector("#bLang");
 if(_bLang)_bLang.onclick=()=>{try{I18N.setLang(I18N.lang==="ar"?"en":"ar");langPaint();_rSig="";req()}catch(e){}};
 $("#bAspect").onclick=()=>{let i=ASPS.findIndex(x=>x[1]===S.w&&x[2]===S.h);const a=ASPS[(i+1)%ASPS.length];S.w=a[1];S.h=a[2];chromeSet("bAspect",a[0],a[0]);sizeCanvas();req();toast("نسبة العرض "+a[0]+" ("+S.w+"×"+S.h+")")};
-addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.ctrlKey||e.metaKey||e.altKey)return;/* الحروف لوحدها بس: أي تركيبة فيها Ctrl/Alt/Meta ملك gm-keys وأدواتها — قبل كده Ctrl+Alt+R كان بيعمل ripple (يحذف العنصر المحدد) وCtrl+Alt+D كان بيكرر */
  if(e.code==="Space"){e.preventDefault();S.playing?pause():play()}
  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){e.preventDefault();selectAllClips()}
  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"){e.preventDefault();dup()}
@@ -1276,13 +1276,56 @@ const TXT=[];{const styles=[["عنوان كبير",{size:120,col:"#fff"}],["عن
    وتبويب المؤثرات فيه مئات البلاطات فكان بيجمّد الواجهة ~٢ ثانية. دلوقتي
    الرسم بيتأجل لدفعات صغيرة بعد ما الشبكة تظهر، فالتبويب يفتح فورًا
    والمصغّرات تكمّل في الخلفية. */
-let _thumbQ=null,_thumbTimer=0;
-function _thumbFlush(){_thumbTimer=0;if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
- const t0=performance.now();
- while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();try{it[1](it[0].getContext("2d"),96)}catch(e){}}
- if(_thumbQ.length)_thumbTimer=setTimeout(_thumbFlush,0);else _thumbQ=null}
+let _thumbQ=null,_thumbTimer=0,_thumbTries=0,_thumbIdle=false;
+/* رسم المصغّرات: الأولوية للي في الشاشة، والباقي بيتكمّل في وقت الفراغ.
+   كده فتح تاب فيه أكتر من ألف بلاطة بيعرض المصغّرات اللي قدام المستخدم فورًا
+   وباقي البلاطات بتترسم في الخلفية من غير ما توقف الواجهة. */
+function _thumbGridBox(){try{const g=document.getElementById("grid");
+ if(!g)return null;const r=g.getBoundingClientRect();
+ if(!r.width&&!r.height)return null;return r}catch(e){return null}}
+function _thumbKick(){if(!_thumbQ||!_thumbQ.length||_thumbTimer)return;_thumbTimer=setTimeout(_thumbFlush,0)}
+function _thumbQueue(cv,fn){if(!_thumbQ)_thumbQ=[];_thumbQ.push([cv,fn]);_thumbKick()}
+function _thumbDraw(list,budget){
+ const t0=performance.now();let j=0;
+ for(;j<list.length;j++){
+  if(j&&performance.now()-t0>budget)break;
+  try{list[j][1](list[j][0].getContext("2d"),96)}catch(e){}
+ }
+ return j;
+}
+function _thumbDrain(){
+ _thumbIdle=false;
+ if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
+ const n=_thumbDraw(_thumbQ,10);
+ _thumbQ=_thumbQ.slice(n);
+ if(_thumbQ.length)_thumbIdleNow();else _thumbQ=null;
+}
+function _thumbIdleNow(){
+ if(_thumbIdle)return;_thumbIdle=true;
+ try{ if(window.requestIdleCallback)requestIdleCallback(_thumbDrain,{timeout:600}); else setTimeout(_thumbDrain,120) }
+ catch(e){setTimeout(_thumbDrain,120)}
+}
+function _thumbFlush(){_thumbTimer=0;
+ if(!_thumbQ||!_thumbQ.length){_thumbQ=null;return}
+ if(!_thumbGridBox()&&_thumbTries<40){_thumbTries++;setTimeout(_thumbKick,60);return}
+ _thumbTries=0;
+ const top=-240,bot=(window.innerHeight||800)+240;
+ const vis=[],rest=[];
+ for(let i=0;i<_thumbQ.length;i++){
+  const cv=_thumbQ[i][0];
+  if(!cv||!cv.isConnected)continue;
+  let r=null;try{r=cv.getBoundingClientRect()}catch(e){}
+  if(r&&(r.width||r.height)&&r.bottom>top&&r.top<bot)vis.push(_thumbQ[i]);else rest.push(_thumbQ[i]);
+ }
+ _thumbQ=rest;
+ const j=_thumbDraw(vis,14);
+ if(j<vis.length)_thumbQ=vis.slice(j).concat(_thumbQ);
+ if(_thumbQ.length)_thumbIdleNow();else _thumbQ=null}
+try{if(!window.__thumbHooked){window.__thumbHooked=1;
+ document.addEventListener("scroll",function(){_thumbKick()},true);
+ window.addEventListener("resize",function(){_thumbKick()})}}catch(e){}
 function thumb(drawFn){const k=document.createElement("canvas");k.width=k.height=96;
- if(_thumbQ){_thumbQ.push([k,drawFn]);if(!_thumbTimer)_thumbTimer=setTimeout(_thumbFlush,0);return k}
+ if(_thumbQ){_thumbQueue(k,drawFn);return k}
  try{drawFn(k.getContext("2d"),96)}catch(e){}return k}
 const LIBFAV=new Set((function(){try{return JSON.parse(localStorage.getItem("goby.libfav")||"[]")}catch(e){return []}})());
 let FAVON=false;
@@ -1503,6 +1546,112 @@ function stockPanel(add,g){
   wait.innerHTML='<div style="padding:14px;color:#ff9a9a;font-size:12px">مقدرتش أحمّل stock.js — الملف مش موجود جانب index.html</div>';
  });
 }
+/* ===== gmLibThumb — مصغّرات حقيقية لبلاطات المكتبة، من ملف العنصر، وبتحميل كسول =====
+   القاعدة: البلاطة بتعرض item.thumb لو موجود. أي عنصر مالوش thumb بيتعرض أول فريم
+   من ملفه نفسه (فيديو أو صورة). مفيش مربع لون بدل الصورة.
+   التحميل كسول: صورة المصغّر مبتتحمّلش غير لما البلاطة تقرب من الشاشة
+   (loading=lazy + IntersectionObserver لأول فريم الفيديو)، فتاب فيه مئات البلاطات
+   بيفتح من غير ما يحمّل مئات الصور.
+   كل المسارات نسبية لـ index.html — يعني file:// محلي، مفيش أي طلب شبكة. */
+(function(){
+ if(window.GMLIBTH)return;
+ var st=document.createElement('style');st.id='gmLibThumbCss';
+ st.textContent=[
+  '#grid .it>img.libth{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;border-radius:6px;background:#141c2b}',
+  '#grid .it>img.libth.contain{object-fit:contain}',
+  '#grid .it>canvas.libthv{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:6px;background:#141c2b}',
+  '#grid.fxbig .it>img.libth{aspect-ratio:4/5;min-height:120px}',
+  '#grid.fxbig .it>canvas.libthv{aspect-ratio:4/5;min-height:120px}'
+ ].join('\n');
+ try{document.head.appendChild(st)}catch(e){}
+
+ var frameP={};       /* مسار الفيديو → Promise(dataURL لأول فريم) */
+ var seen=new Set();
+ function isLocal(u){u=String(u||'');return !/^[a-z][a-z0-9+.-]*:\/\//i.test(u)||/^file:/i.test(u)}
+ function isVideo(u){return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(String(u||''))}
+ function isImage(u){return /\.(png|jpe?g|webp|gif|avif|bmp)(\?|#|$)/i.test(String(u||''))}
+ function makeImg(src,contain){
+  var im=document.createElement('img');
+  im.className='libth'+(contain?' contain':'');
+  im.loading='lazy';im.decoding='async';im.alt='';im.draggable=false;
+  im.dataset.local=isLocal(src)?'1':'0';
+  im.addEventListener('error',function(){im.style.opacity='0'});
+  im.src=src;
+  return im;
+ }
+ /* أول فريم من فيديو: بنفك الفيديو مرة واحدة لكل مسار، والفريم بيتحفظ كـ dataURL */
+ function firstFrameURL(src){
+  if(frameP[src])return frameP[src];
+  frameP[src]=new Promise(function(res,rej){
+   var v=document.createElement('video');
+   v.muted=true;v.playsInline=true;v.preload='auto';v.src=src;
+   var done=false;
+   function grab(){
+    if(done)return;done=true;
+    try{
+     var w=v.videoWidth||0,h=v.videoHeight||0;
+     if(!w||!h){rej(new Error('no frame'));return}
+     var s=Math.min(1,192/Math.max(w,h));
+     var cv=document.createElement('canvas');
+     cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));
+     cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height);
+     res(cv.toDataURL('image/png'));
+    }catch(e){rej(e)}
+    try{v.removeAttribute('src');v.load()}catch(e){}
+   }
+   v.addEventListener('loadeddata',function(){try{v.currentTime=Math.min(.06,(v.duration||1)/3)}catch(e){grab()}});
+   v.addEventListener('seeked',grab);
+   v.addEventListener('error',function(){rej(new Error('video load'))});
+   setTimeout(function(){if(!done)grab()},5000);
+  });
+  return frameP[src];
+ }
+ var io=null;
+ function observe(el,fn){
+  if(!('IntersectionObserver' in window)){fn();return}
+  if(!io){
+   io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ io.unobserve(e.target); try{e.target.__gmOnSeen&&e.target.__gmOnSeen()}catch(_){} } })
+   },{root:null,rootMargin:'400px'});
+  }
+  el.__gmOnSeen=fn;io.observe(el);
+ }
+ /* بلاطة فيديو مالوش thumb: كانفس فاضي، وأول ما تقرب من الشاشة بنجيب أول فريم */
+ function videoTile(src){
+  var cv=document.createElement('canvas');cv.width=cv.height=96;cv.className='libthv';
+  var x=cv.getContext('2d');
+  x.fillStyle='#141c2b';x.fillRect(0,0,96,96);
+  observe(cv,function(){
+   firstFrameURL(src).then(function(url){
+    var im=makeImg(url,true);
+    im.dataset.realthumb='1';
+    if(cv.parentNode)cv.parentNode.replaceChild(im,cv);
+   }).catch(function(){
+    x.strokeStyle='#39d0ff44';
+    for(var i=0;i<96;i+=8){x.beginPath();x.moveTo(i,0);x.lineTo(i,96);x.stroke()}
+   });
+  });
+  return cv;
+ }
+ window.GMLIBTH={
+  img:makeImg,
+  videoTile:videoTile,
+  isLocal:isLocal,
+  firstFrameURL:firstFrameURL,
+  /* بلاطة عنصر ليه ملف: thumb الأول، وبعده أول فريم من الملف، وبعده null */
+  tile:function(it){
+   if(!it)return null;
+   var thumb=it.thumb||it.th||it.poster;
+   if(thumb)return makeImg(thumb,!!it.contain);
+   var f=it.file||it.src;
+   if(!f)return null;
+   if(isVideo(f))return videoTile(f);
+   if(isImage(f))return makeImg(f,true);
+   return null;
+  }
+ };
+})();
+
 function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
  /* المصغّرات بتتجمّع وتترسم بعد البناء بدل ما تجمّد التبويب */
  _thumbQ=[];
@@ -1519,7 +1668,7 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  const add=(...a)=>g.appendChild(item(...a));
  if(tab==="tmpl"){tmplGrid(add)}
  if(tab==="vfx"){vfxGrid(add)}
- if(tab==="bg"){for(const _p of (window.PLATES||[]))add(_p.ar,thumb((x,sz)=>{x.fillStyle="#0d1a2b";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("بيئة",sz/2,sz/2-8);x.font="700 8px Cairo,sans-serif";x.fillStyle="#7fa8c9";x.fillText("بلاطة",sz/2,sz/2+12)}),()=>addPlate(_p));
+ if(tab==="bg"){for(const _p of (window.PLATES||[]))add(_p.ar,(window.GMLIBTH&&GMLIBTH.tile(_p))||thumb((x,sz)=>{x.fillStyle="#0d1a2b";x.fillRect(0,0,sz,sz);x.fillStyle="#39d0ff";x.font="700 11px Cairo,sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText("بيئة",sz/2,sz/2-8);x.font="700 8px Cairo,sans-serif";x.fillStyle="#7fa8c9";x.fillText("بلاطة",sz/2,sz/2+12)}),()=>addPlate(_p));
   for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
  if(tab==="text"){TXT.forEach(([n,p],i)=>add(n,thumb((x,s)=>{x.fillStyle="#222";x.fillRect(0,0,s,s);x.font="800 26px "+(p.font?`"${p.font}"`:"Cairo")+",sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle=p.col||"#fff";if(p.pill){x.fillStyle=p.pill;x.beginPath();x.roundRect(8,34,80,28,14);x.fill();x.fillStyle="#fff"}if(p.glow){x.shadowColor=p.glow;x.shadowBlur=10}x.fillText(p.en?"Aa":"نص",s/2,s/2)}),()=>addClip({type:"text",track:"text",text:p.en?"Your text":"اكتب نصك هنا",p:{...p},dur:S.defDur||5})))}
  if(tab==="shape"){for(const k in SHAPES)COLS.forEach(col=>add(SHAPES[k],thumb((x,s)=>{x.fillStyle="#15161e";x.fillRect(0,0,s,s);drawShape(x,k,s/2,s/2,s*.6,s*.6,col,true)}),()=>addClip({type:"shape",track:"shape",kind:k,p:{col,w:.3,h:.3,soft:true,float:true},dur:S.defDur||5,trIn:"pop"})))}

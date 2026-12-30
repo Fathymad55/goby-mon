@@ -516,6 +516,49 @@
  /* لزق حدود الكلمات على حدود السكتات: لو بداية كلمة واقعة جوه سكتة، بنحرّكها لآخر
     السكتة (أول الكلام)، ولو نهايتها جوه سكتة بنقفلها على أول السكتة. ده بيصلّح
     الحالات اللي الموديل بيسبق أو يتأخر فيها حوالين الوقفات. */
+ /* نقاط بداية الطاقة (onsets): بنحسب غلاف RMS كل ١٠ مللي، ونلاقي الصعود القوي.
+    بنستخدمها عشان نلزق بداية كل كلمة على أول صوت فعلي بدل ما تفضل على تقدير الفريم. */
+ function onsetsOf(audio16,sr){
+  const fr=Math.round((sr||16000)*0.01), d=audio16, n=Math.floor(d.length/fr);
+  const env=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0;const o=i*fr;for(let k=0;k<fr;k++){const x=d[o+k];s+=x*x}env[i]=Math.sqrt(s/fr)}
+  /* تنعيم */
+  const sm=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0,c=0;for(let k=-2;k<=2;k++){const j=i+k;if(j>=0&&j<n){s+=env[j];c++}}sm[i]=s/c}
+  let mx=0;for(let i=0;i<n;i++)mx=Math.max(mx,sm[i]);
+  const thr=Math.max(mx*0.10,0.004);
+  const out=[];
+  for(let i=2;i<n-1;i++){
+   /* صعود واضح فوق أدنى قيمة في آخر ٣٠ مللي = بداية مقطع صوتي (مقطع كلمة/حرف) */
+   let lo=sm[i-1];
+   for(let k=2;k<=3;k++)if(i-k>=0)lo=Math.min(lo,sm[i-k]);
+   const rise=sm[i]-lo;
+   if(sm[i]>thr&&rise>thr*0.45&&(!out.length||i*0.01-out[out.length-1]>0.05))out.push(i*0.01);
+  }
+  return out;
+ }
+ /* لزق بدايات الكلمات على أقرب onset، بشرط إن الحركة تكون ≤ ٦٠ مللي للأمام
+    أو ≤ ٤٠ مللي للخلف (عشان ما نقدّمش كلمة قبل نطقها). */
+ function snapStarts(words,onsets){
+  if(!onsets||!onsets.length)return words;
+  const out=words.map(w=>Object.assign({},w));
+  for(let i=0;i<out.length;i++){
+   const w=out[i];
+   let best=null;
+   for(const o of onsets){
+    if(o<w.t-0.04||o>w.t+0.06)continue;
+    if(!best||Math.abs(o-w.t)<Math.abs(best-w.t))best=o;
+   }
+   if(best===null)continue;
+   const floor=i?out[i-1].t+0.02:0;
+   const nt=Math.max(floor,best);
+   if(nt<w.t+0.001&&nt>w.t-0.041)continue;
+   const end=w.t+w.d;
+   w.t=+nt.toFixed(3);
+   w.d=+Math.max(0.05,end-w.t).toFixed(3);
+  }
+  return out;
+ }
  function snapToSilence(words,segs,win){
   win=win||0.22;
   if(!segs||!segs.length)return words;
@@ -573,7 +616,8 @@
   }
   return out;
  }
- async function alignWordsModel(text,audio,onSt){
+ async function alignWordsModel(text,audio,onSt,opt){
+  opt=opt||{};
   const words=wordsOf(text);
   if(!words.length)throw new Error("مفيش نص");
   const L=await asrModel(onSt);
@@ -649,14 +693,61 @@
    return {s:w,t:+a.toFixed(3),d:+Math.max(0.06,b-a).toFixed(3)};
   });
   /* لزق الحدود على السكتات (تحسين بعد المحاذاة) */
-  try{
-   const a16=audio;const vv=vad({sampleRate:16000,length:a16.length,duration:a16.length/16000,numberOfChannels:1,getChannelData:()=>a16});
-   out=snapToSilence(out,vv.segs,0.22);
-  }catch(e){}
+  if(!opt.raw){
+   try{
+    const a16=audio;const vv=vad({sampleRate:16000,length:a16.length,duration:a16.length/16000,numberOfChannels:1,getChannelData:()=>a16});
+    out=snapToSilence(out,vv.segs,0.22);
+    out=snapStarts(out,onsetsOf(a16,16000));
+   }catch(e){}
+  }
   return {words:out,method:"ctc",ms:Math.round(performance.now()-t0),frames:allT};
  }
  function wordsOf(t){return normText(t).split(" ").filter(Boolean)}
  function normText(t){return String(t||"").replace(/\s+/g," ").trim()}
+
+ /* ===== قياس دقة المحاذاة =====
+    لكل كلمة: مسافة بدايتها من أقرب بداية طاقة (onset)، ومسافة نهايتها من أقرب
+    نهاية طاقة (offset). بيرجّع الوسيط وp90 والأقصى بالثانية. */
+ function offsetsOf(audio16,sr){
+  const fr=Math.round((sr||16000)*0.01), d=audio16, n=Math.floor(d.length/fr);
+  const env=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0;const o=i*fr;for(let k=0;k<fr;k++){const x=d[o+k];s+=x*x}env[i]=Math.sqrt(s/fr)}
+  const sm=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0,c=0;for(let k=-2;k<=2;k++){const j=i+k;if(j>=0&&j<n){s+=env[j];c++}}sm[i]=s/c}
+  let mx=0;for(let i=0;i<n;i++)mx=Math.max(mx,sm[i]);
+  const thr=Math.max(mx*0.10,0.004);
+  const out=[];
+  for(let i=1;i<n-2;i++){
+   let hi=sm[i];
+   for(let k=1;k<=3;k++)if(i+k<n)hi=Math.max(hi,sm[i+k]);
+   const drop=hi-sm[i];
+   if(sm[i]<thr*1.6&&drop>thr*0.45&&(!out.length||i*0.01-out[out.length-1]>0.05))out.push(i*0.01);
+  }
+  return out;
+ }
+ async function measureAlignment(text,buf,opt){
+  opt=opt||{};
+  const audio=await to16k(buf);
+  const raw=await alignWordsModel(text,audio,opt.onStatus,{raw:!!opt.raw});
+  const ons=onsetsOf(audio,16000);
+  const ends=offsetsOf(audio,16000);
+  const dist=(t,arr)=>{let b=1e9;for(const x of arr){const d=Math.abs(x-t);if(d<b)b=d}return b};
+  const ds=[],de=[];
+  raw.words.forEach(w=>{ds.push(dist(w.t,ons));de.push(dist(w.t+w.d,ends))});
+  const stat=a=>{const b=a.slice().sort((x,y)=>x-y);return{n:b.length,median:+b[Math.floor(b.length/2)].toFixed(3),p90:+b[Math.floor(b.length*0.9)].toFixed(3),max:+b[b.length-1].toFixed(3)}};
+  /* نسبة الكلمة اللي جوه صمت: بنقيس كل كلمة على مقاطع الكلام المكتشفة،
+     والمطلوب إنها تبقى قريبة من صفر. ده المقياس الصحيح لنهاية الكلمة. */
+  const vv=vad({sampleRate:16000,length:audio.length,duration:audio.length/16000,numberOfChannels:1,getChannelData:()=>audio});
+  const fr=[];
+  raw.words.forEach(w=>{
+   const a=w.t,b=w.t+w.d;
+   let inside=0;
+   vv.segs.forEach(sg=>{inside+=Math.max(0,Math.min(b,sg.end)-Math.max(a,sg.start))});
+   fr.push((b-a)>0?1-inside/(b-a):0);
+  });
+  const silenceFrac=stat(fr);
+  return {words:raw.words.length,start:stat(ds),end:stat(de),silenceFrac};
+ }
 
  /* ===== 4) الخطوط العربية ===== */
  const AR_FONTS=[
@@ -1191,6 +1282,6 @@
  });
 
  window.CAPSTUDIO={open,style,setStyle,restoreFonts,embedFont,fontList,fontReady,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
-  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,snapToSilence,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
+  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,measureAlignment,offsetsOf,snapToSilence,snapStarts,onsetsOf,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
   version:1};
 })();

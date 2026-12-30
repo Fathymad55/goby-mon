@@ -76,7 +76,7 @@ async function fetchPart(text, lang, speed) {
   return r;
 }
 
-async function say(o) {
+async function sayGtts(o) {
   const text = String((o && o.text) || "").trim();
   if (!text) return { ok: false, err: "النص فاضي" };
   const lang = (String(o.lang || "ar").match(/^[a-zA-Z-]{2,12}$/) || ["ar"])[0];
@@ -127,6 +127,16 @@ async function sotOne(text, voice) {
   if (buf.length < 512) return { ok: false, err: "soundoftext رجّع ملف فاضي" };
   return { ok: true, data: buf, mime: "audio/mpeg" };
 }
+async function sotOneRetry(text, voice) {
+  /* محاولة تانية: الخدمة بترمي 5xx أو بتتأخر أحيانًا. مترجم جوجل عنده إعادة محاولة،
+     وsoundoftext كان بيقع من أول مرة — بقى زييه. */
+  let r = await sotOne(text, voice);
+  if (!r.ok && !/رفض الطلب \(HTTP 4/.test(String(r.err || ""))) {
+    await new Promise((res) => setTimeout(res, 500));
+    r = await sotOne(text, voice);
+  }
+  return r;
+}
 async function sotSay(o) {
   const text = String((o && o.text) || "").trim();
   if (!text) return { ok: false, err: "النص فاضي" };
@@ -134,12 +144,25 @@ async function sotSay(o) {
   if (!parts.length) return { ok: false, err: "مفيش نص يتقرا" };
   const bufs = [];
   for (const part of parts) {
-    const r = await sotOne(part, (o && o.voice) || SOT_VOICE);
+    const r = await sotOneRetry(part, (o && o.voice) || SOT_VOICE);
     if (!r.ok) return { ok: false, err: r.err, part: bufs.length + 1, parts: parts.length };
     bufs.push(r.data);
   }
   const data = Buffer.concat(bufs);
   return { ok: true, mime: "audio/mpeg", data, parts: parts.length, bytes: data.length };
+}
+
+/* المسار المجاني المباشر (translate.google.com) لو اترفض — بلد بتحجب الخدمة، أو
+   حد معدل، أو 403 — بنجرب soundoftext تلقائيًا. نفس الصوت (soundoftext بيتمرّر
+   محرك جوجل)، بس الطلب بيروح من سيرفرهم مش من جهاز المستخدم، فبيعدي الحجب.
+   لو الاتنين فشلوا بنرجّع خطأ المسار المباشر الأصلي عشان الرسالة تفضل مفهومة. */
+async function say(o) {
+  const r = await sayGtts(o);
+  if (r.ok) return r;
+  if (/النص فاضي/.test(String(r.err || ""))) return r;
+  const s = await sotSay(o);
+  if (s.ok) return Object.assign({}, s, { via: "sot", directErr: r.err });
+  return r;
 }
 
 /* الربط بالـmain: كل معالج بيتنادى من صفحتنا المحلية بس (guarded عند main.js) */

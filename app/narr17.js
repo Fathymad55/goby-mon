@@ -192,6 +192,9 @@ var PROV={
   one:async function(text,o){
    var r=await window.montageNative.narrSay({text:text,lang:o.lang||"ar",speed:o.rate||1});
    if(!r||!r.ok)throw new Error((r&&r.err)||"مفيش رد من خدمة الصوت");
+   /* المسار المباشر لو اترفض، الـmain بيجرّب soundoftext لوحده — بنقول للمستخدم
+      عشان ميفتكرش إن الصوت طالع من نفس الخدمة اللي اختارها. */
+   GENVIA=(r.via&&r.via!=="gtts")?String(r.via):"";
    return await decodeBytes(r.data);
   }},
  sot:{id:"sot",name:"soundoftext — مجاني بدون مفتاح (خدمة خارجية)",max:170,
@@ -232,6 +235,7 @@ function curProv(){return PROV[ST.prov]||PROV.gtts}
 
 /* ================= التوليد ================= */
 var GEN={busy:false,cache:null,last:null};
+var GENVIA="";   /* لو الـmain سقّط على مسار تاني (soundoftext) بنقولها في رسالة الإدخال */
 function cacheKey(text){return [ST.prov,ST.gvoice,ST.gstyle,ST.lurl,ST.lvoice,text].join("\u0001")}
 async function synth(text,onStep){
  var p=curProv();
@@ -248,7 +252,11 @@ async function synth(text,onStep){
  }
  if(onStep)onStep("بيدمج "+parts.length+" جملة…",0.97);
  var whole=concatBufs(parts.map(function(x){return x.buf}),GAP);
- return {buf:whole,parts:parts,text:text,prov:ST.prov,dur:whole.duration};
+ /* قمة الصوت: بعض الخدمات (والسيرفرات المحلية) بترجّع قمة 1.0 يعني قص عند الحد.
+    بنخفّض الجهارة لـ-1.5 dB عشان الكليب ميدخلش التصدير مشوّه. */
+ var pk=peakOf(whole),gain=0;
+ if(pk>=0.95)gain=normalize(whole,-1.5);
+ return {buf:whole,parts:parts,text:text,prov:ST.prov,dur:whole.duration,gain:gain,peak:pk};
 }
 
 /* ================= إدخال الكليب على التايم لاين ================= */
@@ -661,6 +669,8 @@ async function onInsert(){
   if($("#nrDuck").checked)dk=duckUnder(clip,ST.duckLvl);
   try{buildTL();insp();req()}catch(e){}
   var m="تم ✓ كليب صوت "+nf(r.dur,1)+"ث عند "+tfmt(at);
+  if(GENVIA){m+=" — الصوت اتولّد من soundoftext (مترجم جوجل رفض الطلب)";GENVIA=""}
+  if(r.gain)m+=" (قصّت الجهارة "+nf(20*Math.log10(r.gain),1)+" dB — كانت هتطلع مشوّهة)";
   if(n)m+=" + "+n+" كابشن متزامن";
   if(dk)m+=" — وطّينا "+dk+" مقطع صوت تحته";
   msg(m,"#nrGMsg");

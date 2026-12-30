@@ -65,8 +65,10 @@
   if(T)return T;
   status("بيحمّل محرك التفريغ…");
   /* مكتبة transformers + wasm الـonnxruntime بيتحملوا من CDN (٩٠٠ كيلو + ٢١.٦ ميجا)، والموديل نفسه (٨٩.٧ ميجا) جوّه البرنامج عشان التفريغ يشتغل من غير نت */
-  const AB=window.ASR_BASE||"./vendor/asr/";
-  try{ T=await import(AB+"transformers.min.js") }catch(e){ T=await import("./vendor/asr/transformers.min.js") }
+  /* المسار لازم يتحسب من الصفحة مش من الباندل: الكود ده جوه _b/b5.js، فـ"./vendor/asr/"
+     بيتحل على /_b/vendor/asr/ (404) والأوفلاين كان بيقع. new URL(document.baseURI) بيحل على /vendor/asr/. */
+  const AB=window.ASR_BASE||(function(){try{return new URL("vendor/asr/",document.baseURI).href}catch(e){return "./vendor/asr/"}})();
+  try{ T=await import(AB+"transformers.min.js") }catch(e){ T=await import((function(){try{return new URL("vendor/asr/transformers.min.js",document.baseURI).href}catch(_){return "./vendor/asr/transformers.min.js"}})()) }
   T.env.allowRemoteModels=false; T.env.allowLocalModels=true;
   T.env.localModelPath="vendor/asr/"; T.env.backends.onnx.wasm.wasmPaths=AB;
   T.env.backends.onnx.wasm.numThreads=1;
