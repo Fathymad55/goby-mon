@@ -7721,16 +7721,239 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
         if (lab[i] === kk) { md.data[i * 4] = 255; md.data[i * 4 + 1] = 255; md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = 255; }
       }
       mc.putImageData(md, 0, 0);
+      /* تصحيح: كان الرسم بيحط القطعة في مكانها الأصلي جوه الكانفس، والجسم بيتحرك لمركز
+         القطعة — فالقطعة كانت بتتباعد مرتين (مرة بالمركز ومرة بالرسم). بنزح الرسم عشان
+         مركز القطعة يبقى وسط الكانفس. مقصور على المشاريع الجديدة (hitDir موجود) عشان
+         المشاريع القديمة تفضل زي ما هي بالظبط. */
       var pc = document.createElement("canvas"); pc.width = RW; pc.height = RH;
       var pctx = pc.getContext("2d");
-      pctx.drawImage(art, 0, 0);
+      var fixC = p.hitDir != null;
+      var shx = fixC ? RW / 2 - (cxs[kk] / cnt[kk]) : 0;
+      var shy = fixC ? RH / 2 - (cys[kk] / cnt[kk]) : 0;
+      var mks = mk;
+      if (fixC) {
+        mks = document.createElement("canvas"); mks.width = RW; mks.height = RH;
+        var mksc = mks.getContext("2d"); mksc.drawImage(mk, shx, shy);
+      }
+      pctx.drawImage(art, shx, shy);
       pctx.globalCompositeOperation = "destination-in";
-      pctx.drawImage(mk, 0, 0);
+      pctx.drawImage(mks, 0, 0);
       pctx.globalCompositeOperation = "source-over";
       res.cells.push({
         cx: (cxs[kk] / cnt[kk]) / RW, cy: (cys[kk] / cnt[kk]) / RH,
-        rad: Math.sqrt(rad[kk]) / RW, mask: mk, piece: pc, n: cnt[kk]
+        rad: Math.sqrt(rad[kk]) / RW, mask: mks, piece: pc, n: cnt[kk]
       });
+    }
+    ART.set(key, res);
+    if (ART.size > ART_MAX) ART.delete(ART.keys().next().value);
+    return res;
+  }
+
+  /* ---------- كسر بشقوق حقيقية (بدل خلايا Voronoi) ----------
+     الشق بيبدأ من نقطة الاصطدام وبيجري في خط في اتجاه برّه، بيتشعّب، وبيتحط عليه
+     حلقة (أو حلقتين) كسر تانية — زي الزجاج. القطع هي المناطق المقفولة بين الشقوق،
+     مش خلايا حوالين بذور. نفس المبدأ: البيك مرة واحدة، والرسم بيقرا بالزمن. */
+  function crackCells(p) {
+    var key = JSON.stringify(["crack", p.elem, p.text, p.shape, p.color, p.media, p.seed, p.fontWeight, p.textAspect,
+      p.hitDir == null ? null : p.hitDir, p.hitAt || null, p.hitX == null ? null : p.hitX,
+      p.hitY == null ? null : p.hitY, p.focus == null ? null : p.focus, p.cracks == null ? null : p.cracks]);
+    var hit = ART.get(key);
+    if (hit) return hit;
+    var box = elemBox(p, 1);
+    var RW = 320, RH = Math.max(8, Math.round(RW * box.h / box.w));
+    var art = document.createElement("canvas"); art.width = RW; art.height = RH;
+    var ac = art.getContext("2d");
+    ac.save(); ac.translate(RW / 2, RH / 2);
+    drawElem(ac, p, { w: RW, h: RH }, 0);
+    ac.restore();
+    var img = ac.getImageData(0, 0, RW, RH).data;
+    var res = { rw: RW, rh: RH, art: art, cells: [] };
+    var solid = function (x, y) {
+      if (x < 0 || y < 0 || x >= RW || y >= RH) return false;
+      return img[(y * RW + x) * 4 + 3] > 128;
+    };
+    /* نقطة الاصطدام جوه الفن: لو الحافة بعيدة عن أي بكسل، نقرّبها لأقرب بكسل فن */
+    var H = hitInfo(p, box);
+    var ix = (H ? H.hx : 0.5) * RW, iy = (H ? H.hy : 0.5) * RH;
+    if (!solid(Math.round(ix), Math.round(iy))) {
+      var bd = Infinity, bx2 = ix, by2 = iy;
+      for (var y0 = 0; y0 < RH; y0 += 2) for (var x0 = 0; x0 < RW; x0 += 2) {
+        if (!solid(x0, y0)) continue;
+        var d2 = (x0 - ix) * (x0 - ix) + (y0 - iy) * (y0 - iy);
+        if (d2 < bd) { bd = d2; bx2 = x0; by2 = y0; }
+      }
+      if (bd < Infinity) { ix = bx2; iy = by2; }
+    }
+    var barrier = new Uint8Array(RW * RH);
+    function mark(x, y) {
+      var xi = Math.round(x), yi = Math.round(y);
+      /* شكل + : سمك ٢ بكسل فعليًا — ٣×٣ كان بياكل ١٨٪ من اللوجو الرفيع */
+      var off = [0, 0, -1, 0, 1, 0, 0, -1, 0, 1];
+      for (var q = 0; q < off.length; q += 2) {
+        var mx = xi + off[q], my = yi + off[q + 1];
+        if (mx < 0 || my < 0 || mx >= RW || my >= RH) continue;
+        barrier[my * RW + mx] = 1;
+      }
+    }
+    function seg(x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, n = Math.max(1, Math.round(Math.hypot(dx, dy)));
+      for (var k = 0; k <= n; k++) mark(x1 + dx * k / n, y1 + dy * k / n);
+    }
+    var rr2 = rng((p.seed || 1) * 7717 + 13);
+    var base = H ? Math.atan2(H.uy, H.ux) : 0;      /* اتجاه الضربة */
+    var rays = clamp(Math.round(p.cracks == null ? 7 : p.cracks), 3, 18);
+    /* حدود الفن نفسه — الحلقات والشقوق بتتقاس عليه مش على كانفس الأداة */
+    var ax0 = RW, ay0 = RH, ax1 = 0, ay1 = 0;
+    for (var pi2 = 0; pi2 < RW * RH; pi2++) {
+      if (img[pi2 * 4 + 3] <= 128) continue;
+      var pxx = pi2 % RW, pyy = (pi2 - pxx) / RW;
+      if (pxx < ax0) ax0 = pxx; if (pxx > ax1) ax1 = pxx;
+      if (pyy < ay0) ay0 = pyy; if (pyy > ay1) ay1 = pyy;
+    }
+    var artW = Math.max(8, ax1 - ax0), artH = Math.max(8, ay1 - ay0);
+    var artDiag = Math.hypot(artW, artH);
+    function markS(x, y) { if (solid(Math.round(x), Math.round(y))) mark(x, y); }
+    function segS(x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1, n = Math.max(1, Math.round(Math.hypot(dx, dy)));
+      for (var k = 0; k <= n; k++) markS(x1 + dx * k / n, y1 + dy * k / n);
+    }
+    /* شق شعاعي: بيعدّي الفراغات في الفن (شق في الزجاج بيكمل عبر الفتحة)
+       وبيقطع كل حاجة صلبة في طريقه، وبيمشي بخط متعرّج وبيتشعّب. */
+    function ray(x, y, a, cap, depth) {
+      var wob = (rr2() - 0.5) * 0.10, px = x, py = y, len = 0, gap = 0;
+      var brAt = depth === 0 ? cap * (0.25 + 0.45 * rr2()) : Infinity;
+      var brDone = false;
+      while (len < cap) {
+        a += wob + (rr2() - 0.5) * 0.09;
+        var nx = px + Math.cos(a) * 1.6, ny = py + Math.sin(a) * 1.6;
+        if (nx < 0 || ny < 0 || nx >= RW || ny >= RH) break;
+        if (!solid(Math.round(nx), Math.round(ny))) { gap += 1.6; if (gap > artDiag * 0.35) break; }
+        else { gap = 0; segS(px, py, nx, ny); }
+        px = nx; py = ny; len += 1.6;
+        if (!brDone && len >= brAt && depth < 2) {
+          brDone = true;
+          var side = rr2() < 0.5 ? -1 : 1;
+          ray(px, py, a + side * (0.35 + 0.45 * rr2()), (cap - len) * 0.7, depth + 1);
+        }
+      }
+    }
+    for (var i = 0; i < rays; i++) {
+      /* نص الشقوق في اتجاه الضربة، والباقي موزّع حواليه */
+      var spread = H ? 4.6 : 6.2832;
+      var a0 = H ? base - spread / 2 + spread * (i + 0.5) / rays : 6.2832 * (i + 0.5) / rays;
+      ray(ix, iy, a0 + (rr2() - 0.5) * 0.20, artDiag * 0.95, 0);
+    }
+    /* حلقات كسر (زي الزجاج): بتقسّم الطول لشرايح */
+    var rings = 3;
+    for (var g = 0; g < rings; g++) {
+      var rad = artDiag * (0.14 + 0.20 * g + 0.04 * rr2());
+      var steps = Math.max(96, Math.round(rad * 4));
+      for (var k2 = 0; k2 <= steps; k2++) {
+        var aa = 6.2832 * k2 / steps;
+        var rr4 = rad * (1 + 0.10 * Math.sin(aa * 3 + g));
+        markS(ix + Math.cos(aa) * rr4, iy + Math.sin(aa) * rr4);
+      }
+    }
+    /* مناطق: flood fill على بكسلات الفن اللي مش على شق */
+    var lab = new Int16Array(RW * RH).fill(-1), regs = [], stack = [];
+    for (var y1 = 0; y1 < RH; y1++) for (var x1 = 0; x1 < RW; x1++) {
+      var id0 = y1 * RW + x1;
+      if (lab[id0] >= 0 || barrier[id0] || !solid(x1, y1)) continue;
+      var id = regs.length;
+      if (id >= 900) continue;
+      var px2 = [], sx2 = 0, sy2 = 0;
+      stack.push(id0); lab[id0] = id;
+      while (stack.length) {
+        var c2 = stack.pop(), cxx = c2 % RW, cyy = (c2 - cxx) / RW;
+        px2.push(c2); sx2 += cxx; sy2 += cyy;
+        var nb = [c2 - 1, c2 + 1, c2 - RW, c2 + RW];
+        for (var q2 = 0; q2 < 4; q2++) {
+          var n2 = nb[q2];
+          if (n2 < 0 || n2 >= RW * RH) continue;
+          if (lab[n2] >= 0 || barrier[n2]) continue;
+          var nx2 = n2 % RW, ny2 = (n2 - nx2) / RW;
+          if (Math.abs(nx2 - cxx) > 1) continue;   /* متلفّش على الصف */
+          if (!solid(nx2, ny2)) continue;
+          lab[n2] = id; stack.push(n2);
+        }
+      }
+      if (px2.length < 14) { for (var z = 0; z < px2.length; z++) barrier[px2[z]] = 1; continue; }
+      regs.push({ id: id, n: px2.length, cx: sx2 / px2.length, cy: sy2 / px2.length });
+    }
+    /* بكسلات الشق نفسها بتتنسب لأقرب منطقة: القطع بتترص جنب بعض بالظبط، والفن بيبقى
+       كامل وقت السكون (مفيش أكل في اللوجو)، والشق بيبان كخط لما القطع تتباعد. */
+    if (regs.length) {
+      var bfs = [], seenB = 0;
+      for (var i3 = 0; i3 < RW * RH; i3++) if (lab[i3] >= 0) bfs.push(i3);
+      for (var head = 0; head < bfs.length; head++) {
+        var c3 = bfs[head], x3 = c3 % RW, y3 = (c3 - x3) / RW;
+        var nb3 = [c3 - 1, c3 + 1, c3 - RW, c3 + RW];
+        for (var q5 = 0; q5 < 4; q5++) {
+          var n5 = nb3[q5];
+          if (n5 < 0 || n5 >= RW * RH) continue;
+          var nx5 = n5 % RW, ny5 = (n5 - nx5) / RW;
+          if (Math.abs(nx5 - x3) > 1) continue;
+          if (lab[n5] >= 0 || !barrier[n5]) continue;
+          lab[n5] = lab[c3]; bfs.push(n5); seenB++;
+        }
+      }
+      /* إعادة حساب الحجم والمركز بعد الضم */
+      for (var r4 = 0; r4 < regs.length; r4++) { regs[r4].n = 0; regs[r4].cx = 0; regs[r4].cy = 0; }
+      for (var i4 = 0; i4 < RW * RH; i4++) {
+        var lb = lab[i4];
+        if (lb < 0) continue;
+        var x4 = i4 % RW, y4 = (i4 - x4) / RW;
+        for (var r5 = 0; r5 < regs.length; r5++) {
+          if (regs[r5].id !== lb) continue;
+          regs[r5].n++; regs[r5].cx += x4; regs[r5].cy += y4; break;
+        }
+      }
+      for (var r6 = 0; r6 < regs.length; r6++) {
+        if (!regs[r6].n) continue;
+        regs[r6].cx /= regs[r6].n; regs[r6].cy /= regs[r6].n;
+      }
+    }
+    /* صورة تشخيص: الفن رمادي والشقوق حمراء — بتستخدم في الفحص البصري */
+    try {
+      var dbg = document.createElement("canvas"); dbg.width = RW; dbg.height = RH;
+      var dc = dbg.getContext("2d");
+      dc.fillStyle = "#101010"; dc.fillRect(0, 0, RW, RH);
+      dc.drawImage(art, 0, 0);
+      dc.globalAlpha = 0.25; dc.drawImage(art, 0, 0); dc.globalAlpha = 1;
+      var di = dc.getImageData(0, 0, RW, RH);
+      for (var bi2 = 0; bi2 < RW * RH; bi2++) {
+        if (barrier[bi2]) { di.data[bi2 * 4] = 255; di.data[bi2 * 4 + 1] = 40; di.data[bi2 * 4 + 2] = 40; di.data[bi2 * 4 + 3] = 255; }
+      }
+      dc.putImageData(di, 0, 0);
+      res.dbg = dbg;
+    } catch (e) {}
+    if (!regs.length) { ART.set(key, res); return res; }
+    var maxN = 0;
+    for (var q3 = 0; q3 < regs.length; q3++) if (regs[q3].n > maxN) maxN = regs[q3].n;
+    for (var r3 = 0; r3 < regs.length; r3++) {
+      var rg = regs[r3];
+      var mk = document.createElement("canvas"); mk.width = RW; mk.height = RH;
+      var mc = mk.getContext("2d");
+      var md = mc.createImageData(RW, RH);
+      var rad2 = 0;
+      for (var yy = 0; yy < RH; yy++) for (var xx = 0; xx < RW; xx++) {
+        if (lab[yy * RW + xx] !== rg.id) continue;
+        md.data[(yy * RW + xx) * 4] = 255; md.data[(yy * RW + xx) * 4 + 1] = 255; md.data[(yy * RW + xx) * 4 + 2] = 255; md.data[(yy * RW + xx) * 4 + 3] = 255;
+        var ddx = xx - rg.cx, ddy = yy - rg.cy, rr3 = ddx * ddx + ddy * ddy;
+        if (rr3 > rad2) rad2 = rr3;
+      }
+      mc.putImageData(md, 0, 0);
+      /* نفس تصحيح المركز: الفن بيتزح عشان مركز القطعة يبقى وسط الكانفس */
+      var shx2 = RW / 2 - rg.cx, shy2 = RH / 2 - rg.cy;
+      var mks2 = document.createElement("canvas"); mks2.width = RW; mks2.height = RH;
+      mks2.getContext("2d").drawImage(mk, shx2, shy2);
+      var pcv2 = document.createElement("canvas"); pcv2.width = RW; pcv2.height = RH;
+      var pctx2 = pcv2.getContext("2d");
+      pctx2.drawImage(art, shx2, shy2);
+      pctx2.globalCompositeOperation = "destination-in";
+      pctx2.drawImage(mks2, 0, 0);
+      pctx2.globalCompositeOperation = "source-over";
+      res.cells.push({ cx: rg.cx / RW, cy: rg.cy / RH, rad: Math.sqrt(rad2) / RW, mask: mks2, piece: pcv2, n: rg.n });
     }
     ART.set(key, res);
     if (ART.size > ART_MAX) ART.delete(ART.keys().next().value);
@@ -7740,7 +7963,8 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
   function bake(p, W, H) {
     var key = JSON.stringify([p.elem, p.text, p.shape, p.mask, p.media, p.gravity, p.bounce, p.friction,
       p.impulse, p.spin, p.mode, p.count, p.shards, p.size, p.seed, p.dur, p.textAspect, p.cut || "alpha",
-      p.hitDir == null ? null : p.hitDir, p.hitAt || null, p.hitX == null ? null : p.hitX, p.hitY == null ? null : p.hitY, p.focus == null ? null : p.focus]);
+      p.hitDir == null ? null : p.hitDir, p.hitAt || null, p.hitX == null ? null : p.hitX, p.hitY == null ? null : p.hitY, p.focus == null ? null : p.focus,
+      p.cracks == null ? null : p.cracks]);
     var hit = CACHE.get(key);
     if (hit) return hit;
 
@@ -7760,7 +7984,14 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     var shards = null, artCells0 = null;
     if (mode === "explode") {
       var cutMode = p.cut || "alpha";
-      if (cutMode === "alpha") {
+      if (cutMode === "crack") {
+        var CC = crackCells(p);
+        artCells0 = CC;
+        shards = CC.cells.map(function (c) {
+          return { cell: c, cx: (c.cx - 0.5) * box.w, cy: (c.cy - 0.5) * box.h, rad: c.rad * box.w * 0.9 };
+        });
+        if (!shards.length) shards = shardGrid(p, box, 1).map(function (s2) { return { poly: s2.poly, cx: s2.cx, cy: s2.cy, rad: s2.rad }; });
+      } else if (cutMode === "alpha") {
         var A = artCells(p, "alpha");
         artCells0 = A;
         shards = A.cells.map(function (c) {
@@ -7995,7 +8226,8 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     sample: sample,
     stats: stats,
     clear: function () { CACHE.clear(); },
-    masks: ["none", "circle", "square", "rounded", "triangle", "star", "hex"]
+    masks: ["none", "circle", "square", "rounded", "triangle", "star", "hex"],
+    crackDebug: function (p) { try { var c = crackCells(p); return c.dbg || null; } catch (e) { return null; } }
   };
 })();
 ;
@@ -8015,7 +8247,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
     shape: "circle", mask: "none", media: "",
     gravity: 1.8, bounce: 0.45, friction: 0.35, impulse: 2.2, spin: 0.8,
     mode: "fall", count: 5, shards: 7, cut: "alpha", dust: 0.7, size: 0.42, seed: 7,
-    hitDir: -35, focus: 0.6, hitAt: "edge",
+    hitDir: -35, focus: 0.6, hitAt: "edge", cracks: 7,
     shadow: 1, bg: "#00000000", dur: 4, w: 1080, h: 1080
   };
 
@@ -8079,8 +8311,9 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       rng("impulse", "الدفعة الأولى", 0, 6, 0.05, p.impulse) +
       rng("spin", "الدوران (لفة/ث)", -8, 8, 0.1, p.spin) +
       (p.mode === "collide" ? rng("count", "عدد الأجسام", 2, 24, 1, p.count) : "") +
-      (p.mode === "explode" ? sel("cut", "طريقة التقطيع", [{ v: "alpha", n: "من شفافية الفن (أحسن)" }, { v: "grid", n: "شبكة مربعات" }], p.cut || "alpha") : "") +
-      (p.mode === "explode" ? rng("shards", "عدد القطع", 2, 40, 1, p.shards) : "") +
+      (p.mode === "explode" ? sel("cut", "طريقة التقطيع", [{ v: "alpha", n: "من شفافية الفن" }, { v: "crack", n: "شقوق (كسر حقيقي)" }, { v: "grid", n: "شبكة مربعات" }], p.cut || "alpha") : "") +
+      (p.mode === "explode" && (p.cut || "alpha") !== "crack" ? rng("shards", "عدد القطع", 2, 40, 1, p.shards) : "") +
+      (p.mode === "explode" && (p.cut || "alpha") === "crack" ? rng("cracks", "عدد الشقوق", 3, 18, 1, p.cracks == null ? 7 : p.cracks) : "") +
       (p.mode === "explode" ? rng("hitDir", "اتجاه الضربة °", -180, 180, 5, p.hitDir == null ? -35 : p.hitDir) : "") +
       (p.mode === "explode" ? rng("focus", "قوة اتجاه الضربة", 0, 1, 0.05, p.focus == null ? 0.6 : p.focus) : "") +
       (p.mode === "explode" ? sel("hitAt", "نقطة الاصطدام", [{ v: "edge", n: "أقرب حافة (تلقائي)" }, { v: "center", n: "المركز" }], p.hitAt || "edge") : "") +
@@ -8101,7 +8334,7 @@ async function stExportPNG(canvas,name){return new Promise(res=>{canvas.toBlob(b
       s.onchange = function () {
         var o = {}; o[s.dataset.s] = s.value;
         ctx.set(o, s.dataset.s === "elem");
-        if (s.dataset.s === "mode" || s.dataset.s === "elem") { try { ui(LASTUI.h, LASTUI.ctx) } catch (e) {} }
+        if (s.dataset.s === "mode" || s.dataset.s === "elem" || s.dataset.s === "cut") { try { ui(LASTUI.h, LASTUI.ctx) } catch (e) {} }
       };
     });
     h.querySelectorAll("[data-t]").forEach(function (i) {
