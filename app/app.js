@@ -1443,7 +1443,7 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  }
 }
 // ================= LIBRARY =================
-const TABS=[["stock","خامات"],["tmpl","قوالب"],["vfx","مؤثرات VFX"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
+const TABS=[["stock","خامات"],["tmpl","قوالب"],["vfx","مؤثرات بصرية"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 /* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
 const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["خامات",["stock"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["mg","quran","wb"]]];
@@ -1551,7 +1551,7 @@ const ANIMP=[
  ["اختفاء متدرج","◌",c=>({op:[[0,1,kfEase],[c.dur,0,kfEase]]})],
  ["بوب أب","✦",c=>({sc:[[0,.05,kfEase],[Math.min(.35,c.dur*.4),1.14,kfEase],[Math.min(.55,c.dur*.6),1,kfEase]],op:[[0,0,kfEase],[Math.min(.2,c.dur*.3),1,kfEase]]})],
  ["نبض متكرر","◉",c=>{const k={sc:[[0,1,kfEase]]},n=Math.max(2,Math.round(c.dur/.8));for(let i=1;i<=n*2;i++)k.sc.push([c.dur*i/(n*2),i%2?1.12:1,kfEase]);return k}],
- ["كشف (Reveal)","▤",c=>({op:[[0,0,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]],x:[[0,.3,kfEase],[Math.min(.5,c.dur*.5),.5,kfEase]],sc:[[0,.82,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]]})],
+ ["كشف","▤",c=>({op:[[0,0,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]],x:[[0,.3,kfEase],[Math.min(.5,c.dur*.5),.5,kfEase]],sc:[[0,.82,kfEase],[Math.min(.5,c.dur*.5),1,kfEase]]})],
  ["انجراف هادي","≈",c=>({x:[[0,.47,kfEase],[c.dur,.53,kfEase]],y:[[0,.52,kfEase],[c.dur,.48,kfEase]],rot:[[0,-1.5,kfEase],[c.dur,1.5,kfEase]]})],
  ["تكبير تدريجي","⤢",c=>({sc:[[0,.4,kfEase],[Math.min(.6,c.dur*.6),1,kfEase]],op:[[0,0,kfEase],[Math.min(.3,c.dur*.4),1,kfEase]]})],
  ["دوران Y (قلب)","⟲",c=>({ry:[[0,-90,kfEase],[Math.min(.6,c.dur*.6),0,kfEase]],op:[[0,0,kfEase],[Math.min(.2,c.dur*.3),1,kfEase]]})]
@@ -1569,10 +1569,10 @@ function fxHub(add,g){
  for(const [n,v] of MBLP)add("موشن "+n,v?(v>=1?"≋≋":"≈"):"—",()=>{const c=need();if(!c)return;snap();c.p.mb=v;insp();req();toast(v?"موشن بلور "+n:"اتشال الموشن بلور")});
  fxGroup(g,"أنيميشن (حركة كي فريم)",ANIMP.length+" حركة");
  for(const [n,ic,fn] of ANIMP)add(n,ic,()=>{const c=need();if(!c)return;snap();c.kf=fn(c);if(!c.kf||!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req();toast("حركة: "+n)});
- fxGroup(g,"دخلات وخروجات (Transitions)",(Object.keys(TRANS).length-1)+" دخول");
+ fxGroup(g,"دخلات وخروجات",(Object.keys(TRANS).length-1)+" دخول");
  for(const k in TRANS){if(k==="none")continue;
   add(TRANS[k].n,TRANS[k].gl!==undefined?"◆":thumb((x,sz)=>{x.fillStyle="#181a26";x.fillRect(0,0,sz,sz);x.save();let o={};try{o=TRANS[k].f(.5,sz,sz,1)||{}}catch(e){}x.globalAlpha=o.a??1;x.translate(o.tx||0,o.ty||0);const gq=x.createLinearGradient(0,0,sz,sz);gq.addColorStop(0,"#ff7ab6");gq.addColorStop(1,"#7dd3fc");x.fillStyle=gq;x.fillRect(sz*.12,sz*.2,sz*.76,sz*.6);x.restore()}),()=>{const c=need();if(!c)return;snap();c.trIn=k;insp();req();toast("دخول: "+TRANS[k].n+" (الخروج من اللوحة)")})}
- fxGroup(g,"مؤثرات طبقات (Overlays)",Object.keys(OVER).length+" مؤثر");
+ fxGroup(g,"مؤثرات طبقات",Object.keys(OVER).length+" مؤثر");
  for(const k in OVER)for(let i=0;i<(k==="shake"?1:3);i++)add(OVER[k][0]+(i?" "+(i+1):""),thumb((x,sz)=>{const gr=x.createLinearGradient(0,0,sz,sz);gr.addColorStop(0,"#3a4fc9");gr.addColorStop(1,"#c43a73");x.fillStyle=gr;x.fillRect(0,0,sz,sz);x.fillStyle="#ffffffaa";x.beginPath();x.arc(sz*.35,sz*.55,18,0,7);x.fill();x.fillRect(sz*.5,sz*.4,34,34);try{OVER[k][1](x,sz,sz,1.3,PAL[i%PAL.length],.5)}catch(e){}x.globalCompositeOperation="source-over";x.globalAlpha=1}),()=>addClip({type:"fx",track:"fx",kind:k,pal:i,dur:k==="flash"?.4:Math.max(S.defDur||5,S.dur-S.t),p:{amt:1+i}}));
  if(window.STFX&&window.addLibFxClip){
   const libs=STFX.LIST.filter(([k])=>k!=="none");
