@@ -10152,6 +10152,10 @@ const CAM3=(()=>{
   if(t<=s[0].t)return san(s[0].v,o);const L=s[s.length-1];if(t>=L.t)return san(L.v,o);
   for(let i=0;i<s.length-1;i++){const a=s[i],c=s[i+1];if(t>=a.t&&t<=c.t){const u=EZ(a.e)((t-a.t)/Math.max(1e-6,c.t-a.t));const va=san(a.v),vb=san(c.v);for(const p in PR)o[p]=va[p]+(vb[p]-va[p])*u;return o}}
   return san(L.v,o)}
+ /* القراءة بتعدّي على الحد الآمن: أي رسم أو واجهة أو تصدير بياخد زاوية جوّه الحد،
+    فالمشروع القديم ما يفضلش مكسور حتى لو الكاميرا المحفوظة فيه فوق الحد. */
+ const _atRaw=at;
+ at=function(t){const o=_atRaw(t);try{if(!nocap()&&!orbitLike())o.az=capAz(o.az,o.d,o.fov)}catch(e){}return o};
  const on=()=>{const o=OVR();if(o)return !!(o.cam&&o.cam.on);const c=ownClip();return !!((c&&c.cam3&&c.cam3.on)||(S.cam3&&S.cam3.on))};
  // ---- رياضيات ----
  const mul=(a,b)=>{const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o};
@@ -10236,7 +10240,10 @@ const CAM3=(()=>{
   return ts};
  /* البصمة: أي تغيير في كيفريمات الكاميرا أو في مقاس/عمق/ميل الطبقة بيلغي الحساب */
  const covSig=(c,P,w,h)=>{let s="";try{s=KS().map(a=>[(+a.t||0).toFixed(2),(+a.v.az||0).toFixed(1),(+a.v.el||0).toFixed(1),(+a.v.d||1).toFixed(2),(+a.v.roll||0).toFixed(1),(+a.v.fov||50).toFixed(0),(+a.v.tx||0).toFixed(0),(+a.v.ty||0).toFixed(0),(+a.v.tz||0).toFixed(0)].join(",")).join(";")}catch(e){}
-  return [w,h,sc3of(P),(P.z3||0),(P.x3||0),(P.y3||0),(P.rx||0),(P.ry||0),S.tracks.length].join("|")+"#"+s};
+  /* كاميرا من غير كيفريمات: قيمها الثابتة لازم تكون في البصمة، وإلا التكبير المحسوب
+     عند زاوية قديمة بيفضل متخزّن والكورنرات تفضل سودة على زوايا التكبير بتاعها كفاية. */
+  let bs="";try{const b=st();if(!KS().length&&b)bs=[(+b.az||0).toFixed(1),(+b.el||0).toFixed(1),(+b.d||1).toFixed(2),(+b.fov||50).toFixed(0),(+b.tx||0).toFixed(0),(+b.ty||0).toFixed(0),(+b.tz||0).toFixed(0),(+b.proj||0)].join(",")}catch(e){}
+  return [w,h,sc3of(P),(P.z3||0),(P.x3||0),(P.y3||0),(P.rx||0),(P.ry||0),S.tracks.length,bs].join("|")+"#"+s};
  const covCalc=(c,P,w,h)=>{if(!isCoverClip(c,P,w,h))return {need:1,k:1,tmax:+S.t||0};
   let need=1,tmax=+c.start||0,worst=0;
   for(const tt of covTimes(c)){const Q=frag(c,tt),cm=at(tt);
@@ -10274,6 +10281,47 @@ const CAM3=(()=>{
   }
   return {need:r.need,k:r.k,ang,capped:r.need>r.k+.01,safeAng};
  }catch(e){return null}}
+ /* ===== حد المدار الآمن — مقاس بالبكسل، مش بحساب هندسي =====
+    كل رقم في الجدول ده = آخر زاوية سواد الكورنرات فيها صفر بالبكسل، على فريم مرسوم
+    فعليًا (renderNow → draw → CAM3.render) بطبقة بتغطي الكادر، أربع كورنرات ١٦٠×١٦٠
+    على الدقة الكاملة. الأداة: tools/cam3-safe-angle.mjs (بتعيد نفس الأرقام).
+    الحساب الهندسي (1/cos) اتجرب قبل كده وطلع أرقام مش مطابقة للفريم، عشان المنظور
+    بيسطّح الحرف البعيد أكتر من cos — فالمصدر هنا البكسل.
+    الصفوف = نسبة الكادر (عرض/ارتفاع) · الأعمدة = [q, الحد] و q = d/(2·tan(fov/2))
+    يعني المسافة (dolly) ومجال الرؤية داخلين في نفس المحور. */
+ const SAFE_T=[
+  {a:0.5625,p:[[0.214,72],[0.322,71],[0.483,69],[0.751,65],[1.072,61],[1.608,54],[2.681,38],[4.289,0]]}, /* 9:16 */
+  {a:0.8000,p:[[0.214,66],[0.322,65],[0.483,63],[0.751,60],[1.072,56],[1.608,49],[2.681,33],[4.289,0]]}, /* 4:5  */
+  {a:1.0000,p:[[0.214,62],[0.322,61],[0.483,59],[0.751,55],[1.072,51],[1.608,45],[2.681,30],[4.289,0]]}, /* 1:1  */
+  {a:1.3333,p:[[0.214,58],[0.322,54],[0.483,51],[0.751,47],[1.072,45],[1.608,37],[2.681,26],[4.289,0]]}, /* 4:3  */
+  {a:1.7778,p:[[0.214,48],[0.322,47],[0.483,45],[0.751,42],[1.072,39],[1.608,33],[2.681,21],[4.289,0]]}, /* 16:9 */
+  {a:2.3333,p:[[0.214,44],[0.322,39],[0.483,35],[0.751,33],[1.072,32],[1.608,26],[2.681,17],[4.289,0]]}  /* 21:9 */
+ ];
+ const qOf=(d,fov)=>Math.max(.01,(+d||1)/(2*Math.tan(Math.max(10,Math.min(150,+fov||50))*R/2)));
+ const interpQ=(pts,q)=>{if(q<=pts[0][0])return pts[0][1];
+  for(let i=0;i<pts.length-1;i++){const A=pts[i],B=pts[i+1];
+   if(q>=A[0]&&q<=B[0]){const u=(q-A[0])/Math.max(1e-6,B[0]-A[0]);return A[1]+(B[1]-A[1])*u}}
+  return pts[pts.length-1][1]};
+ /* الحد الآمن لزاوية المدار عند مقاس كادر ومسافة ومجال رؤية معيّنين.
+    بين الصفوف بنعمل استقراء خطي (وميل الصف الأخير بيتكمل بره الجدول). */
+ function safeAz(w,h,d,fov){w=Math.max(2,+w||1280);h=Math.max(2,+h||720);const a=w/h,q=qOf(d,fov);
+  const L=SAFE_T.map(r=>({a:r.a,v:interpQ(r.p,q)}));
+  let v;
+  if(a<=L[0].a){const m=(L[1].v-L[0].v)/(L[1].a-L[0].a);v=L[0].v+(a-L[0].a)*m}
+  else if(a>=L[L.length-1].a){const n=L.length,m=(L[n-1].v-L[n-2].v)/(L[n-1].a-L[n-2].a);v=L[n-1].v+(a-L[n-1].a)*m}
+  else{v=L[0].v;for(let i=0;i<L.length-1;i++){if(a>=L[i].a&&a<=L[i+1].a){const u=(a-L[i].a)/(L[i+1].a-L[i].a);v=L[i].v+(L[i+1].v-L[i].v)*u;break}}}
+  return Math.max(0,Math.round(v))}
+ /* خطاف اختبار: بيطفي الحد عشان نقيس إنه مش متساهل (صورة عند الحد + ١°) */
+ const nocap=()=>!!window.__C3NOCAP;
+ const capAz=(v,d,fov)=>nocap()?(+v||0):Math.max(-safeAz(S.w,S.h,d,fov),Math.min(safeAz(S.w,S.h,d,fov),+v||0));
+ /* مدار متعمد (زرار «مدار 360°» أو أي حركة بتلف أكتر من نص لفة) مش داخل تحت الحد:
+    ده مش زاوية ثابتة غلط، ده تحريك مقصود والطبقة بتلف حوالين نفسها. */
+ const orbitLike=()=>{const k=KS();if(k.length<2)return false;let mn=1e9,mx=-1e9;
+  for(const a of k){const v=+a.v.az||0;if(v<mn)mn=v;if(v>mx)mx=v}return (mx-mn)>180};
+ /* الزاوية المخزّنة نفسها بتنزل للحد لما المقاس أو المسافة يتغيّروا — مش بس المعروض.
+    من غير كده مشروع قديم محفوظ على ٦٠° في 16:9 يفضل أسود في الكورنرات للأبد. */
+ function capStore(){try{if(nocap())return;const b=st();if(!b||KS().length)return;
+  const L=safeAz(S.w,S.h,b.d,b.fov),a=+b.az||0;if(Math.abs(a)>L)b.az=(a<0?-1:1)*L}catch(e){}}
  // ---- WebGL ----
  let G=null,tried=false;
  function init(){if(G||tried)return G;tried=true;
@@ -10429,8 +10477,13 @@ const CAM3=(()=>{
   if(!quiet)try{toast("حوّلت "+vis.length+" طبقة لـ3D عشان الكاميرا تأثّر عليها")}catch(e){}
  }catch(e){}}
  function setVal(k,v){ensure3D();const b=st(),ks=KS();v=Math.max(PR[k][1]*(k==="az"?1:1),Math.min(PR[k][2],v));
+  /* الحد الآمن: المنزلق ما يقبلش زاوية أكبر منه، وأي تغيير في المسافة أو المجال بيعيد الحد
+     فبينزل الزاوية لو بقت فوقه */
+  if(k==="az"){const c0=at(S.t);v=capAz(v,c0.d,c0.fov)}
   if(ks.length){const cur=at(S.t),o=ks.find(a=>Math.abs(a.t-S.t)<.04);if(o)o.v[k]=v;else{const nv=Object.assign({},cur);nv[k]=v;ks.push({t:+(S.t||0).toFixed(3),v:nv,e:ease});ks.sort((a,c)=>a.t-c.t)}}else b[k]=v;
   try{if(typeof _rSig!=="undefined")_rSig=""}catch(e){}
+  if(k==="d"||k==="fov"){try{const a0=at(S.t),L=safeAz(S.w,S.h,a0.d,a0.fov);if(Math.abs(a0.az)>L)setVal("az",(a0.az<0?-1:1)*L)}catch(e){}}
+  capStore();
   req()}
  function kfAdd(){const cur=at(S.t),ks=KS(),i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);const o={t:+(S.t||0).toFixed(3),v:Object.assign({},cur),e:ease};if(i>=0)ks[i]=o;else ks.push(o);ks.sort((a,c)=>a.t-c.t);req();paint();toast("كيفريم كاميرا 3D عند "+S.t.toFixed(2)+" ث")}
  function kfDel(){const ks=KS();let bi=-1,bd=9;ks.forEach((a,i)=>{const d=Math.abs(a.t-S.t);if(d<bd){bd=d;bi=i}});if(bi<0||bd>.35)return toast("مفيش كيفريم 3D قريب من المؤشر");ks.splice(bi,1);req();paint()}
@@ -10487,11 +10540,14 @@ const CAM3=(()=>{
   }
  }
  try{window.DOCK=dockPanel}catch(e){}
+ /* تغيير مقاس المشروع بيغيّر الحد الآمن، فالزاوية المخزّنة بتنزل للحد فورًا.
+    من غير كده مشروع 16:9 محفوظ على ٤٥° يتفتح على 1:1 ويفضل أسود في الكورنرات. */
+ try{if(typeof sizeCanvas==="function"&&!sizeCanvas.__c3cap){const _scz=sizeCanvas;sizeCanvas=function(){const r=_scz.apply(this,arguments);try{capStore()}catch(e){}return r};sizeCanvas.__c3cap=1}}catch(e){}
 
  // ---- واجهة ----
  let P=null,mouse=false,painted="";
  const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
- function paint(){if(!P)return;dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
+ function paint(){if(!P)return;capStore();dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
   painted=signature(b,cm,ks);
   /* أرقام الإضاءة بتحتاج منزلتين عشان التدرّج يبان في القيمة، وباقي الإعدادات زي ما هي */
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
@@ -10502,7 +10558,11 @@ const CAM3=(()=>{
   const covRow=!_ci?"":(_ci.capped
    ?`<div id="c3cov" style="font-size:10.5px;color:#fbbf24;margin-top:6px;line-height:1.45">⚠️ المدار ${Math.round(_ci.ang)}° أوسع من اللي الطبقة تغطيه — قلّل المدار${_ci.safeAng!=null?(" لحد ≈"+Math.round(_ci.safeAng)+"°"):""} أو كبّر الطبقة.</div>`
    :`<div id="c3cov" style="font-size:10.5px;color:#7dd3a0;margin-top:6px">الكورنرات مليانة — الطبقة مكبّرة ×${_ci.k.toFixed(2)} (أقصى مدار في الكليب ${Math.round(_ci.ang)}°)</div>`);
-  const row=k=>`<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${PR[k][0]}</span><b id="c3v_${k}" style="direction:ltr">${(+cm[k]).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${PR[k][1]}" max="${PR[k][2]}" step="${PR[k][3]}" value="${cm[k]}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`;
+  /* حد المدار الآمن للمقاس والمسافة الحاليين — مقاس بالبكسل (tools/cam3-safe-angle.mjs) */
+  const limAz=safeAz(S.w,S.h,cm.d,cm.fov);
+  const row=k=>{const isAz=k==="az",mn=isAz?-limAz:PR[k][1],mx=isAz?limAz:PR[k][2],val=isAz?Math.max(-limAz,Math.min(limAz,cm[k])):cm[k];
+   const lab=isAz?(PR[k][0]+' <span style="color:#7dd3a0">· الحد الآمن '+limAz+'°</span>'):PR[k][0];
+   return `<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${lab}</span><b id="c3v_${k}" style="direction:ltr">${(+val).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${mn}" max="${mx}" step="${PR[k][3]}" value="${val}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`};
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
