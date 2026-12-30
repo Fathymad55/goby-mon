@@ -5991,7 +5991,12 @@ async function expRun(X){
    /* أول فريم (i===0): العنصر بيكون عند 0 من غير فريم مفكوك، فالرسم بيطلع أسود. بنستنى
       loadeddata وبعدها بنعمل seek قسري 1 مللي عشان الفريم يتفكّ فعلاً قبل draw. */
    if(i===0&&v.readyState<2){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("loadeddata",f);r()}};v.addEventListener("loadeddata",f);setTimeout(f,1500)})}
-   if(Math.abs(v.currentTime-want)>.001||(i===0&&v.currentTime<.001)){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=want+((i===0&&want<.001)?1e-3:0);setTimeout(f,1500)})}}
+   /* الهدف لازم يقع جوّه الفريم مش على حدّه بالظبط: الـseek على الـPTS بالملي بيرجع الفريم اللي قبله
+      في فريم من كل تلاتة، وبعدها قفزة فريمين — قياس على ٣ ثواني/٣٠fps: ٩٠ فريم خارج = ٦١ فريم
+      مصدر بس (تكرار ٢٩ مرة). إزاحة ١ مللي جوه الفريم (نفس اللي كانت بتتعمل للفريم الأول بس)
+      بتخلي كل فريم مصدر يتعرض مرة واحدة وبالترتيب. */
+   const seekT=want+1e-3;
+   if(Math.abs(v.currentTime-seekT)>.0005||(i===0&&v.currentTime<.001)){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=seekT;setTimeout(f,1500)})}}
   if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
   /* فريم مقاوم للفشل: بنحاول 3 مرات بتأخير متزايد، ولو فشل برضه بنتخطاه ونسجّله
      بدل ما التصدير كله يقع. الفريم المتخطّى بيتسجل في __EXPSKIP وفي ملخص التصدير. */
