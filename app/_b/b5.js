@@ -11514,6 +11514,70 @@ window.CAM3=CAM3;
   document.addEventListener('pointerdown',function(e){ if(M&&!e.target.closest('#gmCM'))close() },true);
   document.addEventListener('keydown',function(e){ if(e.key==='Escape')close() },true);
 
+  /* أيقونة عيلة المحرر: ICON (مربّع ملوّن) ولو مش متاحة بنستعمل IG */
+  function gmIcon(n,s){ try{ if(typeof ICON==='function'){ var h=ICON(n,s||24); if(h)return h } }catch(e){} try{ if(window.ICON)return window.ICON(n,s||24); if(window.IG)return window.IG(n,s||24) }catch(e){} return '' }
+  /* بينضّف قايمة الكليك اليمين بعد ما كل الموديولات تخلص إضافة أوامرها:
+     - بيشيل أي أمر مكرر (المقارنة من غير الاختصار اللازق في آخر النص)
+     - بيحط أيقونة لأي أمر جاي من موديول تاني من غير أيقونة
+     - بيشيل اختصار على أمر مش عليه فعل (Ctrl+D بتاع "تكرار بعده مباشرة" بس)
+     - بيخلّي القايمة جوه الشاشة (سكرول لو أطول من الليفيو) */
+  function gmCmTidy(){
+    var cm=document.getElementById('cm');
+    if(!cm||cm.style.display==='none')return;
+    var norm=function(t){return String(t||'').replace(/\s*(Ctrl|Shift|Alt)\+[A-Za-z]+$/,'').replace(/\s*[A-Z]$/,'').replace(/\s+/g,' ').trim();};
+    var seen={};
+    [].forEach.call(cm.querySelectorAll('button'),function(b){
+      var sp=b.querySelector('span');
+      var t=norm(sp?sp.textContent:b.textContent||'');
+      if(!t)return;                 /* أزرار الأيقونات الصغيرة من غير نص */
+      if(seen[t]){ b.remove(); return; }
+      seen[t]=1;
+    });
+    /* أيقونة لأي أمر من غير أيقونة (أوامر بتيجي من موديولات الغلاف) */
+    var PIC=[[/قص|split/i,'split'],[/وسد|ripple/i,'rip'],[/فوقه|فوق الأصل|above it/i,'copy'],[/ترتيب الطبقات|layer order/i,'props'],[/مجموعة|group/i,'plus'],[/استرجاع|restore/i,'rev'],[/حذف|delete/i,'del']];
+    [].forEach.call(cm.querySelectorAll('button'),function(b){
+      if(b.querySelector('svg'))return;
+      var sp=b.querySelector('span'); if(!sp)return;
+      var t=sp.textContent.replace(/\s+/g,' ').trim(); if(!t)return;
+      var n='plus';
+      for(var i=0;i<PIC.length;i++){ if(PIC[i][0].test(t)){ n=PIC[i][1]; break } }
+      var h=gmIcon(n,24); if(h)b.insertAdjacentHTML('afterbegin',h);
+    });
+    /* اختصار على أمر من غير فعل: "نسخة فوقه (Ctrl+D)" — Ctrl+D بيخص "تكرار بعده مباشرة" */
+    [].forEach.call(cm.querySelectorAll('button'),function(b){
+      var sp=b.querySelector('span'); if(!sp)return;
+      if(!/فوقه|above it/i.test(sp.textContent))return;
+      var t2=sp.textContent.replace(/\s*[\(（]?\s*Ctrl\+D\s*[\)）]?/g,' ').replace(/\s+/g,' ').trim();
+      if(t2)sp.textContent=t2;
+    });
+    /* و"تكرار بعده مباشرة" هو اللي عليه فعل Ctrl+D فعلًا — نعرضه عليه */
+    [].forEach.call(cm.querySelectorAll('button'),function(b){
+      var sp=b.querySelector('span'); if(!sp)return;
+      if(!/تكرار بعده مباشرة|Duplicate right after it/i.test(sp.textContent))return;
+      if(b.querySelector('i'))return;
+      var i2=document.createElement('i');
+      i2.style.cssText='font-style:normal;color:#8b909b;font-size:10px;margin-inline-start:auto';
+      i2.textContent='Ctrl+D'; b.appendChild(i2);
+    });
+    cm.style.maxHeight='calc(100vh - 24px)';
+    cm.style.overflowY='auto';
+    var r=cm.getBoundingClientRect();
+    var lx=parseFloat(cm.style.left)||0, ly=parseFloat(cm.style.top)||0;
+    cm.style.left=Math.max(6,Math.min(lx,innerWidth-r.width-6))+'px';
+    cm.style.top=Math.max(6,Math.min(ly,innerHeight-r.height-6))+'px';
+  }
+  window.gmCmTidy=gmCmTidy;
+  /* مراقب مستقل: أي فتح للقايمة أو تغيير فيها → تنضيف بعد الرسم
+     (مش معتمد على إن حد بينادي showCM المعدّل — قوايم بتتبني من مسارات تانية) */
+  (function watchCM(){
+    var cmEl=document.getElementById('cm');
+    if(!cmEl){ setTimeout(watchCM,1200); return; }
+    var t=0;
+    var kick=function(){ clearTimeout(t); t=setTimeout(function(){ try{ gmCmTidy(); }catch(e){} }, 30); };
+    try{ new MutationObserver(kick).observe(cmEl,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class']}); }catch(e){}
+    kick();
+  })();
+
   function patchCM(){
     if(typeof showCM!=='function'||showCM.__gmPatched)return;
     var _s=showCM;
@@ -11521,20 +11585,28 @@ window.CAM3=CAM3;
       _s.apply(null,arguments);
       try{
         var cm=document.getElementById('cm'); if(!cm||!c)return;
-        var add=function(label,fn,key){
+        /* نص الزر من غير الاختصار — عشان المقارنة متتلخبطش بيه */
+        var labelOf=function(b){var sp=b.querySelector('span');return (sp?sp.textContent:b.textContent||'').replace(/\s+/g,' ').trim();};
+        var norm=function(t){return String(t||'').replace(/\s*(Ctrl|Shift|Alt)\+[A-Za-z]+$/,'').replace(/\s*[A-Z]$/,'').replace(/\s+/g,' ').trim();};
+        var have=function(){var m={};[].forEach.call(cm.querySelectorAll('button'),function(b){m[norm(labelOf(b))]=1});return m;};
+        var add=function(icon,label,fn,key){
+          if(have()[norm(label)])return;               /* الأمر موجود بالفعل — مفيش تكرار */
           var b=document.createElement('button'); b.type='button';
-          b.innerHTML='<span>'+label+'</span>'+(key?'<i style="font-style:normal;color:#8b909b;font-size:10px">'+key+'</i>':'');
+          b.innerHTML=gmIcon(icon,24)+'<span>'+label+'</span>'+(key?'<i style="font-style:normal;color:#8b909b;font-size:10px;margin-inline-start:auto">'+key+'</i>':'');
           b.onclick=function(){ try{hideCM()}catch(e){}; try{fn()}catch(e){try{toast('مش متاح')}catch(_){}} };
-          cm.insertBefore(b,cm.firstChild);
+          cm.appendChild(b);                            /* مع باقي الأوامر، مش بلوك منفصل فوق */
         };
         if(c.type==='media'||c.type==='audio'){
-          add(L('سرعة ٢x','Clip speed 2x'),function(){ snap(); c.p=c.p||{}; c.p.speed=2; buildTL(); insp(); req(); });
-          add(L('سرعة ١.٥x','Clip speed 1.5x'),function(){ snap(); c.p=c.p||{}; c.p.speed=1.5; buildTL(); insp(); req(); });
-          add(L('سرعة ٠.٥x','Clip speed 0.5x'),function(){ snap(); c.p=c.p||{}; c.p.speed=0.5; buildTL(); insp(); req(); });
+          add('fast',L('سرعة ٢x','Clip speed 2x'),function(){ snap(); c.p=c.p||{}; c.p.speed=2; buildTL(); insp(); req(); });
+          add('fast',L('سرعة ١.٥x','Clip speed 1.5x'),function(){ snap(); c.p=c.p||{}; c.p.speed=1.5; buildTL(); insp(); req(); });
+          add('fast',L('سرعة ٠.٥x','Clip speed 0.5x'),function(){ snap(); c.p=c.p||{}; c.p.speed=0.5; buildTL(); insp(); req(); });
         }
-        add(L('حذف وسد الفراغ','Ripple delete'),function(){ ripple() },'Ctrl+Del');
-        add(L('قص عند المؤشر','Split at playhead'),function(){ split() },'S');
+        add('rip',L('حذف وسد الفراغ','Ripple delete'),function(){ ripple() },'Ctrl+Del');
+        add('split',L('قص عند المؤشر','Split at playhead'),function(){ split() },'S');
       }catch(e){}
+      /* تنضيف نهائي بعد كل اللفات: شيل المكرر + خلّي القايمة جوه الشاشة */
+      setTimeout(function(){ try{ gmCmTidy(); }catch(e){} }, 0);
+      setTimeout(function(){ try{ gmCmTidy(); }catch(e){} }, 90);
     };
     showCM.__gmPatched=1;
   }

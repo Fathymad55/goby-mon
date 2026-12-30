@@ -3655,7 +3655,8 @@ window.GM_I18N_RULES = [
 (function () {
   var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
   var ADD = {
-  'تأثيرات تناسب «العنصر»': 'Effects for «element»',
+  'تأثيرات العنصر': 'Effects for element',
+  'تأثيرات الصوت': 'Effects for audio',
   'نسخة فوقه (Ctrl+D)': 'Copy above it (Ctrl+D)',
   'ترتيب الطبقات': 'Layer order',
   'تحديد المدة...': 'Set duration...',
