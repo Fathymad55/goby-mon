@@ -384,7 +384,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
    ctx.fillStyle=P.pill;ctx.beginPath();ctx.roundRect(par==="rtl"?edge-off0-pw+pad:edge+off0-pad,pyy-ph/2,pw,ph,size*.5);ctx.fill()})}
  rows.forEach((r,ri)=>{const y=y0+ri*lh;let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
   for(const x of r){const idx=ws.indexOf(x),vis=mode==="word"?(idx===k):(idx<=k);
-   if(vis&&(mode!=="word"||idx===k)){const pr=clamp((lt-x.t)/(P.animD||.22));
+   if(vis&&(mode!=="word"||idx===k)){const _ad=Math.min(P.animD||.22,.12);const pr=clamp((lt-x.t)/_ad);
     const an=(TANIM[P.anim||"none"]||TANIM.none)[1](pr,h,w);
     const cx=par==="rtl"?x0-x.w/2:x0+x.w/2;
     ctx.save();ctx.globalAlpha*=(an.a??1);ctx.direction=x.dir;ctx.textAlign="center";ctx.font=txtFont(P,size,x.lat);
@@ -401,7 +401,7 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
 }
 function convNums(txt,style){if(!txt)return txt;if(style==="lat")return String(txt).replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660)});if(style==="ind")return String(txt).replace(/[0-9]/g,function(d){return String.fromCharCode(0x0660+ +d)});return txt}
 function drawText(ctx,c,lt,w,h,px,py){
- const P=c.p,an=(TANIM[P.anim||"none"]||TANIM.none)[1](clamp(lt/(P.animD||.6)),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
+ const P=c.p,_ad0=c.cap?Math.min(P.animD||.22,.12):(P.animD||.6),an=(TANIM[P.anim||"none"]||TANIM.none)[1](clamp(lt/_ad0),h,w),size=(P.size||90)*(an.s||1)*(an2s(c,lt,h,w));
  if(P.numStyle){c=Object.assign({},c,{text:convNums(c.text||"",P.numStyle)})}
  ctx.save();ctx.globalAlpha*=an.a??1;if(an.blur)ctx.filter=`blur(${an.blur}px)`;
  let an2={};if(P.animOut&&P.animOut!=="none"){const rem=c.dur-lt,dd=P.animD||.6;if(rem<dd)an2=TANIM[P.animOut][1](clamp(rem/dd),h,w)}

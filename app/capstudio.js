@@ -204,7 +204,7 @@
    idx+=n;
    if(!ws.length)return;
    /* هامش بسيط بعد بداية الكلمة: النص يظهر بعد ما الكلمة تبدأ تتقال، مش قبلها */
-   const BIAS=0.015;
+   const BIAS=0;   /* كان ١٥ مللي تأخير زيادة على كل كلمة غير الأولى في السطر */
    const t0=Math.max(0,ws[0].t+BIAS);
    const last=ws[ws.length-1];
    const next=flat[idx];
@@ -216,6 +216,13 @@
     cap:true,words:rel,p:Object.assign({},styleProps(st),{y:st.y,x:st.x})};
    list.push(clip);
   });
+  /* السطر يفضل على الشاشة لحد ما السطر اللي بعده يظهر: قبل كده كانت بتطلع فجوة
+     سودا بين السطور والكلام لسه شغال (مدة آخر كلمة من CTC أقصر من الكلام). */
+  for(let i=0;i<list.length-1;i++){
+   const a=list[i],b=list[i+1];
+   const e=a.start+a.dur;
+   if(b.start>a.start+0.05&&b.start-e<0.5)a.dur=+(b.start-a.start).toFixed(3);
+  }
   return list;
  }
  /* المحاذاة الكاملة: صوت -> كلمات موقّتة، بأفضل طريقة متاحة */
@@ -616,6 +623,70 @@
   }
   return out;
  }
+
+ /* ===== تصحيح حدود الكلمة على طاقة الصوت (محور الكابشن) =====
+    CTC بيسجّل الحرف في أول فريم بيتأكد فيه، وده بيطلع بعد أول صوت مسموع بحوالي
+    ٤٠–١٦٠ مللي (أكتر بعد السكتات وفي الكلمات اللي بتبدأ بحرف هامس)، ووصل ٥٧٥ مللي
+    في كلمة بعد مقطع طويل. snapStarts بتحرّك ٦٠ مللي بس، فمش بتلحق الحالات دي.
+    هنا بنقيس غلاف الطاقة (RMS كل ١٠ مللي) وبنرجّع بداية كل كلمة لأول ارتفاع حقيقي
+    قبلها بحدود: بداية الكلمة اللي قبلها، وبداية مقطع الكلام اللي هي فيه. */
+ function envOf(d,sr){
+  const hop=Math.max(1,Math.round((sr||16000)*0.01)),win=Math.max(2,Math.round((sr||16000)*0.02));
+  const n=Math.max(1,Math.floor((d.length-win)/hop)+1),e=new Float32Array(n);
+  for(let f=0;f<n;f++){const o=f*hop;let a=0;for(let i=0;i<win;i++){const v=d[o+i];a+=v*v}e[f]=Math.sqrt(a/win)}
+  return e;
+ }
+ function refineOnsets(list,env,hop,segs){
+  if(!env||!env.length||!list||!list.length)return list;
+  hop=hop||0.01;
+  const n=env.length;
+  const sm=new Float32Array(n);
+  for(let f=0;f<n;f++){let a=0,c=0;for(let k=f-2;k<=f+2;k++){if(k>=0&&k<n){a+=env[k];c++}}sm[f]=a/c}
+  const srt=Float32Array.from(env).sort();
+  const pct=p=>srt[Math.min(srt.length-1,Math.max(0,Math.round(p*(srt.length-1))))];
+  const noise=pct(0.2),peak=pct(0.95);
+  if(!(peak>0))return list;
+  const thr=Math.max(peak*0.03,noise*2.5,0.0035);
+  let loud=0;for(let f=0;f<n;f++)if(sm[f]>=thr)loud++;
+  if(loud/n>0.85)return list;              /* صوت متصل (موسيقى/ضجيج) — مفيش بدايات نضيفة */
+  const out=list.map(w=>Object.assign({},w));
+  const F=1/hop;
+  let prevStart=-1;
+  for(let i=0;i<out.length;i++){
+   const w=out[i],cand=Math.round(w.t*F);
+   let lo=Math.max(0,cand-Math.round(0.7*F));
+   if(prevStart>=0)lo=Math.max(lo,Math.round((prevStart+0.02)*F));
+   if(segs&&segs.length){
+    const sg=segs.find(s=>w.t>=s.start-0.02&&w.t<=s.end+0.02);
+    if(sg)lo=Math.max(lo,Math.round((sg.start-0.005)*F));
+   }
+   const hi=Math.min(n-1,cand+Math.round(0.05*F));
+   if(hi>lo){
+    let lmax=0;for(let f=Math.max(0,cand-3);f<=Math.min(n-1,cand+5);f++)if(sm[f]>lmax)lmax=sm[f];
+    const on=Math.max(lmax*0.18,thr*0.7,0.0035),low=on*0.55;
+    let f=cand;
+    if(sm[f]<low){
+     let g=f;while(g<hi&&sm[g]<low)g++;
+     if(sm[g]>=low)f=g;
+    }
+    let g=f;while(g>lo&&sm[g-1]>=low)g--;
+    if(g<f||f!==cand){
+     const st=g*hop;
+     if(st<=w.t+0.06&&st>=0)w.t=+st.toFixed(3);
+    }
+   }
+   prevStart=w.t;
+   const nx=out[i+1];
+   if(nx){
+    /* مدة الكلمة لازم تغطي لحد ما اللي بعدها يبدأ: مدة الحروف من CTC بتطلع أقصر
+       من الكلام الفعلي، والسطر كان بيفضل فاضي والكلام شغال */
+    const span=nx.t-w.t;
+    if(span>0.05)w.d=+Math.max(0.06,Math.min(1.6,span)).toFixed(3);
+    else w.d=+Math.max(0.05,Math.min(w.d,0.2)).toFixed(3);
+   }
+  }
+  return out;
+ }
  async function alignWordsModel(text,audio,onSt,opt){
   opt=opt||{};
   const words=wordsOf(text);
@@ -698,6 +769,8 @@
     const a16=audio;const vv=vad({sampleRate:16000,length:a16.length,duration:a16.length/16000,numberOfChannels:1,getChannelData:()=>a16});
     out=snapToSilence(out,vv.segs,0.22);
     out=snapStarts(out,onsetsOf(a16,16000));
+    /* محور الكابشن: تصحيح بدايات الكلمات على الطاقة (بعد snapStarts عشان مايتلغيش) */
+    out=refineOnsets(out,envOf(a16,16000),0.01,vv.segs);
    }catch(e){}
   }
   return {words:out,method:"ctc",ms:Math.round(performance.now()-t0),frames:allT};
@@ -1282,6 +1355,6 @@
  });
 
  window.CAPSTUDIO={open,style,setStyle,restoreFonts,embedFont,fontList,fontReady,applyTo,clipList,pages,sentences,words,spread,distributeText,makeClip,
-  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,measureAlignment,offsetsOf,snapToSilence,snapStarts,onsetsOf,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
+  parseSubs,importSubs,vad,alignPages,autoTime,alignTextToAudio,alignWordsModel,measureAlignment,offsetsOf,snapToSilence,snapStarts,onsetsOf,envOf,refineOnsets,clipsFromWordTimes,ctcAlign,enforceMaxWords,uploadFont,loadFont,hexA,splitA,AR_FONTS,
   version:1};
 })();
