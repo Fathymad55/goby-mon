@@ -4,8 +4,8 @@ name: gate
 # مش متزامنين. نفس الفحص اللي بيشتغل في .githooks/pre-push على جهاز المطوّر.
 
 on:
-  push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   sync-gate:
@@ -19,3 +19,4 @@ jobs:
 
       - name: بوابة المزامنة (المصدر ↔ الحزمة)
         run: node tools/gate.mjs
+
