@@ -33,13 +33,16 @@ const STED={
     let s=String(v==null?"":v);
     const src=(STED.cur&&STED.cur.wgt!=null)?STED.cur:(this.__stP||null);
     const w=+(src&&src.wgt)||100;
+    /* نفس سلسلة الخط بتتكرر كتير كل فريم — مذكّرة صغيرة بتشيل إعادة الحساب */
+    const m=this.__stM;
+    if(m&&m[0]===s&&m[1]===w){this.__stF=m[2];d.set.call(this,m[2]);return}
     if(w!==100){
      let hit=0;
      s=s.replace(/(^|[\s,])([1-9]00)(?=\s+\d)/,function(m,a,n){hit=1;return a+Math.round(Math.max(100,Math.min(900,+n*w/100)))});
      if(/^\s*bold\s+/i.test(s))s=s.replace(/^(\s*)bold(\s+)/i,"$1"+(w>100?900:400)+"$2");
      else if(!hit&&w>100)s=Math.round(Math.min(900,400*w/100))+" "+s;   /* خط من غير وزن مكتوب */
     }
-    this.__stF=s;d.set.call(this,s);
+    this.__stF=s;this.__stM=[String(v==null?"":v),w,s];d.set.call(this,s);
    }});
  },
  /* كانفس الأداة الداخلية (تكستشر/كاش نص) بيتصنع جوه الرسم، فبناخده بالاعتراض ده
@@ -48,16 +51,14 @@ const STED={
  watch(){
   if(STED.__w)return;STED.__w=1;
   try{
-   const ce=document.createElement.bind(document);
-   document.createElement=function(tag,o){
-    const el=ce(tag,o);
-    try{
-     if(String(tag).toLowerCase()==="canvas"&&el&&!el.__stWatch){
-      el.__stWatch=1;const gc=el.getContext.bind(el);
-      el.getContext=function(){const c=gc.apply(el,arguments);try{if(c&&!c.__stFont)STED.hook(el,STED.cur)}catch(e){}return c};
-     }
-    }catch(e){}
-    return el;
+   /* التثبيت على مستوى النوع مش الكانفس الرئيسي: أدوات كتير بترسم نصها على
+      كانفس داخلي/كاش (كارت، SVG، ليبولات 3D، فقاعات الحوار). بناخد أي كانفس
+      بيتطلب سياقه وقت رسم أداة، فالوزن يوصله برضه. بره رسم الأدوات مفيش لفّ. */
+   const proto=HTMLCanvasElement.prototype,gc=proto.getContext;
+   proto.getContext=function(a,b){
+    const c=gc.call(this,a,b);
+    try{if(c&&(a==null||a==="2d")&&STED.cur&&!c.__stFont&&!window.__STED_OFF)STED.hook(this,STED.cur)}catch(e){}
+    return c;
    };
   }catch(e){}
  },
@@ -75,9 +76,11 @@ const STED={
  addText(tool,p){
   if(typeof addClip!=="function"||typeof S==="undefined"||!S)return null;
   const H=(+S.h||1080),size=Math.round(H*.062);
-  const col=STED.inkOf(p||{});
-  const light=STED.lum(STED.bgOf(p||{}))>.55;   /* خلفية فاتحة: بلاطة غامقة تحت النص عشان يبان */
-  const plate=light?"#000000a6":"";
+  /* النص المضاف بيقع على كادر المشروع، مش جوه تصميم الأداة: لو خدنا لون الأداة،
+     كارت فاتح على مشروع أسود بيطلع نص غامق مش مقروء. أبيض + بلاطة غامقة = مقروء
+     على أي خلفية، والبلاطة تتشال من المفتش لو مش عاجباه. */
+  const col="#ffffff";
+  const plate="#000000a6";
   const dur=Math.max(1,(typeof STU!=="undefined"&&STU.dur)||(p&&+p.dur)||5);
   const c=addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,+S.t||0),dur:dur,
    p:{x:.5,y:.82,size:size,col:col,font:"Cairo Black",weight:900,al:"c",lh:1.3,
@@ -140,7 +143,9 @@ const STED={
   if(!h||!ctx||!tool)return;
   try{if(h.querySelector&&h.querySelector("[data-sted]"))return}catch(e){}
   const p=ctx.get()||{};
-  let draws=false;try{draws=String(tool.__stSrc||tool.render||"").indexOf("fillText")>=0}catch(e){}
+  /* النص مش دايمًا في render نفسها — كتير من الأدوات بترسمه في دالة مساعدة،
+     فالكشف على مصدر render بيغفلها. بنعرض الوزن لكل أداة، والنتيجة هي الحكم. */
+  const draws=true;
   const card=document.createElement("div");
   card.className="ds-card";card.style.margin="10px 0 0";card.setAttribute("data-sted","1");
   card.innerHTML=`<div class="ds-hd"><span class="ds-ic">Aa</span><b>النص والوزن</b></div>
