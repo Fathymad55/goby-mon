@@ -394,13 +394,9 @@
   /* ================= تشغيل ================= */
   function boot() {
     if (!byId("top") || !byId("bExp")) return false;
-    keepCssLast();
-    buildTop();
-    buildDocBar();
-    hookInsp();
-    renderLib();
-    applyCols();
-    watchAll();
+    [keepCssLast, buildTop, buildDocBar, hookInsp, hookSettings, applySet, renderLib, applyCols, watchAll].forEach(function (fn) {
+      try { fn(); } catch (e) { try { console.warn("ui16 boot " + fn.name, e); } catch (_) {} }
+    });
     try {
       if (typeof window.buildTabs === "function" && !window.buildTabs.__ui16) {
         var ob = window.buildTabs;
@@ -423,12 +419,268 @@
   /* كل فترة قصيرة: نتأكد إن الستايل آخر حاجة، والأعمدة زي ما هي، والتابات متزامنة */
   setInterval(function () {
     keepCssLast(); applyCols();
+    try { applySet(); } catch (e) {}
     var lib = byId("lib");
     if (lib && !byId("uiCats")) renderLib();
     if (!byId("uTopBar")) { var t = byId("top"); if (t) { t.__ui16 = 0; buildTop(); } }
     settle();
   }, 900);
   document.addEventListener("DOMContentLoaded", function () { keepCssLast(); });
+
+
+  /* ================= نافذة الإعدادات (نمط كمتازيا) ================= */
+  var SETKEY = "goby.ui16.settings";
+  var SET = Object.assign({
+    theme: "dark", lang: "ar", tips: 1,
+    w: 1920, h: 1080, fps: 30, defDur: 5,
+    expName: "", expQuality: "high", expKind: "mp4", openFolder: 1,
+    vol: 0.8, mute: 0, uiSfx: 1,
+    quality: 0.5, anim: 1, autosave: 0
+  }, (function () { try { return JSON.parse(localStorage.getItem(SETKEY) || "{}") || {}; } catch (e) { return {}; } })());
+
+  function saveSet() { try { localStorage.setItem(SETKEY, JSON.stringify(SET)); } catch (e) {} }
+  function applySet() {
+    try {
+      document.documentElement.setAttribute("data-theme", SET.theme);
+      document.documentElement.setAttribute("data-uiscale", SET.uiScale || "m");
+      document.body.classList.toggle("u-notips", !+SET.tips);
+      document.body.classList.toggle("u-noanim", !+SET.anim);
+      if (window.S) { try { S.vol = +SET.vol; S.mute = !!+SET.mute; } catch (e) {} }
+      try { if (typeof pqSet === "function" && Math.abs((window.S ? S.q : 0) - SET.quality) > 0.01) pqSet(+SET.quality, true); } catch (e) {}
+      try { applyExport(); } catch (e) {}
+      try {
+        if (typeof lang !== "undefined" && lang && SET.lang !== lang) {
+          var bl = byId("bLang"); if (bl) bl.click();
+        }
+      } catch (e) {}
+    } catch (e) {}
+  }
+  function applyExport() {
+    var d = byId("expDlg");
+    if (!d) return;
+    var mul = byId("exMul"), k = byId("exKind"), nm = byId("pjName");
+    var m = SET.expQuality === "high" ? "100" : SET.expQuality === "mid" ? "75" : "50";
+    try {
+      if (mul && String(mul.value) !== m) { mul.value = m; mul.dispatchEvent(new Event("input", { bubbles: true })); mul.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (k && SET.expKind && k.value !== SET.expKind) { k.value = SET.expKind; k.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (nm && SET.expName && !nm.value) { nm.value = SET.expName; nm.dispatchEvent(new Event("change", { bubbles: true })); }
+      var rw = byId("exResW"), rh = byId("exResH"), rr = byId("exRange");
+      if (rw && rh && SET.expRes) {
+        var q = String(SET.expRes).split("x");
+        if (String(rw.value) !== q[0]) { rw.value = q[0]; rw.dispatchEvent(new Event("input", { bubbles: true })); rw.dispatchEvent(new Event("change", { bubbles: true })); }
+        if (String(rh.value) !== q[1]) { rh.value = q[1]; rh.dispatchEvent(new Event("input", { bubbles: true })); rh.dispatchEvent(new Event("change", { bubbles: true })); }
+      }
+      if (rr) { var want = SET.expRange === "range"; if (rr.checked !== want) { rr.checked = want; rr.dispatchEvent(new Event("change", { bubbles: true })); } }
+    } catch (e) {}
+  }
+  function hookExport() {
+    if (window.__ui16exp) return;
+    window.__ui16exp = 1;
+    document.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("#bExp,#exGo");
+      if (!b) return;
+      [120, 450, 900, 1500].forEach(function (t) { setTimeout(applyExport, t); });
+    }, true);
+  }
+
+  function applyCanvas() {
+    try {
+      var pw = byId("pjW"), ph = byId("pjH"), pf = byId("pjFps");
+      if (pw) { pw.value = SET.w; pw.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (ph) { ph.value = SET.h; ph.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (pf) { pf.value = String(SET.fps); pf.dispatchEvent(new Event("change", { bubbles: true })); }
+      if (window.S) { S.w = +SET.w; S.h = +SET.h; S.fps = +SET.fps; }
+      if (typeof sizeCanvas === "function") sizeCanvas();
+      if (typeof render === "function") render(true);
+      if (typeof toast === "function") toast("الكانفس: " + SET.w + "×" + SET.h + " · " + SET.fps + "fps");
+    } catch (e) {}
+  }
+
+  var CATS = [
+    ["عام", "gear"], ["الكانفس", "aspect"], ["التصدير", "export"], ["الصوت", "music"],
+    ["الاختصارات", "keys"], ["الأداء", "live"], ["التحديثات", "download"], ["عن البرنامج", "info"]
+  ];
+  var ICONX = { info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8h.01M11 11h1v6h1", keys: "M4 7h16v10H4zM7 10h2v2H7zM11 10h2v2h-2zM15 10h2v2h-2zM7 14h10", download: "M12 4v10M8 11l4 4 4-4M5 19h14" };
+  function icx(n, sz) { return ic(ICONX[n] ? n : n, sz); }
+
+  function row(label, ctrl, note) {
+    var d = el("div", "u-row");
+    var l = el("div", "u-rl"); l.innerHTML = "<span>" + label + "</span>" + (note ? '<i>' + note + "</i>" : "");
+    d.appendChild(l);
+    var c = el("div", "u-rc"); c.appendChild(ctrl); d.appendChild(c);
+    return d;
+  }
+  function sel(opts, val, on) {
+    var s = el("select", "u-in");
+    opts.forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; if (String(o[0]) === String(val)) op.selected = true; s.appendChild(op); });
+    s.onchange = function () { on(s.value); saveSet(); applySet(); };
+    return s;
+  }
+  function num(val, min, max, on) {
+    var i = el("input", "u-in"); i.type = "number"; i.min = min; i.max = max; i.value = val;
+    i.onchange = function () { on(+i.value); saveSet(); };
+    return i;
+  }
+  function txt(val, ph, on) {
+    var i = el("input", "u-in"); i.type = "text"; i.value = val || ""; i.placeholder = ph || "";
+    i.oninput = function () { on(i.value); saveSet(); };
+    return i;
+  }
+  function sw(val, on) {
+    var b = el("button", "u-sw" + (+val ? " on" : ""));
+    b.type = "button"; b.innerHTML = "<i></i>";
+    b.onclick = function () { var v = b.classList.toggle("on") ? 1 : 0; on(v); saveSet(); applySet(); };
+    return b;
+  }
+  function rng(val, on) {
+    var i = el("input", "u-in u-rng"); i.type = "range"; i.min = 0; i.max = 1; i.step = 0.05; i.value = val;
+    i.oninput = function () { on(+i.value); saveSet(); applySet(); };
+    return i;
+  }
+  function btn(t, on, pri) { var b = el("button", "u-btn" + (pri ? " pri" : "")); b.type = "button"; b.textContent = t; b.onclick = on; return b; }
+
+  function pane(name) {
+    var p = el("div", "u-pane");
+    var V = function (t) { var b = el("b", "u-val"); b.textContent = t; return b; };
+
+    if (name === "عام") {
+      p.appendChild(row("الثيم", sel([["dark", "داكن"], ["light", "فاتح"]], SET.theme, function (v) { SET.theme = v; })));
+      p.appendChild(row("اللغة", sel([["ar", "العربية"], ["en", "English"]], SET.lang, function (v) { SET.lang = v; })));
+      p.appendChild(row("حجم خط الواجهة", sel([["s", "صغير"], ["m", "عادي"], ["l", "كبير"]], SET.uiScale || "m", function (v) { SET.uiScale = v; document.documentElement.setAttribute("data-uiscale", v); })));
+      p.appendChild(row("تلميحات الأدوات", sw(SET.tips, function (v) { SET.tips = v; })));
+      p.appendChild(row("حركات الواجهة", sw(SET.anim, function (v) { SET.anim = v; })));
+      p.appendChild(row("فتح آخر مشروع عند البدء", sw(SET.reopen || 0, function (v) { SET.reopen = v; })));
+      p.appendChild(row("اتجاه الواجهة", V("من اليمين للشمال (زي كمتازيا)"), "ثابت"));
+
+    } else if (name === "الكانفس") {
+      p.appendChild(row("العرض", num(SET.w, 16, 4096, function (v) { SET.w = v; }), "بكسل"));
+      p.appendChild(row("الارتفاع", num(SET.h, 16, 4096, function (v) { SET.h = v; }), "بكسل"));
+      p.appendChild(row("معدل الفريمات", sel([[24, "24"], [25, "25"], [30, "30"], [50, "50"], [60, "60"]], SET.fps, function (v) { SET.fps = +v; })));
+      p.appendChild(row("المدة الافتراضية للعنصر", num(SET.defDur, 1, 60, function (v) { SET.defDur = v; }), "ثانية"));
+      p.appendChild(row("المقاس الجاهز", (function () {
+        var s = el("select", "u-in");
+        [["1920,1080", "أفقي 16:9"], ["1080,1920", "رأسي 9:16"], ["1080,1080", "مربع 1:1"], ["1080,1350", "4:5"]].forEach(function (o) {
+          var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; s.appendChild(op);
+        });
+        s.onchange = function () { var v = s.value.split(","); SET.w = +v[0]; SET.h = +v[1]; saveSet(); openSettings("الكانفس"); };
+        return s;
+      })()));
+      p.appendChild(row("خلفية الكانفس", sel([["black", "أسود"], ["white", "أبيض"], ["checker", "شطرنج"]] , SET.canvasBg || "black", function (v) { SET.canvasBg = v; try { byId("cv").style.background = v === "white" ? "#fff" : v === "checker" ? "repeating-conic-gradient(#2a2d33 0 25%,#202329 0 50%) 50%/16px 16px" : "#000"; } catch (e) {} })));
+      p.appendChild(row("", btn("طبّق على المشروع الحالي", applyCanvas, true)));
+
+    } else if (name === "التصدير") {
+      p.appendChild(row("اسم الملف الافتراضي", txt(SET.expName, "اسم المشروع", function (v) { SET.expName = v; }), "بيتحط في اسم المشروع"));
+      p.appendChild(row("الصيغة", sel([["mp4", "MP4"], ["webm", "WebM"], ["mov", "MOV"], ["mkv", "MKV"], ["wav", "WAV"], ["mp3", "MP3"]], SET.expKind || "mp4", function (v) { SET.expKind = v; }), "بتتطبق على نافذة التصدير"));
+      p.appendChild(row("جودة التصدير", sel([["high", "عالية (100%)"], ["mid", "متوسطة (75%)"], ["low", "سريعة (50%)"]], SET.expQuality, function (v) { SET.expQuality = v; }), "بتتطبق على نافذة التصدير"));
+      p.appendChild(row("دقة التصدير", sel([["1920x1080", "1080p"], ["2560x1440", "1440p"], ["3840x2160", "4K"], ["1080x1920", "رأسي 1080×1920"]], SET.expRes || "1920x1080", function (v) { SET.expRes = v; }), "بتتطبق على نافذة التصدير"));
+      p.appendChild(row("نطاق التصدير", sel([["all", "المشروع كله"], ["range", "المقطع المحدد"]], SET.expRange || "all", function (v) { SET.expRange = v; })));
+      p.appendChild(row("فتح المجلد بعد التصدير", sw(SET.openFolder, function (v) { SET.openFolder = v; }), "في نسخة الديسكتوب"));
+      p.appendChild(row("مكان الحفظ", V("مجلد التنزيلات"), "بيتحدد من المتصفح"));
+      p.appendChild(row("", btn("افتح نافذة التصدير", function () { var b = byId("bExp"); if (b) b.click(); }, true)));
+
+    } else if (name === "الصوت") {
+      p.appendChild(row("مستوى صوت المعاينة", rng(SET.vol, function (v) { SET.vol = v; })));
+      p.appendChild(row("كتم المعاينة", sw(SET.mute, function (v) { SET.mute = v; })));
+      p.appendChild(row("أصوات الواجهة", sw(SET.uiSfx, function (v) { SET.uiSfx = v; })));
+      p.appendChild(row("مستوى الموسيقى", rng(SET.musVol == null ? 0.7 : SET.musVol, function (v) { SET.musVol = v; })));
+      p.appendChild(row("مستوى المؤثرات", rng(SET.fxVol == null ? 0.9 : SET.fxVol, function (v) { SET.fxVol = v; })));
+      p.appendChild(row("مخرج الصوت", V("مخرج النظام"), "بيتحدد من الويندوز"));
+
+    } else if (name === "الاختصارات") {
+      [["مسافة", "تشغيل / إيقاف"], ["S", "قص عند المؤشر"], ["Q", "قص قبل المؤشر"], ["W", "قص بعد المؤشر"],
+       ["R", "حذف وسد الفراغ"], ["Ctrl+Z", "تراجع"], ["Ctrl+Shift+Z", "إعادة"], ["Ctrl+D", "تكرار العنصر"],
+       ["Ctrl+M", "حركة الصور"], ["Ctrl+G", "توليد صورة"], ["Ctrl+,", "الإعدادات"], ["Delete", "حذف المحدد"],
+       ["Ctrl+S", "المشاريع"], ["F", "شاشة كاملة"]].forEach(function (k) {
+        var d = el("div", "u-row");
+        d.innerHTML = '<div class="u-rl"><span>' + k[1] + '</span></div><div class="u-rc"><kbd class="u-kbd">' + k[0] + "</kbd></div>";
+        p.appendChild(d);
+      });
+
+    } else if (name === "الأداء") {
+      p.appendChild(row("جودة المعاينة", sel([[1, "كاملة"], [0.5, "نصف"], [0.25, "ربع"]], SET.quality, function (v) { SET.quality = +v; }), "بتتطبق فورًا"));
+      p.appendChild(row("حركات الواجهة", sw(SET.anim, function (v) { SET.anim = v; })));
+      p.appendChild(row("الحفظ التلقائي", sel([[0, "مقفول"], [1, "كل دقيقة"], [2, "كل ٥ دقايق"]], SET.autosave, function (v) { SET.autosave = +v; })));
+      p.appendChild(row("عدد خطوات التراجع", sel([[50, "50"], [100, "100"], [200, "200"]], SET.undoSteps || 100, function (v) { SET.undoSteps = +v; }), "بيتطبق على المشروع الجديد"));
+      p.appendChild(row("معاينة أثناء السحب", sw(SET.liveDrag == null ? 1 : SET.liveDrag, function (v) { SET.liveDrag = v; })));
+      p.appendChild(row("امسح بيانات الواجهة", btn("امسح", function () {
+        try { localStorage.removeItem("goby.libw"); localStorage.removeItem("gmPanels"); toast("اتمسحت — أعد تحميل الصفحة"); } catch (e) {}
+      })));
+
+    } else if (name === "التحديثات") {
+      p.appendChild(row("النسخة الحالية", V(window.BUILD_VERSION || "—")));
+      p.appendChild(row("قناة التحديث", sel([["stable", "المستقرة"], ["beta", "التجريبية"]], SET.channel || "stable", function (v) { SET.channel = v; })));
+      p.appendChild(row("تحديث تلقائي", sw(SET.autoUpd == null ? 1 : SET.autoUpd, function (v) { SET.autoUpd = v; })));
+      p.appendChild(row("آخر فحص", V(SET.lastCheck || "لسه مفيش")));
+      p.appendChild(row("", btn("تحقق الآن", function () {
+        SET.lastCheck = new Date().toLocaleString("ar-EG");
+        saveSet(); openSettings("التحديثات");
+        try {
+          if (typeof checkVer === "function") { checkVer(); toast("بيتحقق من التحديث…"); }
+          else fetch("version.json?h=" + Date.now()).then(function (r) { return r.json(); }).then(function (j) { toast("آخر نسخة: " + (j.v || j.version || "—")); }).catch(function () { toast("مقدرتش أتحقق"); });
+        } catch (e) { toast("مقدرتش أتحقق"); }
+      }, true)));
+
+    } else if (name === "عن البرنامج") {
+      var d = el("div", "u-about");
+      d.innerHTML = '<div class="u-logo">G</div><div><b>Goby mon</b><br><span>نسخة ' + (window.BUILD_VERSION || "—") + '</span></div>';
+      p.appendChild(d);
+      p.appendChild(row("الترخيص", V("مجاني")));
+      p.appendChild(row("النظام", V("Windows · ويب")));
+      p.appendChild(row("المتصفح", V((navigator.userAgentData && navigator.userAgentData.brands && navigator.userAgentData.brands.map(function (b) { return b.brand; }).slice(0, 1).join("")) || "Chrome")));
+      p.appendChild(row("", btn("صفحة المصادر والتراخيص", function () { var b = byId("bCred"); if (b) b.click(); })));
+      p.appendChild(row("", btn("اتعلم الاختصارات", function () { openSettings("الاختصارات"); })));
+    }
+    return p;
+  }
+
+  var curCat = "عام";
+  function openSettings(cat) {
+    curCat = cat || curCat;
+    var ov = byId("uSetOv");
+    if (!ov) {
+      ov = el("div", "u-ov"); ov.id = "uSetOv";
+      ov.innerHTML = '<div class="u-dlg" id="uSet"><header><b>الإعدادات</b><button class="u-x" type="button" title="اقفل">✕</button></header>' +
+        '<div class="u-setBody"><nav id="uSetNav"></nav><div id="uSetPane"></div></div>' +
+        '<footer><span class="u-hint">الإعدادات بتتحفظ على الجهاز وتتطبق أول ما تفتح البرنامج</span><button class="u-btn pri" id="uSetOk" type="button">تم</button></footer></div>';
+      document.body.appendChild(ov);
+      ov.addEventListener("click", function (e) { if (e.target === ov) closeSettings(); });
+      ov.querySelector(".u-x").onclick = closeSettings;
+      ov.querySelector("#uSetOk").onclick = closeSettings;
+    }
+    var nav = byId("uSetNav"); nav.innerHTML = "";
+    CATS.forEach(function (c) {
+      var b = el("button", "u-nav" + (c[0] === curCat ? " on" : "")); b.type = "button";
+      b.innerHTML = ic(c[1], 15) + "<span>" + c[0] + "</span>";
+      b.onclick = function () { curCat = c[0]; openSettings(c[0]); };
+      nav.appendChild(b);
+    });
+    var paneEl = byId("uSetPane"); paneEl.innerHTML = ""; paneEl.appendChild(pane(curCat));
+    ov.classList.add("on");
+    document.body.classList.add("u-setopen");
+  }
+  function closeSettings() {
+    var ov = byId("uSetOv"); if (ov) ov.classList.remove("on");
+    document.body.classList.remove("u-setopen");
+  }
+  window.openSettings = openSettings;
+  window.__ui16apply = applySet;
+
+  function hookSettings() {
+    if (window.__ui16setHook) return;
+    window.__ui16setHook = 1;
+    /* كابشر: بيمسك الضغطة قبل أي هاندلر بيركّبه التطبيق على الزر */
+    document.addEventListener("click", function (e) {
+      var b = e.target && e.target.closest && e.target.closest("#bSet");
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      try { openSettings(); } catch (err) { console.warn("ui16 settings", err); }
+    }, true);
+    document.addEventListener("keydown", function (e) {
+      var ov = byId("uSetOv");
+      if (e.key === "Escape" && ov && ov.classList.contains("on")) { closeSettings(); e.stopPropagation(); e.preventDefault(); return; }
+      if ((e.ctrlKey || e.metaKey) && (e.key === "," || e.code === "Comma")) { e.preventDefault(); openSettings(); }
+    }, true);
+  }
 
   /* ---------- فحص القطع/الخروج بره الشاشة ---------- */
   window.__ui16audit = function () {
