@@ -157,12 +157,17 @@
    var sh=Math.round(Math.min(sw, h*(mid?0.40:0.47)));
    var sy=Math.round(h*(mid?0.255:0.198))+18;
    L.slot={x:pad,y:sy,w:sw,h:sh,rad:Math.round(w*0.024)};
-   L.tagY=Math.round(h*0.055); L.titleY=Math.round(h*(mid?0.125:0.138));
+   /* المربع و4:5 أقصر من الرأسي، فالارتفاع مش بيكفي نفس الفراغات:
+      بادج السلسلة كان بيقع فوق سطر العنوان الأول. الفراغ فوق العنوان بيتحسب
+      من مقاس البادج والعنوان (أسوأ حالة: عنوان على سطرين) مش بنسبة ثابتة. */
+   L.tagY=Math.round(h*(mid?0.040:0.055));
+   L.titleY=Math.round(h*(mid?0.155:0.138));
    L.capY=mid?Math.round(h*0.78):Math.round(h*0.795);
    L.srcY=Math.round(L.titleY+62);
    L.logoY=Math.round(h*(mid?0.925:0.918)); L.seriesY=Math.round(h*(mid?0.965:0.962));
    L.card={x:Math.round(w*0.07), y:Math.round(L.capY-(mid?h*0.045:h*0.05)), w:Math.round(w*0.86), h:Math.round(h*0.10)};
-   L.ts={tag:36,title:84,cap:58,logo:62,series:30,src:26};
+   L.ts=mid?{tag:30,title:70,cap:58,logo:62,series:30,src:24}
+           :{tag:36,title:84,cap:58,logo:62,series:30,src:26};
   }
   return L;
  }
