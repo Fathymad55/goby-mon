@@ -24,7 +24,23 @@
   var RATE = 120;        /* دلو في الثانية */
   var MINB = 256;
   var MAXB = 40000;
-  var EPS = 0.004;       /* أقل من كده = سكوت، مفيش عمود */
+  var EPS = 0.004;       /* أقل من كده = سكوت، مفيش عمود (في المدى الخطي) */
+  /* مقياس العرض: dB هو الافتراضي زي برامج المونتاج — المادة الهادية بتبان،
+     والسكوت بيفضل فاضي (تحت أرضية -٦٠dB مفيش عمود). المدى الخطي متاح للمقارنة. */
+  var DB_FLOOR = 60;     /* أرضية المقياس بالسالب */
+  var SCALE = 'db';
+  try { var _sv = localStorage.getItem('gm.wave.scale'); if (_sv === 'lin' || _sv === 'db') SCALE = _sv; } catch (e) {}
+  function ampToH(m, half) {
+    if (SCALE === 'lin') {
+      if (m < EPS) return 0;
+      return Math.max(1.5, (m > 1 ? 1 : m) * half * 2);
+    }
+    var floorA = Math.pow(10, -DB_FLOOR / 20);        /* 0.001 = -60dB */
+    if (!(m > floorA)) return 0;
+    var db = 20 * Math.log(m > 1 ? 1 : m) / Math.LN10; /* 0..-60 */
+    var k = (db + DB_FLOOR) / DB_FLOOR;                /* 0..1 */
+    return Math.max(1.5, k * half * 2);
+  }
   var STEP = 2;          /* خطوة العمود بالبكسل */
   var BARW = 1.6;        /* عرض العمود */
 
@@ -147,8 +163,8 @@
       if (b0 < 0) b0 = 0; if (b1 > n) b1 = n; if (b1 <= b0) b1 = b0 + 1;
       var m = 0;
       for (var q = b0; q < b1; q++) { if (pk[q] > m) m = pk[q]; }
-      if (m < EPS) continue;                     /* سكوت: مفيش عمود */
-      var h = Math.max(1.5, (m > 1 ? 1 : m) * half * 2);
+      var h = ampToH(m, half);
+      if (!h) continue;                          /* سكوت: مفيش عمود */
       g.rect(x0, mid - h / 2, Math.min(BARW, x1 - x0), h);
       any++;
     }
@@ -278,6 +294,16 @@
   /* واجهة للاختبار والقياس */
   global.WAVE = {
     prof: { n: 0, ms: 0 },
+    /* 'db' (افتراضي) أو 'lin' — التغيير بيعيد رسم كل الكليبات */
+    scale: function (name) {
+      if (name === 'db' || name === 'lin') {
+        SCALE = name;
+        try { localStorage.setItem('gm.wave.scale', name); } catch (e) {}
+        document.querySelectorAll('#lanes canvas.cv').forEach(function (cv) { cv.__wvSig = ''; });
+        (S.clips || []).forEach(function (c) { if (c.type === 'audio' || (c.el && c.el.tagName === 'VIDEO')) repaintClip(c); });
+      }
+      return SCALE;
+    },
     peaks: peaksOf,
     ofClip: clipPeaks,
     rate: RATE,

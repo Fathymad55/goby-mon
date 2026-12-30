@@ -115,8 +115,25 @@ const waveChecks = [
   ok(A.rate >= 100, 'معدل الدلاء ≥ 100/ثانية', { rate: A.rate }),
   ok(A.sil && A.sil.max <= 1 && A.sil.empty === A.sil.empty, 'السكوت فاضي', { sil: A.sil }),
   ok(A.sil && A.sil.max <= 1, 'السكوت التاني فاضي', { sil2: A.sil2 }),
-  ok(A.loud && A.loud.max > A.quiet.max * 2, 'النغمة العالية أعلى من الهادية بنفس النسبة', { loud: A.loud, quiet: A.quiet }),
+  /* المقياس الافتراضي dB: العالية أعلى من الهادية، والفرق محسوس مش خط مستقيم */
+  ok(A.loud && A.loud.max > A.quiet.max * 1.2, 'المقياس dB: العالية أعلى من الهادية بشكل واضح', { loud: A.loud, quiet: A.quiet }),
+  ok(A.loud && A.quiet && A.quiet.max >= 6, 'المادة الهادية باينة (مش خط مستقيم)', { quiet: A.quiet }),
 ];
+
+/* ---------- ١ب) المقياس الخطي مقابل dB ---------- */
+R.scales = await ev(`(async()=>{
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  const c=S.clips.find(x=>x.type==='audio'); if(!c) return JSON.stringify({error:'مفيش كليب صوت'});
+  const meas=()=>{ const cv=c._pc; if(!cv) return null; const g=cv.getContext('2d'); const W=cv.width,H=cv.height,d=g.getImageData(0,0,W,H).data;
+    const cols=[]; for(let x=0;x<W;x++){let n=0;for(let y=0;y<H;y++){if(d[(y*W+x)*4+3]>8)n++;}cols.push(n);}
+    const w=(a,b)=>{const i0=Math.floor(a*W),i1=Math.floor(b*W),sl=cols.slice(i0,i1);return {max:Math.max(...sl),empty:sl.filter(v=>v<=1).length+'/'+sl.length}};
+    return {loud:w(0.02,0.15), quiet:w(0.60,0.73), sil:w(0.20,0.55)} };
+  const db=meas(); WAVE.scale('lin'); await sleep(800); const lin=meas(); WAVE.scale('db'); await sleep(800);
+  return JSON.stringify({ db, lin, ratio: +(db.quiet.max/Math.max(1,lin.quiet.max)).toFixed(1) });
+})()`);
+const SC = JSON.parse(R.scales || '{}');
+waveChecks.push(ok(SC.db && SC.lin && SC.db.quiet.max > SC.lin.quiet.max, 'تبديل dB/خطي بيغيّر الرسم', { db: SC.db && SC.db.quiet, lin: SC.lin && SC.lin.quiet, ratio: SC.ratio }));
+waveChecks.push(ok(SC.db && SC.db.sil && SC.db.sil.max <= 1, 'السكوت فاضي في مقياس dB', { sil: SC.db && SC.db.sil }));
 
 /* ---------- ٢) الموجة على كليب فيديو ---------- */
 R.video = videoOk ? await ev(`(async()=>{

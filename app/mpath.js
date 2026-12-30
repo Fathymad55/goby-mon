@@ -95,7 +95,11 @@
   h+='<div class="ds-note">المسار بيتملى على مدة الكليب كله بمفاتيح x/y، فبيشتغل في التصدير. النقاط الصفراء بتظهر على المعاينة.</div>';
   el.insertAdjacentHTML("beforeend",h);
   const g=id=>document.getElementById(id);
-  g("mpGo").onclick=()=>apply(c,g("mpShape").value,+g("mpAmp").value,+g("mpN").value,+g("mpAng").value);
+  const put=()=>apply(c,g("mpShape").value,+g("mpAmp").value,+g("mpN").value,+g("mpAng").value);
+  g("mpGo").onclick=put;
+  /* التغيير في الشكل أو المحددات بيتطبق فورًا: قبل كده كان المستخدم يغيّر الشكل ومفيش أي
+     حاجة بتحصل لحد ما يدوس «طبّق المسار»، وكان يبان كإن الإعداد مش شغال. */
+  ["mpShape","mpAmp","mpN","mpAng"].forEach(id=>{const e=g(id);if(e){e.addEventListener("change",put);e.addEventListener("input",put)}});
   g("mpClr").onclick=()=>clearPath(c);
  });
 
