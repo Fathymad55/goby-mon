@@ -8241,7 +8241,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
  /* ٣) تكبير/تصغير × ٤ شدة × ٢ إيقاع = ١٦ */
  [["تكبير",0.35],["تكبير",0.6],["تصغير",1.7],["تصغير",2.6]].forEach(function(z,i){
   ["out","back"].forEach(function(e){
-   add("zoom_"+i+"_"+e,(z[0]==="تكبير"?"دخول بتكبير ":"دخول بتصغير ")+z[1]+" "+e,
+   add("zoom_"+i+"_"+e,(z[0]==="تكبير"?"دخول بتكبير ":"دخول بتصغير ")+z[1]+" — "+e,
     function(p){var t=E[e](p);return {a:A(p*2),s:z[0]==="تكبير"?(1-z[1])+z[1]*t:1+(z[1]-1)*(1-t)}});
   });
  });
@@ -8428,8 +8428,8 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   [.15,.35,.55,.75,.9].forEach(function(s0){["out","back","elastic","smooth"].forEach(function(e){
    var key="in_scale_"+Math.round(s0*100)+"_"+e;
    var f=function(p){var k=E[e](p);return {a:CL(p*3,0,1),s:s0+(1-s0)*k}};
-   add(key,"دخول تكبير من "+Math.round(s0*100)+"% "+e,f,"in");
-   add(key.replace("in_","out_"),"خروج تصغير لـ"+Math.round(s0*100)+"% "+e,mirror(f),"out");
+   add(key,"دخول تكبير من "+Math.round(s0*100)+"% — "+e,f,"in");
+   add(key.replace("in_","out_"),"خروج تصغير لـ"+Math.round(s0*100)+"% — "+e,mirror(f),"out");
   })});
 
   /* ===== ٤) دوران دخول: ٤ زوايا × ٣ إيقاعات = ١٢ ===== */

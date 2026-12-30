@@ -3741,3 +3741,60 @@ window.GM_I18N_RULES = [
   };
   for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
 })();
+
+/* ==== delta: نص عربي كان بيبان في وضع الإنجليزي (تلميحات وأزرار وplaceholders) ==== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var ADD = {
+  'تسجيل': 'Record',
+  'شاشات إضافية: إعدادات، بريستس، شخصيات، صوت من نص': 'Extra screens: settings, presets, characters, text to speech',
+  '▾أدوات': '▾Tools',
+  'ميكسر': 'Mixer',
+  'لوحة تحقيق جاهزة: بولارويدات على أعماق مختلفة + كاميرا 3D + ورق تعليق': 'Ready investigation board: polaroids at different depths + a 3D camera + note paper',
+  'قلم: ارسم سهم أو دايرة أو شخبطة فوق الصورة': 'Pen: draw an arrow, a circle or a scribble over the image',
+  'السجل': 'History',
+  'سمع المؤثر قبل ما تحطه': 'Preview the sound before adding it',
+  'رأسي 9:16 — 1080×1920': 'Vertical 9:16 — 1080×1920',
+  'أفقي 16:9 — 1920×1080': 'Horizontal 16:9 — 1920×1080',
+  'مربع 1:1 — 1080×1080': 'Square 1:1 — 1080×1080',
+  'ابحث عن دولة': 'Search for a country',
+  'الصق المفتاح هنا': 'Paste the key here',
+  'اكتب أو الصق النص (بيتقسم تلقائيا عند نهاية الجمل)': 'Type or paste the text (split automatically at the end of sentences)',
+  'الصق النص هنا': 'Paste the text here',
+  'الصق نص الحلقة أو وصف المشهد هنا…': 'Paste the episode text or the scene description here…',
+  /* وصف المؤثرات الصوتية جوه بلاطات تاب «أصوات» */
+  'نزول عنصر / رنة': 'element drop / ring',
+  'نزول عنصر': 'element drop',
+  'نهاية حركة / تمايل': 'end of a move / sway',
+  'نهاية حركة': 'end of a move',
+  'دوران / انتقال': 'rotation / transition',
+  'سحب / رفع تقيل': 'drag / heavy lift',
+  'إمباكت / ضربة عند دخول عنصر': 'impact / hit on element entry',
+  'إمباكت سريع / نقر قوي': 'quick impact / hard tap',
+  'كتابة / نقر': 'typing / tapping',
+  'انتقال / كشف': 'transition / reveal',
+  'إمباكت معدني / تنبيه': 'metallic impact / alert',
+  'حركة خفيفة / سحب': 'light move / drag',
+  };
+  for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+  R.unshift(['^النسخة الشغالة فعلاً: (.+)$', 'النسخة الشغالة فعلاً: $1', 'Running version: $1']);
+  /* عنوان بلاطة صوت: اسم إنجليزي / سطر عربي / رخصة + رابط — بنترجم السطر العربي بس */
+  R.unshift(['^([^\\n]+)\\n([^\\n]*[\\u0600-\\u06FF][^\\n]*)\\n(CC0[\\s\\S]*)$', '$1\\n@2\\n$3', '$1\\n@2\\n$3']);
+  /* كروت القوالب: وصف عربي + سطر إنجليزي بعده */
+  R.unshift(['^ماذا لو — سؤال كبير فوق \\+ فيديو بإطار ذهبي \\+ كابشن على كارت\\. متاح رأسي وأفقي ومربع\\.([\\s\\S]*)$',
+    'ماذا لو — سؤال كبير فوق + فيديو بإطار ذهبي + كابشن على كارت. متاح رأسي وأفقي ومربع.$1',
+    'What if — a big question on top + video in a gold frame + caption on a card. Available vertical, horizontal and square.$1']);
+  R.unshift(['^سلسلة الحقائق — لوح ورق دافي \\+ كومة صور \\+ قصاصة كابشن كلمة كلمة\\. متاح رأسي وأفقي ومربع\\.([\\s\\S]*)$',
+    'سلسلة الحقائق — لوح ورق دافي + كومة صور + قصاصة كابشن كلمة كلمة. متاح رأسي وأفقي ومربع.$1',
+    'Facts series — a warm paper board + a pile of photos + a word-by-word caption slip. Available vertical, horizontal and square.$1']);
+})();
+
+/* ==== delta: شرطة بين اسم الحركة وإسم الإيزينج الإنجليزي ==== */
+(function () {
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+  R.unshift(['^دخول بتكبير ([\\d.]+) — (\\w+)$', 'دخول بتكبير $1 — $2', 'Enter zoom $1 — $2']);
+  R.unshift(['^دخول بتصغير ([\\d.]+) — (\\w+)$', 'دخول بتصغير $1 — $2', 'Enter zoom out $1 — $2']);
+  R.unshift(['^دخول تكبير من (\\d+)% — (\\w+)$', 'دخول تكبير من $1% — $2', 'Enter zoom from $1% — $2']);
+  R.unshift(['^خروج تصغير لـ(\\d+)% — (\\w+)$', 'خروج تصغير لـ$1% — $2', 'Exit zoom out to $1% — $2']);
+})();

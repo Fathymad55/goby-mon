@@ -48,8 +48,8 @@
   [.15,.35,.55,.75,.9].forEach(function(s0){["out","back","elastic","smooth"].forEach(function(e){
    var key="in_scale_"+Math.round(s0*100)+"_"+e;
    var f=function(p){var k=E[e](p);return {a:CL(p*3,0,1),s:s0+(1-s0)*k}};
-   add(key,"دخول تكبير من "+Math.round(s0*100)+"% "+e,f,"in");
-   add(key.replace("in_","out_"),"خروج تصغير لـ"+Math.round(s0*100)+"% "+e,mirror(f),"out");
+   add(key,"دخول تكبير من "+Math.round(s0*100)+"% — "+e,f,"in");
+   add(key.replace("in_","out_"),"خروج تصغير لـ"+Math.round(s0*100)+"% — "+e,mirror(f),"out");
   })});
 
   /* ===== ٤) دوران دخول: ٤ زوايا × ٣ إيقاعات = ١٢ ===== */

@@ -980,6 +980,7 @@
     if (b.title !== tip) b.title = tip;
     b.setAttribute('data-i18n-skip', '1');
     b.setAttribute('aria-label', txt);
+    b.setAttribute('data-tip', txt);
   }
 
   /* ================= 10) ربط التطبيق ================= */
