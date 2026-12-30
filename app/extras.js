@@ -35,12 +35,29 @@
  }
  function onDoc(e){if(pop&&!pop.contains(e.target)&&e.target!==btn)close();else if(pop){document.addEventListener("click",onDoc,{once:true})}}
  function mount(){
-  var top=document.getElementById("top");if(!top)return;
-  btn=document.createElement("button");btn.id="bExtras";btn.textContent="أدوات ▾";
+  var top=document.getElementById("top");if(!top)return false;
+  /* لازم يدخل جوه شريط المجموعات #uTopBar وجوه .tb-g وبكلاس tb-b،
+     وإلا ui16.css بيخفي أي زر مباشر في #top (قاعدة #top>*:not(...)) */
+  var host=document.querySelector('#uTopBar .tb-g[data-g="أدوات"]')||document.getElementById("uTopBar")||top;
+  var have=document.getElementById("bExtras");
+  if(have){if(have.parentNode!==host)host.appendChild(have);btn=have;return true}
+  btn=document.createElement("button");btn.id="bExtras";btn.type="button";
+  btn.className="tb-b";
   btn.title="شاشات إضافية: إعدادات، بريستس، شخصيات، صوت من نص";
+  btn.setAttribute("aria-label","أدوات إضافية");
+  btn.innerHTML='<span class="tb-ic">▾</span><span class="tb-lbl">أدوات</span>';
   btn.onclick=function(e){e.stopPropagation();open()};
-  top.appendChild(btn);
-  window.EXTRAS={open:open,close:close,items:ITEMS};
+  host.appendChild(btn);
+  return true;
  }
+ /* التسجيل قبل التركيب: لو الشريط لسه ما اتبناش، الشاشات تفضل معروفة لأي حد بيقراها */
+ window.EXTRAS={open:open,close:close,items:ITEMS,mount:mount};
+ mount();
+ /* ui16 بيعيد بناء الشريط العلوي بـinnerHTML فبيمسح الزر — بنرجّعه أول ما يتشال */
+ try{
+  var top0=document.getElementById("top");
+  if(top0)new MutationObserver(function(){if(!document.getElementById("bExtras"))mount()}).observe(top0,{childList:true});
+ }catch(e){}
+ try{setInterval(function(){if(!document.getElementById("bExtras"))mount()},2000)}catch(e){}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();
 })();
