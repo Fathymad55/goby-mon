@@ -73,7 +73,7 @@
    if(cur)out.push(cur);
    if(out.length)lines=out;
   }
-  var lh=size*1.25, y0=py-(lines.length-1)*lh/2;
+  var lh=txStep(tx.text,size,tx.font,tx.weight,maxW), y0=py-(lines.length-1)*lh/2;
   lines.forEach(function(l,i){
    var yy=y0+i*lh;
    if(tx.pill){ var ww=x.measureText(l).width; x.fillStyle=tx.pill; rr(x,px-ww/2-size*.4,yy-size*.62,ww+size*.8,size*1.24,size*.62); x.fill() }
@@ -234,7 +234,7 @@
   /* الرأسي/المربع: العنوان بياخد سطرين لحد ما يملا المساحة فوق الصورة (الريلز
      بيتشاف على موبايل، فالعنوان لازم يبقى كبير)، وبيبدأ تحت التاج على طول. */
   {
-   var srcNeed=spec.sample.src?Math.round(t.src*lhNow()+t.src*.9)*kk:0;
+   var srcNeed=spec.sample.src?Math.round(txStep(spec.sample.src,t.src,'Tajawal',700)+t.src*.9)*kk:0;
    var room=slotTop-wantTop-srcNeed, pick=null;
    for(var sz=t.title;sz>=56;sz-=2){
     var b2=blockBottom(sz);
@@ -285,7 +285,7 @@
    var kk=L.w/L.refW;
    var bmT=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w,(L.wide&&L.textW)?Math.round(L.textW*0.92):null);
    var nLines=(titleLines&&titleLines.length>1)?titleLines.length:bmT.n;
-   var tBottom=Math.round((bmT.bottom+(nLines-bmT.n)*t.title*lhNow()/2)*kk);
+   var tBottom=Math.round((bmT.bottom+(nLines-bmT.n)*txStep(spec.sample.title,t.title,'Cairo Black',900)/2)*kk);
    var sTop=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW).top*kk;
    var clear=Math.round(t.src*kk);
    L.srcY=Math.round(L.titleY+tBottom+clear-sTop);
@@ -517,7 +517,7 @@
    setDefaultText(spec,L);
   textsFor(spec,L).forEach(function(tx){
    var lines=(tx.lines&&tx.lines.length>1)?tx.lines:[tx.text];
-   var lh=Math.round((tx.size||60)*1.28), y0=tx.y-Math.round((lines.length-1)*lh/2);
+   var lh=Math.round(txStep(tx.text,tx.size||60,tx.font,tx.weight,tx.maxW||Math.round(w*0.86))), y0=tx.y-Math.round((lines.length-1)*lh/2);
    lines.forEach(function(ln,i){ paintText(x,Object.assign({},tx,{text:ln,y:y0+i*lh}),w,h,k) });
   });
    spec.paintTop.call(spec,x,t,w,h,L);
@@ -646,6 +646,15 @@
     الارتفاع النهائي بعد اللفّ مش من سطر واحد. */
  var LH_DEF=1.3;
  function lhNow(){ try{ return (typeof window.GM_LH==='number'&&window.GM_LH>0)?window.GM_LH:(window.S&&window.S.lhDef)||LH_DEF }catch(e){ return LH_DEF } }
+ /* ارتفاع السطر من محرك النص نفسه (TXTM) بدل رقم ثابت.
+    صعود الحرف ونزوله في العربي أكبر من ١.٢٥× الحجم (والتشكيل بيزوّد فوق وتحت)،
+    فالثابت بيخلي السطر الجاي يركب على النازل من اللي قبله = قص. */
+ function txM(text,size,font,weight,maxW){
+  try{ if(window.TXTM&&TXTM.height){ var h=TXTM.height(String(text==null?'':text),{size:size,font:font,weight:weight,maxW:maxW}); if(h&&h.lineStep>0)return h } }catch(e){}
+  return null;
+ }
+ function txStep(text,size,font,weight,maxW){ var m=txM(text,size,font,weight,maxW); return m?m.lineStep:(size||60)*lhNow() }
+ function txHgt(text,size,font,weight,maxW){ var m=txM(text,size,font,weight,maxW); return m?m.height:(size||60)*lhNow() }
  var WRAPC=null;
  function wrapMeasure(text,size,font,weight,w,maxWIn){
   /* المحرك بيلف عند ٠.٨٦ من العرض، بس قياسه بيمشي على الذرّات (تشكيل/وصل عربي)
@@ -662,7 +671,7 @@
   }
   if(cur||!lines.length)lines.push(cur);
   var widest=0; lines.forEach(function(l){ var q=mw(l); if(q>widest)widest=q });
-  return {n:lines.length,lines:lines,widest:widest,lh:size*lhNow()};
+  return {n:lines.length,lines:lines,widest:widest,lh:txStep(text,size,font,weight,maxW)};
  }
 
 
@@ -671,7 +680,7 @@
  function capAdjust(spec,L){
   var kk=L.w/L.refW;
   var wm=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
-  if(wm.n>1&&L.card) L.card.h=Math.round(L.card.h+(wm.n-1)*L.ts.cap*lhNow());
+  if(wm.n>1&&L.card) L.card.h=Math.round(L.card.h+(wm.n-1)*txStep(spec.sample.cap,L.ts.cap,'Tajawal',800,Math.round(L.w*0.78)));
   var bmC=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
   var blockTop=bmC.top*kk;
   var limit=L.slot.y+L.slot.h+Math.round((framePad(spec)+10)*kk);
@@ -700,7 +709,7 @@
     /* لسه مش داخل: نصغّر الكابشن وارتفاع الكارت */
     L.ts.cap=Math.max(34,Math.round(L.ts.cap*.90));
     var wm2=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
-    L.card.h=Math.min(Math.round(L.card.h*.88),Math.max(Math.round(wm2.n*L.ts.cap*lhNow()*1.12),Math.round(L.ts.cap*1.6)));
+    L.card.h=Math.min(Math.round(L.card.h*.88),Math.max(Math.round(wm2.n*txStep(spec.sample.cap,L.ts.cap,'Tajawal',800,Math.round(L.w*0.78))*1.12),Math.round(L.ts.cap*1.6)));
     var bm2=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
     var lim2=L.slot.y+L.slot.h+Math.round(34*kk);
     if(L.capY+bm2.top*kk<lim2) L.capY=Math.round(lim2-bm2.top*kk);
@@ -717,8 +726,9 @@
   var wm=wrapMeasure(text,size,font,weight,w,maxWIn);
   var first=String(text||'').split(/\s+/)[0]||String(text||'');
   var ink=inkOff(first,size,font,weight,col,refW);
-  var half=(wm.n-1)*size*lhNow()/2;
-  return {n:wm.n, top:ink.top-half-size*lhNow()*0.25, bottom:ink.bottom+half+size*lhNow()*0.6};
+  var st=txStep(text,size,font,weight,maxWIn||Math.round(w*0.78));
+  var half=(wm.n-1)*st/2;
+  return {n:wm.n, top:ink.top-half-st*0.25, bottom:ink.bottom+half+st*0.6, step:st};
  }
 
 
@@ -965,7 +975,7 @@
   setDefaultText(spec,L);
   textsFor(spec,L).forEach(function(tx){
    var lines=(tx.lines&&tx.lines.length>1)?tx.lines:[tx.text];
-   var lh=Math.round((tx.size||60)*1.28), y0=tx.y-Math.round((lines.length-1)*lh/2);
+   var lh=Math.round(txStep(tx.text,tx.size||60,tx.font,tx.weight,tx.maxW||Math.round(size.w*0.86))), y0=tx.y-Math.round((lines.length-1)*lh/2);
    lines.forEach(function(ln,i){
     var one=Object.assign({},tx,{text:ln,y:y0+i*lh,lines:null});
     /* المحرك بيكشف كلمة الكاراوكي لما وقتها يجي، فالسطر بيبان ناقص لحد آخر الكليب.
