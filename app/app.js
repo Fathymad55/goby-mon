@@ -60,12 +60,32 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
 function addClip(c,sel=true){
- try{if(arguments[1]!==false)S.__demo=false}catch(e){}c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);if(typeof c.track==="string")c.track=freeTrack(c.track,c.start,c.dur).id;
+ try{if(arguments[1]!==false)S.__demo=false}catch(e){}c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);
+ /* الخلفية بتستبدل اللي قبلها: المستخدم بيختار خلفية عشان يغيّرها، مش عشان القديمة تفضل
+    مستخبية تحته وتطلع بعد ما الجديدة تخلص. بنشيل كليبات الخلفية اللي بتتقاطع مع المدى
+    الجديد، والجديدة بتاخد نفس المسار. الشيل بيحصل قبل snap() فالتراجع بيرجّع الاتنين
+    في خطوة واحدة. */
+ let _bgOld=0,_bgTrack=null;
+ try{
+  if(c.type==="bg"){
+   const _s=+c.start||0,_e=_s+(+c.dur||(S.defDur||5));
+   const _dead=(S.clips||[]).filter(o=>o&&o!==c&&o.type==="bg"&&(+o.start||0)<_e-1e-6&&(+o.start||0)+(+o.dur||0)>_s+1e-6);
+   if(_dead.length){
+    _bgOld=_dead.length;_bgTrack=_dead[0].track;
+    S.clips=S.clips.filter(o=>_dead.indexOf(o)<0);
+    if(_dead.some(o=>String(o.id)===String(S.sel)))S.sel=null;
+   }
+  }
+ }catch(e){}
+ if(typeof c.track==="string")c.track=(_bgTrack!=null?_bgTrack:freeTrack(c.track,c.start,c.dur).id);
  /* لو المسار اللي وقع عليه العنصر مشغول في نفس اللحظة، بنحطه على أول مسار
     فاضي من نفس النوع (وبنعمل مسار جديد لو كله مشغول) بدل ما يتكدس فوق غيره
     ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
  try{if(!noOverlap(c.track,c)){const _pf=placeFree(c,c.track);if(_pf&&_pf.id!=null)c.track=_pf.id}}catch(e){}
  c.p??={};if(c.type==="text"&&!c.p.font)c.p.font=DEF_FONT;c.trIn??="none";c.trOut??="none";c.trD??=.5;c.filt??="none";snap();S.clips.push(c);
+ /* استبدال الخلفية عملية واحدة للمستخدم، فسجل التراجع (HIST في gm-keys) بيسجّل
+    خطوة واحدة زي أي إضافة عنصر — دوسة تراجع واحدة بترجّع الخلفية القديمة. */
+ try{if(_bgOld)toast("الخلفية القديمة اتشالت")}catch(e){}
  /* النص الجديد افتراضيًا بيتكتب كلمة كلمة ومتزامن مع الصوت اللي تحته */
  try{if(c.type==="text"&&(!c.words||!c.words.length)&&!c.cap)capFit(c)}catch(e){}
  if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);if(sel)S.sel=c.id;
@@ -3437,8 +3457,12 @@ function expSummary(kind,d){
  if(EXPUI&&EXPUI.sum){EXPUI.sum.textContent=s;EXPUI.sum.style.display="block";EXPUI.st.textContent="تم ✔"}
  window.__lastExportSummary=s;try{const dn=document.getElementById("exDone");if(dn)dn.style.display="flex"}catch(e){}
 }
-async function exportWav(){
- pause();expProg("تجهيز الصوت…");const SR=48000;const ab=await renderAudioOffline(S.dur,SR);
+async function exportWav(opt){
+ opt=opt||{};pause();expProg("تجهيز الصوت…");const SR=48000;
+ /* المدى المحدد في نافذة التصدير بيتحترم زي MP3 وM4A — قبل كده كان بيصدّر المشروع
+    كله والنافذة بتقول «(جزء)». */
+ const t0=Math.max(0,Math.min(opt.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,opt.t1==null?S.dur:opt.t1)),ED=t1-t0;
+ const ab=await renderAudioOffline(ED,SR,t0);
  /* renderAudioOffline بيرجع null لو مفيش أي كليب فيه صوت. قبل كده الكود كان بيكمل
     على null ويطلع للمستخدم رسالة خام: Cannot read properties of null (reading 'numberOfChannels'). */
  if(!ab){toast("مفيش صوت في المشروع");return false}
@@ -3449,8 +3473,8 @@ async function exportWav(){
  const chs=[];for(let c=0;c<ch;c++)chs.push(ab.getChannelData(c));
  let o=44;for(let i=0;i<n;i++){for(let c=0;c<ch;c++){let v=Math.max(-1,Math.min(1,chs[c][i]));dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2}}
  const blob=new Blob([buf],{type:"audio/wav"});await deliverBlob(blob,"wav");
- expSummary("صوت WAV",{frames:0,fps:0,W:0,H:0,dur:S.dur,secs:0,bytes:blob.size});
- toast("تم تصدير الصوت WAV ("+S.dur.toFixed(1)+" ث)");
+ expSummary("صوت WAV",{frames:0,fps:0,W:0,H:0,dur:ED,secs:0,bytes:blob.size});
+ toast("تم تصدير الصوت WAV ("+ED.toFixed(1)+" ث)");
 }
 async function exportMp3(o){o=o||{};pause();expProg("تجهيز الصوت…");const SR=48000,BR=192;
  const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,o.t1==null?S.dur:o.t1)),ED=t1-t0,t00=performance.now();
@@ -3626,7 +3650,7 @@ function expDialog(){
    EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
-    if(k==="wav"){await exportWav()}
+    if(k==="wav"){await exportWav(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else if(k==="m4a"){await exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else if(k==="mp3"){await exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
     else if(k==="mov"||k==="mkv"){

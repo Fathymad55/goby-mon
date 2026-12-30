@@ -458,6 +458,10 @@
   function applyExport() {
     var d = byId("expDlg");
     if (!d) return;
+    /* لو المستخدم اختار بروفايل تصدير بعد ما النافذة فتحت، البروفايل هو اللي يكسب:
+       الإعدادات المحفوظة كانت بتتطبق تاني بعد 160 و700 مللي وبتكتب فوق نسبة
+       الفريمات بتاعة البروفايل (بروفايل 4K مثلًا كان بيطلع 100% بدل 50%). */
+    if (window.__exProfPicked) return;
     var mul = byId("exMul"), k = byId("exKind"), nm = byId("pjName");
     var m = SET.expQuality === "high" ? "100" : SET.expQuality === "mid" ? "75" : "50";
     try {
@@ -484,13 +488,14 @@
     var open = !!(d.open || d.hasAttribute("open") || (cs.display !== "none" && cs.visibility !== "hidden" && d.getBoundingClientRect().height > 20));
     if (open && !expWasOpen) {
       expWasOpen = true;
+      window.__exDlgOpenedAt = Date.now();
       document.body.classList.add("u-expopen");
       /* مرتين بس بعد الفتح: النافذة بتحط بريسيتها الافتراضي بعد أول لحظة */
       [160, 700].forEach(function (t) {
         setTimeout(function () { try { applyExport(); } catch (e) {} }, t);
       });
     }
-    if (!open) { expWasOpen = false; document.body.classList.remove("u-expopen"); }
+    if (!open) { expWasOpen = false; window.__exProfPicked = 0; document.body.classList.remove("u-expopen"); }
   }
   function hookExport() { watchExport(); }
 

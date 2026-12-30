@@ -2805,6 +2805,9 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  if(custom&&custom.id==="custom")P.push(custom);
  function apply(p){
   const el=document.getElementById("expDlg"); if(!el)return false;
+  /* البروفايل اللي المستخدم دُس عليه لازم يكسب على إعدادات التصدير المحفوظة (ui16)
+     اللي كانت بتتطبق بعد 700 مللي من فتح النافذة وبتكتب فوق «نسبة الفريمات». */
+  try{window.__exProfPicked=Date.now()}catch(e){}
   if(p.w&&p.h){ S.w=p.w; S.h=p.h; try{sizeCanvas()}catch(e){} }
   const k=el.querySelector("#exKind"); if(k){k.value=p.k;const seg=el.querySelector("#segKind");if(seg)seg.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===p.k))}
   const m=el.querySelector("#exMul"); if(m){m.value=p.mul;const seg2=el.querySelector("#segMul");if(seg2)seg2.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===p.mul))}
