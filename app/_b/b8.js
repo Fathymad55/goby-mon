@@ -1604,7 +1604,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
  /* لون الخلفية الموضعي: متوسط مرجّح لبكسلات الخلفية بس (alpha≈0)، ببلور
     منفصل على البسط والمقام (normalized convolution) على دقة صغيرة. */
  const BGC=document.createElement('canvas');
- function bgField(srcImg,al,w,h,W,H){
+ function bgField(srcImg,al,w,h,W,H,fx,fy,fw,fh){
   /* الحقل ناعم بطبيعته، فبنحسبه على 320 بكسل بالكتير — على الدقة الكاملة
      كان بياكل ذاكرة ضخمة والريندرر بيقع عند التصدير 1080p. */
   const cap=320;
@@ -1617,7 +1617,8 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    al=al2;w=w2;h=h2;
   }
   const c=document.createElement('canvas');c.width=w;c.height=h;
-  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(srcImg,0,0,w,h);
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(srcImg,fx||0,fy||0,fw||w,fh||h);
   const d=g.getImageData(0,0,w,h).data,N=w*h;
   const num=new Float32Array(N*3),den=new Float32Array(N);
   for(let i=0;i<N;i++){
@@ -1857,16 +1858,29 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
    if(p.bg){ g.fillStyle=p.bg; g.fillRect(0,0,W,H); }
    g.drawImage(stillCache.cv,0,0); return;
   }
-  const sc=document.createElement('canvas'); sc.width=W; sc.height=H;
-  sc.getContext('2d').drawImage(srcImg,0,0,W,H);
-  const mask=ma?maskCanvas(ma,(vMeta&&vMeta.mw)||(vMeta&&vMeta.w)||W,(vMeta&&vMeta.mh)||(vMeta&&vMeta.h)||H,p.strength,0):maskFor(sc,p.strength,p.feather,0);
+  /* القاعدة: ممنوع تمدد. المصدر بيتحط بنسبته الأصلية (fit) ومتمركز في الكانفس،
+     والماسك بيتحسب على المحتوى نفسه وبعدين بيتحط في نفس المستطيل. */
+  const iw=srcImg.naturalWidth||srcImg.videoWidth||srcImg.width||W;
+  const ih=srcImg.naturalHeight||srcImg.videoHeight||srcImg.height||H;
+  const fk=Math.min(W/iw,H/ih);
+  const fw=Math.max(2,Math.round(iw*fk)),fh=Math.max(2,Math.round(ih*fk));
+  const fx=Math.round((W-fw)/2),fy=Math.round((H-fh)/2);
+  const sc=document.createElement('canvas'); sc.width=fw; sc.height=fh;
+  sc.getContext('2d').drawImage(srcImg,0,0,fw,fh);
+  const m0=ma?maskCanvas(ma,(vMeta&&vMeta.mw)||(vMeta&&vMeta.w)||W,(vMeta&&vMeta.mh)||(vMeta&&vMeta.h)||H,p.strength,0):maskFor(sc,p.strength,p.feather,0);
+  let mask=m0;
+  if(fx||fy||fw!==W||fh!==H){
+   mask=document.createElement('canvas');mask.width=W;mask.height=H;
+   const mg=mask.getContext('2d');mg.imageSmoothingEnabled=true;mg.imageSmoothingQuality='high';
+   mg.drawImage(m0,fx,fy,fw,fh);
+  }
   const alpha=alphaAt(mask,W,H,p.feather,p.erode);
   if(matteOnly){
    g.fillStyle='#000'; g.fillRect(0,0,W,H); g.drawImage(alpha,0,0,W,H); return;
   }
   if(p.bg){ g.fillStyle=p.bg; g.fillRect(0,0,W,H); }
   const layer=document.createElement('canvas'); layer.width=W; layer.height=H;
-  const lg=layer.getContext('2d'); lg.drawImage(srcImg,0,0,W,H);
+  const lg=layer.getContext('2d'); lg.drawImage(srcImg,fx,fy,fw,fh);
   lg.globalCompositeOperation='destination-in'; lg.drawImage(alpha,0,0,W,H);
   /* إزالة الهالة الفاتحة: بنقدّر لون الخلفية حوالين الشخص ونشيله من بكسلات الحافة */
   if(p.despill!==0){
@@ -1878,7 +1892,7 @@ setTimeout(()=>{try{mountBtn()}catch(e){}},1500);
        الحقيقي اللي حوالين البكسل ونقسم على a. ده بيشيل تسريب لون الحيطة
        الصفرا من الشعر من غير ما نخترع لون (اللي كان بيعمل الحلقة الوردية). */
     edgeExtend(layer,W,H,3);
-    const Bf=bgField(srcImg,alphaOf(mc),mw,mh,W,H);
+    const Bf=bgField(srcImg,alphaOf(mc),mw,mh,W,H,fx,fy,fw,fh);
     unmixEdge(layer,Bf,W,H);
    }catch(e){}
   }
