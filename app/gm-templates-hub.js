@@ -258,7 +258,9 @@
    out.push({key:'src',text:spec.sample.src,x:txX,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700,maxW:txW||undefined});
   }
   FIT[spec.id+'|'+L.w+'x'+L.h]={titleY:L.titleY,titleSize:t.title,srcY:spec.sample.src?L.srcY:null};
-  out.push({key:'cap',text:spec.sample.cap,x:cx,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke});
+  var capX=(L.wide&&L.textX!=null&&spec.id==='songs')?txX:cx;
+  var capW=(L.wide&&L.textX!=null&&spec.id==='songs')?txW:null;
+  out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined});
   out.push({key:'logo',text:'افتكاسات',x:cx,y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:cx,y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
   return out;
@@ -384,6 +386,7 @@
    x.save(); x.shadowColor='rgba(58,43,120,.22)'; x.shadowBlur=30*k; x.shadowOffsetY=16*k;
    x.fillStyle='#EDE9FF'; rr(x,L.slot.x,L.slot.y,L.slot.w,L.slot.h,L.slot.rad); x.fill(); x.restore();
    if(!L.wide){ x.fillStyle='rgba(255,216,77,.75)'; rr(x,w*.5-70*k,L.capY+62*k,140*k,6*k,3*k); x.fill(); }
+   else if(L.textX!=null){ x.fillStyle='rgba(255,216,77,.75)'; rr(x,L.textX-70*k,L.capY+72*k,140*k,6*k,3*k); x.fill(); }
   },
   paintTop:function(x,t,w,h,L){
    var k=w/1080, sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h, r=L.slot.rad;
@@ -403,10 +406,23 @@
   slot:{x:112/1080, y:304/1920, w:856/1080, h:1072/1920, rad:28},
   rules:['دوبلاج عامية بالكامل زي حوار المشهد.','لكل شخصية صوت من نفس جنسها.','كل جملة على حركة شفايفها في الصورة.','الصوت الأصلي بيتشال (mute) قبل التصدير.','الصورة copy بدون إعادة ترميز.','الكابشن جملة واحدة، ٤ كلمات كحد أقصى، نكتة مش وصف للمشهد.','التصدير: 1080×1920 · 25fps · H.264 CRF 24 · AAC 192k.']
  };
+ /* ===== 16:9: توزيع خاص لكل قالب =====
+    الأغاني هي القالب الوحيد اللي مفيهوش كارت كابشن (ستايل فلات)، فالنافذة بتاخد
+    ٧٥٪ من الارتفاع والكابشن بينزل عمود النص على الشمال — توزيع مش ستايل. */
+ function wideTune(spec,L,w,h){
+  if(!L.wide||!spec||spec.id!=='songs')return L;
+  var sh=Math.round(h*0.75), sw=Math.round(sh*16/9);
+  L.slot={x:Math.max(Math.round(w*0.03),Math.round(w*0.96)-sw), y:Math.round(h*0.06), w:sw, h:sh, rad:Math.round(w*0.010)};
+  L.textX=Math.round(w*0.115); L.textW=Math.max(240,Math.round(L.slot.x-Math.round(w*0.055)));
+  L.colBottom=L.slot.y+L.slot.h;
+  L.tagY=Math.round(h*0.082); L.titleY=Math.round(h*0.285);
+  L.capY=Math.round(h*0.725); L.logoY=Math.round(h*0.932); L.seriesY=Math.round(h*0.975);
+  return L;
+ }
  /* معاينة عامة: خلفية القالب + بلوك الفيديو + النصوص + طبقة الفريم */
  function genericPreview(spec){
   return function(x,t,w,h){
-   var L=layFor(w,h), k=w/L.refW, s=L.slot;
+   var L=wideTune(spec,layFor(w,h),w,h), k=w/L.refW, s=L.slot;
    spec.paintBg.call(spec,x,t,w,h,L);
    var g=x.createLinearGradient(s.x,s.y,s.x+s.w,s.y+s.h);
    g.addColorStop(0,spec.ph1||'#101A22'); g.addColorStop(1,spec.ph2||'#0A1016');
@@ -514,7 +530,7 @@
   var size=sizeOf(CUR);
   var sp={id:spec.id,w:size.w,h:size.h,dur:spec.dur};
   resetProject(sp);
-  var L=layFor(size.w,size.h);
+  var L=wideTune(spec,layFor(size.w,size.h),size.w,size.h);
   var tr=makeLayers();
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.bg,start:0,dur:S.dur,p:{role:'bg'}});
   var v=pushClip({type:'media',track:tr.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,
