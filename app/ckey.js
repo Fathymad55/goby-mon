@@ -98,8 +98,7 @@
   if(P&&col!=="luma"&&(P.keyMode==="auto"||P.keyMode==="manual"))return key2(x,W,H,col,tol,soft,P);
   return orig.apply(this,arguments)};
  w2.__ck2=1;w2.__lk=orig.__lk;chroma=w2;window.chroma=w2;window.CKEY={detect,key2,cbcr};
- function ui(){if(typeof insp!=="function"||insp.__ck2)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key||c.p.keyCol==="luma")return;const el=document.querySelector("#insp");if(!el||el.querySelector("#ckMode"))return;
+ function ui(){if(typeof insp!=="function"||insp.__ck2)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key||c.p.keyCol==="luma")return;const el=document.querySelector("#insp");if(!el||el.querySelector("#ckMode"))return;
    const ck=el.querySelector("#ck");if(!ck)return;const host=ck.closest("label");if(!host)return;const P=c.p,m=P.keyMode||"classic";
    const sl=(k,lab,mn,mx,st,df)=>`<label>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-ck="${k}" value="${P[k]??df}">`;
    let h=`<div id="ckbox" style="border:1px solid #444;border-radius:8px;padding:6px;margin:4px 0"><label style="display:block">وضع الكروما <select id="ckMode" style="width:auto"><option value="classic" ${m==="classic"?"selected":""}>كلاسيك (القديم)</option><option value="auto" ${m==="auto"?"selected":""}>تلقائي (يكتشف اللون)</option><option value="manual" ${m==="manual"?"selected":""}>يدوي متقدم</option></select></label>`;
@@ -113,7 +112,7 @@
    const det=el.querySelector("#ckDet");if(det)det.onclick=()=>{snap();P.keyMode="auto";cache.delete(P);req();setTimeout(()=>{if(P.__kok&&P.__kfound){P.keyCol=P.__kfound}P.keyMode="manual";req();insp()},150)};
    const ey=el.querySelector("#ckEye");if(ey)ey.onclick=async()=>{try{const r=await new EyeDropper().open();snap();if(P.keyMode==="auto"){P.keyPick=r.sRGBHex;cache.delete(P)}else P.keyCol=r.sRGBHex;req();insp()}catch(e){}};
    const cl=el.querySelector("#ckClr");if(cl)cl.onclick=()=>{snap();delete P.keyPick;cache.delete(P);req();insp()};
-  };
+  });
   insp.__ck2=1;window.insp=insp}
  try{ui()}catch(e){console.error("ckey ui",e)}
  addEventListener("load",()=>{try{MODS.register("ckey2",{label:"كروما محسّن"})}catch(e){}});

@@ -42,10 +42,9 @@
    box.querySelector(".khT").onclick=async()=>{const k=getK(p);if(!k){say("مفيش مفتاح محفوظ.",false);return}say("بختبر المفتاح…");const r=await testKey(p,k);say(r.msg,r.ok)};
    box.querySelector(".khD").onclick=()=>{localStorage.removeItem(PROV[p].key);refresh();say("اتمسح المفتاح من متصفحك.")}})}
  // كارت في خصائص المشروع (لما مفيش عنصر متحدد)
- function ui(){if(typeof insp!=="function"||insp.__kh)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#khOpen"))return;
+ function ui(){if(typeof insp!=="function"||insp.__kh)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#khOpen"))return;
    el.insertAdjacentHTML("beforeend",DS.card({title:"مفاتيح وخدمات خارجية",body:`<div class="ds-acts"><button class="ds-btn" id="khOpen">مفاتيح الخدمات</button></div><p class="ds-note">اختيارية. الباقي شغال محلي من غيرها. المفاتيح في متصفحك بس.</p>`}));
-   el.querySelector("#khOpen").onclick=openKeys};
+   el.querySelector("#khOpen").onclick=openKeys});
   insp.__kh=1;window.insp=insp}
  try{ui()}catch(e){console.error("keyhelp ui",e)}
  try{localStorage.removeItem("montage_agnes_k")}catch(e){}

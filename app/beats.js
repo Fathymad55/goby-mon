@@ -72,9 +72,7 @@
   return {added,bpm:r.bpm,count:r.count};
  }
 
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#btBox"))return;
   const c=sel();
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
@@ -88,7 +86,7 @@
     out.textContent=r.err?r.err:("اتحطت "+r.added+" علامة"+(r.bpm?(" · الإيقاع ~"+r.bpm+" BPM"):"")+" (من "+r.count+" نبضة)");
    }catch(e){out.textContent="فشل: "+e.message}
   };
- };
+ });
 
  window.BEATS={detect,apply,bufFor};
 })();

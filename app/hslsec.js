@@ -90,9 +90,7 @@
  /* ---------- الواجهة ---------- */
  function ui(){
   if(typeof insp!=="function"||insp.__hsl)return;
-  const _i=insp;
-  insp=function(){
-   _i();
+  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
    let c=null;try{c=sel()}catch(e){}
    if(!c||c.type==="audio"||c.type==="fx")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#hslsec"))return;
@@ -121,7 +119,7 @@
     i.addEventListener("input",onIn);
     if(i.type==="checkbox")i.addEventListener("change",()=>{once=false;onIn()});
    });
-  };
+  });
   insp.__hsl=1;window.insp=insp;
  }
 

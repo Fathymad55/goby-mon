@@ -36,8 +36,7 @@
  // استيراد تقيل (أكتر من 4 ثواني)
  try{if(typeof importFiles==="function"&&!importFiles.__ch){const i0=importFiles;const w=async function(files){const s=performance.now(),n0=S.media.length;await i0.apply(this,arguments);if(performance.now()-s>4000&&S.media.length>n0)C.ok()};w.__ch=1;importFiles=w;window.importFiles=w}}catch(e){}
  // كارت الإعدادات في خصائص المشروع (لما مفيش عنصر متحدد)
- function ui(){if(typeof insp!=="function"||insp.__ch)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#chOn"))return;
+ function ui(){if(typeof insp!=="function"||insp.__ch)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#chOn"))return;
    const body=`<label class="ds-lab"><input type="checkbox" id="chOn" ${on()?"checked":""}> نغمة لما التصدير والشغلات الطويلة تخلص</label>
     <label class="ds-lab">المستوى <b id="chVv">${Math.round(vol()*100)}%</b></label><input type="range" id="chV" min="0" max="1" step="0.05" value="${vol()}">
     <div class="ds-acts"><button class="ds-btn" id="chT">جرّب النجاح</button><button class="ds-btn" id="chF">جرّب الفشل</button></div>
@@ -46,7 +45,7 @@
    el.querySelector("#chOn").onchange=e=>C.set(e.target.checked,null);
    el.querySelector("#chV").oninput=e=>{C.set(null,+e.target.value);el.querySelector("#chVv").textContent=Math.round(+e.target.value*100)+"%"};
    el.querySelector("#chV").onchange=()=>C.test("ok");
-   el.querySelector("#chT").onclick=()=>C.test("ok");el.querySelector("#chF").onclick=()=>C.test("fail")};
+   el.querySelector("#chT").onclick=()=>C.test("ok");el.querySelector("#chF").onclick=()=>C.test("fail")});
   insp.__ch=1;window.insp=insp}
  try{ui()}catch(e){console.error("chime ui",e)}
  window.CHIME=C;

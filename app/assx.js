@@ -89,9 +89,7 @@
  }
 
  // ---- زرار في المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#assBox"))return;
   const c=sel();
   const texts=(S.clips||[]).filter(x=>x.type==="text").length;
@@ -104,7 +102,7 @@
   if(a)a.onclick=()=>{try{exportNow()}catch(e){toast("التصدير فشل: "+e.message)}};
   const s=document.getElementById("srtGo");
   if(s)s.onclick=()=>{try{if(window.SRTX&&SRTX.exportNow)SRTX.exportNow()}catch(e){toast("التصدير فشل: "+e.message)}};
- };
+ });
 
  window.ASSX={build,exportNow,assTime,assColor};
 })();

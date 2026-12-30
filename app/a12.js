@@ -71,8 +71,7 @@
  }
  /* واجهة: قسم في الـ inspector لأي مقطع (نص/صور/فيديو/مشهد/بروبس) */
  function ui(){
-  if(typeof insp!=="function"||insp.__a12)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
+  if(typeof insp!=="function"||insp.__a12)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#a12box"))return;const S=c.p.a12||{};
    const sl=(k,lab,mn,mx,st)=>`<label>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-a12="${k}" value="${S[k]??DEF[k]}">`;
    const opts=Object.keys(PRE).map(k=>`<option value="${k}" ${S.k===k?"selected":""}>${PRE[k].n}</option>`).join("");
@@ -82,7 +81,7 @@
     <small>بتتطبق على أي نوع مقطع وبتتجمع مع الحركات والكيفريمز اللي موجودة. الضغط والتمدد على مركز العنصر، فمع القفز والسقوط بيتعوّض تقريبي.</small></details>`);
    el.querySelector("#a12k").onchange=e=>{snap();if(!e.target.value)delete c.p.a12;else c.p.a12=Object.assign({},c.p.a12||{},{k:e.target.value});req();insp()};
    el.querySelectorAll("[data-a12]").forEach(i=>{i.oninput=()=>{if(!c.p.a12)return;c.p.a12[i.dataset.a12]=parseFloat(i.value);req()};i.onchange=()=>snap()});
-  };insp.__a12=1;window.insp=insp}
+  });insp.__a12=1;window.insp=insp}
  addEventListener("load",()=>{try{wire()}catch(e){}try{ui()}catch(e){console.error("a12 ui",e)}try{MODS.register("a12",{label:"مبادئ الأنيمشن"})}catch(e){}});
  window.A12.ui=ui;
 })();

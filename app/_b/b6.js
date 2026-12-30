@@ -3741,9 +3741,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
 
  // ---- لوحة الكيفريمات لكل معامل ----
  let pickKey="";
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c)return;
   const el=document.getElementById("insp");if(!el)return;
@@ -3781,7 +3779,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(g0)g0.onclick=()=>{const a=c.kf&&c.kf[cur];if(!a||!a.length)return toast("مفيش مفاتيح للمعامل ده");S.t=c.start+a[0][0];buildTL();insp();req()};
   box.querySelectorAll("[data-kfxgo]").forEach(b=>b.onclick=()=>{const a=c.kf[b.dataset.kfxgo];if(!a||!a.length)return;S.t=c.start+a[0][0];buildTL();insp();req()});
   box.querySelectorAll("[data-kfxdel]").forEach(b=>b.onclick=()=>{snap();delete c.kf[b.dataset.kfxdel];if(c.kf&&!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req();toast("اتشالت مفاتيح المعامل")});
- };
+ });
 
  function kfxToggleAny(c,k){
   if(!k)return;
@@ -3886,9 +3884,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  }
 
  // ---- واجهة المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el)return;
@@ -3913,7 +3909,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(iv)iv.onchange=()=>{if(!c.matte)return;snap();c.matte.inv=iv.checked;req()};
   const am=document.getElementById("mtAmt");
   if(am)am.oninput=()=>{if(!c.matte)return;c.matte.amt=+am.value;req()};
- };
+ });
 
  window.MATTE={install,topClip};
  setTimeout(install,0);
@@ -4003,9 +3999,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  }
 
  // ---- واجهة المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el||el.querySelector("#mpBox"))return;
@@ -4021,7 +4015,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   const g=id=>document.getElementById(id);
   g("mpGo").onclick=()=>apply(c,g("mpShape").value,+g("mpAmp").value,+g("mpN").value,+g("mpAng").value);
   g("mpClr").onclick=()=>clearPath(c);
- };
+ });
 
  window.MPATH={build,apply,clearPath,drawPath,SHAPES};
  setTimeout(()=>{
@@ -4126,11 +4120,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   return best;
  }
 
- /* البانل بيتبني في _inspBuild، وinsp() نفسها مؤجّلة لـrequestAnimationFrame.
-    أي حاجة بتتضاف جوه insp() (زي ما كان هنا) بتتمسح في الفريم اللي بعده لأن
-    الباني بيعمل el.innerHTML=h من الأول. عشان كده بنتعلّق بالباني نفسه:
-    البلوك بيتبني مع البانل في كل مرة، مش قبله. */
- function mount(){
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el||el.querySelector("#kcBox"))return;
@@ -4197,23 +4187,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    }
    buildTL();insp();req();toast("المفاتيح اتوزّعت من أول الكليب لآخره");
   };
- }
- /* متعلّقين بالباني (زي afx وgm-motion) — كده البلوك بيعيش مع إعادة بناء البانل */
- function hook(){
-  try{
-   if(typeof _inspBuild!=="function"||_inspBuild.__kc)return false;
-   const w=_inspBuild;
-   _inspBuild=function(){w.apply(this,arguments);try{mount()}catch(e){}};
-   _inspBuild.__kc=1;
-   return true;
-  }catch(e){return false}
- }
- if(!hook()){
-  /* احتياطي لنسخة ما فيهاش _inspBuild: نرجع للطريقة القديمة */
-  const _insp0=insp;
-  window.insp=function(){_insp0();try{mount()}catch(e){}};
-  addEventListener("load",()=>{if(hook()){try{insp()}catch(e){}}});
- }
+ });
 
  window.KCURVE={draw,range:(c,k,W)=>rangeOf(c,k,W||300),pt:(c,k,i,W,H)=>{
   const a=c.kf&&c.kf[k];if(!a||!a[i])return null;
@@ -4314,9 +4288,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  }
 
  // ---- زرار في المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#assBox"))return;
   const c=sel();
   const texts=(S.clips||[]).filter(x=>x.type==="text").length;
@@ -4329,7 +4301,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   if(a)a.onclick=()=>{try{exportNow()}catch(e){toast("التصدير فشل: "+e.message)}};
   const s=document.getElementById("srtGo");
   if(s)s.onclick=()=>{try{if(window.SRTX&&SRTX.exportNow)SRTX.exportNow()}catch(e){toast("التصدير فشل: "+e.message)}};
- };
+ });
 
  window.ASSX={build,exportNow,assTime,assColor};
 })();
@@ -4423,9 +4395,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   return r;
  }
 
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#lutBox"))return;
   const c=sel();
   if(!c||c.type!=="media")return;
@@ -4433,7 +4403,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">⬇ تصدير LUT</h3><div class="ds-note">بيصدّر التلوين الحالي كملف .cube تستخدمه في برامج تانية (أو ترجّعه هنا).</div><div class="row" style="margin-top:6px"><button id="lutGo">تصدير .cube</button></div>');
   const b=document.getElementById("lutGo");
   if(b)b.onclick=()=>{try{exportNow()}catch(e){toast("فشل: "+e.message)}};
- };
+ });
 
  window.LUTX={build,exportNow,N};
 })();
@@ -4573,9 +4543,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  }
 
  let lastMsg="";
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#scBox"))return;
   const c=sel();
   if(!c||c.type!=="media")return;
@@ -4590,7 +4558,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
     say(r.cuts.length?("لقى "+r.cuts.length+" قطع — اتقسم لـ "+r.clips.length+" مقطع ("+r.samples+" عيّنة، حد الفرق "+Math.round(r.thr)+")"):("مفيش قطع فوق الحساسية دي ("+r.samples+" عيّنة) — جرّب حساسية أعلى"));
    }catch(e){say("فشل: "+e.message)}
   };
- };
+ });
 
  window.SCENE={analyze,run,splitAt,findCuts,sampleCanvas,sampleVideo,diff};
 })();
@@ -4817,9 +4785,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   return {added,bpm:r.bpm,count:r.count};
  }
 
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#btBox"))return;
   const c=sel();
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
@@ -4833,7 +4799,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
     out.textContent=r.err?r.err:("اتحطت "+r.added+" علامة"+(r.bpm?(" · الإيقاع ~"+r.bpm+" BPM"):"")+" (من "+r.count+" نبضة)");
    }catch(e){out.textContent="فشل: "+e.message}
   };
- };
+ });
 
  window.BEATS={detect,apply,bufFor};
 })();
@@ -5014,9 +4980,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
 
  window.NR={reduce,apply,levels,profileOf,reapplyAll};
 
- const _insp0=window.insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#nrBox"))return;
   const c=(typeof sel==="function")?sel():null;
   if(!c||(c.type!=="audio"&&c.type!=="media"))return;
@@ -5043,7 +5007,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    }catch(e){out.textContent="فشل: "+e.message}
    go.disabled=false;
   };
- };
+ });
 })();
 ;
 /* ==== remux.js ==== */
@@ -5184,9 +5148,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
 
  window.FREEZE={freeze};
 
- const _insp0=window.insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#fzBox"))return;
   const c=(typeof sel==="function")?sel():null;
   if(!c||c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")return;
@@ -5207,7 +5169,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    }catch(e){out.textContent="فشل: "+e.message}
    go.disabled=false;
   };
- };
+ });
 })();
 ;
 /* ==== groups.js ==== */
@@ -5237,9 +5199,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  }
  window.GROUP={make,unmake,list};
 
- const _insp0=window.insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#grpBox"))return;
   const L=list();
   const selGrp=L.filter(c=>c.grp);
@@ -5263,7 +5223,7 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    const o2=document.getElementById("grpOut")||out;
    o2.textContent=r.err?r.err:("اتفك تجميع "+r.n+" كليب");
   };
- };
+ });
 })();
 ;
 /* ==== safeareas.js ==== */
@@ -5487,14 +5447,14 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    const c=S.clips.find(x=>x.id===id);
    if(c&&c.type==="seq"){e.preventDefault();enter(c.seqId)}
   },true);
-  const _insp=insp;insp=function(){_insp();const c=sel();if(!c||c.type!=="seq")return;const el=document.getElementById("insp");if(!el)return;
+  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="seq")return;const el=document.getElementById("insp");if(!el)return;
    const sq=byId(c.seqId);
    el.insertAdjacentHTML("beforeend","<h3 style='margin-top:14px'>⧉ سيكوينس</h3><div class='row'><b style='flex:1'>"+(sq?sq.name:"مفقود")+"</b></div><div class='row'><button id='nstOpen'>افتح جواه</button><button id='nstEx'>فك على التايم لاين</button></div><div class='row'><label>نقطة البداية جوه السيكوينس (ث)</label><input id='nstIn' type='number' step='0.1' min='0' value='"+(c.p.in||0)+"'></div>");
    const o=document.getElementById("nstOpen"),x=document.getElementById("nstEx"),i=document.getElementById("nstIn");
    if(o)o.onclick=()=>enter(c.seqId);
    if(x)x.onclick=()=>explode();
    if(i)i.onchange=()=>{snap();c.p.in=Math.max(0,Math.min(sq?sq.dur:c.dur,+i.value||0));req();buildTL();S.dirty=true};
-  };
+  });
   addEventListener("keydown",e=>{const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
    if(e.key==="Escape"&&path().length){e.preventDefault();leave()}},true);
  }
@@ -5773,8 +5733,7 @@ window.MODS=MODS;
  }
  /* واجهة: قسم في الـ inspector لأي مقطع (نص/صور/فيديو/مشهد/بروبس) */
  function ui(){
-  if(typeof insp!=="function"||insp.__a12)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
+  if(typeof insp!=="function"||insp.__a12)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#a12box"))return;const S=c.p.a12||{};
    const sl=(k,lab,mn,mx,st)=>`<label>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-a12="${k}" value="${S[k]??DEF[k]}">`;
    const opts=Object.keys(PRE).map(k=>`<option value="${k}" ${S.k===k?"selected":""}>${PRE[k].n}</option>`).join("");
@@ -5784,7 +5743,7 @@ window.MODS=MODS;
     <small>بتتطبق على أي نوع مقطع وبتتجمع مع الحركات والكيفريمز اللي موجودة. الضغط والتمدد على مركز العنصر، فمع القفز والسقوط بيتعوّض تقريبي.</small></details>`);
    el.querySelector("#a12k").onchange=e=>{snap();if(!e.target.value)delete c.p.a12;else c.p.a12=Object.assign({},c.p.a12||{},{k:e.target.value});req();insp()};
    el.querySelectorAll("[data-a12]").forEach(i=>{i.oninput=()=>{if(!c.p.a12)return;c.p.a12[i.dataset.a12]=parseFloat(i.value);req()};i.onchange=()=>snap()});
-  };insp.__a12=1;window.insp=insp}
+  });insp.__a12=1;window.insp=insp}
  addEventListener("load",()=>{try{wire()}catch(e){}try{ui()}catch(e){console.error("a12 ui",e)}try{MODS.register("a12",{label:"مبادئ الأنيمشن"})}catch(e){}});
  window.A12.ui=ui;
 })();
@@ -6009,9 +5968,7 @@ function fxCard(c){
   body:rows+`<div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button></div>
    <p class="ds-note" id="fxMsg">${fxHas(fx)?fxCount(fx)+" معالج متطبّق على الكليب ده":"مفيش معالجة"}</p>`});
 }
-const _inspA=insp;
-insp=function(){
- _inspA();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||(c.type!=="audio"&&!(c.type==="media"&&c.abuf)))return;
  const el=document.getElementById("insp");if(!el||document.getElementById("fx_gain"))return;
  const wrap=document.createElement("div");wrap.innerHTML=fxCard(c);el.prepend(wrap.firstChild);
@@ -6029,7 +5986,7 @@ insp=function(){
   insp();req();
  };
  el.querySelector("#fxClr").onclick=()=>{c.p.fx=Object.assign({},FXDEF);delete c._fxbuf;c._fxkey=null;insp();req()};
-};
+});
 if(window.MODS&&MODS.register){
  MODS.register("audiofx",{label:"أدوات الصوت",wake:()=>{},sleep:()=>{try{if(window.actx&&actx.state==="running")actx.suspend()}catch(e){}}});
 }
@@ -6281,9 +6238,7 @@ function mpCard(c){
    <div class="ds-acts"><button class="ds-btn pri" id="mpGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"افصل الخلفية"}</button><button class="ds-btn gh" id="mpBack"${on?"":" disabled"}>إرجاع</button></div>
    <p class="ds-note" id="mpMsg">${on?"متطبقة":"مش متطبقة"}</p>`});
 }
-const _inspM=insp;
-insp=function(){
- _inspM();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("mpGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=mpCard(c);el.appendChild(wrap.firstChild);
@@ -6306,7 +6261,7 @@ insp=function(){
   try{await mpApply(c);msg.textContent="متطبقة"}catch(e){msg.textContent="فشل: "+e.message}
  };
  el.querySelector("#mpBack").onclick=()=>{mpRestore(c);insp();msg.textContent="مش متطبقة"};
-};
+});
 if(window.MODS&&MODS.register){
  MODS.register("mp",{label:"MediaPipe",wake:()=>mpLoad().then(()=>{}),sleep:()=>{}});
 }
@@ -6422,9 +6377,7 @@ function cvCard(c){
    <div class="ds-acts"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
    <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا) · Apache-2.0</p>`});
 }
-const _inspC=insp;
-insp=function(){
- _inspC();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("cvGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=cvCard(c);el.appendChild(wrap.firstChild);
@@ -6437,7 +6390,7 @@ insp=function(){
   try{await cvApply(c,true);insp();}catch(e){msg.textContent="خطأ: "+e.message;b.disabled=false}
  };
  el.querySelector("#cvBack").onclick=()=>{cvRestore(c);insp()};
-};
+});
 if(typeof MODS!=="undefined"){
  MODS.register("cv",{label:"OpenCV",wake:()=>{},sleep:()=>cvClose()});
 }
@@ -6556,14 +6509,12 @@ function palOpen(){
  go.onclick=()=>{const p=PALETTES.find(x=>x.id===_palSel);if(!p)return;const n=palApply(p);ov.remove();try{insp()}catch(e){};toast("اتطبقت على "+n+" عنصر")};
  paintFams();paint();
 }
-const _inspP=insp;
-insp=function(){
- _inspP();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="text")return;
  const el=document.getElementById("insp");if(!el||document.getElementById("palCard"))return;
  const wrap=document.createElement("div");wrap.innerHTML=palCard();el.appendChild(wrap.firstChild);
  const b=el.querySelector("#palOpen");if(b)b.onclick=()=>palOpen();
-};
+});
 window.palOpen=palOpen;window.palApply=palApply;window.PALETTES=PALETTES;
 ;
 /* ==== st-core.js ==== */

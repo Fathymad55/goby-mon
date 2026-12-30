@@ -184,9 +184,7 @@ function mpCard(c){
    <div class="ds-acts"><button class="ds-btn pri" id="mpGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"افصل الخلفية"}</button><button class="ds-btn gh" id="mpBack"${on?"":" disabled"}>إرجاع</button></div>
    <p class="ds-note" id="mpMsg">${on?"متطبقة":"مش متطبقة"}</p>`});
 }
-const _inspM=insp;
-insp=function(){
- _inspM();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("mpGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=mpCard(c);el.appendChild(wrap.firstChild);
@@ -209,7 +207,7 @@ insp=function(){
   try{await mpApply(c);msg.textContent="متطبقة"}catch(e){msg.textContent="فشل: "+e.message}
  };
  el.querySelector("#mpBack").onclick=()=>{mpRestore(c);insp();msg.textContent="مش متطبقة"};
-};
+});
 if(window.MODS&&MODS.register){
  MODS.register("mp",{label:"MediaPipe",wake:()=>mpLoad().then(()=>{}),sleep:()=>{}});
 }

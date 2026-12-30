@@ -1088,7 +1088,13 @@ function insp(){
  requestAnimationFrame(()=>{_inspQ=false;try{_inspBuild()}catch(e){}if(_inspPend){_inspPend=false;insp()}});
 }
 
-function _inspBuild(){const el=$("#insp"),c=sel();
+let _inspBuilt=false;
+window.INSP_AFTER=window.INSP_AFTER||[];
+function _inspBuild(){_inspBuilt=false;try{_inspBuildCore()}catch(e){}
+ if(!_inspBuilt)return;
+ const H=window.INSP_AFTER||[];for(let i=0;i<H.length;i++){try{H[i]()}catch(e){}}
+ try{window.__inspGroup&&window.__inspGroup()}catch(e){}}
+function _inspBuildCore(){const el=$("#insp"),c=sel();
  /* على الموبايل لوحة الخصائص درج مقفول: بنّاؤها (٨٠ كنترول، ~١٠٠ كيلو HTML) شغل ضايع
     طول ما هي مقفولة، وكان بيأخّر أول فريم بعد إضافة أي عنصر. تتبني أول ما تفتح. */
  if(el&&el.clientWidth===0&&el.clientHeight===0){
@@ -1097,6 +1103,7 @@ function _inspBuild(){const el=$("#insp"),c=sel();
    const e2=$("#insp");if(window.__inspDirty&&e2&&(e2.clientWidth>0||e2.clientHeight>0)){window.__inspDirty=0;try{insp()}catch(_){}}})
    .observe(el,{attributes:true,attributeFilter:["class","style"]})}}catch(_){}
   return}
+ _inspBuilt=true;
  if((S.msel||[]).length>1){const L=mselList();const types=[...new Set(L.map(x=>label(x).slice(0,14)))].slice(0,3).join(" · ");
   el.innerHTML=`<h3>${L.length} عناصر محددة</h3><div style="color:var(--mu);font-size:11px;margin-bottom:6px">${types}</div><label>المدة لكل واحد (ثانية)</label><input type="number" id="mdur" step=".1" min=".1" value="${L[0].dur.toFixed(1)}"><label>إزاحة البداية (+/- ثانية للكل)</label><input type="number" id="moff" step=".1" value="0"><div class="row" style="margin-top:8px"><button id="mcopy" style="padding:6px">نسخ الخصائص</button><button id="mpaste" style="padding:6px" ${S.prop?"":"disabled"}>لصق الخصائص</button></div><button id="mall" style="width:100%;margin-top:6px;padding:6px" ${S.prop?"":"disabled"}>تطبيق الخصائص على كل العناصر</button><p style="color:var(--mu);line-height:1.7;font-size:12px">Ctrl+كليك أو Shift+كليك يضيف/يشيل عنصر من التحديد. الخصائص = الحجم + الموضع + المدة. كليك يمين على أي عنصر في التحديد يفتح كل الأوامر.</p>`;
   $("#mdur").onchange=e=>{const v=Math.max(.1,+e.target.value);snap();L.forEach(k=>k.dur=v);fitDur(L);buildTL();insp();req()};
@@ -2451,7 +2458,7 @@ function kfSet(c,k,v){const lt=S.t-c.start;if(k.indexOf("st.")===0&&!(c.kf&&c.kf
 function kfStartEnd(c){snap();c.kf??={};for(const k of ["sc","op","x","y","rot"]){c.kf[k]=[[0,kfVal(c,k,0),kfEase],[c.dur,kfVal(c,k,c.dur),kfEase]]}buildTL();insp();req();toast("ضفت كي فريم بداية ونهاية، روح للنهاية وعدّل القيم")}
 function kfCopy(c){if(!c.kf)return toast("مفيش حركة للنسخ");window.__kfClip=JSON.parse(JSON.stringify(c.kf));toast("اتنسخت الحركة")}
 function kfPaste(c,all){if(!window.__kfClip)return toast("انسخ حركة الأول");snap();const tg=all?S.clips.filter(x=>x.type!=="audio"&&x.type!=="fx"):[c];tg.forEach(x=>{const kf=JSON.parse(JSON.stringify(window.__kfClip)),sc=x.dur/(kfPaste.src||x.dur);for(const k in kf)kf[k].forEach(a=>a[0]=Math.min(x.dur,a[0]));x.kf=kf});buildTL();insp();req();toast("اتطبقت على "+tg.length+" عنصر")}
-const _insp0=insp;insp=function(){_insp0();const c=sel();if(!c||c.type==="audio"||c.type==="fx")return;const el=$("#insp");const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="audio"||c.type==="fx")return;const el=$("#insp");const lt=Math.max(0,Math.min(c.dur,S.t-c.start));
  let h=`<h3 style="margin-top:14px">◆ كي فريم وأتمتة</h3><div class="row"><button id="kse">بداية/نهاية</button><select id="kez">${Object.entries(EASE).map(([k,v])=>`<option value="${k}" ${k===kfEase?"selected":""}>${v[0]}</option>`).join("")}</select></div>`;
  for(const k in KFP){const f=KFP[k],v=kfVal(c,k,lt),on=c.kf&&c.kf[k]&&c.kf[k].some(a=>Math.abs(a[0]-lt)<.04);h+=`<label>${f[0]}${c.kf&&c.kf[k]?" ("+c.kf[k].length+" كي)":""}</label><div class="row" style="align-items:center"><input type="range" min="${f[1]}" max="${f[2]}" step="${f[3]}" data-kv="${k}" value="${v}" style="flex:4"><button data-kk="${k}" style="flex:1;${on?"background:#ff5d8f":""}">◆</button></div>`}
  const _spr=[];for(const kk in (c.kf||{})){const aa=c.kf[kk];if(!aa)continue;const ii=aa.findIndex(x=>Math.abs(x[0]-lt)<.04);if(ii>=0)_spr.push([kk,ii])}
@@ -2467,7 +2474,7 @@ const _insp0=insp;insp=function(){_insp0();const c=sel();if(!c||c.type==="audio"
   const cur=(a2[idx][3]&&a2[idx][3].length===2)?a2[idx][3].slice():[.35,9];
   if(inp.dataset.sz)cur[0]=Math.max(.05,Math.min(2,+inp.value));else cur[1]=Math.max(1,Math.min(60,+inp.value));
   a2[idx][3]=cur;a2[idx][2]="spring";try{req()}catch(e){}try{forcePaint&&forcePaint()}catch(e){}
- })};
+ })});
 
 function an2s(c,lt,h,w){const P=c.p;if(P.animOut&&P.animOut!=="none"){const rem=c.dur-lt,dd=P.animD||.6;if(rem<dd){const r=TANIM[P.animOut][1](clamp(rem/dd),h,w);return r.s||1}}return 1}
 const TMOVE={none:()=>({}),float:t=>({ty:Math.sin(t*2)*12}),shake:t=>({tx:Math.sin(t*60)*5,ty:Math.cos(t*47)*4}),pulse:t=>({s:1+Math.sin(t*4)*.05}),swing:t=>({rot:Math.sin(t*3)*.06}),bob:t=>({ty:Math.abs(Math.sin(t*4))*-16}),wave:t=>({tx:Math.sin(t*2.5)*16,ty:Math.sin(t*5)*6}),drift:t=>({tx:t*10,s:1+t*.01}),heart:t=>({s:1+Math.max(0,Math.sin(t*6))*.08}),jelly:t=>({s:1+Math.sin(t*8)*.04,rot:Math.sin(t*5)*.03})};
@@ -2565,7 +2572,7 @@ function fontPicker(c){
  o.onclick=e=>{if(e.target===o)o.remove()};
 }
 // ===== text editing UX =====
-const _insp1=insp;insp=function(){_insp1();const c=sel();if(!c||c.type!=="text")return;const P=c.p,el=$("#insp");
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="text")return;const P=c.p,el=$("#insp");
  const an=Object.entries(TANIM).map(([k,v])=>[k,v[0]]);const op=(arr,cur)=>arr.map(([k,n])=>`<option value="${k}" ${k===(cur||"none")?"selected":""}>${n}</option>`).join("");
  el.insertAdjacentHTML("afterbegin",`<div class="txcard">
   <div class="txhead"><span class="txico">✎</span><b>تعديل النص</b><span class="txbadge">${(c.text||"").length} حرف</span></div>
@@ -2590,7 +2597,7 @@ const _insp1=insp;insp=function(){_insp1();const c=sel();if(!c||c.type!=="text")
  $("#ffav").onclick=()=>{const f=P.font||"Cairo",a=FAV(),i=a.indexOf(f);if(i>=0)a.splice(i,1);else{if(a.length>=10)return toast("أقصى حد 10 خطوط مفضلة");a.unshift(f)}localStorage.setItem("montage_fav",JSON.stringify(a));insp()};
  const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;if(c.cap)try{capFit(c)}catch(e){};const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";req()};
  el.querySelectorAll("[data-tp]").forEach(i=>{i._fmt=(i.type==="range"&&["sw","shb","shy"].includes(i.dataset.tp))?(v=>Math.round(v*100)+"%"):null;const f=()=>{let v=i.type==="range"?+i.value:i.value;if(i._fmt){const lb=i.closest(".slrow"),bb=lb&&lb.querySelector(".slv");if(bb)bb.textContent=i._fmt(v)}const k=i.dataset.tp;if(k==="stroke"&&!P.sw)P.sw=.12;if(k==="sw"){if(v===0){delete P.stroke;return req()}if(!P.stroke)P.stroke="#000000"}P[k]=v;req()};i.oninput=f;i.onchange=f});
- el.querySelectorAll("[data-p=col]").forEach(i=>{i.oninput=()=>{P.col=i.value;delete P.grad;req()}})};
+ el.querySelectorAll("[data-p=col]").forEach(i=>{i.oninput=()=>{P.col=i.value;delete P.grad;req()}})});
 function openTextEdit(){const c=sel();if(!c)return;insp();$("#insp").classList.add("show");const t=$("#txq");if(t&&c.type==="text")setTimeout(()=>t.focus(),50)}
 // tap text on preview -> select + open editor
 cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S.w,y=(e.clientY-r.top)/r.height*S.h;
@@ -2879,11 +2886,11 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  <button data-mv="-1">⬆ انقل للطبقة اللي فوق</button><button data-mv="1">⬇ انقل للطبقة اللي تحت</button><button data-mv="new">✚ طبقة جديدة للعناصر</button></div>`;cm.style.display="flex";cm.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{hideCM();moveLayer(c,b.dataset.l)});
  cm.querySelectorAll("[data-mv]").forEach(b=>b.onclick=()=>{hideCM();const v=b.dataset.mv;v==="new"?selToNewLayer():selToAdjLayer(+v)})}
 {const _s=showCM;showCM=function(x,y,c){_s(x,y,c);if(["text","shape","media","bg"].includes(c.type)){const b=document.createElement("button");b.innerHTML="<span>ترتيب الطبقات</span>";b.onclick=()=>layerMenu(x,y,c);cm.insertBefore(b,cm.firstChild)}}}
-{const _i=insp;insp=function(){_i();const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return;const el=$("#insp");
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return;const el=$("#insp");
  el.insertAdjacentHTML("beforeend",`<div class="tcard" style="margin-top:10px"><h3>الطبقات والتحريك</h3><div class="tb"><button data-l="front" title="إلى الأمام">⤒</button><button data-l="fwd" title="خطوة للأمام">↑</button><button data-l="bwd" title="خطوة للخلف">↓</button><button data-l="back" title="إلى الخلف">⤓</button></div><p style="color:var(--mu);font-size:11px;margin:6px 0 0;line-height:1.6">اسحب العنصر على المعاينة للتحريك، النقطة الوردية للتكبير، الصفراء للتدوير.</p></div>`);
- el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>moveLayer(c,b.dataset.l))}}
+ el.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>moveLayer(c,b.dataset.l))})}
 // text card toolbar
-{const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="text")return;const P=c.p,el=$("#insp");
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="text")return;const P=c.p,el=$("#insp");
  const h3=[...el.children].find(x=>x.tagName==="H3");if(!h3||el.querySelector("#ttb"))return;
  const bar=document.createElement("div");bar.id="ttb";bar.className="tb";const on=(v)=>v?" on":"";
  bar.innerHTML=`<button class="icb" data-a="b" title="عريض">${TICON("bold",P.bold!==false)}</button><button class="icb" data-a="i" title="مائل">${TICON("italic",!!P.it)}</button><button class="icb" data-a="m" title="تصغير الخط">${TICON("down",false)}</button><button class="icb" data-a="p" title="تكبير الخط">${TICON("up",false)}</button><button class="icb" data-a="l" title="محاذاة يسار">${TICON("l",P.al==="l")}</button><button class="icb" data-a="c" title="توسيط">${TICON("c",!P.al||P.al==="c")}</button><button class="icb" data-a="r" title="محاذاة يمين">${TICON("r",P.al==="r")}</button>`;
@@ -2891,7 +2898,7 @@ function layerMenu(x,y,c){cm.innerHTML=`<div style="padding:8px;display:flex;fle
  bar.querySelectorAll("button").forEach(b=>b.onclick=()=>{const k=b.dataset.a;snap();if(k==="b")P.bold=P.bold===false?true:false;else if(k==="i")P.it=!P.it;else if(k==="m")P.size=Math.max(10,Math.round((P.size||90)*.9));else if(k==="p")P.size=Math.min(600,Math.round((P.size||90)*1.1));else P.al=k==="c"?undefined:k;req();insp()});
  // group the card pieces visually
  const kids=[...el.children],i0=kids.indexOf(h3),wrap=document.createElement("div");wrap.className="tcard";const stop=kids.findIndex((x,j)=>j>i0&&x.tagName==="H3"&&x!==h3);
- [...kids.slice(0,i0),...kids.slice(i0,stop<0?kids.length:stop)].forEach(x=>wrap.appendChild(x));if(c.type==="text")wrap.classList.add("txcard");el.prepend(wrap)}}
+ [...kids.slice(0,i0),...kids.slice(i0,stop<0?kids.length:stop)].forEach(x=>wrap.appendChild(x));if(c.type==="text")wrap.classList.add("txcard");el.prepend(wrap)})}
 
 // ===== credits / licenses =====
 const CREDITS=[["Supertonic-3 (توليد الصوت المحلي) — الأوزان","https://huggingface.co/Supertone/supertonic-3","BigScience OpenRAIL-M (استخدام تجاري مجاني) — خاضع لقيود الاستخدام في Attachment A: ممنوع: مخالفة القانون، إيذاء القُصّر، معلومات كاذبة للإضرار، تشهير أو مضايقة، تقليد صوت شخص من غير موافقته، نصائح طبية، قرارات قانونية آلية، التمييز، ونشر محتوى من غير التنبيه إنه متولّد بالذكاء الاصطناعي (القائمة الكاملة في TERMS.md ونص الترخيص). نص الترخيص كامل في ملف LICENSE-model.txt جوه فولدر tts-service مع البرنامج","موديل Supertone، بيشتغل محليًا على المعالج. الكود (supertonic) MIT"],
@@ -2909,10 +2916,10 @@ function dupStack(c){c=c||sel();if(!c||c.type==="audio"&&false)return;snap();con
  S.clips.push(n);S.sel=n.id;buildTL();insp();req();toast("نسخة فوق الأصل في نفس المكان")}
 addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();e.stopImmediatePropagation();}});
 {const _s=showCM;showCM=function(x,y,c){_s(x,y,c);const b=document.createElement("button");b.innerHTML="<span>نسخة فوقه (Ctrl+D)</span>";b.onclick=()=>{hideCM();dupStack(c)};cm.insertBefore(b,cm.firstChild)}}
-{const _i=insp;insp=function(){_i();const c=sel();if(!c)return;const el=$("#insp");if(el.querySelector("#dupS"))return;el.insertAdjacentHTML("beforeend",`<button id="dupS" style="width:100%;margin-top:8px;border-radius:14px">⧉ نسخة فوق الأصل (Ctrl+D)</button>`);$("#dupS").onclick=()=>dupStack(c)}}
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c)return;const el=$("#insp");if(el.querySelector("#dupS"))return;el.insertAdjacentHTML("beforeend",`<button id="dupS" style="width:100%;margin-top:8px;border-radius:14px">⧉ نسخة فوق الأصل (Ctrl+D)</button>`);$("#dupS").onclick=()=>dupStack(c)})}
 
 // ===== أبعاد العنصر بالبكسل + كتابة العرض/الطول + ملاءمة الكادر =====
-{const _i2=insp;insp=function(){_i2();try{
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){try{
  const el=$("#insp"),c=sel();if(!el||!c||!boxy(c))return;
  if(el.querySelector("#dimBox"))return;
  const b=gbox(c);if(!b)return;
@@ -2934,7 +2941,7 @@ addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
   setProp(c,"sw",clamp((curP(c).sw||1)*(S.w/bb.w),.02,20));
   setProp(c,"sh",clamp((curP(c).sh||1)*(S.h/bb.h),.02,20));
   buildTL();req();insp();toast("العنصر بقى بمقاس الكادر "+S.w+"×"+S.h)};
-}catch(e){}}}
+}catch(e){}})}
 
 // ===== fade handles with curve (in/out) =====
 function fadeG(c,lt){const P=c.p;let g=1;const fi=P.fi||0,fo=P.fo||0;if(fi>0&&lt<fi)g*=Math.pow(Math.max(0,lt/fi),Math.pow(2,2*(P.fic||0)));const rem=c.dur-lt;if(fo>0&&rem<fo)g*=Math.pow(Math.max(0,rem/fo),Math.pow(2,2*(P.foc||0)));return g}
@@ -3750,9 +3757,9 @@ function reelMake(c,mode){if(c.type!=="media")return;snap();const sx=S.w/S.h;
  else if(mode==="pan"){c.p.fit="cover";const span=ar/sx-1;const x=span/2*(1)+0;c.kf={x:[[0,span*.5/ar*ar,kfEase],[c.dur,-span*.5,kfEase]]};c.kf.x[0][1]=.5+span/2;c.kf.x[1][1]=.5-span/2;toast("تحريك تلقائي من اليسار لليمين (قص جزء من المشهد)")}
  else if(mode==="split"){c.p.fit="contain";c.p.y=.28;c.p.sc=1;const n=copy();n.p.fit="cover";n.p.vol=0;n.p.mute=true;n.p.y=.76;n.p.sc=1.35;n.track=below();S.clips.push(n);toast("تقسيم: المشهد كامل فوق وتكبير تحت")}
  buildTL();insp();req()}
-{const _i=insp;insp=function(){_i();const c=sel();if(!c||c.type!=="media")return;const el=$("#insp");if(el.querySelector("#reelB"))return;
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="media")return;const el=$("#insp");if(el.querySelector("#reelB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="reelB" style="margin-top:10px"><h3>▮ تحويل لريل (9:16)</h3><div class="tb"><button data-r="fill">خلفية مموهة</button><button data-r="pan">بان تلقائي</button><button data-r="split">تقسيم</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">الفيديو العريض مستحيل يتحط كله في الشاشة الطولية من غير ما يصغر أو يتقص. خلفية مموهة = كامل بس أصغر. بان = ملء الشاشة بس بيقص الأطراف ويتحرك. تقسيم = الكامل فوق وتكبير تحت.</p></div>`);
- el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>reelMake(c,b.dataset.r))}}
+ el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>reelMake(c,b.dataset.r))})}
 
 // ===== كاميرا المشهد: ٧ بريسِتس على أي عنصر مرئي (كي فريمات جاهزة) =====
 const CAMPRESET={
@@ -3773,7 +3780,7 @@ function camPreset(c,id){const P=CAMPRESET[id];if(!P)return null;
  try{toast("كاميرا: "+P[0])}catch(e){}
  return {id:id,name:P[0],kf:c.kf||null};
 }
-{const _ic=insp;insp=function(){_ic();const c=sel();if(!c||!["media","bg","shape","text","studio"].includes(c.type))return;const el=$("#insp");if(!el||el.querySelector("#camB"))return;
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||!["media","bg","shape","text","studio"].includes(c.type))return;const el=$("#insp");if(!el||el.querySelector("#camB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="camB" style="margin-top:10px"><h3>⌾ كاميرا المشهد</h3><div class="tb">${Object.keys(CAMPRESET).map(k=>`<button data-cam="${k}">${CAMPRESET[k][0]}</button>`).join("")}</div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">البريسِت بيحط كي فريمين (بداية ونهاية العنصر) وبيتظبط على طوله. تقدر تعدّل أي قيمة بعد كده من كي فريمات.</p></div>`);
  el.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>camPreset(c,b.dataset.cam));
  /* كاميرا 3D الحقيقية (مدار 360°) كان ليها لوحة وكود شغالين بس مفيش زرار بيفتحها،
@@ -3781,14 +3788,14 @@ function camPreset(c,id){const P=CAMPRESET[id];if(!P)return null;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" style="margin-top:10px"><h3>⌾ كاميرا 3D (مدار 360°)</h3><div class="tb"><button id="cam3Open">افتح كاميرا 3D</button><button id="cam3Orbit">مدار 360° جاهز</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بتلف حوالي الطبقات اللي عليها 3D بعمق حقيقي، وكل إعداد ليه كيفريم وتخفيف.</p></div>`);
  const c3o=el.querySelector("#cam3Open");if(c3o)c3o.onclick=()=>{try{CAM3.paint();toast("كاميرا 3D: فعّل «تفعيل» وبعدها «مدار 360° كامل»")}catch(e){toast("كاميرا 3D مش متاحة: "+(e&&e.message||e))}};
  const c3r=el.querySelector("#cam3Orbit");if(c3r)c3r.onclick=()=>{try{CAM3.ensure3D&&CAM3.ensure3D();const st=CAM3.state();st.on=true;CAM3.orbit360();req()}catch(e){toast("مدار 360 فشل: "+(e&&e.message||e))}};
-}}
+})}
 
 
 // ===== blend modes + blur amount =====
 const BMODES=[["","عادي"],["multiply","ضرب (غامق)"],["screen","شاشة (فاتح)"],["overlay","أوفرلاي"],["soft-light","ضوء ناعم"],["hard-light","ضوء حاد"],["color-dodge","تفتيح لوني"],["color-burn","حرق لوني"],["darken","الأغمق"],["lighten","الأفتح"],["difference","فرق"],["exclusion","استبعاد"],["hue","تدرج"],["saturation","تشبع"],["color","لون"],["luminosity","إضاءة"]];
-{const _i2=insp;insp=function(){_i2();const c=sel();if(!c||c.type==="bg"&&0)return;const el=$("#insp");if(!c||el.querySelector("#bmB"))return;
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="bg"&&0)return;const el=$("#insp");if(!c||el.querySelector("#bmB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="bmB" style="margin-top:10px"><h3>◐ دمج وطمس</h3><label>وضع الدمج مع اللي تحته</label><select id="bmS">${BMODES.map(m=>`<option value="${m[0]}"${(c.p.bm||"")===m[0]?" selected":""}>${m[1]}</option>`).join("")}</select><label>طمس (Blur)</label><input type="range" id="blS" min="0" max="60" value="${c.p.bl||0}"><label>موشن بلور (على الحركة) <b id="mbV">${Math.round((c.p.mb||0)*100)}%</b></label><input type="range" id="mbS" min="0" max="600" step="10" value="${Math.round((c.p.mb||0)*100)}"><div style="color:var(--mu);font-size:11px;line-height:1.6">موشن بلور = تمويه اتجاهي بيتحسب من سرعة العنصر نفسه (حركة/كي فريمز/انتقال). 0 = مقفول.</div></div>`);
- $("#bmS").onchange=e=>{snap();c.p.bm=e.target.value||undefined;req()};$("#blS").oninput=e=>{c.p.bl=+e.target.value||undefined;req()};$("#blS").onchange=()=>snap();$("#mbS").oninput=e=>{c.p.mb=+e.target.value/100||undefined;$("#mbV").textContent=e.target.value+"%";req()};$("#mbS").onchange=()=>snap()}}
+ $("#bmS").onchange=e=>{snap();c.p.bm=e.target.value||undefined;req()};$("#blS").oninput=e=>{c.p.bl=+e.target.value||undefined;req()};$("#blS").onchange=()=>snap();$("#mbS").oninput=e=>{c.p.mb=+e.target.value/100||undefined;$("#mbV").textContent=e.target.value+"%";req()};$("#mbS").onchange=()=>snap()})}
 
 // ===== paper-style entrance/exit (procedural, transform-only; approximate: no real tearing/burning textures) =====
 Object.assign(TRANS,{
@@ -3936,7 +3943,7 @@ function qcShow(){const c=sel();const ok=c&&boxy(c);if(!ok){qc.style.display="no
  }
  if(QCS.x==null){const r=cv.getBoundingClientRect();qc.style.left=Math.max(4,r.left+r.width/2-qc.offsetWidth/2)+"px";qc.style.top=Math.max(4,r.top+6)+"px"}}
 
-{const _i4=insp;insp=function(){_i4();qcShow();const c=sel();if(!c||!(c.type==="media"||c.type==="text"||c.type==="shape"))return;const el=$("#insp");if(el.querySelector("#rotB"))return;
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){qcShow();const c=sel();if(!c||!(c.type==="media"||c.type==="text"||c.type==="shape"))return;const el=$("#insp");if(el.querySelector("#rotB"))return;
  const P=curP(c),dg=a=>Math.round(((a%360)+360)%360),z=dg((P.rot||0)*(c.kf&&c.kf.rot?1:180/Math.PI));
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="rotB" style="margin-top:10px"><h3>⟳ تدوير 360° (X/Y/Z)</h3><div class="tb"><button data-q="l">↶ 90 يسار</button><button data-q="r">↷ 90 يمين</button><button data-q="h">قلب أفقي</button><button data-q="v">قلب رأسي</button></div>
  <label>Z (في مستوى الشاشة) <b id="rzv">${z}°</b></label><input type="range" id="rz" min="0" max="360" value="${z}"><label>X (ميل رأسي) <b id="rxv">${dg(P.rx||0)}°</b></label><input type="range" id="rx" min="0" max="360" value="${dg(P.rx||0)}"><label>Y (ميل أفقي) <b id="ryv">${dg(P.ry||0)}°</b></label><input type="range" id="ry" min="0" max="360" value="${dg(P.ry||0)}">
@@ -3945,7 +3952,7 @@ function qcShow(){const c=sel();const ok=c&&boxy(c);if(!ok){qc.style.display="no
  $("#rz").oninput=e=>{setZ(+e.target.value);$("#rzv").textContent=e.target.value+"°";req()};$("#rx").oninput=e=>{c.p.rx=+e.target.value;$("#rxv").textContent=e.target.value+"°";req()};$("#ry").oninput=e=>{c.p.ry=+e.target.value;$("#ryv").textContent=e.target.value+"°";req()};
  ["rz","rx","ry"].forEach(i=>$("#"+i).onchange=()=>snap());
  el.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{snap();const q=b.dataset.q;if(q==="l")setZ(dg((P.rot||0)*(c.kf&&c.kf.rot?1:180/Math.PI)-90));if(q==="r")setZ(dg((P.rot||0)*(c.kf&&c.kf.rot?1:180/Math.PI)+90));if(q==="h")c.p.ry=((c.p.ry||0)+180)%360;if(q==="v")c.p.rx=((c.p.rx||0)+180)%360;insp();req()});
- if(c.type==="media"){const cr=cropOf(c);el.insertAdjacentHTML("beforeend",`<div class="tcard" id="cropB" style="margin-top:10px"><h3>▣ قص (غير مدمر)</h3><div class="tb"><button id="cpE">${cr.x0||cr.y0||cr.x1<1||cr.y1<1?"عدّل القص":"ابدأ القص"}</button><button id="cpR">إلغاء القص</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">القص على العنصر ده بس على التايم لاين. الملف الأصلي ما بيتغيرش، وتقدر ترجع وتعدل في أي وقت.</p></div>`);$("#cpE").onclick=()=>cropStart(c);$("#cpR").onclick=()=>cropReset(c)}}}
+ if(c.type==="media"){const cr=cropOf(c);el.insertAdjacentHTML("beforeend",`<div class="tcard" id="cropB" style="margin-top:10px"><h3>▣ قص (غير مدمر)</h3><div class="tb"><button id="cpE">${cr.x0||cr.y0||cr.x1<1||cr.y1<1?"عدّل القص":"ابدأ القص"}</button><button id="cpR">إلغاء القص</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">القص على العنصر ده بس على التايم لاين. الملف الأصلي ما بيتغيرش، وتقدر ترجع وتعدل في أي وقت.</p></div>`);$("#cpE").onclick=()=>cropStart(c);$("#cpR").onclick=()=>cropReset(c)}})}
 addEventListener("resize",()=>qcShow());
 // preview context menu + new items
 {const _sc=showCM;showCM=function(x,y,c){_sc(x,y,c);if(!["text","shape","media"].includes(c.type))return;const add=(l,f)=>{const b=document.createElement("button");b.innerHTML=ICON("fx",24)+"<span>"+l+"</span>";b.onclick=()=>{hideCM();f()};cm.insertBefore(b,cm.lastElementChild.previousElementSibling||null)};
@@ -4254,7 +4261,7 @@ function qBuildUI(g){
 }
 
 // ===== عقد التأثيرات: كارت في لوحة الخصائص =====
-{const _i=insp;insp=function(){_i();
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  try{
   if(window.FXCHAIN&&S.sel!=null){
    const c=sel();
@@ -4265,9 +4272,9 @@ function qBuildUI(g){
    }
   }
  }catch(e){}
-}}
+})}
 // ===== مساعد التلوين (قواعد) في لوحة الخصائص =====
-{const _i=insp;insp=function(){_i();
+{(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  try{
   if(window.GASSIST&&S.sel!=null){
    const c=sel();
@@ -4278,7 +4285,7 @@ function qBuildUI(g){
    }
   }
  }catch(e){}
-}}
+})}
 
 // ===== زر الخصائص العائم على الموبايل (كان زرار ميت) =====
 {const t=document.getElementById("mvTog");
@@ -4510,12 +4517,16 @@ function loadStickDemo(){
 /* ===== تابات الخصائص: صوت / مؤثرات / خصائص ===== */
 (function(){
  let INSPTAB="خصائص";
+ function headOf(k){try{const h=k.querySelector&&k.querySelector("h3,.ds-hd,.ds-sect-t,.inspSecT,summary");return h?h.textContent:""}catch(_){return ""}}
  function catOf(t){t=t||"";
   if(/صوت|موسيق|مستوى|موجة|كتم|سوم|تطبيع|dB|سرعة|توقيت/.test(t))return "صوت";
   if(/مؤثر|فلتر|لون|تدرج|بلور|ظل|LUT|تشبع|سطوع|تباين|توهج|حدود|شفافية|مزج/.test(t))return "مؤثرات";
   return "خصائص"}
  function apply(){const host=document.getElementById("insp");if(!host)return;
   const bar=host.querySelector("#inspTabs");if(!bar)return;
+  /* شريط التابات مخفي بالـCSS في الواجهة الحالية. لو خفيّ، مينفعش نخفي مجموعات:
+     كانت بتخفي قسم الصوت والمؤثرات ومفيش طريقة ترجّعها. */
+  if(getComputedStyle(bar).display==="none"){host.querySelectorAll(".insG").forEach(g=>g.style.display="");return}
   bar.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.c===INSPTAB));
   host.querySelectorAll(".insG").forEach(g=>{g.style.display=(g.dataset.cat==="*"||g.dataset.cat===INSPTAB)?"":"none"})}
  function group(){const host=document.getElementById("insp");if(!host)return;
@@ -4525,8 +4536,9 @@ function loadStickDemo(){
   const buckets={"صوت":[],"مؤثرات":[],"خصائص":[]};
   let cur="خصائص";
   kids.forEach(function(k){
-   const isLab=k.tagName==="LABEL"||(k.classList&&(k.classList.contains("ds-sect")||k.classList.contains("ds-card")));
-   if(isLab)cur=catOf(k.textContent);
+   const hd=headOf(k);
+   const isLab=k.tagName==="LABEL"||k.tagName==="H3"||!!hd||(k.classList&&(k.classList.contains("ds-sect")||k.classList.contains("ds-card")));
+   if(isLab)cur=catOf(hd||(k.tagName==="LABEL"?k.textContent:""));
    (buckets[cur]||buckets["خصائص"]).push(k)});
   host.innerHTML="";
   if(head)host.appendChild(head);
@@ -4535,7 +4547,6 @@ function loadStickDemo(){
   host.appendChild(bar);
   Object.keys(buckets).forEach(function(c){const d=document.createElement("div");d.className="insG";d.dataset.cat=c;buckets[c].forEach(function(e){d.appendChild(e)});host.appendChild(d)});
   apply()}
- const _insp=insp;insp=function(){_insp.apply(this,arguments);try{group()}catch(e){}};
  window.__inspGroup=group;
  setTimeout(function(){try{group()}catch(e){}},1500);
 })();

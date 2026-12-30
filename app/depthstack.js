@@ -35,14 +35,12 @@
  }
  window.DSTK={split:split,layers:()=>S.clips.filter(c=>c.p&&c.p.d3&&c.type==="media")};
  /* زرار في لوحة الخصائص جنب «نسخة فوق الأصل» */
- const _i=insp;
- insp=function(){
-  _i();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   try{
    const el=document.getElementById("insp");if(!el||el.querySelector("#dsBtn"))return;
    const c=cur();if(!c||c.type!=="media")return;
    el.insertAdjacentHTML("beforeend",'<div style="margin-top:8px;display:flex;gap:6px;align-items:center;direction:rtl"><button id="dsBtn" style="flex:1;border-radius:14px">'+LBL+'</button><select id="dsN" style="width:70px;padding:4px"><option value="2">طبقتين</option><option value="3" selected>٣ طبقات</option><option value="4">٤ طبقات</option><option value="5">٥ طبقات</option><option value="6">٦ طبقات</option></select></div><div style="margin-top:6px;display:flex;gap:6px;align-items:center;direction:rtl"><span style="font-size:11px;color:#8b9bb8">سرعة كل طبقة (القريبة بتتحرك أكتر)</span><select id="dsSpd" style="flex:1;padding:4px"><option value="0" selected>ثابتة (زي الكاميرا بس)</option><option value="12">خفيفة</option><option value="25">متوسطة</option><option value="50">قوية</option></select></div>');
    document.getElementById("dsBtn").onclick=()=>{const s=document.getElementById("dsN"),v=document.getElementById("dsSpd");split(s?+s.value:3,1400,v?+v.value:0)};
   }catch(e){}
- };
+ });
 })();

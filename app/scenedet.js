@@ -132,9 +132,7 @@
  }
 
  let lastMsg="";
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#scBox"))return;
   const c=sel();
   if(!c||c.type!=="media")return;
@@ -149,7 +147,7 @@
     say(r.cuts.length?("لقى "+r.cuts.length+" قطع — اتقسم لـ "+r.clips.length+" مقطع ("+r.samples+" عيّنة، حد الفرق "+Math.round(r.thr)+")"):("مفيش قطع فوق الحساسية دي ("+r.samples+" عيّنة) — جرّب حساسية أعلى"));
    }catch(e){say("فشل: "+e.message)}
   };
- };
+ });
 
  window.SCENE={analyze,run,splitAt,findCuts,sampleCanvas,sampleVideo,diff};
 })();

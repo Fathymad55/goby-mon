@@ -84,9 +84,7 @@
  }
 
  // ---- واجهة المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el)return;
@@ -111,7 +109,7 @@
   if(iv)iv.onchange=()=>{if(!c.matte)return;snap();c.matte.inv=iv.checked;req()};
   const am=document.getElementById("mtAmt");
   if(am)am.oninput=()=>{if(!c.matte)return;c.matte.amt=+am.value;req()};
- };
+ });
 
  window.MATTE={install,topClip};
  setTimeout(install,0);

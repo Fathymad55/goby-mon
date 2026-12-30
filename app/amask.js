@@ -92,8 +92,7 @@
   return{kf:out,lost,worst,spans}}
  // ---- واجهة ----
  function ui(){
-  if(typeof insp!=="function"||insp.__am)return;const _i=insp;
-  insp=function(){_i();const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;
+  if(typeof insp!=="function"||insp.__am)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;
    const el=$("#insp");if(!el)return;const am=c.am,on=!!(am&&am.on);
    const lt=Math.max(0,Math.min(c.dur,S.t-c.start)),m=on?at(am,lt):null;
    const sl=(k,lab,mn,mx,st,v)=>`<label class="ds-lab">${lab} <b class="ds-slv" id="amv_${k}">${(+v).toFixed(2)}</b></label><input type="range" data-am="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
@@ -121,7 +120,7 @@
      const r=await track(c,(i,n)=>{st.textContent="تتبع… "+i+" / "+n});snap();
      am.kf=(am.kf||[]).filter(a=>a[0]<lt-.04).concat(r.kf);am.lostSpans=r.spans;am.tracked=true;
      toast(r.lost?"⚠ التتبع فقد الهدف في "+r.lost+" إطار ("+r.spans.map(x=>x[0]+"–"+x[1]+"ث").join("، ")+") — صحّح بكيفريم يدوي":"التتبع خلص: "+r.kf.length+" كي فريم");}catch(e){toast("التتبع فشل: "+e.message)}
-     rd()}};
+     rd()}});
   insp.__am=1;window.insp=insp}
  window.AMASK={at,track,def,wrap,ui};
  try{wrap();ui();addEventListener("load",()=>{try{MODS.register("amask",{label:"أقنعة الشفافية"})}catch(e){console.error("amask reg",e)}})}catch(e){console.error("amask",e)}

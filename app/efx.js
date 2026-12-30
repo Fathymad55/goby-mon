@@ -108,8 +108,7 @@
  drawClip=wrapped;window.drawClip=wrapped;
  window.EFX={SPEC,wrapped,orig};
  function ui(){
-  if(typeof insp!=="function"||insp.__efx)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
+  if(typeof insp!=="function"||insp.__efx)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#efxbox"))return;const E=c.p.efx||{};
    let h=`<details id="efxbox" ${Object.keys(E).some(k=>E[k]&&E[k].on)?"open":""} style="border:1px solid #444;border-radius:8px;padding:6px;margin:6px 0"><summary>تأثيرات العنصر (مرايا، توهج، ظل، أثر، glitch، موجة)</summary>`;
    for(const k in SPEC){const S=SPEC[k],V=Object.assign({},S.d,E[k]||{});h+=`<div style="border-top:1px solid #333;margin-top:6px;padding-top:4px"><label><input type="checkbox" data-efx="${k}" data-p="on" ${V.on?"checked":""} style="width:auto"> <b>${S.n}</b></label>`;
@@ -122,6 +121,6 @@
    el.querySelectorAll("[data-efx]").forEach(i=>{const k=i.dataset.efx,p=i.dataset.p;
     const set=()=>{c.p.efx=c.p.efx||{};c.p.efx[k]=Object.assign({},SPEC[k].d,c.p.efx[k]||{});c.p.efx[k][p]=i.type==="checkbox"?i.checked:(i.tagName==="SELECT"||i.type==="color"?i.value:parseFloat(i.value))};
     if(i.type==="checkbox")i.onchange=()=>{snap();set();req();insp()};else{i.oninput=()=>{set();req()};i.onchange=()=>{if(i.tagName==="SELECT"){snap();set();req()}else snap()}}});
-  };insp.__efx=1;window.insp=insp}
+  });insp.__efx=1;window.insp=insp}
  addEventListener("load",()=>{try{ui()}catch(e){console.error("efx ui",e)}try{MODS.register("efx",{label:"تأثيرات العناصر"})}catch(e){}});
 })();

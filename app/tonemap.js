@@ -40,9 +40,7 @@
  /* ---------- الواجهة ---------- */
  function ui(){
   if(typeof insp!=="function"||insp.__tm)return;
-  const _i=insp;
-  insp=function(){
-   _i();
+  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
    let c=null;try{c=sel()}catch(e){}
    if(!c||c.type==="audio"||c.type==="fx")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#tonemap"))return;
@@ -62,7 +60,7 @@
    const onIn=()=>{if(!once){once=true;snap()}set()};
    el.querySelector("#tmOn").onchange=()=>{once=false;onIn()};
    el.querySelector("#tmS").oninput=onIn;
-  };
+  });
   insp.__tm=1;window.insp=insp;
  }
  try{ui()}catch(e){console.error("tonemap ui",e)}

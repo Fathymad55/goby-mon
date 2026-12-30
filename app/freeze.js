@@ -58,9 +58,7 @@
 
  window.FREEZE={freeze};
 
- const _insp0=window.insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#fzBox"))return;
   const c=(typeof sel==="function")?sel():null;
   if(!c||c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")return;
@@ -81,5 +79,5 @@
    }catch(e){out.textContent="فشل: "+e.message}
    go.disabled=false;
   };
- };
+ });
 })();

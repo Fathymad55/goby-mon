@@ -7,11 +7,10 @@
  function apply(k,fromUser){const m=M[k];window.QBR=m.br;
   if(fromUser||localStorage.getItem(K)){try{S.q=m.q;if(typeof qLabel==="function")qLabel();if(typeof sizeCanvas==="function")sizeCanvas();if(typeof req==="function")req()}catch(e){}}}
  function set(k){localStorage.setItem(K,k);apply(k,true);try{const m2=M[k];if(window.pqSet)pqSet(m2.q,true);else{localStorage.setItem("goby_pq",String(m2.q));localStorage.setItem("goby_pq_manual","1")}}catch(e){}}
- function ui(){if(typeof insp!=="function"||insp.__qm)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#qmBox"))return;
+ function ui(){if(typeof insp!=="function"||insp.__qm)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#qmBox"))return;
    const cur=get();
    el.insertAdjacentHTML("beforeend",DS.card({title:"جودة الشغل",body:`<div id="qmBox" class="ds-acts">${Object.keys(M).map(k=>`<button class="ds-btn${k===cur?" on":""}" data-k="${k}" style="${k===cur?"outline:2px solid #ffc442":""}">${M[k].n}</button>`).join("")}</div><p class="ds-note" id="qmN">${M[cur].d}. بيغيّر دقة المعاينة وبت-ريت التصدير السريع بس.</p>`}));
-   el.querySelectorAll("#qmBox button").forEach(b=>b.onclick=()=>{set(b.dataset.k);insp()})};
+   el.querySelectorAll("#qmBox button").forEach(b=>b.onclick=()=>{set(b.dataset.k);insp()})});
   insp.__qm=1;window.insp=insp}
  try{ui()}catch(e){console.error("qmode ui",e)}
  window.QMODE={get,set,M,apply};

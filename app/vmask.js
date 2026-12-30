@@ -58,8 +58,7 @@
    c.el=MC;try{return orig(ctx,c,t,w,h)}finally{c.el=el}};
   drawClipMB.__vm=1;window.drawClipMB=drawClipMB}
  // ---- واجهة ----
- function ui(){if(typeof insp!=="function"||insp.__vm)return;const _i=insp;
-  insp=function(){_i();const c=sel();if(!c||c.type!=="media"||!c.el||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
+ function ui(){if(typeof insp!=="function"||insp.__vm)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="media"||!c.el||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
    const p=c.vm,has=!!(p&&VM[c.id]),isV=c.el.tagName==="VIDEO";
    const sl=(k,lab,mn,mx,st,v)=>`<label class="ds-lab">${lab} <b class="ds-slv" id="vmv_${k}">${(+v).toFixed(2)}</b></label><input type="range" data-vm="${k}" min="${mn}" max="${mx}" step="${st}" value="${v}">`;
    const body=`<p class="ds-note" style="margin-top:0">عزل الشخص بنموذج محلي على دقة منخفضة (${AW}px) وبعدها بيتطبق كألفا ناعم على الدقة الأصلية، في المعاينة والتصدير.${isV?"":" (صورة: قناع واحد)"}</p>
@@ -74,7 +73,7 @@
      toast("اتحلل "+r.n+" قناع بسرعة "+r.fps.toFixed(1)+" عينة/ث")}catch(e){toast("فشل العزل: "+e.message)}rd()};
    if(has){$("#vmOff").onclick=()=>{snap();p.on=!p.on;rd()};$("#vmDel").onclick=()=>{snap();delete VM[c.id];c.vm=null;rd()};
     el.querySelectorAll("[data-vm]").forEach(i=>{i.oninput=()=>{p[i.dataset.vm]=+i.value;$("#vmv_"+i.dataset.vm).textContent=(+i.value).toFixed(2);req()};i.onchange=()=>snap()});
-    $("#vmInv").onchange=e=>{snap();p.inv=e.target.checked;req()}}};
+    $("#vmInv").onchange=e=>{snap();p.inv=e.target.checked;req()}}});
   insp.__vm=1;window.insp=insp}
  // ---- حفظ القناع مع المشروع (PNG في قناة الألفا، فالحجم يفضل صغير) ----
  function dumpOne(d){

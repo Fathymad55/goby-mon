@@ -54,9 +54,7 @@
 
  // ---- لوحة الكيفريمات لكل معامل ----
  let pickKey="";
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c)return;
   const el=document.getElementById("insp");if(!el)return;
@@ -94,7 +92,7 @@
   if(g0)g0.onclick=()=>{const a=c.kf&&c.kf[cur];if(!a||!a.length)return toast("مفيش مفاتيح للمعامل ده");S.t=c.start+a[0][0];buildTL();insp();req()};
   box.querySelectorAll("[data-kfxgo]").forEach(b=>b.onclick=()=>{const a=c.kf[b.dataset.kfxgo];if(!a||!a.length)return;S.t=c.start+a[0][0];buildTL();insp();req()});
   box.querySelectorAll("[data-kfxdel]").forEach(b=>b.onclick=()=>{snap();delete c.kf[b.dataset.kfxdel];if(c.kf&&!Object.keys(c.kf).length)delete c.kf;buildTL();insp();req();toast("اتشالت مفاتيح المعامل")});
- };
+ });
 
  function kfxToggleAny(c,k){
   if(!k)return;

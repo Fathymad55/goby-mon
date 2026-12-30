@@ -268,9 +268,7 @@
 
  function ui(){
   if(typeof insp!=="function")return;
-  const _i=insp;
-  insp=function(){
-   _i();
+  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
    let c=null;try{c=sel()}catch(e){}
    if(!c||c.type==="audio"||c.type==="fx")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#codeanim"))return;
@@ -352,7 +350,7 @@
     const on=el.querySelector("#caOn");if(on)on.checked=true;
     msg("اتطبق اقتراح «"+x[0]+"» على العنصر. الكود قدامك وتقدر تعدّله.",true);
    };
-  };
+  });
   insp.__ca=1;window.insp=insp;
  }
  try{ui()}catch(e){console.error("codeanim ui",e)}

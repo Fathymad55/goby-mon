@@ -81,9 +81,7 @@
  }
 
  // ---- واجهة المفتش ----
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el||el.querySelector("#mpBox"))return;
@@ -99,7 +97,7 @@
   const g=id=>document.getElementById(id);
   g("mpGo").onclick=()=>apply(c,g("mpShape").value,+g("mpAmp").value,+g("mpN").value,+g("mpAng").value);
   g("mpClr").onclick=()=>clearPath(c);
- };
+ });
 
  window.MPATH={build,apply,clearPath,drawPath,SHAPES};
  setTimeout(()=>{

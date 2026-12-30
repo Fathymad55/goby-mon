@@ -111,12 +111,10 @@ function palOpen(){
  go.onclick=()=>{const p=PALETTES.find(x=>x.id===_palSel);if(!p)return;const n=palApply(p);ov.remove();try{insp()}catch(e){};toast("اتطبقت على "+n+" عنصر")};
  paintFams();paint();
 }
-const _inspP=insp;
-insp=function(){
- _inspP();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="text")return;
  const el=document.getElementById("insp");if(!el||document.getElementById("palCard"))return;
  const wrap=document.createElement("div");wrap.innerHTML=palCard();el.appendChild(wrap.firstChild);
  const b=el.querySelector("#palOpen");if(b)b.onclick=()=>palOpen();
-};
+});
 window.palOpen=palOpen;window.palApply=palApply;window.PALETTES=PALETTES;

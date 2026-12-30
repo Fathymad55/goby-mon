@@ -274,12 +274,11 @@ const CAM3=(()=>{
  }
  cv.addEventListener("wheel",e=>{if(!mouse||!on())return;e.preventDefault();const c0=at(S.t);setVal("d",c0.d*(e.deltaY>0?1.08:.925));paint()},{passive:false,capture:true})}
  // ---- كارت 3D في خصائص الطبقة ----
- function inspHook(){if(typeof insp!=="function"||insp.__c3)return;const _i=insp;
-  insp=function(){_i();const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
+ function inspHook(){if(typeof insp!=="function"||insp.__c3)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
    const body=`<label class="ds-lab"><input type="checkbox" id="c3L" ${c.p.d3?"checked":""}> طبقة 3D (بتتحط على مستوى بعمق Z وبتتأثر بالكاميرا 3D)</label>`+
     (c.p.d3?`<p class="ds-note">العمق (Z) والميل X/Y عليهم كي فريم من كارت الكي فريم. تفعيل الكاميرا 3D من زر 3D أسفل الشمال. لو الكاميرا 3D مقفولة الطبقة بتتعرض عادي.</p>`:"");
    el.insertAdjacentHTML("beforeend",DS.card({title:"3D",body}));
-   $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()}};
+   $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()}});
   insp.__c3=1;window.insp=insp}
  try{if(typeof KFP!=="undefined"&&!KFP.z3)KFP.z3=["عمق Z (3D)",-2000,2000,1,0]}catch(e){}
  try{inspHook()}catch(e){console.error("cam3d insp",e)}

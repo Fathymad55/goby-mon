@@ -135,14 +135,14 @@
    const c=S.clips.find(x=>x.id===id);
    if(c&&c.type==="seq"){e.preventDefault();enter(c.seqId)}
   },true);
-  const _insp=insp;insp=function(){_insp();const c=sel();if(!c||c.type!=="seq")return;const el=document.getElementById("insp");if(!el)return;
+  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type!=="seq")return;const el=document.getElementById("insp");if(!el)return;
    const sq=byId(c.seqId);
    el.insertAdjacentHTML("beforeend","<h3 style='margin-top:14px'>⧉ سيكوينس</h3><div class='row'><b style='flex:1'>"+(sq?sq.name:"مفقود")+"</b></div><div class='row'><button id='nstOpen'>افتح جواه</button><button id='nstEx'>فك على التايم لاين</button></div><div class='row'><label>نقطة البداية جوه السيكوينس (ث)</label><input id='nstIn' type='number' step='0.1' min='0' value='"+(c.p.in||0)+"'></div>");
    const o=document.getElementById("nstOpen"),x=document.getElementById("nstEx"),i=document.getElementById("nstIn");
    if(o)o.onclick=()=>enter(c.seqId);
    if(x)x.onclick=()=>explode();
    if(i)i.onchange=()=>{snap();c.p.in=Math.max(0,Math.min(sq?sq.dur:c.dur,+i.value||0));req();buildTL();S.dirty=true};
-  };
+  });
   addEventListener("keydown",e=>{const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
    if(e.key==="Escape"&&path().length){e.preventDefault();leave()}},true);
  }

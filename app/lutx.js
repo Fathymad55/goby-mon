@@ -59,9 +59,7 @@
   return r;
  }
 
- const _insp0=insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#lutBox"))return;
   const c=sel();
   if(!c||c.type!=="media")return;
@@ -69,7 +67,7 @@
   el.insertAdjacentHTML("beforeend",'<h3 style="margin-top:14px">⬇ تصدير LUT</h3><div class="ds-note">بيصدّر التلوين الحالي كملف .cube تستخدمه في برامج تانية (أو ترجّعه هنا).</div><div class="row" style="margin-top:6px"><button id="lutGo">تصدير .cube</button></div>');
   const b=document.getElementById("lutGo");
   if(b)b.onclick=()=>{try{exportNow()}catch(e){toast("فشل: "+e.message)}};
- };
+ });
 
  window.LUTX={build,exportNow,N};
 })();

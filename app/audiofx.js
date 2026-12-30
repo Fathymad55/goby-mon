@@ -217,9 +217,7 @@ function fxCard(c){
   body:rows+`<div class="ds-row" style="margin-top:10px"><button class="ds-btn" id="fxGo">تطبيق</button><button class="ds-btn gh" id="fxClr">مسح</button></div>
    <p class="ds-note" id="fxMsg">${fxHas(fx)?fxCount(fx)+" معالج متطبّق على الكليب ده":"مفيش معالجة"}</p>`});
 }
-const _inspA=insp;
-insp=function(){
- _inspA();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||(c.type!=="audio"&&!(c.type==="media"&&c.abuf)))return;
  const el=document.getElementById("insp");if(!el||document.getElementById("fx_gain"))return;
  const wrap=document.createElement("div");wrap.innerHTML=fxCard(c);el.prepend(wrap.firstChild);
@@ -237,7 +235,7 @@ insp=function(){
   insp();req();
  };
  el.querySelector("#fxClr").onclick=()=>{c.p.fx=Object.assign({},FXDEF);delete c._fxbuf;c._fxkey=null;insp();req()};
-};
+});
 if(window.MODS&&MODS.register){
  MODS.register("audiofx",{label:"أدوات الصوت",wake:()=>{},sleep:()=>{try{if(window.actx&&actx.state==="running")actx.suspend()}catch(e){}}});
 }

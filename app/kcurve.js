@@ -89,11 +89,7 @@
   return best;
  }
 
- /* البانل بيتبني في _inspBuild، وinsp() نفسها مؤجّلة لـrequestAnimationFrame.
-    أي حاجة بتتضاف جوه insp() (زي ما كان هنا) بتتمسح في الفريم اللي بعده لأن
-    الباني بيعمل el.innerHTML=h من الأول. عشان كده بنتعلّق بالباني نفسه:
-    البلوك بيتبني مع البانل في كل مرة، مش قبله. */
- function mount(){
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();
   if(!c||c.type==="audio"||c.type==="fx")return;
   const el=document.getElementById("insp");if(!el||el.querySelector("#kcBox"))return;
@@ -160,23 +156,7 @@
    }
    buildTL();insp();req();toast("المفاتيح اتوزّعت من أول الكليب لآخره");
   };
- }
- /* متعلّقين بالباني (زي afx وgm-motion) — كده البلوك بيعيش مع إعادة بناء البانل */
- function hook(){
-  try{
-   if(typeof _inspBuild!=="function"||_inspBuild.__kc)return false;
-   const w=_inspBuild;
-   _inspBuild=function(){w.apply(this,arguments);try{mount()}catch(e){}};
-   _inspBuild.__kc=1;
-   return true;
-  }catch(e){return false}
- }
- if(!hook()){
-  /* احتياطي لنسخة ما فيهاش _inspBuild: نرجع للطريقة القديمة */
-  const _insp0=insp;
-  window.insp=function(){_insp0();try{mount()}catch(e){}};
-  addEventListener("load",()=>{if(hook()){try{insp()}catch(e){}}});
- }
+ });
 
  window.KCURVE={draw,range:(c,k,W)=>rangeOf(c,k,W||300),pt:(c,k,i,W,H)=>{
   const a=c.kf&&c.kf[k];if(!a||!a[i])return null;

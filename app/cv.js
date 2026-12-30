@@ -108,9 +108,7 @@ function cvCard(c){
    <div class="ds-acts"><button class="ds-btn pri" id="cvGo"${isImg?"":" disabled"}>${on?"إعادة الحساب":"حسّن الصورة"}</button><button class="ds-btn gh" id="cvBack"${on?"":" disabled"}>إرجاع</button></div>
    <p class="ds-note" id="cvMsg">${on?"متطبقة":"مش متطبقة"} · المحرك بيتحمّل أول مرة بس (~10 ميجا) · Apache-2.0</p>`});
 }
-const _inspC=insp;
-insp=function(){
- _inspC();
+(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
  const c=sel();if(!c||c.type!=="media"||!c.el)return;
  const el=document.getElementById("insp");if(!el||document.getElementById("cvGo"))return;
  const wrap=document.createElement("div");wrap.innerHTML=cvCard(c);el.appendChild(wrap.firstChild);
@@ -123,7 +121,7 @@ insp=function(){
   try{await cvApply(c,true);insp();}catch(e){msg.textContent="خطأ: "+e.message;b.disabled=false}
  };
  el.querySelector("#cvBack").onclick=()=>{cvRestore(c);insp()};
-};
+});
 if(typeof MODS!=="undefined"){
  MODS.register("cv",{label:"OpenCV",wake:()=>{},sleep:()=>cvClose()});
 }

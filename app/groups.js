@@ -24,9 +24,7 @@
  }
  window.GROUP={make,unmake,list};
 
- const _insp0=window.insp;
- window.insp=function(){
-  _insp0();
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const el=document.getElementById("insp");if(!el||el.querySelector("#grpBox"))return;
   const L=list();
   const selGrp=L.filter(c=>c.grp);
@@ -50,5 +48,5 @@
    const o2=document.getElementById("grpOut")||out;
    o2.textContent=r.err?r.err:("اتفك تجميع "+r.n+" كليب");
   };
- };
+ });
 })();

@@ -7257,8 +7257,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
  // استيراد تقيل (أكتر من 4 ثواني)
  try{if(typeof importFiles==="function"&&!importFiles.__ch){const i0=importFiles;const w=async function(files){const s=performance.now(),n0=S.media.length;await i0.apply(this,arguments);if(performance.now()-s>4000&&S.media.length>n0)C.ok()};w.__ch=1;importFiles=w;window.importFiles=w}}catch(e){}
  // كارت الإعدادات في خصائص المشروع (لما مفيش عنصر متحدد)
- function ui(){if(typeof insp!=="function"||insp.__ch)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#chOn"))return;
+ function ui(){if(typeof insp!=="function"||insp.__ch)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#chOn"))return;
    const body=`<label class="ds-lab"><input type="checkbox" id="chOn" ${on()?"checked":""}> نغمة لما التصدير والشغلات الطويلة تخلص</label>
     <label class="ds-lab">المستوى <b id="chVv">${Math.round(vol()*100)}%</b></label><input type="range" id="chV" min="0" max="1" step="0.05" value="${vol()}">
     <div class="ds-acts"><button class="ds-btn" id="chT">جرّب النجاح</button><button class="ds-btn" id="chF">جرّب الفشل</button></div>
@@ -7267,7 +7266,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    el.querySelector("#chOn").onchange=e=>C.set(e.target.checked,null);
    el.querySelector("#chV").oninput=e=>{C.set(null,+e.target.value);el.querySelector("#chVv").textContent=Math.round(+e.target.value*100)+"%"};
    el.querySelector("#chV").onchange=()=>C.test("ok");
-   el.querySelector("#chT").onclick=()=>C.test("ok");el.querySelector("#chF").onclick=()=>C.test("fail")};
+   el.querySelector("#chT").onclick=()=>C.test("ok");el.querySelector("#chF").onclick=()=>C.test("fail")});
   insp.__ch=1;window.insp=insp}
  try{ui()}catch(e){console.error("chime ui",e)}
  window.CHIME=C;
@@ -7319,10 +7318,9 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    box.querySelector(".khT").onclick=async()=>{const k=getK(p);if(!k){say("مفيش مفتاح محفوظ.",false);return}say("بختبر المفتاح…");const r=await testKey(p,k);say(r.msg,r.ok)};
    box.querySelector(".khD").onclick=()=>{localStorage.removeItem(PROV[p].key);refresh();say("اتمسح المفتاح من متصفحك.")}})}
  // كارت في خصائص المشروع (لما مفيش عنصر متحدد)
- function ui(){if(typeof insp!=="function"||insp.__kh)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#khOpen"))return;
+ function ui(){if(typeof insp!=="function"||insp.__kh)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#khOpen"))return;
    el.insertAdjacentHTML("beforeend",DS.card({title:"مفاتيح وخدمات خارجية",body:`<div class="ds-acts"><button class="ds-btn" id="khOpen">مفاتيح الخدمات</button></div><p class="ds-note">اختيارية. الباقي شغال محلي من غيرها. المفاتيح في متصفحك بس.</p>`}));
-   el.querySelector("#khOpen").onclick=openKeys};
+   el.querySelector("#khOpen").onclick=openKeys});
   insp.__kh=1;window.insp=insp}
  try{ui()}catch(e){console.error("keyhelp ui",e)}
  try{localStorage.removeItem("montage_agnes_k")}catch(e){}
@@ -7342,11 +7340,10 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   for(let i=0;i<a.length;i+=4){const m=Math.max(a[i],a[i+1],a[i+2]);const al=Math.pow(Math.max(0,Math.min(1,(m-lo)/sp)),1.1);a[i+3]=Math.round(a[i+3]*al)}
   x.putImageData(d,0,0)};
  w.__lk=1;chroma=w;window.chroma=w;
- function ui(){if(typeof insp!=="function"||insp.__lk)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#lkMode"))return;
+ function ui(){if(typeof insp!=="function"||insp.__lk)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#lkMode"))return;
    const ck=el.querySelector("#ck");if(!ck)return;const host=ck.closest("label");if(!host)return;
    host.insertAdjacentHTML("afterend",`<label style="display:block;margin:4px 0">نوع المفتاح <select id="lkMode" style="width:auto"><option value="c">لون (أخضر وغيره)</option><option value="l" ${c.p.keyCol==="luma"?"selected":""}>سطوع (خلفية سودا)</option></select></label>`);
-   el.querySelector("#lkMode").onchange=e=>{snap();if(e.target.value==="l")c.p.keyCol="luma";else if(c.p.keyCol==="luma")c.p.keyCol="#00ff00";req();insp()}};
+   el.querySelector("#lkMode").onchange=e=>{snap();if(e.target.value==="l")c.p.keyCol="luma";else if(c.p.keyCol==="luma")c.p.keyCol="#00ff00";req();insp()}});
   insp.__lk=1;window.insp=insp}
  try{ui()}catch(e){console.error("lumakey ui",e)}
  window.LUMAKEY=true;
@@ -7454,8 +7451,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   if(P&&col!=="luma"&&(P.keyMode==="auto"||P.keyMode==="manual"))return key2(x,W,H,col,tol,soft,P);
   return orig.apply(this,arguments)};
  w2.__ck2=1;w2.__lk=orig.__lk;chroma=w2;window.chroma=w2;window.CKEY={detect,key2,cbcr};
- function ui(){if(typeof insp!=="function"||insp.__ck2)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key||c.p.keyCol==="luma")return;const el=document.querySelector("#insp");if(!el||el.querySelector("#ckMode"))return;
+ function ui(){if(typeof insp!=="function"||insp.__ck2)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type!=="media"||!c.p.key||c.p.keyCol==="luma")return;const el=document.querySelector("#insp");if(!el||el.querySelector("#ckMode"))return;
    const ck=el.querySelector("#ck");if(!ck)return;const host=ck.closest("label");if(!host)return;const P=c.p,m=P.keyMode||"classic";
    const sl=(k,lab,mn,mx,st,df)=>`<label>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-ck="${k}" value="${P[k]??df}">`;
    let h=`<div id="ckbox" style="border:1px solid #444;border-radius:8px;padding:6px;margin:4px 0"><label style="display:block">وضع الكروما <select id="ckMode" style="width:auto"><option value="classic" ${m==="classic"?"selected":""}>كلاسيك (القديم)</option><option value="auto" ${m==="auto"?"selected":""}>تلقائي (يكتشف اللون)</option><option value="manual" ${m==="manual"?"selected":""}>يدوي متقدم</option></select></label>`;
@@ -7469,7 +7465,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    const det=el.querySelector("#ckDet");if(det)det.onclick=()=>{snap();P.keyMode="auto";cache.delete(P);req();setTimeout(()=>{if(P.__kok&&P.__kfound){P.keyCol=P.__kfound}P.keyMode="manual";req();insp()},150)};
    const ey=el.querySelector("#ckEye");if(ey)ey.onclick=async()=>{try{const r=await new EyeDropper().open();snap();if(P.keyMode==="auto"){P.keyPick=r.sRGBHex;cache.delete(P)}else P.keyCol=r.sRGBHex;req();insp()}catch(e){}};
    const cl=el.querySelector("#ckClr");if(cl)cl.onclick=()=>{snap();delete P.keyPick;cache.delete(P);req();insp()};
-  };
+  });
   insp.__ck2=1;window.insp=insp}
  try{ui()}catch(e){console.error("ckey ui",e)}
  addEventListener("load",()=>{try{MODS.register("ckey2",{label:"كروما محسّن"})}catch(e){}});
@@ -7587,8 +7583,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
  drawClip=wrapped;window.drawClip=wrapped;
  window.EFX={SPEC,wrapped,orig};
  function ui(){
-  if(typeof insp!=="function"||insp.__efx)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
+  if(typeof insp!=="function"||insp.__efx)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#efxbox"))return;const E=c.p.efx||{};
    let h=`<details id="efxbox" ${Object.keys(E).some(k=>E[k]&&E[k].on)?"open":""} style="border:1px solid #444;border-radius:8px;padding:6px;margin:6px 0"><summary>تأثيرات العنصر (مرايا، توهج، ظل، أثر، glitch، موجة)</summary>`;
    for(const k in SPEC){const S=SPEC[k],V=Object.assign({},S.d,E[k]||{});h+=`<div style="border-top:1px solid #333;margin-top:6px;padding-top:4px"><label><input type="checkbox" data-efx="${k}" data-p="on" ${V.on?"checked":""} style="width:auto"> <b>${S.n}</b></label>`;
@@ -7601,7 +7596,7 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
    el.querySelectorAll("[data-efx]").forEach(i=>{const k=i.dataset.efx,p=i.dataset.p;
     const set=()=>{c.p.efx=c.p.efx||{};c.p.efx[k]=Object.assign({},SPEC[k].d,c.p.efx[k]||{});c.p.efx[k][p]=i.type==="checkbox"?i.checked:(i.tagName==="SELECT"||i.type==="color"?i.value:parseFloat(i.value))};
     if(i.type==="checkbox")i.onchange=()=>{snap();set();req();insp()};else{i.oninput=()=>{set();req()};i.onchange=()=>{if(i.tagName==="SELECT"){snap();set();req()}else snap()}}});
-  };insp.__efx=1;window.insp=insp}
+  });insp.__efx=1;window.insp=insp}
  addEventListener("load",()=>{try{ui()}catch(e){console.error("efx ui",e)}try{MODS.register("efx",{label:"تأثيرات العناصر"})}catch(e){}});
 })();
 ;
@@ -9735,11 +9730,10 @@ load();
  function apply(k,fromUser){const m=M[k];window.QBR=m.br;
   if(fromUser||localStorage.getItem(K)){try{S.q=m.q;if(typeof qLabel==="function")qLabel();if(typeof sizeCanvas==="function")sizeCanvas();if(typeof req==="function")req()}catch(e){}}}
  function set(k){localStorage.setItem(K,k);apply(k,true);try{const m2=M[k];if(window.pqSet)pqSet(m2.q,true);else{localStorage.setItem("goby_pq",String(m2.q));localStorage.setItem("goby_pq_manual","1")}}catch(e){}}
- function ui(){if(typeof insp!=="function"||insp.__qm)return;const _i=insp;
-  insp=function(){_i();let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#qmBox"))return;
+ function ui(){if(typeof insp!=="function"||insp.__qm)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(c)return;const el=document.querySelector("#insp");if(!el||el.querySelector("#qmBox"))return;
    const cur=get();
    el.insertAdjacentHTML("beforeend",DS.card({title:"جودة الشغل",body:`<div id="qmBox" class="ds-acts">${Object.keys(M).map(k=>`<button class="ds-btn${k===cur?" on":""}" data-k="${k}" style="${k===cur?"outline:2px solid #ffc442":""}">${M[k].n}</button>`).join("")}</div><p class="ds-note" id="qmN">${M[cur].d}. بيغيّر دقة المعاينة وبت-ريت التصدير السريع بس.</p>`}));
-   el.querySelectorAll("#qmBox button").forEach(b=>b.onclick=()=>{set(b.dataset.k);insp()})};
+   el.querySelectorAll("#qmBox button").forEach(b=>b.onclick=()=>{set(b.dataset.k);insp()})});
   insp.__qm=1;window.insp=insp}
  try{ui()}catch(e){console.error("qmode ui",e)}
  window.QMODE={get,set,M,apply};
