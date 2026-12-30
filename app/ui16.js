@@ -477,7 +477,10 @@
     if (window.__ui16exp) return;
     window.__ui16exp = 1;
     document.addEventListener("click", function (e) {
-      var b = e.target && e.target.closest && e.target.closest("#bExp,#exGo");
+      /* إعدادات التصدير بتتطبق لما النافذة تفتح بس. قبل كده كانت بتتطبق كمان بعد
+         الضغط على «ابدأ التصدير»، فكانت بترجّع «تصدير جزء فقط» لأول ما المستخدم
+         يعلّمها ويكتب المدى — التصدير كان بيطلع المشروع كله بدل المقطع. */
+      var b = e.target && e.target.closest && e.target.closest("#bExp");
       if (!b) return;
       [120, 450, 900, 1500].forEach(function (t) { setTimeout(applyExport, t); });
     }, true);
