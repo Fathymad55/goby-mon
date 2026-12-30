@@ -71,6 +71,19 @@ function createWin(){
     setTimeout(()=>stGo("fallback-15s"),15000);
   }
   win.webContents.setWindowOpenHandler(({url})=>{try{if(/^https?:/i.test(url))shell.openExternal(url)}catch(e){}return {action:"deny"}});
+  /* قبل الإغلاق: بناخد المشروع من الصفحة ونكتبه على القرص، بمهلة قصيرة
+     عشان نافذة معلّقة ما تمنعش الإغلاق. */
+  let closing=false;
+  win.on("close",(e)=>{
+    if(closing)return;
+    closing=true;
+    e.preventDefault();
+    const done=()=>{try{win.destroy()}catch(_){}};
+    const grab=win.webContents.executeJavaScript(
+      "(window.S&&window.S.clips&&window.S.clips.length&&typeof ser===\"function\")?ser():null",true);
+    Promise.race([grab.then(t=>{if(t)autoWrite(t)}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
+      .then(done,done);
+  });
   win.on("closed",()=>{win=null});
 }
 app.whenReady().then(()=>{
@@ -355,6 +368,28 @@ ipcMain.handle("proj-save-as",guarded(async(e,{text,data,name})=>{
   return {ok:true,path:r.filePath};
  }catch(err){return {ok:false,err:String(err&&err.message||err)}}
 }));
+/* ===== الحفظ التلقائي على القرص =====
+   localStorage بيفضل في الذاكرة لحد ما كروميوم يفضّيها، فإغلاق مفاجئ (انهيار،
+   End Task، انقطاع كهربا) بيضيّع الشغل. هنا بنكتب نفس المشروع في ملف حقيقي
+   جوّه userData، بكتابة ذرّية (tmp ثم rename) عشان الملف ميتبقاش نصه مكتوب. */
+function autoFile(){return path.join(app.getPath("userData"),"autosave.gobymon")}
+function autoWrite(text){
+ try{
+  if(!text||text.length<64)return false;
+  const f=autoFile(),tmp=f+".tmp";
+  fs.writeFileSync(tmp,text);
+  fs.renameSync(tmp,f);
+  return true;
+ }catch(e){return false}
+}
+/* قراءة متزامنة للـpreload قبل أي سكربت في الصفحة */
+ipcMain.on("gm-autosave-read",(e)=>{
+ let text=null,ts=0;
+ try{const f=autoFile();if(fs.existsSync(f)){text=fs.readFileSync(f,"utf8");ts=fs.statSync(f).mtimeMs}}catch(err){}
+ try{e.returnValue={path:autoFile(),text,ts}}catch(err){}
+});
+ipcMain.handle("gm-autosave-write",(e,{text}={})=>({ok:autoWrite(text),path:autoFile()}));
+
 ipcMain.handle("proj-save-to",guarded(async(e,{text,data,path:p})=>{
  try{
   if(!p)return {ok:false,err:"no path"};
