@@ -797,7 +797,10 @@ function mount(){
   var tl=document.getElementById("tlbar");
   if(tl&&!document.getElementById("bNarrTl")){
    var t=document.createElement("button");
-   t.id="bNarrTl";t.type="button";t.textContent="🎙 تعليق صوتي";
+   t.id="bNarrTl";t.type="button";
+   /* الإيموجي في <span> لوحده: قاموس الترجمة بيطابق عقدة النص كاملة بعد trim،
+      فـ«🎙 تعليق صوتي» عمرها ما هتتطابق مع مفتاح «تعليق صوتي». */
+   t.innerHTML='<span aria-hidden="true">🎙</span> تعليق صوتي';
    t.title="تسجيل تعليق مباشر أو توليد صوت من نص";
    t.onclick=open;
    var anchor=document.getElementById("bAfx");
