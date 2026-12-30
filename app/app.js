@@ -1081,11 +1081,18 @@ $("#bInsp").onclick=()=>{const el=$("#insp");if(!el)return;
  toast(L.length>1?("خصائص "+L.length+" عنصر محدد"):("خصائص: "+(label?label(c):"العنصر")+" — البداية "+c.start.toFixed(2)+"ث · المدة "+c.dur.toFixed(2)+"ث"))};
 // ================= INSPECTOR =================
 function opt(obj,cur,fn){return Object.entries(obj).map(([k,v])=>`<option value="${k}" ${k===cur?"selected":""}>${fn?fn(v):v}</option>`).join("")}
-let _inspQ=false,_inspPend=false;
+let _inspQ=false,_inspPend=false,_inspReplay=false;
 function insp(){
+ if(_inspReplay)return; /* تمريرة الموديولات: الأساس بيقف هنا عشان مايبنيش تاني */
  if(_inspQ){_inspPend=true;return}
  _inspQ=true;
- requestAnimationFrame(()=>{_inspQ=false;try{_inspBuild()}catch(e){}if(_inspPend){_inspPend=false;insp()}});
+ requestAnimationFrame(()=>{_inspQ=false;try{_inspBuild()}catch(e){}
+  /* البناء بقى مؤجّل لـrAF، والموديولات (تصحيح ثانوي/HDR/مبادئ الأنيمشن/عزل الشخص/مسار حركة...)
+     بتلفّ insp وبتضيف قسمها بعد ما الأساس يرجع — يعني كانت بتحط القسم على اللوحة القديمة
+     والبناء الجديد بيمسحه في نفس الفريم، فمكانش بيظهر للمستخدم. هنا بنعيد تشغيل السلسلة
+     بعد البناء والأساس واقف، فأقسام الموديولات تفضل ظاهرة على اللوحة الجديدة. */
+  try{_inspReplay=true;window.insp()}catch(e){}finally{_inspReplay=false}
+  if(_inspPend){_inspPend=false;insp()}});
 }
 
 let _inspBuilt=false;

@@ -82,6 +82,11 @@
    d[i+3]=al;
   }
   try{mx.putImageData(img,0,0)}catch(e){return orig.apply(this,arguments)}
+  /* الكليب الأصلي بيترسم الأول بجودة كاملة، وبعدها النسخة المصحّحة بتتركّب فوقه.
+     قبل كده ما كانش بيترسم خالص، فالبكسلات اللي برّه النطاق كانت بتطلع شفافة
+     (الماسك بيحط ألفا 0) — يعني تفعيل التصحيح كان بيمسح الكليب كله ما عدا شريحة لون واحدة.
+     ده كان بيخالف وصف الأداة نفسه إن باقي الصورة ما بتتغيّرش. */
+  try{orig.call(this,ctx,c,t,w,h,dt)}catch(e){}
   ctx.save();
   try{ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="low";ctx.drawImage(M,0,0,w,h)}catch(e){}
   ctx.restore();

@@ -73,10 +73,15 @@
  function ui(){
   if(typeof insp!=="function"||insp.__a12)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){let c=null;try{c=sel()}catch(e){}if(!c||c.type==="audio"||c.type==="fx"||c.type==="cap")return;
    const el=document.querySelector("#insp");if(!el||el.querySelector("#a12box"))return;const S=c.p.a12||{};
-   const sl=(k,lab,mn,mx,st)=>`<label>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-a12="${k}" value="${S[k]??DEF[k]}">`;
+   /* من غير حركة مختارة مفيش قيم بتتطبق أصلاً (التقييم بيحتاج البريست)، فالسلايدرات
+      كانت بتتحرك والنتيجة صفر من غير أي رسالة. بقت مقفولة بشكل ظاهر مع سبب مكتوب،
+      وأول ما المستخدم يختار حركة بتتفتح وبتشتغل عادي. */
+   const hasK=!!S.k;
+   const sl=(k,lab,mn,mx,st)=>`<label${hasK?"":' style="opacity:.5"'}>${lab}</label><input type="range" min="${mn}" max="${mx}" step="${st}" data-a12="${k}" value="${S[k]??DEF[k]}"${hasK?"":" disabled"}>`;
    const opts=Object.keys(PRE).map(k=>`<option value="${k}" ${S.k===k?"selected":""}>${PRE[k].n}</option>`).join("");
-   el.insertAdjacentHTML("beforeend",`<details id="a12box" ${S.k?"open":""} style="border:1px solid #444;border-radius:8px;padding:6px;margin:6px 0"><summary>مبادئ الأنيمشن (حركة جاهزة بالفيزياء)</summary>
+   el.insertAdjacentHTML("beforeend",`<details id="a12box" ${S.k?"open":""} style="border:1px solid #444;border-radius:8px;padding:6px;margin:6px 0"><summary>مبادئ الأنيمشن (حركة جاهزة بالفيزياء)${hasK?"":' <span style="color:#ffd166">— اختار حركة الأول</span>'}</summary>
     <label>حركة <select id="a12k" style="width:auto"><option value="">— من غير —</option>${opts}</select></label>
+    ${hasK?"":'<div id="a12why" style="margin:6px 0;padding:6px 8px;border:1px solid #ffd16666;border-radius:6px;background:#ffd16614;color:#ffd166;font-size:11px;line-height:1.7">السلايدرات دي بتعدّل الحركة المختارة، فمقفولة لحد ما تختار حركة من القائمة فوق.</div>'}
     ${sl("amp","المسافة/الحجم",.3,2,.05)}${sl("ex","مبالغة (exaggeration)",.3,2,.05)}${sl("sq","ضغط وتمدد (squash/stretch)",0,1.5,.05)}${sl("an","توقّع (anticipation)",0,1,.05)}${sl("ft","متابعة وتجاوز (follow-through)",0,1,.05)}${sl("ar","قوس الحركة (arc)",0,1,.05)}${sl("sec","حركة ثانوية (secondary)",0,1,.05)}${sl("sp","التوقيت/السرعة (timing)",.3,3,.05)}${sl("d0","تأخير البداية (ثانية)",0,5,.1)}
     <small>بتتطبق على أي نوع مقطع وبتتجمع مع الحركات والكيفريمز اللي موجودة. الضغط والتمدد على مركز العنصر، فمع القفز والسقوط بيتعوّض تقريبي.</small></details>`);
    el.querySelector("#a12k").onchange=e=>{snap();if(!e.target.value)delete c.p.a12;else c.p.a12=Object.assign({},c.p.a12||{},{k:e.target.value});req();insp()};

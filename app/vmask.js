@@ -5,10 +5,12 @@
  const VM={};let segP=null;
  const MPB=(window.MP_BASE||"./vendor/mp/");
  const AW=384;
+ /* النموذج بيجي من mpLoad (mp.js) اللي بيجرّب مسارين للـwasm: ./vendor/mp و ./vendor/mp/wasm.
+    قبل كده هنا كان بنا يبني الـFilesetResolver من MPB+"wasm" بس — والفولدر ده مش موجود في
+    الشحنة الحالية (الملفات في vendor/mp مباشرة)، فالتحليل كان بيفشل دايمًا برسالة "undefined". */
  async function getSeg(){if(segP)return segP;
-  segP=(async()=>{const {M}=await mpLoad();const fs=await M.FilesetResolver.forVisionTasks(MPB+"wasm");
-   return await M.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:MPB+"selfie_segmenter.tflite"},runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true})})()
-   .catch(e=>{segP=null;throw new Error("تعذر تحميل نموذج العزل: "+e.message)});return segP}
+  segP=(async()=>{const r=await mpLoad();return r.seg})()
+   .catch(e=>{segP=null;throw new Error("تعذر تحميل نموذج العزل: "+((e&&(e.message||e.type))||e||"خطأ غير معروف"))});return segP}
  const srcT=(c,lt)=>{const sp=c.p.speed||1;return c.p.rev?(c.p.in||0)+Math.max(0,c.dur-lt)*sp:lt*sp+(c.p.in||0)};
  async function seek(v,t){if(Math.abs(v.currentTime-t)<.001)return;await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=t;setTimeout(f,2000)})}
  async function analyze(c,o){o=o||{};
