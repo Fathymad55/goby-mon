@@ -7618,7 +7618,7 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
 (function(){
  let ff=null,loading=null;const B="vendor/ffmpeg/";
  /* الـcore (٣٢ ميجا) بقى من CDN بكاش سنة كاملة؛ الملف md5 مطابق للنسخة اللي كانت جوّه البناء */
- const FFC=["https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/","https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"];
+ const FFC=["core/","https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/","https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/"];
  function sc(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("load "+src));document.head.appendChild(s)})}
  async function load(onmsg){
   if(ff)return ff;if(loading)return loading;
@@ -8754,7 +8754,7 @@ window.OTRK=(function(){
   if(T)return T;
   status("بيحمّل محرك التفريغ…");
   /* مكتبة transformers + wasm الـonnxruntime بيتحملوا من CDN (٩٠٠ كيلو + ٢١.٦ ميجا)، والموديل نفسه (٨٩.٧ ميجا) جوّه البرنامج عشان التفريغ يشتغل من غير نت */
-  const AB=window.ASR_BASE||"https://goby-app.pages.dev/asr/";
+  const AB=window.ASR_BASE||"./vendor/asr/";
   try{ T=await import(AB+"transformers.min.js") }catch(e){ T=await import("./vendor/asr/transformers.min.js") }
   T.env.allowRemoteModels=false; T.env.allowLocalModels=true;
   T.env.localModelPath="vendor/asr/"; T.env.backends.onnx.wasm.wasmPaths=AB;

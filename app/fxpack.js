@@ -377,7 +377,7 @@ window.FXPACK=[
    الملفات مش جوّه التطبيق، فحجم المثبّت أقل ١٦٧ ميجا. لو النت قطع، العنصر بيفضل
    بيحاول يجيب الملف من نفس الرابط وبيظهر للمستخدم إنه مش متاح بدل ما البرنامج يقع. */
 ;(function () {
-  var B = 'https://goby-app.pages.dev/';
+  var B = 'assets/fxpack/';
   if (!window.FXPACK) return;
   window.FXPACK.forEach(function (it) {
     ['file', 'thumb'].forEach(function (k) {

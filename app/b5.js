@@ -871,7 +871,7 @@ window.MODELS3D=[{"id": "bld-house-01", "ar": "بيت صغير", "category": "bu
      if(!window.FFmpegWASM){
        await new Promise(function(ok,no){ const sc=document.createElement('script'); sc.src=B+'ffmpeg.js'; sc.onload=ok; sc.onerror=function(){no(new Error('ffmpeg_script_load_failed'));}; document.head.appendChild(sc); });
      }
-     const FFC=['https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/','https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/'];
+     const FFC=['core/','https://unpkg.com/@ffmpeg/core@0.12.10/dist/umd/','https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/umd/'];
      let err=null;
      for(const base of FFC){
        const f=new FFmpegWASM.FFmpeg();

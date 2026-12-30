@@ -65,7 +65,7 @@
   if(T)return T;
   status("بيحمّل محرك التفريغ…");
   /* مكتبة transformers + wasm الـonnxruntime بيتحملوا من CDN (٩٠٠ كيلو + ٢١.٦ ميجا)، والموديل نفسه (٨٩.٧ ميجا) جوّه البرنامج عشان التفريغ يشتغل من غير نت */
-  const AB=window.ASR_BASE||"https://goby-app.pages.dev/asr/";
+  const AB=window.ASR_BASE||"./vendor/asr/";
   try{ T=await import(AB+"transformers.min.js") }catch(e){ T=await import("./vendor/asr/transformers.min.js") }
   T.env.allowRemoteModels=false; T.env.allowLocalModels=true;
   T.env.localModelPath="vendor/asr/"; T.env.backends.onnx.wasm.wasmPaths=AB;
