@@ -3651,3 +3651,93 @@ window.GM_I18N_RULES = [
   R.unshift(['^البريسيت «(.+?)» اتطبق$', 'البريسيت «$1» اتطبق', 'Preset «@1» applied']);
   R.unshift(['^بريسيت «(.+?)»$', 'بريسيت «$1»', 'Preset «@1»']);
 })();
+
+/* ==== delta جولة ٣ على 98ff958: لوحة البريسيت/الكاميرا + قايمة الكليك اليمين + قواعد تركيب ==== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var ADD = {
+  'تأثيرات تناسب «العنصر»': 'Effects for «element»',
+  'نسخة فوقه (Ctrl+D)': 'Copy above it (Ctrl+D)',
+  'ترتيب الطبقات': 'Layer order',
+  'تحديد المدة...': 'Set duration...',
+  'نسخ الخصائص (حجم + موضع + مدة)': 'Copy properties (size + position + duration)',
+  'تكرار بعده مباشرة': 'Duplicate right after it',
+  'إضافة مؤثر بصري': 'Add a visual effect',
+  'ظهور (تلاشي داخل)': 'Appear (fade in)',
+  'اختفاء (تلاشي خارج)': 'Disappear (fade out)',
+  'دخول من اليمين': 'Enter from the right',
+  'دخول من الشمال': 'Enter from the left',
+  'النفاذ (بلور)': 'Dissolve (blur)',
+  'استرجاع الأصل (بدون دخول/خروج)': 'Restore original (no in/out)',
+  'اعمل مجموعة من المحدد': 'Group the selection',
+  'إدراج فجوة عند المؤشر…': 'Insert a gap at the playhead…',
+  'حذف وسد الفراغ في كل المسارات': 'Ripple delete on all tracks',
+  'حذف وسد الفراغ': 'Ripple delete',
+  'قص عند المؤشر': 'Split at playhead',
+  'تحديد المدة': 'Set duration',
+  'نسخ': 'Copy',
+  };
+  for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+  /* قواعد لازم تسبق القواعد العامة */
+  R.unshift(['^T([0-9]+) · (.+)$', 'T$1 · @2', 'T$1 · @2']);
+  R.unshift(['^◈ (.+)$', '◈ $1', '◈ @1']);
+  R.unshift(['^(\\d+) بريسيت · (\\d+) طبقة$', '$1 بريسيت · $2 طبقة', '$1 presets · $2 layers']);
+  R.unshift(['^عمق المشهد: (.+) → (.+)$', 'عمق المشهد: $1 → $2', 'Scene depth: $1 → $2']);
+  R.unshift(['^(.+) خارج$', '$1 خارج', '$1 out']);
+  R.unshift(['^(.+) ارتدادي$', '$1 ارتدادي', '$1 back']);
+  R.unshift(['^(.+) مرن$', '$1 مرن', '$1 elastic']);
+  R.unshift(['^(.+) ناعم$', '$1 ناعم', '$1 smooth']);
+  R.unshift(['^(.+) خطي$', '$1 خطي', '$1 lin']);
+  /* تصحيح المسافة في قوالب «…: $1» اللي اتسلّمت في باتش التوستات */
+  for (var i = 0; i < R.length; i++) {
+    for (var j = 1; j <= 2; j++) {
+      if (typeof R[i][j] === 'string') R[i][j] = R[i][j].replace(/^([^:]{1,40}):\$1$/, '$1: $1');
+    }
+  }
+})();
+
+/* ==== delta جولة ٣: لوحة البريسيت + الكاميرا + ستايلات الخطوط (37) ==== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var ADD = {
+  '⧉ نسخة فوق الأصل (Ctrl+D)': '⧉ Copy above the original (Ctrl+D)',
+  '◐ دمج وطمس': '◐ Merge and blur',
+  'وضع الدمج مع اللي تحته': 'Blend mode with what is beneath',
+  'طمس (Blur)': 'Blur',
+  'موشن بلور (على الحركة)': 'Motion blur (on the motion)',
+  'موشن بلور = تمويه اتجاهي بيتحسب من سرعة العنصر نفسه (حركة/كي فريمز/انتقال). 0 = مقفول.': 'Motion blur = directional blur computed from the element\'s own speed (motion/keyframes/transition). 0 = off.',
+  '◆ كي فريم': '◆ Keyframe',
+  'لسه مفيش مفاتيح على المعاملات — حط مفتاح، اتحرك في الزمن، غيّر القيمة، وهيتعمل مفتاح تاني تلقائي.': 'No keys on the parameters yet — set a key, move in time, change the value, and a second key is created automatically.',
+  'اربط بالأب': 'Link to parent',
+  'افك الربط': 'Unlink',
+  'لوحة': 'Palette',
+  'قلم': 'Pen',
+  'بريسيتس الكاميرا': 'Camera presets',
+  'عمق المشهد: 0 → 0': 'Scene depth: 0 → 0',
+  'Duration (ث، 0 = طول المشروع)': 'Duration (s, 0 = project length)',
+  'المسافة ×': 'Distance ×',
+  'الزاوية °': 'Angle °',
+  'اقتراحات لمشهدك ده (مش قايمة ثابتة):': 'Suggestions for this scene (not a fixed list):',
+  '5 طبقات — الطيران بينهم بيكشف البارالاكس': '5 layers — flying between them reveals the parallax',
+  '5 طبقات — اتجاه معاكس لنفس الإحساس': '5 layers — the opposite direction for the same feel',
+  'حركة تنفّس بين القريب والبعيد': 'A breathing move between near and far',
+  'هزة خفيفة بتدي إحساس كاميرا حقيقية مش جرافيك': 'A light shake that feels like a real camera, not graphics',
+  'بوب رأسية بسيطة — إحساس كاميرا محمولة': 'A simple vertical bob — handheld camera feel',
+  'استقرار على العنصر — نهاية نضيفة': 'Settles on the element — a clean ending',
+  'بعد هادي عن الكارت في الآخر': 'A calm pull away from the card at the end',
+  'العنصر المركّز عليه بيلف حواليه — بيدي إحساس مجسّم': 'The focused element orbits — gives a 3D feel',
+  'المكتبة كاملة:': 'Full library:',
+  'مسح الحركة': 'Clear motion',
+  'إعدادات البريسيت': 'Preset settings',
+  'المدة': 'Duration',
+  'التسارع': 'Easing',
+  'عنوان إنجليزي': 'English headline',
+  'عنوان عريض قوي': 'Bold impact',
+  'اقتباس سيرِف': 'Serif quote',
+  'خط سكريبت': 'Script accent',
+  'خط تقني ثابت': 'Tech mono',
+  'عنوان بوسترات': 'Poster slab',
+  };
+  for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
+})();
