@@ -39,7 +39,7 @@
   /* ================================================================
    * ٠) الستايل
    * ================================================================ */
-  var css = document.createElement('style');
+  var css = document.getElementById('tlcamCss') || document.createElement('style');
   css.id = 'tlcamCss';
   css.textContent = `
 /* (٤) السكرول نفسه شمال-يمين زي باقي البرنامج: 0 = بداية المشروع على الشمال */
@@ -80,9 +80,27 @@ html body #tl #tlbar{flex-wrap:nowrap!important;height:34px!important;min-height
   overflow:hidden!important;align-items:center!important;row-gap:0!important;padding-top:0!important;padding-bottom:0!important}
 html body #tl #tlbar>button{flex:0 0 auto!important;height:26px!important;min-height:26px!important;max-height:26px!important;
   padding:0 8px!important;font-size:11.5px!important;line-height:1!important;white-space:nowrap!important;margin:0 1px!important}
-html body #tl #tlbar>button .tlb{font-size:11.5px!important;line-height:1!important}
+html body #tl #tlbar>button .tlb{font-size:11.5px!important;line-height:1!important;white-space:nowrap!important;
+  overflow:visible!important;text-overflow:clip!important}
+/* كل زر في سطر واحد: أيقونة + اسم جنب بعض — مفيش لف ولا قطع للنص */
+/* display من غير !important عشان أي زر طاويه التطبيق بـdisplay:none!important يفضل مطوي */
+html body #tl #tlbar>button{display:inline-flex;align-items:center!important;justify-content:center!important;gap:3px!important}
 html body #tl #tlbar #zoom{flex:0 1 118px!important;min-width:64px!important;height:18px!important;margin:0 2px!important}
 html body #tl #tlbar #cnt{flex:0 0 auto!important;font-size:10.5px!important;white-space:nowrap!important}
+html body #tl #tlbar.tcamTight{gap:1px!important}
+html body #tl #tlbar.tcamTight>button{padding:0 4px!important;font-size:11px!important;margin:0!important}
+html body #tl #tlbar.tcamTight>button .tlb{font-size:11px!important}
+html body #tl #tlbar.tcamTight #zoom{flex:0 0 46px!important;min-width:46px!important}
+/* وضع مضغوط أكتر (بس الأسماء لسه ظاهرة): أيقونات أصغر وحشو أقل */
+html body #tl #tlbar.tcamNano{gap:0!important}
+html body #tl #tlbar.tcamNano>button{padding:0 3px!important;font-size:10.5px!important;margin:0!important}
+html body #tl #tlbar.tcamNano>button .tlb{font-size:10.5px!important}
+html body #tl #tlbar.tcamNano>button svg,html body #tl #tlbar.tcamNano>button .ic{width:15px!important;height:15px!important}
+html body #tl #tlbar.tcamNano #zoom{flex:0 0 40px!important;min-width:40px!important}
+html body #tl #tlbar>button.tcamIcon{padding:0 5px!important;min-width:26px!important}
+html body #tl #tlbar>button.tcamIcon .tlb{display:none!important}
+/* زر − و + الأيقونة نفسها هي الرمز، فمش محتاجين اسم مكرر جنبها */
+html body #tl #tlbar #bZo .tlb,html body #tl #tlbar #bZi .tlb{display:none!important}
 html body #tl #tlbar>button.tcamOff,html body #tl #tlbar>span.tcamOff,html body #tl #tlbar>input.tcamOff{display:none!important}
 html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;font-size:14px!important;font-weight:800!important}
 #tlCamMore{position:fixed;z-index:80;background:#1b1f29;border:1px solid #39405a;border-radius:11px;
@@ -100,7 +118,7 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
 /* شريط موجة صوت كليب الفيديو (تحت المصغرات) */
 #lanes .clip.haswv{--wv:1}
 `;
-  (document.body || document.head).appendChild(css);
+  if (!css.parentNode) (document.body || document.head).appendChild(css);
 
   /* ================================================================
    * ١) السكرول: LTR + ضمان إننا بنبدأ من 0:00
@@ -450,13 +468,24 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
 
   function layoutBar() {
     if (!bar || !bar.children.length) return;
-    /* نخلّي الستايل بتاعنا آخر حاجة في الصفحة، عشان يغلب أي قاعدة بتتضاف بعده */
-    try { if (css.parentNode) document.body.appendChild(css); } catch (e) {}
     HID = [];
+    bar.classList.remove('tcamTight', 'tcamNano');
+    /* النص اللي لسه node خام جوه الزرار بيتحوّل span.tlb عشان ينفع يتخبّى في وضع الأيقونة */
+    barKids().forEach(function (el) {
+      if (el.tagName !== 'BUTTON') return;
+      [].slice.call(el.childNodes).forEach(function (n) {
+        if (n.nodeType === 3 && n.textContent.trim()) {
+          var sp = document.createElement('span');
+          sp.className = 'tlb';
+          sp.textContent = n.textContent;
+          el.replaceChild(sp, n);
+        }
+      });
+    });
     /* ١) كل حاجة ظاهرة (ما عدا اللي التطبيق نفسه طاويه) */
     barKids().forEach(function (el) {
       if (el.id === 'tlMore') return;
-      el.classList.remove('tcamOff'); delete el.dataset.tlcamHide;
+      el.classList.remove('tcamOff', 'tcamIcon'); delete el.dataset.tlcamHide;
     });
     var moreBtn = document.getElementById('tlMore');
     if (moreBtn) moreBtn.classList.add('tcamOff');
@@ -482,21 +511,54 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
       return true;
     };
 
-    /* ٢) نشيل الأقل أهمية بالتدريج */
-    for (var i = 0; i < DROP.length && !fits(); i++) hide(document.getElementById(DROP[i]));
-    /* ٣) لو لسه: أي زر مش من الأساسيات */
+    /* ٢) مش داخل؟ نضيّق المسافات الأول (نفس الأزرار، مساحة أقل) */
+    if (!fits()) bar.classList.add('tcamTight');
+    /* ٣) لسه؟ الأزرار اللي ليها أيقونة تبقى أيقونة بس (الأداة ظاهرة، الاسم في التلميح) */
+    /* ٢ب) لسه مش داخل؟ نضيّق أكتر: أيقونات أصغر وحشو أقل — الأسماء تفضل ظاهرة */
+    if (!fits()) bar.classList.add('tcamNano');
+    var hasIcon = function (el) { return !!(el.querySelector && el.querySelector('svg, .ic')); };
+    /* الأقل استخداماً الأول في وضع الأيقونة، عشان الأساسيات تفضل باسمها */
+    var ICON_ORDER = ['bMark', 'bAst', 'bDraw', 'bGrp', 'bUng', 'bAfx', 'bDup', 'bDel',
+                      'bRip', 'bTR', 'bTL', 'bKeys', 'bSnapT', 'bSplit', 'bAddA', 'bAddV',
+                      'bFit', 'bZi', 'bZo'];
     if (!fits()) {
+      ICON_ORDER.forEach(function (id) {
+        if (fits()) return;
+        var el = document.getElementById(id);
+        if (!el || el.parentNode !== bar || !hasIcon(el)) return;
+        el.classList.add('tcamIcon');
+      });
       barKids().forEach(function (el) {
-        if (!fits() && KEEP.indexOf(el.id) < 0) hide(el);
+        if (fits()) return;
+        if (el.id === 'tlMore' || !hasIcon(el)) return;
+        el.classList.add('tcamIcon');
       });
     }
-    /* ٤) آخر حل: زوم/عدد العناصر كمان (الأساسيات الحقيقية بس تفضل) */
+    /* ٣ب) عدّاد العناصر: نخبّي الكلمة ونسيب الرقم */
+    var cn = document.getElementById('cnt');
     if (!fits()) {
-      ['bFit', 'bKeys', 'cnt', 'zoom'].forEach(function (id) { if (!fits()) hide(document.getElementById(id)); });
+      if (cn && !cn.dataset.tcamNum) {
+        cn.dataset.tcamFull = cn.textContent;
+        cn.textContent = String((S.clips || []).length);
+        cn.dataset.tcamNum = '1';
+      }
+    } else if (cn && cn.dataset.tcamNum) {
+      cn.textContent = cn.dataset.tcamFull || cn.textContent;
+      delete cn.dataset.tcamNum; delete cn.dataset.tcamFull;
+    }
+    /* ٤) القائمة «⋯» للحالات الأصغر من 1366 بس (المستخدم طالب كل أداة ظاهرة فوق كده) */
+    if (!fits() && window.innerWidth < 1366) {
+      for (var i = 0; i < DROP.length && !fits(); i++) hide(document.getElementById(DROP[i]));
+      if (!fits()) {
+        barKids().forEach(function (el) { if (!fits() && KEEP.indexOf(el.id) < 0) hide(el); });
+      }
+      if (!fits()) ['bFit', 'bKeys', 'zoom'].forEach(function (id) { if (!fits()) hide(document.getElementById(id)); });
     }
     /* ٥) زر «⋯» بيظهر بس لو فيه حاجة جوه القائمة */
     if (moreBtn) moreBtn.classList.toggle('tcamOff', !HID.length);
   }
+
+  window.tcamLayout = layoutBar;   /* نقطة نداء للاختبار اليدوي من الـ console */
 
   var panel = null;
   function closeMore() {

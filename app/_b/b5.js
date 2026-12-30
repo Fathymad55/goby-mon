@@ -11340,6 +11340,7 @@ window.CAM3=CAM3;
     var w=null; try{ w=GMS&&GMS.get&&GMS.get('panel.inspW') }catch(e){}
     if(!w){ try{ w=parseInt(localStorage.getItem('gmInspW'))||0 }catch(e){} }
     if(w)setW(w);
+    try{var _old=document.getElementById('gmResCss'); if(_old&&_old.parentNode)_old.parentNode.removeChild(_old)}catch(_e){}
     var st=document.createElement('style'); st.id='gmResCss';
     st.textContent=
      '@media(min-width:821px){'+
