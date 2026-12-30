@@ -31,7 +31,8 @@ const STED={
    get(){return this.__stF||""},
    set(v){
     let s=String(v==null?"":v);
-    const w=+(this.__stP&&this.__stP.wgt)||100;
+    const src=(STED.cur&&STED.cur.wgt!=null)?STED.cur:(this.__stP||null);
+    const w=+(src&&src.wgt)||100;
     if(w!==100){
      let hit=0;
      s=s.replace(/(^|[\s,])([1-9]00)(?=\s+\d)/,function(m,a,n){hit=1;return a+Math.round(Math.max(100,Math.min(900,+n*w/100)))});
@@ -40,6 +41,25 @@ const STED={
     }
     this.__stF=s;d.set.call(this,s);
    }});
+ },
+ /* كانفس الأداة الداخلية (تكستشر/كاش نص) بيتصنع جوه الرسم، فبناخده بالاعتراض ده
+    عشان الوزن يوصل لكل نص بترسمه الأداة، مش الكانفس الرئيسي بس. */
+ cur:null,
+ watch(){
+  if(STED.__w)return;STED.__w=1;
+  try{
+   const ce=document.createElement.bind(document);
+   document.createElement=function(tag,o){
+    const el=ce(tag,o);
+    try{
+     if(String(tag).toLowerCase()==="canvas"&&el&&!el.__stWatch){
+      el.__stWatch=1;const gc=el.getContext.bind(el);
+      el.getContext=function(){const c=gc.apply(el,arguments);try{if(c&&!c.__stFont)STED.hook(el,STED.cur)}catch(e){}return c};
+     }
+    }catch(e){}
+    return el;
+   };
+  }catch(e){}
  },
  /* ---------- ٢) نص جديد على التايم لاين ---------- */
  lum(c){
@@ -148,7 +168,10 @@ try{
  STC.reg=function(def){
   if(def&&typeof def.render==="function"&&!def.__stedR){
    const r=def.render;
-   def.render=function(cv,p,t,st){try{STED.hook(cv,p)}catch(e){}return r.call(this,cv,p,t,st)};
+   def.render=function(cv,p,t,st){
+    try{STED.watch();STED.cur=p;STED.hook(cv,p)}catch(e){}
+    try{return r.call(this,cv,p,t,st)}finally{STED.cur=p}
+   };
    def.__stSrc=String(r);def.__stedR=1;
   }
   if(def&&typeof def.ui==="function"&&!def.__stedU){
@@ -158,4 +181,26 @@ try{
   }
   return _reg(def);
  };
+ /* الأدوات اللي اتسجلت قبل ما الملف يتحمّل (زي اللي متحزّمة في b6) مش هتلتقط
+    اللفّ فوق، فبنلفّها هنا مرة واحدة، وبعد كده كل تسجيل جديد بياخد اللفّ من فوق. */
+ STED.retro=function(){
+  try{
+   const ids=(STC.order||[]).slice();
+   for(const id of ids){
+    const d=STC.tools[id];if(!d||d.__stedR&&d.__stedU)continue;
+    if(typeof d.render==="function"&&!d.__stedR){
+     const r=d.render;
+     d.render=function(cv,p,t,st){try{STED.watch();STED.cur=p;STED.hook(cv,p)}catch(e){}return r.call(this,cv,p,t,st)};
+     d.__stSrc=String(r);d.__stedR=1;
+    }
+    if(typeof d.ui==="function"&&!d.__stedU){
+     const u=d.ui;
+     d.ui=function(h,ctx){u.call(this,h,ctx);try{STED.panel(h,ctx,d)}catch(e){}};
+     d.__stedU=1;
+    }
+   }
+  }catch(e){}
+ };
+ STED.retro();
+ try{setInterval(STED.retro,2000)}catch(e){}
 }catch(e){}
