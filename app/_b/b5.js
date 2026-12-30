@@ -11656,7 +11656,7 @@ window.CAM3=CAM3;
       seen[t]=1;
     });
     /* أيقونة لأي أمر من غير أيقونة (أوامر بتيجي من موديولات الغلاف) */
-    var PIC=[[/قص|split/i,'split'],[/وسد|ripple/i,'rip'],[/فوقه|فوق الأصل|above it/i,'copy'],[/ترتيب الطبقات|layer order/i,'props'],[/مجموعة|group/i,'plus'],[/استرجاع|restore/i,'rev'],[/حذف|delete/i,'del']];
+    var PIC=[[/قص|split/i,'split'],[/وسد|ripple/i,'rip'],[/فوقه|فوق الأصل|above it/i,'exp'],[/ترتيب الطبقات|layer order/i,'props'],[/مجموعة|group/i,'plus'],[/استرجاع|restore/i,'rev'],[/حذف|delete/i,'del']];
     [].forEach.call(cm.querySelectorAll('button'),function(b){
       if(b.querySelector('svg'))return;
       var sp=b.querySelector('span'); if(!sp)return;
