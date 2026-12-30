@@ -3180,6 +3180,13 @@ function staticScene(){
  }catch(e){_statV=false}
  return _statV;
 }
+/* بصمة الفريم: البصمة كانت نص طويل بيتقص عند ٦٠٠٠ حرف، فتعديل كليب في آخر مشروع
+   كبير ما كانش بيوصل للشاشة. بقت رقم ٣٢ بيت محسوب على نفس النص — الطول ما بيفرقش. */
+function _sigHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
+/* JSON آمن للبصمة: لو الحقل فيه مرجع دايرة (مش المفروض، بس لو حصل) البصمة تتغيّر كل مرة
+   بدل ما تفضل ثابتة وتخفي التعديل. */
+let _sjN=0;
+function _sj(o){try{return o==null?"":JSON.stringify(o)}catch(e){return "!"+(++_sjN)}}
 function renderNow(){
  /* مفيش إعادة رسم لو مفيش تغيير فعلي */
  const _sc=sel();
@@ -3192,8 +3199,18 @@ function renderNow(){
     التشغيل (التشغيل بيرسم كل فريم مهما كانت البصمة). فحسابها كل فريم كان شغل ضايع:
     لفة على كل الكليبات + ٣ JSON.stringify لكل كليب ظاهر = كلام جاهز للـGC ٣٠ مرة
     في الثانية (كانت ٦.٧٪ من وقت الـmain thread في التشغيل). */
- let _clipSig="";try{if(!S.playing){const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+JSON.stringify(c.p||{})+":"+JSON.stringify((c.st&&c.st.params)||{})+":"+JSON.stringify(c.kf||{}))}_clipSig=_a.join(";").slice(0,6000)}}catch(e){}
- const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_clipSig;
+ /* الحقول اللي برّه p وst.params وkf كانت بتغيّر الفريم من غير ما تعيد الرسم: القناع،
+    عقد التأثيرات، الفلتر، الانتقالات، بداية/مدة الكليب، لوحة الخلفية، نص الكليب، التلوين،
+    والمسار. كل حقل هنا اتقاس بفريم قبل وفريم بعد (tools/gm-sig-probe.mjs) وطلع بيغيّر
+    البكسلات فعلًا. الحقول اللي بتغيّر رقم بس ومش بتلمس البكسل (اسم الكليب، سرعة، شفافية
+    أعلى الكليب) مش هنا — وجودها كان هيدفع تمن أداء على الفاضي. */
+ let _clipSig="";try{if(!S.playing){const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+_sj(c.p)+":"+_sj(c.st&&c.st.params)+":"+_sj(c.kf)
+  +":"+c.start+","+c.dur+","+c.track+":"+(c.filt||"")+":"+(c.trIn||"")+":"+(c.trOut||"")+":"+(c.trD||"")
+  +":"+(c.pal||0)+":"+(c.text==null?"":c.text)+":"+_sj(c.matte)+":"+_sj(c.fx)+":"+_sj(c.g))}
+  _clipSig=_sigHash(_a.join(";"))}}catch(e){}
+ /* حالة المسارات كمان: عين المسار وسولو وشفافيته ودمجه بيغيّروا الفريم من غير ما يغيّروا كليب. */
+ let _trSig="";try{if(!S.playing){const _b=[];for(const tr of S.tracks)_b.push(tr.id+":"+(tr.hid?1:0)+(tr.solo?1:0)+":"+(tr.op??1)+":"+(tr.blend||""));_trSig=_b.join(",")}}catch(e){}
+ const sig=S.t.toFixed(3)+"|"+S.w+"x"+S.h+"|"+S.clips.length+"|"+(_sc&&_sc.id)+"|"+S.q+"|"+(S.playing?1:0)+"|"+_camSig+"|"+_trSig+"|"+_clipSig;
  if(sig===_rSig&&!S.playing&&!window.__pvDrag&&!window.__pvHover)return;
  /* مشهد ساكن (صور/نص/خلفيات بدون فيديو أو كي فريمات أو أداة استوديو): الصورة
     اللي على الشاشة هي نفسها كل فريم، فإعادة رسمها ٣٠ مرة في الثانية شغل ضايع
