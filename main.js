@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,dialog,ipcMain,session,shell}=require("electron");
+const {app,BrowserWindow,Menu,dialog,ipcMain,session,shell,screen}=require("electron");
 let autoUpdater=null;try{({autoUpdater}=require("electron-updater"))}catch(e){}
 const path=require("path"),fs=require("fs");
 const {spawn,execFile}=require("child_process");
@@ -40,7 +40,17 @@ function monitor(){
 function fromApp(e){try{const u=(e&&e.senderFrame&&e.senderFrame.url)||"";return u.startsWith("file://")}catch(_){return false}}
 function guarded(fn){return (e,...a)=>fromApp(e)?fn(e,...a):({ok:false,err:"blocked"})}
 function createWin(){
-  win=new BrowserWindow({width:1440,height:900,minWidth:1024,minHeight:680,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
+  /* مقاس النافذة: ١٤٤٠×٩٠٠ على شاشة كبيرة، و٩٠٪ من مساحة العمل على شاشة أصغر
+     (لابتوب ١٣٦٦×٧٦٨ كان بياخد نافذة أكبر من شاشته)، ومتمركزة دايمًا.
+     الحد الأدنى بيفضل ١٠٢٤×٦٨٠ — ده أصغر مقاس اتقاس والواجهة عنده كاملة. */
+  let WW=1440,WH=900,MW=1024,MH=680;
+  try{
+    const wa=screen.getPrimaryDisplay().workAreaSize;
+    WW=Math.min(1440,Math.max(900,Math.round(wa.width*0.9)));
+    WH=Math.min(900,Math.max(620,Math.round(wa.height*0.9)));
+    MW=Math.min(1024,wa.width); MH=Math.min(680,wa.height);
+  }catch(e){}
+  win=new BrowserWindow({width:WW,height:WH,minWidth:MW,minHeight:MH,center:true,backgroundColor:"#0b0e14",title:"Goby mon",frame:false,
     webPreferences:{preload:path.join(__dirname,"preload.js"),contextIsolation:true,nodeIntegration:false,webSecurity:true,spellcheck:false}});
   win.loadFile(path.join(__dirname,"app","index.html"));
   if(SELFTEST){

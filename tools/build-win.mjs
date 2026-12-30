@@ -15,6 +15,12 @@
      release/latest.yml                      المانيفست اللي electron-updater بيقراه
      release/build-info.json                 أحجام + بصمات للتوثيق
 
+   اختبار الميزات اللي بتستخدم WebGL (MediaPipe / إزالة الخلفية / قناع الفيديو):
+   شغّل الحزمة بـ`--use-gl=angle --use-angle=swiftshader`. من غير كده سياق WebGL
+   مش بيتعمل، وImageSegmenter بيرمي Event، والرسالة بتطلع «تعذر تحميل MediaPipe»
+   وهي مشكلة بيئة مش برنامج. اتأكد الأول من: document.createElement('canvas')
+   .getContext('webgl2') !== null.
+
    ffmpeg: البرنامج بيدوّر على resources/ffmpeg/ffmpeg.exe (main.js: ffmpegPath).
    لو مش موجود والسكربت شغال بنت، بينزّل بناء LGPL ساكن ويفك ffmpeg.exe منه بس.
 */
