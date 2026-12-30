@@ -626,3 +626,22 @@ html[data-ui16] body #lib #uiCats .u-cat>span{word-break:normal!important;overfl
 }
 /* صف تابات المكتبة بيلتف بدل ما يتقص */
 html[data-ui16] body #lib #uiTabs{flex-wrap:wrap!important;overflow-x:hidden!important}
+
+/* ---------- 20هـ: خانة المقاس نفسها — «1920» لازم تبان كاملة (كانت clientWidth 38 وscrollWidth 39) ---------- */
+html[data-ui16] body #wstabs #pjW,
+html[data-ui16] body #wstabs #pjH{
+  width:52px!important;min-width:52px!important;max-width:52px!important;
+  padding:0 3px!important;text-align:center!important;
+}
+@media(max-width:1200px){
+  /* المساحة الزيادة (8px) بتتاخد من خانة اسم المشروع، مش من تابات مساحات العمل */
+  html[data-ui16] body #wstabs #pjName{width:112px!important;min-width:88px!important}
+}
+
+/* ---------- 20و: حقول شريط المشروع مش تتضغط على أي عرض ---------- */
+html[data-ui16] body #wstabs #projbar{flex:0 0 auto!important}
+html[data-ui16] body #wstabs #pjFps{width:auto!important;min-width:52px!important}
+html[data-ui16] body #wstabs #pjDur{width:52px!important;min-width:52px!important}
+
+/* ---------- 20ز: عنوان/تاب الخصائص .inspTop .t — «Properties» كاملة ---------- */
+html[data-ui16] body #insp .inspTop .t{min-width:78px!important;white-space:nowrap!important;overflow:visible!important}
