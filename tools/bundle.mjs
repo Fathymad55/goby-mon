@@ -37,7 +37,14 @@ for (const b of Object.keys(ORDER)) {
     process.exitCode = 2; continue;
   }
   const next = bundle(ORDER[b]);
-  if (check) { console.log(`${b}: ${next === old ? 'مطابقة' : 'مختلفة'}`); continue; }
+  if (check) {
+    const same = next === old;
+    console.log(`${b}: ${same ? 'مطابقة' : 'مختلفة'}`);
+    /* --check لازم يرجع كود خروج 1 لو فيه حزمة مختلفة، وإلا البوابة (tools/gate.mjs)
+       هتعدّي وهي فاكرة إن كل حاجة تمام. */
+    if (!same) process.exitCode = 1;
+    continue;
+  }
   if (next !== old) { fs.writeFileSync(file, next); console.log(`${b}: اتبنت (${ORDER[b].length} موديول)`); }
   else console.log(`${b}: زي ما هي`);
 }

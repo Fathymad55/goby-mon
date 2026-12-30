@@ -8,10 +8,9 @@
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
-    "start": "electron .",
-    "dist": "node tools/build-win.mjs",
-    "dist:dir": "node tools/build-win.mjs --dir",
-    "release": "node tools/build-win.mjs --publish"
+    "gate": "node tools/gate.mjs",
+    "hooks": "node tools/setup-hooks.mjs",
+    "prepare": "node tools/setup-hooks.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

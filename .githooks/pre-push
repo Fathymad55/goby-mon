@@ -1,0 +1,28 @@
+#!/bin/sh
+# بوابة الدفع — بتمنع دفع أي تعديل في app/*.js من غير ما يتنقل للحزمة app/_b/bN.js.
+#
+# التفعيل مرة واحدة:  npm run hooks     (أو تلقائي مع: npm install)
+# الفحص اليدوي:       node tools/gate.mjs
+#
+# الريبو بيقرا app/_b/b1..b9.js وقت التشغيل. تعديل المصدر لوحده = تعديل مش بيوصل
+# للمستخدم، وده اللي البوابة دي بتمنعه.
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$root" || exit 0
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "✖ الدفع اترفض: node مش موجود، وبوابة المزامنة مش قادرة تشتغل." >&2
+  echo "  ثبّت Node.js وشغّل: npm install" >&2
+  exit 1
+fi
+
+if ! node tools/gate.mjs; then
+  echo "" >&2
+  echo "✖ الدفع اترفض: المصدر (app/*.js) والحزمة (app/_b/bN.js) مش متزامنين." >&2
+  echo "  تعديلك دلوقتي مش هيوصل للمستخدم. عدّل الاتنين، أو:" >&2
+  echo "    node tools/sync-bundle.mjs --fix <اسم-الموديول>" >&2
+  echo "  القاعدة: الحزمة هي الأصل لأنها اللي بتشتغل، والمصدر يتبعها." >&2
+  exit 1
+fi
+
+exit 0
