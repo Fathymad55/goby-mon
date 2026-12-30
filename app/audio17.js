@@ -479,7 +479,7 @@
     };
   }
   /* لما يتغير إعداد الكليب، البافر المحسوب بيتشال */
-  window.GMAUD.clipDirty = function (c) { if (c) { c._adnBuf = null; c._adnKey = null; } };
+  window.GMAUD.clipDirty = function (c) { if (c) { c._adnBuf = null; c._adnKey = null; c._adnBufM = null; c._adnKeyM = null; } };
 
   /* ---------- 2) الخلط للتصدير: نفس منطق b5 + سلسلة المسار ---------- */
   /* b9 بيلفّ renderAudioOffline بطبقة «تطبيع الجهارة» (rawRAO هو اللي جواه).
@@ -538,7 +538,7 @@
         if (c.type !== "audio" && !isVid && !isStu) continue;
         const _tr = S.tracks.find(t => t.id === c.track);
         if (_tr && (_tr.mute || (anySolo && !_tr.solo))) continue;
-        const b = c.type === "audio" ? bufferOf(c) : (isStu ? stBuf.get(c.id) : c.abuf);
+        const b = c.type === "audio" ? bufferOf(c) : (isStu ? stBuf.get(c.id) : (G.mediaBuffer ? G.mediaBuffer(c) : c.abuf));
         if (!b) continue;
         any = true;
         const s = oc.createBufferSource(); s.buffer = b; s.playbackRate.value = c.p.speed || 1;
@@ -654,7 +654,7 @@
     for (const c of S.clips) {
       if (String(c.track) !== String(trackId)) continue;
       if (c.type !== "audio" && !(c.type === "media" && c.abuf)) continue;
-      const b = c.type === "audio" ? bufferOf(c) : c.abuf;
+      const b = c.type === "audio" ? bufferOf(c) : (G.mediaBuffer ? G.mediaBuffer(c) : c.abuf);
       if (!b) continue;
       any = true;
       const s = oc.createBufferSource(); s.buffer = b; s.playbackRate.value = c.p.speed || 1;
@@ -1128,6 +1128,14 @@
           WIRED.set(c.el, rec);
         } catch (e) { continue; }   // العنصر متوصّل قبل كده أو مش قابل للتوصيل
       }
+      /* كليب عليه إزالة ضوضاء/تحسين: صوته بيتشغّل من البافر المعالَج،
+         فعنصر الفيديو لازم يفضل مكتوم وإلا الصوت يتضاعف. */
+      const usesBuf = !!c.p && ((c.p.denoise || 0) > 0 || (c.p.enhance || 0) > 0);
+      if (usesBuf) {
+        try { c.el.muted = true; } catch (e) { }
+        if (c.__gmGain) { try { c.__gmGain.gain.value = 0; } catch (e) { } }
+        continue;
+      }
       try { c.el.muted = false; } catch (e) { }
       if (!c.__gmGain) {
         try { c.__gmGain = a.createGain(); rec.node.connect(c.__gmGain); } catch (e) { continue; }
@@ -1155,4 +1163,96 @@
     };
   }
   G.wireVideo = wire;
+})();
+
+/* =====================================================================
+   الجزء السادس: إزالة الضوضاء والتحسين على كليبات الفيديو
+   صوت الفيديو في التصدير جاي من الملف (abuf)، وفي المعاينة من عنصر
+   <video> نفسه. عشان المعالجة تبان في الاتنين بنفس النتيجة:
+   - التصدير بياخد البافر بعد المعالجة.
+   - المعاينة، لو الكليب عليه معالجة، بتكتم عنصر الفيديو وبتشغّل البافر
+     المعالَج بنفس اللحظة، فالمستخدم بيسمع نفس اللي هيتصدّر.
+   ===================================================================== */
+(function () {
+  "use strict";
+  const G = window.GMAUD;
+  if (!G) return;
+
+  /* بافر الفيديو بعد المعالجة (أو الأصلي لو مفيش معالجة) */
+  G.mediaBuffer = function (c) {
+    if (!c || !c.abuf) return null;
+    const dn = Math.max(0, Math.min(1, (c.p && c.p.denoise) || 0));
+    const en = Math.max(0, Math.min(1, (c.p && c.p.enhance) || 0));
+    if (!dn && !en) return c.abuf;
+    const key = [dn, en, c.abuf.length, c.abuf.sampleRate].join("|");
+    if (c._adnKeyM === key && c._adnBufM) return c._adnBufM;
+    try {
+      const out = G.processBuffer(c.abuf, { denoise: dn, enhance: en });
+      c._adnBufM = out; c._adnKeyM = key;
+      return out;
+    } catch (e) {
+      try { console.warn("audio17 media process", e); } catch (_) { }
+      return c.abuf;
+    }
+  };
+
+  const needsBuf = (c) => c && c.type === "media" && !!c.p && ((c.p.denoise || 0) > 0 || (c.p.enhance || 0) > 0);
+  const active = [];
+  function stopAll() { for (const s of active) { try { s.stop(); } catch (e) { } } active.length = 0; }
+
+  function muteVideoAudio(on) {
+    for (const c of (S.clips || [])) {
+      if (!needsBuf(c) || !c.el) continue;
+      try { c.el.muted = !!on; } catch (e) { }
+    }
+  }
+
+  function startBufAudio() {
+    let a; try { a = ac(); } catch (e) { return; }
+    for (const c of (S.clips || [])) {
+      if (!needsBuf(c)) continue;
+      const p = c.p || {};
+      if (p.mute) continue;
+      const b = G.mediaBuffer(c);
+      if (!b) { try { ensureClipAudio(); } catch (e) { } continue; }   // لسه بيتفك — المرة الجاية
+      const end = c.start + c.dur;
+      if (end <= S.t) continue;
+      const sp = p.speed || 1;
+      const off = Math.max(0, S.t - c.start) + (p.in || 0);
+      if (off >= (b.duration || 0)) continue;
+      const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = sp;
+      const g = a.createGain();
+      g.gain.value = (p.vol != null ? p.vol : 1) * (p.gain != null ? p.gain : 1);
+      s.connect(g);
+      let tail = g;
+      if (p.pan) { const pn = a.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, p.pan)); g.connect(pn); tail = pn; }
+      try {
+        const ch = (typeof audTrack === "function") ? audTrack(c.track) : null;
+        tail.connect(ch && ch.g ? ch.g : a.destination);
+      } catch (e) { try { tail.connect(a.destination); } catch (_) { } }
+      const when = a.currentTime + Math.max(0, c.start - S.t);
+      const dur = Math.max(0.01, (c.dur - Math.max(0, S.t - c.start)) * sp);
+      try { s.start(when, off * sp, dur); active.push(s); } catch (e) { }
+    }
+  }
+
+  const prevStart = window.startAudio;
+  if (typeof prevStart === "function") {
+    window.startAudio = function (dest) {
+      stopAll();
+      muteVideoAudio(true);          // قبل ما العنصر يبدأ: مفيش صوت مزدوج
+      const r = prevStart.apply(this, arguments);
+      if (!dest) { try { startBufAudio(); } catch (e) { } }
+      return r;
+    };
+  }
+  const prevPause = window.pause;
+  if (typeof prevPause === "function") {
+    window.pause = function () {
+      stopAll();
+      try { muteVideoAudio(false); } catch (e) { }
+      return prevPause.apply(this, arguments);
+    };
+  }
+  G.startVideoAudio = startBufAudio;
 })();
