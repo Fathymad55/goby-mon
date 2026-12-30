@@ -4052,7 +4052,7 @@ function expDialog(){
   const rng=()=>{const on=el.querySelector("#exRange").checked;const a=+el.querySelector("#exT0").value||0;const b=+el.querySelector("#exT1").value||S.dur;const t0=Math.max(0,Math.min(a,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,b));return {on,t0,t1,ed:t1-t0}};
   const info=()=>{try{if(el.__probe)el.__probe()}catch(e){}const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;const bd=el.querySelector("#exBadge");if(bd)bd.textContent=k.toUpperCase()+" • "+S.w+"×"+S.h,fps=Math.max(1,Math.round(FPS()*m/100));const r=rng(),D=r.on?r.ed:S.dur,tot=Math.max(1,Math.floor(D*fps));
    const vcTxt=(k==="mp4"||k==="mkv")?(" • ترميز "+(VC_NAMES[S.vcodec||"avc"]||"H.264")):(k==="mov"?" • ترميز H.264":(k==="webm"?" • ترميز VP9":""));
-  EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+vcTxt+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو")));try{if(window.SZEST)SZEST.append(k,D)}catch(e){}
+  EXPUI.info.textContent=(k==="mp4"||k==="webm"||k==="mov"||k==="mkv")?("الدقة "+S.w+"×"+S.h+vcTxt+" • المدة "+(r.on?"الجزء "+r.t0.toFixed(2)+"→"+r.t1.toFixed(2)+" ("+r.ed.toFixed(2)+" ث)":"الكلي "+S.dur.toFixed(2)+" ث")+"\nفريمات: "+tot+" ("+fps+" fps من "+FPS()+")"):("مدة الصوت "+(r.on?r.ed.toFixed(2)+" ث (جزء)":S.dur.toFixed(2)+" ث")+" • "+(k==="mp3"?"MP3 192kbps 48kHz استيريو":(k==="m4a"?"M4A AAC 48kHz استيريو":"WAV 16-bit 48kHz استيريو"))+" · صوت فقط (من غير صورة)");try{if(window.SZEST)SZEST.append(k,D)}catch(e){}
    try{const _b=(window.__EXRATE?window.__EXRATE*Math.max(.25,(S.w*S.h)/Math.max(1,window.__EXRATE_RES||S.w*S.h)):(window.MB?65:208));
     EXPUI.info.textContent+="\nالوقت المتوقع ≈ "+expFmtT(_b*tot/1000)+" • ~"+Math.round(_b)+" مللي/فريم (بيتحدّث من المعدل الحقيقي أثناء التصدير)";}catch(e){}
    try{if(typeof paintFile==="function")paintFile()}catch(e){}};
@@ -4087,16 +4087,10 @@ function expDialog(){
      window.__exPlaceholderOk=true;setTimeout(function(){window.__exPlaceholderOk=false},1500);
     }
    }
-   /* تحذير مرة واحدة: نوع صوتي والمشروع فيه كليب مرئي — الملف هيطلع من غير صورة.
-      مش منع: تصدير الصوت من مشروع فيه صورة/فيديو استخدام حقيقي (بودكاست، صوت على صورة). */
-   if(!window.__exAudioWarnOk&&/^(wav|m4a|mp3)$/i.test(k)){
-    const __vis=(S.clips||[]).some(c=>c&&c.type&&c.type!=="audio"&&c.type!=="fx");
-    if(__vis){
-     const ok3=await askBanner("هيتصدّر صوت بس، من غير صورة — المشروع فيه كليب مرئي، وصيغة "+k.toUpperCase()+" بتصدّر الصوت لوحده. تكمّل؟","كمّل التصدير","رجوع");
-     if(!ok3){try{EXPUI.st.textContent="التصدير اتلغى — اختار MP4 لو عايز الصورة مع الصوت"}catch(_){}return}
-     window.__exAudioWarnOk=true;setTimeout(function(){window.__exAudioWarnOk=false},1500);
-    }
-   }
+   /* صيغة صوتية = صوت بس، من غير صورة — وده مفيد ومقصود (بودكاست، صوت على صورة).
+      قبل كده كان فيه حارس بيسأل «تكمّل؟» ولو المستخدم ما ردّش كان التصدير بيتلغي برسالة
+      بتقول له «اختار MP4 لو عايز الصورة مع الصوت» — يعني بنقول له إنه غلط وهو صح.
+      دلوقتي مفيش منع ولا سؤال: سطر واحد تحت الصيغة بيوضّح الناتج. */
    /* فحص قبل التصدير: ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك — قبل أي شغل */
    try{const pf=await window.gmPreflight();if(pf.problems.some(function(p){return p.block})&&!window.__exPfOk){
      const ok=await window.gmPreflightDialog(pf);
