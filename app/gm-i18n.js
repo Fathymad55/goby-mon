@@ -51,7 +51,11 @@
     for (var i = 0; i < RULES.length; i++) {
       var r = RULES[i];
       try { FR.push({ re: new RegExp(r[0]), tpl: r[2] }); } catch (e) {}
-      var src = String(r[2]).replace(/[$@](\d)/g, '(.+?)');
+      /* القوالب فيها أقواس/نقاط حرفية (زي «$1 — $2 ($3)») — لازم تتهرّب قبل ما تتحوّل
+         لمجموعة regex، وإلا أي شرطة في نص عربي بتتلفّ بأقواس كل مرة بيتطبق الترجمة. */
+      var src = String(r[2]).replace(/[$@](\d)/g, '\u0001')
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/\u0001/g, '(.+?)');
       try { RV.push({ re: new RegExp('^' + src + '$'), tpl: r[1] }); } catch (e) {}
     }
   })();
