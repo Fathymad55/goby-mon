@@ -73,6 +73,55 @@ const STED={
  },
  bgOf(p){p=p||{};return p.bg||p.panel||p.bgc||p.background||"#101014"},
  inkOf(p){p=p||{};return STED.lum(STED.bgOf(p))>.55?("#"+(p.ink?String(p.ink).replace("#",""):"151515")):"#ffffff"},
+ /* أوسع شريط فاضي في الكادر: بنرسم الأداة مصغّرة ونقيس نشاط كل صف (فرق البكسل
+    عن اللي جنبه). الصفوف اللي فيها نص/أعمدة/محور نشاطها عالي، والفاضي واطي.
+    النص المضاف بيتحط في نص أوسع شريط فاضي — عشان ما يلبسش على محتوى القالب. */
+ freeBand(tool,p){
+  try{
+   if(!tool||!tool.render)return null;
+   const sz=tool.size?tool.size(p||{}):{w:1080,h:1080};
+   const k=Math.min(1,220/Math.max(sz.w||1,sz.h||1));
+   const tw=Math.max(24,Math.round((sz.w||1080)*k)),th=Math.max(24,Math.round((sz.h||1080)*k));
+   const tc=document.createElement("canvas");tc.width=tw;tc.height=th;
+   tool.render(tc,Object.assign({},p,{w:sz.w,h:sz.h}),(+p&&+p.dur||5)*0.75,{});
+   /* الأداة بتترسم في كادر المشروع بنفس قاعدة STCLIP (عرض ١٠٠٪ لو النسبة قريبة،
+      و٦٠٪ لو مختلفة ومتمركزة). الشريط بيتقاس في كادر المشروع نفسه، عشان y
+      اللي بيتحط على كليب النص يبقى في نفس المساحة اللي المستخدم شايفها. */
+   const PW=Math.max(2,+S.w||1080),PH=Math.max(2,+S.h||1080);
+   const wf=(Math.abs((sz.w/sz.h)/(PW/PH)-1)<.06)?1:.6;
+   const dw=PW*wf, dh=dw*(sz.h/sz.w);
+   const sc=Math.min(1,220/Math.max(PW,PH));
+   const w=Math.max(24,Math.round(PW*sc)),h=Math.max(24,Math.round(PH*sc));
+   const cv=document.createElement("canvas");cv.width=w;cv.height=h;
+   const cg=cv.getContext("2d");
+   try{cg.drawImage(tc,(w-dw*sc)/2,(h-dh*sc)/2,Math.max(1,dw*sc),Math.max(1,dh*sc))}catch(e){}
+   const d=cg.getImageData(0,0,w,h).data;
+   /* الصف مشغول لو فيه «حبر»: بكسلات لونها بعيد عن لون خلفية الصف نفسه.
+      ده بيمسك النص الرفيع والأعمدة، مش بس الحواف — التدرّج الهادي مش حبر. */
+   const busy=new Uint8Array(h);
+   for(let y=0;y<h;y++){
+    const row=y*w,lums=new Float32Array(w);
+    for(let x=0;x<w;x++){
+     const i=(row+x)*4;
+     lums[x]=(d[i]*0.299+d[i+1]*0.587+d[i+2]*0.114)*(d[i+3]/255);
+    }
+    const sorted=Array.prototype.slice.call(lums).sort((a,b)=>a-b);
+    const med=sorted[Math.floor(w/2)];
+    let ink=0;
+    for(let x=0;x<w;x++)if(Math.abs(lums[x]-med)>45)ink++;
+    busy[y]=(ink/w>0.02)?1:0;
+   }
+   let best=null,cur=null;
+   const score=b=>((b.b-b.a+1)/h)+0.35*(((b.a+b.b)/2)/h);   /* الشريط الأطول، ولو في تعادل نفضّل اللي تحت */
+   const take=()=>{if(cur){const c={a:cur.a,b:cur.b};if(!best||score(c)>score(best))best=c}cur=null};
+   for(let y=0;y<h;y++){ if(!busy[y]){ if(!cur)cur={a:y,b:y}; else cur.b=y } else take() }
+   take();
+   if(!best)return null;
+   const n=best.b-best.a+1;
+   if(n<h*0.05)return null;
+   return {y0:best.a/h,y1:(best.b+1)/h,cy:(best.a+best.b)/2/h,bh:n/h};
+  }catch(e){return null}
+ },
  addText(tool,p){
   if(typeof addClip!=="function"||typeof S==="undefined"||!S)return null;
   const H=(+S.h||1080),W=(+S.w||1080);
@@ -80,7 +129,10 @@ const STED={
      من ١٢ حرف بيعدّي عرض الفريم كله ويركب على محتوى القالب. فبنقيس ونصغّر
      لحد ما يدخل في ٧٠٪ من العرض. */
   const TXT="اكتب نصك هنا";
+  const band=STED.freeBand(tool,p||{});
+  const Y=band?Math.max(.06,Math.min(.94,band.cy)):.82;
   let size=Math.round(H*.05);
+  if(band)size=Math.max(14,Math.min(size,Math.round(H*band.bh*0.62)));
   try{
    /* القياس بنفس سلسلة الخطوط اللي المحرر بيرسم بيها، وإلا القياس بيطلع أضيق
       من الرسم الحقيقي (خط عربي بديل) والنص يعدّي عرض الفريم. */
@@ -98,7 +150,7 @@ const STED={
   const plate="#000000a6";
   const dur=Math.max(1,(typeof STU!=="undefined"&&STU.dur)||(p&&+p.dur)||5);
   const c=addClip({type:"text",track:"text",text:TXT,start:Math.max(0,+S.t||0),dur:dur,
-   p:{x:.5,y:.82,size:size,col:col,font:"Cairo Black",weight:900,al:"c",lh:1.3,
+   p:{x:.5,y:Y,size:size,col:col,font:"Cairo Black",weight:900,al:"c",lh:1.3,
       sh:.35,shc:"#000000",shb:.22,anim:"fadeUp",animD:.3,pill:plate||undefined}});
   /* فوق كليب الأداة: كليب الاستوديو بيترسم على أول مسار في القائمة، فالنص لازم
      يبقى في مسار نص فوقه — غير كده الأداة بتغطيه وميبانش. */
