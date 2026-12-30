@@ -645,3 +645,8 @@ html[data-ui16] body #wstabs #pjDur{width:52px!important;min-width:52px!importan
 
 /* ---------- 20ز: عنوان/تاب الخصائص .inspTop .t — «Properties» كاملة ---------- */
 html[data-ui16] body #insp .inspTop .t{min-width:78px!important;white-space:nowrap!important;overflow:visible!important}
+
+/* ---------- 20ح: في الإنجليزي شريط المشروع يتقرأ من الشمال لليمين (الاسم ← العرض × الارتفاع ← فريمات ← مدة) ---------- */
+html[data-ui16][dir="ltr"] body #wstabs #projbar{direction:ltr!important}
+html[data-ui16][dir="ltr"] body #wstabs #projbar input,
+html[data-ui16][dir="ltr"] body #wstabs #projbar select{direction:ltr!important;text-align:center!important}
