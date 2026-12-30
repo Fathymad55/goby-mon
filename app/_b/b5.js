@@ -4124,6 +4124,9 @@ function vfxGrid(add){
     d.appendChild(nm);
     var b=document.createElement("button");b.textContent="طبّق";
     b.style.cssText="flex:0 0 auto;padding:3px 8px;border-radius:8px;background:linear-gradient(135deg,#7c5cff,#4f8cff);border:0;color:#fff;font-weight:800;font-size:10.5px;line-height:1.3";
+    /* البلاطة كلها تتضغط زي باقي التابات — والزرار جواه بيفضل شغال من غير تنفيذ مزدوج */
+    d.onclick=function(){vfxApply(it.k,it.key)};
+    d.style.cursor="pointer";
     b.onclick=function(e){e.stopPropagation();vfxApply(it.k,it.key)};
     d.appendChild(b);
     g.appendChild(d);
