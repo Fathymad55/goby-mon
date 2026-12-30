@@ -5890,7 +5890,30 @@ async function exportMp3(o){o=o||{};pause();expProg("تجهيز الصوت…");
 async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");const SR=48000;
  const t0=Math.max(0,Math.min(o.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,o.t1==null?S.dur:o.t1)),ED=t1-t0,t00=performance.now();
  let sup=false;try{sup=(await AudioEncoder.isConfigSupported({codec:"mp4a.40.2",sampleRate:SR,numberOfChannels:2,bitrate:192000})).supported}catch(e){}
- if(!sup){toast("المتصفح مش بيدعم ترميز AAC");return false}
+ if(!sup){
+  /* المتصفح مش فيه مشفّر AAC (WebCodecs) — بنبني WAV مؤقت ونحوّله M4A/AAC بمحرك ffmpeg المدمج */
+  try{
+   expProg("المتصفح مش بيدعم AAC — بنحوّل بمحرك ffmpeg…");
+   const ab2=await renderAudioOffline(ED,SR,t0);if(!ab2){toast("مفيش صوت في المشروع");return false}
+   const nch=Math.min(2,ab2.numberOfChannels||1),len=ab2.length,total=44+len*nch*2,dv=new DataView(new ArrayBuffer(total));
+   const wr=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+   wr(0,"RIFF");dv.setUint32(4,total-8,true);wr(8,"WAVEfmt ");dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,nch,true);
+   dv.setUint32(24,SR,true);dv.setUint32(28,SR*nch*2,true);dv.setUint16(32,nch*2,true);dv.setUint16(34,16,true);wr(36,"data");dv.setUint32(40,len*nch*2,true);
+   const chans=[];for(let c=0;c<nch;c++)chans.push(ab2.getChannelData(c));
+   let o3=44;for(let i=0;i<len;i++)for(let c=0;c<nch;c++){let s2=chans[c][i];s2=s2>1?1:(s2<-1?-1:s2);dv.setInt16(o3,s2<0?s2*0x8000:s2*0x7fff,true);o3+=2}
+   const f=await FFIMP.load(function(mm){try{expProg(mm)}catch(_){}});
+   const ts2=Date.now(),inn="m4a_"+ts2+".wav",out2="m4a_"+ts2+".m4a";
+   await f.writeFile(inn,new Uint8Array(dv.buffer));
+   const rc=await f.exec(["-i",inn,"-c:a","aac","-b:a","192k","-movflags","+faststart","-y",out2]);
+   if(rc!==0)throw new Error("ffmpeg exit "+rc);
+   const d=await f.readFile(out2);await f.deleteFile(inn).catch(()=>{});await f.deleteFile(out2).catch(()=>{});
+   const blob2=new Blob([d.buffer],{type:"audio/mp4"});await deliverBlob(blob2,"m4a");
+   const secs2=(performance.now()-t00)/1000;
+   window.__lastExport={secs:secs2,dur:ED,frames:0,fps:0,bytes:blob2.size,audio:"aac",t0,t1,kind:"m4a",via:"ffmpeg"};
+   expSummary("صوت M4A (AAC) — عن طريق ffmpeg",{frames:0,fps:0,W:0,H:0,dur:ED,secs:secs2,bytes:blob2.size,sc:(blob2.size>1024?"حجم سليم ✅":"حجم مشكوك ⚠️")});
+   toast("تم تصدير M4A ("+ED.toFixed(1)+" ث، "+Math.round(blob2.size/1024)+"KB)");return true
+  }catch(e){try{expProg("تعذّر تصدير M4A: "+String(e&&e.message||e).slice(0,90))}catch(_){}try{toast("تعذّر تصدير M4A — جرّب MP3 أو WAV")}catch(_){}return false}
+ }
  const ab=await renderAudioOffline(ED,SR,t0);if(!ab){toast("مفيش صوت في المشروع");return false}
  const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),audio:{codec:"aac",numberOfChannels:2,sampleRate:SR},fastStart:"in-memory"});
  let err=null;const ae=new AudioEncoder({output:(ch,m)=>muxer.addAudioChunk(ch,m),error:e=>err=e});
