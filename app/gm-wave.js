@@ -214,7 +214,7 @@
     if (cv.width !== gg.W) cv.width = gg.W;
     if (cv.height !== gg.H) cv.height = gg.H;
     var sig = gg.W + 'x' + gg.H + '|' + ((c.p && c.p.in) || 0) + '|' + ((c.p && c.p.speed) || 1) + '|' +
-      (c.dur || 0) + '|' + ((c.p && c.p.rev) ? 1 : 0) + '|' + idOf(pk);
+      (c.dur || 0) + '|' + ((c.p && c.p.rev) ? 1 : 0) + '|' + (pk ? idOf(pk) : 0);
     if (cv.__wvSig === sig) return;
     /* كانفس واحد لكل كليب: الرسم الأصلي بيضيف كانفس جديد لما التوقيع يتغيّر والقديم بيفضل،
        فبنشيل الزيادة وقت الرسم بس (مش مع كل رسمة من الكاش). */
@@ -269,7 +269,8 @@
       } else {
         r = _pcn.call(this, d, c);
       }
-      try { wavePaint(d, c); } catch (e) {}
+      /* الرسم ميتاكلش بصمت: أول خطأ بيتسجل مرة واحدة باسم الكليب */
+      try { wavePaint(d, c); } catch (e) { if (!global.__GMWAVE_ERR) { global.__GMWAVE_ERR = 1; try { console.warn('[gm-wave] draw failed for clip', c && c.id, e && e.message); } catch (e2) {} } }
       return r;
     };
   }
