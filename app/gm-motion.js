@@ -336,7 +336,7 @@
 
   /* --- (د) الإضاءة: بترسم بعد ما كل الطبقات تترسم (بعد كل المؤثرات) --- */
   var LTMAP = { screen: 'screen', lighter: 'lighter', overlay: 'overlay', 'soft-light': 'soft-light', multiply: 'multiply', add: 'lighter' };
-  var LIGHT_TYPES = [['point', 'نقطة'], ['spot', 'بقعة'], ['dir', 'اتجاهي'], ['rim', 'حاشية']];
+  var LIGHT_TYPES = [['point', 'نقطة'], ['spot', 'بقعة'], ['dir', 'اتجاهي'], ['rim', 'حاشية'], ['area', 'مساحة']];
   var LIGHT_BLENDS = [['screen', 'شاشة'], ['lighter', 'جمع ضوء'], ['overlay', 'تراكب'], ['soft-light', 'ضوء ناعم'], ['multiply', 'تعتيم']];
   var LIGHT_PRESETS = {
     studio: { n: 'استوديو 3 مصادر', lights: [
@@ -352,7 +352,8 @@
     gloom: { n: 'تعتيم جانبي', lights: [{ type: 'dir', x: .5, y: .5, r: 1, color: '#000000', int: .55, soft: .9, blend: 'multiply', angle: 90 }] }
   };
   function lightDef(o) {
-    return Object.assign({ on: true, type: 'point', x: .3, y: .3, r: .5, color: '#ffd9a0', int: .5, soft: .55, blend: 'screen', angle: 0, ratio: .55, flick: 0, kf: null }, o || {});
+    return Object.assign({ on: true, type: 'point', x: .3, y: .3, r: .5, color: '#ffd9a0', int: .5, soft: .55, blend: 'screen', angle: 0, ratio: .55, flick: 0, kf: null,
+     aw: .42, ah: .2, kfxy: null }, o || {});
   }
   function lerpKeys(k, lt) {
     if (!k || !k.length) return null;
@@ -366,6 +367,25 @@
       }
     }
     return L[1];
+  }
+  /* موضع المصدر مع الوقت: كيفريمات [وقت، x، y] بنفس إحساس كيفريم الشدة.
+     من غير كيفريمات بيرجع x/y الثابتين. */
+  function lightPos(l, lt) {
+    var k = l && l.kfxy;
+    if (!k || !k.length) return { x: num(l && l.x, .5), y: num(l && l.y, .5) };
+    var s = k.slice().sort(function (a, b) { return a[0] - b[0]; });
+    if (lt <= s[0][0]) return { x: num(s[0][1], .5), y: num(s[0][2], .5) };
+    var L = s[s.length - 1];
+    if (lt >= L[0]) return { x: num(L[1], .5), y: num(L[2], .5) };
+    for (var i = 0; i < s.length - 1; i++) {
+      if (lt >= s[i][0] && lt <= s[i + 1][0]) {
+        var u = (lt - s[i][0]) / ((s[i + 1][0] - s[i][0]) || 1);
+        u = u * u * (3 - 2 * u);           /* ناعم زي smooth ease */
+        return { x: num(s[i][1], .5) + (num(s[i + 1][1], .5) - num(s[i][1], .5)) * u,
+                 y: num(s[i][2], .5) + (num(s[i + 1][2], .5) - num(s[i][2], .5)) * u };
+      }
+    }
+    return { x: num(L[1], .5), y: num(L[2], .5) };
   }
   function lightInt(l, lt) {
     var v = lerpKeys(l.kf, lt);
@@ -390,7 +410,7 @@
     if (inten <= .002) return;
     var soft = cl(num(l.soft, .55), .02, 1);
     var R = Math.max(6, num(l.r, .5) * Math.max(w, h) * .95);
-    var cx = num(l.x, .5) * w, cy = num(l.y, .5) * h;
+    var LP = lightPos(l, lt), cx = LP.x * w, cy = LP.y * h;
     ctx.globalCompositeOperation = LTMAP[l.blend] || 'screen';
     var g;
     if (l.type === 'dir' || l.type === 'rim') {
@@ -409,6 +429,28 @@
         g.addColorStop(1, rgba(l.color, 0));
       }
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    /* مصدر مساحة: مستطيل حقيقي بحواف ناعمة متدرّجة (مش دايرة ممدودة) —
+       جوه اللوحة الضوء شبه ثابت، والحواف بتذوب على مسافة النعومة. */
+    if (l.type === 'area') {
+      var aw = Math.max(6, num(l.aw, .42) * w), ah = Math.max(6, num(l.ah, .2) * h);
+      var blur = Math.max(0, soft) * Math.max(aw, ah) * .35;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(num(l.angle, 0) * Math.PI / 180);
+      try { ctx.filter = 'blur(' + blur.toFixed(1) + 'px)'; } catch (e) {}
+      var ag = ctx.createLinearGradient(0, -ah / 2, 0, ah / 2);
+      ag.addColorStop(0, rgba(l.color, inten * .55));
+      ag.addColorStop(.5, rgba(l.color, inten * .85));
+      ag.addColorStop(1, rgba(l.color, inten * .55));
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-aw / 2, -ah / 2, aw, ah, Math.min(aw, ah) * .18);
+      else ctx.rect(-aw / 2, -ah / 2, aw, ah);
+      ctx.fill();
+      try { ctx.filter = 'none'; } catch (e) {}
+      ctx.restore();
       return;
     }
     ctx.save();
@@ -1058,6 +1100,8 @@
     var l = L[UI.light] || L[0], ed = '';
     if (l) {
       var hasAngle = (l.type === 'dir' || l.type === 'rim' || l.type === 'spot');
+      var isArea = l.type === 'area';
+      var nKf = (l.kfxy && l.kfxy.length) || 0;
       ed = '<div class="gmm-light"><div class="gmm-hd"><b style="font-size:11px">المصدر ' + (UI.light + 1) + '</b><span style="flex:1"></span>' +
         '<input type="color" id="gmmLCol" value="' + (l.color || '#ffffff') + '" style="width:36px;height:22px;padding:0;border:0;background:none">' +
         '<label class="gmm-chk" style="font-size:10px;display:flex;gap:3px;align-items:center"><input type="checkbox" id="gmmLOn" ' + (l.on === false ? '' : 'checked') + '> شغال</label></div>' +
@@ -1065,14 +1109,20 @@
           return '<option value="' + t[0] + '"' + (l.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>';
         }).join('') + '</select>' +
         sliderRow(rig, l, 'int', 'الشدة', 0, 2, .01) +
-        sliderRow(rig, l, 'r', 'القطر', .05, 1.6, .01) +
+        (isArea
+          ? sliderRow(rig, l, 'aw', 'عرض المساحة', .05, 1.5, .01, 'p') + sliderRow(rig, l, 'ah', 'ارتفاع المساحة', .03, 1.5, .01, 'p')
+          : sliderRow(rig, l, 'r', 'القطر', .05, 1.6, .01)) +
         sliderRow(rig, l, 'soft', 'النعومة', .02, 1, .01) +
-        (hasAngle ? sliderRow(rig, l, 'angle', 'الزاوية', -180, 180, 1) : '') +
+        ((hasAngle || isArea) ? sliderRow(rig, l, 'angle', 'الزاوية', -180, 180, 1) : '') +
         (l.type === 'spot' ? sliderRow(rig, l, 'ratio', 'الاستدارة', .1, 1, .01) : '') +
         sliderRow(rig, l, 'flick', 'الوميض', 0, 1, .01) +
         '<label class="gmm-lbl">الدمج</label><select id="gmmLBlend">' + LIGHT_BLENDS.map(function (b) {
           return '<option value="' + b[0] + '"' + ((l.blend || 'screen') === b[0] ? ' selected' : '') + '>' + b[1] + '</option>';
-        }).join('') + '</select></div>';
+        }).join('') + '</select>' +
+        '<div class="gmm-lrow" style="margin-top:6px;gap:4px">' +
+        '<button class="gmm-chip" id="gmmKfPos" style="flex:1" title="يسجّل موضع المصدر في اللحظة الحالية">◆ كيفريم موضع</button>' +
+        '<button class="gmm-chip" id="gmmKfClr" title="امسح كيفريمات الموضع">مسح</button></div>' +
+        '<p class="gmm-note">' + (nKf ? ('كيفريمات الموضع: ' + nKf + ' — المصدر بيتحرك بينهم') : 'الموضع ثابت — سجّل كيفريمين والمصدر يعدّي بينهم') + '</p></div>';
     }
     return rows + ed;
   }
@@ -1163,10 +1213,22 @@
         i2.oninput = function () {
           var k = i2.dataset.lk; l[k] = +i2.value;
           var b = list.querySelector('#gvL_' + k);
-          if (b) b.textContent = (k === 'flick' ? Math.round(+i2.value * 100) + '%' : (+i2.value).toFixed(2));
+          if (b) b.textContent = ((k === 'flick' || k === 'aw' || k === 'ah') ? Math.round(+i2.value * 100) + '%' : (+i2.value).toFixed(2));
           REQ();
         };
       });
+      /* كيفريم الموضع: بيسجّل x/y الحاليين عند زمن المشغّل نسبةً لبداية كليب الإضاءة */
+      var kp = list.querySelector('#gmmKfPos');
+      if (kp) kp.onclick = function () {
+        SNAP();
+        var st = state(), lt = Math.max(0, num(st && st.t, 0) - num(rig.start, 0));
+        l.kfxy = (l.kfxy || []).filter(function (k) { return Math.abs(k[0] - lt) > .05; });
+        l.kfxy.push([lt, num(l.x, .5), num(l.y, .5)]);
+        l.kfxy.sort(function (a, b) { return a[0] - b[0]; });
+        REQ(); rebuild(); T('كيفريم موضع عند ' + lt.toFixed(2) + ' ث');
+      };
+      var kc = list.querySelector('#gmmKfClr');
+      if (kc) kc.onclick = function () { SNAP(); l.kfxy = null; REQ(); rebuild(); T('كيفريمات الموضع اتمسحت'); };
     }
     wireList();
     el.querySelectorAll('[data-lp]').forEach(function (b) {
@@ -1204,7 +1266,8 @@
     var r = cv.getBoundingClientRect(), L = (rig.p && rig.p.lights) || [];
     for (var i = 0; i < L.length; i++) {
       var l = L[i]; if (!l || l.on === false) continue;
-      var x = r.left + num(l.x, .5) * r.width, y = r.top + num(l.y, .5) * r.height;
+      var LP = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
+      var x = r.left + LP.x * r.width, y = r.top + LP.y * r.height;
       if (Math.hypot(e.clientX - x, e.clientY - y) < 18) return i;
     }
     return -1;
@@ -1222,8 +1285,18 @@
     var r = cv.getBoundingClientRect(), L = (rig.p && rig.p.lights) || [], l = L[HDOWN];
     if (!l) return;
     e.preventDefault();
-    l.x = cl((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
-    l.y = cl((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+    var nx = cl((e.clientX - r.left) / Math.max(1, r.width), 0, 1);
+    var ny = cl((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+    l.x = nx; l.y = ny;
+    /* لو المصدر متحرك بكيفريمات، السحب بيسجّل في كيفريم اللحظة الحالية (أو يضيف واحد)
+       بدل ما يكتب موضع ثابت مالوش لازمة. */
+    if (l.kfxy && l.kfxy.length) {
+      var st = state(), lt = Math.max(0, num(st && st.t, 0) - num(rig.start, 0));
+      var near = null;
+      for (var q = 0; q < l.kfxy.length; q++) if (Math.abs(l.kfxy[q][0] - lt) <= .05) { near = l.kfxy[q]; break }
+      if (near) { near[1] = nx; near[2] = ny }
+      else { l.kfxy.push([lt, nx, ny]); l.kfxy.sort(function (a, b) { return a[0] - b[0] }) }
+    }
     REQ();
   }
   function onUp() { HDOWN = -1; }
@@ -1246,7 +1319,8 @@
     var L = rig.p.lights || [];
     for (var i = 0; i < L.length; i++) {
       var l = L[i]; if (!l || l.on === false) continue;
-      var x = num(l.x, .5) * W, y = num(l.y, .5) * H;
+      var LP2 = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
+      var x = LP2.x * W, y = LP2.y * H;
       g.beginPath(); g.arc(x, y, 12 * dpr, 0, PI2);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();
       g.lineWidth = (i === UI.light ? 3 : 2) * dpr;
