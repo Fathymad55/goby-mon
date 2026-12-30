@@ -7122,6 +7122,20 @@ RQ.frameBlob=()=>new Promise(res=>{
   cv.toBlob(b=>res(b),"image/png");
  }catch(e){res(null)}
 });
+/* إطار PNG بدقة المشروع: كانفس المعاينة بمقاس S.w*S.q (المعاينة شغالة على 0.5)،
+   فالإطار المصدَّر كان بيطلع بنص دقة المشروع. بنرسم الفريم تاني على كانفس بمقاس
+   المشروع الكامل بنفس دالة الرسم اللي التصدير بيستخدمها (draw بمقياس 1). */
+RQ.frameFullBlob=()=>new Promise(res=>{
+ try{
+  renderNow&&renderNow();
+  const W=Math.max(2,Math.round(S.w||1)),H=Math.max(2,Math.round(S.h||1));
+  if(!RQ._fullCv)RQ._fullCv=document.createElement("canvas");
+  const c=RQ._fullCv;
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  (window.draw||draw)(c.getContext("2d"),S.t,S.w,S.h,1);
+  c.toBlob(b=>res(b),"image/png");
+ }catch(e){res(null)}
+});
 RQ.runOne=async(j)=>{
  j.state="run";
  if(j.kind==="wav"){
@@ -7132,7 +7146,7 @@ RQ.runOne=async(j)=>{
  }else if(j.kind==="png"){
   const t=j.opt.t!=null?j.opt.t:S.t;
   S.t=Math.max(0,Math.min(S.dur,t));req();await new Promise(r=>setTimeout(r,60));
-  const b=await RQ.frameBlob();if(!b)throw new Error("مقدرتش أرسم الفريم");
+  const b=await RQ.frameFullBlob();if(!b)throw new Error("مقدرتش أرسم الفريم");
   j.bytes=b.size;j.note="PNG عند "+S.t.toFixed(2)+"ث";
   if(j.opt.download!==false)await deliverBlob(b,"png");
  }else if(j.kind==="pngseq"){
