@@ -65,3 +65,7 @@ html.lang-en body input, html.lang-en body textarea, html.lang-en body select { 
 
 /* ---------- 7) زرار اللغة: علامة واضحة إن الإنجليزي شغال ---------- */
 html.lang-en body #bLang { border-color: #2fd47a !important; }
+
+/* قايمة «الأقسام»: في العربي العنوان عربي بس — السطر الإنجليزي الصغير بيتشال
+   (الكارت فيه <small dir=ltr> واحد للعنوان الإنجليزي + <small> للوصف) */
+html[dir="rtl"] #enpNav .c > small[dir="ltr"]{display:none!important}
