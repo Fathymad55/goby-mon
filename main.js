@@ -471,3 +471,7 @@ const VS_MISSING={ok:false,err:"voicestudio module missing"};
 ipcMain.handle("vs-status",async()=>{const vs=vsGet();if(!vs)return Object.assign({status:null},VS_MISSING);try{return {ok:true,status:await vs.probe(false)}}catch(e){return {ok:false,err:String(e&&e.message||e)}}});
 ipcMain.handle("vs-voices",async()=>{const vs=vsGet();if(!vs)return Object.assign({voices:[]},VS_MISSING);try{return await vs.voices()}catch(e){return {ok:false,voices:[],detail:String(e&&e.message||e)}}});
 ipcMain.handle("vs-speak",async(e,o)=>{const vs=vsGet();if(!vs)return Object.assign({},VS_MISSING);try{return await vs.speak(o||{})}catch(e){return {ok:false,detail:String(e&&e.message||e)}}});
+
+/* ===== التعليق الصوتي: توليد صوت مجاني بدون مفتاح (مترجم جوجل) =====
+   الطلب بيخرج من الـmain لأن الخدمة مش بتبعت CORS، فالصفحة مش تقدر تقرا الرد. */
+try{require("./narration-main").wire(ipcMain,guarded,logLine)}catch(e){try{console.error("narration-main:",String(e&&e.message||e))}catch(_){}}
