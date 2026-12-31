@@ -534,31 +534,39 @@
     if (l.type === 'area') {
       var aw = Math.max(6, num(l.aw, .42) * w), ah = Math.max(6, num(l.ah, .2) * h);
       var blur = Math.max(0, soft) * Math.max(aw, ah) * .35;
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(num(l.angle, 0) * Math.PI / 180);
-      try { ctx.filter = 'blur(' + blur.toFixed(1) + 'px)'; } catch (e) {}
       var fallA = cl(num(l.fall, 0), 0, 1);
+      /* بلور تقيل؟ المستطيل بيترسم على نص المقاس والبلور هناك — أرخص ~٤× */
+      var half = blur > 12, ar = num(l.angle, 0) * Math.PI / 180, tg = ctx, sc2 = 1;
+      if (half) {
+        var am = lightMask(w, h); tg = am.getContext('2d'); sc2 = .5;
+        tg.setTransform(1, 0, 0, 1, 0, 0); tg.clearRect(0, 0, am.width, am.height);
+      }
+      tg.save();
+      tg.translate(cx * sc2, cy * sc2);
+      tg.rotate(ar);
+      try { tg.filter = 'blur(' + (blur * sc2).toFixed(1) + 'px)'; } catch (e) {}
       if (fallA > .001) {
         /* تلاشي في المساحة: مركز المستطيل أسخن والحواف أبرد —
            بس الحرف بيفضل شايل ٣٥٪ عشان شكل المستطيل مايذوبش. */
         var ac = lightCurve(fallA, .5), aR = Math.max(aw, ah) * .62;
-        var ag2 = ctx.createRadialGradient(0, 0, 0, 0, 0, aR);
+        var ag2 = tg.createRadialGradient(0, 0, 0, 0, 0, aR * sc2);
         for (var s2 = 0; s2 <= 10; s2++) { var u2 = s2 / 10; ag2.addColorStop(u2, rgba(l.color, inten * .9 * (.35 + .65 * ac(u2)))); }
-        ctx.fillStyle = ag2;
+        tg.fillStyle = ag2;
       } else {
-        var ag = ctx.createLinearGradient(0, -ah / 2, 0, ah / 2);
+        var ag = tg.createLinearGradient(0, -ah * sc2 / 2, 0, ah * sc2 / 2);
         ag.addColorStop(0, rgba(l.color, inten * .55));
         ag.addColorStop(.5, rgba(l.color, inten * .85));
         ag.addColorStop(1, rgba(l.color, inten * .55));
-        ctx.fillStyle = ag;
+        tg.fillStyle = ag;
       }
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(-aw / 2, -ah / 2, aw, ah, Math.min(aw, ah) * .18);
-      else ctx.rect(-aw / 2, -ah / 2, aw, ah);
-      ctx.fill();
-      try { ctx.filter = 'none'; } catch (e) {}
-      ctx.restore();
+      var hw2 = aw * sc2, hh2 = ah * sc2;
+      tg.beginPath();
+      if (tg.roundRect) tg.roundRect(-hw2 / 2, -hh2 / 2, hw2, hh2, Math.min(hw2, hh2) * .18);
+      else tg.rect(-hw2 / 2, -hh2 / 2, hw2, hh2);
+      tg.fill();
+      try { tg.filter = 'none'; } catch (e) {}
+      tg.restore();
+      if (half) ctx.drawImage(tg.canvas, 0, 0, w, h);
       return;
     }
     ctx.save();
