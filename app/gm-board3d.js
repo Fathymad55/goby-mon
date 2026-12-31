@@ -150,12 +150,39 @@
  /* اللوح نفسه: بيتكبر عن الكادر شوية عشان ميل الكاميرا ما يسيّبش فراغ على الحواف */
  /* اللوح بيترسم بمقاس الكادر، والكليب نفسه بياخد sc3 أكبر (1.5×) عشان ميل الكاميرا
     ما يسيّبش فراغ على الحواف — التكبير على مستوى الطبقة، مش على مستوى الرسم. */
+ /* مكان الدبوس الحقيقي على الشاشة (إحداثيات نسبية للكادر) بعد الحجم والميل:
+    الدبوس فوق نص الورقة، فلما الصورة تتكبّر أو تتلف، الدبوس بيتحرك معاها. */
+ function pinPoint(c,w,h){
+  const P=(c&&c.p)||{},sc=(+P.sc||1),sx=sc*(+P.stx||1),sy=sc*(+P.sty||1);
+  const sm=(+P.bw||.2)*Math.min(w,h);
+  const asp=c&&c.gen==="b3d_photo"?1.12:(+P.asp||.62);
+  const dy=-(sm*asp*sy)/2, r=(+P.rot||0);
+  const dx2=-dy*Math.sin(r), dy2=dy*Math.cos(r);
+  return [(+P.x||.5)+dx2/w,(+P.y||.5)+dy2/h];
+ }
+ const byId=id=>{try{return (S.clips||[]).find(x=>x.id===id)||null}catch(e){return null}};
+ /* الخيوط بتتحسب كل فريم من العناصر نفسها — مش من إحداثيات متجمّدة وقت البناء. */
+ function liveStrings(P,w,h){
+  const L=P&&P.strLinks;
+  if(!Array.isArray(L)||!L.length)return null;
+  const out=[];
+  for(const k of L){
+   if(!k)continue;
+   const A=k.a!=null?(byId(k.a)||(k.a.p?k.a:null)):null;
+   const B=k.b!=null?(byId(k.b)||(k.b.p?k.b:null)):null;
+   if(!A||!B)continue;
+   out.push([pinPoint(A,w,h),pinPoint(B,w,h)]);
+  }
+  return out.length?out:null;
+ }
  function drawCork(x,w,h,t,P){
   const tex=corkCanvas(w,h,P);
   x.drawImage(tex.cv,0,0,w,h);
   /* الخيوط جزء من الخلفية: بترسم مع أول كليب، فتبقى تحت الورق والصور في 3D وفي
      الوضع المسطح من غير أي اعتماد على ترتيب رسم الطبقات. */
-  if(Array.isArray(P.strings)&&P.strings.length)paintStrings(x,w,h,P.strings,P.strSag,P.strCol,P.strLw);
+  const live=liveStrings(P,w,h);
+  const groups=live||P.strings;
+  if(Array.isArray(groups)&&groups.length)paintStrings(x,w,h,groups,P.strSag,P.strCol,P.strLw);
  }
 
  /* ---------- ٢) البولارويد ---------- */
@@ -534,23 +561,22 @@
   /* ٤) الخيوط: كل بولارويد طرفي بيتوصل بالبولارويد المركزي، وكل ورقة بتتوصل
      بأقرب بولارويد ليها — كليب واحد بيرسمهم كلهم (طبقة واحدة مش سبعة). */
   if(o.strings!==false&&photos.length){
-   const pinOf=c=>{
-    const sm=(+c.p.bw||.2)*Math.min(w,h);
-    const asp=c.gen==="b3d_photo"?1.12:(+c.p.asp||.62);
-    return [(+c.p.x||.5),(+c.p.y||.5)-((sm*asp)/2)/h];
-   };
-   const lines=[];
+   const pinOf=c=>pinPoint(c,w,h);
+   const lines=[],links=[];
    const hp=hero?pinOf(hero):null;
-   photos.forEach(c=>{if(c!==hero&&hp)lines.push([hp,pinOf(c)])});
+   photos.forEach(c=>{if(c!==hero&&hp){lines.push([hp,pinOf(c)]);links.push({a:hero.id,b:c.id})}});
    notes.forEach(n=>{
     const np=pinOf(n);
-    let best=null,bd=1e9;
-    photos.forEach(c=>{const p2=pinOf(c);const d=Math.hypot(p2[0]-np[0],p2[1]-np[1]);if(d<bd){bd=d;best=p2}});
-    if(best)lines.push([np,best]);
+    let best=null,bd=1e9,bi=null;
+    photos.forEach(c=>{const p2=pinOf(c);const d=Math.hypot(p2[0]-np[0],p2[1]-np[1]);if(d<bd){bd=d;best=p2;bi=c.id}});
+    if(best){lines.push([np,best]);links.push({a:n.id,b:bi})}
    });
    if(lines.length&&corkC){
-    /* الخيوط بتروح لكليب الفلين نفسه بدل كليب مستقل: ترتيبها مضمون تحت كل حاجة */
-    corkC.p.strings=lines;corkC.p.strSag=.03;corkC.p.strCol="#b3352f";corkC.p.strLw=1.6;
+    /* الخيوط بتروح لكليب الفلين نفسه بدل كليب مستقل: ترتيبها مضمون تحت كل حاجة.
+       وأهم من كده: بنحفظ مين مربوط بمين (strLinks) مش بس إحداثيات وقت البناء —
+       كده الخيط بيفضل على الدبوس لو المستخدم سحب الصورة أو كبّرها أو لفّها بعدين.
+       strings بتفضل محفوظة كنسخة احتياطية للمشاريع القديمة اللي اتسجلت قبل كده. */
+    corkC.p.strings=lines;corkC.p.strLinks=links;corkC.p.strSag=.03;corkC.p.strCol="#b3352f";corkC.p.strLw=1.6;
    }
   }
   /* ٥) الكاميرا 3D + التركيز التلقائي على الكليب البطل */
