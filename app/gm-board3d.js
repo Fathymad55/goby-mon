@@ -759,7 +759,19 @@
      const bw=(+P.bw||1)*w, bh=bw*(c.asp==null?1:+c.asp);
      const x=(P.x??.5)*w, y=(P.y??.5)*h, sc=P.sc||1;
      const rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);
-     return {x,y,w:bw*sc*(P.stx||1),h:bh*sc*(P.sty||1),rot,sc,sw:sc*(P.stx||1),sh:sc*(P.sty||1),bw,bh};
+     const b={x,y,w:bw*sc*(P.stx||1),h:bh*sc*(P.sty||1),rot,sc,sw:sc*(P.stx||1),sh:sc*(P.sty||1),bw,bh};
+     /* الصندوق في الكادر مش مكان العنصر المرسوم: العنصر بيتسقط بكاميرا 3D (عمق +
+        مدار + ثبات مقاس)، فمربع الإحداثيات بيقع بعيد عنه بعشرات البكسلات. بنرجّع
+        كمان الزوايا الأربع مسقَطة (q) — app.js بيرسم بيها الصندوق وبيختبر بيها
+        الدوسة، فيبقى الصندوق على العنصر بالظبط على أي عمق. */
+     try{
+      if(P.d3&&window.CAM3&&CAM3.on&&CAM3.on()&&CAM3.projUV){
+       const cs=Math.cos(rot),sn=Math.sin(rot),hw=b.w/2,hh=b.h/2;
+       const q=[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([dx,dy])=>CAM3.projUV(c,(x+dx*cs-dy*sn)/w,(y+dx*sn+dy*cs)/h));
+       if(q.length===4&&q.every(p2=>p2&&isFinite(p2[0])&&isFinite(p2[1])))b.q=q;
+      }
+     }catch(e){}
+     return b;
     }
    }catch(e){}
    return _gbox.apply(this,arguments)};

@@ -3229,12 +3229,21 @@ function hdPts(b){
  const e=[toWorld(b,b.w/2,0),toWorld(b,-b.w/2,0),toWorld(b,0,b.h/2),toWorld(b,0,-b.h/2)];
  return {c:c,e:e};
 }
+/* زوايا مسقَطة (من gbox.q) = صندوق على مكان العنصر المرسوم فعليًا.
+   اختبار نقطة جوّه مضلع محدّب، ونقاط المقابض (زوايا + منتصف حواف + مقبض تدوير فوق الحافة العلوية). */
+function quadIn(q,p){let pos=0,neg=0;for(let i=0;i<4;i++){const A=q[i],B=q[(i+1)%4];const d=(B[0]-A[0])*(p[1]-A[1])-(B[1]-A[1])*(p[0]-A[0]);if(d>1e-9)pos++;else if(d<-1e-9)neg++}return !(pos&&neg)}
+function quadHandles(q,k){const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
+ const top=mid(q[0],q[1]),cen=mid(q[0],q[2]);
+ let nx=top[0]-cen[0],ny=top[1]-cen[1];const L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;
+ const off=Math.max(20*(k||1),.06*L);
+ return {c:[q[0],q[1],q[2],q[3]],e:[mid(q[1],q[2]),mid(q[3],q[0]),mid(q[2],q[3]),mid(q[0],q[1])],r:[top[0]+nx*off,top[1]+ny*off],top,bot:mid(q[2],q[3])};
+}
 function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)return;const b=gbox(c);if(!b)return;const k=kcss();
  /* إعدادات مقابض التحديد — لازم تتعرف قبل أول استخدام ليها تحت (كانت معرّفة بعد
     أول قراءة لـCF، فـselBox كانت بترمي ReferenceError وتوقف رسم المقابض). */
  const CF=window.__HCFG||{size:1,bw:1,color:'#2fd47a',edge:1,rot:1,dist:1,alpha:1};
  cx.save();cx.setTransform(S.q,0,0,S.q,0,0);
- const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));
+ const pts=b.q?b.q.map(p=>[p[0],p[1]]):[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b2])=>toWorld(b,a*b.w/2,b2*b.h/2));
  cx.globalAlpha=(CF.alpha==null?1:CF.alpha);cx.lineWidth=1.2*k*(CF.bw||1);cx.strokeStyle=CF.color||"#2fd47a";cx.setLineDash([]);cx.shadowColor="#0009";cx.shadowBlur=3*k;
  cx.beginPath();pts.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.stroke();
  cx.shadowBlur=0;
@@ -3258,14 +3267,14 @@ function selBox(){const c=sel();if(!c||!boxy(c)||S.t<c.start||S.t>=c.start+c.dur
  bar(add(topM,vl,-off),vt); bar(add(botM,vl,off),vb);
  bar(add(lftM,vt,-off),vl); bar(add(rgtM,vt,off),vr);
  // أيقونة التدوير
- const rp=toWorld(b,0,rotOff(b,k)),tp=topM;
+ const rp=b.q?quadHandles(b.q,k).r:toWorld(b,0,rotOff(b,k)),tp=topM;
  if(rp[1]<tp[1]){cx.beginPath();cx.moveTo(tp[0],tp[1]);cx.lineTo(rp[0],rp[1]);cx.strokeStyle="#2fd47a";cx.lineWidth=1.2*k;cx.stroke();}
  const rr=6.5*k*(CF.rot||1);cx.beginPath();cx.arc(rp[0],rp[1],rr,Math.PI*0.25,Math.PI*1.9);cx.strokeStyle=CF.color||"#2fd47a";cx.lineWidth=1.8*k*(CF.bw||1);cx.stroke();
  const ang=Math.PI*0.25;const ax=rp[0]+rr*Math.cos(ang),ay=rp[1]+rr*Math.sin(ang);
  cx.beginPath();cx.moveTo(ax-3.2*k,ay-1.6*k);cx.lineTo(ax+1.2*k,ay-0.4*k);cx.lineTo(ax-1.6*k,ay+3.0*k);cx.closePath();cx.fillStyle="#2fd47a";cx.fill();
- const lx=b.x,ly=b.y+b.h/2+26*k;
+ const lx=b.q?(D[0]+C[0])/2:b.x,ly=(b.q?(D[1]+C[1])/2:b.y+b.h/2)+26*k;
  cx.font="600 "+(13*k).toFixed(1)+"px system-ui,sans-serif";cx.textAlign="center";cx.textBaseline="middle";
- const lbl=Math.round(b.w)+"×"+Math.round(b.h);
+ const lbl=b.q?(Math.round(Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]))+"×"+Math.round(Math.hypot(pts[2][0]-pts[1][0],pts[2][1]-pts[1][1]))):(Math.round(b.w)+"×"+Math.round(b.h));
  const tw=cx.measureText(lbl).width+14*k;
  cx.fillStyle="rgba(10,12,18,.72)";cx.beginPath();cx.roundRect?cx.roundRect(lx-tw/2,ly-11*k,tw,22*k,7*k):cx.rect(lx-tw/2,ly-11*k,tw,22*k);cx.fill();
  cx.fillStyle="#e8ecf5";cx.direction="ltr";cx.fillText(lbl,lx,ly);cx.direction="rtl";
@@ -3284,7 +3293,7 @@ function setProp(c,k,v){const lt=S.t-c.start;if(c.kf&&c.kf[k]&&c.kf[k].length){c
    المقبض كان بيطلع بره المعاينة ومش بيتقبض عليه. بنقصّه لجوه بـ14 بكسل. */
  function rotOff(b,k){const C=window.__HCFG||{dist:1};const above=-b.h/2-20*k*(C.dist||1);return ((b.y+above)>12*k)?above:-(b.h/2-16*k)}
 function hitClip(x,y){const order=[];S.tracks.forEach(t=>S.clips.filter(c=>c.track===t.id).forEach(c=>order.push(c)));
- for(const c of order){if(!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)continue;const b=gbox(c);if(!b)continue;const[lx,ly]=toLocal(b,x,y);if(Math.abs(lx)<=b.w/2&&Math.abs(ly)<=b.h/2)return c}return null}
+ for(const c of order){if(!boxy(c)||S.t<c.start||S.t>=c.start+c.dur)continue;const b=gbox(c);if(!b)continue;if(b.q){if(quadIn(b.q,[x,y]))return c;continue}const[lx,ly]=toLocal(b,x,y);if(Math.abs(lx)<=b.w/2&&Math.abs(ly)<=b.h/2)return c}return null}
 cv.style.touchAction="none";
 {let drag=null;window.__dragged=false;
  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*S.w,(e.clientY-r.top)/r.height*S.h]};
@@ -3302,15 +3311,17 @@ cv.style.touchAction="none";
  cv.addEventListener("pointerdown",e=>{if(S.playing)return;const[x,y]=pt(e),k=kcss();window.__dragged=false;
   let c=sel();let mode=null;
   const _tool=(window.__CTOOL||'scale');
-  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur&&_tool!=='sel'){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=toWorld(b,0,rotOff(b,k));const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
-   const hs=hdPts(b);
+  if(c&&boxy(c)&&S.t>=c.start&&S.t<c.start+c.dur&&_tool!=='sel'){const b=gbox(c);if(b){const sp=toWorld(b,b.w/2,b.h/2),rp=b.q?quadHandles(b.q,k).r:toWorld(b,0,rotOff(b,k));const rm=toWorld(b,b.w/2,0),bm=toWorld(b,0,b.h/2);
+   /* عنصر مسقَط (3D): المقابض والاختيار من الزوايا المسقَطة نفسها اللي بتترسم —
+      وإلا هتدوس على المقبض اللي شايفه ومايحصلش حاجة، أو تختار عنصر تاني. */
+   const hs=b.q?quadHandles(b.q,k):hdPts(b);
    const near=(p)=>Math.hypot(x-p[0],y-p[1])<13*k;
    if(near(rp)&&(_tool==='rot'||_tool==='scale'))mode="r";
    else if(_tool==='rot'){/* في وضع التدوير: المقبض بس */}
    else if(near(hs.c[0])||near(hs.c[1])||near(hs.c[2])||near(hs.c[3]))mode="c";
    else if(near(hs.e[0]))mode="eR"; else if(near(hs.e[1]))mode="eL";
    else if(near(hs.e[2]))mode="eB"; else if(near(hs.e[3]))mode="eT";
-   else if(Math.abs(x-sp[0])<b.w/2&&Math.abs(y-sp[1])<b.h/2)mode="m"}}
+   else if(b.q?quadIn(b.q,[x,y]):(Math.abs(x-sp[0])<b.w/2&&Math.abs(y-sp[1])<b.h/2))mode="m"}}
   if(!mode){const h=hitClip(x,y);if(!h)return;
     if(_tool==='group'){
       const cur=(S.msel||[]).slice();
