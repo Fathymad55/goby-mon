@@ -299,10 +299,17 @@
     var key = innerWidth + "|" + (document.body.classList.contains("noinsp") ? 1 : 0);
     if (key === _colsKey && _colsVal && app.style.getPropertyValue("grid-template-columns") === _colsVal) return;
     var want = colsWant();
-    _colsKey = key; _colsVal = want;
-    if (app.style.getPropertyValue("grid-template-columns") !== want || !app.style.getPropertyPriority("grid-template-columns")) {
+    _colsKey = key;
+    /* المقارنة بالقيمة اللي المتصفح بيرجّعها مش بالنص اللي بنكتبه: المتصفح بيطبّع
+       القيمة (minmax(0,1fr) بترجع minmax(0px, 1fr))، فالمقارنة كانت بتفشل كل مرة
+       → كتابة جديدة → الـMutationObserver اللي تحت بيرصد الـstyle → applyCols تاني.
+       بنخزّن القيمة بعد القراءة، والشرط اللي فوق بيقارن بيها. */
+    var cur = app.style.getPropertyValue("grid-template-columns");
+    if (cur !== want || app.style.getPropertyPriority("grid-template-columns") !== "important") {
       app.style.setProperty("grid-template-columns", want, "important");
+      cur = app.style.getPropertyValue("grid-template-columns");
     }
+    _colsVal = cur;
   }
   function toggleInsp() {
     var hidden = document.body.classList.toggle("noinsp");

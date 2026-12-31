@@ -1208,7 +1208,11 @@
   function px2v(y){ var r=cv.getBoundingClientRect(), P=prop(); var f=clampN((y-r.top)/r.height,0,1); return P[3]-(P[3]-P[2])*f }
   function draw(){
     var c=selC(); if(!cv) return; var r=cv.getBoundingClientRect(); if(!r.width) return;
-    var dpr=window.devicePixelRatio||1; cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+    /* الكتابة على width/height بتمسح الكانفس وبتعمل mutation حتى لو الرقم هو هو —
+       فبنكتب لما المقاس يتغيّر بس (كان بيكتب ٢٫٢ مرة/ث في السكون). */
+    var dpr=window.devicePixelRatio||1, _w=Math.round(r.width*dpr), _h=Math.round(r.height*dpr);
+    if(cv.width!==_w) cv.width=_w;
+    if(cv.height!==_h) cv.height=_h;
     g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,r.width,r.height);
     g.fillStyle='#14161b'; g.fillRect(0,0,r.width,r.height);
     var P=prop();

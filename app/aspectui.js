@@ -108,7 +108,7 @@
    const sc=document.getElementById("pvScrub");
    if(sc&&sc.parentNode===host) host.insertBefore(b,sc); else host.appendChild(b);
   }
-  b.title="مقاس المشروع: بريسِتات + جودة المعاينة";
+  if(b.title!=="مقاس المشروع: بريسِتات + جودة المعاينة")b.title="مقاس المشروع: بريسِتات + جودة المعاينة";
   const t="⤢ المقاس "+sz(cur()[0],cur()[1]);
   if(b.textContent!==t)b.textContent=t;
  }
