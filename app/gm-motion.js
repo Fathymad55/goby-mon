@@ -438,6 +438,16 @@
       return cl(.75 * norm * ((1 - k) + k * inv), 0, 1);
     };
   }
+  /* كانفاس مساعد للمخروط الناعم: البلور على نص المقاس وبعدين نكبّره —
+     نفس الشكل بتكلفة أقل بـ٤ مرات تقريبًا. */
+  var LMASK = null;
+  function lightMask(w, h) {
+    var mw = Math.max(2, Math.round(w / 2)), mh = Math.max(2, Math.round(h / 2));
+    if (!LMASK || LMASK.width !== mw || LMASK.height !== mh) {
+      LMASK = document.createElement('canvas'); LMASK.width = mw; LMASK.height = mh;
+    }
+    return LMASK;
+  }
   /* تدرّج شعاعي مبني على منحنى الشدة بدل نقطتين ثابتتين */
   function curveGradient(ctx, color, inten, R, curve) {
     var g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
@@ -493,14 +503,29 @@
       /* الحرف الناعم = بلور على المخروط كله (نفس فكرة المساحة)، مش طبقات —
          الطبقات كانت بتسيّب درجات مسنّنة على الجناب. */
       var blurPx = soft * soft * R * Math.sin(cone) * .45;
+      var rot = num(l.angle, 0) * Math.PI / 180;
+      if (blurPx > 6) {
+        /* حرف ناعم: ارسم على نص المقاس والبلور هناك، وبعدين كبّر */
+        var mk = lightMask(w, h), mg = mk.getContext('2d');
+        mg.setTransform(1, 0, 0, 1, 0, 0);
+        mg.clearRect(0, 0, mk.width, mk.height);
+        mg.save();
+        mg.translate(cx / 2, cy / 2); mg.rotate(rot);
+        try { mg.filter = 'blur(' + (blurPx / 2).toFixed(1) + 'px)'; } catch (e) {}
+        mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, R / 2, -cone, cone); mg.closePath();
+        mg.fillStyle = curveGradient(mg, l.color, inten, R / 2, curve);
+        mg.fill();
+        try { mg.filter = 'none'; } catch (e) {}
+        mg.restore();
+        ctx.drawImage(mk, 0, 0, w, h);
+        return;
+      }
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(num(l.angle, 0) * Math.PI / 180);
-      if (blurPx > .6) { try { ctx.filter = 'blur(' + blurPx.toFixed(1) + 'px)'; } catch (e) {} }
+      ctx.rotate(rot);
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -cone, cone); ctx.closePath();
       ctx.fillStyle = curveGradient(ctx, l.color, inten, R, curve);
       ctx.fill();
-      try { ctx.filter = 'none'; } catch (e) {}
       ctx.restore();
       return;
     }
