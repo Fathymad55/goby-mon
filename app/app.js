@@ -2822,8 +2822,11 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
  const t=document.createElement("span");t.textContent=msg;const a=document.createElement("button"),b=document.createElement("button");a.textContent=yes||"استرجاع";b.textContent=no||"تجاهل";a.className=b.className="ds-btn";a.style.cssText=b.style.cssText="white-space:nowrap;flex:0 0 auto;min-width:auto";
  const fin=v=>{clearTimeout(tm);d.remove();res(v)};a.onclick=()=>fin(true);b.onclick=()=>fin(false);const tm=setTimeout(()=>fin(false),30000);d.append(t,a,b);document.body.appendChild(d)})}
 window.askBanner=askBanner;
-function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");if(!j||!(j.clips&&j.clips.length))return;
- if((+j.ts||0)>=(window.__gobySessionStart||0))return;
+function restoreAuto(){try{const raw=JSON.parse(localStorage.getItem(AK)||"null");if(!raw||!(raw.clips&&raw.clips.length))return;
+ if((+raw.ts||0)>=(window.__gobySessionStart||0))return;
+ /* الملف اللي على القرص (autosave.gobymon في نسخة ويندوز) بيتحط في نفس المفتاح ده قبل أي سكربت،
+    وممكن يكون من نسخة قديمة أو ناقص حقل — بيتطبع بنفس دالة فتح المشاريع قبل ما يتحط على S */
+ const j=(window.PS&&PS.normalize)?PS.normalize(raw):raw;
  /* استرجاع تلقائي: قبل كده كان بيسأل في شريط تحت، ولو المستخدم ما خدش باله بيفضل
     على مشروع الديمو ومشروعه القديم يبان كإنه ضاع. دلوقتي بيرجّعه لوحده، ومعاه
     نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
@@ -2833,7 +2836,8 @@ function restoreAuto(){try{const j=JSON.parse(localStorage.getItem(AK)||"null");
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
-  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")")})()}catch(e){}}
+  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")"+((j.__fixes&&j.__fixes.length)?" — كان ناقص ("+j.__fixes.join(" + ")+") واتصلّح":""))})()}catch(e){/* ما نبلعش الخطأ: من غير الرسالة دي المستخدم يشوف شغله رجع ناقص أو مش رجعش ومش عارف ليه */
+ try{toast("آخر شغل محفوظ مش قادر يترجع: "+((e&&e.message)||e))}catch(x){}}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});stAudioPrep();req()}
 /* أصوات أدوات الاستوديو في المعاينة: بنجيبها مرة واحدة وبنحطها على الكليب
    عشان التشغيل يجدها جاهزة (التصدير بيعمل نفس الحاجة لوحده) */
