@@ -3195,7 +3195,9 @@ $("#bPF").onclick=()=>{$("#pf").classList.toggle("on");if(!$("#pf").classList.co
 
 // ===== slider bubbles =====
 {const B=$("#sbub");let hideT;const fmtV=r=>{const mn=+r.min||0,mx=+r.max||100,v=+r.value;if(mx<=1&&mn>=0)return Math.round(v*100)+"%";if(mx<=4&&mn>=0)return (+v.toFixed(2))+"×";return String(+v.toFixed(2))};
- const upd=r=>{const mn=+r.min||0,mx=+r.max||100,f=(r.value-mn)/(mx-mn||1);r.style.setProperty("--fill",(f*100)+"%")};
+ /* الكتابة لما القيمة تتغيّر بس: الـMutationObserver تحت بينده init مع كل دفعة
+    mutation في الصفحة، فكان بيعيد كتابة --fill على كل سلايدر من غير ما تتغيّر. */
+ const upd=r=>{const mn=+r.min||0,mx=+r.max||100,f=(r.value-mn)/(mx-mn||1);const v=(f*100)+"%";if(r.__fillV!==v){r.__fillV=v;r.style.setProperty("--fill",v)}};
  const show=r=>{upd(r);const b=r.getBoundingClientRect(),mn=+r.min||0,mx=+r.max||100,f=(r.value-mn)/(mx-mn||1);B.textContent=fmtV(r);B.style.display="block";B.style.left=(b.left+11+f*(b.width-22))+"px";B.style.top=(b.top-2)+"px";clearTimeout(hideT);hideT=setTimeout(()=>B.style.display="none",900)};
  document.addEventListener("input",e=>{if(e.target.type==="range")show(e.target)},true);
  document.addEventListener("pointerdown",e=>{if(e.target.type==="range")setTimeout(()=>show(e.target),0)},true);
@@ -5328,14 +5330,20 @@ function loadStickDemo(){
   document.head.appendChild(st);
   var c=document.getElementById('ctl');if(!c)return;
   function dbSpan(){for(var i=0;i<c.children.length;i++){var e=c.children[i];if(e.tagName!=='BUTTON'&&e.tagName!=='DIV'||e.id==='tp'){if(e.tagName!=='BUTTON'&&/dB/.test(e.textContent||''))return e}}for(var j=0;j<c.children.length;j++){var d=c.children[j];if(/dB/.test(d.textContent||'')&&!d.querySelector('button'))return d}return null}
+  /* بنقيس عرض الشريط الأول: نفس العرض = نفس النتيجة، فمفيش داعي نشيل display
+     من كل عنصر ونرجّع نخبّيه تاني كل ٩٠٠ مللي (mutation + layout على الفاضي). */
+  var _fitKey='';
   function fit(){
    try{
+    var _k=c.clientWidth+'|'+c.children.length;
+    if(_k===_fitKey)return;
     var t=[dbSpan(),document.getElementById('fps'),document.getElementById('bScopes'),document.getElementById('bSafe'),document.getElementById('bFl'),document.getElementById('bLoop'),document.getElementById('rqBtn')];
     t.forEach(function(e){if(e)e.style.removeProperty('display')});
     for(var i=0;i<t.length;i++){
      if(c.scrollWidth<=c.clientWidth+1)break;
      var e=t[i];if(e)e.style.setProperty('display','none','important');
     }
+    _fitKey=_k;
    }catch(_){}
   }
   try{new ResizeObserver(fit).observe(c)}catch(_){}
