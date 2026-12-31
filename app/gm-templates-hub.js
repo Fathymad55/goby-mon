@@ -715,8 +715,14 @@
    while(guard<16){
     var capPx2=Math.round(L.ts.cap*(L.w/L.refW));
     /* نفس عرض اللفّ اللي textsFor بيستخدمه (٠.٧٨) — وإلا عدد السطور المحسوب مختلف عن المرسوم */
-    var capMaxW=L.card.w?Math.round(L.card.w*0.78):Math.round(L.w*0.78);
-    var mN=txM(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
+    /* عرض اللفّ لازم يبقى نفس اللي الرندر بيلفّ بيه بالظبط: drawText بيلف على
+       (P.cw||0.86)*w بتاع كليب الكابشن، والكارت هنا كان بيقيس على ٠.٧٨ من عرض
+       الكارت — رقمين مختلفين، فالكارت بيتقاس على عمود أضيق من اللي النص بيترسم
+       فيه. بناخد cw من الكليب نفسه، و٠.٧٨ تبقى fallback بس. */
+    var capCw=(function(){try{var cs=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.cap&&c.p&&c.p.cw});if(cs.length)return +cs[0].p.cw}catch(e){}return 0})();
+    var capMaxW=capCw?Math.round(capCw*L.w):(L.card.w?Math.round(L.card.w*0.78):Math.round(L.w*0.78));
+    var capTxtL=(function(){ try{ var cs=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.cap&&String(c.text||'').trim()}); if(cs.length){ var t=cs.map(function(c){return String(c.text).trim()}).join(' '); if(t)return t } }catch(e){} return spec.sample.cap })();
+    var mN=txM(capTxtL,capPx2,'Tajawal',800,capMaxW);
     var wmN={n:(mN&&mN.count)?mN.count:1};
     var stN=txStep(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
     var sc=baseCap>0?(L.ts.cap/baseCap):1;
@@ -736,8 +742,29 @@
     var topMin=L.slot?Math.round(L.slot.y+L.slot.h*0.70):limit;
     var availH=Math.max(Math.round(L.ts.cap*1.6), cardBot-topMin);
     L.card.h=Math.min(needH,availH);
-    L.card.y=Math.round(cardBot-L.card.h);
-    L.capY=Math.round(L.card.y+Math.round(L.card.h*0.5));
+    /* الكارت بيتوسّع حوالين مركز النص نفسه: كليب النص مكانه اتحدد وقت البناء،
+       فلو الكارت كبر من تحت لفوق بس، النص بيفضل في نص الكارت القديم والسطر
+       الأخير بيطلع بره. بنثبّت مركز النص ونوسّع حواليه. */
+    var keepCapY=L.capY;
+    L.card.y=Math.round(keepCapY-Math.round(L.card.h*0.5));
+    if(L.card.y<topMin){ L.card.y=topMin; L.card.h=Math.min(L.card.h,Math.max(Math.round(L.ts.cap*1.6),cardBot-topMin)) }
+    if(L.card.y+L.card.h>cardBot) L.card.h=Math.max(Math.round(L.ts.cap*1.6),cardBot-L.card.y);
+    L.capY=keepCapY;
+    /* المواضع بتتحسب هنا، لكن كليبات الكابشن مكانها اتخزن وقت البناء — وكل كليب
+       فيه سطر لوحده، فمينفعش يتوحّد الـy (السطور بتتراكب). بنزحزحهم كلهم بنفس
+       الفرق: الفرق بين مركز الكارت ومركز كليبات الكابشن الحالي. */
+    try{
+     var cs2=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.cap&&c.p});
+     /* الكليبات الفاضية بتسحب المتوسط لتحت فالنص بيتزحزح لفوق — بنحسب المتوسط
+        على الكليبات اللي فيها نص بس. */
+     var cs2t=cs2.filter(function(c){return String(c.text||'').trim()});
+     if(cs2t.length) cs2=cs2t;
+     if(cs2.length){
+      var avgY=0; cs2.forEach(function(c){avgY+=c.p.y||0}); avgY=avgY/cs2.length;
+      var dY=(L.capY/L.h)-avgY;
+      if(Math.abs(dY)>0.0006) cs2.forEach(function(c){ c.p.y=+(c.p.y+dY).toFixed(5) });
+     }
+    }catch(e){}
     try{
       var wd=document.getElementById('gmCapWarn');
       if(!wd){ wd=document.createElement('div'); wd.id='gmCapWarn';
@@ -755,6 +782,19 @@
     }catch(e){ try{ window.__capErr=String(e&&e.message||e) }catch(_e){} }
     L.logoY=Math.round(L.capY+L.card.h*0.5+Math.round(20*kk)+L.ts.logo*0.58);
     L.seriesY=Math.round(L.logoY+Math.round(30*kk));
+    /* اللوجو والسيريز بيتحسبوا هنا (بعد الكارت)، فبنحرّك كليباتهم هنا كمان —
+       مش قبل الحساب، وإلا أول فريم يطلع بمكانهم القديم. */
+    /* كليبات اللوجو والسيريز مكانها اتخزن وقت البناء، فلو الكارت كبر اللوجو
+       بيلزق في قاعه. بنحرّكهم مع بعض بنفس المسافة اللي كانت بينهم في البناء. */
+    try{
+     var tx2=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.p});
+     var lo2=tx2.filter(function(c){return String(c.text||'').trim()==='افتكاسات'})[0];
+     var se2=tx2.filter(function(c){return String(c.text||'').trim()===String(spec.sample.series||'').trim()})[0];
+     var gp2=0; if(lo2&&se2) gp2=Math.round((se2.p.y-lo2.p.y)*L.h);
+     if(!(gp2>0)) gp2=Math.round(L.ts.logo*1.02);
+     if(lo2) lo2.p.y=+(L.logoY/L.h).toFixed(5);
+     if(se2) se2.p.y=+((L.logoY+gp2)/L.h).toFixed(5);
+    }catch(e){}
     break;
    }
   } else {
