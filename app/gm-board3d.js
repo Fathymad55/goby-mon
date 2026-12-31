@@ -752,7 +752,9 @@
   const _boxy=window.boxy,_gbox=window.gbox;
   if(typeof _boxy==="function"&&typeof _gbox==="function"&&!window.__b3dBox){
    window.__b3dBox=1;
-   window.boxy=function(c){try{if(c&&c.type==="code"&&c.p&&(+c.p.bw>0))return true}catch(e){}return _boxy.apply(this,arguments)};
+   /* الفلين مش عنصر بيتحدد بالدوسة: هو الخلفية. اختياره كان بيدّي صندوق أخضر حوالين
+      الكادر كله، ومكانه ما بيتسحبش بالماوس أصلًا. بيتحدد من التايم لاين زي أي كليب. */
+   window.boxy=function(c){try{if(c&&c.type==="code"&&c.p&&(+c.p.bw>0))return c.gen!=="b3d_cork"}catch(e){}return _boxy.apply(this,arguments)};
    window.gbox=function(c){try{
     if(c&&c.type==="code"&&c.p&&(+c.p.bw>0)){
      const P=(typeof curP==="function")?curP(c):c.p,w=S.w,h=S.h;

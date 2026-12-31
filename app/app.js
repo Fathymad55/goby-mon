@@ -3322,7 +3322,10 @@ cv.style.touchAction="none";
    else if(near(hs.e[0]))mode="eR"; else if(near(hs.e[1]))mode="eL";
    else if(near(hs.e[2]))mode="eB"; else if(near(hs.e[3]))mode="eT";
    else if(b.q?quadIn(b.q,[x,y]):(Math.abs(x-sp[0])<b.w/2&&Math.abs(y-sp[1])<b.h/2))mode="m"}}
-  if(!mode){const h=hitClip(x,y);if(!h)return;
+  if(!mode){const h=hitClip(x,y);
+   /* دوسة على فراغ = تفضي التحديد. قبل كده كانت بتعمل ولا حاجة، فالمستخدم كان
+      عنده صندوق أخضر على الشاشة ومفيش طريقة يفكّه غير ما يختار حاجة تانية. */
+   if(!h){if(S.sel!=null||(S.msel||[]).length){S.sel=null;S.msel=[];try{selFast(null)}catch(_){}try{insp()}catch(_){}req()}return}
     if(_tool==='group'){
       const cur=(S.msel||[]).slice();
       const i=cur.indexOf(h.id);
