@@ -10547,6 +10547,10 @@ const CAM3=(()=>{
  }
  // بترسم فريم 3D واحد على كانفس WebGL وبترجّع الكانفس (أو null لو WebGL مش متاح)
  let MBA=null;
+ /* آخر مصفوفة رسم فعلية لكل طبقة. الرسم بيحسب تكبير التغطية وثبات المقاس جوّاه،
+    فإعادة حسابها برّه بتطلع فرق بسيط بيكبر مع العمق. اللي بيحتاج مكان العنصر
+    بالظبط (زي «الكاميرا تروح على العنصر») بياخد الرقم اللي الفريم اترسم بيه. */
+ const LASTM=new Map();
  /* جودة موشن البلر: 0 = تلقائي (8 عيّنات وقت التشغيل، 16 عند الوقوف)، 1 = عالي (16 دايمًا).
     التصدير بيستخدم عالي مهما كان الاختيار: التصدير مش محتاج 60 فريم — محتاج أحسن صورة. */
  let MBQ=0;try{MBQ=(localStorage.getItem("goby_mbq")==="1")?1:0}catch(e){}
@@ -10587,7 +10591,7 @@ const CAM3=(()=>{
     if(kq>1.0005)M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
     else if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
      if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}}
-   const mv=mul(vp.V,M),depth=mv[14];return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
+   const mv=mul(vp.V,M),depth=mv[14];LASTM.set(c.id,M);return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
   /* التركيز بيتحسب بعد ما الطبقات اتجمعت: القرار على الكليب الأقرب لنقطة التصويب */
   const fz=focusZ(cm,items).z;
   gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -10789,7 +10793,9 @@ const CAM3=(()=>{
   q("#c3e").onchange=e=>{ease=e.target.value};q("#c3k").onclick=kfAdd;q("#c3d").onclick=kfDel;
   q("#c3c").onclick=()=>{const c=ownClip();if(c){c.camK3=[]}else{S.camK3=[]}req();paint()};q("#c3o").onclick=orbit360;
   q("#c3r").onclick=()=>{const c=ownClip();if(c){c.cam3=Object.assign(def(),{on:b.on});c.camK3=[]}else{S.cam3=Object.assign(def(),{on:b.on});S.camK3=[]}req();paint()}}
- function mount(){if(document.getElementById("cam3P"))return;
+ function mount(){
+  bindGo();
+  if(document.getElementById("cam3P"))return;
   P=document.createElement("div");P.id="cam3P";P.style.cssText="position:fixed;left:228px;bottom:56px;z-index:40;width:250px;max-height:72vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#1d2440,#131828);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";document.body.appendChild(P);
   /* index.html فيه زرار #bCam3 أصلًا بينادي openCam3؛ إنشاء واحد تاني بنفس المعرّف
      كان بيخلّي الضغط عليه غير مضمون. بنعيد استخدام الموجود بدل ما نكرّره. */
@@ -10857,15 +10863,165 @@ const CAM3=(()=>{
  function inspHook(){if(typeof insp!=="function"||insp.__c3)return;(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||c.type==="audio"||c.type==="fx"||(S.msel||[]).length>1)return;const el=$("#insp");if(!el)return;
    const body=`<label class="ds-lab"><input type="checkbox" id="c3L" ${c.p.d3?"checked":""}> طبقة 3D (بتتحط على مستوى بعمق Z وبتتأثر بالكاميرا 3D)</label>`+
     (c.p.d3?`<label class="ds-lab"><input type="checkbox" id="c3F" ${c.p.focus?"checked":""}> موضوع التركيز (الفوكس التلقائي بيثبت على الكليب ده)</label>`:"")+
+    (c.p.d3?`<button class="ds-btn" id="c3go" style="width:100%;margin-top:6px;font-size:11px">⌖ الكاميرا تروح على العنصر ده</button>`:"")+
     (c.p.d3?`<p class="ds-note">العمق (Z) والميل X/Y عليهم كي فريم من كارت الكي فريم. تفعيل الكاميرا 3D من زر 3D أسفل الشمال. لو الكاميرا 3D مقفولة الطبقة بتتعرض عادي.</p>`:"");
    el.insertAdjacentHTML("beforeend",DS.card({title:"3D",body}));
    $("#c3L").onchange=e=>{snap();c.p.d3=e.target.checked;if(c.p.d3&&c.p.z3===undefined)c.p.z3=0;insp();req()};
-   const f3=$("#c3F");if(f3)f3.onchange=e=>{snap();if(e.target.checked)c.p.focus=1;else delete c.p.focus;req()}});
+   const f3=$("#c3F");if(f3)f3.onchange=e=>{snap();if(e.target.checked)c.p.focus=1;else delete c.p.focus;req()};
+   const go=$("#c3go");if(go)go.onclick=()=>{snap();if(focusOn(c))toast("الكاميرا راحت على: "+nameOf(c))}});
   insp.__c3=1;window.insp=insp}
  try{if(typeof KFP!=="undefined"&&!KFP.z3)KFP.z3=["عمق Z (3D)",-2000,2000,1,0]}catch(e){}
  try{inspHook()}catch(e){console.error("cam3d insp",e)}
  addEventListener("load",()=>{try{MODS.register("cam3d",{label:"كاميرا 3D"})}catch(e){}});
  setTimeout(mount,600);
+ /* ===== الكاميرا تروح على عنصر بعينه (التركيز على عنصر) =====
+    الحكاية: الكاميرا بتصوّب على نقطة (tx,ty,tz). لو خلّينا النقطة دي = مركز
+    العنصر في العالم، العنصر بيقع في نص الكادر بالظبط — مش تقريبًا، ده تعريف
+    الإسقاط نفسه: نقطة التصويب هي اللي بتترسم على مركز الشاشة.
+    وبنكتبها كيفريم في الوقت الحالي لو الكاميرا متحركة بكيفريمات، وإلا كانت
+    هتتمسح مع أول فريم. */
+ function worldOf(c,t){
+  const P=(c&&c.p)||{};
+  const nT=S.tracks.length,tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr));
+  return {x:+(P.x3||0),y:+(P.y3||0),z:(P.z3||0)+(nT-ti)*.02};
+ }
+ function nameOf(c){
+  const P=(c&&c.p)||{};
+  return String((c&&(c.name||c.cap))||P.txt||P.cap||P.title||("عنصر "+(c&&c.id))).replace(/\s+/g," ").slice(0,28);
+ }
+ /* مركز العنصر الفعلي في العالم: مش مكان الطبقة وبس (x3/y3/z3) — العنصر جوه
+    كليب بيكبر بإزاحة (x,y) عن نص الكادر، ولو حرّكته الإزاحة دي هي مكانه الحقيقي.
+    بنضرب نقطة المركز في مصفوفة الطبقة نفسها اللي بترسم بيها، فالرقم مطابق للفريم. */
+ /* نفس مصفوفة الرسم بالحرف: «ثبات المقاس» (proj) بيكبّر الطبقة الأبعد بمقدار
+    قسمة المنظور، وتكبير التغطية (covK) بيكبّر اللي بيغطي الكادر. من غير الرقمين
+    دول مركز العنصر بيتحسب في مكان غير اللي بيترسم فيه — والكاميرا كانت تصوّب
+    على نقطة قريبة منه بدل ما العنصر يقع في النص بالظبط. */
+ function scrWof(cm,w,h,M){
+  const a=mul(viewProj(cm,w,h).VP,M);
+  const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
+  const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0;
+ }
+ function renderM(c,t){
+  const P=(c&&c.p)||{},w=Math.max(2,+S.w||1080),h=Math.max(2,+S.h||1920),cm=at(t==null?S.t:t);
+  const nT=S.tracks.length,tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr));
+  const z=(P.z3||0)+(nT-ti)*.02,sc3=(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3;
+  const rx=P.rx||0,ry=P.ry||0,x3=+(P.x3||0),y3=+(P.y3||0);
+  let M=model(w*sc3,h*sc3,z,rx,ry,x3,y3);
+  const kq=covK(c,P,w,h);
+  if(kq>1.0005)M=model(w*kq*sc3,h*kq*sc3,z,rx,ry,x3,y3);
+  else if((+cm.proj||0)>=.5&&Math.abs(z)>1){
+   const r0=scrWof(cm,w,h,model(w*sc3,h*sc3,0,rx,ry,x3,y3)),r1=scrWof(cm,w,h,M);
+   if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,rx,ry,x3,y3)}
+  }
+  return M;
+ }
+ function contentWorld(c){
+  const P=(c&&c.p)||{},M=LASTM.get(c&&c.id)||renderM(c);
+  const lx=(P.x==null?.5:+P.x)-.5,ly=.5-(P.y==null?.5:+P.y);
+  return {x:M[0]*lx+M[4]*ly+M[12],y:M[1]*lx+M[5]*ly+M[13],z:M[2]*lx+M[6]*ly+M[14]};
+ }
+ function focusOn(c){
+  if(!c)return false;
+  ensure3D();
+  const P=(c&&c.p)||{},ks=KS();
+  /* نقطة بداية: مركز العنصر من مصفوفة آخر فريم */
+  const w0=contentWorld(c);
+  let T={x:w0.x,y:w0.y,z:w0.z};
+  /* الكتابة في الكاميرا (كيفريم عند الوقت الحالي لو فيه كيفريمات، وإلا الكاميرا نفسها) */
+  const write=()=>{
+   const cm0=at(S.t),val=Object.assign({},cm0,{tx:T.x,ty:T.y,tz:T.z});
+   if(ks.length){
+    const i=ks.findIndex(a=>Math.abs(a.t-S.t)<.04);
+    const o={t:+(S.t||0).toFixed(3),v:val,e:ease};
+    if(i>=0)ks[i]=o;else ks.push(o);
+    ks.sort((a,c2)=>a.t-c2.t);
+   }else{const b=st();b.tx=T.x;b.ty=T.y;b.tz=T.z}
+  };
+  write();
+  /* تصحيح بالقياس مش بالحساب: بعد ما الهدف بيتكتب، بنسقط مركز العنصر بنفس الكود
+     اللي الفريم بيترسم بيه، ونقيس بعده عن نص الكادر بالبكسل، ونحرّك الهدف بمقدار
+     الفرق في وحدات العالم. بنكرّر لحد ما الفرق يبقى أقل من نص بكسل.
+     الحركة: بكسل واحد على مستوى الهدف = d وحدة عالم (d = المسافة بوحدات البعد البؤري)،
+     والاتجاه من محاور الكاميرا نفسها (يمين/فوق) — مفيش أي افتراض عن الهندسة. */
+  let err=1e9;
+  for(let i=0;i<6;i++){
+   const p=projUV(c,(P.x==null?.5:+P.x),(P.y==null?.5:+P.y));
+   if(!p)break;
+   const dx=p[0]-S.w/2,dy=p[1]-S.h/2;
+   err=Math.hypot(dx,dy);
+   if(err<0.5)break;
+   const cm=at(S.t),V=viewProj(cm,S.w,S.h).V,k=Math.max(.05,+cm.d||1);
+   const rx=V[0],ry=V[4],rz=V[8],ux=V[1],uy=V[5],uz=V[9];
+   T={x:T.x+rx*dx*k+ux*(-dy*k),y:T.y+ry*dx*k+uy*(-dy*k),z:T.z+rz*dx*k+uz*(-dy*k)};
+   write();
+  }
+  LASTGO={id:c.id,err:+err.toFixed(2)};
+  try{req()}catch(e){}try{paint()}catch(e){}
+  return true;
+ }
+ let LASTGO=null;
+ /* إسقاط نقطة من إطار الكليب على الشاشة: (u,v) نسب من الكادر ٠..١ */
+ function projUV(c,u,v){
+  const M=renderM(c);
+  const a=mul(viewProj(at(S.t),S.w,S.h).VP,M);
+  const lx=u-.5,ly=.5-v,Wp=a[3]*lx+a[7]*ly+a[15];
+  if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;
+  const x=(a[0]*lx+a[4]*ly+a[12])/Wp,y=(a[1]*lx+a[5]*ly+a[13])/Wp;
+  return [(x+1)/2*S.w,(1-y)/2*S.h];
+ }
+ /* صندوق العنصر (مقاسه الحقيقي) في إحداثيات نسبية، بعد الميل */
+ function boxUV(c){
+  const P=(c&&c.p)||{},sc=(+P.sc||1),sx=sc*(+P.stx||1),sy=sc*(+P.sty||1);
+  const sm=(+P.bw||.2)*Math.min(S.w,S.h);
+  const asp=(c&&c.gen==="b3d_photo")?1.12:(+P.asp||.62);
+  const hw=(sm*sx)/2/S.w,hh=(sm*asp*sy)/2/S.h,r=(+P.rot||0),cs=Math.cos(r),sn=Math.sin(r);
+  const cx=+P.x||.5,cy=+P.y||.5;
+  return [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(([dx,dy])=>[cx+dx*cs-dy*sn,cy+dx*sn+dy*cs]);
+ }
+ /* أعلى عنصر ظاهر تحت المؤشر — بإسقاط حقيقي، مش بإحداثيات الإطار */
+ function pickAt(clientX,clientY){
+  try{
+   const cvv=document.getElementById("cv");if(!cvv)return null;
+   const r=cvv.getBoundingClientRect();
+   const fx=(clientX-r.left)/Math.max(1,r.width)*S.w,fy=(clientY-r.top)/Math.max(1,r.height)*S.h;
+   const pt=[fx,fy];
+   /* الترتيب: أول مسار في القايمة هو اللي قدام، فبنبدأ بيه. اللوح (الفلين) والخلفية
+      بيتخطّوا: هما ورا كل حاجة، ولو اتاخدوا الأول كان أي دبل كليك هيروح على اللوح. */
+   const order=[];
+   (S.tracks||[]).forEach(t=>(S.clips||[]).filter(c=>c.track===t.id).forEach(c=>order.push(c)));
+   for(let i=0;i<order.length;i++){
+    const c=order[i];
+    if(!c||S.t<c.start||S.t>=c.start+c.dur)continue;
+    const P=c.p||{};
+    if(!P.d3&&!P.z3&&!P.sc3)continue;
+    if(c.gen==="b3d_cork"||c.gen==="b3d_string")continue;
+    if(!["b3d_photo","b3d_note","card","text","shape","media","studio"].includes(c.gen||c.type))continue;
+    if(c.type==="audio"||c.type==="fx"||c.type==="bg")continue;
+    const q=boxUV(c).map(([u,v])=>projUV(c,u,v)).filter(Boolean);
+    if(q.length===4&&inQuad(q,pt))return c;
+   }
+  }catch(e){}
+  return null;
+ }
+ /* دبل كليك على أي عنصر في المعاينة = الكاميرا تروح عليه ويقع في النص.
+    الربط جوه mount: كانفاس المعاينة بيتعمل بعد تحميل الموديول، فالمستمع اللي
+    كان بيتربط على طول كان بيروح على null ومابيشتغلش خالص. */
+ function bindGo(){
+  try{
+   const cvv=document.getElementById("cv");
+   if(cvv&&!cvv.__c3go){
+    cvv.__c3go=1;
+    cvv.addEventListener("dblclick",e=>{
+     if(!on())return;
+     const c=pickAt(e.clientX,e.clientY);
+     if(!c)return;
+     e.preventDefault();e.stopPropagation();
+     if(focusOn(c)){try{toast("الكاميرا راحت على: "+nameOf(c))}catch(_){}}
+    },true);
+   }
+  }catch(e){}
+ }
+
  /* ===== مشروع 3D بضغطة: خلفية + عنصر على مستوى 3D + كاميرا شغالة + اللوحة مفتوحة ===== */
  function start3D(){
   const nid=()=>"c"+Math.random().toString(36).slice(2,9);
@@ -10888,7 +11044,7 @@ const CAM3=(()=>{
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO}
 })();
 window.CAM3=CAM3;
 ;
