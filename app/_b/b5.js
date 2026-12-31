@@ -6634,7 +6634,7 @@ async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHo
  else if(window.montageNative&&window.montageNative.saveBlob){
   const nm=autoName(ext);
   try{const r=await window.montageNative.saveBlob(nm,await blob.arrayBuffer());
-   if(r&&r.ok){toast("اتحفظ: "+r.path)}else{toast("اتلغى الحفظ — الملف ماتحفظش")}
+   if(r&&r.ok){toast("اتحفظ: "+r.path)}else{window.__saveCancelled=1;toast("اتلغى الحفظ — الملف ماتحفظش");throw new Error("اتلغى الحفظ — الملف ماتحفظش (مفيش ملف اتكتب على الجهاز)")}
   }catch(e){const m=String((e&&e.message)||e);expLog("save",m);
    throw new Error("مش قادر يحفظ الملف على الجهاز ("+m+") — جرّب اسم تاني أو مجلد تاني")}
  }
@@ -7402,7 +7402,7 @@ function expDialog(){
      if(!ok){try{EXPUI.st.textContent="التصدير اتلغى من الفحص الأولي"}catch(_){}window.__EXPREQ=0;return}
      window.__exPfOk=true;setTimeout(function(){window.__exPfOk=false},1500);
    }}catch(e){try{console.warn("preflight",e)}catch(_){}}
-   if(!window.__exSaveHandle&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
+   if(!window.__exSaveHandle&&!window.montageNative&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
     try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){/* إلغاء المستخدم لمربع الحفظ مش خطأ — من غير تحذير في الكونسول */if(!(e&&e.name==="AbortError")){try{console.warn("savePicker",e)}catch(_){}}}
    }
    if(window.__EXPCANCEL){await exCancelRun(null);window.__EXPREQ=0;return}
