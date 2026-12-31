@@ -504,12 +504,23 @@
   const cfgDof=(dofV==null?.32:+dofV);
   const hx=((hero.p.x!=null?hero.p.x:.5)-.5)*(S.w||1080), hy=-(((hero.p.y!=null?hero.p.y:.5)-.5))*(S.h||1920), hz=+hero.p.z3||0;
   const base={on:true,roll:0,fov:40,dof:+cfgDof,dofAF:1,dofF:hz,proj:1,focal:50,fnum:5.6,tz:hz,tx:hx*.22,ty:hy*.22};
-  const K=(t,o)=>Object.assign({},base,o);
+  /* الكيفريم لازم يبقى معاه وقته (t): من غيره at() ما بتلاقيش أي مقطع زمني
+     وبترجّع آخر مفتاح، فالكاميرا كانت بتقف على وضع النهاية من أول فريم —
+     يعني كل بريسيتات الحركة (زحف/مسح/مدار) كانت ثابتة فعليًا. */
+  const K=(t,o)=>Object.assign({},base,o,{t:+t||0});
   if(kind==="still")return{start:K(0,{az:0,el:3,d:1.02}),end:K(dur,{az:0,el:3,d:1.02}),k:[K(0,{az:0,el:3,d:1.02}),K(dur,{az:0,el:3,d:1.02})]};
   if(kind==="pan")return{start:K(0,{az:-9,el:2,d:1.04}),end:K(dur,{az:9,el:4,d:1.04}),
    k:[K(0,{az:-9,el:2,d:1.04}),K(dur,{az:9,el:4,d:1.04})]};
   if(kind==="orbit")return{start:K(0,{az:-14,el:4,d:1.10}),end:K(dur,{az:12,el:7,d:.94}),
    k:[K(0,{az:-14,el:4,d:1.10}),K(dur,{az:12,el:7,d:.94})]};
+  /* «الحقائق»: الكاميرا بتمشي من فوق لتحت — الهدف ينزل مع الوقت (ty بيقل)،
+     والعناصر نفسها بتطلع لفوق (كيفريمات y بتتحط في build). المحصلة: دفّة بتطلع
+     والكادر بينزل، وده ستايل سلسلة الحقائق عند المستخدم. */
+  if(kind==="facts"){
+   const V=Math.round(Math.min(S.w||1080,S.h||1920)*.075);
+   const kf=(u)=>K(u,{az:-4+u*3,el:3+u*1.5,d:1.10-u*.10,ty:base.ty+V*(1-2*u)});
+   return{start:kf(0),end:kf(1),k:[K(0,Object.assign({},kf(0),{})),K(dur,Object.assign({},kf(1),{}))]};
+  }
   /* زحف (الافتراضي): دخول بطيء جدًا + انجراف خفيف — إحساس كاميرا حقيقية مش جرافيك */
   return{start:K(0,{az:-5,el:2.5,d:1.12}),end:K(dur,{az:4,el:5.5,d:.93}),
    k:[K(0,{az:-5,el:2.5,d:1.12}),K(dur,{az:4,el:5.5,d:.93})]};
@@ -578,6 +589,21 @@
        strings بتفضل محفوظة كنسخة احتياطية للمشاريع القديمة اللي اتسجلت قبل كده. */
     corkC.p.strings=lines;corkC.p.strLinks=links;corkC.p.strSag=.03;corkC.p.strCol="#b3352f";corkC.p.strLw=1.6;
    }
+  }
+  /* ٤ب) حركة «الحقائق»: الدفّة بتطلع لفوق — كل بولارويد وورقة تاخد كيفريم y
+     بينزل بمقدار بيتدرّج (الأبعد يتحرك أقل = بارالاكس)، بسرعة ثابتة (lin) عشان
+     الإحساس يكون انجراف مستمر مش حركة بتبدأ وتقف. */
+  if(String(o.cam||"")==="facts"){
+   const D=Math.max(1,dur);
+   photos.concat(notes).forEach((c,i)=>{
+    const P=c.p||{},y0=+P.y||.5;
+    const far=Math.abs(+P.z3||0)>300;
+    /* الورقة اللي فوق (ورقة العنوان) بتتحرك أقل عشان ما تطلعش من الكادر مع نزول
+       الكاميرا — وإلا العنوان بيختفي في آخر اللقطة. */
+    const top=(+P.y||.5)<.3;
+    const amt=(top?.028:(far?.032:.055))+((i%3)*.008)+(c===hero?.01:0);
+    c.kf=Object.assign({},c.kf||{},{y:[[0,y0,"lin"],[D,Math.max(.02,y0-amt),"lin"]]});
+   });
   }
   /* ٥) الكاميرا 3D + التركيز التلقائي على الكليب البطل */
   const cam=camKeys(o.cam||"creep",hero||{p:{x:.5,y:.5,z3:0}},dur,o.dof);
@@ -811,7 +837,7 @@
    <div><label class="ds-lab">أوراق تعليق</label><select class="ds-in" id="b3dM">${[0,1,2,3,4].map(n=>`<option value="${n}" ${cfg.notes===n?"selected":""}>${n}</option>`).join("")}</select></div>
   </div>
   <label class="ds-lab">حركة الكاميرا</label>
-  ${seg("b3dCam",[["creep","زحف"],["pan","مسح"],["orbit","مدار"],["still","ثابتة"]],cfg.cam)}
+  ${seg("b3dCam",[["facts","الحقائق"],["creep","زحف"],["pan","مسح"],["orbit","مدار"],["still","ثابتة"]],cfg.cam)}
   <div class="ds-row" style="margin-top:6px">
    <div><label class="ds-lab">المدة</label><select class="ds-in" id="b3dDur">${[6,8,10,12].map(n=>`<option value="${n}" ${cfg.dur===n?"selected":""}>${n} ث</option>`).join("")}</select></div>
    <div><label class="ds-lab">لون الفلين</label><input type="color" class="ds-in" id="b3dCork" value="${cfg.cork}" style="height:32px;padding:2px"></div>
