@@ -456,7 +456,7 @@ ipcMain.handle("proj-media-read",guarded(async(e,{path:p})=>{
 ipcMain.handle("save-file",guarded(async(e,{name,data})=>{
   const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath("videos"),name)});
   if(r.canceled||!r.filePath)return {ok:false};
-  fs.writeFileSync(r.filePath,Buffer.from(data));return {ok:true,path:r.filePath};
+  const _buf=Buffer.from(data);fs.writeFileSync(r.filePath,_buf);let _sz=0;try{_sz=fs.statSync(r.filePath).size}catch(_){}return {ok:true,path:r.filePath,bytes:_sz};
 }));
 ipcMain.handle("pick-files",guarded(async()=>{
   const r=await dialog.showOpenDialog(win,{properties:["openFile","multiSelections"],filters:[{name:"ميديا",extensions:["mp4","mov","mkv","avi","webm","mp3","wav","m4a","png","jpg","jpeg","gif","webp","srt"]}]});

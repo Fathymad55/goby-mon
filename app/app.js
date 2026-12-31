@@ -4050,7 +4050,7 @@ async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHo
  else if(window.montageNative&&window.montageNative.saveBlob){
   const nm=autoName(ext);
   try{const r=await window.montageNative.saveBlob(nm,await blob.arrayBuffer());
-   if(r&&r.ok){toast("اتحفظ: "+r.path)}else{window.__saveCancelled=1;toast("اتلغى الحفظ — الملف ماتحفظش");throw new Error("اتلغى الحفظ — الملف ماتحفظش (مفيش ملف اتكتب على الجهاز)")}
+   if(r&&r.ok&&(!r.bytes||r.bytes>0)){toast("اتحفظ: "+r.path)}else{window.__saveCancelled=1;toast("اتلغى الحفظ — الملف ماتحفظش");throw new Error("اتلغى الحفظ — الملف ماتحفظش (مفيش ملف اتكتب على الجهاز)")}
   }catch(e){const m=String((e&&e.message)||e);expLog("save",m);
    throw new Error("مش قادر يحفظ الملف على الجهاز ("+m+") — جرّب اسم تاني أو مجلد تاني")}
  }
