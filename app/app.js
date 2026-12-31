@@ -2085,6 +2085,24 @@ lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const
  const base=m.kind==="audio"?{type:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}}:{type:"media",el:m.el,file:m.file,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image",vol:1}};
  base.start=st;base.track=ok?tr.id:(m.kind==="audio"?"audio":"media");if(ok&&S.clips.some(o=>o.track===tr.id&&o.start<st+base.dur&&st<o.start+o.dur))base.track=m.kind==="audio"?"audio":"media";addClip(base)});
 const NTR=()=>(window.montageNative&&window.montageNative.transcode)?window.montageNative.transcode.bind(window.montageNative):(window.FFIMP?window.FFIMP.transcode:null);
+/* مدة فيديو الملف مش مكتوبة (webm من MediaRecorder بييجي بـ duration=Infinity):
+   بنسأل المشغّل نفسه بالـseek لآخر الملف، وهو بيحسب المدة من الكلاسترز. */
+async function vDurProbe(v){
+ try{
+  if(isFinite(v.duration)&&v.duration>0)return v.duration;
+  const keep=v.currentTime||0;
+  const got=await new Promise(r=>{
+   let done=false;
+   const fin=x=>{if(done)return;done=true;v.removeEventListener("durationchange",on);v.removeEventListener("timeupdate",on);r(x)};
+   const on=()=>{if(isFinite(v.duration)&&v.duration>0)fin(v.duration)};
+   v.addEventListener("durationchange",on);v.addEventListener("timeupdate",on);
+   try{v.currentTime=1e6}catch(e){}
+   setTimeout(()=>fin(isFinite(v.duration)&&v.duration>0?v.duration:0),4000);
+  });
+  try{v.currentTime=keep}catch(e){}
+  return got||0;
+ }catch(e){return 0}
+}
 async function importFiles(files){let n=0,dups=0;const bad=[];
  for(const f of files){
   /* نفس الملف مرتين (دوسة مزدوجة أو سحب مكرر) مايتضافش تاني */
@@ -2093,7 +2111,7 @@ async function importFiles(files){let n=0,dups=0;const bad=[];
   try{if(/^(ttf|otf|woff2?)$/.test(ext)){const nm=f.name.replace(/\.\w+$/,"");const ff=new FontFace(nm,await f.arrayBuffer());await ff.load();document.fonts.add(ff);S.fonts.push(nm);n++}
   else if(f.type.startsWith("image/")){const im=new Image();im.src=url;await im.decode();const th=thumb((x,s)=>x.drawImage(im,0,0,s,s));S.media.push({name:f.name,kind:"image",el:im,th,size:f.size});n++}
   else if(f.type.startsWith("video/")){const v=document.createElement("video");v.src=url;v.muted=false;v.playsInline=true;v.preload="auto";const ok=await new Promise(r=>{v.onloadeddata=()=>r(true);v.onerror=()=>r(false);setTimeout(()=>r(false),15000)});
-   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:v.duration||5,file:f,size:f.size});n++}
+   if(ok&&(v.videoWidth>0||!NTR())){S.media.push({name:f.name,kind:"video",el:v,dur:(isFinite(v.duration)&&v.duration>0)?v.duration:(await vDurProbe(v)||5),file:f,size:f.size});n++}
    else if(window.FFIMP&&FFIMP.extractAlphaFrames&&/\.(mov|mkv|avi)$/i.test(f.name)){
     /* الملف مش بيتفك في المتصفح (زي ProRes) — بنحوّله مع الحفاظ على الشفافية بدل MP4 بيفقدها */
     try{

@@ -171,6 +171,9 @@
       "#gmrHud.on{display:flex}",
       "#gmrHud .dot{width:10px;height:10px;border-radius:50%;background:#ff5a4d;box-shadow:0 0 0 0 #ff5a4d99;animation:gmrPulse 1.4s infinite}",
       "#gmrHud.pz .dot{background:#e0b64a;animation:none}",
+      "#gmrHud.prep .dot{background:#9aa2ac;animation:gmrPulse 1.4s infinite}",
+      "#gmrHud.prep .t{color:#9aa2ac}",
+      "#gmrHud.prep .lvl{opacity:.35}",
       "@keyframes gmrPulse{0%{box-shadow:0 0 0 0 #ff5a4d99}70%{box-shadow:0 0 0 9px #ff5a4d00}100%{box-shadow:0 0 0 0 #ff5a4d00}}",
       "#gmrHud .t{font:800 15px/1 Cairo,sans-serif;direction:ltr;min-width:64px;text-align:center;letter-spacing:.3px}",
       "#gmrHud .src{color:#9aa2ac;font-size:11px;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -583,12 +586,22 @@
   }
   function hudShow(srcLabel) {
     var h = hudBuild();
-    h.classList.add("on"); h.classList.remove("pz");
+    h.classList.add("on"); h.classList.remove("pz", "prep");
+    var pb = $("#gmrHudP"); if (pb) pb.style.display = "";
     var s = $("#gmrHudSrc"); if (s) s.textContent = srcLabel || "";
     var p = $("#gmrHudP"); if (p) p.textContent = T("إيقاف مؤقت", "Pause");
     tickPaint();
   }
   function hudHide() { var h = $("#gmrHud"); if (h) h.classList.remove("on"); }
+  /* حالة «بيجهّز…»: بتظهر من أول دوسة لحد ما التسجيل يبدأ فعلًا، عشان المستخدم
+     ما يفتكرش إنه بيسجّل وهو لسه بيستنى الأجهزة/اختيار الشاشة. */
+  function hudPrep(msg) {
+    var h = hudBuild();
+    h.classList.add("on", "prep"); h.classList.remove("pz");
+    var s = $("#gmrHudSrc"); if (s) s.textContent = msg || T("بيجهّز…", "Preparing…");
+    var t = $("#gmrHudT"); if (t) t.textContent = "--:--.-";
+    var p = $("#gmrHudP"); if (p) p.style.display = "none";
+  }
   function tickPaint() {
     var t = $("#gmrHudT"); if (!t) return;
     var ms = now() - R.t0 - R.pausedMs - (R.paused ? now() - R.pauseAt : 0);
@@ -622,6 +635,7 @@
     if (!md) return status(T("المتصفح مش بيدعم التسجيل هنا.", "Recording is not supported here."), true);
     var go = $("#gmrGo"); if (go) go.disabled = true;
     status(T("بجهّز الأجهزة…", "Preparing devices…"));
+    hudPrep(T("بيجهّز الأجهزة…", "Preparing devices…"));
     R.recs = []; R.streams = []; R.stopping = false; R.paused = false; R.pausedMs = 0;
     var wantScreen = R.mode === "screen" || R.mode === "window" || R.mode === "both";
     var wantCam = R.mode === "camera" || R.mode === "both";
@@ -650,6 +664,7 @@
 
     if (!screenS && !camS && !micS) {
       if (go) go.disabled = false;
+      hudHide();
       status(problems.length ? problems.join(" · ") : T("مفيش مصدر اتفتح.", "Nothing opened."), true);
       R.streams.forEach(function (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } });
       R.streams = [];
@@ -705,12 +720,13 @@
       }
     } catch (e) {
       if (go) go.disabled = false;
+      hudHide();
       status(T("فشل بدء التسجيل: ", "Could not start: ") + badName(e), true);
       R.streams.forEach(function (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (er) { } });
       R.streams = []; R.recs = [];
       return;
     }
-    if (!R.recs.length) { if (go) go.disabled = false; return status(T("مفيش مسجّل اشتغل.", "No recorder started."), true); }
+    if (!R.recs.length) { if (go) go.disabled = false; hudHide(); return status(T("مفيش مسجّل اشتغل.", "No recorder started."), true); }
 
     R.on = true; R.pausedMs = 0;
     hudShow(labels.join(" + "));
@@ -941,7 +957,7 @@
 
     R.last = {
       dur: dur, base: base, items: items, ids: ids,
-      files: metas.map(function (m) { return { name: m.file.name, path: m.path || "", dur: m.dur, kind: m.kind, label: m.label }; }),
+      files: metas.map(function (m) { return { name: m.file.name, path: m.path || "", dur: m.dur, kind: m.kind, label: m.label, file: m.file }; }),
       when: Date.now()
     };
     R.lastSet = { items: items, base: base };
@@ -970,8 +986,23 @@
       '<span style="color:#9aa2ac;font-size:10.5px;direction:ltr">' + (files.length > 1 ? files.length + " files" : "") + "</span></div>";
     h += '<div class="r2"><button id="gmrMvH">' + T("عند المؤشر", "At playhead") + "</button>" +
       '<button id="gmrMvE">' + T("في الآخر", "At end") + "</button>" +
-      (path ? '<button id="gmrMvO">' + T("افتح المجلد", "Open folder") + "</button>" : "") + "</div>";
+      (path ? '<button id="gmrMvO">' + T("افتح المجلد", "Open folder") + "</button>" : '<button id="gmrDl">' + T("تنزيل الملف", "Download file") + "</button>") + "</div>";
     box.innerHTML = h;
+    /* في نسخة المتصفح مفيش حفظ على القرص، فبنخلي المستخدم ينزّل ملف التسجيل بنفسه */
+    var dl = $("#gmrDl");
+    if (dl) dl.onclick = function () {
+      var fs2 = (R.last && R.last.files || []).filter(function (f) { return f.file; });
+      fs2.forEach(function (f, i) {
+        setTimeout(function () {
+          try {
+            var u = URL.createObjectURL(f.file), a = document.createElement("a");
+            a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+          } catch (e) { }
+        }, i * 250);
+      });
+      toastIt(T("بننزّل " + fs2.length + " ملف", "Downloading " + fs2.length + " file(s)"));
+    };
     var mv = $("#gmrMvH"); if (mv) mv.onclick = function () { moveSet(curT()); };
     var me = $("#gmrMvE"); if (me) me.onclick = function () { moveSet(endT()); };
     var mo = $("#gmrMvO"); if (mo) mo.onclick = function () { var n = NAT(); if (n && n.reveal) n.reveal(path); };
