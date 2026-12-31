@@ -52,7 +52,7 @@
     const k=S.w+"|"+S.h+"|"+fps+"|"+S.dur+"|"+Math.round(S.t*30);
     if(k!==last){
      last=k;
-     $("#piSz").textContent=S.w+" × "+S.h;$("#piFps").textContent=fps+" fps";$("#piDur").textContent=tc(S.dur);
+     $("#piSz").textContent=S.w+" × "+S.h;$("#piFps").textContent=fps+" fps";try{$("#piFps").setAttribute("data-i18n-skip","1")}catch(e){}$("#piDur").textContent=tc(S.dur);
      const r=$("#pvScrub");
      if(r&&!(r._drag&&r._drag())){const v=S.dur>0?Math.round(S.t/S.dur*1000):0;r.value=v;r.style.setProperty("--p",(v/10)+"%")}
     }

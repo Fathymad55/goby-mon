@@ -844,6 +844,7 @@ function gapTxt(d){var fps=S.fps||30;var f=Math.round(d*fps);if(d<0.5)return f+"
 function closeGaps(){
  var byT={};(S.clips||[]).forEach(function(c){(byT[c.track]=byT[c.track]||[]).push(c)});
  var n=0,saved=0;
+ var en=!!(window.GM_I18N&&GM_I18N.lang==="en");
  for(var k in byT){
   var arr=byT[k].slice().sort(function(a,b){return a.start-b.start||(S.clips.indexOf(a)-S.clips.indexOf(b))});
   var t=arr.length?arr[0].start:0;
@@ -854,8 +855,8 @@ function closeGaps(){
   }
  }
  if(n){try{snap()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}try{save()}catch(e){}
-  try{toast("اتقفل "+n+" فراغ — اتوفّر "+Math.round(saved*1000)+" مللي ثانية ("+saved.toFixed(2)+"ث)")}catch(e){}}
- else{try{toast("مفيش فراغات على أي مسار")}catch(e){}}
+  try{toast(en?("Closed "+n+" gaps — saved "+Math.round(saved*1000)+" ms ("+saved.toFixed(2)+"s)"):("اتقفل "+n+" فراغ — اتوفّر "+Math.round(saved*1000)+" مللي ثانية ("+saved.toFixed(2)+"ث)"))}catch(e){}}
+ else{try{toast(en?"No gaps on any track":"مفيش فراغات على أي مسار")}catch(e){}}
  try{window.__GAPSTAT={closed:n,savedMs:Math.round(saved*1000)}}catch(e){}
  return {closed:n,savedMs:Math.round(saved*1000)};
 }

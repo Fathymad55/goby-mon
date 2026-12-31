@@ -3854,6 +3854,7 @@ window.GM_I18N_RULES = [
   var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
   var ADD = {
   'اقفل الفراغات': 'Close the gaps',
+  'بريسيتات': 'Presets',
   'ث': 's',
   'تحديد عنصر بلون أو بشكل، والماسك يشتغل في المعاينة والتصدير': 'Select an element by colour or shape; the mask works in preview and export',
   'يزحلق الكليبات على كل مسار ويلزقهم ورا بعض — ترتيبهم مايتغيّرش': 'Slides the clips on each track together — their order does not change',
