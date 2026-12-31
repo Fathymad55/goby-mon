@@ -329,7 +329,17 @@
   var capX=cx, capW=null;
   try{ capAdjust(spec,L) }catch(e){}
   var capCw=(L.card&&L.card.w)?+(L.card.w*0.94/L.w).toFixed(4):null;
-  out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined,cw:capCw});
+  /* الكابشن بيتلفّ هنا بعرض الكارت، وكل سطر بيبقى كليب لوحده — بدل ما نسيب
+     المحرك يلفّه ويقصّه عند صندوقه (كان بيطلع سطر واحد ناقص من النص). */
+  var capLines=null;
+  try{
+   var capPx=Math.round(t.cap*(L.w/L.refW));
+   /* اللفّ عند ٠.٨٦ من عرض الكارت، والمحرك بيرسم عند ٠.٩٤ — كده كل سطر بيبقى
+      أضيق من صندوقه وما بيتقصّش ولا بيتقسّم. */
+   var mC=txM(spec.sample.cap,capPx,'Tajawal',800,L.card?Math.round(L.card.w*0.86):Math.round(L.w*0.82));
+   if(L.card&&!(spec&&spec.id==='songs')&&mC&&mC.count>1) capLines=mC.lines;   /* القوالب اللي ليها كارت بس: كل سطر كليب */
+  }catch(e){}
+  out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined,cw:capCw,lines:capLines});
   out.push({key:'logo',text:'افتكاسات',x:(L.logoX!=null?L.logoX:cx),y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:(L.seriesX!=null?L.seriesX:cx),y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
   return out;
@@ -414,9 +424,11 @@
    x.save(); x.shadowColor='rgba(50,38,18,.45)'; x.shadowBlur=26*k; x.shadowOffsetY=16*k;
    x.fillStyle='#FFFDF7'; x.fillRect(cx-14*k,cy-14*k,sw+28*k,sh+28*k); x.restore();
    /* قصاصة الكابشن */
-   var scw=L.card.w, schh=L.card.h, scx=(L.card&&L.card.x!=null)?L.card.x:(w-scw)/2, scy=L.capY-schh*.55;
+   /* القصاصة متوسّطة على capY بالظبط — كانت متزحلقة لفوق بـ٠.٠٥ من ارتفاعها،
+      فآخر سطر كابشن كان بينزل تحت حرف الورق. */
+   var scw=L.card.w, schh=L.card.h, scx=(L.card&&L.card.x!=null)?L.card.x:(w-scw)/2, scy=L.capY-schh*.5;
    tornPaper(x,scx,scy,scw,schh,9,PFACT.surface||'#FAF3E6');
-   x.save(); x.fillStyle=PFACT.accent||'#C84630'; rr(x,scx+34*k,scy+schh*.5-30*k,8*k,60*k,4*k); x.fill(); x.restore();
+   /* الشرطة الحمرا اتشالت: كانت واقفة في نفس مكان مؤشر الكتابة فبتتقري كيرسر. */
    grain(x,w,h,260,.045,23);
   },
   paintTop:function(x,t,w,h,L){
@@ -680,41 +692,42 @@
  function capAdjust(spec,L){
   var kk=L.w/L.refW;
   var wm=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
-  if(wm.n>1&&L.card) L.card.h=Math.round(L.card.h+(wm.n-1)*txStep(spec.sample.cap,L.ts.cap,'Tajawal',800,Math.round(L.w*0.78)));
-  var bmC=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
-  var blockTop=bmC.top*kk;
+  /* ارتفاع الكارت الأساسي (سطر واحد) زي ما التوزيع حطه — كل الزيادة بتتحسب منه.
+     بنخزنه مرة واحدة (__baseCard) عشان الدالة بتتنادى أكتر من مرة في نفس التوزيع،
+     ولو حسبنا من L.card.h كل مرة الزيادة بتتراكم والكارت بينفجر. */
   var limit=L.slot.y+L.slot.h+Math.round((framePad(spec)+10)*kk);
-  if(L.capY+blockTop<limit) L.capY=Math.round(limit-blockTop);
-  /* الكارت نفسه (مش حبر النص) لازم يبقى تحت النافذة كمان */
-  if(L.card){
-   var cardTop=L.capY-L.card.h*0.5;
-   if(cardTop<limit){ var needC=Math.round(limit-cardTop); L.capY+=needC }
-  }
-  /* الوردمارك واسم السلسلة لازم يفضلوا تحت كارت الكابشن بمسافة، وإلا الكلمة
-     بتركب على حرف الكارت (حصل في 1:1 لما الكارت كبر لسطرين). */
-  if(L.card){
-   /* الكارت + الوردمارك + اسم السلسلة لازم يدخلوا كلهم فوق بعض. لو مش داخلين،
-      بنصغّر الكابشن درجة درجة (وكمان ارتفاع الكارت) لحد ما يدخلوا. */
+  if(L.card&&L.__baseCard==null){ L.__baseCard=L.card.h; L.__baseCap=L.ts.cap }
+  var baseH=L.card?L.__baseCard:0, baseCap=L.__baseCap||L.ts.cap;
+  /* أغاني فلات مفيهاش كارت مرئي — الكارت عندها بس لعرض اللفّ، فمنحسبش عليه ارتفاع */
+  if(L.card&&!(spec&&spec.id==='songs')){
+   /* الكارت = ارتفاع سطر واحد (بمقاسه الحالي) + (عدد السطور − ١) × تباعد المحرك.
+      الكارت بيكبر للسطور والنص بيفضل مقاسه. التصغير آخر حل، وبس لما الكارت
+      مش قادر يدخل بين النافذة وآخر الكادر. */
    var guard=0;
-   while(guard<10){
-    var cardBot=L.capY+L.card.h*0.5, gap=Math.round(12*kk);
-    var logoTop=L.logoY-L.ts.logo*0.58;
-    if(cardBot+gap<=logoTop)break;
-    var maxDown=Math.round((L.h-Math.round(12*kk))-(L.seriesY+L.ts.series*0.9));
-    if(maxDown>0){
-     var mv=Math.min(Math.round(cardBot+gap-logoTop),maxDown);
-     L.logoY+=mv; L.seriesY+=mv;
-     if(mv>=Math.round(cardBot+gap-logoTop))break;
-    }
-    /* لسه مش داخل: نصغّر الكابشن وارتفاع الكارت */
-    L.ts.cap=Math.max(34,Math.round(L.ts.cap*.90));
-    var wm2=wrapMeasure(spec.sample.cap,L.ts.cap,'Tajawal',800,L.w);
-    L.card.h=Math.min(Math.round(L.card.h*.88),Math.max(Math.round(wm2.n*txStep(spec.sample.cap,L.ts.cap,'Tajawal',800,Math.round(L.w*0.78))*1.12),Math.round(L.ts.cap*1.6)));
-    var bm2=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
-    var lim2=L.slot.y+L.slot.h+Math.round(34*kk);
-    if(L.capY+bm2.top*kk<lim2) L.capY=Math.round(lim2-bm2.top*kk);
-    guard++;
+   while(guard<16){
+    var capPx2=Math.round(L.ts.cap*(L.w/L.refW));
+    var capMaxW=L.card.w?Math.round(L.card.w*0.86):Math.round(L.w*0.82);
+    var mN=txM(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
+    var wmN={n:(mN&&mN.count)?mN.count:1};
+    var stN=txStep(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
+    var sc=baseCap>0?(L.ts.cap/baseCap):1;
+    /* الكارت لازم يغطي حبر السطور: (n-1)×تباعد + ارتفاع سطر واحد + هامش */
+    /* حبر السطور + هامش فوق وتحت بيسيب مكان لحرف الورق الممزّق */
+    /* أغاني مفيهاش كارت مرئي، فمش محتاج نفس هامش الورق الممزّق */
+    var padF=(spec&&spec.id==='songs')?1.6:2.6, padA=(spec&&spec.id==='songs')?6:20;
+    var needH=Math.round(Math.max(baseH*sc,(wmN.n-1)*stN+L.ts.cap*padF+Math.round(padA*kk)));
+    var botLim=L.h-Math.round(14*kk);
+    var maxH=Math.round(botLim-limit-Math.round(26*kk)-(L.ts.logo+L.ts.series*1.25));
+    if(needH>maxH&&L.ts.cap>34){ L.ts.cap=Math.max(34,Math.round(L.ts.cap*.94)); guard++; continue }
+    L.card.h=Math.min(needH,Math.max(Math.round(L.ts.cap*1.6),maxH));
+    L.capY=Math.round(limit+L.card.h*0.5);
+    L.logoY=Math.round(L.capY+L.card.h*0.5+Math.round(20*kk)+L.ts.logo*0.58);
+    L.seriesY=Math.round(L.logoY+Math.round(30*kk));
+    break;
    }
+  } else {
+   var bmC=blockMetrics(spec.sample.cap,L.ts.cap,'Tajawal',800,spec.capCol,L.refW,L.w);
+   if(L.capY+bmC.top*kk<limit) L.capY=Math.round(limit-bmC.top*kk);
   }
   return L;
  }
@@ -986,7 +999,9 @@
      base.cap=true; base.karaokeBase=1;
     }
     var c=pushClip({type:'text',track:tr.text,start:0,dur:S.dur,text:ln,p:textP(one,L)});
-    if(tx.cap){ c.cap=true; try{ c.words=capWords(ln,S.dur) }catch(e){ c.words=[] } c.p.cm='line' }
+    /* الكلمات بتوقيتاتها بتخلي المحرك يكشف النص كلمة كلمة. التوقيتات دي للكاراوكي بس؛
+       كابشن عادي لازم يظهر كامل من أول فريم. */
+    if(tx.cap){ c.cap=true; if(tx.karaoke){ try{ c.words=capWords(ln,S.dur) }catch(e){ c.words=[] } c.p.cm='line' } }
    });
   });
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.top,start:0,dur:S.dur,p:{role:'top'}});
