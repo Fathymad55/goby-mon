@@ -3053,7 +3053,12 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
     السطر (RTL أو LTR) — نفس منطق atomsVisual في مسار النص العادي. */
  const pos=new Map();
  rows.forEach((r,ri)=>{
-  let x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;let i=0;
+  /* المحاذاة زي مسار النص: c في النص، r يمين العمود، l شمال العمود */
+  const _al=P.al||"c";let x0;
+  if(_al==="r")x0=par==="rtl"?px:px-rowW[ri];
+  else if(_al==="l")x0=par==="rtl"?px+rowW[ri]:px;
+  else x0=par==="rtl"?px+rowW[ri]/2:px-rowW[ri]/2;
+  let i=0;
   while(i<r.length){
    const q=r[i];
    if(q.lat){
@@ -3077,10 +3082,15 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
     if(an.rot||an.sx||an.sy){ctx.translate(dx,dy);if(an.rot)ctx.rotate(an.rot);ctx.scale(an.sx||1,an.sy||1);ctx.translate(-dx,-dy)}
     if(P.ext){ctx.shadowColor="transparent";for(let q=Math.round(size*.09);q>=1;q--){ctx.fillStyle=P.ext;ctx.fillText(x.s,dx+q*.6,dy+q)}}
     if(P.glow){ctx.shadowColor=P.glow;ctx.shadowBlur=size*.5}else{ctx.shadowColor=P.shc||"transparent";ctx.shadowBlur=P.glow?size*.5:0}
+    if(P.stroke2){ctx.lineWidth=size*(P.sw||.12)*2.2;ctx.strokeStyle=P.stroke2;ctx.lineJoin="round";ctx.strokeText(x.s,dx,dy)}
     if(P.stroke){ctx.lineWidth=size*(P.sw||.12);ctx.strokeStyle=P.stroke;ctx.lineJoin="round";ctx.strokeText(x.s,dx,dy)}
     if(!P.hollow){const _fk=fauxBoldK(P,size);
      if(_fk>0&&!x.lat){ctx.lineWidth=size*_fk;ctx.strokeStyle=((P.karaoke&&lt>=x.t+((c.words&&c.words[x.src!=null?x.src:idx]&&c.words[x.src!=null?x.src:idx].d)||0)*.999)?(P.kcol||"#ffd166"):(P.col||"#fff"));ctx.strokeText(x.s,dx,dy)}}
-    if(!P.hollow){const _src=(x.src!=null?x.src:idx);const _wd=(c.words&&c.words[_src]&&c.words[_src].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;ctx.fillStyle=_kc||P.col||"#fff";ctx.fillText(x.s,dx,dy)}
+    if(P.hsh){ctx.fillStyle=P.hsh;ctx.fillText(x.s,dx+size*.06,dy+size*.06)}
+    if(!P.hollow){const _src=(x.src!=null?x.src:idx);const _wd=(c.words&&c.words[_src]&&c.words[_src].d)||0;const _kc=(P.karaoke&&lt>=x.t+_wd*.999)?(P.kcol||"#ffd166"):null;
+     let _fl=_kc||P.col||"#fff";
+     if(!_kc&&P.grad){const _g=ctx.createLinearGradient(0,y-size*.6,0,y+size*.6);_g.addColorStop(0,P.grad[0]);_g.addColorStop(1,P.grad[1]);_fl=_g}
+     ctx.fillStyle=_fl;ctx.fillText(x.s,dx,dy)}
     ctx.restore()}
   }});
  c._bb={w:bw+(P.pill?size*.9:size*.3),h:_bh,lines:rows.length,step:lh,top:_top};
