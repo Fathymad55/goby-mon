@@ -195,6 +195,17 @@
     function currentJson() { var o = snapObj(); return o ? JSON.stringify(o) : null; }
     /* بصمة المقارنة: بتشيل الكاشات (_) والحاويات الفاضية ({}, []) اللي التطبيق
        بيعملها لوحده أول ما تلمس العنصر (زي kf:{} و words:[]) — مش تعديل حقيقي */
+    /* كاميرا 3D افتراضية غير مفعّلة (on:false وكل القيم على def()) = مفيش كاميرا.
+       بعض مسارات الرسم بتعملها من غير أي تعديل، وكانت بتطلع خطوة وهمية «كاميرا». */
+    function cam3Idle(v) {
+      if (!v || typeof v !== 'object' || v.on) return false;
+      var d = null;
+      try { d = (window.CAM3 && typeof CAM3.def === 'function') ? CAM3.def() : null; } catch (e) { d = null; }
+      if (!d) return false;
+      for (var k in d) { if (JSON.stringify(v[k]) !== JSON.stringify(d[k])) return false; }
+      for (var k2 in v) { if (!(k2 in d)) return false; }
+      return true;
+    }
     function norm(v) {
       if (Array.isArray(v)) {
         var a = [], i;
@@ -205,6 +216,7 @@
         var o = {}, n = 0;
         for (var k in v) {
           if (k.charAt(0) === '_') continue;
+          if (k === 'cam3' && cam3Idle(v[k])) continue;
           var r2 = norm(v[k]);
           if (r2 !== undefined) { o[k] = r2; n++; }
         }

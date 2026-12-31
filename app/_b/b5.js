@@ -3202,7 +3202,7 @@ function renderNow(){
  const _sc=sel();
  /* حالة كاميرا 3D جزء من البصمة: قبل كده تعديل أي إعداد كاميرا ما كانش بيلغي إعادة الرسم
     فالمعاينة ما كانتش بتتغير (اتقاس على 8 إعدادات: كلها false). */
- let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify(CAM3.state()):""}catch(e){}
+ let _camSig="";try{_camSig=(window.CAM3&&CAM3.on&&CAM3.on())?JSON.stringify((CAM3.stateR||CAM3.state)()):""}catch(e){}
  /* بصمة الكليبات الظاهرة وقت المؤشر: تغيير باراميتر (نص، لون، مسافة، مدة…) كان
     ما بيلغيش إعادة الرسم، فمقابض الأدوات بتبان ميتة في الكادر. */
  /* البصمة دي بتتستخدم بس عشان نتخطى الرسم لما مفيش تغيير — وده مش بيحصل أثناء
@@ -10499,8 +10499,13 @@ const CAM3=(()=>{
     كانت بتخلّي القيمة undefined، فالمصفوفة تطلع NaN والكادر يبقى أسود بالكامل.
     هنا أي قيمة ناقصة أو مش رقم بترجع لقيمتها الافتراضية. */
  const DEF0=def();
+ /* نسخ قراءة بس: الرسم والواجهة والتصدير والبصمة ما بيعملوش كاميرا على المشروع.
+    قبل كده st() كانت بتكتب S.cam3=def() أول قراءة، فالسجل يشوف «تعديل كاميرا»
+    من غير أي دوسة من المستخدم. الكتابة لسه في st()/KS() بتاعت الأزرار. */
+ const stR=()=>{const o=OVR();if(o)return o.cam;const c=ownClip();if(c&&c.cam3)return c.cam3;return S.cam3||DEF0};
+ const ksR=()=>{const o=OVR();if(o)return o.k||[];const c=ownClip();if(c&&c.cam3)return c.camK3||[];return S.camK3||[]};
  const san=(src,out)=>{out=out||{};for(const p in PR){const v=src?src[p]:undefined;out[p]=(v==null||!isFinite(+v))?DEF0[p]:+v}return out};
- function at(t){const b=st(),k=KS();const o=san(b);if(!k.length)return o;
+ function at(t){const b=stR(),k=ksR();const o=san(b);if(!k.length)return o;
   const s=k.slice().sort((a,c)=>a.t-c.t);
   if(t<=s[0].t)return san(s[0].v,o);const L=s[s.length-1];if(t>=L.t)return san(L.v,o);
   for(let i=0;i<s.length-1;i++){const a=s[i],c=s[i+1];if(t>=a.t&&t<=c.t){const u=EZ(a.e)((t-a.t)/Math.max(1e-6,c.t-a.t));const va=san(a.v),vb=san(c.v);for(const p in PR)o[p]=va[p]+(vb[p]-va[p])*u;return o}}
@@ -10595,7 +10600,7 @@ const CAM3=(()=>{
  const covSig=(c,P,w,h)=>{let s="";try{s=KS().map(a=>[(+a.t||0).toFixed(2),(+a.v.az||0).toFixed(1),(+a.v.el||0).toFixed(1),(+a.v.d||1).toFixed(2),(+a.v.roll||0).toFixed(1),(+a.v.fov||50).toFixed(0),(+a.v.tx||0).toFixed(0),(+a.v.ty||0).toFixed(0),(+a.v.tz||0).toFixed(0)].join(",")).join(";")}catch(e){}
   /* كاميرا من غير كيفريمات: قيمها الثابتة لازم تكون في البصمة، وإلا التكبير المحسوب
      عند زاوية قديمة بيفضل متخزّن والكورنرات تفضل سودة على زوايا التكبير بتاعها كفاية. */
-  let bs="";try{const b=st();if(!KS().length&&b)bs=[(+b.az||0).toFixed(1),(+b.el||0).toFixed(1),(+b.d||1).toFixed(2),(+b.fov||50).toFixed(0),(+b.tx||0).toFixed(0),(+b.ty||0).toFixed(0),(+b.tz||0).toFixed(0),(+b.proj||0)].join(",")}catch(e){}
+  let bs="";try{const b=stR();if(!ksR().length&&b)bs=[(+b.az||0).toFixed(1),(+b.el||0).toFixed(1),(+b.d||1).toFixed(2),(+b.fov||50).toFixed(0),(+b.tx||0).toFixed(0),(+b.ty||0).toFixed(0),(+b.tz||0).toFixed(0),(+b.proj||0)].join(",")}catch(e){}
   return [w,h,sc3of(P),(P.z3||0),(P.x3||0),(P.y3||0),(P.rx||0),(P.ry||0),S.tracks.length,bs].join("|")+"#"+s};
  const covCalc=(c,P,w,h)=>{if(!isCoverClip(c,P,w,h))return {need:1,k:1,tmax:+S.t||0};
   let need=1,tmax=+c.start||0,worst=0;
@@ -10673,7 +10678,7 @@ const CAM3=(()=>{
   for(const a of k){const v=+a.v.az||0;if(v<mn)mn=v;if(v>mx)mx=v}return (mx-mn)>180};
  /* الزاوية المخزّنة نفسها بتنزل للحد لما المقاس أو المسافة يتغيّروا — مش بس المعروض.
     من غير كده مشروع قديم محفوظ على ٦٠° في 16:9 يفضل أسود في الكورنرات للأبد. */
- function capStore(){try{if(nocap())return;const b=st();if(!b||KS().length)return;
+ function capStore(){try{if(nocap())return;const b=stR();if(!b||b===DEF0||ksR().length)return;
   const L=safeAz(S.w,S.h,b.d,b.fov),a=+b.az||0;if(Math.abs(a)>L)b.az=(a<0?-1:1)*L}catch(e){}}
  // ---- WebGL ----
  let G=null,tried=false;
@@ -10698,7 +10703,7 @@ const CAM3=(()=>{
     عائلة «عمق الميدان» تسحب التركيز بنفسها وتطفي التتبع بدل ما الاتنين يتعارضوا.
     القراءة هنا مابتولّدش أي حالة: st() بترجّع الكاميرا الموجودة بس. */
  let LASTFOCUS={z:0,id:null,auto:true,name:""};
- const afOn=()=>{let v=1;try{const b=st();if(b&&b.dofAF!=null&&isFinite(+b.dofAF))v=+b.dofAF}catch(e){}return v>=.5};
+ const afOn=()=>{let v=1;try{const b=stR();if(b&&b.dofAF!=null&&isFinite(+b.dofAF))v=+b.dofAF}catch(e){}return v>=.5};
  function focusZ(cm,items){
   if(!afOn()){LASTFOCUS={z:+cm.dofF||0,id:null,auto:false,name:""};return LASTFOCUS}
   const tx=+cm.tx||0,ty=+cm.ty||0,tz=+cm.tz||0;
@@ -10904,7 +10909,7 @@ const CAM3=(()=>{
  // ---- واجهة ----
  let P=null,mouse=false,painted="";
  const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
- function paint(){if(!P)return;capStore();dockPanel(P);const b=st(),cm=at(S.t),ks=KS();
+ function paint(){if(!P)return;capStore();dockPanel(P);const b=stR(),cm=at(S.t),ks=ksR();
   painted=signature(b,cm,ks);
   /* أرقام الإضاءة بتحتاج منزلتين عشان التدرّج يبان في القيمة، وباقي الإعدادات زي ما هي */
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
@@ -10981,7 +10986,7 @@ const CAM3=(()=>{
    /* سطر الفوكس بيتحدّث كل نص ثانية من غير ما نعيد بناء اللوحة كلها */
    const fzEl=P.querySelector("#c3fz");
    if(fzEl){const cm2=at(S.t);fzEl.textContent=afOn()?("الفوكس دلوقتي على: "+((LASTFOCUS.name||"—")+" · Z "+Math.round(LASTFOCUS.z))):("فوكس ثابت على Z "+Math.round(+cm2.dofF||0))}
-   if(!P.contains(document.activeElement)&&!P.matches(":hover")&&painted!==signature(st(),at(S.t),KS()))paint()},500);
+   if(!P.contains(document.activeElement)&&!P.matches(":hover")&&painted!==signature(stR(),at(S.t),ksR()))paint()},500);
   /* ---- تحكم كاميرا باللمس: سحب = مدار، إصبعين = زوم، سحب بثلاثة؟ لأ: التحريك من المسارات ---- */
  try{
   if(!document.getElementById("cam3MobCss")){
@@ -11213,7 +11218,7 @@ const CAM3=(()=>{
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,stateR:stR,keysR:ksR,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO}
 })();
 window.CAM3=CAM3;
 ;
