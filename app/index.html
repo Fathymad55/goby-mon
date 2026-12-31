@@ -557,6 +557,24 @@ html:root:root body #lib>#grid:has(> .ds-panel) textarea{width:100%!important;mi
 html:root:root body #lib>#grid:has(> .ds-panel) input[type=number]{min-width:66px!important}
 html:root:root body #lib>#grid:has(> .ds-panel) button{white-space:normal!important;height:auto!important;min-height:26px!important}
 </style>
+<style id="gm-gap-ovl">
+/* فراغات التايم لاين: أي مسافة بين كليبين على نفس المسار بتتعلم وتتحسب بالفريمات */
+#lanes .gap{position:absolute;top:4px;bottom:4px;z-index:3;border-radius:5px;min-width:3px;pointer-events:auto;cursor:help;
+ background:repeating-linear-gradient(90deg,rgba(255,107,107,.16) 0 4px,rgba(255,107,107,.40) 4px 8px);
+ border:1px dashed #ff6b6bd9;box-shadow:inset 0 0 7px #ff6b6b30}
+#lanes .gap:hover{background:repeating-linear-gradient(90deg,rgba(255,107,107,.30) 0 4px,rgba(255,107,107,.62) 4px 8px);border-color:#ff8f8f}
+#lanes .gap span{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;
+ font:800 8.5px/1 Cairo,system-ui;color:#2b0000;background:#ff7a7af2;border-radius:4px;padding:1px 3px;white-space:nowrap;box-shadow:0 1px 2px #0007}
+/* فريم واحد عرضه ٥ بكسل: خط أحمر رأسي بيعدّي على ارتفاع المسار عشان الفراغ يبان مهما كان صغير */
+#lanes .gap::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#ff4d4d;box-shadow:0 0 4px #ff4d4dcc}
+#lanes .gap[data-narrow="1"] span{top:-2px;font-size:8px;padding:0 2px}
+#lanes .gap[data-narrow="1"]{min-width:6px}
+/* شريط التراكب: بيورّي مين فوق مين */
+#lanes .ovl{border-width:2px}
+#lanes .ovl span{font-weight:800}
+#bCloseGaps{background:#2b1f12!important;border-color:#7a5a2a!important;color:#ffd9a0!important}
+#bCloseGaps:hover{background:#3a2a17!important;border-color:#c9963f!important;color:#fff!important}
+</style>
 </head><body>
 <button id="mvTog">الخصائص</button>
 <div id="sbub"></div>

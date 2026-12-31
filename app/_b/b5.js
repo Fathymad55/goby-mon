@@ -3398,12 +3398,66 @@ S.clips.filter(c=>c.track===tr.id).forEach(c=>{const d=document.createElement("d
  if(c.type==="media"&&c.el&&c.el.tagName==="IMG"&&!c.el.complete){try{c.el.addEventListener("load",()=>{setTimeout(()=>{const el3=document.querySelector('.clip[data-id="'+c.id+'"]');if(el3){const o3=el3.querySelector("canvas.cv");if(o3)o3.remove();paintClip(el3,c)}},60)},{once:true})}catch(e){}}
 });
 const _srt=S.clips.filter(x=>x.track===tr.id).sort((a,b)=>a.start-b.start);
+/* ===== تراكب: منطقة التداخل + مين فوق مين ===== */
 for(let qi=0;qi<_srt.length-1;qi++){const A=_srt[qi],B=_srt[qi+1];const os=B.start,oe=Math.min(A.start+A.dur,B.start+B.dur);
- if(oe-os>0.02){const nm=(B.trIn&&B.trIn!=="none"&&typeof TRANS!=="undefined"&&TRANS[B.trIn])?TRANS[B.trIn].n:"تراكب";
+ if(oe-os>0.0005){const nm=(B.trIn&&B.trIn!=="none"&&typeof TRANS!=="undefined"&&TRANS[B.trIn])?TRANS[B.trIn].n:"تراكب";
+  /* اللي بيترسم بعد التاني في S.clips هو اللي فوق */
+  const ia=S.clips.indexOf(A),ib=S.clips.indexOf(B),top=(ib>ia?B:A),under=(top===A?B:A);
   const ov=document.createElement("div");ov.className="ovl";ov.style.left=(tlRTL()?(tlW()-oe*S.zoom):os*S.zoom)+"px";ov.style.width=Math.max(8,(oe-os)*S.zoom)+"px";
-  ov.innerHTML=`<span>${nm} ${(oe-os).toFixed(2)}ث</span>`;ov.title="منطقة تراكب بين عنصرين: "+nm+" • "+(oe-os).toFixed(2)+" ثانية — الانتقال بيشتغل هنا";
+  ov.dataset.ov=(oe-os).toFixed(4);
+  ov.innerHTML=`<span>${nm} ${(oe-os).toFixed(2)}ث · فوق: ${escT(String(label(top)).slice(0,12))}</span>`;
+  ov.title="منطقة تراكب "+(oe-os).toFixed(2)+" ثانية بين «"+label(under)+"» و«"+label(top)+"» — اللي فوق: «"+label(top)+"» (هو اللي بيظهر في الصورة)"+(nm!=="تراكب"?" • الانتقال: "+nm:"");
   ln.appendChild(ov)}}
+/* ===== فراغات: أي مسافة بين كليبين على نفس المسار تبان — حتى فريم واحد ===== */
+for(let gi=0;gi<_srt.length-1;gi++){
+ const A=_srt[gi],B=_srt[gi+1],gs=A.start+A.dur,ge=B.start,gd=ge-gs;
+ if(gd<=0.0005)continue;
+ const gp=document.createElement("div");gp.className="gap";
+ const gx=tlRTL()?(tlW()-ge*S.zoom):gs*S.zoom;
+ gp.style.left=gx+"px";gp.style.width=Math.max(3,gd*S.zoom)+"px";
+ gp.dataset.gap=gd.toFixed(4);
+ gp.innerHTML=`<span>${gapTxt(gd)}</span>`;
+ gp.dataset.narrow=(gd*S.zoom<16)?"1":"0";
+ gp.title="فراغ "+gapTxt(gd)+" ("+Math.round(gd*1000)+" مللي ثانية) بين «"+label(A)+"» و«"+label(B)+"»";
+ ln.appendChild(gp);
 }
+}
+/* نص الفراغ: فريمات للصغير، ثواني للكبير */
+function gapTxt(d){var fps=S.fps||30;var f=Math.round(d*fps);if(d<0.5)return f+"ف";return d.toFixed(2)+"ث"}
+/* ===== اقفل الفراغات: يزحلق الكليبات على كل مسار ويلزقهم ورا بعض — الترتيب مايتغيّرش ===== */
+function closeGaps(){
+ var byT={};(S.clips||[]).forEach(function(c){(byT[c.track]=byT[c.track]||[]).push(c)});
+ var n=0,saved=0;
+ for(var k in byT){
+  var arr=byT[k].slice().sort(function(a,b){return a.start-b.start||(S.clips.indexOf(a)-S.clips.indexOf(b))});
+  var t=arr.length?arr[0].start:0;
+  for(var i=0;i<arr.length;i++){
+   var c=arr[i];
+   if(c.start>t+1e-6){saved+=c.start-t;n++;c.start=Math.round(t*1000)/1000}
+   t=Math.max(t,c.start+c.dur);
+  }
+ }
+ if(n){try{snap()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}try{save()}catch(e){}
+  try{toast("اتقفل "+n+" فراغ — اتوفّر "+Math.round(saved*1000)+" مللي ثانية ("+saved.toFixed(2)+"ث)")}catch(e){}}
+ else{try{toast("مفيش فراغات على أي مسار")}catch(e){}}
+ try{window.__GAPSTAT={closed:n,savedMs:Math.round(saved*1000)}}catch(e){}
+ return {closed:n,savedMs:Math.round(saved*1000)};
+}
+try{window.closeGaps=closeGaps}catch(e){}
+/* زرار «اقفل الفراغات» في شريط التايم لاين */
+function mountCloseGaps(){
+ try{
+  var tb=document.getElementById("tlbar");if(!tb||document.getElementById("bCloseGaps"))return;
+  var b=document.createElement("button");b.id="bCloseGaps";
+  b.className="tlCoreBtn";b.dataset.tip="يزحلق الكليبات على كل مسار ويلزقهم ورا بعض — ترتيبهم مايتغيّرش";
+  var en=!!(window.GM_I18N&&GM_I18N.lang==="en");
+  b.innerHTML='<span class="tlb">'+(en?"Close gaps":"اقفل الفراغات")+'</span>';
+  b.onclick=function(e){e.preventDefault();e.stopPropagation();closeGaps()};
+  var sp=null,ch=tb.children;for(var i=0;i<ch.length;i++){if(ch[i].tagName==="SPAN"&&(ch[i].getAttribute("style")||"").indexOf("flex")>=0){sp=ch[i];break}}
+  if(sp)tb.insertBefore(b,sp);else tb.appendChild(b);
+ }catch(e){}
+}
+try{mountCloseGaps();setTimeout(mountCloseGaps,800);setTimeout(mountCloseGaps,2500)}catch(e){}
 /* ---- buildTL تزايدي: لو اتغيّر مسار واحد بس بنعيد بناء المسار ده لوحده ---- */
 let _tlFullSig="";
 function scheduleRefit(){if(window.__REFIT_P)return;window.__REFIT_P=1;
