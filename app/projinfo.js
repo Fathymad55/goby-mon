@@ -30,7 +30,13 @@
       قبل كده كان الكود بيفرض إن #pinfo هو firstChild، وui16 بيفرض إن #rightTabs هو
       firstChild — فالاتنين كانوا بيفضلوا يزقّوا بعض ~٢٠٠ حركة/ثانية على مشروع واقف،
       وكل حركة كانت بتفجّر settle() كامل (قياس layout + إعادة ستايل) كل فريم. */
+   /* لما فيه عنصر محدد، خصائصه هي المهمة: بلوك المشروع ينزل تحت خصائص العنصر.
+      من غير تحديد (أو مع تحديد متعدد) بيفضل فوق زي ما كان. */
+   const hasSel=()=>{try{return !!(window.S&&window.S.sel!=null)}catch(e){return false}};
    const place=()=>{const x=$("#pinfo")||b,t=document.getElementById("rightTabs");
+    if(hasSel()){
+     if(x.parentElement!==insp||insp.lastElementChild!==x)insp.appendChild(x);
+     return}
     if(t&&t.parentElement===insp){if(x.parentElement!==insp||x.previousElementSibling!==t)insp.insertBefore(x,t.nextSibling)}
     else if(x.parentElement!==insp||insp.firstElementChild!==x)insp.prepend(x)};
    place();

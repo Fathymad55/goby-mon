@@ -73,9 +73,18 @@ html body #lib>#grid{position:fixed!important;top:82px!important;bottom:14px!imp
 .libBar .libTab{padding:4px 10px;font-size:11.5px;border-radius:8px;background:#ffffff0d;border:1px solid #ffffff17;color:#b9bcc4}
 .libBar .libTab.on{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:800}
 .libBar .libCnt{margin-inline-start:auto;font-size:11px;color:var(--mu)}
-.it:hover{border-color:var(--ac)} .it canvas,.it .ph{width:100%;height:auto;aspect-ratio:1;display:block;background:#0c0d14}
+.it:hover{border-color:var(--ac)}
+/* بلاطات المكتبة بره الشاشة مش بتترسم: تاب المؤثرات فيه ١٥١٢ بلاطة، ورسمهم كلهم
+   مرة واحدة كان بياخد ~١ ثانية قبل ما التاب يبان مستقر. content-visibility بتخلي
+   كروم يتخطى التخطيط والرسم للي مش ظاهر، والمصغّرات بتترسم أول ما البلاطة تبان. */
+#grid>.it{content-visibility:auto;contain-intrinsic-size:auto 108px}
+.it canvas,.it .ph{width:100%;height:auto;aspect-ratio:1;display:block;background:#0c0d14}
+/* الكليب اللي هينزل عليه الانتقال وقت السحب */
+.clip.trTarget{outline:2px solid #67e8f9!important;outline-offset:-2px;box-shadow:0 0 0 2px #0b1220,0 0 14px #67e8f9!important}
 .it .ph{display:flex;align-items:center;justify-content:center;font-size:20px}
 .it span{display:block;padding:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* أسماء البلاطات اللي بتتبني كـdiv (زي تاب الأصوات) كانت بتتقص من غير ellipsis */
+#grid .it>div{min-width:0;overflow-wrap:anywhere}
 #prev{grid-area:prev;display:flex;flex-direction:column;min-width:0;min-height:0;background:#121316}
 #stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px}
 #cv{max-width:100%;max-height:100%;background:#000;box-shadow:0 8px 40px #000a;border-radius:4px;aspect-ratio:9/16}
@@ -160,6 +169,17 @@ button.ib{display:inline-flex;align-items:center;gap:5px;padding:3px 8px 3px 4px
 #bExp{padding:5px 16px;color:#07230f;background:linear-gradient(180deg,#43d685,#2aa866);border:1px solid #2aa866}
 #tabs button.ib{padding:3px 8px 3px 4px} #names div{flex-direction:column;gap:1px;line-height:1} #names .ic{width:16px;height:16px}
 #cm{display:none;position:fixed;z-index:50;flex-direction:column;background:#1e1f23f2;border:1px solid var(--ac);border-radius:14px;padding:6px;box-shadow:0 12px 40px #000a;min-width:200px;backdrop-filter:blur(8px)}
+/* فروع الكليك يمين (تأثيرات/صوت): بتفتح على جنب القائمة مش جواها */
+#cm>button.cmHasSub{display:flex;align-items:center;gap:8px;position:relative}
+#cm .cmArrow{margin-inline-start:auto;font-style:normal;color:#9aa0ad;font-size:14px;line-height:1}
+/* الفروع بتتحط في body: #cm عنده backdrop-filter وoverflow فـfixed جواه بيتقص */
+.cmFly{position:fixed;display:none;flex-direction:column;min-width:200px;max-height:70vh;overflow:auto;
+ background:#1e1f23fa;border:1px solid var(--ac);border-radius:12px;padding:6px;box-shadow:0 14px 40px #000c;
+ backdrop-filter:blur(8px);z-index:70;direction:rtl}
+.cmFly button{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:transparent;border:0;
+ color:var(--tx);font:inherit;font-size:12.5px;padding:6px 8px;border-radius:9px;direction:rtl;cursor:pointer}
+.cmFly button:hover{background:#ffffff18}
+.cmFly .gmcmsep{height:1px;background:#ffffff22;margin:7px 6px;border-radius:1px;flex:0 0 auto}
 #cm button{display:flex;align-items:center;gap:8px;background:transparent;border:0;text-align:right;padding:5px 8px;border-radius:9px;direction:rtl} #cm button:hover{background:#ffffff18} #cm button:hover .ic{transform:scale(1.15)}
 #cm input{margin-top:6px}
 #cm .cmIcons{display:flex;gap:4px;padding:2px 4px 6px;border-bottom:1px solid #34363c;margin-bottom:4px}
@@ -574,6 +594,38 @@ html:root:root body #lib>#grid:has(> .ds-panel) button{white-space:normal!import
 #lanes .ovl span{font-weight:800}
 #bCloseGaps{background:#2b1f12!important;border-color:#7a5a2a!important;color:#ffd9a0!important}
 #bCloseGaps:hover{background:#3a2a17!important;border-color:#c9963f!important;color:#fff!important}
+</style>
+
+<style id="moCss">
+/* قسم الحركة في لوحة الخصائص — شبكة صفوف ثابتة عشان ما يحصلش تراكب */
+#motionS{margin-top:10px}
+#motionS .moHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+#motionS .moHead h3{margin:0}
+#motionS .moSw{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--tx);background:#ffffff10;border:1px solid #ffffff1f;border-radius:999px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+#motionS .moSw input{accent-color:var(--ac);margin:0;width:14px;height:14px}
+#motionS .moblk{border:1px solid #ffffff1a;border-radius:12px;padding:8px 9px;margin:0 0 8px;background:#ffffff06;min-width:0;overflow:hidden}
+#motionS .moblk-h{font-size:11.5px;font-weight:800;color:var(--tx);margin:0 0 6px;letter-spacing:.2px}
+#motionS .moR{display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center;gap:6px;margin:5px 0;min-width:0}
+#motionS .moR>label{font-size:10.5px;color:var(--mu);line-height:1.3;min-width:0}
+#motionS .moR>div{min-width:0}
+#motionS .moR select,#motionS .moR input[type=number]{width:100%;min-width:0;box-sizing:border-box;font-size:12.5px;font-weight:600;padding:5px 6px;border-radius:8px;line-height:1.5}
+#motionS .moR input[type=range]{width:100%;min-width:0;margin:0;accent-color:var(--ac)}
+#motionS .mo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+#motionS .moV{color:var(--ac);font-weight:700}
+#motionS .moNote{font-size:10.5px;line-height:1.6;color:var(--mu);border-top:1px dashed #ffffff1a;padding-top:6px}
+</style>
+
+<style id="inspWrapCss">
+/* لا نص يخرج عن صندوقه جوه لوحة الخصائص: كل نص بيلف جوه عموده ومفيش صندوق
+   بيعدي حدود اللوحة. (كانت باراجرافات وشارات وأزرار كاميرا بتتقص عند حرف اللوحة) */
+#insp :where(p,div,span,label,b,i,small,em,strong,li,button,a){overflow-wrap:anywhere}
+#insp .txprev,#insp .ds-badge,#insp .gmm-tile,#insp .gmm-tile span{white-space:normal!important;overflow:visible!important;max-width:100%}
+#insp .txprev{word-break:break-word}
+#insp #camB .tb{flex-wrap:wrap!important;min-width:0}
+#insp #camB .tb>button{flex:0 1 auto!important;min-width:0;max-width:100%}
+#insp .gmm-tiles{grid-template-columns:repeat(auto-fill,minmax(62px,1fr))!important}
+#insp .gmm-tile{min-width:0}
+#insp .ds-hd{flex-wrap:wrap;min-width:0}
 </style>
 </head><body>
 <button id="mvTog">الخصائص</button>

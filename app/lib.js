@@ -219,23 +219,30 @@ function render(){
  });
  if(mode==="recent")vis.sort(function(a,b){return LIB.recent.indexOf(tab+"|"+a.key)-LIB.recent.indexOf(tab+"|"+b.key)});
  LIB.vis=vis;rendered=0;
+ /* تاب مفيهوش عناصر مكتبة أصلًا (فورم زي موشن/قرآن/سبورة/ترجمة) مش لازم يبان فوقه
+    شريط بحث و«0 عنصر» وفلتر مفضلة — الشريط ده كان بيوهم إن التاب ناقص وهو سليم. */
+ var hasLib=LIB.all.length>0&&LIB.tab===tab;
  g.innerHTML="";
- g.appendChild(makeBar());
+ var bar=makeBar();
+ bar.style.display=hasLib?"":"none";
+ g.appendChild(bar);
  more();
- if(!vis.length&&q)crossHint(g,q);
+ if(!vis.length&&q&&hasLib)crossHint(g,q);
 }
 function more(){
  var g=document.getElementById("grid");if(!g)return;
  var old=g.querySelector("#libMore");if(old)old.remove();
  var end=Math.min(rendered+LIB.chunk,LIB.vis.length);
- for(var i=rendered;i<end;i++)g.appendChild(LIB.vis[i].el);
+ for(var i=rendered;i<end;i++){var _el=LIB.vis[i].el;g.appendChild(_el);
+  /* البلاطة المؤجّلة بترسم مصغّرها أول مرة تظهر في الشبكة بس */
+  try{if(window.__drawLazyTile)window.__drawLazyTile(_el)}catch(e){}}
  rendered=end;
  var left=LIB.vis.length-end;
  if(left>0){
   var b=document.createElement("button");b.id="libMore";b.className="lb-more";
   b.textContent="عرض المزيد ("+left+" فاضل)";b.onclick=more;g.appendChild(b);
  }
- if(!LIB.vis.length&&!(qEl&&norm(qEl.value))){
+ if(!LIB.vis.length&&!(qEl&&norm(qEl.value))&&LIB.all.length){
   var d=document.createElement("div");d.className="lb-empty";d.textContent="مفيش عناصر في الفلتر ده";g.appendChild(d);
  }
  cntEl&&(cntEl.textContent=(LIB.vis.length===LIB.all.length?LIB.all.length+" عنصر":LIB.vis.length+" من "+LIB.all.length));
@@ -443,7 +450,7 @@ function applyPreset(p){
  border-radius:9px;border:1px solid var(--ln);background:#0007;color:var(--mu);cursor:pointer;padding:0}
 #libBar .lb-b.on{color:#ffd166;border-color:#ffd16666;background:#ffd1661f}
 #libBar .lb-r2{display:flex;align-items:center;gap:6px;min-width:0}
-#libBar .lb-cats{display:flex;gap:5px;overflow-x:auto;flex:1;min-width:0;padding-bottom:2px;scrollbar-width:thin}
+#libBar .lb-cats{display:flex;flex-wrap:wrap;gap:5px;overflow-x:visible;flex:1;min-width:0;padding-bottom:2px}
 #libBar .lb-cnt{flex:none;font:700 10px Cairo,Tajawal,sans-serif;color:var(--mu);white-space:nowrap}
 #libBar .lb-chip{flex:none;padding:4px 9px;border-radius:999px;border:1px solid var(--ln);background:#0007;color:var(--mu);
  font:700 10.5px Cairo,Tajawal,sans-serif;cursor:pointer;white-space:nowrap}

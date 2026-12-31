@@ -346,9 +346,9 @@
     return null;
   }
   var GROUPS={
-    'كاميرا':[['Zoom In','zin'],['Zoom Out','zout'],['Push In','push'],['Pull Out','pull'],['Pan ←→','panlr'],['Pan →←','panrl'],['Pan ↑↓','panud'],['Rotate ↻','rotr'],['Rotate ↺','rotl'],['Ken Burns','ken'],['اهتزاز خفيف','shake1'],['اهتزاز متوسط','shake2'],['اهتزاز قوي','shake3'],['Handheld','hand']],
-    'نص':[['Fade In','fade'],['Fade Out','fadeout'],['Slide Up','slideup'],['Pop','pop'],['Wobble','wobble']],
-    'انتقالات':[['Fade','fade'],['Slide','slide'],['Zoom','zoom'],['Wipe','wipe'],['Push','push']],
+    'كاميرا':[['تكبير للداخل','zin'],['تصغير للخارج','zout'],['دفع للداخل','push'],['سحب للخارج','pull'],['تحريك ←→','panlr'],['تحريك →←','panrl'],['تحريك ↑↓','panud'],['دوران ↻','rotr'],['دوران ↺','rotl'],['تحريك كاميرا بطيء','ken'],['اهتزاز خفيف','shake1'],['اهتزاز متوسط','shake2'],['اهتزاز قوي','shake3'],['كاميرا محمولة','hand']],
+    'نص':[['ظهور تدريجي','fade'],['اختفاء تدريجي','fadeout'],['انزلاق لأعلى','slideup'],['ظهور مرتد','pop'],['ترنّح','wobble']],
+    'انتقالات':[['تلاشي','fade'],['انزلاق','slide'],['تكبير','zoom'],['مسح','wipe'],['دفع','push']],
     'تأثيرات':[['أبيض وأسود','bw'],['سيبيا','sepia'],['بلور خفيف','blurS'],['حلم','dream'],['تباين','contrast']]
   };
   function apply(kind,mode){
@@ -373,6 +373,8 @@
         b.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font:700 11px/1.3 Cairo,sans-serif;color:#dfe2e8;background:#191b22;border:1px solid #2f323b;border-radius:9px;cursor:pointer;padding:4px';
         b.textContent=it[0];
         b.onclick=function(){apply(grp,it[1])};
+        /* نفس سلوك بلاطات المكتبة: تتسحب على كليب على التايم لاين وتتطبّق عليه */
+        try{ window.gmTileDrag(b,it[0],function(){apply(grp,it[1])},'gmpre') }catch(e){}
         g.appendChild(b);
       });
     });
@@ -483,7 +485,8 @@
     var stripT=function(b){var sp=b.querySelector('span');return (sp?sp.textContent:b.textContent||'').replace(/\s+/g,' ').trim()};
     var isSep=function(n){return !!(n&&n.classList&&n.classList.contains('gmcmsep'))};
     var CUTS=[/^(حذف|Delete)$/,/^(ظهور|Appear)/,/^(حذف وسد الفراغ|Ripple delete)$/];
-    var allBtns=[].slice.call(cm.querySelectorAll('button'));
+    /* لو القايمة بنت نفسها بمجموعاتها (showCM الجديد) مش بنحط فواصل تانية فوقها */
+    var allBtns=cm.dataset&&cm.dataset.gmGroups?[]:[].slice.call(cm.querySelectorAll('button'));
     CUTS.forEach(function(re){
       for(var i=0;i<allBtns.length;i++){
         var b=allBtns[i]; if(!b.parentNode)continue;
@@ -566,13 +569,38 @@
     return it;
   }
 
+  /* كل أداة من أدوات التايم لاين بقت هنا، مجموعة بمجموعة وبفاصل بينهم.
+     الشريط فوق التايم لاين بقى قص/مسح/مسار/زوم بس. الأوامر بتنادي نفس زرار
+     الأداة الأصلي (اللي بقى مخفي) — يعني مفيش أمر ميت ومفيش تنفيذ تاني. */
+  function viaBtn(id){return function(){var b=document.getElementById(id);if(b&&!b.disabled){b.click();return}try{toast(L('مش متاح دلوقتي','Not available'))}catch(e){}}}
   function emptyItems(){
     return [
       [L('مسار فيديو جديد','Insert video track'),function(){ addTrack('media') }],
       [L('مسار صوت جديد','Insert audio track'),function(){ addTrack('audio') }],
       '-',
       [L('تحديد الكل','Select all'),function(){ selectAllClips() },'Ctrl+A'],
-      [L('إلغاء التحديد','Deselect all'),function(){ setSel([],null) },'Ctrl+Shift+D']
+      [L('إلغاء التحديد','Deselect all'),function(){ setSel([],null) },'Ctrl+Shift+D'],
+      '-',
+      [L('أدوات الرسم: قلم','Drawing: pen'),viaBtn('bPen')],
+      [L('لوحة','Drawing: board'),viaBtn('bBoard3D')],
+      [L('رسم','Drawing: draw'),viaBtn('bDraw')],
+      [L('أصول','Drawing: assets'),viaBtn('bAst')],
+      [L('تحديد (أداة)','Select tool'),viaBtn('bSel')],
+      '-',
+      [L('مجموعة من المحدد','Group selection'),viaBtn('bGrp')],
+      [L('فك المجموعة','Ungroup'),viaBtn('bUng')],
+      [L('علامة على التايم لاين','Marker'),viaBtn('bMark')],
+      '-',
+      [L('معالجات الصوت','Audio processors'),viaBtn('bAfx')],
+      [L('تعليق صوتي','Voice-over'),viaBtn('bNarrTl')],
+      '-',
+      [L('نص','Text'),viaBtn('bText')],
+      '-',
+      [L('السجل','History'),viaBtn('gmHistBtn')],
+      '-',
+      [L('مغناطيس','Snap'),viaBtn('bSnapT')],
+      [L('ملء العرض','Fit timeline'),viaBtn('bFit')],
+      [L('اقفل الفراغات','Close gaps'),viaBtn('bCloseGaps')]
     ];
   }
   function canvasItems(){

@@ -390,6 +390,17 @@ const CAM3=(()=>{
   req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية")}
 
  /* ---- توحيد مكان الإعدادات: أي لوحة بتقعد في نفس مكان لوحة الخصائص وبنفس شكلها ---- */
+ /* اللوحة مقفولة افتراضيًا وبتفتح بس بالكليك على زرارها.
+    قبل كده أي نداء لـ paint() (تحميل مشروع، تغيير تاب، بريسيت) كان بيفتحها
+    لأن dockPanel كان بيحط display:flex — فكانت بتظهر لوحدها في أوقات غريبة. */
+ let OPEN=false;
+ try{OPEN=localStorage.getItem("goby.cam3.open")==="1"}catch(e){OPEN=false}
+ function setOpen(v){
+  OPEN=!!v;
+  try{localStorage.setItem("goby.cam3.open",OPEN?"1":"0")}catch(e){}
+  if(!P)return;
+  if(OPEN){dockPanel(P);P.style.display="flex"}else{P.style.display="none"}
+ }
  function dockPanel(el){
   if(!el)return;
   const ins=document.getElementById("insp");
@@ -400,7 +411,7 @@ const CAM3=(()=>{
   let bh=0;try{bh=(bar&&bar.getBoundingClientRect().height)||0}catch(e){}
   el.style.position="fixed";
   el.style.direction="rtl";
-  el.style.display="flex";el.style.flexDirection="column";
+  el.style.flexDirection="column";
   el.style.boxSizing="border-box";
   el.style.overflow="auto";el.style.webkitOverflowScrolling="touch";
   el.style.background="var(--p1,#141a2b)";
@@ -441,7 +452,7 @@ const CAM3=(()=>{
  // ---- واجهة ----
  let P=null,mouse=false,painted="";
  const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
- function paint(){if(!P)return;capStore();dockPanel(P);const b=stR(),cm=at(S.t),ks=ksR();
+ function paint(){if(!P)return;capStore();if(OPEN)dockPanel(P);const b=stR(),cm=at(S.t),ks=ksR();
   painted=signature(b,cm,ks);
   /* أرقام الإضاءة بتحتاج منزلتين عشان التدرّج يبان في القيمة، وباقي الإعدادات زي ما هي */
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
@@ -458,6 +469,7 @@ const CAM3=(()=>{
    const lab=isAz?(PR[k][0]+' <span style="color:#7dd3a0">· الحد الآمن '+limAz+'°</span>'):PR[k][0];
    return `<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${lab}</span><b id="c3v_${k}" style="direction:ltr">${(+val).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${mn}" max="${mx}" step="${PR[k][3]}" value="${val}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`};
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3new" style="flex:1;font-size:10.5px">مشروع 3D جديد</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
@@ -474,7 +486,8 @@ const CAM3=(()=>{
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3d" style="flex:1">حذف كيفريم</button><button class="ds-btn" id="c3c" style="flex:1">مسح الكل</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
   const q=s=>P.querySelector(s);
-  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
+  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{setOpen(false)};
+  const c3n=q("#c3new");if(c3n)c3n.onclick=()=>{try{start3D()}catch(e){toast("مشروع 3D مش جاهز")}};
   const setQ=v=>{MBQ=v?1:0;try{localStorage.setItem("goby_mbq",MBQ?"1":"0")}catch(e){}paint();try{req()}catch(e){}};
   const q0=q("#c3q0"),q1=q("#c3q1");if(q0)q0.onclick=()=>setQ(0);if(q1)q1.onclick=()=>setQ(1);
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
@@ -507,13 +520,13 @@ const CAM3=(()=>{
      كان بيخلّي الضغط عليه غير مضمون. بنعيد استخدام الموجود بدل ما نكرّره. */
   const b=document.getElementById("bCam3")||document.createElement("button");
   if(!b.id){b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="height:30px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;font-size:11px;cursor:pointer;margin-inline-start:6px;flex:0 0 auto";
-  if(!b.dataset.c3wired){b.dataset.c3wired="1";b.onclick=()=>{const open=P.style.display==="none";
-   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none";dockPanel(P)}
-   else{P.style.display="none"}paint()}}
+  if(!b.dataset.c3wired){b.dataset.c3wired="1";b.onclick=()=>{const open=!OPEN;
+   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none"}
+   setOpen(open);paint()}}
   if(!b.isConnected){const host=document.getElementById("bQ");if(host&&host.parentNode)host.parentNode.insertBefore(b,host.nextSibling);else document.body.appendChild(b)}}
-  const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
-  b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
-  b3.onclick=()=>start3D();document.body.appendChild(b3);
+  /* الزرار العائم «مشروع 3D» اتشال من على الكانفس — بقى جوه اللوحة نفسها،
+     فالبرنامج ميفتحش وفيه أي أثر للكاميرا 3D لحد ما المستخدم يفتحها. */
+  try{const _old3=document.getElementById("bNew3D");if(_old3)_old3.remove()}catch(e){}
   setInterval(()=>{if(P.style.display==="none")return;
    /* سطر الفوكس بيتحدّث كل نص ثانية من غير ما نعيد بناء اللوحة كلها */
    const fzEl=P.querySelector("#c3fz");
@@ -744,12 +757,14 @@ const CAM3=(()=>{
   try{ if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof insp==="function")insp() }catch(e){}
   try{ S.cam3=Object.assign(def(),{on:true,az:-18,el:8,d:5.2}); S.camK3=[]; S.t=0 }catch(e){try{console.error("start3D cam",e)}catch(_){}}
-  try{ if(P){P.style.display="";dockPanel(P)} }catch(e){}
+  try{ if(P)setOpen(true) }catch(e){}
   try{ if(typeof req==="function")req(); if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof toast==="function")toast("مشروع 3D: اسحب في المعاينة تلف بالكاميرا · Shift+سحب تحرّك · العجلة تقرّب") }catch(e){}
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,stateR:stR,keysR:ksR,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,stateR:stR,keysR:ksR,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO,
+  /* فتح/قفل اللوحة: من الزرار بس، والحالة بتتحفظ */
+  open:()=>{setOpen(true);paint()},close:()=>setOpen(false),toggle:()=>{setOpen(!OPEN);paint()},isOpen:()=>OPEN,start3D}
 })();
 window.CAM3=CAM3;
