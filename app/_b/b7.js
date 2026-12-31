@@ -2529,9 +2529,14 @@ function pngBytes(cv){
 
  async function build(){
   try{
-   if(!window.SOCIALSIM||typeof SOCIALSIM.layers!=="function"){toast("محاكي السوشيال مش محمّل");return}
+   /* رسالة واحدة بدل اتنين: الموديول بيتحمّل عند الطلب، فـ«مش محمّل» كانت مضلّلة —
+      المشكلة الحقيقية إن المشروع مفيهوش كليب محاكي سوشيال. */
    const clip=socialClip();
-   if(!clip){toast("اختار عنصر «محاكي سوشيال» على التايم لاين الأول، وبعدين صدّر");return}
+   if(!clip){toast("البروفايل ده بيشتغل على كليب «محاكي سوشيال» — ضيف الكليب على التايم لاين الأول");return}
+   if(!window.SOCIALSIM||typeof SOCIALSIM.layers!=="function"){
+    try{if(window.STU&&STU.loadTool)await STU.loadTool("socialsim")}catch(e){}
+    if(!window.SOCIALSIM||typeof SOCIALSIM.layers!=="function"){toast("مش قادر أحمّل محاكي السوشيال — افتح الأداة من الاستوديو مرة واحدة وجرّب تاني");return}
+   }
    toast("بجهّز مشروع كمتازيا بطبقات…");
    const W=Math.round(S.w),H=Math.round(S.h),F=FPS();
    const size={w:clip.st.w||1080,h:clip.st.h||1080};
