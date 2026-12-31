@@ -4856,11 +4856,11 @@ function tscParseProject(proj){
   trs.forEach(function(tr){
    const ti=+tr.trackIndex||0;
    if(tracks.indexOf(ti)<0)tracks.push(ti);
-   (tr.medias||[]).forEach(function(m){
+   (tr.medias||[]).forEach(function(m,mi){
     const t=String(m._type||"");
     /* src ممكن تكون على الكليب نفسه أو جوّه video/audio (زي ما مصدّرنا بيكتبها) */
     const srcId=(m.src!=null)?m.src:((m.video&&m.video.src!=null)?m.video.src:((m.audio&&m.audio.src!=null)?m.audio.src:null));
-    const c={track:ti+1,scene:si,start:(+m.start||0)/F,dur:Math.max(0,+m.duration||0)/F,
+    const c={track:ti+1,scene:si,idx:mi,start:(+m.start||0)/F,dur:Math.max(0,+m.duration||0)/F,
      mediaStart:(+m.mediaStart||0)/F,src:(srcId!=null&&srcs[srcId]!=null)?srcs[srcId]:null,_type:t};
     if(t==="UnifiedMedia"||t==="VMFile"||t==="IMFile")c.kind="media";
     else if(t==="AMFile")c.kind="audio";
@@ -4889,6 +4889,38 @@ async function tscImport(file){
  return {project:parsed,media:media,raw:proj,entry:key};
 }
 try{window.tscReadZip=tscReadZip;window.tscParseProject=tscParseProject;window.tscImport=tscImport}catch(e){}
+/* ===== كتابة رجوع لمشروع كمتازيا =====
+   القاعدة: بنشتغل على نسخة من JSON الأصلي وبنغيّر الحقول اللي فهمناها بس
+   (start/duration/mediaStart للكليب). أي عنصر أو خاصية مش عارفينها بتفضل زي ما
+   هي حرفيًا، فالاستيراد ثم التصدير ما بيضيّعش حاجة. */
+function tscClone(o){return JSON.parse(JSON.stringify(o))}
+function tscApplyClips(raw,clips){
+ const out=tscClone(raw);
+ const F=+out.editRate||+out.videoFormatFrameRate||30;
+ const scenes=(out.timeline&&out.timeline.sceneTrack&&out.timeline.sceneTrack.scenes)||[];
+ (clips||[]).forEach(function(c){
+  const sc=scenes[c.scene||0];if(!sc)return;
+  const trs=(sc.csml&&sc.csml.tracks)||[];
+  const tr=trs.filter(function(t){return (+t.trackIndex||0)===((c.track||1)-1)})[0];
+  if(!tr)return;
+  const m=(tr.medias||[])[c.idx];if(!m)return;
+  if(c.start!=null)m.start=Math.round(c.start*F);
+  if(c.dur!=null)m.duration=Math.round(c.dur*F);
+  if(c.mediaStart!=null)m.mediaStart=Math.round(c.mediaStart*F);
+ });
+ return out;
+}
+/* imported = ناتج tscImport. بيرجّع Blob zip فيه project.tscproj + نفس الميديا. */
+async function tscExportImported(imported,opt){
+ opt=opt||{};
+ const raw=opt.clips?tscApplyClips(imported.raw,opt.clips):tscClone(imported.raw);
+ const files=[{name:imported.entry||"project.tscproj",data:new TextEncoder().encode(JSON.stringify(raw,null,2))}];
+ const media=imported.media||{};
+ for(const nm in media)files.push({name:nm,data:new Blob([media[nm]])});
+ return await TSCZ(files);
+}
+try{window.tscApplyClips=tscApplyClips;window.tscExportImported=tscExportImported}catch(e){}
+
 let TSCBUSY=false;
 async function tscPackage(blob,ext,hasAudio){
   const u=URL.createObjectURL(blob),v=document.createElement("video");v.muted=true;v.preload="metadata";v.src=u;
