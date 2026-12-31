@@ -2832,11 +2832,16 @@ function askBanner(msg,yes,no){return new Promise(res=>{const d=document.createE
  const t=document.createElement("span");t.textContent=msg;const a=document.createElement("button"),b=document.createElement("button");a.textContent=yes||"استرجاع";b.textContent=no||"تجاهل";a.className=b.className="ds-btn";a.style.cssText=b.style.cssText="white-space:nowrap;flex:0 0 auto;min-width:auto";
  const fin=v=>{clearTimeout(tm);d.remove();res(v)};a.onclick=()=>fin(true);b.onclick=()=>fin(false);const tm=setTimeout(()=>fin(false),30000);d.append(t,a,b);document.body.appendChild(d)})}
 window.askBanner=askBanner;
-function restoreAuto(){try{const raw=JSON.parse(localStorage.getItem(AK)||"null");if(!raw||!(raw.clips&&raw.clips.length))return;
+function restoreAuto(){try{let rawText=null;try{rawText=localStorage.getItem(AK)}catch(e){}
+ if(!rawText)return;
+ let raw=null;try{raw=JSON.parse(rawText)}catch(e){toast("الحفظ التلقائي اللي على الجهاز تالف (مش ملف مشروع صالح) — سيبته زي ما هو");return}
+ if(!raw||typeof raw!=="object")return;
  if((+raw.ts||0)>=(window.__gobySessionStart||0))return;
  /* الملف اللي على القرص (autosave.gobymon في نسخة ويندوز) بيتحط في نفس المفتاح ده قبل أي سكربت،
     وممكن يكون من نسخة قديمة أو ناقص حقل — بيتطبع بنفس دالة فتح المشاريع قبل ما يتحط على S */
  const j=(window.PS&&PS.normalize)?PS.normalize(raw):raw;
+ /* نسخة فاضية أو ناقصة العناصر ما ترجعش فوق الشغل اللي على الشاشة: كانت بتفتح مشروع فاضي وتقول «اترجّع» */
+ if(!j.clips||!j.clips.length){toast("الحفظ التلقائي اللي على الجهاز فاضي أو ناقص — مش هسترجع نسخة فاضية");return}
  /* استرجاع تلقائي: قبل كده كان بيسأل في شريط تحت، ولو المستخدم ما خدش باله بيفضل
     على مشروع الديمو ومشروعه القديم يبان كإنه ضاع. دلوقتي بيرجّعه لوحده، ومعاه
     نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
