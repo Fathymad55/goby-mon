@@ -3709,6 +3709,9 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
   const writer=opt.stream?await diskZip(prefix):null;
   try{
    for(let i=0;i<n;i++){
+    /* الإلغاء في التسلسل: الحلقة دي كانت مابتقراش العلم خالص، فزرار «إلغاء»
+       كان بيقول «مفيش تصدير شغال» والسلسلة تكمل وتتحفظ. */
+    if(window.__EXPCANCEL)throw {__expCancel:true};
     const t=Math.min(t1-step*0.000001,t0+i*step);
     await drawAt(fc,t,W,H);
     const b=await blobOf(fc,fmt,q);
@@ -3866,7 +3869,21 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
      if(!ok){st.textContent="اتلغى — "+n+" صورة كانت هتطلع ~"+mb+" ميجا";go.disabled=false;return}
     }
     st.textContent="بصدّر 0/"+n+"…";
-    const r=await SEQ.capture(t0,t1,step,fmtv,q,(i,tot)=>{st.textContent="صورة "+i+"/"+tot+"…"}, {W:sz.W,H:sz.H,stream,name:S.name});
+    window.__EXPORTING=1;window.__EXPCANCEL=false;
+    let r=null;
+    try{
+     r=await SEQ.capture(t0,t1,step,fmtv,q,(i,tot)=>{st.textContent="صورة "+i+"/"+tot+"…"}, {W:sz.W,H:sz.H,stream,name:S.name});
+    }catch(e){
+     if(e&&e.__expCancel){
+      window.__EXPCANCEL=false;
+      /* ملف الـZIP المؤقت اللي اتكتب على القرص يتمسح في نفس اللحظة */
+      try{const root=await navigator.storage.getDirectory();for await(const [nm] of root.entries()){if(/^goby-seq-/.test(nm)){try{await root.removeEntry(nm)}catch(_){}}}}catch(_){}
+      st.style.color="#8fa0c8";
+      st.textContent="اتلغى التصدير — مفيش ملف اتحفظ";
+      go.disabled=false;window.__EXPORTING=0;return;
+     }
+     throw e;
+    }finally{window.__EXPORTING=0}
     let bytes=0;
     if(r.streamed){bytes=r.file.size;await deliverBlob(r.file,"zip")}
     else{bytes=SEQ.download(r.files,(safeName(S.name)+"-frames.zip"))}

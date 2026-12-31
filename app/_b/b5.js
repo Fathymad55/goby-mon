@@ -6242,6 +6242,17 @@ async function exCancelRun(X){
  return "cancelled";
 }
 window.__EXCANCELRUN=exCancelRun;
+/* إلغاء تصدير الصوت لوحده (MP3/M4A/WAV): الدوال دي كانت مابتزبطش __EXPORTING
+   ومابتقراش علم الإلغاء، فالزرار كان بيقول «مفيش تصدير شغال دلوقتي» والملف بيتحفظ. */
+function exAudioCancel(){
+ if(!window.__EXPCANCEL)return false;
+ window.__EXPCANCEL=false;window.__EXPCANCELLED=true;
+ try{expBarSet(null)}catch(e){}
+ try{expProg("اتلغى التصدير — مفيش ملف اتحفظ")}catch(e){}
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.st)EXPUI.st.textContent="اتلغى التصدير — مفيش ملف اتحفظ"}catch(e){}
+ return true;
+}
+window.__EXAUDIOCANCEL=exAudioCancel;
 /* طابور تصدير: كان أي طلب تصدير تاني بيبدأ فورًا وبيتخانق مع الأول على المعالج
    (وكان ممكن يطلع ملفين ناقصين). دلوقتي طلب واحد بيشتغل والباقي بيستنى دوره،
    والطلب المتطابق لنفس التصدير بيتجاهل بدل ما يتنفّذ مرتين. */
@@ -6613,6 +6624,7 @@ async function exportWav(opt){
     كله والنافذة بتقول «(جزء)». */
  const t0=Math.max(0,Math.min(opt.t0||0,S.dur)),t1=Math.min(S.dur,Math.max(t0+.05,opt.t1==null?S.dur:opt.t1)),ED=t1-t0;
  const ab=await renderAudioOffline(ED,SR,t0);
+ if(exAudioCancel())return false;
  /* renderAudioOffline بيرجع null لو مفيش أي كليب فيه صوت. قبل كده الكود كان بيكمل
     على null ويطلع للمستخدم رسالة خام: Cannot read properties of null (reading 'numberOfChannels'). */
  if(!ab){toast("مفيش صوت في المشروع");return false}
@@ -6622,6 +6634,7 @@ async function exportWav(opt){
  dv.setUint32(24,SR,true);dv.setUint32(28,SR*ch*2,true);dv.setUint16(32,ch*2,true);dv.setUint16(34,16,true);ws(36,"data");dv.setUint32(40,bytes,true);
  const chs=[];for(let c=0;c<ch;c++)chs.push(ab.getChannelData(c));
  let o=44;for(let i=0;i<n;i++){for(let c=0;c<ch;c++){let v=Math.max(-1,Math.min(1,chs[c][i]));dv.setInt16(o,v<0?v*32768:v*32767,true);o+=2}}
+ if(exAudioCancel())return false;
  const blob=new Blob([buf],{type:"audio/wav"});await deliverBlob(blob,"wav");
  expSummary("صوت WAV",{frames:0,fps:0,W:0,H:0,dur:ED,secs:0,bytes:blob.size});
  toast("تم تصدير الصوت WAV ("+ED.toFixed(1)+" ث)");
@@ -6632,8 +6645,9 @@ async function exportMp3(o){o=o||{};pause();expProg("تجهيز الصوت…");
  const ab=await renderAudioOffline(ED,SR,t0);if(!ab){toast("مفيش صوت في المشروع");return false}
  const enc=new L0.Mp3Encoder(2,SR,BR),L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L,out=[],BLK=1152;
  const toI16=a=>{const r=new Int16Array(a.length);for(let i=0;i<a.length;i++){let v=Math.max(-1,Math.min(1,a[i]));r[i]=v<0?v*32768:v*32767}return r};
- for(let i=0;i<L.length;i+=BLK){const n=Math.min(BLK,L.length-i),lb=toI16(L.subarray(i,i+n)),rb=toI16(R.subarray(i,i+n));const buf=enc.encodeBuffer(lb,rb);if(buf.length)out.push(new Uint8Array(buf));if((i/BLK)%200===0){expProg("MP3 "+Math.round(i/L.length*100)+"%");await new Promise(r=>setTimeout(r,0))}}
+ for(let i=0;i<L.length;i+=BLK){if(exAudioCancel())return false;const n=Math.min(BLK,L.length-i),lb=toI16(L.subarray(i,i+n)),rb=toI16(R.subarray(i,i+n));const buf=enc.encodeBuffer(lb,rb);if(buf.length)out.push(new Uint8Array(buf));if((i/BLK)%200===0){expProg("MP3 "+Math.round(i/L.length*100)+"%");await new Promise(r=>setTimeout(r,0))}}
  const end=enc.flush();if(end.length)out.push(new Uint8Array(end));
+ if(exAudioCancel())return false;
  const blob=new Blob(out,{type:"audio/mpeg"});await deliverBlob(blob,"mp3");
  const secs=(performance.now()-t00)/1000;
  window.__lastExport={secs,dur:ED,frames:0,fps:0,bytes:blob.size,audio:"mp3",t0,t1,kind:"mp3"};
@@ -6660,6 +6674,7 @@ async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");
    const rc=await f.exec(["-i",inn,"-c:a","aac","-b:a","192k","-movflags","+faststart","-y",out2]);
    if(rc!==0)throw new Error("ffmpeg exit "+rc);
    const d=await f.readFile(out2);await f.deleteFile(inn).catch(()=>{});await f.deleteFile(out2).catch(()=>{});
+   if(exAudioCancel())return false;
    const blob2=new Blob([d.buffer],{type:"audio/mp4"});await deliverBlob(blob2,"m4a");
    const secs2=(performance.now()-t00)/1000;
    window.__lastExport={secs:secs2,dur:ED,frames:0,fps:0,bytes:blob2.size,audio:"aac",t0,t1,kind:"m4a",via:"ffmpeg"};
@@ -6672,9 +6687,10 @@ async function exportM4a(o){o=o||{};pause();expProg("تجهيز الصوت…");
  let err=null;const ae=new AudioEncoder({output:(ch,m)=>muxer.addAudioChunk(ch,m),error:e=>err=e});
  ae.configure({codec:"mp4a.40.2",sampleRate:SR,numberOfChannels:2,bitrate:192000});
  const CH=4800,L=ab.getChannelData(0),R=ab.numberOfChannels>1?ab.getChannelData(1):L;
- for(let o2=0;o2<ab.length;o2+=CH){const n=Math.min(CH,ab.length-o2),d=new Float32Array(n*2);d.set(L.subarray(o2,o2+n),0);d.set(R.subarray(o2,o2+n),n);
+ for(let o2=0;o2<ab.length;o2+=CH){if(exAudioCancel())return false;const n=Math.min(CH,ab.length-o2),d=new Float32Array(n*2);d.set(L.subarray(o2,o2+n),0);d.set(R.subarray(o2,o2+n),n);
   const ad=new AudioData({format:"f32-planar",sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o2/SR*1e6),data:d});ae.encode(ad);ad.close();if((o2/CH)%50===0)await new Promise(r=>setTimeout(r,0))}
  await ae.flush();if(err)throw err;muxer.finalize();
+ if(exAudioCancel())return false;
  const blob=new Blob([muxer.target.buffer],{type:"audio/mp4"});await deliverBlob(blob,"m4a");
  const secs=(performance.now()-t00)/1000;
  window.__lastExport={secs,dur:ED,frames:0,fps:0,bytes:blob.size,audio:"aac",t0,t1,kind:"m4a"};
@@ -6831,9 +6847,10 @@ function expDialog(){
    EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
-    if(k==="wav"){await exportWav(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
-    else if(k==="m4a"){await exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
-    else if(k==="mp3"){await exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{})}
+    const _aud=async(fn)=>{window.__EXPORTING=1;window.__EXPCANCEL=false;try{return await fn()}finally{window.__EXPORTING=0}};
+    if(k==="wav"){await _aud(()=>exportWav(rr.on?{t0:rr.t0,t1:rr.t1}:{}))}
+    else if(k==="m4a"){await _aud(()=>exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{}))}
+    else if(k==="mp3"){await _aud(()=>exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{}))}
     else if(k==="mov"||k==="mkv"){
      if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — MOV/MKV محتاجينه";return}
      EXPUI.st.textContent="بيصدّر الفيديو وبعدين يحوّل الحاوية (بدون إعادة ترميز)…";
