@@ -348,12 +348,12 @@
       { type: 'point', x: .18, y: .7, r: .42, color: '#ff4fd8', int: .55, soft: .6, blend: 'screen' },
       { type: 'point', x: .82, y: .3, r: .42, color: '#3ff0ff', int: .55, soft: .6, blend: 'screen' }] },
     candle: { n: 'شمعة', lights: [{ type: 'point', x: .5, y: .62, r: .42, color: '#ff9a3c', int: .62, soft: .65, blend: 'screen', flick: .7 }] },
-    stage: { n: 'بقعة مسرحية', lights: [{ type: 'spot', x: .5, y: .42, r: .5, color: '#ffffff', int: .6, soft: .35, blend: 'screen', angle: 0, ratio: .55 }] },
+    stage: { n: 'بقعة مسرحية', lights: [{ type: 'spot', x: .5, y: .06, r: .95, color: '#ffffff', int: .62, soft: .35, blend: 'screen', angle: 90, cone: 22, fall: .45 }] },
     gloom: { n: 'تعتيم جانبي', lights: [{ type: 'dir', x: .5, y: .5, r: 1, color: '#000000', int: .55, soft: .9, blend: 'multiply', angle: 90 }] }
   };
   function lightDef(o) {
     return Object.assign({ on: true, type: 'point', x: .3, y: .3, r: .5, color: '#ffd9a0', int: .5, soft: .55, blend: 'screen', angle: 0, ratio: .55, flick: 0, kf: null,
-     aw: .42, ah: .2, kfxy: null }, o || {});
+     aw: .42, ah: .2, kfxy: null, cone: 24, fall: 0 }, o || {});
   }
   function lerpKeys(k, lt) {
     if (!k || !k.length) return null;
@@ -399,6 +399,30 @@
     var r = parseInt(h.slice(0, 2), 16) || 0, g = parseInt(h.slice(2, 4), 16) || 0, b = parseInt(h.slice(4, 6), 16) || 0;
     return 'rgba(' + r + ',' + g + ',' + b + ',' + cl(a, 0, 1).toFixed(3) + ')';
   }
+  /* منحنى الشدة حسب المسافة: u نسبة من المدى (٠ عند المصدر، ١ عند الحرف).
+     fall = ٠ بيرجّع نفس شكل التدرّج القديم بالظبط (المشاريع المحفوظة ماتتغيّرش)،
+     وfall = ١ بيقرّب من تلاشي تربيع المسافة: قلب قوي وبيروح بسرعة. */
+  function lightCurve(fall, soft) {
+    var k = cl(num(fall, 0), 0, 1), sf = cl(num(soft, .55), .02, 1);
+    var mid = cl(.45 - sf * .35, .02, .95);
+    return function (u) {
+      u = cl(u, 0, 1);
+      var base = u <= mid ? .75 + (.42 - .75) * (u / mid) : .42 * (1 - (u - mid) / (1 - mid));
+      if (k <= .001) return cl(base, 0, 1);
+      /* نفس قمة الشدة بالظبط لأي قيمة تلاشي — التلاشي بيغيّر شكل السقوط مش السطوع */
+      var norm = cl(base / .75, 0, 1), inv = 1 / (1 + 9 * k * k * u * u);
+      return cl(.75 * norm * ((1 - k) + k * inv), 0, 1);
+    };
+  }
+  /* تدرّج شعاعي مبني على منحنى الشدة بدل نقطتين ثابتتين */
+  function curveGradient(ctx, color, inten, R, curve) {
+    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    for (var s = 0; s <= 10; s++) {
+      var u = s / 10;
+      g.addColorStop(u, rgba(color, inten * curve(u)));
+    }
+    return g;
+  }
   function trackVisible(id) {
     var s = state() || {}; var tr = (s.tracks || []).find(function (t) { return String(t.id) === String(id); });
     if (!tr || tr.hid) return false;
@@ -413,22 +437,47 @@
     var LP = lightPos(l, lt), cx = LP.x * w, cy = LP.y * h;
     ctx.globalCompositeOperation = LTMAP[l.blend] || 'screen';
     var g;
-    if (l.type === 'dir' || l.type === 'rim') {
-      var a = num(l.angle, 0) * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
-      var x0 = cx - dx * w * .9, y0 = cy - dy * h * .9, x1 = cx + dx * w * .9, y1 = cy + dy * h * .9;
-      g = ctx.createLinearGradient(x0, y0, x1, y1);
-      if (l.type === 'rim') {
-        g.addColorStop(0, rgba(l.color, 0));
-        g.addColorStop(cl(.5 - soft * .35, 0, .95), rgba(l.color, inten));
-        g.addColorStop(.5, rgba(l.color, inten));
-        g.addColorStop(cl(.5 + soft * .35, .05, 1), rgba(l.color, 0));
-        g.addColorStop(1, rgba(l.color, 0));
-      } else {
-        g.addColorStop(0, rgba(l.color, inten));
-        g.addColorStop(cl(1 - soft, .02, .98), rgba(l.color, inten * .35));
-        g.addColorStop(1, rgba(l.color, 0));
-      }
+    /* اتجاهي: مفيش موضع خالص. التدرّج بيتحسب من الزاوية بس وبيغطّي الكادر كله،
+       فسحب المصدر أو تغيير x/y مابيغيّرش ولا بكسل — الزاوية هي كل التحكم. */
+    if (l.type === 'dir') {
+      var ad = num(l.angle, 0) * Math.PI / 180, dx = Math.cos(ad), dy = Math.sin(ad);
+      var span = Math.abs(dx) * w + Math.abs(dy) * h;
+      g = ctx.createLinearGradient(w / 2 - dx * span / 2, h / 2 - dy * span / 2, w / 2 + dx * span / 2, h / 2 + dy * span / 2);
+      g.addColorStop(0, rgba(l.color, inten));
+      g.addColorStop(cl(1 - soft, .02, .98), rgba(l.color, inten * .35));
+      g.addColorStop(1, rgba(l.color, 0));
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    if (l.type === 'rim') {
+      var ar = num(l.angle, 0) * Math.PI / 180, rdx = Math.cos(ar), rdy = Math.sin(ar);
+      g = ctx.createLinearGradient(cx - rdx * w * .9, cy - rdy * h * .9, cx + rdx * w * .9, cy + rdy * h * .9);
+      g.addColorStop(0, rgba(l.color, 0));
+      g.addColorStop(cl(.5 - soft * .35, 0, .95), rgba(l.color, inten));
+      g.addColorStop(.5, rgba(l.color, inten));
+      g.addColorStop(cl(.5 + soft * .35, .05, 1), rgba(l.color, 0));
+      g.addColorStop(1, rgba(l.color, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      return;
+    }
+    /* بقعة: مخروط حقيقي من المصدر — زاوية انتشار + حواف ناعمة متدرّجة.
+       بنرسم طبقات مخروط من الأوسع للأضيق وكل طبقة بتضيف جزء من الشدة،
+       فالنتيجة قلب قوي وحرف بيدوب — مش دايرة ممدودة. */
+    if (l.type === 'spot') {
+      var cone = cl(num(l.cone, 24), 3, 85) * Math.PI / 180;
+      var curve = lightCurve(l.fall, soft);
+      /* الحرف الناعم = بلور على المخروط كله (نفس فكرة المساحة)، مش طبقات —
+         الطبقات كانت بتسيّب درجات مسنّنة على الجناب. */
+      var blurPx = soft * soft * R * Math.sin(cone) * .45;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(num(l.angle, 0) * Math.PI / 180);
+      if (blurPx > .6) { try { ctx.filter = 'blur(' + blurPx.toFixed(1) + 'px)'; } catch (e) {} }
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -cone, cone); ctx.closePath();
+      ctx.fillStyle = curveGradient(ctx, l.color, inten, R, curve);
+      ctx.fill();
+      try { ctx.filter = 'none'; } catch (e) {}
+      ctx.restore();
       return;
     }
     /* مصدر مساحة: مستطيل حقيقي بحواف ناعمة متدرّجة (مش دايرة ممدودة) —
@@ -440,11 +489,21 @@
       ctx.translate(cx, cy);
       ctx.rotate(num(l.angle, 0) * Math.PI / 180);
       try { ctx.filter = 'blur(' + blur.toFixed(1) + 'px)'; } catch (e) {}
-      var ag = ctx.createLinearGradient(0, -ah / 2, 0, ah / 2);
-      ag.addColorStop(0, rgba(l.color, inten * .55));
-      ag.addColorStop(.5, rgba(l.color, inten * .85));
-      ag.addColorStop(1, rgba(l.color, inten * .55));
-      ctx.fillStyle = ag;
+      var fallA = cl(num(l.fall, 0), 0, 1);
+      if (fallA > .001) {
+        /* تلاشي في المساحة: مركز المستطيل أسخن والحواف أبرد —
+           بس الحرف بيفضل شايل ٣٥٪ عشان شكل المستطيل مايذوبش. */
+        var ac = lightCurve(fallA, .5), aR = Math.max(aw, ah) * .62;
+        var ag2 = ctx.createRadialGradient(0, 0, 0, 0, 0, aR);
+        for (var s2 = 0; s2 <= 10; s2++) { var u2 = s2 / 10; ag2.addColorStop(u2, rgba(l.color, inten * .9 * (.35 + .65 * ac(u2)))); }
+        ctx.fillStyle = ag2;
+      } else {
+        var ag = ctx.createLinearGradient(0, -ah / 2, 0, ah / 2);
+        ag.addColorStop(0, rgba(l.color, inten * .55));
+        ag.addColorStop(.5, rgba(l.color, inten * .85));
+        ag.addColorStop(1, rgba(l.color, inten * .55));
+        ctx.fillStyle = ag;
+      }
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(-aw / 2, -ah / 2, aw, ah, Math.min(aw, ah) * .18);
       else ctx.rect(-aw / 2, -ah / 2, aw, ah);
@@ -456,10 +515,7 @@
     ctx.save();
     ctx.translate(cx, cy);
     if (l.type === 'spot') { ctx.rotate(num(l.angle, 0) * Math.PI / 180); ctx.scale(1, cl(num(l.ratio, .55), .1, 1)); }
-    g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-    g.addColorStop(0, rgba(l.color, inten * .75));
-    g.addColorStop(cl(.45 - soft * .35, .02, .95), rgba(l.color, inten * .42));
-    g.addColorStop(1, rgba(l.color, 0));
+    g = curveGradient(ctx, l.color, inten, R, lightCurve(l.fall, soft));
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(0, 0, R, 0, PI2); ctx.fill();
     if (l.type === 'point' && inten > .25) {
@@ -1081,7 +1137,7 @@
   }
   function sliderRow(rig, l, key, label, min, max, step, fmt) {
     var v = num(l[key], 0);
-    return '<label class="gmm-lbl">' + label + ' <b id="gvL_' + key + '">' + (fmt === 'p' ? Math.round(v * 100) + '%' : (+v).toFixed(2)) + '</b></label>' +
+    return '<label class="gmm-lbl">' + label + ' <b id="gvL_' + key + '">' + (fmt === 'p' ? Math.round(v * 100) + '%' : fmt === 'd' ? Math.round(v) + '°' : (+v).toFixed(2)) + '</b></label>' +
       '<input type="range" data-lk="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '">';
   }
   function lightListHtml(rig) {
@@ -1101,6 +1157,10 @@
     if (l) {
       var hasAngle = (l.type === 'dir' || l.type === 'rim' || l.type === 'spot');
       var isArea = l.type === 'area';
+      var isSpot = l.type === 'spot';
+      var hasPos = l.type !== 'dir';
+      var hasFall = (l.type === 'point' || l.type === 'spot' || l.type === 'area');
+      var hasReach = (l.type === 'point' || l.type === 'spot');
       var nKf = (l.kfxy && l.kfxy.length) || 0;
       ed = '<div class="gmm-light"><div class="gmm-hd"><b style="font-size:11px">المصدر ' + (UI.light + 1) + '</b><span style="flex:1"></span>' +
         '<input type="color" id="gmmLCol" value="' + (l.color || '#ffffff') + '" style="width:36px;height:22px;padding:0;border:0;background:none">' +
@@ -1111,18 +1171,22 @@
         sliderRow(rig, l, 'int', 'الشدة', 0, 2, .01) +
         (isArea
           ? sliderRow(rig, l, 'aw', 'عرض المساحة', .05, 1.5, .01, 'p') + sliderRow(rig, l, 'ah', 'ارتفاع المساحة', .03, 1.5, .01, 'p')
-          : sliderRow(rig, l, 'r', 'القطر', .05, 1.6, .01)) +
+          : hasReach ? sliderRow(rig, l, 'r', isSpot ? 'المدى' : 'القطر', .05, 1.6, .01) : '') +
+        (isSpot ? sliderRow(rig, l, 'cone', 'زاوية المخروط', 3, 85, 1, 'd') : '') +
         sliderRow(rig, l, 'soft', 'النعومة', .02, 1, .01) +
-        ((hasAngle || isArea) ? sliderRow(rig, l, 'angle', 'الزاوية', -180, 180, 1) : '') +
-        (l.type === 'spot' ? sliderRow(rig, l, 'ratio', 'الاستدارة', .1, 1, .01) : '') +
+        (hasFall ? sliderRow(rig, l, 'fall', 'التلاشي مع المسافة', 0, 1, .01) : '') +
+        ((hasAngle || isArea) ? sliderRow(rig, l, 'angle', 'الزاوية', -180, 180, 1, 'd') : '') +
         sliderRow(rig, l, 'flick', 'الوميض', 0, 1, .01) +
         '<label class="gmm-lbl">الدمج</label><select id="gmmLBlend">' + LIGHT_BLENDS.map(function (b) {
           return '<option value="' + b[0] + '"' + ((l.blend || 'screen') === b[0] ? ' selected' : '') + '>' + b[1] + '</option>';
         }).join('') + '</select>' +
-        '<div class="gmm-lrow" style="margin-top:6px;gap:4px">' +
-        '<button class="gmm-chip" id="gmmKfPos" style="flex:1" title="يسجّل موضع المصدر في اللحظة الحالية">◆ كيفريم موضع</button>' +
-        '<button class="gmm-chip" id="gmmKfClr" title="امسح كيفريمات الموضع">مسح</button></div>' +
-        '<p class="gmm-note">' + (nKf ? ('كيفريمات الموضع: ' + nKf + ' — المصدر بيتحرك بينهم') : 'الموضع ثابت — سجّل كيفريمين والمصدر يعدّي بينهم') + '</p></div>';
+        (hasPos
+          ? ('<div class="gmm-lrow" style="margin-top:6px;gap:4px">' +
+             '<button class="gmm-chip" id="gmmKfPos" style="flex:1" title="يسجّل موضع المصدر في اللحظة الحالية">◆ كيفريم موضع</button>' +
+             '<button class="gmm-chip" id="gmmKfClr" title="امسح كيفريمات الموضع">مسح</button></div>' +
+             '<p class="gmm-note">' + (nKf ? ('كيفريمات الموضع: ' + nKf + ' — المصدر بيتحرك بينهم') : 'الموضع ثابت — سجّل كيفريمين والمصدر يعدّي بينهم') + '</p>')
+          : '<p class="gmm-note">المصدر الاتجاهي مالوش موضع — الضوء بيمشي على الكادر كله في اتجاه واحد، والزاوية لوحدها هي اللي بتغيّر النتيجة. الفرق عن «مساحة» إن المساحة مستطيل محدود بحواف ناعمة بتضوي حتة معيّنة بس.</p>') +
+        '</div>';
     }
     return rows + ed;
   }
@@ -1213,7 +1277,8 @@
         i2.oninput = function () {
           var k = i2.dataset.lk; l[k] = +i2.value;
           var b = list.querySelector('#gvL_' + k);
-          if (b) b.textContent = ((k === 'flick' || k === 'aw' || k === 'ah') ? Math.round(+i2.value * 100) + '%' : (+i2.value).toFixed(2));
+          if (b) b.textContent = ((k === 'flick' || k === 'aw' || k === 'ah') ? Math.round(+i2.value * 100) + '%'
+            : (k === 'cone' || k === 'angle') ? Math.round(+i2.value) + '°' : (+i2.value).toFixed(2));
           REQ();
         };
       });
@@ -1265,7 +1330,7 @@
     var cv = document.getElementById('cv'); if (!cv) return -1;
     var r = cv.getBoundingClientRect(), L = (rig.p && rig.p.lights) || [];
     for (var i = 0; i < L.length; i++) {
-      var l = L[i]; if (!l || l.on === false) continue;
+      var l = L[i]; if (!l || l.on === false || l.type === 'dir') continue;
       var LP = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
       var x = r.left + LP.x * r.width, y = r.top + LP.y * r.height;
       if (Math.hypot(e.clientX - x, e.clientY - y) < 18) return i;
@@ -1318,7 +1383,7 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H);
     var L = rig.p.lights || [];
     for (var i = 0; i < L.length; i++) {
-      var l = L[i]; if (!l || l.on === false) continue;
+      var l = L[i]; if (!l || l.on === false || l.type === 'dir') continue;
       var LP2 = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
       var x = LP2.x * W, y = LP2.y * H;
       g.beginPath(); g.arc(x, y, 12 * dpr, 0, PI2);
