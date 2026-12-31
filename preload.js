@@ -5,13 +5,21 @@ const {contextBridge,ipcRenderer}=require("electron");
    فمسار الاسترجاع الموجود في التطبيق بيلاقيها من غير أي تعديل فيه. */
 (function diskAutosave(){
   try{
-    const KEY="montage-autosave";
+    const KEY="montage-autosave",ERR="gm_disk_autosave_err";
     const r=ipcRenderer.sendSync("gm-autosave-read")||{};
     if(!r.text)return;
-    let j=null;try{j=JSON.parse(r.text)}catch(e){return}
-    if(!j||!(j.clips&&j.clips.length))return;
+    let j=null,bad=null;
+    try{j=JSON.parse(r.text)}catch(e){bad="الملف مش JSON صالح"}
+    if(!bad&&(!j||typeof j!=="object"||!Array.isArray(j.clips)||!j.clips.length))bad="الملف من غير عناصر";
     let cur=null;try{cur=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
-    if(!cur||(+j.ts||0)>(+cur.ts||0))localStorage.setItem(KEY,r.text);
+    const diskTs=(j&&+j.ts)||(+r.ts)||0,memTs=(cur&&+cur.ts)||0;
+    if(bad){
+      /* نسخة القرص هي أحدث شغل عادةً (بتتكتب كل ٥ ثواني). لو تالفة، اللي في الذاكرة أقدم —
+         بنعلم الرندرر عشان يقول للمستخدم إن اللي مفتوح مش أحدث شغل، بدل ما يسيبه في صمت */
+      if(!cur||diskTs>=memTs)try{localStorage.setItem(ERR,JSON.stringify({reason:bad,ts:diskTs,path:r.path||""}))}catch(e){}
+      return;
+    }
+    if(!cur||diskTs>memTs){localStorage.setItem(KEY,r.text);try{localStorage.removeItem(ERR)}catch(e){}}
   }catch(e){}
 })();
 contextBridge.exposeInMainWorld("montageNative",{

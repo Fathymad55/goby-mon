@@ -2876,6 +2876,16 @@ setTimeout(async()=>{
  if(idbTs&&idbTs>=lsTs){try{if(await PS.restoreAutoIDB())return}catch(e){}}
  restoreAuto();
 },600);
+/* لو نسخة القرص (autosave.gobymon) كانت أحدث من اللي في الذاكرة بس تالفة أو ناقصة، الـpreload
+   بيسيب نسخة أقدم ويعلم هنا. لازم نقول للمستخدم إن اللي مفتوح مش أحدث شغل — السكوت هنا معناه
+   إنه يشتغل على نسخة قديمة وهو فاكرها أحدث حاجة. */
+setTimeout(function(){try{
+ const k="gm_disk_autosave_err",v=localStorage.getItem(k);if(!v)return;
+ localStorage.removeItem(k);
+ let o=null;try{o=JSON.parse(v)}catch(e){}
+ const when=(o&&o.ts)?new Date(o.ts).toLocaleString("ar-EG"):"";
+ toast("فيه نسخة أحدث على الجهاز"+(when?" (آخر تعديل "+when+")":"")+" مش قادرة تتقرا ("+((o&&o.reason)||"ملف تالف")+") — اللي مفتوح دلوقتي مش أحدث شغل، بص في النسخ الاحتياطية في «المشاريع»");
+}catch(e){}},4200);
 /* تحميل مسبق لمحرك ffmpeg (32 م.ب) في وقت الفراغ: لو المستخدم صدّر قبل كده،
    أو لو الشبكة مش مقنّنة. لو أول مرة وعلى شبكة موبايل، بنستنى لما يفتح التصدير. */
 try{setTimeout(function(){try{
