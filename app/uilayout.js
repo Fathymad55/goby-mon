@@ -79,6 +79,12 @@
    "@media (max-width:820px){#projbar{gap:3px;margin:0}#pjName{width:74px;font-size:11px}#pjW,#pjH{width:44px;font-size:11px}#pjDur{width:40px;font-size:11px}#pjFps{font-size:11px}.pj-u{display:none}}";
   document.head.appendChild(st);
   const name=$("#pjName"),w=$("#pjW"),h=$("#pjH"),fps=$("#pjFps"),dur=$("#pjDur");
+  /* وحدات شريط المشروع (ع/ط/ث): محرك الترجمة بيخلط «ع» بزر اللغة فبيطلع AR — بنثبّتها هنا */
+  try{
+   var gmUnits=function(){var en=!!(window.GM_I18N&&GM_I18N.lang==="en");var L=en?["W","H","s"]:["ع","ط","ث"];var u=document.querySelectorAll("#projbar .pj-u");for(var i=0;i<u.length&&i<L.length;i++){u[i].setAttribute("data-i18n-skip","1");if(u[i].textContent!==L[i])u[i].textContent=L[i]}};
+   gmUnits();
+   if(window.I18N&&I18N.on)I18N.on(function(){try{gmUnits()}catch(e){}});
+  }catch(e){}
   const idle=(el,v)=>{const a=document.activeElement;if(a===el||a===el.nextElementSibling&&a?.classList.contains('nw-dial'))return;el.value=String(v)};
   const sync=()=>{try{
    idle(name,(S&&S.name)||"");idle(w,(S&&S.w)||1080);idle(h,(S&&S.h)||1920);
