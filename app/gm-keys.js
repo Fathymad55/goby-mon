@@ -210,7 +210,10 @@
         }
         return n ? o : undefined;
       }
-      return v;
+      /* null وundefined حاجة واحدة: التطبيق بيكتب null في مشروع جديد وبعدين
+         موديول تاني بيحوّله [] أو بيسيبه — من غير السطر ده الفرق بيبان كتعديل
+         وهمي، وبيدمّر فرع الإعادة في commit(). */
+      return (v === null || v === undefined) ? undefined : v;
     }
     function keyOf(o) { return JSON.stringify(norm(o)); }
     function peek() { return idx >= 0 ? states[idx] : null; }
@@ -233,7 +236,9 @@
     /* وصف الخطوة من فرق الحالتين — بالعربي */
     function diffLabel(a, b) {
       try {
-        var A = JSON.parse(a), B = JSON.parse(b), out = [];
+        /* الوصف بيتقارن بالحالة المطبّعة: null و[] حاجة واحدة (زي ما commit بتشوفهم)،
+           وإلا كل خطوة تطلع «كاميرا» من غير أي تعديل كاميرا حقيقي */
+        var A = norm(JSON.parse(a)) || {}, B = norm(JSON.parse(b)) || {}, out = [];
         if (A.w !== B.w || A.h !== B.h) out.push('مقاس المشروع');
         if (A.dur !== B.dur) out.push('مدة المشروع');
         var ac = {}, bc = {}, id;
@@ -266,8 +271,12 @@
     }
 
     /* تسجيل خطوة لو الحالة اتغيّرت فعلاً */
-    function commit() {
+    function commit(auto) {
       if (busy) return false;
+      /* نبضة الالتقاط الدورية (أو change/input) بعد تراجع/إعادة: لو مفيش دوسة من
+         المستخدم، الحالة اللي بتتغيّر دي كتابة من الكود مش تعديل — متسجلهاش،
+         لأن commit بترمي فرع الإعادة اللي لسه المستخدم راجع منه. */
+      if (auto && !gesture && lastApply && (Date.now() - lastApply) < 2000) return false;
       var o = snapObj(); if (!o) return false;
       var j = JSON.stringify(o), kk = keyOf(o);
       if (idx >= 0 && keys[idx] === kk) return false;
@@ -326,7 +335,7 @@
         try { if (window.NR && NR.reapplyAll) NR.reapplyAll(); } catch (e) {}
         try { if (window.VMASK && VMASK.reapplyAll) VMASK.reapplyAll(); } catch (e) {}
         s.dirty = true;
-      } finally { busy = false; }
+      } finally { busy = false; lastApply = Date.now(); gesture = false; }
       return true;
     }
 
@@ -839,10 +848,13 @@
 
   /* ================= 9) التقاط الخطوات ================= */
   var pd = false, inTmr = null;
-  function softCommit(ms) { setTimeout(function () { HIST.commit(); }, ms || 40); }
+  /* آخر تراجع/إعادة، وهل المستخدم عمل دوسة بعدها (الحراسة في commit) */
+  var lastApply = 0, gesture = false;
+  function softCommit(ms) { setTimeout(function () { HIST.commit(true); }, ms || 40); }
 
   function bindSettle() {
     document.addEventListener('pointerdown', function (e) {
+      gesture = true;
       var t = e.target;
       if (t && t.closest && t.closest('.gmk-ov')) return;
       pd = true;
@@ -854,15 +866,17 @@
     }, true);
     document.addEventListener('pointercancel', function () { pd = false; }, true);
     document.addEventListener('keyup', function (e) {
+      gesture = true;
       if (isEdit(e.target)) return;
       softCommit(40);
     }, true);
-    document.addEventListener('change', function () { softCommit(90); }, true);
+    document.addEventListener('change', function () { gesture = true; softCommit(90); }, true);
     document.addEventListener('input', function (e) {
+      gesture = true;
       if (isEdit(e.target)) return;
       clearTimeout(inTmr); inTmr = setTimeout(function () { HIST.commit(); }, 900);
     }, true);
-    window.addEventListener('drop', function () { softCommit(350); }, true);
+    window.addEventListener('drop', function () { gesture = true; softCommit(350); }, true);
   }
 
   /* ================= 9b) اللغة ================= */
@@ -1068,7 +1082,7 @@
       if (pd) return;
       if (live.ov) return;
       if (isEdit()) return;
-      HIST.commit();
+      HIST.commit(true);
     } catch (e) {}
   }
 

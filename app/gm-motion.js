@@ -899,8 +899,15 @@
     if (c) return (c.camK || (c.camK = []));
     return (s.camK || (s.camK = []));
   }
+  /* قراءة بس: أي مسار رسم أو عرض بيقرا الكيفريمات مش من حقه يكتب في المشروع.
+     قبل كده camList هنا كانت بتعمل camK=[] أول ما الكاميرا تترسم، فالسجل يشوف
+     «تعديل كاميرا» من غير أي دوسة من المستخدم. */
+  function camKeys(c) {
+    var s = state() || {};
+    return (c ? c.camK : s.camK) || [];
+  }
   function camAtNow(c) {
-    var s = state() || {}, list = camList(c);
+    var s = state() || {}, list = camKeys(c);
     var v = null;
     try { if (list.length && typeof CAM === 'object' && CAM.at) v = CAM.at(num(s.t, 0), list); } catch (e) { v = null; }
     if (!v) v = { x: (s.w || 1920) / 2, y: (s.h || 1080) / 2, z: 1, rot: 0 };
@@ -988,13 +995,14 @@
       CPV.raf = requestAnimationFrame(frame);
       if (window.__GM_URG && window.__GM_URG()) return;   /* قراءة offsetParent بتجبر layout كل فريم */
       if (!cv.offsetParent || cv.offsetWidth === 0) return;
-      var keys = camList(c);
+      var keys = camKeys(c);
       var ph = ((now - t0) / 2600) % 1;
       drawCamPrev(cv, keys, ph);
     }
     CPV.raf = requestAnimationFrame(frame);
   }
   function cameraCard(c) {
+    /* الكارت ده بيكتب كيفريمات (سلايدر/مسح) فمحتاج camList اللي بتنشئ المصفوفة */
     var cm = camAtNow(c), list = camList(c), s = state() || {};
     var W = s.w || 1920, H = s.h || 1080;
     var body = '<div class="gmm-prevwrap"><canvas id="gmmCamPrev" width="420" height="236"></canvas><span class="gmm-tag">معاينة حركة الكاميرا</span></div>' +
