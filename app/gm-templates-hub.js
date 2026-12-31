@@ -355,6 +355,12 @@
   ph1:'#2A1420', ph2:'#160B11', pill:'#FFD84D1f',
   desc:'سؤال كبير فوق + فيديو بإطار ذهبي + كابشن على كارت. متاح رأسي وأفقي ومربع.',
   sample:{tag:'ماذا لو', title:'ماذا لو اختفت الكهرباء سنة كاملة؟', cap:'العالم كله يرجع لعصر الظلام من تاني', series:'ماذا لو • حلقة جديدة'},
+  /* نبضات الحلقة: عنوان + pill بيتغيّروا كل beatDur ثانية بدل عنوان واحد ثابت */
+  beats:[{t:'لو الكهرباء اختفت', pill:'سنة كاملة'},
+         {t:'أول ٢٤ ساعة', pill:'المستشفيات'},
+         {t:'بعد أسبوع', pill:'المية والغذاء'},
+         {t:'بعد سنة', pill:'عالم تاني'}],
+  beatDur:3,
   rules:['السؤال هو العنوان الكبير فوق، والإجابة في الكابشن — حلقة = سؤال واحد.','زوم وحركة كاميرا بطيئة طول الحلقة، ومفيش ثانية ساكنة.','الكابشن بيتكتب كلمة كلمة مع صوت الراوي.','الصوت من تطبيقات المستخدم (صوت مصر)، ومفيش موسيقى.','الأرقام باللاتيني، والخط واحد واضح.'],
   kf:function(d){ return {sc:[[0,1,'ease'],[d,1.08,'ease']]} },
   paintBg:function(x,t,w,h,L){
@@ -1030,6 +1036,31 @@
     if(tx.cap){ c.cap=true; if(tx.karaoke){ try{ c.words=capWords(ln,S.dur) }catch(e){ c.words=[] } c.p.cm='line' } }
    });
   });
+  /* ---- نبضات: عنوان + pill لكل نبضة بدل عنوان واحد طول الحلقة ---- */
+  if(spec.beats&&spec.beats.length){
+   try{
+    var txsB=textsFor(spec,L), txT=null, txG=null;
+    txsB.forEach(function(t){ if(t.key==='title')txT=t; if(t.key==='tag')txG=t });
+    (S.clips||[]).slice().forEach(function(c){
+     if(c&&c.type==='text'&&(String(c.text)===String(spec.sample.title)||String(c.text)===String(spec.sample.tag))){
+      var ii=S.clips.indexOf(c); if(ii>=0)S.clips.splice(ii,1);
+     }
+    });
+    var nB=spec.beats.length, bd=Math.max(1.2,+(spec.beatDur||(S.dur/Math.max(1,nB))));
+    spec.beats.forEach(function(b,bi){
+     var st=+(bi*bd).toFixed(3); if(st>=S.dur)return;
+     var du=+Math.min(bd,S.dur-st).toFixed(3);
+     if(txG&&b.pill){ try{ pushClip({type:'text',track:tr.text,start:st,dur:du,text:b.pill,p:textP(Object.assign({},txG,{text:b.pill}),L)}) }catch(e){} }
+     if(txT&&b.t){
+      try{
+       var cb=pushClip({type:'text',track:tr.text,start:st,dur:du,text:b.t,p:textP(Object.assign({},txT,{text:b.t}),L)});
+       cb.kf={sc:[[0,0.94,'ease'],[0.28,1,'ease']]};
+      }catch(e){}
+     }
+    });
+   }catch(e){ try{ window.__beatErr=String(e&&e.message||e) }catch(_e){} }
+  }
+
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.top,start:0,dur:S.dur,p:{role:'top'}});
   /* الأوترو الموحّد: كليب واحد بيرسم ورق السلسلة + دايرة الحبر + الاسم حرف حرف،
      ومعاه تسجيل قلم حقيقي (Public domain) على مسار الصوت. */
