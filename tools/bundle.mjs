@@ -48,3 +48,30 @@ for (const b of Object.keys(ORDER)) {
   if (next !== old) { fs.writeFileSync(file, next); console.log(`${b}: اتبنت (${ORDER[b].length} موديول)`); }
   else console.log(`${b}: زي ما هي`);
 }
+
+/* الحزم اللي مش في ORDER (b1..b4, b7, b8) كانت مش متفحوصة خالص: b7 فيها st-tsc.js
+   وb3 فيها uilayout.js، وأي تعديل عليهم من غير sync كان بيوصل للمستخدم غير المصدر
+   والبواية تعدّي. هنا بنعيد بناء كل حزمة موجودة من المانيفست اللي جواها نفسها ونقارن. */
+const BDIR = path.join(APP, '_b');
+if (fs.existsSync(BDIR)) {
+  const extra = fs.readdirSync(BDIR).filter(f => /^b\d+\.js$/.test(f)).sort((a, c) => a.localeCompare(c, 'en', {numeric: true}));
+  for (const f of extra) {
+    const name = f.replace(/\.js$/, '');
+    if (ORDER[name]) continue;                       /* اتفحصت فوق بالمانيفست الرسمي */
+    const file = path.join(BDIR, f);
+    const old = fs.readFileSync(file, 'utf8');
+    const mods = markersOf(old);
+    if (!mods.length) { console.log(`${name}: مفيش مانيفست جوه الحزمة — اتخطّت`); continue; }
+    const missing = mods.filter(m => !fs.existsSync(path.join(APP, m)));
+    if (missing.length) { console.error(`${name}: موديولات مش موجودة في المصدر — ${missing.slice(0,4).join(', ')}`); process.exitCode = 1; continue; }
+    const next = bundle(mods);
+    if (check) {
+      const same = next === old;
+      console.log(`${name}: ${same ? 'مطابقة' : 'مختلفة'} (${mods.length} موديول)`);
+      if (!same) process.exitCode = 1;
+      continue;
+    }
+    if (next !== old) { fs.writeFileSync(file, next); console.log(`${name}: اتبنت (${mods.length} موديول)`); }
+    else console.log(`${name}: زي ما هي`);
+  }
+}
