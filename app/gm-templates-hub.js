@@ -1037,6 +1037,7 @@
  /* ترتيب طبقات الدوبلاج بشكل ثابت: النصوص فوق، بعدها القصاصة، بعدها الفيديو،
     بعدها صورة الإطار (اللي فيها الخط الأخضر والظل والانعكاس)، وفي الآخر الخلفية.
     كده القصاصة واللوجو وشريط الحلقة مش بيتغطّوا مهما كان اللي اتبني قبلهم. */
+ try{ window.__orderDubLayers=orderDubLayers }catch(e){}
  function orderDubLayers(){
   try{
    var bgT=null,slotT=null,paperT=null,videoT=null,texts=[];
@@ -1064,6 +1065,14 @@
   try{ await origDub() }catch(e){ toastIt('بناء قالب الدوبلاج فشل: '+(e&&e.message||e)); return }
   try{ S.w=DUB.w; S.h=DUB.h }catch(e){}
   dubAddSlot(DUB);
+  /* كابشن الدوبلاج بيترسم جوّه القصاصة (كليب dubframe): القصاصة بتكبر مع السطور
+     والنص بيتلفّ. الكليب النصي المكرر بيتخفي عشان ميبقاش فيه نسختين. */
+  try{
+   for(var di=0;di<S.clips.length;di++){
+    var dc=S.clips[di];
+    if(dc&&dc.type==='text'&&dc.name==='كابشن القصاصة'){ dc.p=dc.p||{}; dc.p.op=0 }
+   }
+  }catch(e){}
   /* ستايل النص الجديد في الدوبلاج: نفس قصاصة الحلقة (Tajawal عريض على ورق كريمي) */
   setDefaultText(DUB,layFor(DUB.w,DUB.h));
   if(DEFTEXT){ DEFTEXT.font='Tajawal'; DEFTEXT.weight=700; DEFTEXT.col='#261A0C' }

@@ -1448,6 +1448,33 @@
       }
       if(Math.round(size)!==Math.round(cap.p.size)){ cap.p.size=size; try{buildTL()}catch(e){}; try{req()}catch(e){} }
       window.__fitLast={size:Math.round(size),tw:Math.round(tw||0)};
+      try{
+        var SP=(typeof SPEC!=='undefined'&&SPEC)?SPEC:{scrapPad:150,scrapTop:96,capTopInScrap:44,capSize:76,logoTop:1610};
+        var kk=(S.w||1080)/1080, cw=(S.w||1080)-60-SP.scrapPad*kk;
+        var hh=window.TXTM&&TXTM.height?TXTM.height(cap.text||' ',{size:SP.capSize*kk,font:'Tajawal',weight:700,maxW:cw}):null;
+        var SLw=null; try{ SLw=(window.GMTPL&&GMTPL.layoutFor)?GMTPL.layoutFor('dub').slot:null }catch(e){}
+        var vidTitleW=(SLw&&SLw.h)?((SLw.y+SLw.h*0.44)*kk):(SP.logoTop*kk-60*kk);
+        var room=vidTitleW-SP.scrapTop*kk-8*kk-SP.capTopInScrap*kk-34*kk;
+        var tooLong=!!(hh&&hh.height>room);
+        /* تحذير ثابت جنب الكارت في المحرر: بيفضل ظاهر طول ما النص مش داخل،
+           ومش بيختفي بمؤقت. */
+        var wd=document.getElementById('gmCapWarn');
+        if(!wd){
+          wd=document.createElement('div'); wd.id='gmCapWarn';
+          wd.style.cssText='position:fixed;z-index:99999;max-width:230px;padding:10px 12px;border-radius:10px;background:#B3261E;color:#fff;font:600 13px/1.6 Tajawal,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);direction:rtl;text-align:right;pointer-events:none;display:none';
+          document.body.appendChild(wd);
+        }
+        wd.textContent='النص طويل — قسّمه على كارتين';
+        var cvEl=document.getElementById('cv');
+        if(tooLong&&cvEl){
+          var rc=cvEl.getBoundingClientRect();
+          wd.style.left=Math.round(rc.left-10)+'px';
+          wd.style.top=Math.round(rc.top+rc.height*0.28)+'px';
+          wd.style.transform='translateX(-100%)';
+          wd.style.display='block';
+        } else wd.style.display='none';
+        window.__longWarned=tooLong?1:0;
+      }catch(e){ try{ window.__warnErr=String(e&&e.message||e) }catch(_e){} }
     }catch(e){ window.__fitErr=String(e&&e.message||e) }
   }
   try{ window.fitCaption=fitCaption }catch(e){}
@@ -1523,13 +1550,31 @@
       try{ ctx.letterSpacing='0px' }catch(e){}
       var base=SPEC.capSize*k;
       ctx.font='700 '+base+'px Tajawal, Cairo, sans-serif';
-      var twBase=Math.max(1, ctx.measureText(cap||' ').width);
-      var maxText=Math.max(120*k, w-60-150*k);
-      var fitK=Math.min(1, maxText/twBase);
-      var capSize=Math.max(30*k, base*fitK);
-      ctx.font='700 '+capSize+'px Tajawal, Cairo, sans-serif';
-      var tw=ctx.measureText(cap||' ').width;
-      var sw=Math.min(w-60, Math.max(220*k, tw+SPEC.scrapPad*k)), shh=SPEC.scrapH*k, sx=(w-sw)/2, sy=SPEC.scrapTop*k;
+      var maxText=Math.max(120*k, w-60-SPEC.scrapPad*k);
+      /* الكابشن بيتلفّ بمحرك النص (TXTM) على أكتر من سطر، والقصاصة بتكبر في الارتفاع
+         مع السطور. لو مش داخل: المقاس يصغر لحد 30px. مفيش قص من أي ناحية. */
+      /* الورق بيكبر مع السطور ويمد فوق منطقة الفيديو، بس يقف قبل عنوان الفيديو:
+         الفيديو مش المفروض يتغطى (قرار المنتج). */
+      var SL=null; try{ SL=(window.GMTPL&&GMTPL.layoutFor)?GMTPL.layoutFor('dub').slot:null }catch(e){}
+      var vidTitle=(SL&&SL.h)?((SL.y+SL.h*0.44)*k):(SPEC.logoTop*k-60*k);
+      var maxPaperH=Math.max(SPEC.scrapH*k, vidTitle-SPEC.scrapTop*k-8*k);
+      function wrapCap(sz){
+       var o={size:sz,font:'Tajawal',weight:700,maxW:maxText};
+       try{ if(window.TXTM&&TXTM.height){ var h=TXTM.height(cap||' ',o); if(h&&h.lineStep>0) return {lines:h.lines||[cap],step:h.lineStep,box:h.lineBox,height:h.height,w:h.width} } }catch(e){}
+       ctx.font='700 '+sz+'px Tajawal, Cairo, sans-serif';
+       return {lines:[cap],step:sz*1.35,box:sz*1.2,height:sz*1.2,w:ctx.measureText(cap||' ').width};
+      }
+      var padIn=SPEC.capTopInScrap*k, padBot=Math.round(34*k);
+      var capSize=base, wr=wrapCap(capSize), guard=0;
+      while(guard<26){
+       var needH=padIn+wr.height+padBot;
+       if(needH<=maxPaperH) break;
+       if(capSize<=30*k+0.5) break;
+       capSize=Math.max(30*k,Math.round(capSize*0.92));
+       wr=wrapCap(capSize); guard++;
+      }
+      var shh=Math.max(SPEC.scrapH*k, Math.min(maxPaperH, padIn+wr.height+padBot));
+      var sw=Math.min(w-60, Math.max(220*k, (wr.w||0)+SPEC.scrapPad*k)), sx=(w-sw)/2, sy=SPEC.scrapTop*k;
       /* ظل القصاصة */
       ctx.save();
       ctx.shadowColor='rgba(0,0,0,.47)'; ctx.shadowBlur=16*k; ctx.shadowOffsetX=4*k; ctx.shadowOffsetY=14*k;
@@ -1567,7 +1612,8 @@
         ctx.fillStyle=SPEC.ink; ctx.direction='rtl'; ctx.textAlign='center'; ctx.textBaseline='middle';
         try{ ctx.letterSpacing='0px' }catch(e){}
         ctx.font='700 '+capSize+'px Tajawal, Cairo, sans-serif';
-        ctx.fillText(cap||'', w/2, sy+SPEC.capTopInScrap*k+capSize*0.62);
+        var ly0=sy+padIn+(wr.box||capSize*1.2)/2;
+        for(var li=0;li<wr.lines.length;li++){ ctx.fillText(wr.lines[li]||'', w/2, ly0+li*wr.step) }
       }catch(e){}
       /* الخط الفاصل + مثلث التشغيل */
       ctx.font='500 '+(SPEC.barSize*k)+'px Tajawal, Cairo, sans-serif';
@@ -1605,7 +1651,8 @@
     var bar=add({type:'text',track:'text',start:0,dur:D,text:'الحلقة الأولى • مسرح مصر',
       p:{x:0.5,y:(SPEC.barTextY+SPEC.barSize*0.62)/1920,size:SPEC.barSize,col:SPEC.barText,font:'Tajawal',sh:0,shc:'transparent',shb:0}});
     var frame=add({type:'code',track:'media',start:0,dur:D,kind:'dubframe',p:{capId:cap&&cap.id,barId:bar&&bar.id,seed:7}});
-    try{ if(cap)cap.p.op=1 }catch(e){}
+    try{ if(cap)cap.p.op=0 }catch(e){}
+    try{ if(window.__orderDubLayers) window.__orderDubLayers() }catch(e){}
     try{ S.sel=null; S.msel=[] }catch(e){}
     try{ if(typeof sizeCanvas==='function')sizeCanvas() }catch(e){}
     try{ buildTL() }catch(e){}
