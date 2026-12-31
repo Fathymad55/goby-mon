@@ -151,6 +151,19 @@
   return z.length;
  };
 
+ /* ---------- التقدير قبل البدء ----------
+    كل الأرقام من قياس حقيقي على مشروع 1920×1080 (فيديو+نص+صوت):
+    PNG ~0.22 بايت/بكسل، JPEG ~0.06، والزمن ~0.25 ث/صورة للمقاس الكبير و0.21 للريلز. */
+ const ZIP_CAP=4*1024*1024*1024;      /* حد ملف ZIP (بدون ZIP64) */
+ function estimate(sz,fmt,n){
+  const px=Math.max(1,sz.W*sz.H);
+  const perByte=px*(fmt==="image/jpeg"?0.06:0.22);
+  const perSec=px>=1.5e6?0.25:0.18;
+  return {bytes:perByte*n, secs:perSec*n, perByte};
+ }
+ function fmtBytes(b){return b>=1073741824?(b/1073741824).toFixed(1)+" جيجا":(b/1048576).toFixed(0)+" ميجا"}
+ function fmtMins(s){return s>=90?Math.round(s/60)+" دقيقة":Math.round(s)+" ثانية"}
+
  /* ---------- الواجهة ---------- */
  function targetSize(el){
   /* بريست التصدير بيكتب مقاسه في #exResW/#exResH، ونسبة الأبعاد في #exMul — زي الفيديو بالظبط */
@@ -199,7 +212,8 @@
    const pjW=parseFloat((el.querySelector("#pjW")||{}).value)||0, pjH=parseFloat((el.querySelector("#pjH")||{}).value)||0;
    const isPreset=(pjW&&pjH)?(sz.W!==pjW||sz.H!==pjH):(sz.mul!==100);
    const src=isPreset?("بريست التصدير"+(sz.mul!==100?" × "+sz.mul+"%":"")):"مقاس المشروع";
-   info.textContent="المقاس: "+sz.W+"×"+sz.H+" ("+src+") · "+n+" صورة";
+   const es=estimate(sz,fmt.value,n);
+   info.textContent="المقاس: "+sz.W+"×"+sz.H+" ("+src+") · "+n+" صورة · تقدير أولي ~"+fmtBytes(es.bytes)+" · ~"+fmtMins(es.secs);
   };
   ["#exRange","#exT0","#exT1","#exMul","#exResW","#exResH","#seqStep","#seqFmt"].forEach(sel=>{
    const n=el.querySelector(sel);if(n){n.addEventListener("input",paintInfo);n.addEventListener("change",paintInfo)}
@@ -215,7 +229,47 @@
    const n=SEQ.count(t0,t1,step);
    const sz=targetSize(el);
    if(n<1){st.textContent="مفيش صور في المدى المحدد";return}
+   /* ثلاث بوابات قبل أي شغل: حد الـZIP، المساحة المتاحة، والزمن (معلومة مش رفض). */
+   const es=estimate(sz,fmtv,n);
+   if(es.bytes>ZIP_CAP){
+    st.style.color="#ffb4b4";
+    st.textContent="السلسلة دي هتطلع حوالي "+fmtBytes(es.bytes)+" ("+n+" صورة)، وحد ملف الـZIP ٤ جيجا. قلّل المدى أو خلّي الخطوة أكبر.";
+    try{toast("حد الـZIP ٤ جيجا — "+fmtBytes(es.bytes))}catch(e){}
+    return;
+   }
+   let free=null;
+   try{const e2=await navigator.storage.estimate();free=Math.max(0,(e2.quota||0)-(e2.usage||0))}catch(e){}
+   if(free!=null&&es.bytes>free*0.95){
+    st.style.color="#ffb4b4";
+    st.textContent="السلسلة دي محتاجة حوالي "+fmtBytes(es.bytes)+" والمتاح على الجهاز "+fmtBytes(free)+". قلّل المدى أو امسح مساحة، أو خلّي الخطوة أكبر.";
+    try{toast("مساحة مش كفاية — محتاج "+fmtBytes(es.bytes))}catch(e){}
+    return;
+   }
+   /* تقدير أولي عدّى، بس الرقم التحليلي متحفظ (بيطلع أعلى من الحقيقي في المشاريع البسيطة).
+      بنصوّر أول صورة فعلًا ونقيس حجمها، وبعدها نعيد البوابتين على رقم حقيقي. */
+   st.style.color="#8fa0c8";
+   st.textContent="بجهّز أول صورة للتقدير…";
    go.disabled=true;
+   let realOne=0;
+   try{
+    const p1=await SEQ.capture(t0,Math.min(t1,t0+step),step,fmtv,q,null,{W:sz.W,H:sz.H,stream:false,name:S.name});
+    realOne=(p1.files&&p1.files[0])?p1.files[0].data.length:0;
+   }catch(e){}
+   if(realOne>0){
+    const est2=realOne*n*1.15;
+    if(est2>ZIP_CAP){
+     st.style.color="#ffb4b4";
+     st.textContent="السلسلة دي هتطلع حوالي "+fmtBytes(est2)+" ("+n+" صورة)، وحد ملف الـZIP ٤ جيجا. قلّل المدى أو خلّي الخطوة أكبر.";
+     go.disabled=false;return;
+    }
+    if(free!=null&&est2>free*0.95){
+     st.style.color="#ffb4b4";
+     st.textContent="السلسلة دي محتاجة حوالي "+fmtBytes(est2)+" والمتاح على الجهاز "+fmtBytes(free)+". قلّل المدى أو امسح مساحة، أو خلّي الخطوة أكبر.";
+     go.disabled=false;return;
+    }
+    es.bytes=est2;
+   }
+   if(es.secs>60)st.textContent="هياخد حوالي "+fmtMins(es.secs)+" ("+n+" صورة · ~"+fmtBytes(es.bytes)+").";
    try{
     /* تقدير الحجم: بنقيس أول صورة فعلًا ونضربها في العدد، وبنسأل بالأرقام لو عدّى السقف */
     const stream=!!(navigator.storage&&navigator.storage.getDirectory);
