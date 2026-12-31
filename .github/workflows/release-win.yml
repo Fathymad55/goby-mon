@@ -72,17 +72,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PUBLISH: ${{ (github.event_name == 'push') || (inputs.publish == true) }}
         run: |
-          if [ "$PUBLISH" = "true" ]; then
-            node tools/build-win.mjs --publish
-          else
-            node tools/build-win.mjs
-          fi
+          # البناء **مش** بينشر: electron-builder لو اشتغل بـ--publish بيشغّل مهمتين
+          # نشر متوازيتين، وكل واحدة بتحاول تعمل الـRelease بنفسها. مرة الاتنين نجحوا
+          # (v0.99.474: releaseين على نفس التاج، واحد فيهم latest.yml والتاني فيه المثبّت
+          # → latest.yml رجع 404 والتحديث التلقائي مات)، ومرة واحدة نجحت والتانية أخدت
+          # 422 already_exists فالـrun كله فشل (v0.99.475). النشر كله بقى في خطوة واحدة
+          # تحت: مفيش توازي، فمستحيل يحصل سباق.
+          node tools/build-win.mjs
 
-      # شبكة أمان تحت electron-builder، مش بديل عنه: هو اللي بينشر (--publish always).
-      # حصل مرة (v0.99.474) إن المثبّت اترفع لوحده وlatest.yml و.blockmap ما وصلوش،
-      # فالتحديث التلقائي وقف من غير ما الـrun يفشل. الخطوة دي بتتأكد إنهم على الـRelease،
-      # وبترفعهم بـ--clobber لو ناقصين — فلو electron-builder نجح تبقى بلا أثر.
-      - name: تأكيد أصول التحديث على الـRelease
+      # النشر: مهمة واحدة بس. بتعمل الـRelease لو مش موجود، وبعدين بترفع التلات أصول
+      # (المثبّت + latest.yml + blockmap) بـ--clobber. الترتيب مقصود: الإنشاء بيحصل
+      # قبل الرفع وفي نفس المسار الخطي، فمفيش لحظة ممكن يتعمل فيها Release تاني.
+      - name: نشر الـRelease وأصول التحديث (مهمة واحدة)
         if: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish == true) }}
         shell: bash
         env:
@@ -91,25 +92,28 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(node -p "require('./app/version.json').version")
-          echo "النسخة: $VER"
-          # مش بنفترض مكان المخرجات: بندوّر على الملفين ونطبع المسار اللي لقيناه،
-          # عشان لو electron-builder غيّر مجلد الإخراج ما يتفشّلش كل إصدار.
+          TAG="v$VER"
+          echo "النسخة: $VER — التاج: $TAG"
+          # مش بنفترض مكان المخرجات: بندوّر على الملفات ونطبع المسار اللي لقيناه.
+          SETUP=$(find . -name '*-setup.exe' -not -path './node_modules/*' -not -path './.git/*' | head -1)
           LATEST=$(find . -name latest.yml -not -path './node_modules/*' -not -path './.git/*' | head -1)
-          if [ -z "$LATEST" ]; then
-            echo "::error::مفيش latest.yml في مخرجات البناء — electron-updater مش هيلاقي تحديثات"
-            exit 1
-          fi
-          echo "latest.yml: $LATEST"
           shopt -s nullglob
           MAPS=( $(find . -name '*.blockmap' -not -path './node_modules/*' -not -path './.git/*') )
-          if [ ${#MAPS[@]} -eq 0 ]; then
-            echo "::error::مفيش blockmap جانب المثبّت — التحديث التفاضلي مش هيشتغل"
-            exit 1
-          fi
+          if [ -z "$SETUP" ]; then echo "::error::مفيش setup.exe في مخرجات البناء"; exit 1; fi
+          if [ -z "$LATEST" ]; then echo "::error::مفيش latest.yml في مخرجات البناء — electron-updater مش هيلاقي تحديثات"; exit 1; fi
+          if [ ${#MAPS[@]} -eq 0 ]; then echo "::error::مفيش blockmap جانب المثبّت — التحديث التفاضلي مش هيشتغل"; exit 1; fi
+          echo "setup: $SETUP"
+          echo "latest.yml: $LATEST"
           echo "blockmap: ${MAPS[*]}"
-          gh release upload "v$VER" "$LATEST" "${MAPS[@]}" --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "الـRelease موجود — بنرفع عليه بـ--clobber"
+          else
+            echo "بنعمل الـRelease $TAG مرة واحدة"
+            gh release create "$TAG" --title "$VER" --notes "Goby mon $VER" --verify-tag
+          fi
+          gh release upload "$TAG" "$SETUP" "$LATEST" "${MAPS[@]}" --clobber
           echo "✔ أصول التحديث على الـRelease:"
-          gh release view "v$VER" --json assets -q '.assets[].name'
+          gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size)"'
 
       - name: رفع الملفات
         uses: actions/upload-artifact@v4
