@@ -52,14 +52,32 @@
  async function openRec(rec,noBackup){
   if(!noBackup&&S.clips.length)await backup("قبل فتح «"+rec.name+"»");
   const j=JSON.parse(rec.json),miss=[],med=[];
+  /* التحقق قبل أي لمس لـS: مشروع ناقص مسارات أو عناصر كان بيتعدل على الحالة وبعدين يقع،
+     فيطلع للمستخدم توست «اتفتح» وتايم لاين فاضي ومعاينة سودة. الفحص هنا بيرفض المشروع
+     وهو لسه ما لمسش الشغل اللي على الشاشة. */
+  const bad=[];
+  if(!j||typeof j!=="object"||Array.isArray(j))bad.push("ملف المشروع");
+  else{if(!Array.isArray(j.tracks)||!j.tracks.length)bad.push("المسارات");
+   if(!Array.isArray(j.clips))bad.push("العناصر");
+   if(!(isFinite(+j.w)&&+j.w>0)||!(isFinite(+j.h)&&+j.h>0))bad.push("المقاس")}
+  if(bad.length)throw new Error("المشروع ده ناقص ("+bad.join(" + ")+") — مش هفتحه عشان ما يضيعش الشغل اللي على الشاشة");
   /* المشاريع القديمة كانت بتحفظ كاش الخلفية جوه الملف، وبيرجع كائن فاضي بيكسر الفريم */
   (j.clips||[]).forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});
   for(const r of rec.media||[]){let m=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)try{m=await mkMedia(r,e.blob)}catch(x){}}
    if(m)med.push(m);else miss.push(r.name)}
-  S.media.forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
+  /* الحالة اللي على الشاشة بتتحفظ قبل التعديل: مشروع تالف ما ياخدش معاه الشغل المفتوح */
+  const prev={media:S.media,w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,clips:S.clips,marks:S.marks,seqs:S.seqs,seqCur:S.seqCur,cardTray:S.cardTray,capStyle:S.capStyle};
+  try{
   S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.marks=j.marks||[];S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;try{NEST&&NEST.fix()}catch(e){}
   sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
   S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
+  }catch(err){
+  /* وقع في نص الفتح (زي عنصر من نوع مش معروف): بنرجّع اللي كان على الشاشة ونقول السبب،
+     بدل ما نسيب حالة نص-معدّلة أو نبلع الخطأ */
+  try{Object.assign(S,prev);sizeCanvas();try{relink();buildTL();insp();req()}catch(e2){}}catch(e3){}
+  throw new Error("المشروع ده مش قادر يفتح ("+((err&&err.message)||err)+") — الشغل اللي كان مفتوح سيبته زي ما هو")}
+  /* ميديا المشروع القديم بتتشال بعد ما الفتح ينجح، مش قبله: لو رجعنا الحالة القديمة صورها تفضل شغالة */
+  (prev.media||[]).forEach(m=>{try{if(m.el&&m.el.src&&m.el.src.startsWith("blob:"))URL.revokeObjectURL(m.el.src)}catch(e){}});
   // الصوت المدمج بيتعمل له ديكود تاني، وأي تنقية صوت كانت متطبقة بتتعاد أوتوماتيك
   try{if(rec.masks&&window.VMASK&&VMASK.loadAll)await VMASK.loadAll(rec.masks)}catch(e){}
   try{await ensureClipAudio()}catch(e){}
@@ -200,7 +218,8 @@
   const curTs=(cur&&+cur.ts)||0;
   if(cur&&!cur.demo&&curTs>(+r.ts||0))return;      /* فيه شغل أحدث على الشاشة — منلمسوش */
   await openRec(r,true);toast("اتفتح آخر مشروع: «"+(r.name||"")+"»");
- }catch(e){}},2600);
+ }catch(e){/* مشروع آخر جلسة مش قادر يفتح: بنقول للمستخدم صريح بدل ما نبلع الخطأ ونسيبه على مشروع فاضي */
+  try{toast("آخر مشروع مش قادر يفتح: "+((e&&e.message)||e))}catch(x){}}},2600);
  window.PS={migrate,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();
