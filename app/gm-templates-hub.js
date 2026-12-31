@@ -333,10 +333,12 @@
      المحرك يلفّه ويقصّه عند صندوقه (كان بيطلع سطر واحد ناقص من النص). */
   var capLines=null;
   try{
-   var capPx=Math.round(t.cap*(L.w/L.refW));
+   /* اللفّ بمقاس الرسم النهائي (بعد capAdjust) مش بمقاس النوع الخام */
+   var capPx=Math.round(L.ts.cap*(L.w/L.refW));
    /* اللفّ عند ٠.٨٦ من عرض الكارت، والمحرك بيرسم عند ٠.٩٤ — كده كل سطر بيبقى
       أضيق من صندوقه وما بيتقصّش ولا بيتقسّم. */
-   var mC=txM(spec.sample.cap,capPx,'Tajawal',800,L.card?Math.round(L.card.w*0.86):Math.round(L.w*0.82));
+   /* عرض اللفّ أضيق من صندوق الكليب (٠.٧٨ مقابل ٠.٨٦ عند المحرك) عشان المحرك ما يلفّش تاني */
+   var mC=txM(spec.sample.cap,capPx,'Tajawal',800,L.card?Math.round(L.card.w*0.78):Math.round(L.w*0.78));
    if(L.card&&!(spec&&spec.id==='songs')&&mC&&mC.count>1) capLines=mC.lines;   /* القوالب اللي ليها كارت بس: كل سطر كليب */
   }catch(e){}
   out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined,cw:capCw,lines:capLines});
@@ -706,7 +708,8 @@
    var guard=0;
    while(guard<16){
     var capPx2=Math.round(L.ts.cap*(L.w/L.refW));
-    var capMaxW=L.card.w?Math.round(L.card.w*0.86):Math.round(L.w*0.82);
+    /* نفس عرض اللفّ اللي textsFor بيستخدمه (٠.٧٨) — وإلا عدد السطور المحسوب مختلف عن المرسوم */
+    var capMaxW=L.card.w?Math.round(L.card.w*0.78):Math.round(L.w*0.78);
     var mN=txM(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
     var wmN={n:(mN&&mN.count)?mN.count:1};
     var stN=txStep(spec.sample.cap,capPx2,'Tajawal',800,capMaxW);
