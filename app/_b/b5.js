@@ -12135,9 +12135,13 @@ window.CAM3=CAM3;
     Object.keys(MAP).forEach(function(k){
       var b=document.getElementById(k); if(!b)return;
       var t=(b.getAttribute('data-lab')||b.textContent||'').replace(/\s+/g,' ').trim();
-      if(t&&t!==MAP[k])b.setAttribute('data-lab',t);
+      if(t&&t!==MAP[k]&&b.getAttribute('data-lab')!==t)b.setAttribute('data-lab',t);
       var lab=b.getAttribute('data-lab')||k;
       if(b.title!==lab)b.title=lab;
+      /* لو فيه أيقونة SVG حقيقية جوّه الزر (نظام أيقونات أحدث)، متكتبش الإيموجي فوقها:
+         قبل كده الاتنين كانوا بيتخانقوا — ده بيحط الإيموجي كل ٧٠٠ مللي وده بيرجّع
+         الـSVG، فالزر كان بيرفّ في عين المستخدم ~١.٤ مرة في الثانية. */
+      if(b.querySelector&&b.querySelector('svg,.tb-ic,.ic'))return;
       if(b.textContent!==MAP[k])b.textContent=MAP[k];
     });
   }
@@ -14537,7 +14541,19 @@ setInterval(shapeProps,700);
     it.__gmp={kind:'none'};
     return it.__gmp;
   }
-  function draw(p,ph){
+  /* نبضة بلاطات الصور بقت CSS: نفس الحركة بالحرف (scale ١→١.٠٦→١ و translateY ٢px→٠→٢px
+     على دورة ٢.٢ ثانية، وطور كل بلاطة متأخر ٠.٠٨ من الدورة زي ما كان)، بس الكتابة على
+     style خرجت من الـtick — كانت بتكتب transformOrigin + transform لكل بلاطة كل ٩٠ مللي
+     (≈٣٤٠ mutation في الثانية في السكون). الكتابة اللي فضلت: مرة واحدة لكل بلاطة
+     (تأخير الطور) وقت أول تِك تشوفها. */
+  (function(){
+    if(document.getElementById('gmPrevPulseCSS')) return;
+    var st=document.createElement('style'); st.id='gmPrevPulseCSS';
+    st.textContent='@keyframes gmPrevPulse{0%{transform:scale(1) translateY(2px)}50%{transform:scale(1.06) translateY(0)}100%{transform:scale(1) translateY(2px)}}'
+      +'#grid .it>img.libth{transform-origin:50% 50%;animation:gmPrevPulse 2.2s linear infinite;will-change:transform}';
+    document.head.appendChild(st);
+  })();
+  function draw(p,ph,i){
     var e=ph<0.5?ph*2:(1-ph)*2;
     if(p.kind==='canvas'){
       var c=p.target, x=c.getContext('2d');
@@ -14545,8 +14561,8 @@ setInterval(shapeProps,700);
       var sc=1+0.10*e, w=c.width*sc, h=c.height*sc;
       x.drawImage(p.buf,(c.width-w)/2,(c.height-h)/2+(1-e)*c.height*0.06,w,h);
     } else if(p.kind==='img'){
-      var s=p.src; s.style.transformOrigin='50% 50%';
-      s.style.transform='scale('+(1+0.06*e)+') translateY('+((1-e)*2).toFixed(1)+'px)';
+      var s=p.src;
+      if(!s.__gmPulse){ s.__gmPulse=1; s.style.animationDelay=(-((i||0)*0.08*2.2)).toFixed(2)+'s'; }
     }
   }
   function tick(){
@@ -14565,7 +14581,7 @@ setInterval(shapeProps,700);
     its.forEach(function(it,i){
       if(!vis[i]) return;
       var p=prep(it); if(p.kind==='none') return;
-      draw(p,(ph+i*0.08)%1); n++;
+      draw(p,(ph+i*0.08)%1,i); n++;
     });
     window.__gmPrevCount=n;
     setTimeout(loop,90);

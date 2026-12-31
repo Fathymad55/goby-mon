@@ -259,7 +259,11 @@
       st.id = 'gmI18nLive';
       st.textContent = '@import url("gm-i18n.css");';
     }
-    if (d.body && d.body.lastElementChild !== st) d.body.appendChild(st);
+    /* نفس القاعدة بتاعة ui16: ستايل حيّ تاني في الطرف = إحنا الاتنين في الآخر، مفيش داعي
+       نرجع نفسنا آخر عنصر كل مرة (كان بينتج appendChild متبادل كل فريم). */
+    var _last = d.body && d.body.lastElementChild;
+    var _tailOk = _last === st || (_last && _last.tagName === 'STYLE' && /Live$/.test(_last.id || ''));
+    if (d.body && !_tailOk) d.body.appendChild(st);
   }
 
   /* ---------- 7) التركيب ---------- */

@@ -476,8 +476,26 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
   }
   function overflowing() { return contentWidth() > bar.clientWidth - 8; }
 
+  /* بصمة مدخلات الشريط: نفس المدخلات = نفس النتيجة بالحرف، فمفيش داعي نعيد الحساب
+     ولا نكتب class تاني. ده بيفصل الحلقة اللي كانت شغالة: layoutBar بيكتب class
+     على الشريط وأزراره → الـMutationObserver اللي تحت بيحس → بينده layoutBar تاني
+     كل ١٢٠ مللي → كتابة تانية… ≈٤٥٠ mutation في الثانية في السكون. */
+  var _tcamSig = '';
+  function barSig() {
+    try {
+      var a = [bar.clientWidth, window.innerWidth, document.documentElement.clientWidth,
+               document.documentElement.getAttribute('dir') || '',
+               (window.S && S.clips) ? S.clips.length : -1,
+               (bar.textContent || '').length];
+      barKids().forEach(function (el) {
+        a.push((el.id || '') + ':' + (el.className || '') + ':' + (el.style && el.style.cssText || '') + ':' + (el.disabled ? 1 : 0));
+      });
+      return a.join('|');
+    } catch (e) { return ''; }
+  }
   function layoutBar() {
     if (!bar || !bar.children.length) return;
+    if (_tcamSig && barSig() === _tcamSig) return;
     HID = [];
     bar.classList.remove('tcamTight', 'tcamNano');
     /* النص اللي لسه node خام جوه الزرار بيتحوّل span.tlb عشان ينفع يتخبّى في وضع الأيقونة */
@@ -566,6 +584,7 @@ html body #tl #tlbar #tlMore{min-width:26px!important;padding:0 6px!important;fo
     }
     /* ٥) زر «⋯» بيظهر بس لو فيه حاجة جوه القائمة */
     if (moreBtn) moreBtn.classList.toggle('tcamOff', !HID.length);
+    _tcamSig = barSig();
   }
 
   window.tcamLayout = layoutBar;   /* نقطة نداء للاختبار اليدوي من الـ console */

@@ -122,13 +122,22 @@
   /* الستايل بتاعنا لازم يفضل آخر حاجة في المستند:
      التطبيق بيحقن <style> في <head> و<sمtyle> في <body> وقت التشغيل،
      فبنحط <style> بيستورد ملفنا ونزقه آخر حاجة في <body>. */
+  function cssTailOk(body, st) {
+    var last = body.lastElementChild;
+    if (last === st) return true;
+    try { if (last && last.tagName === 'STYLE' && /Live$/.test(last.id || '')) return true; } catch (e) {}
+    return false;
+  }
   function keepCssLast() {
     var st = byId("ui16live");
     if (!st) {
       st = el("style"); st.id = "ui16live";
       st.textContent = '@import url("ui16.css");';
     }
-    if (document.body && document.body.lastElementChild !== st) document.body.appendChild(st);
+    /* مساحة آمنة للطرف: لو آخر عنصر في body هو ستايل حيّ تاني (gmI18nLive)، يبقى إحنا
+       الاتنين في الآخر خلاص. قبل كده الموديولين كانوا بيتخانقوا على «مين الأخير»:
+       كل واحد بيشوف التاني آخر عنصر فيرجّع نفسه بعده → appendChild كل فريم للأبد. */
+    if (document.body && !cssTailOk(document.body, st)) document.body.appendChild(st);
   }
 
   /* ================= الشريط العلوي ================= */

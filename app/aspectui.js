@@ -27,8 +27,12 @@
   if(!ok())return;
   const b=document.getElementById("bAspect"); if(!b)return;
   const bd=b.querySelector(".bdg"); if(bd)bd.remove();
-  b.textContent=label();
-  b.dataset.tip="مقاس المشروع — دوس تختار مقاس أو جودة";
+  /* الكتابة لما القيمة تتغيّر بس: الـsetInterval تحت بينده كل ٤٠٠ مللي، وكان بيكتب
+     النص والـtip من أول وجديد كل مرة (mutation لكل نداء على الفاضي). */
+  const lab=label();
+  if(b.__lab!==lab){ b.__lab=lab; b.textContent=lab; }
+  const tip="مقاس المشروع — دوس تختار مقاس أو جودة";
+  if(b.__tip!==tip){ b.__tip=tip; b.dataset.tip=tip; }
  }
  function apply(w,h,quiet){
   if(!ok())return false;
