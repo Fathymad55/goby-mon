@@ -17,6 +17,8 @@ function tlgestBoot(){
  const onClip=t=>!!(t&&t.closest&&t.closest(".clip"));
  sc.addEventListener("pointerdown",e=>{
   const mouse=e.pointerType==="mouse";
+  /* المسطرة وخيط رأس التشغيل مش بان: السحب عليهم = تنقيل المؤشر */
+  if(e.target&&e.target.closest&&e.target.closest("#ruler,#phgrab"))return;
   if(mouse&&!(e.button===1||e.altKey||e.shiftKey))return;
   if(!mouse&&onClip(e.target))return;
   if(mouse)try{sc.setPointerCapture(e.pointerId)}catch(_){}

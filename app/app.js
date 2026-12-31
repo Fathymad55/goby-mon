@@ -26,7 +26,10 @@ try{
   const t=e.target;
   if(t.closest("#insp")||t.closest("#audMix")||t.closest("#stPanel")||t.closest("#cm")){
    if(t.tagName==="INPUT"&&t.type!=="range"&&t.type!=="checkbox")return;
-   snap()}
+   snap();
+   /* نفس الشيء للسجل الموحّد: أي تعديل من لوحة الخصائص بياخد لقطة «قبل» الأول،
+      عشان Ctrl+Z يرجّعه لآخر قيمة بدل ما يشيل العنصر كله. */
+   try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
  },true);
  document.addEventListener("focusin",e=>{
   const t=e.target;
@@ -43,6 +46,10 @@ function snap(){
  hist.push(j);
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  redo=[];S.dirty=true;histUI()}
+/* سجل التراجع الموحّد: Ctrl+Z وزر التراجع بيروحوا لسجل gm-keys (HIST)،
+   فلازم كل تعديل على التايم لاين يتسجل فيه — قبل كده القص/التقسيم/المسح
+   ما كانوش بيتسجلوا، فأول تراجع كان بيرجّع حالة قديمة (أو مشروع تاني خالص). */
+function histCommit(){try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
 function redoStep(){if(!redo.length)return;hist.push(JSON.stringify({c:S.clips,t:S.tracks}));
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  restore(redo.pop());histUI()}
@@ -468,14 +475,27 @@ function chroma(x,w,h,col,tol,soft){const d=x.getImageData(0,0,w,h),a=d.data,kr=
  for(let i=0;i<a.length;i+=4){const [pb,pr]=cb(a[i],a[i+1],a[i+2]),dd=Math.hypot(pb-kcb,pr-kcr);
   if(dd<T)a[i+3]=0;else if(dd<T+Sf){const f=(dd-T)/Sf;a[i+3]*=f;const sp=1-f;if(a[i+1]>a[i]&&a[i+1]>a[i+2])a[i+1]=Math.max(a[i],a[i+2])*sp+a[i+1]*(1-sp)}}
  x.putImageData(d,0,0)}
+/* ===== سحب رأس التشغيل: المعاينة تتنقل مع المؤشر =====
+   المشكلة اللي المستخدم شافها: وهو بيسحب المؤشر، الفيديو ما بيتنقلش معاه؛ ولما يسيب
+   الماوس المعاينة تفضل على فريم قديم لحد ما يدوس تشغيل. السببين:
+   1) syncVideo كان بيحارس بـ !v.seeking، فلما الـseek يتأخر (فيديو 1080p أو أكتر)
+      ما كانش بيطلب الزمن الجديد خالص، والكليب يفضل واقف على فريم قديم.
+   2) مكانش في مكان تمسك منه رأس التشغيل غير شريط المسطرة الرفيع؛ السحب على
+      التايم لاين نفسه كان بيعمل تحديد/بان والمؤشر ما بيتحركش. */
+function vFrameHook(v){
+ if(v.__vfh||!v.requestVideoFrameCallback)return;v.__vfh=1;
+ try{v.requestVideoFrameCallback(function(){v.__vfh=0;try{_rSig="";if(!S.playing)req()}catch(e){}})}catch(e){}
+}
 function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.kf&&c.kf.vol?kfVal(c,"vol",lt):(c.p.vol??1))*fadeG(c,lt));
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
- if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();
-  if(Math.abs(v.currentTime-want)>.03&&!v.seeking){v.currentTime=want;
-   /* بعد ما الـseek يخلص اطلب رسمة تانية: قبل كده المعاينة كانت تفضل واقفة على الفريم القديم */
-   if(!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}
-  else if(v.seeking&&!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}}
+ if(S.playing){v.__wantT=null;if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();
+  /* بنطلب آخر زمن مطلوب مش آخر زمن وصل له الفيديو: لو فيه seek شغّال، طلب زمن جديد
+     بيلغي القديم ويروح للأحدث — وده بالظبط اللي محتاجه السحب. الحارس القديم
+     (!v.seeking) كان بيخلّي الفيديو يقف مكانه طول ما هو مشغول بالـseek. */
+  const prev=v.__wantT;
+  const need=(prev==null)?(Math.abs(v.currentTime-want)>.03):(Math.abs(prev-want)>1/120);
+  if(need){v.__wantT=want;try{v.currentTime=want}catch(e){}vFrameHook(v)}}}
 
 const RTLRE=/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/,LTRRE=/[A-Za-z\u00C0-\u024F]/;
 function capDir(s){if(RTLRE.test(s))return"rtl";if(LTRRE.test(s))return"ltr";return null}
@@ -807,7 +827,7 @@ function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(
  movePH(); /* الخيط بيتحرك كل فريم، مش مع إعادة الرسم */
  if(performance.now()-(S._lr||0)<1000/FPS()-3){loop();return}S._lr=performance.now();renderNow();followPH();fpsN++;if(performance.now()-fpsT>1000){$("#fps").textContent=fpsN+" fps";fpsN=0;fpsT=performance.now()}loop()})}
 let _lthT=0;
-function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req();
+function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}try{movePH()}catch(e){}req();
  clearTimeout(_lthT);_lthT=setTimeout(()=>{try{layerThumbs()}catch(e){}try{prewarmAt(S.t)}catch(e){}},220)}
 /* تسخين الفيديو عند رأس التشغيل: من غير كده أول دوسة play بتستنى
    seek + تحميل الفريم (readyState=1) فالمعاينة بتفضل واقفة ~١٠٠-١٥٠ مللي. */
@@ -1278,6 +1298,8 @@ function movePH(){
  const x=tX(S.t);
  e.style.transform="translateX("+x+"px)";
  e.dataset.x=String(x);e.dataset.t=String(Math.round(S.t*1000)/1000);
+ /* منطقة مسك الخيط بتتحرك معاه — من غيرها السحب على التايم لاين ما بيوصلش للخيط */
+ try{const g=phGrabEl();if(g)g.style.transform="translateX("+x+"px)"}catch(_e){}
 }
 // scrollLeft is negative in an RTL scroller, but tX/cL are measured from
 // the physical left edge of the timeline. Keep UI calculations in that space.
@@ -1306,7 +1328,48 @@ function revealClip(c){
 }
 // scrub on ruler
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek(xT(e.clientX-r.left))}
-$("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
+/* ===== رأس التشغيل: سحب من المسطرة ومن الخيط نفسه ===== */
+let SCRUB=0;
+function scrubOn(){SCRUB=1;window.__SCRUB=1;try{if(typeof TLDRAG!=="undefined")TLDRAG=1}catch(e){}}
+function scrubOff(){
+ if(!SCRUB)return;SCRUB=0;window.__SCRUB=0;try{if(typeof TLDRAG!=="undefined")TLDRAG=0}catch(e){}
+ /* آخر فريم بالظبط عند الإفلات: بنطلب زمن المؤشر في كل فيديو تحت الخيط وبنفرد رسمة،
+    فالمعاينة تتحدّث من غير ما المستخدم يدوس تشغيل. */
+ try{for(const c of (S.clips||[])){
+  if(c.type!=="media")continue;const el=c.el;if(!el||el.tagName!=="VIDEO")continue;
+  const lt=S.t-c.start;if(lt<-0.001||lt>c.dur+0.001)continue;
+  const want=Math.max(0,lt*((c.p&&c.p.speed)||1)+((c.p&&c.p.in)||0));
+  el.__wantT=want;try{el.currentTime=want}catch(e){}
+ }}catch(e){}
+ try{_rSig=""}catch(e){}
+ try{req()}catch(e){}
+}
+function scrubBind(el){
+ if(!el||el.__scrubBound)return;el.__scrubBound=1;
+ el.addEventListener("pointerdown",e=>{
+  if(e.button!=null&&e.button!==0)return;
+  e.preventDefault();e.stopPropagation();
+  try{el.setPointerCapture(e.pointerId)}catch(_e){}
+  scrubOn();scrubFrom(e);
+  const mv=ev=>{ev.preventDefault();scrubFrom(ev)};
+  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);scrubOff()};
+  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+ },{passive:false});
+}
+scrubBind($("#ruler"));
+/* خيط رأس التشغيل: منطقة مسك رفيعة فوق كل التايم لاين (مش المسطرة بس) — قبل كده كان
+   pointer-events:none فالسحب تحته كان بيعمل تحديد/بان والمؤشر ما بيتحركش. */
+function phGrabEl(){
+ let g=document.getElementById("phgrab");
+ if(g&&g.isConnected)return g;
+ g=document.createElement("div");g.id="phgrab";
+ g.style.cssText="position:absolute;top:0;bottom:0;left:0;width:11px;margin-left:-5px;z-index:55;cursor:ew-resize;background:transparent;touch-action:none";
+ const host=document.getElementById("inner");
+ if(host)host.appendChild(g);
+ scrubBind(g);
+ return g;
+}
+try{phGrabEl()}catch(e){}
 // clip drag / resize with snapping
 lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}catch(_e){}const el0=e.target.closest(".clip");
  if(el0){const c0=clipById(el0.dataset.id);const tr0=c0&&S.tracks.find(t=>t.id===c0.track);
@@ -1341,22 +1404,22 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=(ev)=>{if(ev.pointerId!==e.pointerId)return;TLDRAG=0;TLPEND=0;window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
-  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req()};
+  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req();histCommit()};
  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
  const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
  if(lk.length){L=L.filter(c=>!lk.includes(c));toast(lk.length+(lk.length===1?" عنصر في طبقة مقفولة — افتح القفل الأول":" عناصر في طبقات مقفولة — افتح القفل الأول"))}
- if(!L.length)return;snap();const _dt=L.map(x=>x.track);S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];tlTouch(_dt);buildTL();insp();req()}
+ if(!L.length)return;snap();const _dt=L.map(x=>x.track);S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];tlTouch(_dt);buildTL();insp();req();histCommit()}
 function split(){const c=sel();if(!c||S.t<=c.start+.05||S.t>=c.start+c.dur-.05)return toast("حط المؤشر داخل العنصر");snap();const n={...c,p:{...c.p},id:S.uid++};
- n.start=S.t;n.dur=c.start+c.dur-S.t;if(c.type==="media")n.p.in=(c.p.in||0)+(S.t-c.start);c.dur=S.t-c.start;n.trIn="none";c.trOut="none";S.clips.push(n);S.sel=n.id;buildTL();insp();req()}
-function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req()}
+ n.start=S.t;n.dur=c.start+c.dur-S.t;if(c.type==="media")n.p.in=(c.p.in||0)+(S.t-c.start);c.dur=S.t-c.start;n.trIn="none";c.trOut="none";S.clips.push(n);S.sel=n.id;buildTL();insp();req();histCommit()}
+function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req();histCommit()}
 function trimTo(side){const c=sel();if(!c)return;if(S.t<=c.start||S.t>=c.start+c.dur)return toast("حط المؤشر داخل العنصر");snap();
- if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req()}
+ if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req();histCommit()}
 function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
  for(const c of L){const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);made.push(n.id);S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur))}
- S.msel=made;S.sel=made[0];buildTL();req();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
+ S.msel=made;S.sel=made[0];buildTL();req();histCommit();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
@@ -1373,7 +1436,7 @@ $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
 /* شريط التايم لاين: أربعة أزرار أساسية ظاهرة (مسار، مسار صوت، قص، مغناطيس، نص) والباقي مطوي ورا «⋯» */
 try{
  const _bt=document.getElementById("bText");
- if(_bt)_bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
+ if(_bt)_bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}});try{histCommit()}catch(e){}};
  const _tm=document.getElementById("tlMore"),_tr=document.getElementById("tlRest");
  if(_tm&&_tr)_tm.onclick=()=>{const h=_tr.classList.toggle("hide");_tm.setAttribute("aria-expanded",h?"false":"true")};
  /* شريط التايم لاين: الأربعة الأساسية الأول وبالاسم، والباقي مطوي ورا «⋯».
@@ -1384,7 +1447,7 @@ try{
  if(bar){
   let bt=document.getElementById("bText");
   if(!bt){bt=document.createElement("button");bt.id="bText";bt.textContent="نص";bt.title="إضافة نص عند المؤشر";bar.appendChild(bt)}
-  bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
+  bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}});try{histCommit()}catch(e){}};
   if(!bt.classList.contains("ib")){bt.classList.add("ib");const sp=document.createElement("span");sp.className="tlb";sp.textContent="نص";bt.textContent="";bt.appendChild(sp)}
   /* شريط التايم لاين زي كمتازيا: قص · مسح · إضافة مسار · زوم — وبس.
     أي أداة تانية مكانها الكليك يمين على التايم لاين (مجموعات وفواصل)،
@@ -1547,8 +1610,20 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  el.querySelectorAll("[data-f],[data-p]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="number"?"onchange":"oninput";i[ev]=()=>{let v=i.type==="checkbox"?i.checked:(i.type==="number"||i.type==="range"?+i.value:i.value);if(i.dataset.f==="pal")v=+v;
   if(i.dataset.f)c[i.dataset.f]=v;
   else if(i.dataset.p==="sw100"){c.p.sw=Math.max(0,Math.min(100,v))/100*0.4;if(v>0&&!c.p.stroke)c.p.stroke="#000000";if(v===0)delete c.p.stroke}
+  else if(i.dataset.p==="speed"){
+   /* كمتازيا: السرعة بتغيّر طول الكليب على التايم لاين، مش التشغيل بس.
+      نفس معادلة spd(): المدة الجديدة = القديمة × (السرعة القديمة ÷ الجديدة). */
+   const oldSp=c.p.speed||1,nSp=clamp(v,.25,8);
+   if(Math.abs(nSp-oldSp)>1e-6){
+    c.p.speed=nSp;
+    c.dur=Math.max(.1,Math.round(c.dur*oldSp/nSp*1000)/1000);
+    try{histCommit()}catch(e){}
+   }
+   buildTL();
+  }
   else c.p[i.dataset.p]=v;
-  if(i.dataset.p==="text")c.text=v;if(i.dataset.p==="font")preloadFont(v);if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
+  if(i.dataset.p==="text")c.text=v;if(i.dataset.p==="font")preloadFont(v);if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()};
+  i.addEventListener("change",()=>{try{histCommit()}catch(e){}});});
  if(c.type==="media"&&window.GRADE){
   const glab={ex:"gvEx",ct:"gvCt",sa:"gvSa",gm:"gvGm",tp:"gvTp",tn:"gvTn",li:"gvLi",ga:"gvGa",vg:"gvVg"};
   el.querySelectorAll("[data-g]").forEach(i=>{i.oninput=()=>{c.g=c.g||{};c.g[i.dataset.g]=+i.value;const b=$("#"+glab[i.dataset.g]);if(b)b.textContent=(+i.value).toFixed(i.dataset.g==="li"?3:2);req()};i.onchange=()=>{S.dirty=true;req()}});
@@ -2109,8 +2184,56 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
   for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
  if(tab==="text"){TXT.forEach(([n,p],i)=>add(n,thumb((x,s)=>{x.fillStyle="#222";x.fillRect(0,0,s,s);x.font="800 26px "+(p.font?`"${p.font}"`:"Cairo")+",sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle=p.col||"#fff";if(p.pill){x.fillStyle=p.pill;x.beginPath();x.roundRect(8,34,80,28,14);x.fill();x.fillStyle="#fff"}if(p.glow){x.shadowColor=p.glow;x.shadowBlur=10}x.fillText(p.en?"Aa":"نص",s/2,s/2)}),()=>addClip({type:"text",track:"text",text:p.en?"Your text":"اكتب نصك هنا",p:{...p},dur:S.defDur||5})))}
  if(tab==="shape"){for(const k in SHAPES)COLS.forEach(col=>add(SHAPES[k],thumb((x,s)=>{x.fillStyle="#15161e";x.fillRect(0,0,s,s);drawShape(x,k,s/2,s/2,s*.6,s*.6,col,true)}),()=>addClip({type:"shape",track:"shape",kind:k,p:{col,w:.3,h:.3,soft:true,float:true},dur:S.defDur||5,trIn:"pop"})))}
- if(tab==="trans"){let _ti=0;for(const k in TRANS)if(k!=="none"){const _mk=TRANS[k].gl!==undefined?(f=>f):(_ti++<60?thumb:thumbLazy);add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):_mk((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),()=>{const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return toast("اختار عنصر الأول");c.trIn=k;insp();req();S.t=c.start;seek(c.start);if(!S.playing)play()});if(g.lastElementChild)g.lastElementChild.dataset.tr=k}}
- if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))})}
+ if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),(o)=>{
+  /* الإفلات على التايم لاين: عند نقطة قطع بين كليبين، أو على كليب.
+     قبل كده كان بيعتمد على العنصر المحدد بس — فالإفلات على نقطة قطع أو على مكان
+     فاضي كان ما بيعملش حاجة، والمستخدم يشوف الانتقال «مش بينزل». */
+  const info=o||{};
+  const tt=(typeof info.t==="number"&&isFinite(info.t))?info.t:null;
+  const okT=c=>!!(c&&["text","shape","media","bg","studio","code"].includes(c.type));
+  const setIn=c=>{if(!okT(c))return false;c.trIn=k;if(!(c.trD>0))c.trD=.5;return true};
+  const setOut=c=>{if(!okT(c))return false;c.trOut=k;if(!(c.trD>0))c.trD=.5;return true};
+  let done=null;
+  if(tt!=null){
+    const pool=[];
+    for(const x of S.clips){if(!okT(x))continue;pool.push({t:x.start,c:x,m:"in"});pool.push({t:x.start+x.dur,c:x,m:"out"})}
+    if(pool.length){
+      pool.sort((a,b)=>Math.abs(a.t-tt)-Math.abs(b.t-tt));
+      const tol=Math.max(.12,18/(S.zoom||1));
+      const best=pool[0];
+      /* قريب من نقطة قطع = انتقال على القطع (خروج للسابق + دخول لللي بعده) */
+      if(Math.abs(best.t-tt)<=tol){
+        const at=pool.filter(p=>Math.abs(p.t-best.t)<.03);
+        let n=0;for(const p of at){if(p.m==="in"?setIn(p.c):setOut(p.c))n++}
+        if(n){done={kind:"cut",t:best.t,n,exact:true};S.t=best.t;try{seek(best.t)}catch(e){}}
+      }
+    }
+  }
+  if(!done){
+    const c=sel();
+    if(okT(c)){
+      const local=(tt!=null&&tt>=c.start&&tt<=c.start+c.dur)?tt-c.start:(S.t-c.start);
+      if(local>c.dur*.66){setOut(c);done={kind:"out",id:c.id}}
+      else{setIn(c);done={kind:"in",id:c.id};S.t=c.start;try{seek(c.start)}catch(e){}}
+    }
+  }
+  /* إفلات في الفراغ (مفيش كليب تحت المؤشر): أقرب نقطة قطع — ينزل ويشتغل مش يسكت */
+  if(!done&&tt!=null){
+    const pool2=[];
+    for(const x of S.clips){if(!okT(x))continue;pool2.push({t:x.start,c:x,m:"in"});pool2.push({t:x.start+x.dur,c:x,m:"out"})}
+    if(pool2.length){
+      pool2.sort((a,b)=>Math.abs(a.t-tt)-Math.abs(b.t-tt));
+      const bt=pool2[0].t,at=pool2.filter(p=>Math.abs(p.t-bt)<.03);
+      let n=0;for(const p of at){if(p.m==="in"?setIn(p.c):setOut(p.c))n++}
+      if(n){done={kind:"cut",t:bt,n,exact:false};S.t=bt;try{seek(bt)}catch(e){}}
+    }
+  }
+  if(!done)return toast("مفيش كليب في المكان ده — حط الانتقال على كليب أو بين كليبين");
+  insp();req();try{histCommit()}catch(e){}
+  try{if(!S.playing)play()}catch(e){}
+  toast(done.kind==="cut"?(done.exact?"الانتقال اتحط على نقطة القطع":"الانتقال اتحط على أقرب نقطة قطع "+fmt(done.t)):(done.kind==="out"?"انتقال خروج على الكليب":"انتقال دخول على الكليب"));
+})}
+ if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();try{histCommit()}catch(e){};toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))});if(g.lastElementChild)g.lastElementChild.dataset.tr=k}
  if(tab==="wb"){wbPanel(add,g)}
  /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
@@ -2379,7 +2502,7 @@ async function importFiles(files){let n=0,dups=0;const bad=[];
  toast("تم استيراد "+n+" ملف");tab="media";buildTabs();buildGrid();try{if(window.MLPAINT)setTimeout(function(){MLPAINT()},250)}catch(_){}}
 function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}})
  :addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}});
- revealClip(c);return c}
+ revealClip(c);try{histCommit()}catch(e){};return c}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
@@ -2666,9 +2789,12 @@ try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;wind
 /* الإقلاع: لو فيه مشروع محفوظ تلقائيًا من جلسة سابقة، منفتحش الديمو خالص —
    كان الديمو بيتحفظ فوق مشروع المستخدم قبل ما الاسترجاع يشتغل. */
 (function bootPick(){
+ /* المستخدم: «مش عايز أفتح البرنامج ألاقي مشروع فيه ١٢ عنصر». الإقلاع بقى تايم لاين
+    فاضي — والديمو ما بقاش بيتحمّل لوحده (فضّل مكانه زرار «مشروع ستيك مان» في الأدوات).
+    المشروع المحفوظ تلقائيًا بيتسترجع زي ما هو. */
  let j=null;try{j=JSON.parse(localStorage.getItem("montage-autosave")||"null")}catch(e){}
  if(j&&j.clips&&j.clips.length&&!j.demo)return;   /* هيترجع في restoreAuto */
- demo();
+ S.__demo=false;
 })();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 document.fonts.load('900 40px "Cairo Black"').then(req);
@@ -3545,6 +3671,11 @@ $("#bNew").onclick=()=>{
  if(!confirm("مشروع جديد فاضي؟ التايم لاين هيتمسح — المشروع الحالي محفوظ في النسخة التلقائية."))return;
  try{pause()}catch(e){}
  S.clips=[];S.media=[];S.sel=null;S.msel=[];S.t=0;S.dur=12;S.defDur=5;
+ /* سجل التراجع بيبدأ من جديد مع المشروع الجديد: قبل كده كان بيفضل شايل لقطة
+    المشروع القديم، فأول Ctrl+Z بعد مشروع جديد يرجّع عناصر المشروع القديم
+    (أو يمسح الشغل) بدل ما يتراجع عن آخر خطوة. */
+ try{hist=[];redo=[];histUI()}catch(e){}
+ try{if(window.GMKEYS&&GMKEYS.hist&&GMKEYS.hist.reset)GMKEYS.hist.reset()}catch(e){}
  S.tracks=[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}];S.tid=7;
  try{buildTL()}catch(e){}try{buildGrid()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}try{seek(0)}catch(e){}
  try{tlTouch&&tlTouch(["fx","text","shape","media","bg","audio"])}catch(e){}

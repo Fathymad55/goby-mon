@@ -351,17 +351,38 @@
       return true;
     }
 
+    /* لقطة من غير أي كليب مش خطوة تراجع: دي حالة الإقلاع (أو مشروع فاضي اتسجل قبل
+       ما المستخدم يبني شغله). تطبيقها بيمسح التايم لاين كله بضغطة Ctrl+Z — ده اللي
+       المستخدم شافه. بنرفضها وبنعيد ضبط السجل على الحالة الحالية بدل المسح. */
+    function staleEmpty(o) {
+      try {
+        var cur = ST();
+        return !!o && (!o.clips || !o.clips.length) && !!(cur.clips && cur.clips.length);
+      } catch (e) { return false; }
+    }
+    /* إعادة ضبط السجل على الحالة الحالية نفسها (مش على اللقطة المرفوضة):
+       بعدها idx=0 يعني «مفيش تراجع»، والمشروع اللي على الشاشة هو خط الأساس. */
+    function rebase() {
+      var j = null; try { j = currentJson(); } catch (e) { j = null; }
+      if (!j) return;
+      var k = null; try { k = keyOf(JSON.parse(j)); } catch (e) { k = null; }
+      states = [j]; keys = [k]; labels = ['بداية']; stamps = [Date.now()]; idx = 0;
+    }
     function undo() {
       if (idx <= 0) { say('مفيش تراجع'); return false; }
       var lab = labels[idx] || 'تعديل';
       if (ST().playing) F('pause');
-      idx--; applyObj(JSON.parse(states[idx]));
+      var o = JSON.parse(states[idx - 1]);
+      if (staleEmpty(o)) { rebase(); paintBtns(); say('مفيش تراجع'); return false; }
+      idx--; applyObj(o);
       paintBtns(); say('تراجع: ' + lab);
       return true;
     }
     function redo() {
       if (idx >= states.length - 1) { say('مفيش إعادة'); return false; }
-      idx++; applyObj(JSON.parse(states[idx]));
+      var o = JSON.parse(states[idx + 1]);
+      if (staleEmpty(o)) { say('مفيش إعادة'); return false; }
+      idx++; applyObj(o);
       paintBtns(); say('إعادة: ' + (labels[idx] || 'تعديل'));
       return true;
     }

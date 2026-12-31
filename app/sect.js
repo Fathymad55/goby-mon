@@ -185,6 +185,7 @@ function applyAf(p){
  c.p.fx=Object.assign({},p.fx);
  try{fxApply(c)}catch(e){}
  try{insp();req()}catch(e){}
+ try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}
  toast("صوت: "+p.n);
 }
 function applyLk(p){
@@ -194,6 +195,7 @@ function applyLk(p){
  var DEF=(window.GRADE&&GRADE.DEF)||{};
  c.g=Object.assign({},DEF,p.g);
  try{insp();req()}catch(e){}
+ try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}
  toast("تلوين: "+p.n);
 }
 function applyAn(p){
@@ -216,6 +218,7 @@ function applyAn(p){
   try{buildTL()}catch(e){}
  }
  try{insp();req()}catch(e){}
+ try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}
  toast("حركة: "+p.n);
 }
 
