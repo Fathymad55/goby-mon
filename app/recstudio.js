@@ -76,7 +76,7 @@
     src: "",                 /* معرّف المصدر المختار من القائمة */
     srcList: [],
     camId: "", micId: "",
-    mic: true, sys: true, cd: 3,
+    mic: true, sys: true, cd: 3, region: null,
     fps: 30, q: "high",
     place: "playhead", placeT: 0,
     on: false, paused: false, stopping: false,
@@ -172,6 +172,10 @@
       "#gmrHud .dot{width:10px;height:10px;border-radius:50%;background:#ff5a4d;box-shadow:0 0 0 0 #ff5a4d99;animation:gmrPulse 1.4s infinite}",
       "#gmrHud.pz .dot{background:#e0b64a;animation:none}",
       "#gmrHud.prep .dot{background:#9aa2ac;animation:gmrPulse 1.4s infinite}",
+      "#gmrRegSel{position:fixed;inset:0;z-index:100001;background:rgba(8,10,14,.72);cursor:crosshair;display:block}",
+      "#gmrRegSel video{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}",
+      "#gmrRegSel .box{position:absolute;display:none;border:2px solid #3ecf8e;box-shadow:0 0 0 9999px rgba(8,10,14,.45);pointer-events:none}",
+      "#gmrRegSel .hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#141a20;color:#dfe6ee;font:700 13px Cairo,sans-serif;padding:8px 14px;border-radius:10px}",
       "#gmrHud.prep .t{color:#9aa2ac}",
       "#gmrHud.prep .lvl{opacity:.35}",
       "@keyframes gmrPulse{0%{box-shadow:0 0 0 0 #ff5a4d99}70%{box-shadow:0 0 0 9px #ff5a4d00}100%{box-shadow:0 0 0 0 #ff5a4d00}}",
@@ -208,12 +212,12 @@
 
   function paintPanel() {
     var p = $("#gmrP"); if (!p) return;
-    var m = R.mode, wantSrc = (m === "screen" || m === "window" || m === "both");
+    var m = R.mode, wantSrc = (m === "screen" || m === "window" || m === "both" || m === "region");
     var wantCam = (m === "camera" || m === "both");
     var h = "";
     h += '<div class="gmr-hd"><b>' + T("تسجيل", "Record") + '</b><button class="gmr-x" id="gmrX" title="' + T("إغلاق", "Close") + '">×</button></div>';
     h += '<div class="gmr-modes">' +
-      [["screen", T("الشاشة", "Screen")], ["window", T("نافذة", "Window")], ["camera", T("الكاميرا", "Camera")],
+      [["screen", T("الشاشة", "Screen")], ["region", T("منطقة", "Region")], ["window", T("نافذة", "Window")], ["camera", T("الكاميرا", "Camera")],
        ["both", T("شاشة + كاميرا", "Screen + Cam")], ["voice", T("صوت فقط", "Audio only")]]
         .map(function (o) { return '<button data-m="' + o[0] + '"' + (m === o[0] ? ' class="on"' : "") + '>' + o[1] + "</button>"; }).join("") +
       "</div>";
@@ -223,6 +227,12 @@
         '</span><button id="gmrRefresh">' + T("تحديث", "Refresh") + "</button></div>";
       h += '<div class="gmr-src" id="gmrSrc"></div>';
       h += '<div class="gmr-note" id="gmrSrcNote"></div>';
+    }
+    if (m === "region") {
+      var rg = R.region;
+      var rgTxt = rg ? Math.round(rg.w * 100) + "% × " + Math.round(rg.h * 100) + "%" : T("لسه ما اتحددتش — هنسجل الشاشة كلها", "Not set yet - whole screen will be recorded");
+      h += '<div class="gmr-row"><label>' + T("المنطقة", "Area") + '</label><button id="gmrRegPick">' + T("حدد المنطقة", "Select area") + "</button></div>";
+      h += '<div class="gmr-note" id="gmrRegTxt">' + rgTxt + "</div>";
     }
     if (wantCam) h += '<div class="gmr-row"><label>' + T("الكاميرا", "Camera") + '</label><select id="gmrCam"></select></div>';
     h += '<div class="gmr-row"><label>' + T("المايك", "Microphone") + '</label><select id="gmrMic"></select></div>';
@@ -266,6 +276,10 @@
       };
     });
     var rf = $("#gmrRefresh"); if (rf) rf.onclick = function () { loadSources(true); };
+    var rp = $("#gmrRegPick"); if (rp) rp.onclick = function () {
+      if (R.on) return toastIt(T("وقّف التسجيل الأول", "Stop the current recording first"));
+      pickRegion().then(function (rg) { if (rg) { R.region = rg; savePrefs(); paintPanel(); toastIt(T("المنطقة اتحددت", "Area set")); } });
+    };
     var cam = $("#gmrCam"); if (cam) cam.onchange = function () { R.camId = cam.value; savePrefs(); startCamPrev(); };
     var mic = $("#gmrMic"); if (mic) mic.onchange = function () { R.micId = mic.value; savePrefs(); startMeter(); };
     var mo = $("#gmrMicOn"); if (mo) mo.onchange = function () { R.mic = mo.checked; savePrefs(); if (R.mic) startMeter(); else stopMeter(); };
@@ -469,6 +483,109 @@
   }
   var ABIT = 128000;   /* التصدير بيكتب AAC 128k، فالopus 128k بنفس الجودة */
 
+  /* منطقة من الشاشة: بنقص الجزء المطلوب على كانفس كل فريم، والمسجّل بياخد
+     مسار الكانفس. المخرج نفس مسار webm العادي فالتحميل والمدة زي أي تسجيل. */
+  function regionCanvas(screenS) {
+    var rg = R.region; if (!rg) return null;
+    var vt = screenS.getVideoTracks()[0]; if (!vt) return null;
+    var st = (vt.getSettings && vt.getSettings()) || {};
+    var sw = st.width || 1920, sh = st.height || 1080;
+    var cx = Math.max(0, Math.round(rg.x * sw)), cy = Math.max(0, Math.round(rg.y * sh));
+    var cw = Math.max(16, Math.round(rg.w * sw)), ch = Math.max(16, Math.round(rg.h * sh));
+    if (cx + cw > sw) cw = sw - cx; if (cy + ch > sh) ch = sh - cy;
+    var k = Math.min(1, 1920 / cw);   /* ما نكبّرش الملف بلا داعي */
+    var cv = document.createElement("canvas");
+    cv.width = Math.max(2, Math.round(cw * k)); cv.height = Math.max(2, Math.round(ch * k));
+    var g = cv.getContext("2d");
+    var v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.srcObject = new MediaStream([vt]);
+    try { v.play().catch(function () { }); } catch (e) { }
+    var run = true, raf = 0;
+    /* المقاس الحقيقي للفريم بييجي من الفيديو نفسه، مش من getSettings (ساعات
+       بيقول 800×600 والفريم الحقيقي 800×450، والقص بيطلع مزحوط). */
+    var draw = function () {
+      if (!run) return;
+      try {
+        if (v.readyState >= 2) {
+          var vw = v.videoWidth || sw, vh = v.videoHeight || sh;
+          var sx = Math.max(0, Math.round(rg.x * vw)), sy = Math.max(0, Math.round(rg.y * vh));
+          var sww = Math.max(16, Math.round(rg.w * vw)), shh = Math.max(16, Math.round(rg.h * vh));
+          if (sx + sww > vw) sww = vw - sx; if (sy + shh > vh) shh = vh - sy;
+          var kk = Math.min(1, 1920 / sww);
+          var W = Math.max(2, Math.round(sww * kk)), H = Math.max(2, Math.round(shh * kk));
+          if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+          g.drawImage(v, sx, sy, sww, shh, 0, 0, cv.width, cv.height);
+        }
+      } catch (e) { }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    var out = cv.captureStream(R.fps || 30);
+    return {
+      stream: out, w: cv.width, h: cv.height,
+      stop: function () {
+        run = false;
+        try { cancelAnimationFrame(raf); } catch (e) { }
+        try { v.srcObject = null; } catch (e) { }
+        try { out.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+      }
+    };
+  }
+
+  /* اختيار المنطقة: بنعرض الشاشة فوق كل حاجة والمستخدم بيسحب مستطيل.
+     النتيجة كسور من كادر المصدر عشان تفضل صح مع أي مقاس شاشة. */
+  function pickRegion() {
+    return new Promise(function (resolve) {
+      if (!navigator.mediaDevices) return resolve(null);
+      getScreen().then(function (s) {
+        var ov = document.createElement("div");
+        ov.id = "gmrRegSel"; ov.setAttribute("data-i18n-skip", "1");
+        ov.innerHTML = '<video muted playsinline></video><div class="box"></div><div class="hint"></div>';
+        document.body.appendChild(ov);
+        var vv = ov.querySelector("video"), box = ov.querySelector(".box");
+        vv.srcObject = s; try { vv.play().catch(function () { }); } catch (e) { }
+        ov.querySelector(".hint").textContent = T("اسحب على الجزء اللي عايزه · Esc للإلغاء", "Drag over the area you want · Esc to cancel");
+        var done = false;
+        function fin(rg) {
+          if (done) return; done = true;
+          try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
+          try { ov.remove(); } catch (e) { }
+          document.removeEventListener("keydown", onKey, true);
+          resolve(rg || null);
+        }
+        function onKey(e) { if (e.key === "Escape") { e.preventDefault(); fin(null); } }
+        document.addEventListener("keydown", onKey, true);
+        function frac(e) {
+          var r = vv.getBoundingClientRect();
+          var vw = vv.videoWidth || 1, vh = vv.videoHeight || 1;
+          var sc = Math.min(r.width / vw, r.height / vh);
+          var dw = vw * sc, dh = vh * sc, ox = r.left + (r.width - dw) / 2, oy = r.top + (r.height - dh) / 2;
+          return { x: clamp((e.clientX - ox) / dw, 0, 1), y: clamp((e.clientY - oy) / dh, 0, 1), r: r, dw: dw, dh: dh, ox: ox, oy: oy };
+        }
+        var a = null;
+        ov.addEventListener("mousedown", function (e) { a = frac(e); ov.classList.add("drag"); });
+        ov.addEventListener("mousemove", function (e) {
+          if (!a) return;
+          var b = frac(e);
+          var x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+          box.style.display = "block";
+          box.style.left = (a.ox + x1 * a.dw) + "px"; box.style.top = (a.oy + y1 * a.dh) + "px";
+          box.style.width = ((x2 - x1) * a.dw) + "px"; box.style.height = ((y2 - y1) * a.dh) + "px";
+        });
+        ov.addEventListener("mouseup", function (e) {
+          if (!a) return;
+          var b = frac(e);
+          var x1 = Math.min(a.x, b.x), y1 = Math.min(a.y, b.y);
+          var w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+          a = null; ov.classList.remove("drag");
+          if (w < .02 || h < .02) return;   /* دوسة غلط مش سحب */
+          fin({ x: +x1.toFixed(4), y: +y1.toFixed(4), w: +w.toFixed(4), h: +h.toFixed(4) });
+        });
+        setTimeout(function () { try { vv.play().catch(function () { }); } catch (e) { } }, 120);
+      }).catch(function () { resolve(null); });
+    });
+  }
+
   function mkRec(stream, kind, label) {
     var mime = pickMime(kind);
     var o = { mimeType: mime || undefined };
@@ -637,7 +754,7 @@
     status(T("بجهّز الأجهزة…", "Preparing devices…"));
     hudPrep(T("بيجهّز الأجهزة…", "Preparing devices…"));
     R.recs = []; R.streams = []; R.stopping = false; R.paused = false; R.pausedMs = 0;
-    var wantScreen = R.mode === "screen" || R.mode === "window" || R.mode === "both";
+    var wantScreen = R.mode === "screen" || R.mode === "window" || R.mode === "both" || R.mode === "region";
     var wantCam = R.mode === "camera" || R.mode === "both";
     var wantMic = R.mode === "voice" ? true : R.mic;
     var problems = [];
@@ -691,10 +808,13 @@
       if (screenS) {
         /* الفيديو من غير الصوت: صوت النظام بيتسجل في ملف لوحده، ولو ساب الصوت
            جوه ملف الفيديو كان بيتضاعف في التصدير (مرة من الكليب ومرة من ملف الصوت) */
-        var vOnly = new MediaStream(screenS.getVideoTracks());
+        var reg = null;
+        if (R.region) { try { reg = regionCanvas(screenS); } catch (e) { reg = null; } }
+        if (reg) R.regionStop = reg.stop;
+        var vOnly = reg ? reg.stream : new MediaStream(screenS.getVideoTracks());
         var sv = mkRec(vOnly, "video", R.mode === "window" ? "window" : "screen");
         sv.mr.start(1000); sv.startAt = now() - R.t0;
-        R.recs.push(sv); labels.push(R.mode === "window" ? T("نافذة", "window") : T("شاشة", "screen"));
+        R.recs.push(sv); labels.push(R.mode === "window" ? T("نافذة", "window") : (reg ? T("منطقة", "area") : T("شاشة", "screen")));
         var vt = screenS.getVideoTracks()[0];
         if (vt) vt.onended = function () { if (R.on && !R.stopping) stopRec("ended"); };
         /* صوت النظام لو موجود: ملف صوت لوحده */
@@ -850,6 +970,7 @@
   async function finish(dur) {
     var recs = R.recs.slice();
     R.recs = [];
+    try { if (R.regionStop) { R.regionStop(); R.regionStop = null; } } catch (e) { }
     R.streams.forEach(function (s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } });
     R.streams = [];
     stopMeter();
