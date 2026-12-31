@@ -301,7 +301,7 @@ async function runSelfTest(){
   await step("project-seed",40000,async()=>{
    if(!fs.existsSync(seedPng))return {ok:false,err:"ملف الميديا الاختباري ماتولّدش"};
    const b64=fs.readFileSync(seedPng).toString("base64");
-   const code="(async()=>{try{const bin=atob("+JSON.stringify(b64)+");const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const f=new File([u],'selftest.png',{type:'image/png'});await importFiles([f]);const m=S.media[S.media.length-1];if(!m)return {ok:false,err:'الاستيراد ماضافش ميديا'};useMedia(m);return {ok:S.clips.length>0,clips:S.clips.length,media:S.media.length}}catch(e){return {ok:false,err:String(e&&e.message||e)}}})()";
+   const code="(async()=>{try{const bin=atob("+JSON.stringify(b64)+");const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const f=new File([u],'selftest.png',{type:'image/png'});await importFiles([f]);const m=S.media[S.media.length-1];if(!m)return {ok:false,err:'الاستيراد ماضافش ميديا'};for(let n=0;n<4;n++)useMedia(m);return {ok:S.clips.length>=4,clips:S.clips.length,media:S.media.length}}catch(e){return {ok:false,err:String(e&&e.message||e)}}})()";
    const got=await stTimeout(js(code),40000,"seed");
    if(got&&got.to!==undefined)return {ok:false,err:"seed timeout"};
    return got.v||{ok:false,err:"no result"};
@@ -343,6 +343,7 @@ async function runSelfTest(){
            &&out.export&&out.export.ok&&out.export.bytes>1000
            &&out.remux&&out.remux.ok&&out.remux.bytes>1000);
  save();log("done ok="+out.ok);
+ try{const bad=out.steps.filter(x=>!x.ok).map(x=>x.step+(x.err?("("+String(x.err).slice(0,60)+")"):""));log("FAILED: "+(bad.length?bad.join(" | "):"none"))}catch(_){}
  setTimeout(()=>{try{app.exit(out.ok?0:3)}catch(_){try{process.exit(out.ok?0:3)}catch(__){}}},600);
 }
 /* قائمة ملف: حفظ/فتح/آخر الملفات — بتتبني تاني كل ما الملفات الحديثة تتغير */
