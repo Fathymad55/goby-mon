@@ -87,7 +87,17 @@
   };
  }
 
- function blobOf(canvas,fmt,q){return new Promise(res=>canvas.toBlob(b=>res(b),fmt,q))}
+ /* toBlob من غير مهلة كان بيعلّق التصدير للأبد: الكولباك مابيرجعش (كانفس كبير + ضغط ذاكرة)،
+    والواجهة تفضل على «صورة 25/456» من غير أي خطأ ولا نهاية. دلوقتي مهلة ٨ ثواني، ولو عدت
+    بنرجع null والمستدعي بيعيد المحاولة على كانفس جديد وبعدها يفشل برسالة فيها الفريم والعناصر. */
+ function blobOf(canvas,fmt,q,ms){
+  return new Promise(res=>{
+   let done=false;
+   const to=setTimeout(()=>{if(done)return;done=true;res(null)},ms||8000);
+   const fin=b=>{if(done)return;done=true;clearTimeout(to);res(b||null)};
+   try{canvas.toBlob(b=>fin(b),fmt,q)}catch(e){fin(null)}
+  })
+ }
  function safeName(s){return String(s||"goby").replace(/[\\/:*?"<>|]+/g,"-").replace(/\s+/g,"-").slice(0,40)||"goby"}
 
  /* ---------- الرسم: نفس دالة التصدير، بمقاس التصدير ---------- */
@@ -122,8 +132,14 @@
   const files=[];
   const oldT=S.t;try{S.playing=false}catch(e){}
   if(!SEQ._fc)SEQ._fc=document.createElement("canvas");
-  const fc=SEQ._fc;
+  let fc=SEQ._fc;
   if(fc.width!==W||fc.height!==H){fc.width=W;fc.height=H}
+  /* اسم العناصر اللي بتترسم عند زمن معيّن — بيتكتب في اللوج ومع رسالة التعليق/الفشل */
+  const who=t=>{try{return (S.clips||[]).filter(c=>t>=c.start&&t<c.start+c.dur)
+   .map(c=>String(c.name||c.mediaName||(c.text?String(c.text).slice(0,24):"")||c.type||"?").slice(0,28)).slice(0,6).join(" · ")}catch(e){return ""}};
+  /* حارس تعليق: لو مفيش صورة جديدة خلال ٥ ثواني، الواجهة تقول «واقف عند صورة N» بدل ETA كدّاب */
+  let lastAt=performance.now(),lastI=0,lastWho="";
+  const stallT=setInterval(()=>{try{if(lastI>0&&performance.now()-lastAt>5000&&window.__seqStallNote)window.__seqStallNote(lastI,n,lastWho)}catch(e){}},1000);
   const writer=opt.stream?await diskZip(prefix):null;
   try{
    for(let i=0;i<n;i++){
@@ -132,17 +148,31 @@
     if(window.__EXPCANCEL)throw {__expCancel:true};
     const t=Math.min(t1-step*0.000001,t0+i*step);
     await drawAt(fc,t,W,H);
-    const b=await blobOf(fc,fmt,q);
+    let b=await blobOf(fc,fmt,q);
+    if(!b){
+     /* الكانفس المشترك هو المشتبه الأول في تعليق toBlob — بنجرّب واحد جديد مرة واحدة */
+     try{if(window.EXPLOGPUSH)EXPLOGPUSH("صورة "+(i+1)+" ("+t.toFixed(2)+"ث): toBlob ما رجعش في ٨ ثواني — إعادة محاولة على كانفس جديد",'warn')}catch(_){}
+     fc=document.createElement("canvas");fc.width=W;fc.height=H;SEQ._fc=fc;
+     await drawAt(fc,t,W,H);
+     b=await blobOf(fc,fmt,q);
+     if(!b)throw new Error("التحويل لصورة فشل عند صورة "+(i+1)+" من "+n+" (زمن "+t.toFixed(2)+"ث) — العناصر: "+who(t));
+    }
     if(b){
      const data=new Uint8Array(await b.arrayBuffer());
      const name=prefix+"_"+String(i+1).padStart(4,"0")+ext;
-     if(writer)await writer.add(name,data); else files.push({name,data});
+     if(writer){
+     /* الكتابة على القرص (OPFS) من غير مهلة كانت ممكن تعلّق التصدير للأبد لو المساحة خلصت */
+     const wt=await Promise.race([writer.add(name,data).then(()=>true),new Promise(r=>setTimeout(()=>r(false),20000))]);
+     if(!wt)throw new Error("الكتابة على القرص واقفة عند صورة "+(i+1)+" من "+n+" — غالبًا المساحة مش كفاية ("+(data.length/1048576).toFixed(1)+" ميجا للصورة)");
+    } else files.push({name,data});
     }
-    if(onProg)onProg(i+1,n);
+    lastAt=performance.now();lastI=i+1;lastWho=who(t);
+    try{if(window.EXPLOGPUSH&&(i<3||(i+1)%25===0))EXPLOGPUSH("صورة "+(i+1)+"/"+n+" @ "+t.toFixed(2)+"ث — "+who(t))}catch(_){}
+    if(onProg)onProg(i+1,n,who(t));
     await new Promise(r=>setTimeout(r,0));
    }
   }catch(e){if(writer)await writer.abort();throw e}
-  finally{try{S.t=oldT;if(typeof renderNow==="function")renderNow()}catch(e){}}
+  finally{try{clearInterval(stallT)}catch(e){};try{S.t=oldT;if(typeof renderNow==="function")renderNow()}catch(e){}}
   if(writer)return {file:await writer.finish(),count:n,streamed:true};
   return {files,count:n,streamed:false};
  };
@@ -160,7 +190,12 @@
  const ZIP_CAP=4*1024*1024*1024;      /* حد ملف ZIP (بدون ZIP64) */
  function estimate(sz,fmt,n){
   const px=Math.max(1,sz.W*sz.H);
-  const perByte=px*(fmt==="image/jpeg"?0.06:0.22);
+  /* القياس الحقيقي (ديسمبر ٣١): PNG لمشروع فيه فيديو ونص وأشكال = ~1.2 ميجا للصورة
+     بمقاس 1280×720 (0.92 ميجا بكسل) ≈ **1.3 بايت/بكسل**، مش 0.22. التقدير القديم كان
+     بيقول ٦ ميجا لـ٣٠ صورة وهي طلعت ٣٤ ميجا (٥–٦ أضعاف)، فبوابة «المساحة مش كفاية»
+     كانت مابتضربش أصلاً والكتابة على القرص هي اللي تفشل/تعلّق. بنقدّر أعلى شوية
+     (1.3 للـPNG و0.2 للـJPEG) وبعد كده بنصحّح من أول صورة فعلية. */
+  const perByte=px*(fmt==="image/jpeg"?0.2:1.3);
   const perSec=px>=1.5e6?0.25:0.18;
   return {bytes:perByte*n, secs:perSec*n, perByte};
  }
@@ -274,12 +309,10 @@
    }
    if(es.secs>60)st.textContent="هياخد حوالي "+fmtMins(es.secs)+" ("+n+" صورة · ~"+fmtBytes(es.bytes)+").";
    try{
-    /* تقدير الحجم: بنقيس أول صورة فعلًا ونضربها في العدد، وبنسأل بالأرقام لو عدّى السقف */
+    /* التقدير من الصورة اللي اتقاست فوق. قبل كده كان فيه استدعاء تاني لنفس الصورة —
+       بيضاعف وقت البدء وبيعرّضنا لنفس تعليق toBlob مرة تانية قبل ما التصدير يبدأ. */
     const stream=!!(navigator.storage&&navigator.storage.getDirectory);
-    st.textContent="بجهّز أول صورة للتقدير…";
-    const probe=await SEQ.capture(t0,Math.min(t1,t0+step),step,fmtv,q,null,{W:sz.W,H:sz.H,stream:false,name:S.name});
-    const one=probe.files&&probe.files[0]?probe.files[0].data.length:0;
-    const est=one*n;
+    const est=realOne>0?Math.round(realOne*n*1.15):es.bytes;
     const CAP=1.5*1024*1024*1024;
     if(est>CAP){
      const mb=(est/1048576).toFixed(0);
@@ -290,7 +323,8 @@
     window.__EXPORTING=1;window.__EXPCANCEL=false;
     let r=null;
     try{
-     r=await SEQ.capture(t0,t1,step,fmtv,q,(i,tot)=>{st.textContent="صورة "+i+"/"+tot+"…"}, {W:sz.W,H:sz.H,stream,name:S.name});
+     window.__seqStallNote=(i,tot,names)=>{try{st.style.color="#ffb4b4";st.textContent="واقف عند صورة "+i+" من "+tot+" — مفيش صورة جديدة من ٥ ثواني. آخر عناصر: "+(names||"—")}catch(e){}};
+     r=await SEQ.capture(t0,t1,step,fmtv,q,(i,tot,names)=>{try{st.style.color="#8fa0c8"}catch(e){};st.textContent="صورة "+i+"/"+tot+(names?(" — "+names):"")+"…"}, {W:sz.W,H:sz.H,stream,name:S.name});
     }catch(e){
      if(e&&e.__expCancel){
       window.__EXPCANCEL=false;

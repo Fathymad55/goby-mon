@@ -7,21 +7,7 @@
   "author": "Fathy Ahmed",
   "license": "UNLICENSED",
   "private": true,
-  "scripts": {
-    "gate": "node tools/gate.mjs",
-    "hooks": "node tools/setup-hooks.mjs",
-    "prepare": "node tools/setup-hooks.mjs",
-    "start": "electron .",
-    "dist": "node tools/build-win.mjs",
-    "dist:dir": "node tools/build-win.mjs --dir",
-    "release": "node tools/build-win.mjs --publish"
-  },
   "dependencies": {
     "electron-updater": "6.8.11"
-  },
-  "devDependencies": {
-    "electron": "45.8.3",
-    "electron-builder": "26.18.0",
-    "puppeteer-core": "23.11.1"
   }
 }

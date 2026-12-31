@@ -4062,34 +4062,57 @@ const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
 const VC_NAMES={avc:"H.264",hevc:"H.265/HEVC",av1:"AV1"};
 let VCHW=false,VCHWN="";
 /* ترتيب مسار الترميز بيتحدد من تاب «الأداء» في الإعدادات: تلقائي / أقصى عتاد / برمجي فقط */
-function hwOrder(){try{var m=(window.PERF&&window.PERF.gpuMode)?window.PERF.gpuMode():"auto";if(m==="max")return["prefer-hardware"];if(m==="off")return["prefer-software","no-preference"]}catch(e){}return["prefer-hardware","no-preference"]}
+function hwOrder(){try{if(window.__forceSoftEnc)return["prefer-software","no-preference"]}catch(e){}try{var m=(window.PERF&&window.PERF.gpuMode)?window.PERF.gpuMode():"auto";if(m==="max")return["prefer-hardware"];if(m==="off")return["prefer-software","no-preference"]}catch(e){}return["prefer-hardware","no-preference"]}
 /* فحص حقيقي للمشفّر: isConfigSupported ممكن يقول «مدعوم» والهاردوير يفشل وقت الترميز،
  فبنجرّب فريم واحد فعلي قبل ما نعتمد عليه، ولو فشل بننزل على المسار البرمجي. */
 async function probeEnc(codec,W,H,fps,bitrate,hw){
+ /* مهلة إجبارية: قبل كده الفحص كان `await ve.flush()` من غير أي حد زمني. لو درايفر
+    الكارت قبل الإعدادات وعلق (بيحصل على ويندوز مع مشفّرات NVENC/QSV/AMF)، التصدير
+    كان يقف للأبد في «فحص دعم الترميز» من غير رسالة. دلوقتي بعد ٤ ثواني بنلغي الفحص،
+    بنقفل المشفّر، وبنعتبره مش صالح — فالتصدير ينزل على المشفّر البرمجي ويكمّل. */
  try{
-  var ok=0,fail=null;
+  var ok=0,fail=null,stalled=false;
   var ve=new VideoEncoder({output:function(){ok=1},error:function(e){fail=e}});
   ve.configure({codec:codec,width:W,height:H,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;
   var cx=cv.getContext("2d");cx.fillStyle="#000";cx.fillRect(0,0,W,H);
   var vf=new VideoFrame(cv,{timestamp:0});
   ve.encode(vf,{keyFrame:true});vf.close();
-  await ve.flush();
+  var to=null;
+  var guard=new Promise(function(r){to=setTimeout(function(){stalled=true;r("__timeout__")},4000)});
+  var done=(async function(){try{await ve.flush()}catch(e){fail=e}return "flushed"})();
+  var which=await Promise.race([done,guard]);
+  clearTimeout(to);
+  if(stalled||which==="__timeout__"){
+   window.__ENCPROBE_TO=(window.__ENCPROBE_TO||0)+1;
+   try{console.log("[enc] probe timeout",codec,hw)}catch(e){}
+   try{Promise.resolve(ve.close()).catch(function(){})}catch(e){}
+   return false;
+  }
   try{ve.close()}catch(e){}
   return !!ok&&!fail;
  }catch(e){return false}
 }
 async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_CODECS.avc;
  var tries=[];
- for(const hw of hwOrder())for(const c of L){try{
-  const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
-  if(!s.supported){tries.push(c+"/"+hw+":unsupported");continue}
-  if(hw==="prefer-hardware"){const pr=await probeEnc(c,w,h,fps,bitrate||8e6,hw);tries.push(c+"/"+hw+(pr?":ok":":probe-failed"));if(!pr)continue}
-  else tries.push(c+"/"+hw+":ok");
-  VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";
-  window.__ENCINFO={kind:kind,codec:c,hw:hw,hwName:VCHWN,tries:tries};
-  try{console.log("[enc]",(VC_NAMES[kind]||kind),c,hw,"=>",VCHWN,"|",tries.join(" , "))}catch(e){}
-  return c}catch(e){tries.push(c+"/"+hw+":err")}}
+ const tryOrder=async function(order){
+  for(const hw of order)for(const c of L){try{
+   const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
+   if(!s.supported){tries.push(c+"/"+hw+":unsupported");continue}
+   if(hw==="prefer-hardware"){const pr=await probeEnc(c,w,h,fps,bitrate||8e6,hw);tries.push(c+"/"+hw+(pr?":ok":":probe-failed"));if(!pr)continue}
+   else tries.push(c+"/"+hw+":ok");
+   VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";
+   window.__ENCINFO={kind:kind,codec:c,hw:hw,hwName:VCHWN,tries:tries};
+   try{console.log("[enc]",(VC_NAMES[kind]||kind),c,hw,"=>",VCHWN,"|",tries.join(" , "))}catch(e){}
+   return c}catch(e){tries.push(c+"/"+hw+":err")}}
+  return null;
+ };
+ const order=hwOrder();
+ let got=await tryOrder(order);
+ /* الإعدادات كانت تمنع البرمجي (زي «أقصى عتاد») والهاردوير فشل → التصدير يقف عند
+    «مش مدعوم». دلوقتي بنجرب البرمجي قبل ما نستسلم. */
+ if(!got&&order.indexOf("no-preference")<0){window.__ENCFALLBACK=1;got=await tryOrder(["prefer-software","no-preference"])}
+ if(got)return got;
  VCHW=false;VCHWN="مشفّر برمجي";window.__ENCINFO={kind:kind,codec:null,hw:"none",hwName:VCHWN,tries:tries};
  try{console.log("[enc] no encoder for",kind,"|",tries.join(" , "))}catch(e){}
  return null}
@@ -4562,7 +4585,9 @@ function expStage(n){try{localStorage.setItem("goby.expstage",n+" @"+Date.now())
 function expBarSet(p){try{const w=document.getElementById("exPW"),b=document.getElementById("exPB");if(!w||!b)return;if(p==null){w.style.display="none";b.style.width="0%";return}w.style.display="";b.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+"%"}catch(e){}}
 function expFmtT(sec){sec=Math.max(0,Math.round(sec));if(sec<60)return sec+" ث";const m=Math.floor(sec/60),r=sec%60;if(m<60)return m+" د"+(r?" "+r+" ث":"");const h=Math.floor(m/60);return h+" س "+(m%60)+" د"}
 function expEta(done,total,t00){const el=Math.max(.001,(performance.now()-t00)/1000),rate=el/Math.max(1,done),per=rate*1000;
- window.__EXRATE=window.__EXRATE?(window.__EXRATE*.7+per*.3):per;try{window.__EXRATE_RES=S.w*S.h}catch(e){}
+ /* الرقم من التصدير الحالي بس. قبل كده كان متوسط متحرك مع تصديرات سابقة (٠٫٧ قديم + ٠٫٣ جديد)،
+    فتصدير بطيء كان بيورّث رقم سريع من تصدير قديم والواجهة تقول «فاضل ٢٢ ث» وهو محتاج عشر دقايق. */
+ window.__EXRATE=per;try{window.__EXRATE_RES=S.w*S.h}catch(e){}
  return {left:rate*(total-done),per:per}}
 function expSummary(kind,d){
  const expTxt=(d.dur*d.fps).toFixed(0);
@@ -4815,7 +4840,20 @@ function expDialog(){
     else{
      if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
-     if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
+     if(!ok){
+      /* قبل كده: سطر واحد «مش مدعوم — جرب المتصفح على كروم/إيدج حديث» جوه برنامج ويندوز —
+         مفيش مرحلة، مفيش سبب، مفيش مخرج. دلوقتي: المرحلة + محاولات المشفّر + زرار مسار برمجي. */
+      const ei=(window.__ENCINFO||{}),tr=(ei.tries||[]).slice(0,6).join(" · ");
+      const stage=(window.__EXPSTAGE||(window.EXPLOG&&window.EXPLOG.length?window.EXPLOG[window.EXPLOG.length-1].msg:"اختيار المشفّر"));
+      EXPUI.st.textContent="التصدير ما اشتغلش — المرحلة: "+stage+(tr?(" · محاولات المشفّر: "+tr):"");
+      try{if(window.EXPLOGPUSH)EXPLOGPUSH("فشل التصدير عند المرحلة: "+stage+" | "+tr,'err')}catch(_){}
+      try{if(!document.getElementById("exSoftBtn")){
+       const b=document.createElement("button");b.type="button";b.id="exSoftBtn";b.className="ds-btn gh";
+       b.style.cssText="margin-top:8px";b.textContent="جرّب المسار البرمجي (أبطأ بس بيشتغل على أي جهاز)";
+       b.onclick=function(){window.__forceSoftEnc=true;b.disabled=true;b.textContent="بنجرب المسار البرمجي…";try{el.querySelector("#exGo").click()}catch(_){}};
+       (EXPUI.el||el||document.body).appendChild(b);
+      }}catch(_){}
+      return}
     }
    }catch(e){expFail(e)}finally{window.__EXPREQ=0}
   };
