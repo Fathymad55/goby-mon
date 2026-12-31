@@ -368,9 +368,33 @@
     }
     return L[1];
   }
+  /* موضع عنصر على الكانفس في لحظة مطلقة: بياخد كيفريمات العنصر نفسه
+     وتحويل الأب لو موجود، وبيرجّع x/y نسبة (0..1). */
+  function clipCenterAt(c, t) {
+    if (!c) return null;
+    var P = c.p || {}, lt = num(t, 0) - num(c.start, 0);
+    try { if (c.kf && typeof kfP === 'function') P = Object.assign({}, P, kfP(c, lt)); } catch (e) {}
+    var x = num(P.x, .5), y = num(P.y, .5);
+    try {
+      if (c.parent && window.PARENT && PARENT.xf) { var pr = PARENT.xf(c, t); x += num(pr.tx, 0); y += num(pr.ty, 0); }
+    } catch (e) {}
+    return { x: cl(x, 0, 1), y: cl(y, 0, 1) };
+  }
+  /* العنصر المربوط بالمصدر، بس لو موجود فعلًا في اللحظة دي */
+  function linkedClipAt(l, tAbs) {
+    if (!l || !l.link) return null;
+    var s = state() || {}, t = num(tAbs, 0);
+    var c = (s.clips || []).find(function (x) { return String(x.id) === String(l.link); });
+    if (!c) return null;
+    if (t < num(c.start, 0) || t >= num(c.start, 0) + num(c.dur, 0)) return null;
+    return c;
+  }
   /* موضع المصدر مع الوقت: كيفريمات [وقت، x، y] بنفس إحساس كيفريم الشدة.
      من غير كيفريمات بيرجع x/y الثابتين. */
-  function lightPos(l, lt) {
+  function lightPos(l, lt, tAbs) {
+    /* مربوط بعنصر؟ الضوء بيقعد على العنصر ويمشي معاه (كيفريماته وتحويلات أبوه) */
+    var lc = linkedClipAt(l, num(tAbs, num(lt, 0)));
+    if (lc) { var cp = clipCenterAt(lc, num(tAbs, num(lt, 0))); if (cp) return cp; }
     var k = l && l.kfxy;
     if (!k || !k.length) return { x: num(l && l.x, .5), y: num(l && l.y, .5) };
     var s = k.slice().sort(function (a, b) { return a[0] - b[0]; });
@@ -429,12 +453,12 @@
     if ((s.tracks || []).some(function (x) { return x.solo; }) && !tr.solo) return false;
     return true;
   }
-  function drawOneLight(ctx, l, lt, w, h) {
+  function drawOneLight(ctx, l, lt, w, h, tAbs) {
     var inten = lightInt(l, lt);
     if (inten <= .002) return;
     var soft = cl(num(l.soft, .55), .02, 1);
     var R = Math.max(6, num(l.r, .5) * Math.max(w, h) * .95);
-    var LP = lightPos(l, lt), cx = LP.x * w, cy = LP.y * h;
+    var LP = lightPos(l, lt, tAbs), cx = LP.x * w, cy = LP.y * h;
     ctx.globalCompositeOperation = LTMAP[l.blend] || 'screen';
     var g;
     /* اتجاهي: مفيش موضع خالص. التدرّج بيتحسب من الزاوية بس وبيغطّي الكادر كله،
@@ -545,7 +569,7 @@
       for (var i = 0; i < L.length; i++) {
         var l = L[i];
         if (!l || l.on === false) continue;
-        try { drawOneLight(ctx, l, lt, w, h); } catch (e) {}
+        try { drawOneLight(ctx, l, lt, w, h, t); } catch (e) {}
       }
       ctx.globalCompositeOperation = 'source-over';
     } finally { ctx.restore(); }
@@ -1168,6 +1192,13 @@
         '<label class="gmm-lbl">النوع</label><select id="gmmLType">' + LIGHT_TYPES.map(function (t) {
           return '<option value="' + t[0] + '"' + (l.type === t[0] ? ' selected' : '') + '>' + t[1] + '</option>';
         }).join('') + '</select>' +
+        '<label class="gmm-lbl">مربوط بعنصر</label><select id="gmmLLink">' +
+        '<option value="">بدون ربط — موضع ثابت</option>' +
+        ((state() || {}).clips || []).filter(function (c) { return c.type !== 'audio' && !(c.type === 'fx' && c.kind === 'lights'); })
+          .map(function (c) {
+            var nm = String((typeof label === 'function' ? label(c) : c.type) || c.type).replace(/[<>&"]/g, '');
+            return '<option value="' + c.id + '"' + (String(l.link) === String(c.id) ? ' selected' : '') + '>' + nm + '</option>';
+          }).join('') + '</select>' +
         sliderRow(rig, l, 'int', 'الشدة', 0, 2, .01) +
         (isArea
           ? sliderRow(rig, l, 'aw', 'عرض المساحة', .05, 1.5, .01, 'p') + sliderRow(rig, l, 'ah', 'ارتفاع المساحة', .03, 1.5, .01, 'p')
@@ -1184,7 +1215,9 @@
           ? ('<div class="gmm-lrow" style="margin-top:6px;gap:4px">' +
              '<button class="gmm-chip" id="gmmKfPos" style="flex:1" title="يسجّل موضع المصدر في اللحظة الحالية">◆ كيفريم موضع</button>' +
              '<button class="gmm-chip" id="gmmKfClr" title="امسح كيفريمات الموضع">مسح</button></div>' +
-             '<p class="gmm-note">' + (nKf ? ('كيفريمات الموضع: ' + nKf + ' — المصدر بيتحرك بينهم') : 'الموضع ثابت — سجّل كيفريمين والمصدر يعدّي بينهم') + '</p>')
+             '<p class="gmm-note">' + (l.link
+               ? ('المصدر مربوط بعنصر — بيقعد على العنصر ويمشي معاه، والكيفريمات هنا مش مستخدمة')
+               : (nKf ? ('كيفريمات الموضع: ' + nKf + ' — المصدر بيتحرك بينهم') : 'الموضع ثابت — سجّل كيفريمين والمصدر يعدّي بينهم')) + '</p>')
           : '<p class="gmm-note">المصدر الاتجاهي مالوش موضع — الضوء بيمشي على الكادر كله في اتجاه واحد، والزاوية لوحدها هي اللي بتغيّر النتيجة. الفرق عن «مساحة» إن المساحة مستطيل محدود بحواف ناعمة بتضوي حتة معيّنة بس.</p>') +
         '</div>';
     }
@@ -1271,6 +1304,13 @@
       if (on) on.onchange = function () { l.on = on.checked; REQ(); };
       var ty = list.querySelector('#gmmLType');
       if (ty) ty.onchange = function () { l.type = ty.value; REQ(); rebuild(); };
+      var lk = list.querySelector('#gmmLLink');
+      if (lk) lk.onchange = function () {
+        SNAP();
+        if (lk.value) l.link = lk.value; else delete l.link;
+        REQ(); rebuild();
+        T(lk.value ? 'المصدر اتّربط بالعنصر' : 'الربط اتفك — المصدر رجع ثابت');
+      };
       var bl = list.querySelector('#gmmLBlend');
       if (bl) bl.onchange = function () { l.blend = bl.value; REQ(); };
       list.querySelectorAll('[data-lk]').forEach(function (i2) {
@@ -1331,7 +1371,8 @@
     var r = cv.getBoundingClientRect(), L = (rig.p && rig.p.lights) || [];
     for (var i = 0; i < L.length; i++) {
       var l = L[i]; if (!l || l.on === false || l.type === 'dir') continue;
-      var LP = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
+      var _tN = num((state() || {}).t, 0);
+      var LP = lightPos(l, Math.max(0, _tN - num(rig.start, 0)), _tN);
       var x = r.left + LP.x * r.width, y = r.top + LP.y * r.height;
       if (Math.hypot(e.clientX - x, e.clientY - y) < 18) return i;
     }
@@ -1340,6 +1381,8 @@
   function onDown(e) {
     var i = handleAt(e); if (i < 0) return;
     e.preventDefault(); e.stopPropagation();
+    var _lg = activeRig(); var _l = _lg && (_lg.p.lights || [])[i];
+    if (_l && _l.link) { UI.light = i; INSP(); T('المصدر مربوط بعنصر — افكّ الربط من اللوحة عشان تحرّكه'); return; }
     HDOWN = i; try { HOV.setPointerCapture(e.pointerId); } catch (err) {}
     SNAP(); UI.light = i;
   }
@@ -1384,7 +1427,8 @@
     var L = rig.p.lights || [];
     for (var i = 0; i < L.length; i++) {
       var l = L[i]; if (!l || l.on === false || l.type === 'dir') continue;
-      var LP2 = lightPos(l, Math.max(0, num((state() || {}).t, 0) - num(rig.start, 0)));
+      var _tNow = num((state() || {}).t, 0);
+      var LP2 = lightPos(l, Math.max(0, _tNow - num(rig.start, 0)), _tNow);
       var x = LP2.x * W, y = LP2.y * H;
       g.beginPath(); g.arc(x, y, 12 * dpr, 0, PI2);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fill();
