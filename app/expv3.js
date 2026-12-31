@@ -210,6 +210,9 @@ async function cancelNow(X){
  try{await X.ve.flush()}catch(e){}
  try{X.ve.close()}catch(e){}
  try{if(X.dsk&&X.dsk.target&&X.dsk.target.abort)await X.dsk.target.abort()}catch(e){}
+ try{if(X.dsk&&X.dsk.abort)await X.dsk.abort()}catch(e){}
+ /* الملف المؤقت في تخزين المتصفح كان بيفضل بعد الإلغاء (16 ميجا مقاسة) */
+ try{if(window.__EXDISKCLEAN)await window.__EXDISKCLEAN(X)}catch(e){}
  try{await EXPS.clear()}catch(e){}
  try{if(X.muxer&&X.muxer.finalize){} }catch(e){}
  try{expBarSet(null)}catch(e){}

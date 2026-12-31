@@ -3563,6 +3563,7 @@ window.__audCache=window.__audCache||new Map();
 function _audKey(c){try{if(c.file&&c.file.name)return "f:"+c.file.name+":"+c.file.size;const u=(c.el&&(c.el.currentSrc||c.el.src))||c.src||"";return "u:"+u}catch(e){return "x:"+c.id}}
 async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&&!c.abuf&&!c.noAud&&(c.file||c.src||c.el))||(c.type==="audio"&&!c.buf&&!c.synth&&(c.file||c.src)));
  for(const c of pend){try{
+   if(window.__EXPCANCEL)break;
    const key=_audKey(c);let _dec=window.__audCache.get(key);
    if(!_dec){const f=c.file||null;const raw=f?await f.arrayBuffer():await (await fetch((c.el&&(c.el.currentSrc||c.el.src))||c.src)).arrayBuffer();_dec=await ac().decodeAudioData(raw);window.__audCache.set(key,_dec)}
    if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec
@@ -3621,9 +3622,42 @@ async function exDiskTarget(ext,signal){
   const ws=await _exT(fh.createWritable(),3000,'writable');
   if(aborted()){try{await ws.abort()}catch(_){};try{await root.removeEntry(nm)}catch(_){};return null}
   return {target:new Mp4Muxer.FileSystemWritableFileStreamTarget(ws),name:nm,signal,
-    done:async()=>{await ws.close();const f=await fh.getFile();return f}};
+    done:async()=>{await ws.close();const f=await fh.getFile();return f},
+    abort:async()=>{try{await ws.abort()}catch(_){};try{await ws.close()}catch(_){}}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
 }
+/* مسح ملف التصدير المؤقت من تخزين المتصفح. قبل كده كان بيتشال بس في بداية
+   التصدير الجاي، ولو الإلغاء حصل والملف لسه مفتوح ما كانش بيتشال خالص — فكان
+   بيفضل على الجهاز من غير ما المستخدم يشوفه (اتقاس 16 ميجا بعد إلغاء تصدير 1080p).
+   ملحوظة: ملف المستخدم اللي بختاره بنفسه (__exSaveHandle) ما بنمسحهوش — بنقفل الكاتب بس. */
+async function exDiskClean(X){
+ try{
+  const nm=X&&X.dsk&&X.dsk.name;
+  if(!nm||!/^goby-exp-/.test(nm))return;
+  if(!(navigator.storage&&navigator.storage.getDirectory))return;
+  const root=await _exT(navigator.storage.getDirectory(),2500,'opfs-clean');
+  for(const k of [nm,nm+".crswap"]){try{await root.removeEntry(k)}catch(_){}}
+ }catch(e){}
+}
+window.__EXDISKCLEAN=exDiskClean;
+/* إلغاء واحد لكل المسارات: يقفل الكاتب، يمسح الملف المؤقت في نفس اللحظة، ويمنع الحفظ. */
+async function exCancelRun(X){
+ window.__EXPCANCEL=false;window.__EXPPAUSE=false;window.__EXPCANCELLED=true;
+ if(X){try{await X.ve.flush()}catch(e){};try{X.ve&&X.ve.close()}catch(e){}
+  try{if(X.dsk&&X.dsk.abort)await X.dsk.abort()}catch(e){}}
+ await exDiskClean(X);
+ /* الفريمات المضغوطة المحفوظة للاستكمال كانت بتفضل بعد الإلغاء، فالتصدير الجاي
+    كان بيكمّل من فريم الإلغاء ويحط فريمات قديمة في ملف جديد بعد أي تعديل
+    (اتقاس: إلغاء عند فريم 271 → التصدير التاني بدأ من 262). الإيقاف المؤقت (⏸)
+    هو اللي بيحفظ الجلسة؛ الإلغاء معناه ارمي الشغل. */
+ try{await EXPS.clear()}catch(e){}
+ try{expBarSet(null)}catch(e){}
+ try{expProg("اتلغى التصدير — مفيش ملف اتحفظ")}catch(e){}
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.st)EXPUI.st.textContent="اتلغى التصدير — مفيش ملف اتحفظ"}catch(e){}
+ if(X)X.done=true;
+ return "cancelled";
+}
+window.__EXCANCELRUN=exCancelRun;
 /* طابور تصدير: كان أي طلب تصدير تاني بيبدأ فورًا وبيتخانق مع الأول على المعالج
    (وكان ممكن يطلع ملفين ناقصين). دلوقتي طلب واحد بيشتغل والباقي بيستنى دوره،
    والطلب المتطابق لنفس التصدير بيتجاهل بدل ما يتنفّذ مرتين. */
@@ -3731,6 +3765,9 @@ async function expStart(norm){
        W=Math.max(2,Math.round(S.w*mul/100)&~1),H=Math.max(2,Math.round(S.h*mul/100)&~1);
  const t0=Math.max(0,Math.min(norm.t0,S.dur)),t1=Math.min(S.dur,Math.max(t0+0.05,norm.t1)),ED=t1-t0;
  const total=Math.max(1,Math.floor(ED*fps));pause();
+ /* الإلغاء قبل ما التصدير يبدأ فعليًا: الزرار كان بيتجاهل الضغطة في مرحلة التهيئة
+    (اللي بتفك صوت المصادر) والتصدير يكمل ويحفظ الملف. */
+ if(window.__EXPCANCEL){await exCancelRun(null);return null}
  const isW=norm.container==="webm";
  const vc=isW?"vp9":(norm.vc||"avc");
  /* مراحل التهيئة بتتكتب في نافذة التصدير: عشان لما يحصل تعليق نعرف المرحلة بالاسم مش بالتخمين */
@@ -3751,6 +3788,7 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
  /* لازم نفك صوت الفيديو قبل ما نقرر إن فيه صوت: قبل كده الشرط كان بيسأل عن c.abuf
     وهو لسه ما اتفكش، فالنتيجة كانت دايماً «مفيش صوت» والمسار السريع بيطلع من غير صوت. */
  __stg("فك صوت المصادر");try{await ensureClipAudio()}catch(e){}
+ if(window.__EXPCANCEL){await exCancelRun(null);return null}
  const hasAudio=S.clips.some(c=>{
   if(c.type==="audio"||(c.type==="media"&&c.abuf&&!c.p.mute))return true;
   if(c.type==="studio"&&c.st&&c.st.tool){try{const t2=(window.STC&&STC.get)?STC.get(c.st.tool):null;return !!(t2&&typeof t2.audioTrack==="function")}catch(e){return false}}
@@ -3764,6 +3802,7 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
     لو مفيش هدف قرص، بنكتب MP4 مجزّأ (fragmented) بدل fastStart في الرام —
     يعني مفيش نسخة تانية للملف كله في الذاكرة، والملف يفضل صالح. */
  const dskT=isW?null:await exDiskTarget("mp4");
+ if(window.__EXPCANCEL){await exCancelRun({dsk:dskT});return null}
  const muxer=isW
    ?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})})
    :new Mp4Muxer.Muxer({target:(dskT?dskT.target:new Mp4Muxer.ArrayBufferTarget()),video:mv,...(ma?{audio:ma}:{}),
@@ -3803,13 +3842,13 @@ async function mbPrep(){
 }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
- X.paused=false;window.__EXPPAUSE=false;window.__EXPCANCEL=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
+ X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
   if(X.__li!==X.i){X.__li=X.i;X.__lt=__now}
   else if(__now-(X.__lt||__now)>45000)throw new Error("التصدير واقف من غير تقدّم عند فريم "+(X.i+1)+" من "+total+" — غالبًا الذاكرة أو الترميز على الجهاز ده. جرّب تقليل جودة التصدير أو مدة أقصر");
-  if(window.__EXPCANCEL){window.__EXPCANCEL=false;try{await X.ve.flush()}catch(e){};try{X.ve.close()}catch(e){};X.done=true;expBarSet(null);expProg("اتلغى التصدير — مفيش ملف اتحفظ");return}
+  if(window.__EXPCANCEL)return await exCancelRun(X);
   if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
    try{await X.ve.flush()}catch(e){}
    try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}
@@ -3885,6 +3924,7 @@ async function expRun(X){
   /* صوت متدفق: بنرسم ونرمّز نوافذ ٢٠ ثانية ونحررها على طول، بدل ما نبني بافر المشروع كله في الرام */
   const WIN=20,CH=4800;let aDone=0;
   for(let w=0;w<X.ED-0.001;w+=WIN){
+   if(window.__EXPCANCEL)return await exCancelRun(X);
    const len=Math.min(WIN,X.ED-w);
    let ab=null;for(let at=0;at<2&&!ab;at++){try{ab=await renderAudioOffline(len,X.SR,t0+w)}catch(e){if(at===1){try{(window.__EXPSKIP=window.__EXPSKIP||[]).push({audioWindow:w,err:String((e&&e.message)||e)})}catch(_){}}}}
    /* نافذة من غير أي صوت (مثلاً كليب أداة استوديو مفيهوش صوت في الجزء ده) كانت
@@ -3904,6 +3944,7 @@ async function expRun(X){
   }
   await ae.flush()}
  expStage("finalize:start");X.muxer.finalize();expStage("finalize:done");
+ if(window.__EXPCANCEL)return await exCancelRun(X);
  let blob=null;
  if(X.dsk){try{expStage("disk:done:start");blob=await X.dsk.done();expStage("disk:done:end");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
  if(!blob)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
@@ -3914,6 +3955,7 @@ async function expRun(X){
   }catch(e){try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
+ if(window.__EXPCANCEL)return await exCancelRun(X);
  if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}else{await deliverBlob(blob,X.isW?"webm":"mp4")}
  expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
@@ -4142,7 +4184,9 @@ function expDialog(){
   el.querySelector("#exPick").onclick=async()=>{const ext=exExt();
    if(!window.showSaveFilePicker){toast("المتصفح ده مش بيدعم اختيار مكان — الملف هينزل في التنزيلات");return}
    try{const h=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});window.__exSaveHandle=h;paintFile();toast("هيتحفظ: "+h.name)}catch(e){}};
-  el.querySelector("#exStop").onclick=()=>{if(window.__EXPORTING){window.__EXPCANCEL=true;EXPUI.st.textContent="بيلغي…"}else toast("مفيش تصدير شغال دلوقتي")};
+  /* الضغطة قبل ما التصدير يبدأ فعليًا (فحص ما قبل التصدير/اختيار المكان/فك صوت المصادر)
+     كانت بتتجاهل والتصدير يكمل ويحفظ الملف. __EXPREQ = «فيه طلب تصدير في الطريق». */
+  el.querySelector("#exStop").onclick=()=>{if(window.__EXPORTING||window.__EXPREQ){window.__EXPCANCEL=true;EXPUI.st.textContent="بيلغي…"}else toast("مفيش تصدير شغال دلوقتي")};
   el.querySelector("#exOpen").onclick=()=>{const u=window.__lastBlobURL;if(u){window.open(u,"_blank")}else toast("مفيش ملف من تصدير في الجلسة دي")};
   el.querySelector("#exWhere").onclick=()=>{toast(window.__exSaveHandle?("المكان: "+window.__exSaveHandle.name):("المكان: مجلد التنزيلات — الملف: "+(window.__lastFileName||"—")))};
   el.querySelector("#exAgain").onclick=()=>{const dn=document.getElementById("exDone");if(dn)dn.style.display="none";const sm=document.getElementById("exSum");if(sm)sm.style.display="none";el.querySelector("#exGo").click()};
@@ -4173,6 +4217,7 @@ function expDialog(){
   el.querySelector("#exDevGo").onclick=()=>{el.querySelector("#exMul").value=String(EXPUI.devMul);info()};
   el.querySelector("#exKind").onchange=info;el.querySelector("#exMul").onchange=info;info();
   el.querySelector("#exGo").onclick=async()=>{
+   window.__EXPREQ=1;window.__EXPCANCEL=false;
    const k=el.querySelector("#exKind").value,m=+el.querySelector("#exMul").value;
    /* تحذير مرة واحدة قبل التصدير: كليب نص لسه على النص الافتراضي أو فاضي */
    if(!window.__exPlaceholderOk){
@@ -4181,7 +4226,7 @@ function expDialog(){
      const names=bad.slice(0,3).map(c=>"نص #"+((S.clips.indexOf(c))+1)+" عند "+(+c.start||0).toFixed(1)+"ث ("+(String(c.text||"").trim()||"فاضي")+")").join("، ");
      const more=bad.length>3?(" و"+(bad.length-3)+" كمان"):"";
      const ok=await askBanner("فيه "+bad.length+" كليب نص لسه على النص الافتراضي أو فاضي: "+names+more+" — تكمّل التصدير كده؟","كمّل التصدير","رجوع");
-     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى — عدّل كليب النص الأول"}catch(_){}return}
+     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى — عدّل كليب النص الأول"}catch(_){}window.__EXPREQ=0;return}
      window.__exPlaceholderOk=true;setTimeout(function(){window.__exPlaceholderOk=false},1500);
     }
    }
@@ -4192,12 +4237,13 @@ function expDialog(){
    /* فحص قبل التصدير: ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك — قبل أي شغل */
    try{const pf=await window.gmPreflight();if(pf.problems.some(function(p){return p.block})&&!window.__exPfOk){
      const ok=await window.gmPreflightDialog(pf);
-     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى من الفحص الأولي"}catch(_){}return}
+     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى من الفحص الأولي"}catch(_){}window.__EXPREQ=0;return}
      window.__exPfOk=true;setTimeout(function(){window.__exPfOk=false},1500);
    }}catch(e){try{console.warn("preflight",e)}catch(_){}}
    if(!window.__exSaveHandle&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
     try{const ext=(k==="mp4"||k==="mov"||k==="mkv")?"mp4":k;window.__exSaveHandle=await window.showSaveFilePicker({suggestedName:(typeof autoName==="function"?autoName(ext):("goby."+ext))});paintFile()}catch(e){/* إلغاء المستخدم لمربع الحفظ مش خطأ — من غير تحذير في الكونسول */if(!(e&&e.name==="AbortError")){try{console.warn("savePicker",e)}catch(_){}}}
    }
+   if(window.__EXPCANCEL){await exCancelRun(null);window.__EXPREQ=0;return}
    EXPUI.sum.style.display="none";try{if(EXPUI.err){EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}}catch(_){}EXPUI.st.textContent="بيبدأ…";
    try{
     const rr=rng();
@@ -4217,7 +4263,7 @@ function expDialog(){
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
     }
-   }catch(e){expFail(e)}
+   }catch(e){expFail(e)}finally{window.__EXPREQ=0}
   };
  }
  EXPUI.el.classList.remove("hide");EXPUI.sum.style.display="none";EXPUI.st.textContent=expHasPaused()?"فيه تصدير متوقف عند فريم — «ابدأ التصدير» هيكمّل من نفس المكان":"";
