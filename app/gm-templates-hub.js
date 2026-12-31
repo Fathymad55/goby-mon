@@ -714,11 +714,13 @@
     /* الكارت لازم يغطي حبر السطور: (n-1)×تباعد + ارتفاع سطر واحد + هامش */
     /* حبر السطور + هامش فوق وتحت بيسيب مكان لحرف الورق الممزّق */
     /* أغاني مفيهاش كارت مرئي، فمش محتاج نفس هامش الورق الممزّق */
-    var padF=(spec&&spec.id==='songs')?1.6:2.6, padA=(spec&&spec.id==='songs')?6:20;
-    var needH=Math.round(Math.max(baseH*sc,(wmN.n-1)*stN+L.ts.cap*padF+Math.round(padA*kk)));
+    /* ارتفاع الكارت = حبر السطور من المحرك (lineBox) + هامش فوق وتحت */
+    var boxN=(mN&&mN.lineBox)?mN.lineBox:Math.round(L.ts.cap*1.5);
+    var padA=(spec&&spec.id==='songs')?6:16;
+    var needH=Math.round(Math.max(baseH*sc,(wmN.n-1)*stN+boxN+Math.round(padA*2*kk)));
     var botLim=L.h-Math.round(14*kk);
     var maxH=Math.round(botLim-limit-Math.round(26*kk)-(L.ts.logo+L.ts.series*1.25));
-    if(needH>maxH&&L.ts.cap>34){ L.ts.cap=Math.max(34,Math.round(L.ts.cap*.94)); guard++; continue }
+    if(needH>maxH&&L.ts.cap>30){ L.ts.cap=Math.max(30,Math.round(L.ts.cap*.94)); guard++; continue }
     L.card.h=Math.min(needH,Math.max(Math.round(L.ts.cap*1.6),maxH));
     L.capY=Math.round(limit+L.card.h*0.5);
     L.logoY=Math.round(L.capY+L.card.h*0.5+Math.round(20*kk)+L.ts.logo*0.58);
