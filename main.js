@@ -281,6 +281,31 @@ async function runSelfTest(){
    });
   }
   await shot("1-boot");
+  /* البوت الفاضي سلوك مقصود (المستخدم مايفتحش على مشروع مش بتاعه).
+     البوابة بتتأكد منه الأول، وبعدين بتبني مشروعها بنفسها من مسار الاستيراد الحقيقي. */
+  await step("cold-boot-empty",8000,async()=>{
+   const got=await stTimeout(js("({clips:(window.S&&S.clips)?S.clips.length:-1})"),8000,"cold");
+   if(got&&got.to!==undefined)return {ok:false,err:"cold boot probe timeout"};
+   const n=got.v&&got.v.clips;
+   if(n===0)return {ok:true,clips:0};
+   return {ok:false,err:"التطبيق فتح بمشروع موجود مش من صنع المستخدم: "+n+" كليب"};
+  });
+  const seedPng=path.join(dir,"selftest.png");
+  try{fs.unlinkSync(seedPng)}catch(_){}
+  await step("seed-media",10000,async()=>{
+   /* PNG صغير جوه الكود: الاستيراد مش محتاج ffmpeg، والبوابة تفضل مستقلة عنه */
+   try{fs.writeFileSync(seedPng,Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAABk0lEQVR42u3TAQkAAAzDsCm5kEu86usYBKKg0MweUCoSgIEBAwMGBgMDBgYMDBgYDAwYGDAwGBgwMGBgwMBgYMDAgIEBA4OBAQMDBgYDAwYGDAwYGAwMGBgwMGBgMDBgYMDAYGDAwICBAQODgQEDAwYGA6sABgYMDBgYDAwYGDAwYGAwMGBgwMBgYMDAgIEBA4OBAQMDBgYMDAYGDAwYGAwMGBgwMGBgMDBgYMDAgIHBwICBAQODgQEDAwYGDAwGBgwMGBgMDBgYMDBgYDAwYGDAwICBwcCAgQEDg4EBAwMGBgwMBgYMDBgYMDAYGDAwYGAwMGBgwMCAgcHAgIEBAwMGBgMDBgYMDAYGDAwYGDAwGBgwMGBgMDBgYMDAgIHBwICBAQMDBgYDAwYGDAwGBgwMGBgwMBgYMDBgYMDAYGDAwICBwcCAgQEDAwYGAwMGBgwMBlYBDAwYGDAwGBgwMGBgwMBgYMDAgIHBwICBAQMDBgYDAwYGDAwYGAwMGBgwMBgYMDBgYMDAYGDAwICBAQNDtweuzK2bHISgbQAAAABJRU5ErkJggg==","base64"))}catch(e){return {ok:false,err:String(e&&e.message||e)}}
+   const b=size(seedPng);
+   return {ok:b>200,file:"selftest.png",bytes:b};
+  });
+  await step("project-seed",40000,async()=>{
+   if(!fs.existsSync(seedPng))return {ok:false,err:"ملف الميديا الاختباري ماتولّدش"};
+   const b64=fs.readFileSync(seedPng).toString("base64");
+   const code="(async()=>{try{const bin=atob("+JSON.stringify(b64)+");const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const f=new File([u],'selftest.png',{type:'image/png'});await importFiles([f]);const m=S.media[S.media.length-1];if(!m)return {ok:false,err:'الاستيراد ماضافش ميديا'};useMedia(m);return {ok:S.clips.length>0,clips:S.clips.length,media:S.media.length}}catch(e){return {ok:false,err:String(e&&e.message||e)}}})()";
+   const got=await stTimeout(js(code),40000,"seed");
+   if(got&&got.to!==undefined)return {ok:false,err:"seed timeout"};
+   return got.v||{ok:false,err:"no result"};
+  });
   const projPath=path.join(dir,"selftest.gobymon");
   try{fs.unlinkSync(projPath)}catch(_){}
   const proj=await step("project",30000,async()=>{
