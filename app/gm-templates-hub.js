@@ -721,8 +721,29 @@
     var botLim=L.h-Math.round(14*kk);
     var maxH=Math.round(botLim-limit-Math.round(26*kk)-(L.ts.logo+L.ts.series*1.25));
     if(needH>maxH&&L.ts.cap>30){ L.ts.cap=Math.max(30,Math.round(L.ts.cap*.94)); guard++; continue }
-    L.card.h=Math.min(needH,Math.max(Math.round(L.ts.cap*1.6),maxH));
-    L.capY=Math.round(limit+L.card.h*0.5);
+    /* الكارت مرتكز على تحت وبيكبر لفوق: يكبر مع السطور، وياخد من منطقة الفيديو
+       (قرار المنتج) بس ما يغطيهاش كلها — سقفه ٣٠٪ جوّه الفيديو. */
+    var cardBot=botLim-Math.round(26*kk)-Math.round(L.ts.logo+L.ts.series*1.25);
+    var topMin=L.slot?Math.round(L.slot.y+L.slot.h*0.70):limit;
+    var availH=Math.max(Math.round(L.ts.cap*1.6), cardBot-topMin);
+    L.card.h=Math.min(needH,availH);
+    L.card.y=Math.round(cardBot-L.card.h);
+    L.capY=Math.round(L.card.y+Math.round(L.card.h*0.5));
+    try{
+      var wd=document.getElementById('gmCapWarn');
+      if(!wd){ wd=document.createElement('div'); wd.id='gmCapWarn';
+        wd.style.cssText='position:fixed;z-index:99999;max-width:230px;padding:10px 12px;border-radius:10px;background:#B3261E;color:#fff;font:600 13px/1.6 Tajawal,system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.45);direction:rtl;text-align:right;pointer-events:none;display:none';
+        document.body.appendChild(wd);
+      }
+      wd.textContent='النص طويل — قسّمه على كارتين';
+      if(needH>L.card.h+1){ var cvEl=document.getElementById('cv');
+        if(cvEl){ var rc=cvEl.getBoundingClientRect();
+          wd.style.left=Math.round(rc.left-10)+'px'; wd.style.top=Math.round(rc.top+rc.height*0.55)+'px';
+          wd.style.transform='translateX(-100%)'; wd.style.display='block';
+        }
+      } else wd.style.display='none';
+      window.__capTooLong=needH>L.card.h+1;
+    }catch(e){ try{ window.__capErr=String(e&&e.message||e) }catch(_e){} }
     L.logoY=Math.round(L.capY+L.card.h*0.5+Math.round(20*kk)+L.ts.logo*0.58);
     L.seriesY=Math.round(L.logoY+Math.round(30*kk));
     break;
