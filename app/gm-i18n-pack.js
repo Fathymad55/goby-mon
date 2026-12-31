@@ -1408,7 +1408,6 @@ window.GM_I18N_PACK = {
 window.GM_I18N_UNITS = [
   ['.pj-u', 'ع', 'W'],
   ['.pj-u', 'ط', 'H'],
-  ['.pj-u', 'ث', 's'],
   ['.gm-lb', 'ش', 'L'],
   ['.gm-lb', 'ي', 'R'],
 ];
@@ -3387,6 +3386,7 @@ window.GM_I18N_RULES = [
   for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
   var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
   var EXTRA = [
+  ['.pj-u', 'ث', 's'],
   ['^LUT اتضاف: (.*)$', 'LUT اتضاف: $1', 'LUT added: $1'],
   ['^WAV للمسار: (.*)$', 'WAV للمسار: $1', 'WAV for track: $1'],
   ['^آخر نسخة: (.*)$', 'آخر نسخة: $1', 'Latest version: $1'],
@@ -3847,4 +3847,21 @@ window.GM_I18N_RULES = [
   } catch (e) {}
   document.addEventListener('click', later, true);
   setInterval(mark, 2500);
+})();
+
+/* ==== delta: نص عربي جديد في الهيد (زر «اقفل الفراغات» + تلميحاته) ==== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var ADD = {
+  'اقفل الفراغات': 'Close the gaps',
+  'ث': 's',
+  'تحديد عنصر بلون أو بشكل، والماسك يشتغل في المعاينة والتصدير': 'Select an element by colour or shape; the mask works in preview and export',
+  'يزحلق الكليبات على كل مسار ويلزقهم ورا بعض — ترتيبهم مايتغيّرش': 'Slides the clips on each track together — their order does not change',
+  };
+  for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+  R.unshift(['^فراغ ([\\d.]+)ف \\(([\\d.]+) مللي ثانية\\) بين «(.+)» و«(.+)»$', 'فراغ $1ف ($2 مللي ثانية) بين «$3» و«$4»', 'Gap $1f ($2 ms) between «@3» and «@4»']);
+  R.unshift(['^فراغ ([\\d.]+)ث \\(([\\d.]+) مللي ثانية\\) بين «(.+)» و«(.+)»$', 'فراغ $1ث ($2 مللي ثانية) بين «$3» و«$4»', 'Gap $1s ($2 ms) between «@3» and «@4»']);
+  R.unshift(['^([\\d.]+)ف$', '$1ف', '$1f']);
+  R.unshift(['^([\\d.]+)ث$', '$1ث', '$1s']);
 })();
