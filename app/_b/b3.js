@@ -1246,16 +1246,25 @@ function wbPanel(add,g){
   <p class="ds-note">الأيقونات من Tabler Icons (MIT) — ${wbNames().length} أيقونة داخلية مربوطة بكلمات عربية. تراخيص المصادر في زرار «المصادر».</p>`});
  g.appendChild(box);
  const el=id=>box.querySelector("#"+id);
+ /* الترتيب: نص ← تقسيم ← إضافة. الزرار اللي لسه مش وقته بيتقفل بدل ما يدّي
+    رسالة تقول للمستخدم يعمل حاجة مش متاحة لسه. */
+ const syncBtns=()=>{
+  const hasTxt=!!el("wbTxt").value.trim();
+  el("wbSplit").disabled=!hasTxt;
+  el("wbAdd").disabled=!WBSCENES.length;
+ };
+ el("wbTxt").oninput=syncBtns;
  el("wbSplit").onclick=()=>{
   const txt=el("wbTxt").value.trim();
-  if(!txt)return toast("اكتب نص الأول");
+  if(!txt){syncBtns();return toast("اكتب نص الأول")}
   WBSCENES=wbAutoScenes(txt,+el("wbMax").value||95,+el("wbWps").value||2.4);
-  wbRenderList();
+  wbRenderList();syncBtns();
  };
  el("wbAdd").onclick=()=>{
-  if(!WBSCENES.length)return toast("قسّم المشاهد الأول");
+  if(!WBSCENES.length){syncBtns();return toast("قسّم المشاهد الأول")}
   wbAddClips(WBSCENES,{col:el("wbCol").value,hand:el("wbHand").checked,sc:+el("wbSc").value||.62});
  };
+ syncBtns();
  function wbRenderList(){
   const L=el("wbList");L.innerHTML="";
   WBSCENES.forEach((s,i)=>{

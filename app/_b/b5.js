@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.475";
+window.BUILD_VERSION="0.99.476";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -2610,7 +2610,10 @@ try{
   const t=e.target;
   if(t.closest("#insp")||t.closest("#audMix")||t.closest("#stPanel")||t.closest("#cm")){
    if(t.tagName==="INPUT"&&t.type!=="range"&&t.type!=="checkbox")return;
-   snap()}
+   snap();
+   /* نفس الشيء للسجل الموحّد: أي تعديل من لوحة الخصائص بياخد لقطة «قبل» الأول،
+      عشان Ctrl+Z يرجّعه لآخر قيمة بدل ما يشيل العنصر كله. */
+   try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
  },true);
  document.addEventListener("focusin",e=>{
   const t=e.target;
@@ -2627,6 +2630,10 @@ function snap(){
  hist.push(j);
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  redo=[];S.dirty=true;histUI()}
+/* سجل التراجع الموحّد: Ctrl+Z وزر التراجع بيروحوا لسجل gm-keys (HIST)،
+   فلازم كل تعديل على التايم لاين يتسجل فيه — قبل كده القص/التقسيم/المسح
+   ما كانوش بيتسجلوا، فأول تراجع كان بيرجّع حالة قديمة (أو مشروع تاني خالص). */
+function histCommit(){try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
 function redoStep(){if(!redo.length)return;hist.push(JSON.stringify({c:S.clips,t:S.tracks}));
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  restore(redo.pop());histUI()}
@@ -2867,11 +2874,119 @@ try{window.addLibFxClip=function(fx,start,dur,track){
  };
 }catch(e){}
 
+/* ================= محرك الحركة: دخول / أثناء العرض / خروج =================
+   قسم «الحركة» في لوحة خصائص العنصر بيكتب في c.mo، وده اللي بيقيّم الحركة
+   في مكان واحد (trState) فبتشتغل على كل أنواع العناصر: نص، شكل، ميديا، خلفية،
+   fx، code، studio. الحالة الناتجة بتتدمج مع الانتقالات والفيزياء زي ما هي. */
+const MO_FAM={
+ in:[["none","بدون"],["fade","تلاشي"],["slide","انزلاق"],["zoom","تكبير"],["rotate","دوران"],["blur","تمويه"],["bounce","ارتداد"],["flip","قلب"],["reveal","كشف"]],
+ during:[["none","بدون"],["pan","تحريك"],["zoom","تكبير/تصغير"],["rotate","دوران"],["shake","اهتزاز"],["opacity","شفافية"]],
+ out:[["none","بدون"],["fade","تلاشي"],["slide","انزلاق"],["zoom","تصغير"],["rotate","دوران"],["blur","تمويه"],["bounce","ارتداد"],["flip","قلب"],["reveal","كشف"]]
+};
+const MO_MOVES={
+ in:{
+  fade:[["fade","تلاشي"],["fadeUp","تلاشي وصعود"],["fadeDown","تلاشي وهبوط"]],
+  slide:[["slideSmooth","انزلاق ناعم"],["slideLinear","انزلاق خطي"],["slideBounce","انزلاق مرتد"]],
+  zoom:[["zoomIn","تكبير للداخل"],["zoomOutIn","تصغير للداخل"],["zoomBlur","تكبير ضبابي"]],
+  rotate:[["rotCW","دوران مع العقارب"],["rotCCW","دوران عكس العقارب"],["spinIn","لفة كاملة"]],
+  blur:[["blurFade","ظهور ضبابي"],["blurZoom","تكبير ضبابي"]],
+  bounce:[["dropBounce","سقوط مرتد"],["popBounce","ظهور مرتد"]],
+  flip:[["flipH","قلب أفقي"],["flipV","قلب رأسي"]],
+  reveal:[["wipeR","كشف من اليمين"],["wipeL","كشف من الشمال"],["wipeU","كشف من فوق"],["wipeD","كشف من تحت"]]
+ },
+ during:{
+  pan:[["panR","تحريك لليمين"],["panL","تحريك لليسار"],["panU","تحريك لأعلى"],["panD","تحريك لأسفل"]],
+  zoom:[["zoomSlowIn","تكبير بطيء"],["zoomSlowOut","تصغير بطيء"],["zoomPulse","نبض"]],
+  rotate:[["rotSlow","دوران بطيء"],["rotTilt","ميل وأرجحة"]],
+  shake:[["shake","اهتزاز"],["float","طفو"],["bob","نط"],["wave","موجة"]],
+  opacity:[["fadePulse","نبض الشفافية"],["flicker","وميض"]]
+ }
+};
+MO_MOVES.out=MO_MOVES.in;
+/* الحركات اللي بتتكرر (لها وقت لفة وعدد لفات) مقابل اللي بتتمرة واحدة على طول الكليب */
+const MO_LOOPY={during:{shake:1,opacity:1}};
+const MO_DIRTYPES={in:{slide:1,reveal:1},out:{slide:1,reveal:1},during:{pan:1}};
+function moNew(){return{on:true,
+ in:{type:"none",move:"fade",dir:"r",power:1,dur:.6},
+ during:{type:"none",move:"zoomSlowIn",dir:"r",zoom:1.15,rot:3,op:.6,turn:3,delay:0,loops:0,forever:false},
+ out:{type:"none",move:"fade",dir:"r",power:1,dur:.6}}}
+function moDef(c){if(!c.mo)c.mo=moNew();const m=c.mo,d=moNew();
+ ["in","during","out"].forEach(k=>{m[k]=Object.assign({},d[k],m[k]||{})});if(m.on===undefined)m.on=true;return m}
+/* مرحلة واحدة: p=1 يعني العنصر ظاهر طبيعي، p=0 يعني مخفي/بره مكانه.
+   الدخول بيمشي p من 0 لـ1، والخروج بيستخدم نفس الدالة بـp = المتبقي/المدة. */
+function moStage(fam,mv,dir,k,p){
+ const o={},EO=x=>1-Math.pow(1-clamp(x),3),EB=x=>{const c1=1.70158,c3=c1+1,q=clamp(x)-1;return 1+c3*q*q*q+c1*q*q};
+ const e=EO(p),dirv=dir==="l"?[-1,0]:dir==="u"?[0,-1]:dir==="d"?[0,1]:[1,0];
+ if(fam==="fade"){o.a=e;if(mv==="fadeUp")o.ty=(1-e)*.09*k;else if(mv==="fadeDown")o.ty=-(1-e)*.09*k}
+ else if(fam==="slide"){const t=mv==="slideLinear"?p:(mv==="slideBounce"?EB(p):e),r=1-t;
+  o.a=clamp(p*2.6);o.tx=dirv[0]*r*.35*k;o.ty=dirv[1]*r*.35*k}
+ else if(fam==="zoom"){
+  if(mv==="zoomOutIn"){o.a=p;o.s=1.6-.6*e}
+  else if(mv==="zoomBlur"){o.a=p;o.s=1.8-.8*e;o.blur=(1-p)*26*k}
+  else{o.a=clamp(p*2.2);o.s=.4+.6*e}}
+ else if(fam==="rotate"){const tot=mv==="spinIn"?2*Math.PI:(mv==="rotCCW"?-.7:.7);
+  o.a=clamp(p*2.2);o.rot=(1-e)*tot*k;o.s=.85+.15*e}
+ else if(fam==="blur"){o.a=clamp(p*1.6);o.blur=(1-e)*28*k;if(mv==="blurZoom")o.s=1.6-.6*e}
+ else if(fam==="bounce"){
+  if(mv==="popBounce"){o.a=clamp(p*4);o.s=Math.max(0,EB(p))}
+  else{o.a=clamp(p*4);o.ty=-(1-EB(p))*.35*k}}
+ else if(fam==="flip"){
+  o.a=clamp(p*3);
+  if(mv==="flipV")o.sy=Math.max(.02,Math.abs(Math.cos((1-e)*Math.PI/2)));
+  else o.sx=Math.max(.02,Math.abs(Math.cos((1-e)*Math.PI/2)))}
+ else if(fam==="reveal"){const w1=e;
+  if(mv==="wipeL")o.rects=[[0,0,w1,1]];
+  else if(mv==="wipeU")o.rects=[[0,0,1,1-w1]];
+  else if(mv==="wipeD")o.rects=[[0,0,1,w1]];
+  else o.rects=[[1-w1,0,w1,1]]}
+ return o;
+}
+function moEval(c,lt,w,h){
+ const m=c.mo;if(!m||m.on===false)return null;
+ const o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,rects:null};
+ const add=r=>{if(!r)return;if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx*w;if(r.ty)o.ty+=r.ty*h;
+  if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;
+  if(r.rects)o.rects=(r.rects[0][2]>1||r.rects[0][3]>1)?r.rects.map(q=>[q[0]*w,q[1]*h,q[2]*w,q[3]*h]):null};
+ const i=m.in||{};
+ if(i.type&&i.type!=="none"){const dd=Math.max(.05,i.dur||.6);if(lt<dd)add(moStage(i.type,i.move,i.dir,i.power??1,clamp(lt/dd)))}
+ const ou=m.out||{};
+ if(ou.type&&ou.type!=="none"){const dd=Math.max(.05,ou.dur||.6),rem=c.dur-lt;if(rem<dd)add(moStage(ou.type,ou.move,ou.dir,ou.power??1,clamp(rem/dd)))}
+ const d=m.during||{};
+ if(d.type&&d.type!=="none"){
+  const t0=lt-(d.delay||0);
+  if(t0>0){
+   const turn=Math.max(.2,d.turn||3),loopy=!!MO_LOOPY.during[d.type];
+   const span=loopy?(d.forever?Infinity:turn*Math.max(1,d.loops||1)):Math.max(.1,c.dur);
+   if(!(loopy&&!d.forever&&d.loops>0&&t0>=span)){
+    const ph=(t0%turn)/turn,q=clamp(t0/span),k=1;
+    const z=Math.max(.2,d.zoom??1.15),rd=(d.rot??3)*Math.PI/180,op=clamp(d.op??.6);
+    const dirv=d.dir==="l"?[-1,0]:d.dir==="u"?[0,-1]:d.dir==="d"?[0,1]:[1,0];
+    if(d.type==="pan"){o.s*=z;o.tx+=dirv[0]*(q-.5)*(z-1)*w;o.ty+=dirv[1]*(q-.5)*(z-1)*h}
+    else if(d.type==="zoom"){
+     if(d.move==="zoomSlowOut")o.s*=1+(z-1)*(1-q);
+     else if(d.move==="zoomPulse")o.s*=1+(z-1)*(.5-.5*Math.cos(ph*Math.PI*2));
+     else o.s*=1+(z-1)*q}
+    else if(d.type==="rotate"){
+     if(d.move==="rotTilt")o.rot+=Math.sin(ph*Math.PI*2)*rd;
+     else o.rot+=rd*q*Math.PI*2}
+    else if(d.type==="shake"){
+     if(d.move==="shake"){o.tx+=Math.sin(ph*Math.PI*6)*.012*w;o.ty+=Math.cos(ph*Math.PI*5.4)*.012*h}
+     else if(d.move==="float")o.ty+=Math.sin(ph*Math.PI*2)*.014*h;
+     else if(d.move==="bob")o.ty+=Math.abs(Math.sin(ph*Math.PI))*.02*h;
+     else{o.tx+=Math.sin(ph*Math.PI*2)*.012*w;o.ty+=Math.cos(ph*Math.PI*2)*.008*h}}
+    else if(d.type==="opacity"){
+     if(d.move==="flicker")o.a*=Math.sin(ph*Math.PI*12)>-.2?1:Math.max(.1,1-op);
+     else o.a*=clamp(1-op*(.5-.5*Math.cos(ph*Math.PI*2)))}}
+  }}
+ return o;
+}
 function trState(c,t,w,h){const lt=t-c.start;let o={a:1,tx:0,ty:0,s:1,sx:1,sy:1,rot:0,blur:0,clip:null,rects:null,circ:null};
  const merge=r=>{if(r.a!==undefined)o.a*=r.a;if(r.tx)o.tx+=r.tx;if(r.ty)o.ty+=r.ty;if(r.s)o.s*=r.s;if(r.sx)o.sx*=r.sx;if(r.sy)o.sy*=r.sy;if(r.rot)o.rot+=r.rot;if(r.blur)o.blur+=r.blur;if(r.clip)o.clip=r.clip;if(r.rects)o.rects=r.rects;if(r.circ!==undefined)o.circ=r.circ};
  if(c.p&&c.p.a12&&window.A12){const r=A12.eval(c.p.a12,lt);merge({tx:r.tx*w,ty:r.ty*h,sx:r.sx,sy:r.sy,s:r.s,rot:r.rot,a:r.a})}
  if(c.trIn!=="none"&&lt<c.trD)merge(TRANS[c.trIn].f(clamp(lt/c.trD),w,h,t));
- const rem=c.dur-lt;if(c.trOut!=="none"&&rem<c.trD)merge(TRANS[c.trOut].f(clamp(rem/c.trD),w,h,t));return o}
+ const rem=c.dur-lt;if(c.trOut!=="none"&&rem<c.trD)merge(TRANS[c.trOut].f(clamp(rem/c.trD),w,h,t));
+ try{const _mo=moEval(c,lt,w,h);if(_mo)merge(_mo)}catch(e){}
+ return o}
 function drawClip(ctx,c,t,w,h,dt){
  c=(window.KFX&&KFX.apply(c,t))||c;
  const tr=t+(dt||0),lt=tr-c.start,ltr=t-c.start,P=c.kf?Object.assign({},c.p,kfP(c,lt)):c.p,px=(P.x??.5)*w,py=(P.y??.5)*h,o=trState(c,tr,w,h);
@@ -2944,14 +3059,27 @@ function chroma(x,w,h,col,tol,soft){const d=x.getImageData(0,0,w,h),a=d.data,kr=
  for(let i=0;i<a.length;i+=4){const [pb,pr]=cb(a[i],a[i+1],a[i+2]),dd=Math.hypot(pb-kcb,pr-kcr);
   if(dd<T)a[i+3]=0;else if(dd<T+Sf){const f=(dd-T)/Sf;a[i+3]*=f;const sp=1-f;if(a[i+1]>a[i]&&a[i+1]>a[i+2])a[i+1]=Math.max(a[i],a[i+2])*sp+a[i+1]*(1-sp)}}
  x.putImageData(d,0,0)}
+/* ===== سحب رأس التشغيل: المعاينة تتنقل مع المؤشر =====
+   المشكلة اللي المستخدم شافها: وهو بيسحب المؤشر، الفيديو ما بيتنقلش معاه؛ ولما يسيب
+   الماوس المعاينة تفضل على فريم قديم لحد ما يدوس تشغيل. السببين:
+   1) syncVideo كان بيحارس بـ !v.seeking، فلما الـseek يتأخر (فيديو 1080p أو أكتر)
+      ما كانش بيطلب الزمن الجديد خالص، والكليب يفضل واقف على فريم قديم.
+   2) مكانش في مكان تمسك منه رأس التشغيل غير شريط المسطرة الرفيع؛ السحب على
+      التايم لاين نفسه كان بيعمل تحديد/بان والمؤشر ما بيتحركش. */
+function vFrameHook(v){
+ if(v.__vfh||!v.requestVideoFrameCallback)return;v.__vfh=1;
+ try{v.requestVideoFrameCallback(function(){v.__vfh=0;try{_rSig="";if(!S.playing)req()}catch(e){}})}catch(e){}
+}
 function syncVideo(v,c,lt){const sp=c.p.speed||1;v.playbackRate=sp;v.muted=!!c.p.mute;v.volume=clamp((c.kf&&c.kf.vol?kfVal(c,"vol",lt):(c.p.vol??1))*fadeG(c,lt));
  if(c.p.rev){if(!v.paused)v.pause();const wr=(c.p.in||0)+Math.max(0,c.dur-lt)*sp;if(Math.abs(v.currentTime-wr)>.03&&!v.seeking)v.currentTime=wr;return}
  const want=lt*sp+(c.p.in||0);
- if(S.playing){if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();
-  if(Math.abs(v.currentTime-want)>.03&&!v.seeking){v.currentTime=want;
-   /* بعد ما الـseek يخلص اطلب رسمة تانية: قبل كده المعاينة كانت تفضل واقفة على الفريم القديم */
-   if(!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}
-  else if(v.seeking&&!v.__skHook){v.__skHook=1;v.addEventListener("seeked",function(){try{_rSig="";req()}catch(e){}})}}}
+ if(S.playing){v.__wantT=null;if(v.paused){v.currentTime=want;v.play().catch(()=>{})}}else{if(!v.paused)v.pause();
+  /* بنطلب آخر زمن مطلوب مش آخر زمن وصل له الفيديو: لو فيه seek شغّال، طلب زمن جديد
+     بيلغي القديم ويروح للأحدث — وده بالظبط اللي محتاجه السحب. الحارس القديم
+     (!v.seeking) كان بيخلّي الفيديو يقف مكانه طول ما هو مشغول بالـseek. */
+  const prev=v.__wantT;
+  const need=(prev==null)?(Math.abs(v.currentTime-want)>.03):(Math.abs(prev-want)>1/120);
+  if(need){v.__wantT=want;try{v.currentTime=want}catch(e){}vFrameHook(v)}}}
 
 const RTLRE=/[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/,LTRRE=/[A-Za-z\u00C0-\u024F]/;
 function capDir(s){if(RTLRE.test(s))return"rtl";if(LTRRE.test(s))return"ltr";return null}
@@ -3185,6 +3313,7 @@ function staticScene(){
    if(c.kf&&Object.keys(c.kf).length){_statV=false;break}
    const p=c.p||{};
    if(p.anim||p.motion||p.fx||p.filt||p.kenburns||p.typewriter||p.auto){_statV=false;break}
+   if(c.mo&&c.mo.on!==false&&((c.mo.in&&c.mo.in.type!=="none")||(c.mo.out&&c.mo.out.type!=="none")||(c.mo.during&&c.mo.during.type!=="none"))){_statV=false;break}
    if(c.filt&&c.filt!=="none"){_statV=false;break}
   }
  }catch(e){_statV=false}
@@ -3216,7 +3345,7 @@ function renderNow(){
     أعلى الكليب) مش هنا — وجودها كان هيدفع تمن أداء على الفاضي. */
  let _clipSig="";try{if(!S.playing){const _a=[];for(const c of S.clips){if(S.t>=c.start-.001&&S.t<=c.start+c.dur+.001)_a.push(c.id+":"+_sj(c.p)+":"+_sj(c.st&&c.st.params)+":"+_sj(c.kf)
   +":"+c.start+","+c.dur+","+c.track+":"+(c.filt||"")+":"+(c.trIn||"")+":"+(c.trOut||"")+":"+(c.trD||"")
-  +":"+(c.pal||0)+":"+(c.text==null?"":c.text)+":"+_sj(c.matte)+":"+_sj(c.fx)+":"+_sj(c.g)
+  +":"+(c.pal||0)+":"+(c.text==null?"":c.text)+":"+_sj(c.matte)+":"+_sj(c.fx)+":"+_sj(c.g)+":"+_sj(c.mo)
   +":"+_sj(c.camK3)+":"+(c.cam3Own?1:0))}
   _clipSig=_sigHash(_a.join(";"))}}catch(e){}
  /* حالة المسارات كمان: عين المسار وسولو وشفافيته ودمجه بيغيّروا الفريم من غير ما يغيّروا كليب. */
@@ -3282,7 +3411,7 @@ function loop(){raf=requestAnimationFrame(()=>{if(!S.playing)return;S.t=tStart+(
  movePH(); /* الخيط بيتحرك كل فريم، مش مع إعادة الرسم */
  if(performance.now()-(S._lr||0)<1000/FPS()-3){loop();return}S._lr=performance.now();renderNow();followPH();fpsN++;if(performance.now()-fpsT>1000){$("#fps").textContent=fpsN+" fps";fpsN=0;fpsT=performance.now()}loop()})}
 let _lthT=0;
-function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}req();
+function seek(t){S.t=clamp(t,0,S.dur);if(S.playing){tStart=S.t;t0=performance.now();startAudio()}try{movePH()}catch(e){}req();
  clearTimeout(_lthT);_lthT=setTimeout(()=>{try{layerThumbs()}catch(e){}try{prewarmAt(S.t)}catch(e){}},220)}
 /* تسخين الفيديو عند رأس التشغيل: من غير كده أول دوسة play بتستنى
    seek + تحميل الفريم (readyState=1) فالمعاينة بتفضل واقفة ~١٠٠-١٥٠ مللي. */
@@ -3373,8 +3502,9 @@ function clipBadges(c){
  const sp=P.speed||1;if(Math.abs(sp-1)>0.01)add("×"+sp,"#fdba74","سرعة "+sp+"×");
  if(c.kf&&Object.keys(c.kf).length)add("◆","#c4b5fd","كي فريمات: "+Object.keys(c.kf).length+" خاصية");
  if(P.fi||P.fo)add("تلاشي","#93c5fd","تلاشي داخلي/خارجي");
- if(c.trIn&&c.trIn!=="none")add("دخول","#67e8f9","انتقال دخول");
- if(c.trOut&&c.trOut!=="none")add("خروج","#67e8f9","انتقال خروج");
+ const _tn=k=>String((typeof TRANS!=="undefined"&&TRANS[k]&&TRANS[k].n)||k);
+ if(c.trIn&&c.trIn!=="none")add("⇢ "+_tn(c.trIn).slice(0,9),"#67e8f9","انتقال دخول: "+_tn(c.trIn));
+ if(c.trOut&&c.trOut!=="none")add(_tn(c.trOut).slice(0,9)+" ⇠","#67e8f9","انتقال خروج: "+_tn(c.trOut));
  if(c.type==="media"&&P.rev)add("عكس","#fca5a5","الفيديو معكوس");
  if(!b.length)return "";
  return `<div class="bdgs">${b.slice(0,4).join("")}${b.length>4?`<i class="bdg2" style="background:#9fb0c8">+${b.length-4}</i>`:""}</div>`;
@@ -3752,6 +3882,8 @@ function movePH(){
  const x=tX(S.t);
  e.style.transform="translateX("+x+"px)";
  e.dataset.x=String(x);e.dataset.t=String(Math.round(S.t*1000)/1000);
+ /* منطقة مسك الخيط بتتحرك معاه — من غيرها السحب على التايم لاين ما بيوصلش للخيط */
+ try{const g=phGrabEl();if(g)g.style.transform="translateX("+x+"px)"}catch(_e){}
 }
 // scrollLeft is negative in an RTL scroller, but tX/cL are measured from
 // the physical left edge of the timeline. Keep UI calculations in that space.
@@ -3780,7 +3912,48 @@ function revealClip(c){
 }
 // scrub on ruler
 function scrubFrom(e){const r=inner.getBoundingClientRect();seek(xT(e.clientX-r.left))}
-$("#ruler").addEventListener("pointerdown",e=>{e.preventDefault();try{$("#ruler").setPointerCapture(e.pointerId)}catch(_e){}scrubFrom(e);const mv=ev=>scrubFrom(ev),up=()=>{$("#ruler").removeEventListener("pointermove",mv);$("#ruler").removeEventListener("pointerup",up)};$("#ruler").addEventListener("pointermove",mv);$("#ruler").addEventListener("pointerup",up)});
+/* ===== رأس التشغيل: سحب من المسطرة ومن الخيط نفسه ===== */
+let SCRUB=0;
+function scrubOn(){SCRUB=1;window.__SCRUB=1;try{if(typeof TLDRAG!=="undefined")TLDRAG=1}catch(e){}}
+function scrubOff(){
+ if(!SCRUB)return;SCRUB=0;window.__SCRUB=0;try{if(typeof TLDRAG!=="undefined")TLDRAG=0}catch(e){}
+ /* آخر فريم بالظبط عند الإفلات: بنطلب زمن المؤشر في كل فيديو تحت الخيط وبنفرد رسمة،
+    فالمعاينة تتحدّث من غير ما المستخدم يدوس تشغيل. */
+ try{for(const c of (S.clips||[])){
+  if(c.type!=="media")continue;const el=c.el;if(!el||el.tagName!=="VIDEO")continue;
+  const lt=S.t-c.start;if(lt<-0.001||lt>c.dur+0.001)continue;
+  const want=Math.max(0,lt*((c.p&&c.p.speed)||1)+((c.p&&c.p.in)||0));
+  el.__wantT=want;try{el.currentTime=want}catch(e){}
+ }}catch(e){}
+ try{_rSig=""}catch(e){}
+ try{req()}catch(e){}
+}
+function scrubBind(el){
+ if(!el||el.__scrubBound)return;el.__scrubBound=1;
+ el.addEventListener("pointerdown",e=>{
+  if(e.button!=null&&e.button!==0)return;
+  e.preventDefault();e.stopPropagation();
+  try{el.setPointerCapture(e.pointerId)}catch(_e){}
+  scrubOn();scrubFrom(e);
+  const mv=ev=>{ev.preventDefault();scrubFrom(ev)};
+  const up=()=>{el.removeEventListener("pointermove",mv);el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);scrubOff()};
+  el.addEventListener("pointermove",mv);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+ },{passive:false});
+}
+scrubBind($("#ruler"));
+/* خيط رأس التشغيل: منطقة مسك رفيعة فوق كل التايم لاين (مش المسطرة بس) — قبل كده كان
+   pointer-events:none فالسحب تحته كان بيعمل تحديد/بان والمؤشر ما بيتحركش. */
+function phGrabEl(){
+ let g=document.getElementById("phgrab");
+ if(g&&g.isConnected)return g;
+ g=document.createElement("div");g.id="phgrab";
+ g.style.cssText="position:absolute;top:0;bottom:0;left:0;width:11px;margin-left:-5px;z-index:55;cursor:ew-resize;background:transparent;touch-action:none";
+ const host=document.getElementById("inner");
+ if(host)host.appendChild(g);
+ scrubBind(g);
+ return g;
+}
+try{phGrabEl()}catch(e){}
 // clip drag / resize with snapping
 lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}catch(_e){}const el0=e.target.closest(".clip");
  if(el0){const c0=clipById(el0.dataset.id);const tr0=c0&&S.tracks.find(t=>t.id===c0.track);
@@ -3815,22 +3988,22 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=(ev)=>{if(ev.pointerId!==e.pointerId)return;TLDRAG=0;TLPEND=0;window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
   if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
-  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req()};
+  if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req();histCommit()};
  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
 sc.addEventListener("wheel",e=>{if(e.ctrlKey){e.preventDefault();S.fitTL=false;S.zoom=clamp(S.zoom*(e.deltaY<0?1.15:.87),1,300);$("#zoom").value=S.zoom;buildTL()}},{passive:false});
 function delSel(){let L=mselList();if(!L.length)return;
  const lk=L.filter(c=>{const t=S.tracks.find(x=>x.id===c.track);return !!(t&&t.lock)});
  if(lk.length){L=L.filter(c=>!lk.includes(c));toast(lk.length+(lk.length===1?" عنصر في طبقة مقفولة — افتح القفل الأول":" عناصر في طبقات مقفولة — افتح القفل الأول"))}
- if(!L.length)return;snap();const _dt=L.map(x=>x.track);S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];tlTouch(_dt);buildTL();insp();req()}
+ if(!L.length)return;snap();const _dt=L.map(x=>x.track);S.clips=S.clips.filter(x=>!L.includes(x));S.sel=null;S.msel=[];tlTouch(_dt);buildTL();insp();req();histCommit()}
 function split(){const c=sel();if(!c||S.t<=c.start+.05||S.t>=c.start+c.dur-.05)return toast("حط المؤشر داخل العنصر");snap();const n={...c,p:{...c.p},id:S.uid++};
- n.start=S.t;n.dur=c.start+c.dur-S.t;if(c.type==="media")n.p.in=(c.p.in||0)+(S.t-c.start);c.dur=S.t-c.start;n.trIn="none";c.trOut="none";S.clips.push(n);S.sel=n.id;buildTL();insp();req()}
-function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req()}
+ n.start=S.t;n.dur=c.start+c.dur-S.t;if(c.type==="media")n.p.in=(c.p.in||0)+(S.t-c.start);c.dur=S.t-c.start;n.trIn="none";c.trOut="none";S.clips.push(n);S.sel=n.id;buildTL();insp();req();histCommit()}
+function ripple(){const c=sel();if(!c)return;snap();const d=c.dur,e=c.start+c.dur;S.clips=S.clips.filter(x=>x!==c);S.clips.forEach(x=>{if(x.track===c.track&&x.start>=e-.001)x.start-=d});S.sel=null;buildTL();insp();req();histCommit()}
 function trimTo(side){const c=sel();if(!c)return;if(S.t<=c.start||S.t>=c.start+c.dur)return toast("حط المؤشر داخل العنصر");snap();
- if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req()}
+ if(side==="l"){const d=S.t-c.start;c.start=S.t;c.dur-=d;if(c.type==="media"||c.type==="audio")c.p.in=(c.p.in||0)+d*(c.p.speed||1)}else c.dur=S.t-c.start;buildTL();insp();req();histCommit()}
 function dup(){const L=mselList();if(!L.length)return;snap();const made=[];
  for(const c of L){const n={...c,p:{...c.p},id:S.uid++,start:c.start+c.dur};S.clips.push(n);made.push(n.id);S.dur=Math.max(S.dur,Math.ceil(n.start+n.dur))}
- S.msel=made;S.sel=made[0];buildTL();req();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
+ S.msel=made;S.sel=made[0];buildTL();req();histCommit();toast(L.length>1?"اتنسخ "+L.length+" عنصر":"نسخة فوق الأصل في نفس المكان")}
 function undo(){if(!hist.length)return;redo.push(JSON.stringify({c:S.clips,t:S.tracks}));restore(hist.pop());histUI()}
 function restore(js){const old=S.clips,o2=JSON.parse(js);S.tracks=o2.t;S.clips=o2.c.map(c=>{const o=old.find(x=>x.id===c.id);if(o){c.el=o.el;c.buf=o.buf}return c});buildTL();insp();req()}
 $("#bUndo").onclick=undo;$("#bRedo").onclick=()=>redoStep();
@@ -3847,7 +4020,7 @@ $("#bSplit").onclick=split;$("#bDup").onclick=dup;$("#bDel").onclick=delSel;
 /* شريط التايم لاين: أربعة أزرار أساسية ظاهرة (مسار، مسار صوت، قص، مغناطيس، نص) والباقي مطوي ورا «⋯» */
 try{
  const _bt=document.getElementById("bText");
- if(_bt)_bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
+ if(_bt)_bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}});try{histCommit()}catch(e){}};
  const _tm=document.getElementById("tlMore"),_tr=document.getElementById("tlRest");
  if(_tm&&_tr)_tm.onclick=()=>{const h=_tr.classList.toggle("hide");_tm.setAttribute("aria-expanded",h?"false":"true")};
  /* شريط التايم لاين: الأربعة الأساسية الأول وبالاسم، والباقي مطوي ورا «⋯».
@@ -3858,32 +4031,40 @@ try{
  if(bar){
   let bt=document.getElementById("bText");
   if(!bt){bt=document.createElement("button");bt.id="bText";bt.textContent="نص";bt.title="إضافة نص عند المؤشر";bar.appendChild(bt)}
-  bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}})};
+  bt.onclick=()=>{addClip({type:"text",track:"text",text:"اكتب نصك هنا",start:Math.max(0,S.t||0),dur:S.defDur||5,p:{size:90,col:"#ffffff",x:.5,y:.5}});try{histCommit()}catch(e){}};
   if(!bt.classList.contains("ib")){bt.classList.add("ib");const sp=document.createElement("span");sp.className="tlb";sp.textContent="نص";bt.textContent="";bt.appendChild(sp)}
-  const CORE=["bAddV","bAddA","bSplit","bSnapT","bText"];
-  const VIEW=["bZo","bZi","bFit","bKeys"];
-  CORE.forEach((id,i)=>{const b=document.getElementById(id);if(b){b.style.order=String(i+1);b.classList.add("tlCoreBtn")}});
-  let more=document.getElementById("tlMore");
-  if(!more){more=document.createElement("button");more.id="tlMore";more.textContent="⋯";more.title="بقية أدوات التايم لاين";bar.appendChild(more)}
-  more.style.order="6";
-  VIEW.forEach(id=>{const b=document.getElementById(id);if(b)b.style.order="30"});
-  const z=document.getElementById("zoom");if(z)z.style.order="31";
-  const cnt=document.getElementById("cnt");if(cnt)cnt.style.order="32";
-  const sp2=bar.querySelector("span[style*='flex:1']");if(sp2)sp2.style.order="20";
-  let collapsed=true;
-  const apply=()=>{
-   [...bar.children].forEach(el=>{
-    if(el.tagName!=="BUTTON")return;
-    if(CORE.includes(el.id)||VIEW.includes(el.id)||el.id==="tlMore")return;
-    el.classList.toggle("tlHide",collapsed);
-    el.style.order=String(10+(+el.dataset.ord||0));
-   });
-   more.textContent=collapsed?"⋯":"‹";
-   more.setAttribute("aria-expanded",collapsed?"false":"true");
-  };
-  more.onclick=()=>{collapsed=!collapsed;apply()};
-  apply();
-  bar.addEventListener("click",e=>{if(e.target&&e.target.tagName==="BUTTON")setTimeout(apply,0)});
+  /* شريط التايم لاين زي كمتازيا: قص · مسح · إضافة مسار · زوم — وبس.
+    أي أداة تانية مكانها الكليك يمين على التايم لاين (مجموعات وفواصل)،
+    ومفيش أمر متكرر في مكانين. */
+ const KEEP=["bAddV","bAddA","bSplit","bDel","bZo","bZi","zoom","bFit"];
+ /* الموديولات بتضيف أزرارها بعد التحميل، فبنعيد التطبيق على أي تغيير في الشريط */
+ const enforce=()=>{
+  [...bar.children].forEach(el=>{
+   if(el.tagName!=="BUTTON"&&el.tagName!=="INPUT")return;
+   if(KEEP.includes(el.id)||el.id==="tlInfo")return;
+   el.classList.add("tlGone");
+   el.style.setProperty("display","none","important");
+  });
+  const m=document.getElementById("tlMore");if(m)m.style.setProperty("display","none","important");
+  const c=document.getElementById("cnt");if(c)c.style.setProperty("display","none","important");
+ };
+ enforce();
+ try{if(!window.__tlBarObs){window.__tlBarObs=1;new MutationObserver(()=>enforce()).observe(bar,{childList:true,subtree:false})}}catch(e){}
+ setTimeout(enforce,600);setTimeout(enforce,1600);setTimeout(enforce,4000);
+ KEEP.forEach((id,i)=>{const b=document.getElementById(id);if(b){b.style.order=String(i+1);b.classList.add("tlCoreBtn")}});
+ let info=document.getElementById("tlInfo");
+ if(!info){info=document.createElement("span");info.id="tlInfo";
+  info.style.cssText="order:40;margin-inline-start:auto;display:inline-flex;align-items:center;gap:10px;font:700 11.5px/1 Cairo,system-ui,sans-serif;color:#9aa3b2;white-space:nowrap;padding:0 4px";
+  info.innerHTML='<span id="tlInfoT" style="color:#e6e9ef;font-variant-numeric:tabular-nums">00:00.00</span><span id="tlInfoN">0 عنصر</span><span id="tlInfoZ">100%</span>';
+  bar.appendChild(info)}
+ const upd=()=>{try{
+  const t=Math.max(0,+S.t||0),m=Math.floor(t/60),sec=t-m*60;
+  const a=document.getElementById("tlInfoT");if(a)a.textContent=String(m).padStart(2,"0")+":"+sec.toFixed(2).padStart(5,"0");
+  const n=document.getElementById("tlInfoN");if(n){const k=(S.clips||[]).length;n.textContent=k+(k===1?" عنصر":" عنصر")}
+  const z=document.getElementById("tlInfoZ");if(z)z.textContent=Math.round((+S.zoom||0))+"%";
+ }catch(e){}};
+ upd();setInterval(upd,250);
+ try{if(!window.__tlInfoHooked){window.__tlInfoHooked=1;["seek","buildTL","insp","req"].forEach(()=>{});}}catch(e){}
  }
 }catch(e){}
 const _li=document.getElementById("leImp");
@@ -4013,8 +4194,20 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  el.querySelectorAll("[data-f],[data-p]").forEach(i=>{const ev=i.tagName==="SELECT"||i.type==="number"?"onchange":"oninput";i[ev]=()=>{let v=i.type==="checkbox"?i.checked:(i.type==="number"||i.type==="range"?+i.value:i.value);if(i.dataset.f==="pal")v=+v;
   if(i.dataset.f)c[i.dataset.f]=v;
   else if(i.dataset.p==="sw100"){c.p.sw=Math.max(0,Math.min(100,v))/100*0.4;if(v>0&&!c.p.stroke)c.p.stroke="#000000";if(v===0)delete c.p.stroke}
+  else if(i.dataset.p==="speed"){
+   /* كمتازيا: السرعة بتغيّر طول الكليب على التايم لاين، مش التشغيل بس.
+      نفس معادلة spd(): المدة الجديدة = القديمة × (السرعة القديمة ÷ الجديدة). */
+   const oldSp=c.p.speed||1,nSp=clamp(v,.25,8);
+   if(Math.abs(nSp-oldSp)>1e-6){
+    c.p.speed=nSp;
+    c.dur=Math.max(.1,Math.round(c.dur*oldSp/nSp*1000)/1000);
+    try{histCommit()}catch(e){}
+   }
+   buildTL();
+  }
   else c.p[i.dataset.p]=v;
-  if(i.dataset.p==="text")c.text=v;if(i.dataset.p==="font")preloadFont(v);if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()}});
+  if(i.dataset.p==="text")c.text=v;if(i.dataset.p==="font")preloadFont(v);if(i.dataset.f==="start"||i.dataset.f==="dur")buildTL();req()};
+  i.addEventListener("change",()=>{try{histCommit()}catch(e){}});});
  if(c.type==="media"&&window.GRADE){
   const glab={ex:"gvEx",ct:"gvCt",sa:"gvSa",gm:"gvGm",tp:"gvTp",tn:"gvTn",li:"gvLi",ga:"gvGa",vg:"gvVg"};
   el.querySelectorAll("[data-g]").forEach(i=>{i.oninput=()=>{c.g=c.g||{};c.g[i.dataset.g]=+i.value;const b=$("#"+glab[i.dataset.g]);if(b)b.textContent=(+i.value).toFixed(i.dataset.g==="li"?3:2);req()};i.onchange=()=>{S.dirty=true;req()}});
@@ -4163,6 +4356,10 @@ function _thumbDraw(list,budget){
  const t0=performance.now();let j=0;
  for(;j<list.length;j++){
   if(j&&performance.now()-t0>budget)break;
+  /* بلاطة اتشالت من الشاشة (التاب اتغيّر أو الشبكة اتبنت تاني) مش محتاجة مصغّر.
+     تاب الانتقالات بيعمل ٧٣١ بلاطة و٧٣١ مهمة رسم، وبعد إعادة البناء يفضل
+     ٦٨٣ منهم بيتحسبوا على الفاضي وبيأخّروا التاب اللي المستخدم فاتحه. */
+  if(list[j]&&list[j][0]&&list[j][0].isConnected===false)continue;
   try{list[j][1](list[j][0].getContext("2d"),96)}catch(e){}
  }
  return j;
@@ -4182,7 +4379,7 @@ function _thumbFlush(){_thumbTimer=0;if(!_thumbQ||!_thumbQ.length){_thumbQ=null;
  /* مصغّر واحد ممكن ياخد 84 مللي — بنأجّل الدفعة كلها لو المستخدم لسه بيدوس */
  if(window.__GM_URG&&window.__GM_URG()){_thumbTimer=setTimeout(_thumbFlush,150);return}
  const t0=performance.now();
- while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();try{it[1](it[0].getContext("2d"),96)}catch(e){}}
+ while(_thumbQ.length&&performance.now()-t0<12){const it=_thumbQ.shift();if(it&&it[0]&&it[0].isConnected===false)continue;try{it[1](it[0].getContext("2d"),96)}catch(e){}}
  if(_thumbQ.length)_thumbTimer=setTimeout(_thumbFlush,0);else _thumbQ=null}
 try{if(!window.__thumbHooked){window.__thumbHooked=1;
  document.addEventListener("scroll",function(){_thumbKick()},true);
@@ -4190,9 +4387,31 @@ try{if(!window.__thumbHooked){window.__thumbHooked=1;
 function thumb(drawFn){const k=document.createElement("canvas");k.width=k.height=96;
  if(_thumbQ){_thumbQueue(k,drawFn);return k}
  try{drawFn(k.getContext("2d"),96)}catch(e){}return k}
+/* بلاطة «مؤجّلة»: الكانفس بيتعمل على طول بس الرسم بيستنى لحد ما البلاطة تدخل
+   الشبكة فعلًا (شوف window.__drawLazyTile). تاب الانتقالات بيعمل ٧٣١ بلاطة
+   و٧٣١ رسمة، واللي بيتعرض منهم ٤٨ بس في أول فتح. */
+function thumbLazy(drawFn){const k=document.createElement("canvas");k.width=k.height=96;
+ k.dataset.lazy="1";k.__d=drawFn;return k}
+try{window.__drawLazyTile=function(el){try{
+ const c=el&&el.querySelector?el.querySelector('canvas[data-lazy]'):null;
+ if(!c)return;delete c.dataset.lazy;c.__d(c.getContext("2d"),96)}catch(e){}}}catch(e){}
 const LIBFAV=new Set((function(){try{return JSON.parse(localStorage.getItem("goby.libfav")||"[]")}catch(e){return []}})());
 let FAVON=false;
 const ITB={bg:"V",media:"V",text:"T",shape:"S",sfx:"A",trans:"TR",filt:"FX",fx:"FX",wb:"WB",mg:"MG",quran:"Q"};
+/* بلاطة بتتسحب بنفس مسار بلاطات المكتبة (__TILEDRAG) — للتابات اللي بتبني شبكتها
+   بنفسها (بريسيتات الحركة، المؤثرات البصرية) عشان السلوك يبقى واحد: سحب للإفلات
+   على كليب، والكليك زي ما هو. */
+window.gmTileDrag=function(el,label,fn,tabId){
+ if(!el)return el;
+ el.draggable=true;
+ el.ondragstart=function(e){
+  window.__TILEDRAG={fn:fn,label:label,tab:tabId||"",tr:null};
+  try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}
+  try{dropOverlay(true,"اسيب الحركة على الكليب")}catch(_){}
+ };
+ el.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
+ return el;
+};
 function item(label,th,fn){const d=document.createElement("div");d.className="it";if(th instanceof HTMLElement)d.appendChild(th);else{const p=document.createElement("div");p.className="ph";p.textContent=th;d.appendChild(p)}const s=document.createElement("span");s.textContent=label;d.appendChild(s);
  const key=tab+"|"+label;d.dataset.key=key;if(LIBFAV.has(key))d.dataset.fav="1";
  const bd=document.createElement("i");bd.className="itb";bd.textContent=ITB[tab]||"•";d.appendChild(bd);
@@ -4204,7 +4423,7 @@ function item(label,th,fn){const d=document.createElement("div");d.className="it
  d.onclick=fn;
  /* كل بلاطة في المكتبة بقت تتسحب: بنخزّن نفس اللي الكليك بيعمله ونشغّله وقت الإفلات */
  d.draggable=true;
- d.ondragstart=function(e){window.__TILEDRAG={fn:fn,label:label,tab:tab};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{dropOverlay(true,"اسيب العنصر على الكليب")}catch(_){}};
+ d.ondragstart=function(e){window.__TILEDRAG={fn:fn,label:label,tab:tab,tr:d.dataset.tr||null};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{if(!d.dataset.tr)dropOverlay(true,"اسيب العنصر على الكليب")}catch(_){}};
  d.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
  return d}
 
@@ -4280,7 +4499,7 @@ async function addSfx(s,at,level){try{const ab=await (await fetch(s.file)).array
 /* ===== قوالب: تدرجات + قوالب نص + لوحة ألوان سريعة ===== */
 function tmplGrid(add){
  const PALETTES=(typeof PAL!=="undefined")?PAL:[["#7c5cff","#4f8cff","#14172b"]];
- const CHIPS=[["BL","#4f8cff"],["OR","#ff9f45"],["GN","#3ddc97"],["PU","#a78bfa"],["RD","#ff5e62"],["YL","#ffd166"],["TL","#22d3ee"],["WH","#ffffff"]];
+ const CHIPS=[["أزرق","#4f8cff"],["برتقالي","#ff9f45"],["أخضر","#3ddc97"],["بنفسجي","#a78bfa"],["أحمر","#ff5e62"],["أصفر","#ffd166"],["فيروزي","#22d3ee"],["أبيض","#ffffff"]];
  const dur=Math.max(S.defDur||5,5);
  const g=document.getElementById("grid");
  const head=t=>{const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.pointerEvents="none";
@@ -4387,6 +4606,7 @@ function vfxGrid(add){
     /* البلاطة كلها تتضغط زي باقي التابات — والزرار جواه بيفضل شغال من غير تنفيذ مزدوج */
     d.onclick=function(){vfxApply(it.k,it.key)};
     d.style.cursor="pointer";
+    try{window.gmTileDrag(d,it.n,function(){vfxApply(it.k,it.key)},"vfx")}catch(_){}
     b.onclick=function(e){e.stopPropagation();vfxApply(it.k,it.key)};
     d.appendChild(b);
     g.appendChild(d);
@@ -4529,7 +4749,17 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
   if(sIn&&!sIn.dataset.libHooked){sIn.dataset.libHooked="1";sIn.addEventListener("input",function(){setTimeout(function(){if(window.refreshLib)window.refreshLib()},60)})}
   if(window.refreshLib)window.refreshLib()},0);
  try{if(!window.__libObs){window.__libObs=new MutationObserver(function(){clearTimeout(window.__libT);window.__libT=setTimeout(function(){if(window.refreshLib)window.refreshLib()},80)});window.__libObs.observe(g,{childList:true});}}catch(e){}
- window.refreshLib=function(){const G=document.getElementById("grid");if(!G)return;G.querySelectorAll(".it").forEach(function(d){if(FAVON&&d.dataset.fav!=="1"){d.dataset.libhid="1";d.style.display="none"}else if(d.dataset.libhid==="1"){delete d.dataset.libhid;d.style.display=""}});const n=[].filter.call(G.querySelectorAll(".it"),function(d){return d.style.display!=="none"}).length;const c=G.querySelector(".libCnt");if(c)c.textContent=n+" عنصر"};
+ window.refreshLib=function(){const G=document.getElementById("grid");if(!G)return;G.querySelectorAll(".it").forEach(function(d){if(FAVON&&d.dataset.fav!=="1"){d.dataset.libhid="1";d.style.display="none"}else if(d.dataset.libhid==="1"){delete d.dataset.libhid;d.style.display=""}});
+  /* العدّاد بيعدّ بلاطات مكتبة حقيقية بس. كروت الفورم (استوديو الكابشن، مفتاح
+     تعليق صوتي، زراير الاستيراد) بلاطات .it برضه، وكانت بتتحسب «٢ عنصر» و«١ عنصر»
+     وده رقم غلط — رقم غلط أسوأ من مفيش رقم. */
+  const all=G.querySelectorAll(".it");
+  const isLib=function(d){return !!(d.dataset.key||d.querySelector("canvas,img"))};
+  const libAll=[].filter.call(all,isLib);
+  const n=[].filter.call(libAll,function(d){return d.style.display!=="none"}).length;const c=G.querySelector(".libCnt");if(c)c.textContent=n+" عنصر";
+  /* تاب مفيهوش بلاطات مكتبة (فورم زي موشن/قرآن/سبورة/ترجمة/تعليق صوتي) مش لازم يبان فوقه
+     شريط «0 عنصر» — بيدّي إحساس إن التاب ناقص. لو فيه بلاطات بس الفلتر مخبّيها بنسيبه ظاهر. */
+  const lb=G.querySelector(".libBar");if(lb)lb.style.display=libAll.length?"":"none"};
  bar.querySelectorAll(".libTab").forEach(function(b){b.onclick=function(){FAVON=b.dataset.f==="1";bar.querySelectorAll(".libTab").forEach(function(x){x.classList.toggle("on",x===b)});window.refreshLib()}});
  const add=(...a)=>g.appendChild(item(...a));
  if(tab==="tmpl"){tmplGrid(add)}
@@ -4538,8 +4768,56 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
   for(const k in BG)for(let i=0;i<PAL.length;i++){add(BG[k][0]+" "+PALN[i],thumb((x,s)=>BG[k][1](x,s,s,1.5,PAL[i])),()=>addClip({type:"bg",track:"bg",kind:k,pal:i,dur:Math.max(S.defDur||5,S.dur-S.t)}))}}
  if(tab==="text"){TXT.forEach(([n,p],i)=>add(n,thumb((x,s)=>{x.fillStyle="#222";x.fillRect(0,0,s,s);x.font="800 26px "+(p.font?`"${p.font}"`:"Cairo")+",sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillStyle=p.col||"#fff";if(p.pill){x.fillStyle=p.pill;x.beginPath();x.roundRect(8,34,80,28,14);x.fill();x.fillStyle="#fff"}if(p.glow){x.shadowColor=p.glow;x.shadowBlur=10}x.fillText(p.en?"Aa":"نص",s/2,s/2)}),()=>addClip({type:"text",track:"text",text:p.en?"Your text":"اكتب نصك هنا",p:{...p},dur:S.defDur||5})))}
  if(tab==="shape"){for(const k in SHAPES)COLS.forEach(col=>add(SHAPES[k],thumb((x,s)=>{x.fillStyle="#15161e";x.fillRect(0,0,s,s);drawShape(x,k,s/2,s/2,s*.6,s*.6,col,true)}),()=>addClip({type:"shape",track:"shape",kind:k,p:{col,w:.3,h:.3,soft:true,float:true},dur:S.defDur||5,trIn:"pop"})))}
- if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),()=>{const c=sel();if(!c||!["text","shape","media","bg"].includes(c.type))return toast("اختار عنصر الأول");c.trIn=k;insp();req();S.t=c.start;seek(c.start);if(!S.playing)play()})}
- if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))})}
+ if(tab==="trans"){for(const k in TRANS)if(k!=="none")add(TRANS[k].n,TRANS[k].gl!==undefined?glThumb(TRANS[k]):thumb((x,sz)=>{const sc=(x2,p,al)=>{let o={};try{o=TRANS[k].f(p,sz,sz,1)||{}}catch(e){}x2.save();x2.globalAlpha=al*(o.a??1);x2.translate(sz/2+(o.tx||0),sz/2+(o.ty||0));x2.rotate(o.r||0);const q=o.s||1;x2.scale(q*(o.sx||1),q*(o.sy||1));const g=x2.createLinearGradient(-30,-30,30,30);g.addColorStop(0,"#ffb04a");g.addColorStop(1,"#ff5d8f");x2.fillStyle=g;x2.beginPath();x2.roundRect(-30,-30,60,60,12);x2.fill();x2.restore()};x.fillStyle="#15161e";x.fillRect(0,0,sz,sz);sc(x,.12,.3);sc(x,.5,1)}),(o)=>{
+  /* الإفلات على التايم لاين: عند نقطة قطع بين كليبين، أو على كليب.
+     قبل كده كان بيعتمد على العنصر المحدد بس — فالإفلات على نقطة قطع أو على مكان
+     فاضي كان ما بيعملش حاجة، والمستخدم يشوف الانتقال «مش بينزل». */
+  const info=o||{};
+  const tt=(typeof info.t==="number"&&isFinite(info.t))?info.t:null;
+  const okT=c=>!!(c&&["text","shape","media","bg","studio","code"].includes(c.type));
+  const setIn=c=>{if(!okT(c))return false;c.trIn=k;if(!(c.trD>0))c.trD=.5;return true};
+  const setOut=c=>{if(!okT(c))return false;c.trOut=k;if(!(c.trD>0))c.trD=.5;return true};
+  let done=null;
+  if(tt!=null){
+    const pool=[];
+    for(const x of S.clips){if(!okT(x))continue;pool.push({t:x.start,c:x,m:"in"});pool.push({t:x.start+x.dur,c:x,m:"out"})}
+    if(pool.length){
+      pool.sort((a,b)=>Math.abs(a.t-tt)-Math.abs(b.t-tt));
+      const tol=Math.max(.12,18/(S.zoom||1));
+      const best=pool[0];
+      /* قريب من نقطة قطع = انتقال على القطع (خروج للسابق + دخول لللي بعده) */
+      if(Math.abs(best.t-tt)<=tol){
+        const at=pool.filter(p=>Math.abs(p.t-best.t)<.03);
+        let n=0;for(const p of at){if(p.m==="in"?setIn(p.c):setOut(p.c))n++}
+        if(n){done={kind:"cut",t:best.t,n,exact:true};S.t=best.t;try{seek(best.t)}catch(e){}}
+      }
+    }
+  }
+  if(!done){
+    const c=sel();
+    if(okT(c)){
+      const local=(tt!=null&&tt>=c.start&&tt<=c.start+c.dur)?tt-c.start:(S.t-c.start);
+      if(local>c.dur*.66){setOut(c);done={kind:"out",id:c.id}}
+      else{setIn(c);done={kind:"in",id:c.id};S.t=c.start;try{seek(c.start)}catch(e){}}
+    }
+  }
+  /* إفلات في الفراغ (مفيش كليب تحت المؤشر): أقرب نقطة قطع — ينزل ويشتغل مش يسكت */
+  if(!done&&tt!=null){
+    const pool2=[];
+    for(const x of S.clips){if(!okT(x))continue;pool2.push({t:x.start,c:x,m:"in"});pool2.push({t:x.start+x.dur,c:x,m:"out"})}
+    if(pool2.length){
+      pool2.sort((a,b)=>Math.abs(a.t-tt)-Math.abs(b.t-tt));
+      const bt=pool2[0].t,at=pool2.filter(p=>Math.abs(p.t-bt)<.03);
+      let n=0;for(const p of at){if(p.m==="in"?setIn(p.c):setOut(p.c))n++}
+      if(n){done={kind:"cut",t:bt,n,exact:false};S.t=bt;try{seek(bt)}catch(e){}}
+    }
+  }
+  if(!done)return toast("مفيش كليب في المكان ده — حط الانتقال على كليب أو بين كليبين");
+  insp();req();try{histCommit()}catch(e){}
+  try{if(!S.playing)play()}catch(e){}
+  toast(done.kind==="cut"?(done.exact?"الانتقال اتحط على نقطة القطع":"الانتقال اتحط على أقرب نقطة قطع "+fmt(done.t)):(done.kind==="out"?"انتقال خروج على الكليب":"انتقال دخول على الكليب"));
+})}
+ if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();try{histCommit()}catch(e){};toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))});if(g.lastElementChild)g.lastElementChild.dataset.tr=k}
  if(tab==="wb"){wbPanel(add,g)}
  /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
@@ -4577,7 +4855,7 @@ function sfxPanel(g){
   d.appendChild(k);
   const bd=document.createElement("i");bd.className="itb";bd.textContent=ITB.sfx||"A";d.appendChild(bd);
   const lab=document.createElement("div");lab.textContent=s.ar;
-  lab.style.cssText="padding:2px 4px 0;font-size:10.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+  lab.style.cssText="padding:2px 4px 0;font-size:10.5px;line-height:1.35;white-space:normal;overflow-wrap:anywhere";lab.title=s.ar;
   d.appendChild(lab);
   const pv=document.createElement("button");pv.className="sfxpv";pv.textContent="▶ سمع";pv.title="سمع المؤثر قبل ما تحطه";
   pv.style.cssText="margin:2px 4px 5px;padding:2px 8px;border-radius:6px;border:1px solid #ffffff2b;background:#0b1220;color:#7be0ff;font:700 10.5px/1.5 inherit;cursor:pointer";
@@ -4656,10 +4934,83 @@ async function dropToTimeline(files,x,y,atTime){
  if(last)revealClip(last);
  if(n)toast(n===1?"الملف اتحط على التايم لاين":(n+" ملفات اتحطت على التايم لاين"));
 }
-lanes.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}dropOverlay(true)}});
-window.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}dropOverlay(true)}},true);
+
+/* ===== سحب الانتقالات على التايم لاين =====
+   قبل كده سحب انتقال كان بيرمي على «العنصر المحدد» بس، ولو مفيش تحديد بيقول
+   «اختار عنصر الأول» — يعني المستخدم بيسحب ومفيش حاجة بتنزل. دلوقتي السحب
+   بيحسب أقرب نقطة قطع تحت الإيد (بداية كليب أو نهايته) ويحط الانتقال عليها،
+   وباين علامة وقت السحب. */
+function tlTimeAtX(clientX){try{const r=inner.getBoundingClientRect();const px=clientX-r.left;return Math.max(0,(tlRTL()?(r.width-px):px)/S.zoom)}catch(e){return 0}}
+function trCutPoints(trackId){
+ const out=[];
+ for(const c of (S.clips||[])){
+  if(trackId!=null&&c.track!==trackId)continue;
+  if(!["text","shape","media","bg"].includes(c.type))continue;
+  out.push({t:c.start,clip:c,side:"in"});
+  out.push({t:c.start+(c.dur||0),clip:c,side:"out"});
+ }
+ return out;
+}
+function nearestCut(t,trackId){
+ let list=trCutPoints(trackId);
+ if(!list.length&&trackId!=null)list=trCutPoints(null);
+ if(!list.length)return null;
+ let best=null;
+ for(const c of list){
+  const d=Math.abs(c.t-t);
+  if(!best||d<best.d-1e-6||(Math.abs(d-best.d)<=1e-6&&c.side==="in"&&best.side==="out"))best={t:c.t,clip:c.clip,side:c.side,d:d};
+ }
+ return best;
+}
+function trMarkEl(){
+ let m=document.getElementById("trDropMark");
+ if(!m){m=document.createElement("div");m.id="trDropMark";
+  m.style.cssText="position:absolute;top:0;bottom:0;width:3px;background:#67e8f9;box-shadow:0 0 0 1px #0b1220,0 0 12px #67e8f9;z-index:60;pointer-events:none;display:none;border-radius:2px";
+  const tip=document.createElement("i");tip.id="trDropTip";
+  tip.style.cssText="position:absolute;top:-2px;inset-inline-start:6px;white-space:nowrap;background:#0b1220;color:#a5f3fc;border:1px solid #67e8f9;border-radius:6px;padding:2px 6px;font:700 11px Cairo,sans-serif;font-style:normal";
+  m.appendChild(tip);(document.getElementById("inner")||document.body).appendChild(m)}
+ return m;
+}
+function trDropShow(t,label){
+ const m=trMarkEl();const innerEl=document.getElementById("inner");if(!innerEl)return;
+ const r=innerEl.getBoundingClientRect();const x=tlRTL()?(r.width-t*S.zoom):(t*S.zoom);
+ m.style.display="block";m.style.left=Math.max(0,Math.min(r.width-3,x))+"px";
+ const tip=m.querySelector("#trDropTip");if(tip)tip.textContent=label||"";
+}
+function trDropClear(){
+ const m=document.getElementById("trDropMark");if(m)m.style.display="none";
+ document.querySelectorAll(".clip.trTarget").forEach(c=>c.classList.remove("trTarget"));
+}
+function applyTransitionAt(key,clientX,clientY){
+ const t=tlTimeAtX(clientX);
+ const laneEl=document.elementFromPoint(clientX,clientY);
+ const lane=laneEl&&laneEl.closest?laneEl.closest(".lane"):null;
+ const trackId=lane?+lane.dataset.id:null;
+ const cut=nearestCut(t,trackId);
+ if(!cut||!cut.clip){toast("مفيش كليب على المسار ده — حط كليب الأول وبعدين اسحب الانتقال");return null}
+ const c=cut.clip;
+ try{snap()}catch(e){}
+ if(cut.side==="in")c.trIn=key;else c.trOut=key;
+ if(!c.trD)c.trD=.5;
+ S.sel=c.id;S.msel=[c.id];
+ S.t=cut.t;try{seek(cut.t)}catch(e){}
+ try{buildTL()}catch(e){}
+ try{insp()}catch(e){}
+ try{req()}catch(e){}
+ const nm=(typeof TRANS!=="undefined"&&TRANS[key]&&TRANS[key].n)||key;
+ toast("انتقال «"+nm+"» اتحط على "+(cut.side==="in"?"بداية":"نهاية")+" «"+label(c)+"» — المدة "+c.trD+" ثانية");
+ return {clip:c.id,side:cut.side,time:cut.t};
+}
+window.__applyTransitionAt=applyTransitionAt;
+window.__trCutPoints=trCutPoints;
+
+lanes.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}
+ if(window.__TILEDRAG&&window.__TILEDRAG.tr){/* سحب انتقال: من غير طبقة تغطية — المستخدم لازم يشوف التايم لاين */}
+ else {const _lb=window.__TILEDRAG&&window.__TILEDRAG.label;dropOverlay(true,_lb?("اسيب «"+_lb+"» على الكليب"):undefined)}}
+ if(window.__TILEDRAG&&window.__TILEDRAG.tr){try{const laneEl=e.target&&e.target.closest?e.target.closest(".lane"):null;const tid=laneEl?+laneEl.dataset.id:null;const cut=nearestCut(tlTimeAtX(e.clientX),tid);if(cut){document.querySelectorAll(".clip.trTarget").forEach(x=>x.classList.remove("trTarget"));const el=document.querySelector('.clip[data-id="'+cut.clip.id+'"]');if(el)el.classList.add("trTarget");trDropShow(cut.t,(cut.side==="in"?"دخول: ":"خروج: ")+label(cut.clip))}else trDropClear()}catch(_e){}}});
+window.addEventListener("dragover",e=>{if(dragHasPayload(e)){e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}if(!(window.__TILEDRAG&&window.__TILEDRAG.tr)){/* نص التغطية بيقول اللي بيتسحب فعلاً: بلاطة ليها اسم، أو ملف */const _lb=window.__TILEDRAG&&window.__TILEDRAG.label;dropOverlay(true,_lb?("اسيب «"+_lb+"» على الكليب"):undefined)}}},true);
 window.addEventListener("dragleave",e=>{if(e.relatedTarget||e.clientX<=0||e.clientY<=0)dropOverlay(false)});
-window.addEventListener("dragend",()=>dropOverlay(false));
+window.addEventListener("dragend",()=>{dropOverlay(false);try{trDropClear()}catch(e){}});
 window.addEventListener("drop",async e=>{
  if(window.__TILEDRAG){if(!(e.target&&e.target.closest&&e.target.closest("#lanes,.lane,#tl,.lanes"))){window.__TILEDRAG=null;dropOverlay(false);return}}
  const dt=e.dataTransfer;if(!dragHasPayload(e)){dropOverlay(false);return}
@@ -4671,7 +5022,9 @@ window.addEventListener("drop",async e=>{
  else toast("الصورة دي مش مسموح تسحبها من الموقع — نزّلها على الجهاز واسحبها");
 },true);
 lanes.addEventListener("dragover",e=>e.preventDefault());
-lanes.addEventListener("drop",e=>{e.preventDefault();if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{const _lane=e.target?.closest?.(".lane");_t.fn&&_t.fn({track:_lane?+_lane.dataset.id:undefined})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}
+lanes.addEventListener("drop",e=>{e.preventDefault();
+ if(window.__TILEDRAG&&window.__TILEDRAG.tr){const _tr=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}try{trDropClear()}catch(_){}e.stopPropagation();applyTransitionAt(_tr.tr,e.clientX,e.clientY);return}
+ if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{const _lane=e.target?.closest?.(".lane");_t.fn&&_t.fn({track:_lane?+_lane.dataset.id:undefined})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}
     /* بلاطات الفلاتر والتأثيرات بتتطبّق على كليب؛ لو الإفلات على مكان فاضي مفيش حاجة هتحصل — نقولها */
     if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
@@ -4733,7 +5086,7 @@ async function importFiles(files){let n=0,dups=0;const bad=[];
  toast("تم استيراد "+n+" ملف");tab="media";buildTabs();buildGrid();try{if(window.MLPAINT)setTimeout(function(){MLPAINT()},250)}catch(_){}}
 function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}})
  :addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}});
- revealClip(c);return c}
+ revealClip(c);try{histCommit()}catch(e){};return c}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
@@ -4965,7 +5318,8 @@ function updateBannerEx(text,btnText,onClick,spinner){
    بيفتحهم، فالميزة كانت مستخبية. الزرار ده في الشريط العلوي بيفتح اللوحة. */
 window.openCam3=function(){try{
  if(!window.CAM3){try{toast("كاميرا 3D لسه بتحمّل، جرّب تاني")}catch(e){};return}
- CAM3.paint();
+ /* الفتح بقى من الزرار بس: paint() بيحدّث المحتوى ومش بيفتح اللوحة */
+ if(CAM3.open)CAM3.open();else CAM3.paint();
 }catch(e){try{toast("كاميرا 3D مش متاحة: "+((e&&e.message)||e))}catch(_){}}};
 /* النسخة المعروضة = النسخة اللي الكود اللي شغال اتبني منها (window.BUILD_VERSION بيحطها build.py)،
    مش النسخة اللي على السيرفر. قبل كده كان بيقرا version.json فكان بيقول «آخر نسخة» وهو شغال نسخة قديمة.
@@ -5019,9 +5373,12 @@ try{if(pqManual()){const v=+(localStorage.getItem(PQ_KEY)||0);if(v>0){S.q=v;wind
 /* الإقلاع: لو فيه مشروع محفوظ تلقائيًا من جلسة سابقة، منفتحش الديمو خالص —
    كان الديمو بيتحفظ فوق مشروع المستخدم قبل ما الاسترجاع يشتغل. */
 (function bootPick(){
+ /* المستخدم: «مش عايز أفتح البرنامج ألاقي مشروع فيه ١٢ عنصر». الإقلاع بقى تايم لاين
+    فاضي — والديمو ما بقاش بيتحمّل لوحده (فضّل مكانه زرار «مشروع ستيك مان» في الأدوات).
+    المشروع المحفوظ تلقائيًا بيتسترجع زي ما هو. */
  let j=null;try{j=JSON.parse(localStorage.getItem("montage-autosave")||"null")}catch(e){}
  if(j&&j.clips&&j.clips.length&&!j.demo)return;   /* هيترجع في restoreAuto */
- demo();
+ S.__demo=false;
 })();buildTabs();buildGrid();buildTL();insp();renderNow();
 document.fonts.load('800 40px "Cairo"').then(req);
 document.fonts.load('900 40px "Cairo Black"').then(req);
@@ -5033,35 +5390,127 @@ window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. مو
 let clipboard=null;const cm=document.createElement("div");cm.id="cm";document.body.appendChild(cm);
 function hideCM(){cm.style.display="none"}
 addEventListener("pointerdown",e=>{if(!cm.contains(e.target))hideCM()});
-function showCM(x,y,c){if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.sel=c.id;buildTL();insp();const it=[];const L=mselList(),multi=L.length>1;const vid=c.type==="media"&&c.el&&c.el.tagName==="VIDEO",aud=c.type==="audio";
- if((aud||(c.type==="media"&&(c.abuf||c._abuf0)))&&!multi)it.push(["fx","معالجات الصوت (٢٠)...",()=>{try{window.openAfx(c)}catch(e){}}]);
- it.push(["time",multi?"تحديد مدة "+L.length+" عناصر":"تحديد المدة...",()=>durMenu(x,y,L)]);
- if(multi)it.push(["tick","تطبيق مدة "+((S.defDur||5))+" ث على المحدد",()=>{snap();L.forEach(k=>k.dur=Math.max(.1,S.defDur||5));fitDur(L);buildTL();insp();req();toast("المدة اتطبقت على "+L.length+" عنصر")}]);
- it.push(["props","نسخ الخصائص (حجم + موضع + مدة)",copyProps]);
- if(S.prop){const nm=S.prop.from||"عنصر";
-  it.push(["paste","لصق الخصائص كلها"+(multi?" على "+L.length+" عنصر":""),()=>pasteProps("all")]);
-  it.push(["props","لصق الحجم بس",()=>pasteProps("size")]);
-  it.push(["props","لصق الموضع بس",()=>pasteProps("pos")]);
-  it.push(["time","لصق المدة بس",()=>pasteProps("dur")]);
-  it.push(["tick","تطبيق خصائص \""+nm+"\" على كل العناصر",()=>pasteProps("all",true)])}
+/* ===== نوافذ صغيرة لقائمة الكليك يمين (سطوع/شفافية/تلاشي) ===== */
+function miniPanel(title,rows,onApply){
+ const el=document.getElementById("cmMini");if(el)el.remove();
+ const box=document.createElement("div");box.id="cmMini";
+ box.style.cssText="position:fixed;z-index:70;min-width:220px;background:#1e1f23fa;border:1px solid var(--ac);border-radius:12px;padding:10px;box-shadow:0 14px 40px #000c;direction:rtl;font:700 12px Cairo,system-ui,sans-serif;color:#e7e8ea";
+ box.innerHTML='<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1">'+title+'</b><button id="cmMiniX" style="min-width:26px;padding:2px 6px">×</button></div>';
+ rows.forEach(r=>{
+  const row=document.createElement("label");row.style.cssText="display:flex;align-items:center;gap:8px;margin:6px 0;font-weight:600";
+  row.innerHTML='<span style="flex:1">'+r.label+'</span><input type="range" min="'+r.min+'" max="'+r.max+'" step="'+r.step+'" value="'+r.value+'" style="flex:1.4"><b style="min-width:34px;text-align:end">'+r.value+'</b>';
+  const inp=row.querySelector("input"),out=row.querySelector("b");
+  inp.oninput=()=>{out.textContent=(+inp.value).toFixed(r.dec||0);r.set&&r.set(+inp.value)};
+  box.appendChild(row);
+ });
+ const ok=document.createElement("button");ok.textContent="تم";ok.className="pri";
+ ok.style.cssText="width:100%;margin-top:8px;padding:6px";
+ ok.onclick=()=>{try{onApply&&onApply()}catch(e){};box.remove()};
+ box.appendChild(ok);
+ document.body.appendChild(box);
+ const r=document.getElementById("cm").getBoundingClientRect();
+ box.style.left=Math.max(6,Math.min(r.left-box.offsetWidth-6,innerWidth-box.offsetWidth-6))+"px";
+ box.style.top=Math.max(8,Math.min(r.top,innerHeight-box.offsetHeight-8))+"px";
+ box.querySelector("#cmMiniX").onclick=()=>box.remove();
+ return box;
+}
+function focusInspWord(word){const el=document.getElementById("insp");if(!el)return;
+ try{const sec=[...el.querySelectorAll("h3,h4,.inspSecT,label,div")].find(x=>(x.textContent||"").trim().startsWith(word));if(sec)sec.scrollIntoView({block:"center"})}catch(e){}
+ el.classList.add("flashp");setTimeout(()=>el.classList.remove("flashp"),900);try{insp()}catch(e){}}
+
+/* الفروع بقت في body (عشان #cm عنده backdrop-filter وoverflow فب يقص أي fixed جواه)،
+   فلازم تتقفل مع القائمة: أول ما #cm يتخفي أو Esc يتدوس. */
+(function(){let n=0;const hook=()=>{const cm=document.getElementById("cm");if(!cm){if(++n<80)setTimeout(hook,150);return}
+ const hide=()=>{try{document.querySelectorAll(".cmFly").forEach(f=>f.style.display="none")}catch(e){}};
+ try{new MutationObserver(()=>{try{if(getComputedStyle(cm).display==="none")hide()}catch(e){}}).observe(cm,{attributes:true,attributeFilter:["style","class"]})}catch(e){}
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")hide()},true);
+};hook()})();
+function showCM(x,y,c){try{document.querySelectorAll(".cmFly").forEach(f=>f.remove())}catch(e){};if(!isSel(c)){S.msel=[c.id];S.sel=c.id}else if(!S.sel)S.sel=c.id;buildTL();insp();const it=[];const vid=c.type==="media"&&c.el&&c.el.tagName==="VIDEO",aud=c.type==="audio";
+ /* قائمة الكليك يمين زي كمتازيا: أوامر العنصر في المستوى الأول، والإعدادات
+    الكتيرة في فرعين بس (التأثيرات والصوت). الحركة مش فرع هنا — مكانها لوحة
+    خصائص العنصر. */
+ const sep=()=>it.push(["-"]);
+ const visual=["text","shape","media","bg","fx","code","studio"].includes(c.type);
+ it.push(["split","قص عند المؤشر",split]);
  it.push(["copy","نسخ",()=>{clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}]);
  if(clipboard)it.push(["paste","لصق عند المؤشر",pasteClip]);
- it.push(["dup","تكرار بعده مباشرة",dup]);
- it.push(["split","قص عند المؤشر",split]);
- if(vid||aud||c.type==="media")it.push(["rev",c.p.rev?"إلغاء العكس":"عكس التشغيل",()=>{snap();c.p.rev=!c.p.rev;c.rb=null;insp();req()}]);
- if(vid||aud)it.push(["fast","السرعة والتوقيت…",()=>{if(window.SPEEDP)SPEEDP.open(c);else toast("لوحة السرعة مش جاهزة")}]);
- if(vid||aud)it.push(["vol","مستوى الصوت",()=>volMenu(x,y,c)]);
- if(vid)it.push(["detach","فصل الصوت عن الفيديو",()=>detach(c)]);
- if(["text","shape","media","bg"].includes(c.type))it.push(["fx","إضافة مؤثر بصري",()=>fxMenu(x,y,c)]);
- it.push(["del","حذف",delSel]);it.push(["rip","حذف وسد الفراغ",ripple]);
- const TI=[["ظهور (تلاشي داخل)","fade","in"],["اختفاء (تلاشي خارج)","fade","out"],["تكبير","zoomIn","in"],["تصغير","zoomOut","in"],["دخول من اليمين","slideR","in"],["دخول من الشمال","slideL","in"],["دخول من تحت","slideD","in"],["دخول من فوق","slideU","in"],["النفاذ (بلور)","blur","in"]];
- TI.forEach(function(row){it.push([row[2]==="out"?"time":"fx",row[0],function(){snap();c.trD=c.trD||.6;if(row[2]==="out")c.trOut=row[1];else c.trIn=row[1];buildTL();insp();req();toast(row[0]+" اتطبّق")}])});
- it.push(["rev","استرجاع الأصل (بدون دخول/خروج)",function(){snap();c.trIn="none";c.trOut="none";buildTL();insp();req();toast("رجعت للوضع الأصلي")}]);
- cm.innerHTML="";it.forEach(([ic,l,f])=>{const b=document.createElement("button");b.innerHTML=ICON(ic,24)+"<span>"+l+"</span>";b.onclick=()=>{hideCM();f()};cm.appendChild(b)});
- var irow=document.createElement("div");irow.className="cmIcons";
- [["play","معاينة",function(){seek(c.start);play()}],["copy","نسخ",function(){clipboard=JSON.parse(JSON.stringify({...c,el:undefined,buf:undefined}));clipboard._src=c;toast("تم النسخ")}],["del","حذف",delSel]].forEach(function(a){
-  var b=document.createElement("button");b.className="cmIb";b.title=a[1];b.innerHTML=ICON(a[0],18);b.onclick=function(){hideCM();a[2]()};irow.appendChild(b)});
- cm.insertBefore(irow,cm.firstChild);
+ it.push(["dup","تكرار",dup]);
+ sep();
+ it.push(["del","حذف",delSel]);
+ it.push(["rip","حذف وسد الفراغ",ripple]);
+ sep();
+ if(visual){
+  const g=()=>{c.g=c.g||{};return c.g};
+  const fxItems=[
+   ["props","تلوين وتصحيح الألوان",()=>{S.sel=c.id;focusInspWord("تلوين")}],
+   ["fx","فلاتر جاهزة",()=>fxMenu(x,y,c)],
+   ["props","سطوع وتباين",()=>{
+     const cur=c.g||{};
+     miniPanel("سطوع وتباين",[
+      {label:"السطوع",min:-1,max:1,step:.01,value:cur.ex||0,dec:2,set:v=>{g().ex=v;req()}},
+      {label:"التباين",min:.4,max:2,step:.01,value:(cur.ct==null?1:cur.ct),dec:2,set:v=>{g().ct=v;req()}}
+     ],()=>{buildTL();insp();req();toast("اتظبط السطوع والتباين")})}],
+   ["props","شفافية العنصر",()=>{
+     const cur=(c.p&&c.p.op!=null)?c.p.op:1;
+     miniPanel("شفافية العنصر",[
+      {label:"الشفافية",min:0,max:1,step:.01,value:cur,dec:2,set:v=>{c.p=c.p||{};c.p.op=v;req()}}
+     ],()=>{buildTL();insp();req();toast("شفافية "+Math.round(((c.p&&c.p.op!=null)?c.p.op:1)*100)+"%")})}],
+   ["-"],
+   ["rev","إزالة الخلفية (كرومـا)",()=>{snap();c.p=c.p||{};c.p.key=!c.p.key;
+     if(c.p.key){if(c.p.keyCol==null)c.p.keyCol="#00ff00";if(c.p.keyTol==null)c.p.keyTol=.35;if(c.p.keySoft==null)c.p.keySoft=.15}
+     buildTL();insp();req();toast(c.p.key?"الكرومـا اتفعّلت — عدّل اللون والتسامح من لوحة الخصائص":"الكرومـا اتشالت")}],
+   ["rev","تحويل لمقياس رمادي",()=>{snap();c.g=c.g||{};const on=!(c.g.sa===0);c.g.sa=on?0:1;buildTL();insp();req();toast(on?"العنصر بقى أبيض وأسود":"رجعت الألوان")}],
+   ["-"],
+   ["fx","إضافة تأثير جديد…",()=>fxMenu(x,y,c)]
+  ];
+  it.push(["sub","التأثيرات",fxItems]);
+ }
+ if(vid||aud){
+  const audItems=[
+   ["vol","مستوى الصوت",()=>volMenu(x,y,c)],
+   ["rev",(c.p&&c.p.mute?"إلغاء الكتم":"كتم"),()=>{snap();c.p=c.p||{};c.p.mute=!c.p.mute;buildTL();insp();req();toast(c.p.mute?"العنصر مكتوم":"الصوت رجع")}],
+   ["time","تلاشي الدخول والخروج",()=>{
+     const cur=c.p||{};
+     miniPanel("تلاشي الصوت (ثانية)",[
+      {label:"تلاشي الدخول",min:0,max:3,step:.05,value:cur.fi||0,dec:2,set:v=>{c.p=c.p||{};c.p.fi=v}},
+      {label:"تلاشي الخروج",min:0,max:3,step:.05,value:cur.fo||0,dec:2,set:v=>{c.p=c.p||{};c.p.fo=v}}
+     ],()=>{buildTL();insp();req();toast("التلاشي اتظبط")})}],
+   ["-"],
+   ["detach","فصل الصوت عن الفيديو",()=>detach(c)]
+  ];
+  it.push(["sub","الصوت",audItems]);
+ }
+ sep();
+ it.push(["props","خصائص العنصر",()=>{const el=document.getElementById("insp");if(el){el.scrollIntoView({block:"nearest"});el.classList.add("flashp");setTimeout(()=>el.classList.remove("flashp"),900)}insp();toast("خصائص «"+label(c)+"» في اللوحة")}]);
+ it.push(["group",(c.gid!=null?"فك المجموعة":"اعمل مجموعة من المحدد"),()=>{try{if(c.gid!=null)window.EDIT5.ungroup();else window.EDIT5.group()}catch(e){toast("المجموعات مش جاهزة")}}]);
+ cm.innerHTML="";cm.dataset.gmGroups="1";
+ const mkBtn=(ic,l,fn)=>{const b=document.createElement("button");b.innerHTML=ICON(ic,24)+"<span>"+l+"</span>";b.onclick=()=>{hideCM();fn()};return b};
+ const mkSep=()=>{const d=document.createElement("div");d.className="gmcmsep";
+  d.style.cssText="height:1px;background:#ffffff22;margin:7px 6px;border-radius:1px;flex:0 0 auto";return d};
+ const fillFly=(box,items)=>{items.forEach(row=>{
+   if(row[0]==="-"){box.appendChild(mkSep());return}
+   box.appendChild(mkBtn(row[0],row[1],row[2]));
+ })};
+ const mkSub=(l,items)=>{
+  const b=document.createElement("button");b.className="cmHasSub";b.type="button";
+  b.innerHTML=ICON(l==="الصوت"?"vol":"fx",24)+"<span>"+l+"</span><i class=\"cmArrow\">‹</i>";
+  const fly=document.createElement("div");fly.className="cmFly";fly.dataset.uxc="1"; /* فرع تابع للقائمة: بيتقفل معاها */
+  fillFly(fly,items);document.body.appendChild(fly);
+  b.addEventListener("mouseenter",()=>{
+   document.querySelectorAll(".cmFly").forEach(f=>{if(f!==fly)f.style.display="none"});
+   fly.style.display="flex";
+   const br=b.getBoundingClientRect(),fr=fly.getBoundingClientRect();
+   let left=br.left-fr.width-6; if(left<6)left=Math.min(innerWidth-fr.width-6,br.right+6);
+   let top=br.top; if(top+fr.height>innerHeight-8)top=Math.max(8,innerHeight-fr.height-8);
+   fly.style.left=Math.max(6,left)+"px";fly.style.top=Math.max(6,top)+"px";
+  });
+  b.addEventListener("mouseleave",e=>{if(!fly.contains(e.relatedTarget))fly.style.display="none"});
+  fly.addEventListener("mouseleave",e=>{if(!b.contains(e.relatedTarget))fly.style.display="none"});
+  return b;
+ };
+ it.forEach(([ic,l,f])=>{if(ic==="-"){cm.appendChild(mkSep());return}
+  if(ic==="sub"){cm.appendChild(mkSub(l,f));return}
+  cm.appendChild(mkBtn(ic,l,f))});
  cm.style.display="flex";cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";
  /* لو القائمة أطول من الشاشة: بنقسمها عمودين بالعدد، ونقطة القطع بتتزحلق لأقرب فاصل
     مجموعة عشان ما يبقاش عمود بيبدأ بأمر تايه من مجموعة تانية. التوزيع بس — الترتيب
@@ -5174,11 +5623,49 @@ function dedupeCM(){
   });
  }catch(e){}
 }
-function cmOpen(x,y,c){try{showCM(x,y,c)}catch(e){}setTimeout(dedupeCM,0)}
+/* قائمة الكليك يمين على العنصر = أوامر العنصر بس (زي كمتازيا). موديولات تانية
+   بتزوّد بنودها على نفس القائمة، فبنشيل أي بند مش من العمليات المسموحة، وبنشيل
+   صف الأيقونات اللي بيكرر نفس الأوامر. */
+const CM_OK=[/^قص عند المؤشر/,/^نسخ$/,/^لصق عند المؤشر/,/^تكرار/,/^حذف$/,/^حذف وسد الفراغ$/,/^خصائص العنصر$/,/^اعمل مجموعة من المحدد$/,/^فك المجموعة$/];
+function pruneCM(){
+ try{
+  const m=document.getElementById("cm");if(!m)return;
+  m.querySelectorAll(".cmIcons").forEach(x=>x.remove());
+  [...m.children].filter(x=>x.tagName==="BUTTON").forEach(b=>{
+   if(b.classList.contains("cmHasSub"))return;
+   const t=(b.textContent||"").replace(/\s+/g," ").trim();
+   if(!t)return;
+   if(t==="×")return;
+   const ok=CM_OK.some(re=>re.test(t));
+   if(!ok)b.remove();
+  });
+  /* فواصل زيادة (اتنين ورا بعض أو في الآخر) */
+  [...m.querySelectorAll(".gmcmsep")].forEach((d,i,arr)=>{
+   const prev=d.previousElementSibling,next=d.nextElementSibling;
+   if(!prev||!next||(prev&&prev.classList.contains("gmcmsep")))d.remove();
+  });
+ }catch(e){}
+}
+function cmOpen(x,y,c){
+ try{showCM(x,y,c)}catch(e){}
+ /* القائمة كانت بتفضل مخفية بعد أول فتح في بعض الحالات: أي موديول بيعيد بناء
+    #cm أو بيخفيها كان بيسيبها مقفولة. بنضمن إنها متصلة وظاهرة. */
+ try{
+  if(!cm.isConnected)document.body.appendChild(cm);
+  cm.style.display="flex";
+  cm.style.left=Math.max(6,Math.min(x,innerWidth-210))+"px";
+  cm.style.top=Math.max(8,Math.min(y,innerHeight-Math.max(80,cm.offsetHeight)-8))+"px";
+ }catch(e){}
+ setTimeout(dedupeCM,0);setTimeout(pruneCM,0);setTimeout(pruneCM,90);setTimeout(pruneCM,300);
+ setTimeout(()=>{try{if(!cm.isConnected)document.body.appendChild(cm);if(cm.children.length&&cm.style.display==="none")cm.style.display="flex"}catch(e){}},400)}
 /* كليك يمين على كليب في التايم لاين: الليسنر كان متسجّل على عنصر #lanes الملتقط وقت
    التحميل، والتايم لاين بيتعاد بناؤه بعنصر جديد، فالحدث مش بيوصل للليسنر القديم خالص
    (مقيس: fired=0 مع إن الحدث بيوصل للكليب). على document بيمسك أي نسخة من التايم لاين. */
-document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest(".clip");if(!el)return;e.preventDefault();cmOpen(e.clientX,e.clientY,clipById(el.dataset.id));
+document.addEventListener("contextmenu",e=>{
+ const t=e.target;const el=(t.closest&&(t.closest(".clip")||t.closest("#names [data-id]")||t.closest("#names canvas[data-id]")));
+ if(!el)return;
+ const cid=el.dataset?el.dataset.id:null;const cc=cid!=null?clipById(+cid):null;if(!cc)return;
+ e.preventDefault();cmOpen(e.clientX,e.clientY,cc);
  /* كليك يمين على الكليب كان بيفتح قائمتين فوق بعض: قائمة التايم لاين دي، وقائمة كمتازيا
     (#gmCM) اللي بتفتح بعدها في نفس الحدث. قائمة واحدة بس: نشيل التانية بعد ما الحدث يخلص. */
  setTimeout(()=>{try{const g=document.getElementById("gmCM");if(g)g.remove()}catch(_){}},0)},true);
@@ -5768,6 +6255,11 @@ $("#bNew").onclick=()=>{
  if(!confirm("مشروع جديد فاضي؟ التايم لاين هيتمسح — المشروع الحالي محفوظ في النسخة التلقائية."))return;
  try{pause()}catch(e){}
  S.clips=[];S.media=[];S.sel=null;S.msel=[];S.t=0;S.dur=12;S.defDur=5;
+ /* سجل التراجع بيبدأ من جديد مع المشروع الجديد: قبل كده كان بيفضل شايل لقطة
+    المشروع القديم، فأول Ctrl+Z بعد مشروع جديد يرجّع عناصر المشروع القديم
+    (أو يمسح الشغل) بدل ما يتراجع عن آخر خطوة. */
+ try{hist=[];redo=[];histUI()}catch(e){}
+ try{if(window.GMKEYS&&GMKEYS.hist&&GMKEYS.hist.reset)GMKEYS.hist.reset()}catch(e){}
  S.tracks=[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}];S.tid=7;
  try{buildTL()}catch(e){}try{buildGrid()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}try{seek(0)}catch(e){}
  try{tlTouch&&tlTouch(["fx","text","shape","media","bg","audio"])}catch(e){}
@@ -6154,34 +6646,57 @@ const VC_CODECS={avc:["avc1.640034","avc1.640028","avc1.4d0028","avc1.42001f"],
 const VC_NAMES={avc:"H.264",hevc:"H.265/HEVC",av1:"AV1"};
 let VCHW=false,VCHWN="";
 /* ترتيب مسار الترميز بيتحدد من تاب «الأداء» في الإعدادات: تلقائي / أقصى عتاد / برمجي فقط */
-function hwOrder(){try{var m=(window.PERF&&window.PERF.gpuMode)?window.PERF.gpuMode():"auto";if(m==="max")return["prefer-hardware"];if(m==="off")return["prefer-software","no-preference"]}catch(e){}return["prefer-hardware","no-preference"]}
+function hwOrder(){try{if(window.__forceSoftEnc)return["prefer-software","no-preference"]}catch(e){}try{var m=(window.PERF&&window.PERF.gpuMode)?window.PERF.gpuMode():"auto";if(m==="max")return["prefer-hardware"];if(m==="off")return["prefer-software","no-preference"]}catch(e){}return["prefer-hardware","no-preference"]}
 /* فحص حقيقي للمشفّر: isConfigSupported ممكن يقول «مدعوم» والهاردوير يفشل وقت الترميز،
  فبنجرّب فريم واحد فعلي قبل ما نعتمد عليه، ولو فشل بننزل على المسار البرمجي. */
 async function probeEnc(codec,W,H,fps,bitrate,hw){
+ /* مهلة إجبارية: قبل كده الفحص كان `await ve.flush()` من غير أي حد زمني. لو درايفر
+    الكارت قبل الإعدادات وعلق (بيحصل على ويندوز مع مشفّرات NVENC/QSV/AMF)، التصدير
+    كان يقف للأبد في «فحص دعم الترميز» من غير رسالة. دلوقتي بعد ٤ ثواني بنلغي الفحص،
+    بنقفل المشفّر، وبنعتبره مش صالح — فالتصدير ينزل على المشفّر البرمجي ويكمّل. */
  try{
-  var ok=0,fail=null;
+  var ok=0,fail=null,stalled=false;
   var ve=new VideoEncoder({output:function(){ok=1},error:function(e){fail=e}});
   ve.configure({codec:codec,width:W,height:H,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
   var cv=document.createElement("canvas");cv.width=W;cv.height=H;
   var cx=cv.getContext("2d");cx.fillStyle="#000";cx.fillRect(0,0,W,H);
   var vf=new VideoFrame(cv,{timestamp:0});
   ve.encode(vf,{keyFrame:true});vf.close();
-  await ve.flush();
+  var to=null;
+  var guard=new Promise(function(r){to=setTimeout(function(){stalled=true;r("__timeout__")},4000)});
+  var done=(async function(){try{await ve.flush()}catch(e){fail=e}return "flushed"})();
+  var which=await Promise.race([done,guard]);
+  clearTimeout(to);
+  if(stalled||which==="__timeout__"){
+   window.__ENCPROBE_TO=(window.__ENCPROBE_TO||0)+1;
+   try{console.log("[enc] probe timeout",codec,hw)}catch(e){}
+   try{Promise.resolve(ve.close()).catch(function(){})}catch(e){}
+   return false;
+  }
   try{ve.close()}catch(e){}
   return !!ok&&!fail;
  }catch(e){return false}
 }
 async function pickCodecKind(kind,w,h,fps,bitrate){const L=VC_CODECS[kind]||VC_CODECS.avc;
  var tries=[];
- for(const hw of hwOrder())for(const c of L){try{
-  const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
-  if(!s.supported){tries.push(c+"/"+hw+":unsupported");continue}
-  if(hw==="prefer-hardware"){const pr=await probeEnc(c,w,h,fps,bitrate||8e6,hw);tries.push(c+"/"+hw+(pr?":ok":":probe-failed"));if(!pr)continue}
-  else tries.push(c+"/"+hw+":ok");
-  VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";
-  window.__ENCINFO={kind:kind,codec:c,hw:hw,hwName:VCHWN,tries:tries};
-  try{console.log("[enc]",(VC_NAMES[kind]||kind),c,hw,"=>",VCHWN,"|",tries.join(" , "))}catch(e){}
-  return c}catch(e){tries.push(c+"/"+hw+":err")}}
+ const tryOrder=async function(order){
+  for(const hw of order)for(const c of L){try{
+   const s=await VideoEncoder.isConfigSupported({codec:c,width:w,height:h,bitrate:bitrate||8e6,framerate:fps,hardwareAcceleration:hw});
+   if(!s.supported){tries.push(c+"/"+hw+":unsupported");continue}
+   if(hw==="prefer-hardware"){const pr=await probeEnc(c,w,h,fps,bitrate||8e6,hw);tries.push(c+"/"+hw+(pr?":ok":":probe-failed"));if(!pr)continue}
+   else tries.push(c+"/"+hw+":ok");
+   VCHW=hw==="prefer-hardware";VCHWN=VCHW?"مشفّر الجهاز (هاردوير)":"مشفّر برمجي";
+   window.__ENCINFO={kind:kind,codec:c,hw:hw,hwName:VCHWN,tries:tries};
+   try{console.log("[enc]",(VC_NAMES[kind]||kind),c,hw,"=>",VCHWN,"|",tries.join(" , "))}catch(e){}
+   return c}catch(e){tries.push(c+"/"+hw+":err")}}
+  return null;
+ };
+ const order=hwOrder();
+ let got=await tryOrder(order);
+ /* الإعدادات كانت تمنع البرمجي (زي «أقصى عتاد») والهاردوير فشل → التصدير يقف عند
+    «مش مدعوم». دلوقتي بنجرب البرمجي قبل ما نستسلم. */
+ if(!got&&order.indexOf("no-preference")<0){window.__ENCFALLBACK=1;got=await tryOrder(["prefer-software","no-preference"])}
+ if(got)return got;
  VCHW=false;VCHWN="مشفّر برمجي";window.__ENCINFO={kind:kind,codec:null,hw:"none",hwName:VCHWN,tries:tries};
  try{console.log("[enc] no encoder for",kind,"|",tries.join(" , "))}catch(e){}
  return null}
@@ -6654,7 +7169,9 @@ function expStage(n){try{localStorage.setItem("goby.expstage",n+" @"+Date.now())
 function expBarSet(p){try{const w=document.getElementById("exPW"),b=document.getElementById("exPB");if(!w||!b)return;if(p==null){w.style.display="none";b.style.width="0%";return}w.style.display="";b.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+"%"}catch(e){}}
 function expFmtT(sec){sec=Math.max(0,Math.round(sec));if(sec<60)return sec+" ث";const m=Math.floor(sec/60),r=sec%60;if(m<60)return m+" د"+(r?" "+r+" ث":"");const h=Math.floor(m/60);return h+" س "+(m%60)+" د"}
 function expEta(done,total,t00){const el=Math.max(.001,(performance.now()-t00)/1000),rate=el/Math.max(1,done),per=rate*1000;
- window.__EXRATE=window.__EXRATE?(window.__EXRATE*.7+per*.3):per;try{window.__EXRATE_RES=S.w*S.h}catch(e){}
+ /* الرقم من التصدير الحالي بس. قبل كده كان متوسط متحرك مع تصديرات سابقة (٠٫٧ قديم + ٠٫٣ جديد)،
+    فتصدير بطيء كان بيورّث رقم سريع من تصدير قديم والواجهة تقول «فاضل ٢٢ ث» وهو محتاج عشر دقايق. */
+ window.__EXRATE=per;try{window.__EXRATE_RES=S.w*S.h}catch(e){}
  return {left:rate*(total-done),per:per}}
 function expSummary(kind,d){
  const expTxt=(d.dur*d.fps).toFixed(0);
@@ -6907,7 +7424,20 @@ function expDialog(){
     else{
      if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
-     if(!ok){EXPUI.st.textContent="مش مدعوم — جرب المتصفح على كروم/إيدج حديث";return}
+     if(!ok){
+      /* قبل كده: سطر واحد «مش مدعوم — جرب المتصفح على كروم/إيدج حديث» جوه برنامج ويندوز —
+         مفيش مرحلة، مفيش سبب، مفيش مخرج. دلوقتي: المرحلة + محاولات المشفّر + زرار مسار برمجي. */
+      const ei=(window.__ENCINFO||{}),tr=(ei.tries||[]).slice(0,6).join(" · ");
+      const stage=(window.__EXPSTAGE||(window.EXPLOG&&window.EXPLOG.length?window.EXPLOG[window.EXPLOG.length-1].msg:"اختيار المشفّر"));
+      EXPUI.st.textContent="التصدير ما اشتغلش — المرحلة: "+stage+(tr?(" · محاولات المشفّر: "+tr):"");
+      try{if(window.EXPLOGPUSH)EXPLOGPUSH("فشل التصدير عند المرحلة: "+stage+" | "+tr,'err')}catch(_){}
+      try{if(!document.getElementById("exSoftBtn")){
+       const b=document.createElement("button");b.type="button";b.id="exSoftBtn";b.className="ds-btn gh";
+       b.style.cssText="margin-top:8px";b.textContent="جرّب المسار البرمجي (أبطأ بس بيشتغل على أي جهاز)";
+       b.onclick=function(){window.__forceSoftEnc=true;b.disabled=true;b.textContent="بنجرب المسار البرمجي…";try{el.querySelector("#exGo").click()}catch(_){}};
+       (EXPUI.el||el||document.body).appendChild(b);
+      }}catch(_){}
+      return}
     }
    }catch(e){expFail(e)}finally{window.__EXPREQ=0}
   };
@@ -6956,11 +7486,8 @@ function camPreset(c,id){const P=CAMPRESET[id];if(!P)return null;
 {(window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){const c=sel();if(!c||!["media","bg","shape","text","studio"].includes(c.type))return;const el=$("#insp");if(!el||el.querySelector("#camB"))return;
  el.insertAdjacentHTML("beforeend",`<div class="tcard" id="camB" style="margin-top:10px"><h3>⌾ كاميرا المشهد</h3><div class="tb">${Object.keys(CAMPRESET).map(k=>`<button data-cam="${k}">${CAMPRESET[k][0]}</button>`).join("")}</div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">البريسِت بيحط كي فريمين (بداية ونهاية العنصر) وبيتظبط على طوله. تقدر تعدّل أي قيمة بعد كده من كي فريمات.</p></div>`);
  el.querySelectorAll("[data-cam]").forEach(b=>b.onclick=()=>camPreset(c,b.dataset.cam));
- /* كاميرا 3D الحقيقية (مدار 360°) كان ليها لوحة وكود شغالين بس مفيش زرار بيفتحها،
-    فالمستخدم مكانش يقدر يوصلها. الزرار ده بيفتح اللوحة اللي فيها المدار والكيفريمات. */
- el.insertAdjacentHTML("beforeend",`<div class="tcard" style="margin-top:10px"><h3>⌾ كاميرا 3D (مدار 360°)</h3><div class="tb"><button id="cam3Open">افتح كاميرا 3D</button><button id="cam3Orbit">مدار 360° جاهز</button></div><p style="color:var(--mu);font-size:11px;line-height:1.6;margin:4px 0 0">بتلف حوالي الطبقات اللي عليها 3D بعمق حقيقي، وكل إعداد ليه كيفريم وتخفيف.</p></div>`);
- const c3o=el.querySelector("#cam3Open");if(c3o)c3o.onclick=()=>{try{CAM3.paint();toast("كاميرا 3D: فعّل «تفعيل» وبعدها «مدار 360° كامل»")}catch(e){toast("كاميرا 3D مش متاحة: "+(e&&e.message||e))}};
- const c3r=el.querySelector("#cam3Orbit");if(c3r)c3r.onclick=()=>{try{CAM3.ensure3D&&CAM3.ensure3D();const st=CAM3.state();st.on=true;CAM3.orbit360();req()}catch(e){toast("مدار 360 فشل: "+(e&&e.message||e))}};
+ /* كارت «كاميرا 3D» اتشال من لوحة خصائص العنصر: المستخدم طلب إن 3D متبقاش
+    موجودة في إعدادات العناصر ولا تتفتح لوحدها — هو اللي يفتحها من زرارها. */
 })}
 
 
@@ -8111,6 +8638,131 @@ function loadStickDemo(){
   }
  }catch(e){try{console.warn("projfile",e)}catch(_){}}
 })();
+
+/* ================= قسم «الحركة» في لوحة خصائص العنصر =================
+   زي Camtasia Behavior Properties: مفتاح رئيسي «الحركة كلها» وتحته تلات
+   بلوكات — الدخول، أثناء العرض، الخروج — كل واحد فيه نوع وحركة (قائمة كاملة)
+   وتوقيته الخاص. الحقول اللي مش ليها معنى في النوع المختار بتختفي لوحدها. */
+(function(){
+ const OKT=["text","shape","media","bg","fx","code","studio"];
+ const SPD=[[.3,"سريع"],[.6,"عادي"],[1,"بطيء"]];
+ const SEED={fadeUp:["fade","fadeUp"],fade:["fade","fade"],pop:["bounce","popBounce"],type:["fade","fade"],
+  slideR:["slide","slideSmooth","r"],slideL:["slide","slideSmooth","l"],slideU:["slide","slideSmooth","u"],slideD:["slide","slideSmooth","d"],
+  blurIn:["blur","blurFade"],blurZoom:["blur","blurZoom"],drop:["bounce","dropBounce"],dropRot:["bounce","dropBounce"],
+  zoom:["zoom","zoomIn"],zoomOut:["zoom","zoomOutIn"],spin:["rotate","rotCW"],flipX:["flip","flipH"],flip:["flip","flipV"],
+  rubber:["bounce","popBounce"],bounceIn:["bounce","popBounce"],popRot:["bounce","popBounce"],swing:["rotate","rotCW"],
+  skew:["slide","slideSmooth"],glitch:["blur","blurFade"],flicker:["fade","fade"],riseBlur:["blur","blurFade"],
+  stretch:["zoom","zoomIn"],letters:["fade","fade"],shrinkIn:["zoom","zoomOutIn"],wipe:["reveal","wipeR"]};
+ const MOVEN={float:"float",shake:"shake",pulse:"zoomPulse",swing:"rotTilt",bob:"bob",wave:"wave",drift:"panR",heart:"zoomPulse",jelly:"rotTilt"};
+ const opt=(rows,cur)=>rows.map(r=>`<option value="${r[0]}"${r[0]===cur?" selected":""}>${r[1]}</option>`).join("");
+ const mvOpts=(s,t)=>opt((MO_MOVES[s]&&MO_MOVES[s][t])||[["","—"]],"");
+ function legacy(c,m){
+  const p=c.p||{};let any=false;
+  if(p.anim&&p.anim!=="none"&&m.in.type==="none"){const s=SEED[p.anim];if(s){m.in.type=s[0];m.in.move=s[1];if(s[2])m.in.dir=s[2];m.in._lg=1;any=true}}
+  if(p.animOut&&p.animOut!=="none"&&m.out.type==="none"){const s=SEED[p.animOut];if(s){m.out.type=s[0];m.out.move=s[1];if(s[2])m.out.dir=s[2];m.out._lg=1;any=true}}
+  if(p.mv&&p.mv!=="none"&&m.during.type==="none"){const k=MOVEN[p.mv];if(k){m.during.move=k;
+    m.during.type=k==="zoomPulse"?"zoom":k==="rotTilt"?"rotate":k==="panR"?"pan":"shake";m.during._lg=1;any=true}}
+  return any}
+ const stageHTML=(s,title)=>{
+  const t=`mo-${s}`;
+  return `<div class="moblk" data-s="${s}"><div class="moblk-h">${title}</div>`
+   +`<div class="moR" data-r="type"><label>النوع</label><div>${`<select id="${t}-type">${opt(MO_FAM[s],"none")}</select>`}</div></div>`
+   +`<div class="moR" data-r="move"><label>الحركة</label><div><select id="${t}-move"></select></div></div>`
+   +`<div class="moR" data-r="dir"><label>الاتجاه</label><div><select id="${t}-dir">${opt([["r","من اليمين"],["l","من الشمال"],["u","من فوق"],["d","من تحت"]],"r")}</select></div></div>`
+   +`<div class="moR" data-r="speed"><label>السرعة / الشد</label><div class="mo2"><select id="${t}-spd">${opt(SPD,.6)}</select><input type="range" id="${t}-pow" min="0.2" max="2" step="0.05" value="1"></div></div>`
+   +`</div>`};
+ const duringHTML=()=>`<div class="moblk" data-s="during"><div class="moblk-h">أثناء العرض</div>`
+  +`<div class="moR" data-r="type"><label>النوع</label><div><select id="mo-during-type">${opt(MO_FAM.during,"none")}</select></div></div>`
+  +`<div class="moR" data-r="move"><label>الحركة</label><div><select id="mo-during-move"></select></div></div>`
+  +`<div class="moR" data-r="dir"><label>الاتجاه</label><div><select id="mo-during-dir">${opt([["r","لليمين"],["l","لليسار"],["u","لأعلى"],["d","لأسفل"]],"r")}</select></div></div>`
+  +`<div class="moR" data-r="zoom"><label>مقدار التكبير <b class="moV" id="mo-during-zoomV">1.15</b></label><input type="range" id="mo-during-zoom" min="0.5" max="2" step="0.01" value="1.15"></div>`
+  +`<div class="moR" data-r="rot"><label>مقدار الدوران <b class="moV" id="mo-during-rotV">3°</b></label><input type="range" id="mo-during-rot" min="-30" max="30" step="1" value="3"></div>`
+  +`<div class="moR" data-r="op"><label>مقدار الشفافية <b class="moV" id="mo-during-opV">60%</b></label><input type="range" id="mo-during-op" min="0" max="1" step="0.01" value="0.6"></div>`
+  +`<div class="moR" data-r="turn"><label>وقت اللفة (ثانية)</label><div><input type="number" id="mo-during-turn" min="0.2" max="20" step="0.1" value="3"></div></div>`
+  +`<div class="moR" data-r="delay"><label>التأخير (ثانية)</label><div><input type="number" id="mo-during-delay" min="0" max="60" step="0.1" value="0"></div></div>`
+  +`<div class="moR" data-r="loops"><label>عدد اللفات</label><div><input type="number" id="mo-during-loops" min="1" max="99" step="1" value="1"></div></div>`
+  +`<div class="moR" data-r="forever"><label>لفّ على طول</label><div><input type="checkbox" id="mo-during-forever"></div></div>`
+  +`</div>`;
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
+  const c=sel();if(!c||!OKT.includes(c.type))return;
+  const el=$("#insp");if(!el||el.querySelector("#motionS"))return;
+  const m=moDef(c);const lg=legacy(c,m);
+  const box=document.createElement("div");box.className="tcard";box.id="motionS";
+  box.innerHTML=`<div class="moHead"><h3>الحركة</h3><label class="moSw"><input type="checkbox" id="mo-all"${m.on!==false?" checked":""}><span>الحركة كلها</span></label></div>`
+   +`<div id="moBody">${stageHTML("in","الدخول")}${duringHTML()}${stageHTML("out","الخروج")}</div>`
+   +`<div class="moNote" id="moNote" style="display:none">فيه حركة من إعدادات النص. اختيار حركة هنا بيستبدلها.</div>`;
+  el.appendChild(box);
+  const q=id=>box.querySelector("#"+id);
+  const sync=()=>{
+   const show=(blk,r,on)=>{const n=box.querySelector(`.moblk[data-s="${blk}"] .moR[data-r="${r}"]`);if(n)n.style.display=on?"":"none"};
+   ["in","out"].forEach(s=>{
+    const t=m[s],ty=t.type||"none",mv=box.querySelector(`#mo-${s}-move`);
+    mv.innerHTML=mvOpts(s,ty);mv.value=t.move&&((MO_MOVES[s][ty]||[]).some(r=>r[0]===t.move))?t.move:((MO_MOVES[s][ty]||[["",""]])[0][0]);
+    box.querySelector(`#mo-${s}-type`).value=ty;
+    box.querySelector(`#mo-${s}-dir`).value=t.dir||"r";
+    const spd=box.querySelector(`#mo-${s}-spd`);spd.value=String(SPD.reduce((a,r)=>Math.abs(r[0]-(t.dur||.6))<Math.abs(a-(t.dur||.6))?r[0]:a,SPD[0][0]));
+    box.querySelector(`#mo-${s}-pow`).value=t.power??1;
+    const on=ty!=="none";
+    show(s,"move",on);show(s,"speed",on);show(s,"dir",on&&!!MO_DIRTYPES[s][ty])});
+   const d=m.during,dy=d.type||"none",dm=box.querySelector("#mo-during-move");
+   dm.innerHTML=mvOpts("during",dy);
+   dm.value=d.move&&((MO_MOVES.during[dy]||[]).some(r=>r[0]===d.move))?d.move:((MO_MOVES.during[dy]||[["",""]])[0][0]);
+   box.querySelector("#mo-during-type").value=dy;
+   box.querySelector("#mo-during-dir").value=d.dir||"r";
+   box.querySelector("#mo-during-zoom").value=d.zoom??1.15;box.querySelector("#mo-during-zoomV").textContent=(+(d.zoom??1.15)).toFixed(2);
+   box.querySelector("#mo-during-rot").value=d.rot??3;box.querySelector("#mo-during-rotV").textContent=(d.rot??3)+"°";
+   box.querySelector("#mo-during-op").value=d.op??0.6;box.querySelector("#mo-during-opV").textContent=Math.round((d.op??0.6)*100)+"%";
+   box.querySelector("#mo-during-turn").value=d.turn??3;
+   box.querySelector("#mo-during-delay").value=d.delay??0;
+   box.querySelector("#mo-during-loops").value=d.loops||1;
+   box.querySelector("#mo-during-forever").checked=!!d.forever;
+   const on2=dy!=="none",loopy=!!MO_LOOPY.during[dy];
+   show("during","move",on2);show("during","dir",on2&&!!MO_DIRTYPES.during[dy]);
+   show("during","zoom",on2&&(dy==="zoom"||dy==="pan"));
+   show("during","rot",on2&&dy==="rotate");
+   show("during","op",on2&&dy==="opacity");
+   show("during","delay",on2);
+   show("during","turn",on2&&loopy);show("during","loops",on2&&loopy&&!d.forever);
+   show("during","forever",on2&&loopy);
+   q("moBody").style.display=m.on===false?"none":"";
+   q("moNote").style.display=lg&&!m._touched?"":"none";
+  };
+  /* أول تعديل من هنا بياخد ملكية الحركة: بنشيل حركة النص القديمة عشان مايتضاعفش */
+  const own=()=>{m._touched=1;if(c.p){if(c.p.anim&&c.p.anim!=="none")c.p.anim="none";
+    if(c.p.animOut&&c.p.animOut!=="none")c.p.animOut="none";if(c.p.mv&&c.p.mv!=="none")c.p.mv="none"}};
+  const go=()=>{try{snap()}catch(e){};try{req()}catch(e){};try{render&&render()}catch(e){};sync()};
+  box.addEventListener("change",e=>{
+   const id=e.target.id;if(!id||id.indexOf("mo-")!==0)return;
+   if(id==="mo-all"){m.on=!!e.target.checked;go();return}
+   own();
+   const p=id.split("-"),s=p[1],f=p.slice(2).join("-");
+   if(s==="during"){
+    if(f==="type"){m.during.type=e.target.value;m.during.move=((MO_MOVES.during[e.target.value]||[["",""]])[0][0]||"")}
+    else if(f==="move")m.during.move=e.target.value;
+    else if(f==="dir")m.during.dir=e.target.value;
+    else if(f==="turn")m.during.turn=Math.max(.2,+e.target.value||3);
+    else if(f==="delay")m.during.delay=Math.max(0,+e.target.value||0);
+    else if(f==="loops")m.during.loops=Math.max(1,Math.round(+e.target.value||1));
+    else if(f==="forever")m.during.forever=!!e.target.checked;
+   }else if(m[s]){
+    if(f==="type"){m[s].type=e.target.value;m[s].move=((MO_MOVES[s][e.target.value]||[["",""]])[0][0]||"")}
+    else if(f==="move")m[s].move=e.target.value;
+    else if(f==="dir")m[s].dir=e.target.value;
+    else if(f==="spd")m[s].dur=+e.target.value||.6;
+   }
+   go()});
+  box.addEventListener("input",e=>{
+   const id=e.target.id;if(!id||id.indexOf("mo-")!==0||e.target.type!=="range")return;
+   own();const p=id.split("-"),s=p[1],f=p.slice(2).join("-");
+   if(s==="during"){
+    if(f==="zoom")m.during.zoom=+e.target.value;
+    else if(f==="rot")m.during.rot=+e.target.value;
+    else if(f==="op")m.during.op=+e.target.value;
+   }else if(m[s]&&f==="pow")m[s].power=+e.target.value;
+   try{req()}catch(_){}sync()});
+  sync();
+ });
+})();
 ;
 /* ==== modload.js ==== */
 /* modload.js — تحميل موديولات المكتبة الثقيلة عند الطلب، مش مع الإقلاع.
@@ -8822,7 +9474,13 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
       قبل كده كان الكود بيفرض إن #pinfo هو firstChild، وui16 بيفرض إن #rightTabs هو
       firstChild — فالاتنين كانوا بيفضلوا يزقّوا بعض ~٢٠٠ حركة/ثانية على مشروع واقف،
       وكل حركة كانت بتفجّر settle() كامل (قياس layout + إعادة ستايل) كل فريم. */
+   /* لما فيه عنصر محدد، خصائصه هي المهمة: بلوك المشروع ينزل تحت خصائص العنصر.
+      من غير تحديد (أو مع تحديد متعدد) بيفضل فوق زي ما كان. */
+   const hasSel=()=>{try{return !!(window.S&&window.S.sel!=null)}catch(e){return false}};
    const place=()=>{const x=$("#pinfo")||b,t=document.getElementById("rightTabs");
+    if(hasSel()){
+     if(x.parentElement!==insp||insp.lastElementChild!==x)insp.appendChild(x);
+     return}
     if(t&&t.parentElement===insp){if(x.parentElement!==insp||x.previousElementSibling!==t)insp.insertBefore(x,t.nextSibling)}
     else if(x.parentElement!==insp||insp.firstElementChild!==x)insp.prepend(x)};
    place();
@@ -10013,6 +10671,8 @@ function tlgestBoot(){
  const onClip=t=>!!(t&&t.closest&&t.closest(".clip"));
  sc.addEventListener("pointerdown",e=>{
   const mouse=e.pointerType==="mouse";
+  /* المسطرة وخيط رأس التشغيل مش بان: السحب عليهم = تنقيل المؤشر */
+  if(e.target&&e.target.closest&&e.target.closest("#ruler,#phgrab"))return;
   if(mouse&&!(e.button===1||e.altKey||e.shiftKey))return;
   if(!mouse&&onClip(e.target))return;
   if(mouse)try{sc.setPointerCapture(e.pointerId)}catch(_){}
@@ -10861,6 +11521,17 @@ const CAM3=(()=>{
   req();paint();toast("مدار 360° كامل: بيبدأ ويرجع لنفس الزاوية")}
 
  /* ---- توحيد مكان الإعدادات: أي لوحة بتقعد في نفس مكان لوحة الخصائص وبنفس شكلها ---- */
+ /* اللوحة مقفولة افتراضيًا وبتفتح بس بالكليك على زرارها.
+    قبل كده أي نداء لـ paint() (تحميل مشروع، تغيير تاب، بريسيت) كان بيفتحها
+    لأن dockPanel كان بيحط display:flex — فكانت بتظهر لوحدها في أوقات غريبة. */
+ let OPEN=false;
+ try{OPEN=localStorage.getItem("goby.cam3.open")==="1"}catch(e){OPEN=false}
+ function setOpen(v){
+  OPEN=!!v;
+  try{localStorage.setItem("goby.cam3.open",OPEN?"1":"0")}catch(e){}
+  if(!P)return;
+  if(OPEN){dockPanel(P);P.style.display="flex"}else{P.style.display="none"}
+ }
  function dockPanel(el){
   if(!el)return;
   const ins=document.getElementById("insp");
@@ -10871,7 +11542,7 @@ const CAM3=(()=>{
   let bh=0;try{bh=(bar&&bar.getBoundingClientRect().height)||0}catch(e){}
   el.style.position="fixed";
   el.style.direction="rtl";
-  el.style.display="flex";el.style.flexDirection="column";
+  el.style.flexDirection="column";
   el.style.boxSizing="border-box";
   el.style.overflow="auto";el.style.webkitOverflowScrolling="touch";
   el.style.background="var(--p1,#141a2b)";
@@ -10912,7 +11583,7 @@ const CAM3=(()=>{
  // ---- واجهة ----
  let P=null,mouse=false,painted="";
  const signature=(b,cm,ks)=>JSON.stringify([clipMode(),ownClip()?.id,!!b.on,mouse,ks.length,cm]);
- function paint(){if(!P)return;capStore();dockPanel(P);const b=stR(),cm=at(S.t),ks=ksR();
+ function paint(){if(!P)return;capStore();if(OPEN)dockPanel(P);const b=stR(),cm=at(S.t),ks=ksR();
   painted=signature(b,cm,ks);
   /* أرقام الإضاءة بتحتاج منزلتين عشان التدرّج يبان في القيمة، وباقي الإعدادات زي ما هي */
   const decx=k=>(k==="d"||k==="lint"||k==="lshade")?2:0;
@@ -10929,6 +11600,7 @@ const CAM3=(()=>{
    const lab=isAz?(PR[k][0]+' <span style="color:#7dd3a0">· الحد الآمن '+limAz+'°</span>'):PR[k][0];
    return `<label style="display:flex;justify-content:space-between;font-size:11px;color:#cbd6ea;margin-top:5px"><span>${lab}</span><b id="c3v_${k}" style="direction:ltr">${(+val).toFixed(decx(k))}</b></label><div style="display:grid;grid-template-columns:minmax(50px,1fr) auto auto;align-items:center;gap:3px"><input type="range" data-c3="${k}" min="${mn}" max="${mx}" step="${PR[k][3]}" value="${val}"${k==="dofF"&&afOn()?' disabled style="width:100%;max-width:100%;opacity:.4"':' style="width:100%;max-width:100%"'}></div>`};
   P.innerHTML=`<div id="cam3Hdr" style="display:flex;align-items:center;gap:6px"><b style="font-size:13px;color:#fff">كاميرا 3D</b><span style="flex:1"></span><span style="font-size:10px;color:#8b9bb8">${ks.length} كيفريم</span><button class="ds-btn" id="c3x" style="min-width:32px;min-height:32px;padding:0 8px">×</button></div>
+  <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3new" style="flex:1;font-size:10.5px">مشروع 3D جديد</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3clip" style="flex:1;${clipMode()?'border-color:#4ade80;background:#0b2a1c;':''}font-size:10.5px">كاميرا الكليب</button><button class="ds-btn" id="c3proj" style="flex:1;${clipMode()?'':'border-color:#f59e0b;background:#2a1c07;'}font-size:10.5px">طبّق على المشروع كله</button></div>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3on" ${b.on?"checked":""}> تفعيل (الطبقات اللي عليها 3D بتدور حواليها)</label>
   <label style="font-size:11px;color:#cbd6ea;display:block;margin-top:3px"><input type="checkbox" id="c3ms" ${mouse?"checked":""}> تحكم بالماوس (سحب = مدار، Shift+سحب = تحريك، عجلة = قرب/بعد)</label>
@@ -10945,7 +11617,8 @@ const CAM3=(()=>{
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3d" style="flex:1">حذف كيفريم</button><button class="ds-btn" id="c3c" style="flex:1">مسح الكل</button></div>
   <div style="display:flex;gap:6px;margin-top:6px"><button class="ds-btn" id="c3o" style="flex:1">مدار 360° كامل</button><button class="ds-btn" id="c3r" style="flex:1">إعادة ضبط</button></div>`;
   const q=s=>P.querySelector(s);
-  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{P.style.display="none"};
+  const c3x=q("#c3x");if(c3x)c3x.onclick=()=>{setOpen(false)};
+  const c3n=q("#c3new");if(c3n)c3n.onclick=()=>{try{start3D()}catch(e){toast("مشروع 3D مش جاهز")}};
   const setQ=v=>{MBQ=v?1:0;try{localStorage.setItem("goby_mbq",MBQ?"1":"0")}catch(e){}paint();try{req()}catch(e){}};
   const q0=q("#c3q0"),q1=q("#c3q1");if(q0)q0.onclick=()=>setQ(0);if(q1)q1.onclick=()=>setQ(1);
   q("#c3on").onchange=e=>{snap&&0;b.on=e.target.checked;if(b.on)ensure3D();req()};
@@ -10978,13 +11651,13 @@ const CAM3=(()=>{
      كان بيخلّي الضغط عليه غير مضمون. بنعيد استخدام الموجود بدل ما نكرّره. */
   const b=document.getElementById("bCam3")||document.createElement("button");
   if(!b.id){b.id="bCam3";b.textContent="3D";b.title="كاميرا 3D (مدار 360°)";b.style.cssText="height:30px;min-width:44px;padding:0 10px;border-radius:9px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;font-size:11px;cursor:pointer;margin-inline-start:6px;flex:0 0 auto";
-  if(!b.dataset.c3wired){b.dataset.c3wired="1";b.onclick=()=>{const open=P.style.display==="none";
-   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none";dockPanel(P)}
-   else{P.style.display="none"}paint()}}
+  if(!b.dataset.c3wired){b.dataset.c3wired="1";b.onclick=()=>{const open=!OPEN;
+   if(open){const pn=document.getElementById("cam3pP");if(pn)pn.style.display="none"}
+   setOpen(open);paint()}}
   if(!b.isConnected){const host=document.getElementById("bQ");if(host&&host.parentNode)host.parentNode.insertBefore(b,host.nextSibling);else document.body.appendChild(b)}}
-  const b3=document.createElement("button");b3.id="bNew3D";b3.textContent="مشروع 3D";b3.title="ابدأ مشروع بكاميرا 3D شغالة وعنصر على مستوى عمق";
-  b3.style.cssText="position:fixed;left:110px;bottom:12px;z-index:41;height:34px;padding:0 12px;border-radius:11px;border:1px solid #6c8cff66;background:#16203a;color:#cfe;font-weight:700;font-size:12px;cursor:pointer";
-  b3.onclick=()=>start3D();document.body.appendChild(b3);
+  /* الزرار العائم «مشروع 3D» اتشال من على الكانفس — بقى جوه اللوحة نفسها،
+     فالبرنامج ميفتحش وفيه أي أثر للكاميرا 3D لحد ما المستخدم يفتحها. */
+  try{const _old3=document.getElementById("bNew3D");if(_old3)_old3.remove()}catch(e){}
   setInterval(()=>{if(P.style.display==="none")return;
    /* سطر الفوكس بيتحدّث كل نص ثانية من غير ما نعيد بناء اللوحة كلها */
    const fzEl=P.querySelector("#c3fz");
@@ -11215,13 +11888,15 @@ const CAM3=(()=>{
   try{ if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof insp==="function")insp() }catch(e){}
   try{ S.cam3=Object.assign(def(),{on:true,az:-18,el:8,d:5.2}); S.camK3=[]; S.t=0 }catch(e){try{console.error("start3D cam",e)}catch(_){}}
-  try{ if(P){P.style.display="";dockPanel(P)} }catch(e){}
+  try{ if(P)setOpen(true) }catch(e){}
   try{ if(typeof req==="function")req(); if(typeof paint==="function")paint() }catch(e){}
   try{ if(typeof toast==="function")toast("مشروع 3D: اسحب في المعاينة تلف بالكاميرا · Shift+سحب تحرّك · العجلة تقرّب") }catch(e){}
   return true;
  }
  window.start3DProject=start3D;
- return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,stateR:stR,keysR:ksR,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO}
+ return{at,on,render,setVal,kfAdd,kfDel,orbit360,def,PR,viewProj,model,mul,paint,state:st,keys:KS,stateR:stR,keysR:ksR,isMouse:()=>mouse,ensure3D,focus:()=>LASTFOCUS,coverInfo,COV_MAX,focusOn,pickAt,projUV,worldOf,contentWorld,lastGo:()=>LASTGO,
+  /* فتح/قفل اللوحة: من الزرار بس، والحالة بتتحفظ */
+  open:()=>{setOpen(true);paint()},close:()=>setOpen(false),toggle:()=>{setOpen(!OPEN);paint()},isOpen:()=>OPEN,start3D}
 })();
 window.CAM3=CAM3;
 ;
@@ -12464,9 +13139,9 @@ window.CAM3=CAM3;
     return null;
   }
   var GROUPS={
-    'كاميرا':[['Zoom In','zin'],['Zoom Out','zout'],['Push In','push'],['Pull Out','pull'],['Pan ←→','panlr'],['Pan →←','panrl'],['Pan ↑↓','panud'],['Rotate ↻','rotr'],['Rotate ↺','rotl'],['Ken Burns','ken'],['اهتزاز خفيف','shake1'],['اهتزاز متوسط','shake2'],['اهتزاز قوي','shake3'],['Handheld','hand']],
-    'نص':[['Fade In','fade'],['Fade Out','fadeout'],['Slide Up','slideup'],['Pop','pop'],['Wobble','wobble']],
-    'انتقالات':[['Fade','fade'],['Slide','slide'],['Zoom','zoom'],['Wipe','wipe'],['Push','push']],
+    'كاميرا':[['تكبير للداخل','zin'],['تصغير للخارج','zout'],['دفع للداخل','push'],['سحب للخارج','pull'],['تحريك ←→','panlr'],['تحريك →←','panrl'],['تحريك ↑↓','panud'],['دوران ↻','rotr'],['دوران ↺','rotl'],['تحريك كاميرا بطيء','ken'],['اهتزاز خفيف','shake1'],['اهتزاز متوسط','shake2'],['اهتزاز قوي','shake3'],['كاميرا محمولة','hand']],
+    'نص':[['ظهور تدريجي','fade'],['اختفاء تدريجي','fadeout'],['انزلاق لأعلى','slideup'],['ظهور مرتد','pop'],['ترنّح','wobble']],
+    'انتقالات':[['تلاشي','fade'],['انزلاق','slide'],['تكبير','zoom'],['مسح','wipe'],['دفع','push']],
     'تأثيرات':[['أبيض وأسود','bw'],['سيبيا','sepia'],['بلور خفيف','blurS'],['حلم','dream'],['تباين','contrast']]
   };
   function apply(kind,mode){
@@ -12491,6 +13166,8 @@ window.CAM3=CAM3;
         b.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font:700 11px/1.3 Cairo,sans-serif;color:#dfe2e8;background:#191b22;border:1px solid #2f323b;border-radius:9px;cursor:pointer;padding:4px';
         b.textContent=it[0];
         b.onclick=function(){apply(grp,it[1])};
+        /* نفس سلوك بلاطات المكتبة: تتسحب على كليب على التايم لاين وتتطبّق عليه */
+        try{ window.gmTileDrag(b,it[0],function(){apply(grp,it[1])},'gmpre') }catch(e){}
         g.appendChild(b);
       });
     });
@@ -12601,7 +13278,8 @@ window.CAM3=CAM3;
     var stripT=function(b){var sp=b.querySelector('span');return (sp?sp.textContent:b.textContent||'').replace(/\s+/g,' ').trim()};
     var isSep=function(n){return !!(n&&n.classList&&n.classList.contains('gmcmsep'))};
     var CUTS=[/^(حذف|Delete)$/,/^(ظهور|Appear)/,/^(حذف وسد الفراغ|Ripple delete)$/];
-    var allBtns=[].slice.call(cm.querySelectorAll('button'));
+    /* لو القايمة بنت نفسها بمجموعاتها (showCM الجديد) مش بنحط فواصل تانية فوقها */
+    var allBtns=cm.dataset&&cm.dataset.gmGroups?[]:[].slice.call(cm.querySelectorAll('button'));
     CUTS.forEach(function(re){
       for(var i=0;i<allBtns.length;i++){
         var b=allBtns[i]; if(!b.parentNode)continue;
@@ -12684,13 +13362,38 @@ window.CAM3=CAM3;
     return it;
   }
 
+  /* كل أداة من أدوات التايم لاين بقت هنا، مجموعة بمجموعة وبفاصل بينهم.
+     الشريط فوق التايم لاين بقى قص/مسح/مسار/زوم بس. الأوامر بتنادي نفس زرار
+     الأداة الأصلي (اللي بقى مخفي) — يعني مفيش أمر ميت ومفيش تنفيذ تاني. */
+  function viaBtn(id){return function(){var b=document.getElementById(id);if(b&&!b.disabled){b.click();return}try{toast(L('مش متاح دلوقتي','Not available'))}catch(e){}}}
   function emptyItems(){
     return [
       [L('مسار فيديو جديد','Insert video track'),function(){ addTrack('media') }],
       [L('مسار صوت جديد','Insert audio track'),function(){ addTrack('audio') }],
       '-',
       [L('تحديد الكل','Select all'),function(){ selectAllClips() },'Ctrl+A'],
-      [L('إلغاء التحديد','Deselect all'),function(){ setSel([],null) },'Ctrl+Shift+D']
+      [L('إلغاء التحديد','Deselect all'),function(){ setSel([],null) },'Ctrl+Shift+D'],
+      '-',
+      [L('أدوات الرسم: قلم','Drawing: pen'),viaBtn('bPen')],
+      [L('لوحة','Drawing: board'),viaBtn('bBoard3D')],
+      [L('رسم','Drawing: draw'),viaBtn('bDraw')],
+      [L('أصول','Drawing: assets'),viaBtn('bAst')],
+      [L('تحديد (أداة)','Select tool'),viaBtn('bSel')],
+      '-',
+      [L('مجموعة من المحدد','Group selection'),viaBtn('bGrp')],
+      [L('فك المجموعة','Ungroup'),viaBtn('bUng')],
+      [L('علامة على التايم لاين','Marker'),viaBtn('bMark')],
+      '-',
+      [L('معالجات الصوت','Audio processors'),viaBtn('bAfx')],
+      [L('تعليق صوتي','Voice-over'),viaBtn('bNarrTl')],
+      '-',
+      [L('نص','Text'),viaBtn('bText')],
+      '-',
+      [L('السجل','History'),viaBtn('gmHistBtn')],
+      '-',
+      [L('مغناطيس','Snap'),viaBtn('bSnapT')],
+      [L('ملء العرض','Fit timeline'),viaBtn('bFit')],
+      [L('اقفل الفراغات','Close gaps'),viaBtn('bCloseGaps')]
     ];
   }
   function canvasItems(){

@@ -12,7 +12,13 @@
 (function(){
  if(window.__EXPV3)return; window.__EXPV3=1;
  const LRI="\u2066",PDI="\u2069",sz=(w,h)=>LRI+w+"×"+h+PDI;
- const ST={preset:"proj",loud:false,target:-16,tp:-1.0};
+ /* التطبيع على −16 LUFS مفتوح افتراضيًا: تصدير عادي كان بيطلع على مستوى المشروع الخام
+    (اتقاس عند المستخدم ≈ −31 LUFS، أهدى من مستوى يوتيوب/تيك توك بـ15 dB). اللي عايز
+    يتحكم في المستوى بنفسه يقفل الخانة من نافذة التصدير، والاختيار بيتحفظ. */
+ /* سقف القمة −2 dBTP مش −1: الليميتر بيضمن −1 على عيّنات الـPCM، وبعد ترميز AAC القمة
+    الحقيقية بتطلع أعلى (اتقاس: −1 على العيّنات ← +0.7 dBTP في الملف). −2 بتسيب هامش
+    فالمخرج النهائي يفضل تحت −1 dBTP من غير قص. */
+ const ST={preset:"proj",loud:true,target:-16,tp:-2.0};
  try{const j=JSON.parse(localStorage.getItem("goby.expv3")||"null");if(j&&typeof j==="object")Object.assign(ST,j)}catch(e){}
  const saveST=()=>{try{localStorage.setItem("goby.expv3",JSON.stringify(ST))}catch(e){}};
  window.EXPV3=ST;
@@ -120,6 +126,15 @@ function applyGain(buf,gainDb,tpDb){
    if(av>knee){const over=(av-knee)/Math.max(1e-9,(ceil-knee));v=(v<0?-1:1)*(knee+(ceil-knee)*Math.tanh(over));av=v<0?-v:v}
    d[i]=v;if(av>peak)peak=av;
   }
+ }
+ /* سقف نهائي صارم: الليميتر الناعم بيقرب من السقف مش بيضمنه، وترميز AAC بيزوّد القمة
+    الحقيقية في الملف ~1 dB فوق قمة العيّنات (اتقاس: −1 على العيّنات ← +0.7 dBTP).
+    فبنحجز 1 dB هامش ونضرب الكل في معامل واحد لو القمة عدّت السقف الآمن. */
+ const safe=Math.pow(10,((tpDb==null?-1:tpDb)-1.0)/20);
+ if(peak>safe&&peak>0){
+  const k=safe/peak;
+  for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)d[i]*=k}
+  peak=safe;
  }
  return peak;
 }
