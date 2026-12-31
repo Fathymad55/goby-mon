@@ -756,7 +756,12 @@
    window.gbox=function(c){try{
     if(c&&c.type==="code"&&c.p&&(+c.p.bw>0)){
      const P=(typeof curP==="function")?curP(c):c.p,w=S.w,h=S.h;
-     const bw=(+P.bw||1)*w, bh=bw*(c.asp==null?1:+c.asp);
+     /* المقاس الأساسي نسبة من الضلع الأقصر (زي ما الرسم بيعمل بالحرف)، ونسبة الطول
+        بتيجي من الكليب: البولارويد 1.12، وورقة التعليق من p.asp (0.62). قبل كده
+        ورقة التعليق كانت بتاخد نسبة 1، فالصندوق كان أطول من الورقة بـ58%. */
+     const sm=(+P.bw||1)*Math.min(w,h);
+     const ar=(c.asp!=null)?+c.asp:((c.gen==="b3d_note")?(+P.asp||.62):1);
+     const bw=sm, bh=sm*ar;
      const x=(P.x??.5)*w, y=(P.y??.5)*h, sc=P.sc||1;
      const rot=(P.rot||0)*(c.kf&&c.kf.rot?Math.PI/180:1);
      const b={x,y,w:bw*sc*(P.stx||1),h:bh*sc*(P.sty||1),rot,sc,sw:sc*(P.stx||1),sh:sc*(P.sty||1),bw,bh};
