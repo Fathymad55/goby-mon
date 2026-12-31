@@ -282,9 +282,23 @@
   }
 
   /* ================= الإنسبكتور: عرض ثابت للأعمدة ================= */
+  /* مالك عرض المكتبة هو مقبض المكتبة (localStorage.goby.libw). هنا بنقرا قيمته بس،
+     ولو مفيش قيمة (أول تشغيل) بنكتب الافتراضي ٣٤٤ مرة واحدة ونسجّله، فالمقبض يقراه
+     من بعد كده. قبل كده الموديولين كانوا بيكتبوا نفس الخاصية برقمين مختلفين
+     (٣٤٤ هنا و٣٦٠ عند المقبض) فعرض المكتبة كان بيترجّح ١٦ بكسل ~٢ مرة/ث. */
+  var LIBW_KEY = "goby.libw";
+  function libWidth() {
+    var v = 0;
+    try { v = parseFloat(localStorage.getItem(LIBW_KEY) || "") || 0; } catch (e) {}
+    if (!v) {
+      try { v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--u-libw")) || 344; } catch (e) { v = 344; }
+      try { localStorage.setItem(LIBW_KEY, String(Math.round(v))); } catch (e) {}
+    }
+    return Math.round(v);
+  }
   function colsWant() {
     var cs = getComputedStyle(document.documentElement);
-    var libw = parseFloat(cs.getPropertyValue("--u-libw")) || 340;
+    var libw = libWidth();
     var inspw = parseFloat(cs.getPropertyValue("--u-inspw")) || 300;
     var hidden = document.body.classList.contains("noinsp");
     return libw + "px minmax(0,1fr) " + (hidden ? 0 : inspw) + "px";
@@ -296,7 +310,7 @@
     /* applyCols بتتنادى من settle() مع كل دفعة mutation في الصفحة. قراءة
        getComputedStyle (متغيرات CSS) في كل مرة بتجبر style+layout. اللي بيغيّر
        القيمة فعلاً هو عرض النافذة وحالة لوحة الخصائص — لو ما اتغيروش مفيش داعي نقيس. */
-    var key = innerWidth + "|" + (document.body.classList.contains("noinsp") ? 1 : 0);
+    var key = innerWidth + "|" + (document.body.classList.contains("noinsp") ? 1 : 0) + "|" + libWidth();
     if (key === _colsKey && _colsVal && app.style.getPropertyValue("grid-template-columns") === _colsVal) return;
     var want = colsWant();
     _colsKey = key;
@@ -311,6 +325,8 @@
     }
     _colsVal = cur;
   }
+  /* المقبض بينده الدالة دي بعد ما يغيّر عرض المكتبة — مالك واحد للكتابة */
+  window.gmApplyCols = applyCols;
   function toggleInsp() {
     var hidden = document.body.classList.toggle("noinsp");
     var b = byId("bInsp");

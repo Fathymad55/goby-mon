@@ -7851,19 +7851,11 @@ function loadStickDemo(){
    v=Math.max(320,Math.min(v,cap));
    root.style.setProperty("--libw",v+"px");
    try{g.style.setProperty("width","min("+v+"px,90vw)","important")}catch(_){}
-   try{
-    var app=document.getElementById("app");if(app){
-     var cs=getComputedStyle(app).gridTemplateColumns.split(" ");
-     if(cs.length===3&&window.innerWidth>820){
-      var rtl=(root.getAttribute("dir")!=="ltr"),li=rtl?2:0,out=cs.slice();
-      out[li]=Math.round(v)+"px";
-      var mw=-1,mx=0;
-      out.forEach(function(c,k){var n=parseFloat(c)||0;if(k!==li&&n>mx){mx=n;mw=k}});
-      if(mw>=0)out[mw]="minmax(0,1fr)";
-      app.style.setProperty("grid-template-columns",out.join(" "),"important");
-     }
-    }
-   }catch(_){}
+   /* المقبض بيسجّل القيمة وبينده المالك الوحيد لكتابة الأعمدة (ui16.applyCols).
+      قبل كده كان بيكتب الأعمدة بنفسه برقم ٣٦٠، وui16 بيكتب ٣٤٤ — فالعمود كان
+      بيترجّح بينهم ~٢ مرة/ث. */
+   try{ localStorage.setItem(KEY,String(Math.round(v))); }catch(_){}
+   try{ if(window.gmApplyCols) window.gmApplyCols(); }catch(_){}
   }
   apply(w);
   var h=document.createElement("div");
