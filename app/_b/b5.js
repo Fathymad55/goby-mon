@@ -7333,6 +7333,22 @@ function withT(p,ms,mark){let tm=null;return Promise.race([Promise.resolve(p),ne
    لو مفيش فريم جديد اتكتب لمدة ١٥ ثانية، بنقول للمستخدم هو واقف فين بالظبط
    ونديله اختيارين: يستنى، أو نحوّل للمسار البرمجي. التصدير البطيء مش تعليق:
    الشرط إن رقم الفريم نفسه مااتغيّرش، مش إن الوقت عدّى. */
+/* نبضة تقدّم لكل مرحلة في التصدير. الحارس بيقراها كل ثانية: أي مرحلة تعدّي
+   ٢٠ ثانية من غير تحديث = وقفة حقيقية، مش تصدير بطيء. */
+function expBeat(stage,detail){try{window.__EXPG={stage:String(stage||""),detail:String(detail||""),ts:performance.now()}}catch(e){}}
+function expStageAr(n){
+ var t=String(n||"");
+ if(t.indexOf("video-flush")===0)return "إنهاء ترميز الفيديو";
+ if(t.indexOf("audio")===0)return "ترميز الصوت";
+ if(t.indexOf("muxer")===0)return "تجميع الملف";
+ if(t.indexOf("disk")===0)return "الكتابة على القرص";
+ if(t.indexOf("aac")===0)return "تحويل الصوت لـAAC";
+ if(t.indexOf("save")===0)return "حفظ الملف";
+ if(t.indexOf("clear-session")===0)return "تفريغ الجلسة";
+ if(t.indexOf("frame-stall")===0||t.indexOf("frame-skipped")===0)return "الترميز";
+ if(t==="done")return "تم";
+ return t||"التصدير";
+}
 function expStallUI(show,frame,total,onWait,onSoft){
  let el=document.getElementById('expStall');
  if(!show){try{if(el)el.remove()}catch(e){};return}
@@ -7345,7 +7361,10 @@ function expStallUI(show,frame,total,onWait,onSoft){
  }
  el.innerHTML='';
  const t=document.createElement('div');
- t.textContent='التصدير واقف عند فريم '+frame+' من '+total+' — مفيش فريم جديد اتكتب من ١٥ ثانية.';
+ var _stg=(window.__EXPG&&window.__EXPG.stage)||'الترميز';
+ var _det=(window.__EXPG&&window.__EXPG.detail)||'';
+ var _where=/الترميز/.test(_stg)?(' عند فريم '+frame+' من '+total):'';
+ t.textContent='التصدير واقف في مرحلة «'+_stg+'»'+_where+' — مفيش تقدّم من ٢٠ ثانية.'+(_det?('  ('+_det+')'):'');
  el.appendChild(t);
  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
  const mk=(label,bg,fg,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;
@@ -7372,7 +7391,8 @@ async function expRun(X){
   try{
    if(X.done||!window.__EXPORTING||window.__EXPPAUSE||X.paused){clearInterval(X.__stallTimer);return}
    if(X.__stallUI)return;
-   if((performance.now()-(X.__lt||performance.now()))<=15000)return;
+   var _st=(window.__EXPG||{});var _last=Math.max(X.__lt||0,_st.ts||0);
+   if((performance.now()-(_last||performance.now()))<=20000)return;
    X.__stallUI=1;window.__EXPSTALL=1;
    try{expStage("frame-stall "+(X.i+1))}catch(e){}
    try{expLog("stall","frame "+(X.i+1)+" of "+X.total+" — no new frame for 15s")}catch(e){}
@@ -7470,6 +7490,7 @@ async function expRun(X){
   /* اختبار التعليق: بيتفعّل بـwindow.__EXPTESTSTALL — بيجمّد الحلقة عند فريم ٣ */
   if(window.__EXPTESTSTALL&&X.i===3&&!X.__tstalled){X.__tstalled=1;await new Promise(r=>setTimeout(r,60000))}
   if(X.__softSwitch)throw new Error("__ENCSTALL");
+  try{expBeat('الترميز','فريم '+(X.i+1)+' من '+total)}catch(e){}
   await new Promise(r=>setTimeout(r,0))
  }
  /* ==== خطوات الإنهاء بتتكتب بزمنها في سجل التصدير ====
@@ -7578,7 +7599,7 @@ if(FASTOK){const x=$("#bExp2");x.style.display="";x.onclick=()=>slowExport()}
 // ================= EXPORT PANEL (frame-stepped) =================
 let EXPUI=null;
 function expProg(t){if(EXPUI&&EXPUI.st){EXPUI.st.textContent=t}else{const b=$("#bExp");if(b)b.textContent=t}}
-function expStage(n){try{localStorage.setItem("goby.expstage",n+" @"+Date.now());window.__stage=n}catch(_){}}
+function expStage(n){try{localStorage.setItem("goby.expstage",n+" @"+Date.now());window.__stage=n}catch(_){}try{expBeat(expStageAr(n),String(n||""))}catch(_){}}
 function expBarSet(p){try{const w=document.getElementById("exPW"),b=document.getElementById("exPB");if(!w||!b)return;if(p==null){w.style.display="none";b.style.width="0%";return}w.style.display="";b.style.width=(Math.max(0,Math.min(1,p))*100).toFixed(1)+"%"}catch(e){}}
 function expFmtT(sec){sec=Math.max(0,Math.round(sec));if(sec<60)return sec+" ث";const m=Math.floor(sec/60),r=sec%60;if(m<60)return m+" د"+(r?" "+r+" ث":"");const h=Math.floor(m/60);return h+" س "+(m%60)+" د"}
 function expEta(done,total,t00){const el=Math.max(.001,(performance.now()-t00)/1000),rate=el/Math.max(1,done),per=rate*1000;
