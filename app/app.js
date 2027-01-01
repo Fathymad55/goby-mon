@@ -1030,9 +1030,7 @@ function scheduleRefit(){if(window.__REFIT_P)return;window.__REFIT_P=1;
     d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px"});
    document.querySelectorAll("#lanes .ovl").forEach(function(o){o.remove()});
    const ru=document.getElementById("ruler");
-   if(ru){let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;const _rt=tlRTL();
-    for(let t=0;t<=S.dur+4;t+=step)rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(t)}px">${fmtS(t)}</div>`;
-    ru.innerHTML=rh;ru.style.width=W+"px"}
+   if(ru){ru.innerHTML=rulerTicksHTML();ru.style.width=W+"px"}
    _tlFullSig=tlStructSig();movePH();try{zwinRender()}catch(e){}
   }catch(e){try{buildTL()}catch(_){}}
  };
@@ -1124,9 +1122,7 @@ $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropaga
  lanes.innerHTML="";
  S.tracks.forEach(tr=>{const ln=document.createElement("div");ln.className="lane";ln.dataset.k=tr.k;ln.dataset.id=tr.id;ln.style.height=tlH(tr)+"px";lanes.appendChild(ln);fillLane(ln,tr)});
  // ruler
- let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;
- const _rt=tlRTL();for(let s=0;s<=S.dur+4;s+=step){rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(s)}px">${fmtS(s)}</div>`}
- $("#ruler").innerHTML=rh;$("#ruler").style.width=W+"px";
+ $("#ruler").innerHTML=rulerTicksHTML();$("#ruler").style.width=W+"px";
  $("#cnt").textContent=S.clips.length+" عنصر";movePH();try{zwinRender()}catch(e){}
 try{_tlFullSig=tlStructSig()}catch(e){}
 }
@@ -1260,6 +1256,23 @@ function paintClipNow(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}
  if(cv.parentNode===d){c._pc=cv;c._pcSig=_sig}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
+/* خطوات المسطرة: المسافة بين أي علامتين لازم تكفي عرض النص بتاعها.
+   الخطوات القديمة (٠٫٥/١/٢/٥) ما كانتش بتاخد عرض النص في الحساب، فعند الزوم الصغير
+   (وضع «ملء العرض» في مشروع ٦:٢٧ = ٣٪) العلامات كانت تتراكب فوق بعضها وتطلع كتلة
+   حروف مش مقروءة بدل أوقات. دلوقتي بنختار أول خطوة مسافتها على الشاشة تكفي النص. */
+const RULER_STEPS=[.5,1,2,3,5,10,15,20,30,60,120,300,600,900,1800,3600];
+const RULER_MIN_PX=48;
+function rulerStep(){
+ const z=+S.zoom||1;
+ for(let i=0;i<RULER_STEPS.length;i++)if(RULER_STEPS[i]*z>=RULER_MIN_PX)return RULER_STEPS[i];
+ return RULER_STEPS[RULER_STEPS.length-1];
+}
+function rulerTicksHTML(){
+ const step=rulerStep(),rt=tlRTL(),end=(+S.dur||0)+4;
+ let h="";
+ for(let s=0;s<=end+1e-6;s+=step)h+='<div class="tick'+(rt?" rt":"")+'" style="left:'+tX(s)+'px">'+fmtS(s)+"</div>";
+ return h;
+}
 /* عنوان الكليب على التايم لاين: أداة الاستوديو (كارت/غيرها) بتاخد عنوانها العربي
    من إعدادات الأداة المحفوظة مع الكليب، زي ما كليب النص بياخد نصه. لو العنوان فاضي
    بنقع على الكابشن ثم السطر، وآخر حل اسم الأداة — عشان الكليب ما يبقاش «ميديا» مبهمة. */
