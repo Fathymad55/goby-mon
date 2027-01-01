@@ -4738,15 +4738,33 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
 }
 /* ===== فحص قبل التصدير (preflight) — ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك ===== */
 window.gmPreflight=async function(){
- const probs=[],fonts=new Set(((window.GMFONTS)||[]).map(f=>f.n));
+ const probs=[],fonts=new Set(((window.GMFONTS)||[]).map(f=>f.n)),aud=[];
  (S.clips||[]).forEach(function(c,i){
   if(c.type==="media"){
    const src=c.el&&(c.el.currentSrc||c.el.src);
    if(!c.file&&!src&&!c.seq)probs.push({t:"media-missing",block:true,id:c.id,label:"مقطع "+(i+1)+" («"+(c.mediaName||c.name||"بدون اسم")+"») — الملف مش موجود",fix:"relink"});
    else if(c.el&&c.el.tagName==="VIDEO"&&!c.seq&&!(c.el.duration>0))probs.push({t:"media-broken",block:true,id:c.id,label:"مقطع "+(i+1)+" («"+(c.mediaName||c.name||"بدون اسم")+"») — الملف تالف أو مش بيتقرأ",fix:"relink"});
   }
+  /* الصوت: المقطع اللي مالوش مصدر خالص (buf مفكوك / مولّد / ملف) كان بيتصدّر ساكت —
+     الصوت بيغيب من الفيديو من غير أي رسالة، والمستخدم يكتشف ده بعد ما يرفع الفيديو. */
+  if(c.type==="audio"&&!c.synth&&!c.buf){
+   if(c.file)return;
+   const u=(c.el&&(c.el.currentSrc||c.el.src))||c.src||null;
+   if(!u){probs.push({t:"audio-missing",block:true,id:c.id,label:"مقطع صوت "+(i+1)+" («"+(c.name||"بدون اسم")+"») — الملف مش موجود",fix:"relink"});return}
+   aud.push({c:c,i:i,u:u});
+  }
   if(c.type==="text"&&c.p&&c.p.font&&!fonts.has(c.p.font))probs.push({t:"font-missing",block:false,id:c.id,label:"خط «"+c.p.font+"» مش مدمج — هيتستبدل بـCairo في التصدير",fix:"none"});
  });
+ /* مصدر صوت موجود بالاسم بس مش مقروء (بلوب مات بعد إعادة تحميل الصفحة، أو الملف
+    اتمسح): بنجرب نقراه بسرعة بسقف زمني بدل ما نستنى التصدير يطلع من غير صوت. */
+ for(const a2 of aud){
+  let ok=false;
+  try{
+   const r=await Promise.race([fetch(a2.u),new Promise(function(_,no){setTimeout(function(){no(new Error("timeout"))},2500)})]);
+   if(r&&r.ok){const bl=await r.blob();ok=!!(bl&&bl.size>0)}
+  }catch(e){ok=false}
+  if(!ok)probs.push({t:"audio-broken",block:true,id:a2.c.id,label:"مقطع صوت "+(a2.i+1)+" («"+(a2.c.name||"بدون اسم")+"») — الملف مش مقروء",fix:"relink"});
+ }
  let codecOk=true;
  try{const r=await VideoEncoder.isConfigSupported({codec:"avc1.640028",width:S.w,height:S.h,bitrate:6e6,framerate:FPS()});codecOk=!!r.supported}catch(e){codecOk=false}
  if(!codecOk)probs.push({t:"codec",block:false,label:"ترميز H.264 مش مدعوم على الجهاز — هيتم الترميز بمشفّر بديل",fix:"none"});
@@ -4755,6 +4773,9 @@ window.gmPreflight=async function(){
 window.gmRelink=function(id,f){
  const c=(S.clips||[]).filter(function(x){return x.id===id})[0];if(!c||!f)return false;
  try{const url=URL.createObjectURL(f);c.file=f;c.mediaName=f.name;c.mediaMissing=false;
+  /* مقطع صوت: مالوش عنصر — بيمشي بـfile/buf. قبل كده كان بيتحط له <video> ويفضل من غير
+     صوت في التصدير. */
+  if(c.type==="audio"){c.src=url;try{delete c.buf}catch(e){}try{ensureClipAudio()}catch(e){}try{buildTL()}catch(e){}return true}
   if(String(f.type||"").indexOf("image/")===0){const im=new Image();im.src=url;c.el=im}
   else{const v=document.createElement("video");v.src=url;v.muted=true;v.playsInline=true;c.el=v}
   try{buildTL()}catch(e){}try{req()}catch(e){}return true}catch(e){return false}
@@ -4990,6 +5011,11 @@ async function expRun(X){
      if(st.last&&st.last.canvas){__swapped.push([c,v]);c.el=st.last.canvas;continue}
     }catch(e){}
    }
+   /* مصدر تالف أو اتمسح بعد الاستيراد: مسار الـseek كان بيستنى الـtimeout ١٥٠٠ مللي كل
+      فريم، فتصدير ٦٠٠ فريم يقعد ١٥ دقيقة من غير أي رسالة، وفي الآخر فيديو أسود مع «تم ✔».
+      اتقاس: ١٥٤٥ مللي/فريم مقابل ٣٢ في مشروع سليم. لو العنصر مش قادر يقرا (error أو مفيش
+      مدة) بنعديه فورًا، والملخص بيقول إن الميديا دي كانت ناقصة. */
+   if(v.error||(!(v.duration>0)&&v.readyState===0&&v.networkState===3)){try{X.miss=X.miss||{};X.miss[c.id]=c.mediaName||c.name||"ميديا"}catch(_){};continue}
    /* أول فريم (i===0): العنصر بيكون عند 0 من غير فريم مفكوك، فالرسم بيطلع أسود. بنستنى
       loadeddata وبعدها بنعمل seek قسري 1 مللي عشان الفريم يتفكّ فعلاً قبل draw. */
    if(i===0&&v.readyState<2){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("loadeddata",f);r()}};v.addEventListener("loadeddata",f);setTimeout(f,1500)})}
@@ -5168,7 +5194,8 @@ async function expRun(X){
  window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:__outSize(),codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=__outSize()>1024;
-  let sc=(X.skipped?"⚠️ اتخطّى "+X.skipped+" فريم (مسجّلين في __EXPSKIP) • ":"")+(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
+  let __missN=0;try{__missN=Object.keys(X.miss||{}).length}catch(_){}
+  let sc=(__missN?"⚠️ ميديا ناقصة: "+Object.values(X.miss).slice(0,3).join("، ")+(__missN>3?" و"+(__missN-3)+" غيرها":"")+" — الأجزاء دي طلعت سودة • ":"")+(X.skipped?"⚠️ اتخطّى "+X.skipped+" فريم (مسجّلين في __EXPSKIP) • ":"")+(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
   if(X.aacSkipped)sc+=" • ⚠️ تحويل الصوت لـAAC اتخطّى (الملف أكبر من اللي يتحمله التحويل داخل المتصفح) — الصوت Opus جوه MP4";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
