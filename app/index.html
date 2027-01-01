@@ -72,12 +72,13 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 /* بلاطات موحّدة: نفس ارتفاع البلاطة في كل تابات المكتبة، فالصفوف بتطلع مستوية
    والحد السفلي بيبان نضيف. تاب التأثيرات (fxbig) ليه بلاطات كبيرة مقصودة،
    فبنسيبه زي ما هو. */
-#grid:not(.fxbig){grid-auto-rows:86px}
-#grid:not(.fxbig) .it:not(.stkCap){height:86px;min-height:0}
+#grid:not(.fxbig){grid-auto-rows:94px}
+#grid:not(.fxbig) .it:not(.stkCap){height:94px;min-height:0;display:flex;flex-direction:column}
 #grid:not(.fxbig) .it:not(.stkCap) canvas,#grid:not(.fxbig) .it:not(.stkCap) img,#grid:not(.fxbig) .it:not(.stkCap) .ph{
   width:100%!important;height:62px!important;aspect-ratio:auto!important;
   object-fit:cover!important;max-height:none!important;min-height:0!important;border-radius:6px 6px 0 0!important}
-#grid:not(.fxbig) .it:not(.stkCap) span{height:22px;line-height:20px;padding:0 4px}
+#grid:not(.fxbig) .it:not(.stkCap) canvas,#grid:not(.fxbig) .it:not(.stkCap) img,#grid:not(.fxbig) .it:not(.stkCap) .ph{flex:0 0 60px;height:60px;width:100%;aspect-ratio:auto;object-fit:contain;display:block;background:#0c0d14}
+#grid:not(.fxbig) .it:not(.stkCap) span{flex:0 0 28px;height:28px;line-height:13px;padding:1px 4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
 #lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
 #lib #tabs .tgrpSolo.on{background:#6c8cff3d;border-color:#6c8cff99;color:#fff}
@@ -98,7 +99,7 @@ html body #lib>#grid{position:fixed!important;top:82px!important;bottom:14px!imp
 /* بلاطات المكتبة بره الشاشة مش بتترسم: تاب المؤثرات فيه ١٥١٢ بلاطة، ورسمهم كلهم
    مرة واحدة كان بياخد ~١ ثانية قبل ما التاب يبان مستقر. content-visibility بتخلي
    كروم يتخطى التخطيط والرسم للي مش ظاهر، والمصغّرات بتترسم أول ما البلاطة تبان. */
-#grid>.it{content-visibility:auto;contain-intrinsic-size:auto 108px}
+#grid>.it{content-visibility:auto;contain-intrinsic-size:auto 116px}
 .it canvas,.it .ph{width:100%;height:auto;aspect-ratio:1;display:block;background:#0c0d14}
 /* الكليب اللي هينزل عليه الانتقال وقت السحب */
 .clip.trTarget{outline:2px solid #67e8f9!important;outline-offset:-2px;box-shadow:0 0 0 2px #0b1220,0 0 14px #67e8f9!important}
