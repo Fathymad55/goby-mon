@@ -5187,6 +5187,9 @@ lanes.addEventListener("drop",e=>{e.preventDefault();
    if(_tr&&!_tr.lock&&!_tr.hid)nc.track=_tid;
    nc.start=Math.max(0,_st);
    if(nc.start+(nc.dur||0)>S.dur)S.dur=Math.ceil(nc.start+(nc.dur||0));
+   /* نفس قاعدة سحب الكليب على التايم لاين: لو المسار مشغول في الوقت ده، العنصر
+      بيطلع لأقرب مسار فاضي فوقه بدل ما يتغطى على اللي تحته أو يغطيه. */
+   try{ if(!noOverlap(nc.track,nc)){ const _r=jumpUp([nc],nc.track); toast(_r&&_r.made?"المسار مشغول في الوقت ده — اتعمل مسار جديد فوقه":"المسار مشغول في الوقت ده — العنصر طلع لأقرب مسار فاضي فوق") } }catch(_e){}
   });
   const _last=_made[_made.length-1];S.sel=_last.id;S.msel=[_last.id];
   try{revealClip(_last)}catch(_){}
