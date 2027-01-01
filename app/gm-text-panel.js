@@ -114,6 +114,16 @@
     '.gtp-sl{display:flex;align-items:center;gap:3px;min-width:0}',
     '.gtp-sl input[type=range]{flex:1 1 auto;min-width:40px;width:auto!important;max-width:none!important}',
     '.gtp-sl .nw-box{width:48px!important;flex:0 0 48px!important}',
+    '.gtp-al3{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}',
+    '.gtp-al3 button{height:26px;border-radius:6px;border:1px solid var(--ln);background:#ffffff0d;color:#cfd4dd;cursor:pointer;font:700 12px/1 Cairo,sans-serif;padding:0}',
+    '.gtp-al3 button:hover{border-color:var(--ac);color:#fff}',
+    '.gtp-al3 button.on{background:var(--ac);border-color:var(--ac);color:#08130c}',
+    '#gtpGridOv{position:fixed;pointer-events:none;z-index:55;display:none}',
+    '#gtpGridOv.on{display:block}',
+    '#gtpGridOv i{position:absolute;background:#ffffff2e;box-shadow:0 0 2px #0008}',
+    '#gtpGridOv i.v{top:0;bottom:0;width:1px}',
+    '#gtpGridOv i.h{left:0;right:0;height:1px}',
+    '#gtpGridOv i.c{background:#2fd47a88}',
     '#gtpSplit{flex:0 0 9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;background:#1c1f2a;border-top:1px solid var(--ln);touch-action:none;user-select:none}',
     '#gtpSplit i{width:46px;height:3px;border-radius:2px;background:#4a5162;display:block}',
     '#gtpSplit:hover i{background:var(--ac)}',
@@ -280,8 +290,20 @@
       h.push('<div class="gtp-r2"><select id="gtpWeight" data-p="weight">' + [['400', 'عادي'], ['500', 'وسط'], ['700', 'عريض'], ['800', 'أعرض'], ['900', 'أسمن']].map(function (o) { return '<option value="' + o[0] + '"' + (String(n(p.weight, 900)) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select><button class="gtp-b' + (p.it ? ' on' : '') + '" id="gtpIt">مائل</button></div>');
       h.push('</div>');
       h.push('<div class="gtp-card">');
-      h.push('<label class="gtp-lab">المحاذاة</label>');
+      h.push('<label class="gtp-lab">محاذاة النص جوه صندوقه</label>');
       h.push('<div class="gtp-r3"><button class="gtp-b' + ((p.al || 'c') === 'r' ? ' on' : '') + '" data-al="r">يمين</button><button class="gtp-b' + ((p.al || 'c') === 'c' ? ' on' : '') + '" data-al="c">وسط</button><button class="gtp-b' + ((p.al || 'c') === 'l' ? ' on' : '') + '" data-al="l">شمال</button></div>');
+      h.push('<div class="gtp-sep"></div>');
+      h.push('<label class="gtp-lab">محاذاة العنصر على الكادر</label>');
+      h.push('<div class="gtp-al3">' + [
+        ['↖', 'l', 't'], ['↑', 'c', 't'], ['↗', 'r', 't'],
+        ['←', 'l', 'm'], ['●', 'c', 'm'], ['→', 'r', 'm'],
+        ['↙', 'l', 'b'], ['↓', 'c', 'b'], ['↘', 'r', 'b']
+      ].map(function (b) {
+        var on = c.aln && c.aln.h === b[1] && c.aln.v === b[2];
+        return '<button data-aln="' + b[1] + b[2] + '" class="' + (on ? 'on' : '') + '" title="' + b[0] + '">' + b[0] + '</button>';
+      }).join('') + '</div>');
+      h.push('<div class="gtp-r2"><button class="gtp-b' + (GRID ? ' on' : '') + '" id="gtpGridBtn">شبكة ٣×٣</button><button class="gtp-b' + (SNAPON ? ' on' : '') + '" id="gtpSnapBtn">سناب: ' + (SNAPON ? 'مفعّل' : 'مقفول') + '</button></div>');
+      h.push('<p class="gtp-note">المحاذاة بتتحسب على الصندوق الظاهر بعد الدوران، وبتتظبط لوحدها لو مقاس الكادر اتغيّر.</p>');
       h.push(slider('gtpLh', 'ارتفاع السطر', 'lh', 1, 2.4, .02, n(p.lh, 1.3), 2));
       h.push(slider('gtpLs', 'تباعد الحروف', 'ls', -0.02, .5, .01, n(p.ls, 0), 2));
       h.push(slider('gtpCw', 'عرض العمود', 'cw', .3, 1, .01, n(p.cw, .86), 2));
@@ -466,7 +488,9 @@
 
     function setSize(v, commit) {
       v = cl(Math.round(n(v, 90)), 8, 600);
-      SNAP(); p.size = v; REQ();
+      SNAP(); p.size = v;
+      if (c.aln) { try { alignTo(c, c.aln.h, c.aln.v, c.aln.m); } catch (e) { } }
+      REQ();
       if (commit) COMMIT_SOON(0);
       var sv = $('#gtpSizeV', b); if (sv) sv.textContent = v + 'px';
       var si = $('#gtpSize', b); if (si && +si.value !== v) si.value = v;
@@ -496,6 +520,18 @@
     $$('[data-col]', b).forEach(function (x) {
       x.onclick = function () { SNAP(); p.col = x.dataset.col; delete p.grad; REQ(); COMMIT(); var ci = $('[data-p="col"]', b); if (ci) ci.value = x.dataset.col; };
     });
+    $$('[data-aln]', b).forEach(function (x) {
+      x.onclick = function () {
+        var v = x.dataset.aln;
+        SNAP(); alignTo(c, v.charAt(0), v.charAt(1)); REQ(); COMMIT();
+        $$('[data-aln]', b).forEach(function (y) { y.classList.toggle('on', y === x); });
+        T('محاذاة: ' + x.title);
+      };
+    });
+    var gb = $('#gtpGridBtn', b);
+    if (gb) gb.onclick = function () { GRID = !GRID; try { localStorage.setItem('gm.tp.grid', GRID ? '1' : '0'); } catch (e) { } gb.classList.toggle('on', GRID); paintGrid(); };
+    var sb = $('#gtpSnapBtn', b);
+    if (sb) sb.onclick = function () { SNAPON = !SNAPON; try { localStorage.setItem('gm.tp.snap', SNAPON ? '1' : '0'); } catch (e) { } sb.classList.toggle('on', SNAPON); sb.textContent = 'سناب: ' + (SNAPON ? 'مفعّل' : 'مقفول'); };
     $$('[data-style]', b).forEach(function (x) { x.onclick = function () { applyStyle(c, x.dataset.style); render(c); REQ(); COMMIT(); }; });
     $$('[data-anim]', b).forEach(function (x) { x.onclick = function () { SNAP(); p.anim = x.dataset.anim; REQ(); COMMIT(); render(c); }; });
 
@@ -529,6 +565,11 @@
         var bb = lbl && lbl.querySelector ? lbl.querySelector('b') : null;
         if (bb && el.type === 'range') {
           bb.textContent = (key === 'sw' || key === 'shb' || key === 'shy' || key === 'pillA') ? Math.round(v * 100) + '%' : (+v).toFixed(2);
+        }
+        /* لو العنصر متحاذي على الكادر، تغيير الدوران أو مقاس/شكل النص بيعيد
+           حساب المحاذاة عشان الحرف يفضل ملزوق في نفس الحد */
+        if (!isMo && c.aln && (key === 'rot' || key === 'size' || key === 'lh' || key === 'ls' || key === 'cw' || key === 'weight' || key === 'it')) {
+          try { alignTo(c, c.aln.h, c.aln.v, c.aln.m); } catch (e) { }
         }
         REQ();
         if (isMo && /\.type$/.test(key)) { COMMIT(); render(c); }
@@ -575,6 +616,150 @@
     } else {
       stopAll(c); T('اتوقفت الحركة');
     }
+  }
+
+  /* ---------------- محاذاة العنصر على الكادر ----------------
+     القاعدة: بنحاذي الصندوق الظاهر (بعد الدوران) مش نقطة الارتكاز. المحاذاة
+     بتتخزن على الكليب كنيّة (c.aln = h/v/هامش) وبتتحسب من جديد لما مقاس
+     الكادر يتغيّر أو مقاس النص يتغيّر، فمش بتتكسر. */
+  var MARGIN = .04;
+  var SNAPON = (function () { try { return localStorage.getItem('gm.tp.snap') !== '0'; } catch (e) { return true; } })();
+  var GRID = (function () { try { return localStorage.getItem('gm.tp.grid') === '1'; } catch (e) { return false; } })();
+
+  function blockOf(c) {
+    var bb = c._bb; if (!bb || !bb.w) return null;
+    var p = P(c), al = p.al || 'c';
+    return { w: bb.w, h: bb.h, dx: al === 'l' ? bb.w / 2 : al === 'r' ? -bb.w / 2 : 0 };
+  }
+  /* الصندوق الظاهر بعد الدوران: مقاسه، وإزاحة مركزه عن نقطة الارتكاز */
+  function aabbOf(c) {
+    var b = blockOf(c); if (!b) return null;
+    var r = n(P(c).rot, 0), cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
+    var cos = Math.cos(r), sin = Math.sin(r);
+    return { W: b.w * cs + b.h * sn, H: b.w * sn + b.h * cs, cx: b.dx * cos, cy: b.dx * sin };
+  }
+  /* الصندوق اللي العين شايفاه: بنرسم النص لوحده ونقيس الحبر من البكسل.
+     صندوق التخطيط (c._bb) أوسع من الحبر بحروف جانبية، فالمحاذاة بيه كانت
+     بتسيب فراغ مش متساوي على الحدود. */
+  function inkBox(c) {
+    var S0 = st(), W = S0.w, H = S0.h;
+    var cvv = document.createElement('canvas'); cvv.width = W; cvv.height = H;
+    var g = cvv.getContext('2d', { willReadFrequently: true });
+    try { drawClip(g, c, Math.min(S0.t || 0, c.start + c.dur / 2), W, H, 0); } catch (e) { return null; }
+    var d = g.getImageData(0, 0, W, H).data;
+    var x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (var y = 0; y < H; y++) {
+      var row = y * W * 4;
+      for (var x = 0; x < W; x++) {
+        if (d[row + x * 4 + 3] > 110) {
+          if (x < x0) x0 = x; if (x > x1) x1 = x;
+          if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+    }
+    if (x1 < 0) return null;
+    return { x0: x0, x1: x1, y0: y0, y1: y1 };
+  }
+  function alignTo(c, h, v, m) {
+    var S0 = st(), W = S0.w, H = S0.h, p = P(c);
+    m = (m === undefined ? MARGIN : m);
+    var mx = m * W, my = m * H;
+    /* الكانفس بيقصّ النص جوه الكادر، فلو النص طالع بره الحد مرة واحدة الحساب
+       بيبقى غير خطّي — بنعيدها لحد ما يثبت (٣ مرات كفاية) */
+    for (var it = 0; it < 3; it++) {
+      var box = inkBox(c); if (!box) return false;
+      var dx = 0, dy = 0;
+      if (h === 'l') dx = mx - box.x0;
+      else if (h === 'r') dx = (W - mx) - box.x1;
+      else dx = W / 2 - (box.x0 + box.x1) / 2;
+      if (v === 't') dy = my - box.y0;
+      else if (v === 'b') dy = (H - my) - box.y1;
+      else dy = H / 2 - (box.y0 + box.y1) / 2;
+      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) break;
+      p.x += dx / W; p.y += dy / H;
+    }
+    c.aln = { h: h, v: v, m: m };
+    return true;
+  }
+  /* إعادة تطبيق المحاذاة على كل الكليبات اللي ليها نيّة محاذاة */
+  function reapplyAll() {
+    var S0 = st(); if (!S0) return 0;
+    window.__gtpReap = (window.__gtpReap || 0) + 1;
+    var did = 0;
+    (S0.clips || []).forEach(function (c) {
+      if (c.type !== 'text' || !c.aln) return;
+      if (alignTo(c, c.aln.h, c.aln.v, c.aln.m)) did++;
+    });
+    if (did) REQ();
+    return did;
+  }
+
+  /* سناب وقت السحب على المعاينة: مركز الكادر وحدوده (وخطوط التلتلو لو الشبكة شغالة) */
+  var SNAP_PX = 9;
+  function snapTargets() {
+    var out = [.5];
+    if (GRID) { out.push(1 / 3, 2 / 3); }
+    out.push(MARGIN, 1 - MARGIN);
+    return out;
+  }
+  function snapAxis(centerPx, size, total) {
+    var best = null, bd = SNAP_PX;
+    var tg = snapTargets();
+    for (var i = 0; i < tg.length; i++) {
+      /* الهدف: حد الكادر أو خط الشبكة أو المركز — بنحاذي مركز الصندوق أو حرفه */
+      var targets = [];
+      if (tg[i] === .5) { targets.push(total * .5); targets.push(total * .5 - size / 2); targets.push(total * .5 + size / 2); }
+      else if (tg[i] === MARGIN || tg[i] === 1 - MARGIN) { targets.push(total * tg[i]); targets.push(total * tg[i] - size / 2); targets.push(total * tg[i] + size / 2); }
+      else { targets.push(total * tg[i]); }
+      for (var j = 0; j < targets.length; j++) {
+        var d = Math.abs(centerPx - targets[j]);
+        if (d < bd) { bd = d; best = targets[j]; }
+      }
+    }
+    return best;
+  }
+  function snapClip(c) {
+    if (!SNAPON || !isText(c)) return false;
+    var S0 = st(), A = aabbOf(c); if (!A) return false;
+    /* الحد بالبكسل على الشاشة (زي ما المستخدم شايفه)، مش بوحدات الكادر */
+    try {
+      var cvr = document.getElementById('cv').getBoundingClientRect();
+      if (cvr && cvr.width > 10) SNAP_PX = 9 * (S0.w / cvr.width);
+    } catch (e) { }
+    var p = P(c);
+    var cx = p.x * S0.w + A.cx, cy = p.y * S0.h + A.cy;
+    var nx = snapAxis(cx, 0, S0.w), ny = snapAxis(cy, 0, S0.h);
+    var ch = false;
+    if (nx !== null) { p.x = (nx - A.cx) / S0.w; ch = true; }
+    if (ny !== null) { p.y = (ny - A.cy) / S0.h; ch = true; }
+    if (ch) { c.aln = null; REQ(); }
+    return ch;
+  }
+
+  /* شبكة الكادر فوق المعاينة */
+  var gridOv = null;
+  function paintGrid() {
+    var cvEl = document.getElementById('cv'); if (!cvEl) return;
+    if (!gridOv) {
+      gridOv = document.createElement('div'); gridOv.id = 'gtpGridOv';
+      for (var i = 0; i < 4; i++) {
+        var v = document.createElement('i'); v.className = 'v' + (i === 1 ? ' c' : ''); gridOv.appendChild(v);
+        var hh = document.createElement('i'); hh.className = 'h' + (i === 1 ? ' c' : ''); gridOv.appendChild(hh);
+      }
+      document.body.appendChild(gridOv);
+    }
+    if (!GRID) { gridOv.classList.remove('on'); return; }
+    var r = cvEl.getBoundingClientRect();
+    gridOv.classList.add('on');
+    gridOv.style.left = Math.round(r.left) + 'px';
+    gridOv.style.top = Math.round(r.top) + 'px';
+    gridOv.style.width = Math.round(r.width) + 'px';
+    gridOv.style.height = Math.round(r.height) + 'px';
+    var vs = gridOv.querySelectorAll('i.v'), hs = gridOv.querySelectorAll('i.h');
+    [1 / 3, 1 / 2, 2 / 3, 0].forEach(function (f, i) {
+      if (vs[i]) vs[i].style.left = (f * 100) + '%';
+      if (hs[i]) hs[i].style.top = (f * 100) + '%';
+    });
   }
 
   /* ---------------- ستايلات جاهزة ---------------- */
@@ -781,8 +966,38 @@
     }, true);
   }
 
+  /* سحب النص على المعاينة: بعد ما البرنامج يحط الموضع، بنقرّبه لأقرب هدف */
+  function hookDragSnap() {
+    var cvEl = document.getElementById('cv');
+    if (!cvEl || cvEl.__gtpSnap) return; cvEl.__gtpSnap = 1;
+    var dragging = false, id = null;
+    cvEl.addEventListener('pointerdown', function () { dragging = true; var c = cur(); id = c ? c.id : null; }, true);
+    cvEl.addEventListener('pointermove', function () {
+      if (!dragging) return;
+      var c = cur(); if (!c || c.id !== id || !isText(c)) return;
+      try { snapClip(c); } catch (e) { }
+    });
+    var up = function () { dragging = false; id = null; };
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+  }
+
   function boot() {
-    hookPreview(); hookTimeline();
+    hookPreview(); hookTimeline(); hookDragSnap();
+    paintGrid();
+    /* مقاس الكادر اتغيّر → المحاذاة تتظبط لوحدها */
+    if (!window.__gtpFrameIv) {
+      window.__gtpFrameIv = 1;
+      setInterval(function () {
+        try {
+          var S0 = st(); if (!S0) return;
+          var key = S0.w + 'x' + S0.h;
+          if (window.__gtpFrameKey && window.__gtpFrameKey !== key) reapplyAll();
+          window.__gtpFrameKey = key;
+          paintGrid();
+        } catch (e) { }
+      }, 400);
+    }
     if (!window.__gtpIv) {
       window.__gtpIv = 1;
       setInterval(function () { try { watch(); } catch (e) { } }, 300);
