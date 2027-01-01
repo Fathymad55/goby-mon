@@ -1584,17 +1584,35 @@
    if(od&&od.dataset.v!=='2')od.remove();
    var box=document.createElement('div');
    box.id='gmtplSec'; box.dataset.fav='1';
-   box.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px;text-align:right;background:#0f1218;border:1px solid #ffffff1a;border-radius:12px;overflow:visible';
-   var hd=document.createElement('div');
-   hd.style.cssText='grid-column:1/-1;font:800 11.5px Cairo,sans-serif;color:#cfd3da';
-   hd.textContent='قوالب افتكاسات';
+   /* الصندوق ده كان ٦٤٥ بكسل فوق الشبكة، فأول بلاطة في تاب القوالب كانت بتقع على
+      y=733 — يعني المستخدم بيفتح «قوالب» ومايشوفش ولا قالب. بقى سطر واحد مقفول،
+      وبيفتح جوه التدفق (بيزق البلاطات لتحت، مش بيغطيها) زي قائمة فئات الخامات. */
+   box.style.cssText='grid-column:1/-1;display:block;padding:6px;text-align:right;background:#0f1218;border:1px solid #ffffff1a;border-radius:12px;overflow:visible';
+   var hd=document.createElement('button');
+   hd.type='button'; hd.id='gmtplTog';
+   hd.style.cssText='width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#151a23;border:1px solid #ffffff1f;border-radius:9px;padding:6px 8px;font:800 11.5px Cairo,sans-serif;color:#cfd3da;cursor:pointer';
+   hd.setAttribute('aria-expanded','false');
    box.appendChild(hd);
-   box.appendChild(sizeBar());
-   SPECS.forEach(function(spec){ box.appendChild(cardFor(spec)) });
-   var tb=toolbar(); tb.style.gridColumn='1/-1'; box.appendChild(tb);
+   var body=document.createElement('div');
+   body.id='gmtplBody';
+   body.style.cssText='display:none;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px';
+   box.appendChild(body);
+   body.appendChild(sizeBar());
+   SPECS.forEach(function(spec){ body.appendChild(cardFor(spec)) });
+   var tb=toolbar(); tb.style.gridColumn='1/-1'; body.appendChild(tb);
    var mine=document.createElement('div'); mine.id='gmtplMine';
    mine.style.cssText='grid-column:1/-1;display:flex;flex-direction:column;gap:0';
-   box.appendChild(mine);
+   body.appendChild(mine);
+   var open=!!(window.GMTPL_OPEN);
+   function setOpen(v){
+    open=!!v; window.GMTPL_OPEN=open;
+    body.style.display=open?'grid':'none';
+    hd.setAttribute('aria-expanded',open?'true':'false');
+    hd.innerHTML='<span>قوالب افتكاسات</span><span>'+(open?'\u25B4':'\u25BE')+' '+SPECS.length+' قالب</span>';
+    if(open){ try{ drawAll() }catch(e){} try{ renderMine() }catch(e){} }
+   }
+   hd.onclick=function(e){ e.preventDefault(); e.stopPropagation(); setOpen(!open) };
+   setOpen(open);
    var bar=g.querySelector('.libBar');
    if(bar&&bar.nextSibling) g.insertBefore(box,bar.nextSibling); else g.insertBefore(box,g.firstChild);
    renderMine(); startLoop(); drawAll();
