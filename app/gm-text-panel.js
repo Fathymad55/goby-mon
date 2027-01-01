@@ -42,7 +42,22 @@
   function T(m) { try { toast(m); } catch (e) { } }
   function REQ() { try { if (typeof _rSig !== 'undefined') _rSig = ''; } catch (e) { } try { req(); } catch (e) { } }
   function SNAP() { try { snap(); } catch (e) { } }
-  function COMMIT() { try { histCommit(); } catch (e) { } }
+  /* السحب على التايم لاين بيسجّل خطوة واحدة عند الإفلات. لو اللوحة سجّلت لقطة في
+     نص السحب (watch بيسجّل نقطة بداية لما التحديد يتغير) الدوسة الواحدة تبقى خطوتين
+     وتراجع واحد ما يرجّعش المكان. فبنأجّل التسجيل لحد ما السحب يخلص. */
+  /* الدوسة الواحدة = خطوة واحدة: طول ما الإيد على الشاشة (pointerdown) أو فيه سحب
+     شغال، أي لقطة بناخدها بتبقى في نص الدوسة. فبنأجّل التسجيل لحد ما الدوسة تخلص،
+     والسحب نفسه بيسجّل خطوته عند الإفلات. */
+  var _pdDown = false;
+  try {
+    document.addEventListener('pointerdown', function () { _pdDown = true; }, true);
+    document.addEventListener('pointerup', function () { _pdDown = false; }, true);
+    document.addEventListener('pointercancel', function () { _pdDown = false; }, true);
+  } catch (e) { }
+  function COMMIT() {
+    if (_pdDown || window.TLDRAG) { COMMIT_SOON(400); return; }
+    try { histCommit(); } catch (e) { }
+  }
   /* تعديل النص بالكتابة مش بيسجّل خطوة تراجع لوحده: gm-keys بتتجاهل أحداث
      input/change الجاية من حقول الكتابة (عشان ما تعملش خطوة لكل حرف). فبنعمل
      سكتة قصيرة بعد آخر حرف ونسجّل خطوة واحدة للتعديل كله. */

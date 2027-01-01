@@ -82,7 +82,12 @@ function jumpUp(list,fromId){const k=kindOfTrack(fromId)||kindOfTrack(list[0].tr
  const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};S.tracks.splice(Math.max(0,idx),0,tr);list.forEach(c=>c.track=tr.id);return{id:tr.id,made:true}}
 function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&&k!=="audio")return ts[0]||newTrack(k);
  for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
-function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
+function addTrack(k){
+ snap();newTrack(k);buildTL();
+ /* إضافة مسار تعديل هيكلي: لازم تتسجل خطوة في نفس اللحظة. قبل كده كانت مستنية
+    نبضة الالتقاط الدورية (~١.٥ ثانية)، فأول Ctrl+Z بعد الإضافة مكانش بيعمل حاجة. */
+ try{histCommit("إضافة مسار "+KN[k])}catch(e){}
+ toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
 function addClip(c,sel=true){
  try{if(arguments[1]!==false)S.__demo=false}catch(e){}

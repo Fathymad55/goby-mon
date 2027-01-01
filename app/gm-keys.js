@@ -252,6 +252,9 @@
       /* كاشات الرسم بتتغيّر لوحدها (مقاس البكسل، التوقيعات) — مش جزء من المشروع */
       (o.clips || []).forEach(function (c) { for (var k in c) { if (k.charAt(0) === '_') delete c[k]; } });
       var s = ST();
+      /* المؤشر الزمني جزء من الحالة: التراجع والإعادة بيرجّعوا المكان اللي
+         المستخدم واقف فيه. تحريك المؤشر لوحده مش تعديل — keyOf بتشيل ph. */
+      o.ph = Math.max(0, +s.t || 0);
       o.m = (s.media || []).map(function (m) { return m.name; });
       (s.media || []).forEach(function (m) { try { pool.set(m.name, m); } catch (e) {} });
       return o;
@@ -302,7 +305,14 @@
          وهمي، وبيدمّر فرع الإعادة في commit(). */
       return (v === null || v === undefined) ? undefined : v;
     }
-    function keyOf(o) { return JSON.stringify(norm(o)); }
+    /* ph (المؤشر) بيتشال من البصمة: تحريك المؤشر لوحده مش تعديل ومش خطوة تراجع،
+       لكنه بيفضل مخزّن في اللقطة عشان التراجع يرجّعه. */
+    function keyOf(o) {
+      if (!o) return 'null';
+      var c = {}, k;
+      for (k in o) { if (k === 'ph') continue; c[k] = o[k]; }
+      return JSON.stringify(norm(c));
+    }
     function peek() { return idx >= 0 ? states[idx] : null; }
 
     function trim() {
@@ -392,6 +402,8 @@
           if (k in o) s[k] = o[k]; else delete s[k];
         });
         if (o.tracks && o.tracks.length) s.tracks = o.tracks;
+        /* مكان المؤشر مع الحالة المرجوعة */
+        if (o.ph != null) s.t = Math.max(0, +o.ph || 0);
         s.marks = JSON.parse(JSON.stringify(o.marks || []));
         s.capStyle = ('cap' in o) ? o.cap : undefined;
         s.clips = (o.clips || []).map(function (c) {
@@ -975,7 +987,14 @@
   var pd = false, inTmr = null;
   /* آخر تراجع/إعادة، وهل المستخدم عمل دوسة بعدها (الحراسة في commit) */
   var lastApply = 0, gesture = false;
-  function softCommit(ms) { setTimeout(function () { HIST.commit(true); }, ms || 40); }
+  /* نفس السبب: change/blur/pointerup بيسيبوا مؤقت تسجيل، ولو المستخدم بدأ سحب في
+     النفس بياخد لقطة في النص فتطلع خطوة زيادة للدوسة الواحدة. بنستنى السحب يخلص. */
+  function softCommit(ms, tries) {
+    setTimeout(function () {
+      if (window.TLDRAG && (tries || 0) < 24) { softCommit(250, (tries || 0) + 1); return; }
+      HIST.commit(true);
+    }, ms || 40);
+  }
 
   function bindSettle() {
     document.addEventListener('pointerdown', function (e) {
@@ -1205,6 +1224,7 @@
       if (window.__GM_URG && window.__GM_URG()) return;   /* HIST.commit بتعمل layout — مش وقت الدوسة */
       hookApp();
       if (pd) return;
+      if (window.TLDRAG) return;   /* نص سحب: السحب بيسجّل خطوته عند الإفلات */
       if (live.ov) return;
       if (isEdit()) return;
       HIST.commit(true);
