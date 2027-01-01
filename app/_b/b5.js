@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.477";
+window.BUILD_VERSION="0.99.478";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -5644,7 +5644,7 @@ function volMenu(x,y,c){cm.innerHTML=`<div style="padding:10px;width:190px;color
  $("#vr").oninput=e=>{c.p.vol=+e.target.value;$("#vv").textContent=Math.round(c.p.vol*100)+"%"};$("#vr").onchange=()=>{insp()}}
 function fxMenu(x,y,c){cm.innerHTML="";cm.style.display="flex";const g=document.createElement("div");g.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px;max-height:300px;overflow:auto";
  for(const k in FILT){const b=document.createElement("button");b.textContent=FILT[k][0];b.onclick=()=>{snap();c.filt=k;hideCM();insp();req()};g.appendChild(b)}cm.appendChild(g)}
-async function detach(c){try{toast("جاري فصل الصوت...");const ab=await (await fetch(c.el.src)).arrayBuffer();const buf=await ac().decodeAudioData(ab);snap();
+async function detach(c){try{toast("جاري فصل الصوت...");const buf=await decodeSrcAudio(c);if(!buf)return toast("مش قادر أفصل الصوت من الملف ده");snap();
  addClip({type:"audio",track:"audio",buf,name:"صوت "+(c.name||""),start:c.start,dur:c.dur,p:{in:c.p.in||0,speed:c.p.speed||1,rev:c.p.rev,vol:c.p.vol??1}},false);c.p.mute=true;buildTL();insp();req();toast("تم فصل الصوت في مسار صوت جديد")}catch(e){toast("الفيديو ده مفيهوش صوت أو مش قابل للفصل")}}
 /* قائمة الكليك يمين: موديولات كتير بتزوّد بنود على نفس القائمة، فبنتأكد إن كل بند ظاهر مرة
    واحدة بس (كان فيه «اعمل مجموعة» و«حذف» متكررين). */
@@ -6601,9 +6601,63 @@ function autoSilenceOne(c,thrDb,minSil,pad){const sp=c.p.speed||1;if(sp!==1)retu
  if(!keep.length)return null;const saved=c.dur-keep.reduce((x,[s,e])=>x+e-s,0);if(saved<.05)return null;
  let cur=c.start;const out=keep.map(([s,e])=>{const n={...c,p:{...c.p,in:s},id:S.uid++,start:cur,dur:e-s};cur+=e-s;return n});
  S.clips=S.clips.filter(x=>x!==c).concat(out);return {cuts:keep.length,saved,first:out[0],kept:cur-out[0].start}}
+/* ==== صوت المصدر من غير ما الملف كله يدخل الذاكرة ====
+   قبل كده ensureClipAudio وensureMediaAudio كانوا بيعملوا fetch(src).arrayBuffer()
+   أو file.arrayBuffer() — يعني الملف كله (١.٢ جيجا في الفيديو الطويل) يدخل الذاكرة،
+   وبعدها decodeAudioData على الفيديو كله عشان يطلع منه الصوت.
+   قياس على ملف ١.٢ جيجا 1080p: الـmain thread اتقفل ١٠١ ثانية والرندرر مات
+   (Target closed) والتصدير ما طلعش ملف خالص.
+   دلوقتي مسار الصوت بيتفك لوحده بـmediabunny: بيقرا الملف بالرينج من الـBlob،
+   مش بيحمّله كله، والفك على مسار الصوت بس. الملفات لحد ٦٤ ميجا بتفضل على المسار
+   القديم بالحرف عشان ناتج التصدير ما يتغيّرش. */
+const AUDSMALL=64*1024*1024,AUDCAP=30000;
+async function audioBlobOf(c){
+ if(!c)return null;
+ try{if(c.file&&typeof c.file.arrayBuffer==="function")return c.file}catch(e){}
+ const u=(c.el&&(c.el.currentSrc||c.el.src))||c.src||null;
+ if(!u)return null;
+ /* blob: URL بيرجّع Blob بيشاور على نفس البيانات (مش نسخة) — القياس: ١.٢ جيجا في ٣٦ مللي */
+ try{const r=await fetch(u);return await r.blob()}catch(e){return null}
+}
+async function mbAudioBuffer(blob,capMs){
+ try{
+  if(!window.MB&&window.MBload){try{await window.MBload()}catch(e){}}
+  const MB=window.MB;
+  if(!MB||!MB.Input||!MB.BlobSource||!MB.AudioBufferSink)return null;
+  const job=(async()=>{
+   const input=new MB.Input({source:new MB.BlobSource(blob),formats:MB.ALL_FORMATS});
+   const track=await input.getPrimaryAudioTrack();
+   if(!track)return null;
+   const sink=new MB.AudioBufferSink(track);
+   const parts=[];let sr=0,ch=0,end=0;
+   for await(const w of sink.buffers()){
+    const b=w&&w.buffer;if(!b||!b.length)continue;
+    if(!sr)sr=b.sampleRate;
+    if(!ch)ch=Math.max(1,Math.min(2,b.numberOfChannels||1));
+    const at=Math.max(0,Math.round((+w.timestamp||0)*sr));
+    parts.push([at,b]);
+    if(at+b.length>end)end=at+b.length;
+   }
+   if(!parts.length||!sr||!end)return null;
+   const out=ac().createBuffer(ch,end,sr);
+   for(const pr of parts){const at=pr[0],b=pr[1],n=Math.min(b.length,end-at);
+    for(let cc=0;cc<ch;cc++){const src=b.getChannelData(Math.min(cc,b.numberOfChannels-1));out.getChannelData(cc).set(n===src.length?src:src.subarray(0,n),at)}}
+   try{if(typeof input.dispose==="function")input.dispose()}catch(e){}
+   return out;
+  })();
+  return await Promise.race([job,new Promise(r=>setTimeout(()=>r(null),capMs||AUDCAP))]);
+ }catch(e){return null}
+}
+async function decodeSrcAudio(c){
+ const blob=await audioBlobOf(c);
+ if(!blob||!blob.size)return null;
+ if(blob.size<=AUDSMALL){const raw=await blob.arrayBuffer();return await ac().decodeAudioData(raw)}
+ const b=await mbAudioBuffer(blob);
+ if(!b){try{(window.__AUDNOTE=window.__AUDNOTE||[]).push({clip:c&&c.id,mb:+(blob.size/1048576).toFixed(1)})}catch(e){}}
+ return b;
+}
 async function ensureMediaAudio(c){if(!c||c.type!=="media")return null;if(c._abuf0)return c._abuf0;if(c._abuf0===null)return null;
- const src=c.src||(c.el&&(c.el.currentSrc||c.el.src));if(!src){c._abuf0=null;return null}
- try{const ab=await (await fetch(src)).arrayBuffer();const b=await ac().decodeAudioData(ab);c._abuf0=b;return b}catch(e){c._abuf0=null;return null}}
+ try{const b=await decodeSrcAudio(c);c._abuf0=b||null;return b}catch(e){c._abuf0=null;return null}}
 async function autoSilence(c,thrDb,minSil,padMs,all){const pad=Math.max(0,(padMs==null?80:+padMs)/1000);
  if(!all&&c&&c.type==="media"&&!c._abuf0)await ensureMediaAudio(c);
  if((c.p&&c.p.speed||1)!==1&&!all)return toast("قص الصمت للصوت بسرعة 1x بس حاليا");
@@ -6745,7 +6799,8 @@ async function ensureClipAudio(){const pend=S.clips.filter(c=>(c.type==="media"&
  for(const c of pend){try{
    if(window.__EXPCANCEL)break;
    const key=_audKey(c);let _dec=window.__audCache.get(key);
-   if(!_dec){const f=c.file||null;const raw=f?await f.arrayBuffer():await (await fetch((c.el&&(c.el.currentSrc||c.el.src))||c.src)).arrayBuffer();_dec=await ac().decodeAudioData(raw);window.__audCache.set(key,_dec)}
+   if(!_dec){_dec=await decodeSrcAudio(c);if(_dec)window.__audCache.set(key,_dec)}
+   if(!_dec){c.noAud=true;continue}
    if(c.type==="audio"){c.buf=_dec;if(!c.dur||c.dur>_dec.duration)c.dur=Math.min(_dec.duration,c.dur||_dec.duration)}else c.abuf=_dec
   }catch(e){c.noAud=true}}
  return pend.length}
