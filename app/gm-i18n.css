@@ -81,3 +81,47 @@ label.ds-chk{ display:flex !important; flex:1 1 100% !important; min-width:0 !im
 /* نص الشيك بوكس نفسه يلف جوه اللابل بدل ما يطلع برّه */
 label.ds-chk > span{ flex:1 1 auto !important; min-width:0 !important; white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; }
 label.ds-chk{ flex-wrap:wrap !important; }
+
+/* اتجاه النص المختلط (علامة + ورقم مع نص عربي): كل زر/وسم بياخد اتجاه أول حرف عربي فيه،
+   من غير ما نقلب ترتيب الصفوف نفسها. */
+html[dir=rtl] #tlbar button,
+html[dir=rtl] #tlbar .tlb,
+html[dir=rtl] #ctl button,
+html[dir=rtl] #ctl span,
+html[dir=rtl] #tabs button,
+html[dir=rtl] #lib .u-cat,
+html[dir=rtl] #lib .u-tab,
+html[dir=rtl] #lib .lb-chip,
+html[dir=rtl] #insp button,
+html[dir=rtl] .tb-b .tb-lbl { unicode-bidi: plaintext; }
+
+/* ---------- جولة RTL: اتجاه أيقونة التصنيف + الشريط العلوي في الوضع الإنجليزي ---------- */
+/* أزرار تصنيفات المكتبة: الأيقونة تيجي يمين الليبل في العربي (زي باقي الأيقونات في RTL) */
+html[dir=rtl] #lib #uiCats .u-cat{ direction: rtl !important; }
+/* الشريط العلوي: كان مقلوب في الوضع الإنجليزي (البراند يمين والتصدير شمال) — في LTR يبدأ من الشمال */
+html[dir=ltr] #top{ direction: ltr !important; }
+
+/* كابشن اسم العنصر في المكتبة: ٣ سطور بدل سطرين، وخط أصغر درجة للأسماء الطويلة بس.
+   بنستخدم :not(:first-child) و [data-long] عشان نغلب قواعد app.tail المحقونة بـ !important. */
+html body #grid>.it>div:not(:first-child),
+html body #grid>.it>span:not(:first-child){
+  -webkit-line-clamp: 3 !important;
+  max-height: 3.8em !important;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden !important;
+  white-space: normal !important;
+  text-overflow: clip !important;
+}
+html body #grid>.it>div:not(:first-child)[data-long="1"],
+html body #grid>.it>span:not(:first-child)[data-long="1"]{
+  font-size: 8.5px !important;
+  line-height: 1.15 !important;
+  max-height: 3.6em !important;
+}
+/* الأسماء الأطول من ٣٤ حرف: ٤ سطور (المستخدم مش بيحب أي نص مقصوص) */
+html body #grid>.it>div:not(:first-child)[data-xlong="1"],
+html body #grid>.it>span:not(:first-child)[data-xlong="1"]{
+  -webkit-line-clamp: 4 !important;
+  max-height: 4.9em !important;
+}
