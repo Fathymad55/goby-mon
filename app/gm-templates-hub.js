@@ -287,7 +287,9 @@
    var nLines=(titleLines&&titleLines.length>1)?titleLines.length:bmT.n;
    var tBottom=Math.round((bmT.bottom+(nLines-bmT.n)*txStep(spec.sample.title,t.title,'Cairo Black',900)/2)*kk);
    var sTop=inkOff(spec.sample.src,t.src,'Tajawal',700,spec.srcCol,L.refW).top*kk;
-   var clear=Math.round(t.src*kk);
+   /* قوالب بكارت عنوان: الكارت بيطول تحت حبر العنوان، فسطر المصدر لازم يستنى
+      لحد ما الكارت يخلص. */
+   var clear=Math.round(t.src*kk)+(spec.id==='doc'?Math.round(46*kk):0);
    L.srcY=Math.round(L.titleY+tBottom+clear-sTop);
    /* سطر المصدر لازم يخلص قبل إطار الصورة. في الرأسي/المربع الصورة بتتحرك لفوق
       طول الكليب، فالمسافة بتتحسب من أعلى نقطة بيوصلها الإطار مش من موضعه الثابت. */
@@ -323,6 +325,13 @@
    }
    try{ if(TITLE_OUT){ TITLE_OUT.y=L.titleY; TITLE_OUT.size=t.title } }catch(e){}
    out.push({key:'src',text:spec.sample.src,x:txX,y:L.srcY,size:t.src,col:spec.srcCol,font:'Tajawal',weight:700,maxW:txW||undefined,al:align,cw:cwW});
+  }
+  /* ليبل صورة الأرشيف: تحت اللوح، على شريط ورقي (وثائقيات) */
+  if(spec.sample&&spec.sample.label){
+   out.push({key:'label',text:spec.sample.label,
+    x:(L.wide?Math.round(L.slot.x+L.slot.w/2):cx), y:(typeof docLabelY==='function'?docLabelY(spec,L):Math.round(L.slot.y+L.slot.h+40)),
+    size:t.src, col:spec.labelCol||spec.seriesCol, font:'Tajawal', weight:700,
+    maxW:(L.wide?Math.round(L.slot.w*0.92):null)});
   }
   FIT[fitKey(spec,L)]={titleY:L.titleY,titleSize:t.title,srcY:spec.sample.src?L.srcY:null};
   /* الكابشن في العريض تحت الفيديو على العرض الكامل — مش جوّه عمود النص */
@@ -494,6 +503,97 @@
    x.restore();
   }
  };
+ /* ================= ٥) وثائقيات افتكاسات =================
+    الحلقة الوثائقية على الشاشة: كارت عنوان على قصاصة، صورة أرشيف على لوح ورقي
+    بليبل تحتها، تاج السلسلة على قصاصة، وشريط كابشن تحت. الألوان من ستايل
+    السلسلة s-doc في GMPALETTES (ورق أرشيفي + جرافيت + تركواز صدئ). */
+ var PDOC=pal('s-doc');
+ function docLabelY(spec,L){ var k=L.w/L.refW; return Math.round(L.slot.y+L.slot.h+Math.round(46*k)) }
+ var DOC={
+  id:'doc', name:'وثائقيات افتكاسات', tag:'وثائقيات افتكاسات', dur:16, wideOnly:true,
+  accent:PDOC.accent||'#2F6E6D', titleCol:PDOC.text_primary||'#292823', capCol:PDOC.text_primary||'#292823',
+  logoCol:PDOC.text_primary||'#292823', seriesCol:PDOC.text_secondary||'#6E8A84', srcCol:PDOC.text_secondary||'#6E8A84',
+  labelCol:PDOC.text_secondary||'#6E8A84', paper:PDOC.background||'#F3E9D2', surface:'#FFFDF6',
+  ph1:'#C9BFA6', ph2:'#A99C82',
+  desc:'حلقة وثائقية: كارت عنوان على قصاصة + صورة أرشيف على لوح بليبل + شريط كابشن. مصمم على 16:9.',
+  sample:{tag:'وثائقيات افتكاسات', title:'اسم الحلقة', label:'الأرشيف: معبد الكرنك — ١٩٢٥',
+          src:'المصدر: هيئة الآثار', cap:'الحلقة دي بتحكي حكاية مكان اتغيّر على مدى قرن', series:'وثائقيات افتكاسات • الحلقة ١'},
+  rules:['كل حاجة على ورق أرشيفي فاتح، ومفيش شاشة سودة أو فاضي.','الرسم المتحرك 2D مع الصور: كل سطر بيتشرح بصورة أو جرافيك، مش صور ساكنة.','الأرقام على يمين النص، والقوائم بتتحوّل إنفوجرافيك بخط زمني وعدّاد سنين.','تزامن كلمة بكلمة مع الراوي: مفيش صورة أو جرافيك قبل ما يتقال.','مؤثرات حقيقية وهادية، حوالي ١٠٪ من صوت الراوي.','مفيش نص أو شكل متراكب، ومفيش حاجة خارجة عن الكادر.','أي نبي: مفيش شخصية، الاسم بس مع عليه السلام.','آخر الحلقة: لوجو افتكاسات + «انتظروا الحلقة القادمة من وثائقيات افتكاسات».'],
+  kf:function(d){ return {sc:[[0,1.02,'ease'],[d,1,'ease']]} },
+  paintBg:function(x,t,w,h,L){
+   var k=w/L.refW;
+   x.fillStyle=this.paper; x.fillRect(0,0,w,h);
+   var R=rnd(41); x.save(); x.globalAlpha=.05; x.strokeStyle='#8A7A5E'; x.lineWidth=Math.max(.5,k);
+   for(var i=0;i<36;i++){ var yy=R()*h; x.beginPath(); x.moveTo(0,yy); x.lineTo(w,yy+(R()*16-8)*k); x.stroke() }
+   x.restore();
+   x.save(); x.strokeStyle='rgba(47,110,109,.30)'; x.lineWidth=Math.max(1,2*k);
+   x.strokeRect(Math.round(26*k),Math.round(26*k),w-Math.round(52*k),h-Math.round(52*k)); x.restore();
+   var vg=x.createRadialGradient(w/2,h*.45,Math.min(w,h)*.2,w/2,h*.5,Math.max(w,h)*.8);
+   vg.addColorStop(0,'rgba(0,0,0,0)'); vg.addColorStop(1,'rgba(90,74,40,.16)');
+   x.fillStyle=vg; x.fillRect(0,0,w,h);
+   /* لوح الصورة: مات ورقي حوالين السلوت + ظل */
+   var m=Math.round(16*k), sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h;
+   x.save(); x.shadowColor='rgba(28,43,42,.34)'; x.shadowBlur=22*k; x.shadowOffsetY=10*k;
+   x.fillStyle=this.surface; x.fillRect(sx-m,sy-m,sw+2*m,sh+2*m); x.restore();
+   /* ليبل الأرشيف تحت الصورة: شريط ورقي بخط تركواز على الشمال */
+   var lw=0, ls=Math.round(L.ts.src*k);
+   try{ x.save(); x.direction='rtl'; x.font='700 '+ls+'px '+fam('Tajawal'); lw=x.measureText(String(this.sample.label||'')).width; x.restore() }catch(e){}
+   if(lw>0){
+    /* الليبل بياخد عرض اللوح كله — قياس عرض النص بيتغيّر مع تحميل الخطوط،
+       فشريط بعرض اللوح ما بيتقصّش أبدًا وبيبان زي ليبل متحف. وارتفاعه من
+       حبر النص الحقيقي (inkOff) مش من تقدير، عشان ما يتقصّش. */
+    var li=inkOff(String(this.sample.label||''),L.ts.src,'Tajawal',700,this.labelCol||this.srcCol,L.refW);
+    var lp=Math.round(9*k), lyy=docLabelY(this,L);
+    var ltop=Math.round(lyy+li.top*k-lp), lbot=Math.round(lyy+li.bottom*k+lp);
+    var lx=Math.round(sx-m), lww=Math.round(sw+2*m);
+    x.save(); x.fillStyle='rgba(255,253,246,.88)'; x.fillRect(lx,ltop,lww,lbot-ltop);
+    x.fillStyle='rgba(47,110,109,.85)'; x.fillRect(lx,ltop,Math.max(2,4*k),lbot-ltop); x.restore();
+   }
+   /* تاج السلسلة على قصاصة ورق ممزقة */
+   var tsz=Math.round(L.ts.tag*k), tw=0;
+   try{ x.save(); x.direction='rtl'; x.font='700 '+tsz+'px '+fam('Tajawal'); tw=x.measureText(String(this.sample.tag||'')).width; x.restore() }catch(e){}
+   var tagX=(L.wide&&L.textX!=null)?L.textX:Math.round(w/2);
+   var stripW=Math.round(Math.max(tw+58*k,150*k));
+   var ti=inkOff(String(this.sample.tag||''),L.ts.tag,'Tajawal',700,this.accent,L.refW);
+   var tp=Math.round(11*k);
+   var stripTop=Math.round(L.tagY+ti.top*k-tp), stripBot=Math.round(L.tagY+ti.bottom*k+tp);
+   var stripH=Math.max(Math.round(tsz*1.5),stripBot-stripTop);
+   tornPaper(x,Math.round(tagX-stripW/2),stripTop,stripW,stripH,5,'#EFE4CB');
+   /* كارت العنوان: قصاصة ورق تحت العنوان */
+   try{
+    var wrapW=(L.wide&&L.textW)?Math.round(L.textW*0.92):Math.round(w*0.82);
+    var bm=blockMetrics(this.sample.title,L.ts.title,'Cairo Black',900,this.titleCol,L.refW,L.w,wrapW);
+    var padX=Math.round(30*k), padY=Math.round(14*k);
+    var tw2=0;
+    try{ x.save(); x.direction='rtl'; x.font='900 '+Math.round(L.ts.title*k)+'px '+fam('Cairo Black'); tw2=x.measureText(String(this.sample.title||'')).width; x.restore() }catch(e){}
+    var bw=Math.round(Math.min(wrapW,Math.max(tw2,60*k))+padX*2);
+    var bh=Math.round((bm.bottom-bm.top)*k)+padY*2;
+    var bx=Math.round(tagX-bw/2), by=Math.round(L.titleY+bm.top*k-padY);
+    /* كارت العنوان ما يلمسش قصاصة التاج فوقه */
+    var stripBottom=stripTop+stripH+Math.round(16*k);
+    if(by<stripBottom) by=stripBottom;
+    tornPaper(x,bx,by,bw,bh,13,'#FFFDF6');
+   }catch(e){}
+   /* شريط الكابشن: ورقة على العرض، خط تركواز فوق وعلامة حمرا تحت */
+   var cw=L.card.w, chh=L.card.h, cx0=(L.card&&L.card.x!=null)?L.card.x:Math.round((w-cw)/2), cy=L.capY;
+   x.save(); x.shadowColor='rgba(28,43,42,.20)'; x.shadowBlur=16*k; x.shadowOffsetY=6*k;
+   x.fillStyle='rgba(255,253,246,.94)'; x.fillRect(cx0,Math.round(cy-chh/2),cw,chh); x.restore();
+   x.fillStyle='rgba(47,110,109,.90)'; x.fillRect(cx0,Math.round(cy-chh/2),cw,Math.max(3,Math.round(5*k)));
+   x.fillStyle='rgba(200,70,48,.85)'; x.fillRect(cx0,Math.round(cy+chh/2)-Math.max(2,Math.round(4*k)),Math.round(cw*0.18),Math.max(2,Math.round(4*k)));
+   grain(x,w,h,240,.045,29);
+  },
+  paintTop:function(x,t,w,h,L){
+   var k=w/L.refW, sx=L.slot.x, sy=L.slot.y, sw=L.slot.w, sh=L.slot.h;
+   x.save(); x.strokeStyle='rgba(41,40,35,.26)'; x.lineWidth=Math.max(1,1.6*k); x.strokeRect(sx,sy,sw,sh);
+   x.strokeStyle='rgba(47,110,109,.95)'; x.lineWidth=Math.max(2,5*k); x.lineCap='round';
+   var Ln=Math.round(46*k);
+   [[sx,sy],[sx+sw,sy],[sx,sy+sh],[sx+sw,sy+sh]].forEach(function(p){
+    x.beginPath(); x.moveTo(p[0]-Ln/2,p[1]); x.lineTo(p[0]+Ln/2,p[1]); x.stroke();
+   });
+   x.restore();
+  }
+ };
+
  /* ================= ٤) دوبلاج كوميدى ================= */
  var DUB={
   id:'dub', name:'دوبلاج كوميدى', tag:'دوبلاج', dur:12, verticalOnly:true, w:1080, h:1920,
@@ -508,6 +608,20 @@
     الأغاني هي القالب الوحيد اللي مفيهوش كارت كابشن (ستايل فلات)، فالنافذة بتاخد
     ٧٥٪ من الارتفاع والكابشن بينزل عمود النص على الشمال — توزيع مش ستايل. */
  function wideTune(spec,L,w,h){
+  /* الوثائقيات: لوح الصورة مش واخد نص الكادر — بيسيب مكان لليبل تحته ولشريط
+     الكابشن، والعمود الشمال أوسع عشان العنوان الطويل. */
+  if(L.wide&&spec&&spec.id==='doc'){
+   var dh=Math.round(h*0.54), dw=Math.round(dh*16/9);
+   /* x=0.42 عشان fixWide ما يعيدش توزيع السلوت: قاعدته بتشتغل لو السلوت بدأ
+      قبل 0.38+0.035 من العرض، وساعتها البناء والرسم بيتحسبوا على مقاسين. */
+   L.slot={x:Math.round(w*0.42), y:Math.round(h*0.075), w:dw, h:dh, rad:Math.round(w*0.006)};
+   L.textX=Math.round(w*0.20); L.textW=Math.round(w*0.32); L.colBottom=Math.round(h*0.575);
+   L.tagY=Math.round(h*0.115); L.titleY=Math.round(h*0.34); L.srcY=Math.round(h*0.55);
+   L.capY=Math.round(h*0.745); L.logoY=Math.round(h*0.905); L.seriesY=Math.round(h*0.965);
+   L.card={x:Math.round(w*0.04), y:Math.round(h*0.67), w:Math.round(w*0.92), h:Math.round(h*0.145)};
+   L.ts={tag:38,title:88,cap:56,logo:66,series:32,src:30};
+   return L;
+  }
   if(!L.wide||!spec||spec.id!=='songs')return L;
   var sh=Math.round(h*0.75), sw=Math.round(sh*16/9);
   L.slot={x:Math.max(Math.round(w*0.03),Math.round(w*0.96)-sw), y:Math.round(h*0.06), w:sw, h:sh, rad:Math.round(w*0.010)};
@@ -543,7 +657,7 @@
    spec.paintTop.call(spec,x,t,w,h,L);
   }
  }
- WHAT.preview=genericPreview(WHAT); FACT.preview=genericPreview(FACT); SONG.preview=genericPreview(SONG);
+ WHAT.preview=genericPreview(WHAT); FACT.preview=genericPreview(FACT); SONG.preview=genericPreview(SONG); DOC.preview=genericPreview(DOC);
  /* معاينة الدوبلاج: بترسم نفس أصول القالب (الخلفية + الإطار) + قصاصة + لوجو */
  DUB.preview=function(x,t,w,h){
   var k=w/1080, s=this.slot;
@@ -786,7 +900,9 @@
        مش قبل الحساب، وإلا أول فريم يطلع بمكانهم القديم. */
     /* كليبات اللوجو والسيريز مكانها اتخزن وقت البناء، فلو الكارت كبر اللوجو
        بيلزق في قاعه. بنحرّكهم مع بعض بنفس المسافة اللي كانت بينهم في البناء. */
-    try{
+    /* بس لما الكارت يكبر فعلًا: الكليبات مكانها متخزن وقت البناء، والزحزحة دي
+       بتشتغل على كل رسمة، فلو اشتغلت والكارت ما اتغيّرش بتزحزح اللوجو كل فريم. */
+    if(needH>baseH+1) try{
      var tx2=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.p});
      var lo2=tx2.filter(function(c){return String(c.text||'').trim()==='افتكاسات'})[0];
      var se2=tx2.filter(function(c){return String(c.text||'').trim()===String(spec.sample.series||'').trim()})[0];
@@ -989,7 +1105,7 @@
   }catch(e){}
  }
 
- var SPECS=[DUB,WHAT,FACT,SONG];
+ var SPECS=[DUB,WHAT,FACT,SONG,DOC];
  function byId(id){ for(var i=0;i<SPECS.length;i++) if(SPECS[i].id===id) return SPECS[i]; return null }
  /* ================= بناء القوالب ================= */
  function pushClip(c){
@@ -1048,7 +1164,7 @@
   if(msg)toastIt(msg);
  }
  function buildSeries(spec){
-  var size=sizeOf(CUR);
+  var size=spec.wideOnly?sizeOf('w'):(spec.verticalOnly?sizeOf('v'):sizeOf(CUR));
   var sp={id:spec.id,w:size.w,h:size.h,dur:spec.dur};
   resetProject(sp);
   var L=fixWide(spec,wideTune(spec,layFor(size.w,size.h),size.w,size.h),size.w,size.h);
@@ -1201,7 +1317,11 @@
     if(spec){
      ctx.save();
      try{
+      /* الرسم لازم يستخدم نفس توزيع البناء (wideTune) — قبل كده كان بيرسم على
+         layFor الخام، فأي قالب بيعمل توزيع خاص (الأغاني/الوثائقيات) كان
+         الإطار بيتحسب على مقاس والكليبات على مقاس تاني. */
       var L=layFor(w,h);
+      try{ L=wideTune(spec,L,w,h) }catch(e){}
       try{ applyFit(spec,L) }catch(e){}
       if(c.p&&c.p.role==='top') spec.paintTop.call(spec,ctx,lt,w,h,L);
       else spec.paintBg.call(spec,ctx,lt,w,h,L);
@@ -1398,7 +1518,7 @@
   d.onmouseenter=function(){ d.style.borderColor='#4f8cff' };
   d.onmouseleave=function(){ d.style.borderColor='#2a2f38' };
   d.title=spec.name+' — '+spec.desc+'\nدوس لتحميل القالب على المشروع';
-  var sz=spec.verticalOnly?sizeOf('v'):sizeOf(CUR);
+  var sz=spec.verticalOnly?sizeOf('v'):(spec.wideOnly?sizeOf('w'):sizeOf(CUR));
   var dm=pvDims(sz);
   var cv=document.createElement('canvas'); cv.width=dm.w; cv.height=dm.h;
   cv.style.cssText='width:100%!important;height:auto!important;aspect-ratio:'+sz.w+'/'+sz.h+'!important;display:block;background:#0b0e14;object-fit:fill';
