@@ -17,6 +17,7 @@ import fs from 'fs';
 import path from 'path';
 import http from 'http';
 import { sendFile } from '../tools/serve-range.mjs';
+import { seedClips } from './_seed.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
@@ -51,6 +52,9 @@ page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.
 
 await page.goto(`http://127.0.0.1:${PORT}/index.html?t=${Date.now()}`, { waitUntil: 'load', timeout: 180000 });
 await page.waitForFunction('window.S && window.S.clips && window.buildTabs', { timeout: 180000 });
+await new Promise(r=>setTimeout(r,1200));
+await seedClips(page);
+await new Promise(r=>setTimeout(r,600));
 await new Promise(r => setTimeout(r, 2600));
 
 let bad = 0;

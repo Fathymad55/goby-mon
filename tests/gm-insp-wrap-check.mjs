@@ -3,6 +3,7 @@
    وعلى عرض لوحة ضيق كمان. */
 import path from 'path'; import http from 'http';
 import { sendFile } from '../tools/serve-range.mjs';
+import { seedClips } from './_seed.mjs';
 const ROOT=new URL('../app',import.meta.url).pathname;
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.mp4':'video/mp4','.wasm':'application/wasm','.mp3':'audio/mpeg','.wav':'audio/wav'};
 const srv=await new Promise(r=>{const s=http.createServer((q,res)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';sendFile(q,res,path.join(ROOT,p),MIME)});s.listen(8985,'127.0.0.1',()=>r(s))});
@@ -13,6 +14,9 @@ const ctx=await b.createBrowserContext();const page=await ctx.newPage();await pa
 const errs=[];page.on('pageerror',e=>errs.push(String(e).slice(0,200)));
 await page.goto('http://127.0.0.1:8985/index.html',{waitUntil:'load',timeout:120000});
 await page.waitForFunction('window.S && window.buildTabs',{timeout:120000});
+await new Promise(r=>setTimeout(r,1200));
+await seedClips(page);
+await new Promise(r=>setTimeout(r,600));
 await new Promise(r=>setTimeout(r,2600));
 const check=async(type,width)=>await page.evaluate(async(type,width)=>{
  const s=ms=>new Promise(r=>setTimeout(r,ms));

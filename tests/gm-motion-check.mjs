@@ -3,6 +3,7 @@
 import path from 'path'; import http from 'http'; import fs from 'fs'; import os from 'os';
 import { execFileSync } from 'child_process';
 import { sendFile } from '../tools/serve-range.mjs';
+import { seedClips } from './_seed.mjs';
 const ROOT=new URL('../app',import.meta.url).pathname;
 /* كليب فيديو حقيقي (صورة+صوت) عشان فرع الصوت وقسم الحركة يتفحصوا على ميديا،
    مش على كليب صوت بس. بيتولّد مرة واحدة بـffmpeg؛ لو مش موجود الاختبار بيكمّل
@@ -26,6 +27,9 @@ const ctx=await b.createBrowserContext();const page=await ctx.newPage();await pa
 const errs=[];page.on('pageerror',e=>errs.push(String(e).slice(0,200)));
 await page.goto('http://127.0.0.1:8981/index.html',{waitUntil:'load',timeout:120000});
 await page.waitForFunction('window.S && window.buildTabs',{timeout:120000});
+await new Promise(r=>setTimeout(r,1200));
+await seedClips(page);
+await new Promise(r=>setTimeout(r,600));
 await new Promise(r=>setTimeout(r,2600));
 const R=await page.evaluate(async()=>{
  const s=ms=>new Promise(r=>setTimeout(r,ms));const out={};

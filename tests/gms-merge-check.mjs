@@ -1,6 +1,15 @@
 // Post-merge regression for the library+animation axis.
 // Run: (server on :8899 serving the app dir) + headless chrome on :9222, then
 //   node /workspace/goby-native/tests/gms-merge-check.mjs
+/* محتاج كروم شغال بـ--remote-debugging-port=9222 وسيرفر على 8899. مش متاحين في
+   كل بيئة، فبنقول SKIP بسبب واضح وكود خروج 0 بدل ما نفشل ونلبّس الفشل للكود. */
+async function reachable(u){try{const r=await fetch(u,{signal:AbortSignal.timeout(1500)});return r.ok||r.status<500}catch(e){return false}}
+const hasChrome=await reachable('http://127.0.0.1:9222/json/list');
+const hasServer=await reachable('http://127.0.0.1:8899/index.html');
+if(!hasChrome||!hasServer){
+  console.log('SKIP gms-merge-check — محتاج كروم على 127.0.0.1:9222 وسيرفر على 127.0.0.1:8899. المتاح: كروم='+(hasChrome?'أيوه':'لأ')+' سيرفر='+(hasServer?'أيوه':'لأ'));
+  process.exit(0);
+}
 const list=await (await fetch('http://127.0.0.1:9222/json/list')).json();
 const page=list.find(t=>t.type==='page');const ws=new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((res,rej)=>{ws.onopen=res;ws.onerror=()=>rej(new Error('ws'));});
