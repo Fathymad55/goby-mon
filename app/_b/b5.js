@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.476";
+window.BUILD_VERSION="0.99.477";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -12391,9 +12391,12 @@ window.CAM3=CAM3;
   Pn.style.cssText="position:fixed;left:228px;bottom:56px;z-index:42;width:252px;max-height:76vh;overflow:auto;padding:8px;border-radius:14px;background:linear-gradient(160deg,#20263f,#121722);border:1px solid #ffffff22;box-shadow:0 12px 26px #000a;direction:rtl;display:none";
   document.body.appendChild(Pn);
   const b=document.createElement("button");b.id="bCam3P";b.textContent="بريسيتس";b.title="بريسيتس حركة الكاميرا 3D";
-  b.style.cssText="position:fixed;left:110px;bottom:12px;z-index:43;height:34px;padding:0 10px;border-radius:11px;border:1px solid #ffffff26;background:#101522;color:#cfe;font-weight:700;cursor:pointer;font-size:12px";
+  /* الزر كان عائم (position:fixed;left:110px;bottom:12px) فوق عمود أسماء المسارات،
+     فبيقطع آخر صف. مكانه الطبيعي في شريط التايم لاين مع باقي الأدوات. */
+  b.style.cssText="height:26px;padding:0 9px;border-radius:8px;border:1px solid var(--ln,#34363c);background:var(--p2,#26272c);color:var(--tx,#e7e8ea);font-weight:700;cursor:pointer;font-size:11.5px;white-space:nowrap";
   b.onclick=()=>{const c3=document.getElementById("cam3P");if(c3)c3.style.display="none";const open=Pn.style.display==="none";Pn.style.display=open?"flex":"none";if(open&&window.DOCK)DOCK(Pn);paint()};
-  document.body.appendChild(b);
+  const bar=document.getElementById("tlbar");
+  if(bar){ bar.appendChild(b); } else { b.style.position="fixed"; b.style.right="14px"; b.style.bottom="14px"; b.style.zIndex="43"; document.body.appendChild(b); }
  }
  setTimeout(mount,800);setTimeout(wrapCam3,1200);setInterval(wrapCam3,4000);
  addEventListener("load",()=>{try{MODS.register("cam3presets",{label:"بريسيتس كاميرا 3D"})}catch(e){}});
