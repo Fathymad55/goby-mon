@@ -57,6 +57,11 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 .stkMore{grid-column:1/-1;margin:6px auto;padding:8px 16px;border-radius:999px;border:1px dashed var(--ln);background:#0007;color:#cbd6ea;font:800 11.5px Cairo,sans-serif;cursor:pointer}
 .stkMore:hover{border-color:var(--ac);color:#fff}
 .stkBody{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+/* هيدرات المكتبة الملزوقة: خلفية معتمة كاملة العرض (شريط خلف الهيدر بيغطي عرض
+   اللوحة كلها) عشان البلاطات ما تعديش بينهم ولا في شريط الـpadding اللي فوقهم.
+   في السكون الشريط ده بلون خلفية اللوحة نفسه، يعني مفيش أي فرق بصري. */
+#grid>.stkCap::before{content:'';position:absolute;left:-300px;right:-300px;top:-2px;bottom:-2px;background:var(--p1,#1d2024);z-index:-1;pointer-events:none}
+#grid>.stkTop::before{top:-10px}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
 #lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
 #lib #tabs .tgrpSolo.on{background:#6c8cff3d;border-color:#6c8cff99;color:#fff}
@@ -924,4 +929,5 @@ addEventListener("load",_mobFix);setTimeout(_mobFix,600);setTimeout(_mobFix,2000
 
 
 <script defer src="gm-text-panel.js"></script>
+<script defer src="libstack.js"></script>
 </body></html>
