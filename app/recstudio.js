@@ -413,7 +413,12 @@
   function stopMeter() {
     try { cancelAnimationFrame(R.meterRAF); } catch (e) { }
     R.meterRAF = 0;
-    try { R.meterCtx && R.meterCtx.close(); } catch (e) { }
+    /* close() على سياق مقفول بيرمي InvalidStateError، والوعد اللي بيرجع منه
+       بيرفض من غير ما حد يمسكه، فكان بيطلع خطأ في الكونسول كل تسجيل. */
+    try {
+      var mc = R.meterCtx;
+      if (mc && mc.state !== "closed") { var pr = mc.close(); if (pr && pr.catch) pr.catch(function () { }); }
+    } catch (e) { }
     R.meterCtx = null;
     try { R.micStream && R.micStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
     R.micStream = null;
@@ -503,6 +508,27 @@
     if (R.place === "end") return endT();
     if (R.place === "time") { var ti = $("#gmrTime"); return Math.max(0, +((ti && ti.value) || R.placeT) || 0); }
     return curT();
+  }
+  /* مسار فاضي في نفس اللحظة لنفس النوع.
+     التسجيل لازم ينزل متزامن: الصورة وصوت النظام والمايك كلهم من نفس اللحظة.
+     قبل كده كنا بنسلّم المسار لـaddClip كنص ("audio") وهو بيدوّر على فراغ
+     ويزحزح الكليب لآخر المسار لو ملقاش — فالمايك كان بينزل بعد صوت النظام
+     بثانيتين ونص والصوت بقى مش متزامن مع الصورة، والكاميرا في «شاشة + كاميرا»
+     كانت بتنزل بعد الشاشة بدل ما تبقى صورة صغيرة فوقها.
+     الحل: بنختار المسار بنفسنا (أول مسار فاضي في اللحظة دي) ولو كله مشغول
+     بنفتح مسار جديد، وبنبعت رقم المسار لـaddClip فمش بيلمس مكان الكليب. */
+  function freeTrackAt(kind, start, dur) {
+    var end = start + (+dur || 0);
+    var ts = (S.tracks || []).filter(function (t) { return t.k === kind && !t.hid && !t.lock; });
+    for (var i = 0; i < ts.length; i++) {
+      var tid = ts[i].id;
+      var busy = (S.clips || []).some(function (o) {
+        return o && o.track === tid && (+o.start || 0) < end - 1e-6 && start < (+o.start || 0) + (+o.dur || 0) - 1e-6;
+      });
+      if (!busy) return tid;
+    }
+    try { if (typeof newTrack === "function") { var nt = newTrack(kind); if (nt && nt.id != null) return nt.id; } } catch (e) { }
+    return ts.length ? ts[0].id : kind;
   }
   /* ======================================================================
    * التسجيل: كل مصدر ملف لوحده
@@ -1312,17 +1338,19 @@
     metas.forEach(function (m) {
       var start = +(base + m.off).toFixed(3);
       var c = null;
+      /* المسار بيتحدد قبل الإضافة: نفس اللحظة لكل المصادر، ومسار لوحده لكل واحد */
+      var tid = freeTrackAt(m.kind === "video" ? "media" : "audio", start, m.dur);
       try {
         if (m.kind === "video") {
           var pv = { fit: "contain", vol: 1 };
           if (pip && m.label === "camera") { pv.sc = .3; pv.x = .18; pv.y = .79; pv.sh = 16; }
           c = addClip({
-            type: "media", track: "media", el: (m.media && m.media.el) || null, file: m.file,
+            type: "media", track: tid, el: (m.media && m.media.el) || null, file: m.file,
             name: m.file.name, mediaName: m.file.name, dur: m.dur, start: start, p: pv
           });
         } else {
           c = addClip({
-            type: "audio", track: "audio", buf: (m.media && m.media.buf) || null, file: m.file,
+            type: "audio", track: tid, buf: (m.media && m.media.buf) || null, file: m.file,
             name: m.file.name, mediaName: m.file.name, dur: m.dur, start: start,
             p: { vol: .85 }
           });

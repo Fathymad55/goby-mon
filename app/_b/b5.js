@@ -3909,10 +3909,23 @@ function thumbs(el){let t=THC.get(el);if(t)return t;
   }
  };
  const queue=()=>{if(!refreshId)refreshId=setTimeout(refresh,100)};
+ /* مدة المصغّرات: نسخة webm من المسجّل بتوصل مدتها لا نهائية لحد ما تقفز جوّاها
+    أول مرة. قبل كده كنا بنستسلم عند أول !isFinite فالتسجيل ينزل على التايم لاين
+    من غير فريمات (مستطيل فاضي زي الميديا الضايعة). الحل: ناخد المدة من العنصر
+    الأصلي (المصلّحة) ونقفز، وبعد أول قفزة النسخة بتعرف مدتها بنفسها. */
+ const durOf=()=>{
+  const d=v.duration; if(isFinite(d)&&d>0)return d;
+  const e=el.duration; if(isFinite(e)&&e>0)return e;
+  const c0=(S.clips||[]).filter(x=>x.el===el)[0];
+  return (c0&&isFinite(c0.dur)&&c0.dur>0)?c0.dur:0;
+ };
  const step=()=>{
   /* لو التصدير بدأ والمصغّرات لسه بتتولّد: بنوقف هنا ونستأنف أول ما التصدير يخلص */
   if(window.__EXPORTING){if(!t.__wait){t.__wait=1;const go=()=>{if(window.__EXPORTING){setTimeout(go,400);return}t.__wait=0;step()};setTimeout(go,400)}return}
-  if(i>=N||!isFinite(v.duration)){t.done=true;queue();return}v.currentTime=Math.min(Math.max(0,v.duration-.05),v.duration*(i+.5)/N)};
+  if(i>=N){t.done=true;queue();return}
+  const D=durOf();
+  if(!D){t.__tries=(t.__tries||0)+1;if(t.__tries>4){t.done=true;queue();return}setTimeout(step,250);return}
+  v.currentTime=Math.min(Math.max(0,D-.05),D*(i+.5)/N)};
  v.onloadedmetadata=step;v.onseeked=()=>{if(window.__EXPORTING)return;const c=document.createElement("canvas");c.width=96;c.height=54;
   try{c.getContext("2d").drawImage(v,0,0,96,54)}catch(e){}t.a.push(c);i++;if(i===1||i%4===0)queue();step()};
  v.onerror=()=>{t.done=true};return t;
