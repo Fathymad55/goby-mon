@@ -7274,6 +7274,34 @@ async function mbPrep(){
 }
 /* سقف زمني لأي await ممكن يعلّق: بيرجّع العلامة بدل ما يفضل مستني للأبد */
 function withT(p,ms,mark){let tm=null;return Promise.race([Promise.resolve(p),new Promise(r=>{tm=setTimeout(()=>r(mark),ms)})]).finally(()=>{try{clearTimeout(tm)}catch(e){}}) }
+/* ===== حارس التعليق بعد بدء الفريمات =====
+   لو مفيش فريم جديد اتكتب لمدة ١٥ ثانية، بنقول للمستخدم هو واقف فين بالظبط
+   ونديله اختيارين: يستنى، أو نحوّل للمسار البرمجي. التصدير البطيء مش تعليق:
+   الشرط إن رقم الفريم نفسه مااتغيّرش، مش إن الوقت عدّى. */
+function expStallUI(show,frame,total,onWait,onSoft){
+ let el=document.getElementById('expStall');
+ if(!show){try{if(el)el.remove()}catch(e){};return}
+ if(!el){
+  el=document.createElement('div');el.id='expStall';
+  el.style.cssText='position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:99999;width:min(520px,92vw);'
+   +'background:#1b2130;border:1px solid #6b4a1f;border-radius:12px;padding:12px 14px;'
+   +'box-shadow:0 10px 30px #000a;font:700 12.5px/1.6 Cairo,sans-serif;color:#ffe6b3;direction:rtl';
+  document.body.appendChild(el);
+ }
+ el.innerHTML='';
+ const t=document.createElement('div');
+ t.textContent='التصدير واقف عند فريم '+frame+' من '+total+' — مفيش فريم جديد اتكتب من ١٥ ثانية.';
+ el.appendChild(t);
+ const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
+ const mk=(label,bg,fg,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;
+  b.style.cssText='flex:1;padding:8px 10px;border-radius:9px;border:1px solid #3a4152;background:'+bg+';color:'+fg+';font:800 12px Cairo,sans-serif;cursor:pointer';
+  b.onclick=fn;return b};
+ row.appendChild(mk('استنى شوية','#22242b','#cfd3da',()=>{try{onWait&&onWait()}catch(e){}}));
+ row.appendChild(mk('حوّل للمسار البرمجي','#2a3f63','#dce9ff',()=>{try{onSoft&&onSoft()}catch(e){}}));
+ el.appendChild(row);
+ return el;
+}
+
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
  /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
@@ -7283,18 +7311,36 @@ async function expRun(X){
     الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
     ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
  X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
+ /* حارس التعليق بيشتغل على مؤقّت مش جوه الحلقة: لو المشفّر علّق جوه await،
+    الحلقة نفسها متجمّدة ومش هتوصل لأي فحص جواها. المؤقّت بيشتغل برّه الحلقة
+    فبيقدر يقول للمستخدم إنه واقف عند فريم كذا، ويديله اختيارين. */
+ X.__lt=performance.now();X.__stallUI=0;
+ try{clearInterval(X.__stallTimer)}catch(e){}
+ X.__stallTimer=setInterval(function(){
+  try{
+   if(X.done||!window.__EXPORTING||window.__EXPPAUSE||X.paused){clearInterval(X.__stallTimer);return}
+   if(X.__stallUI)return;
+   if((performance.now()-(X.__lt||performance.now()))<=15000)return;
+   X.__stallUI=1;window.__EXPSTALL=1;
+   try{expStage("frame-stall "+(X.i+1))}catch(e){}
+   try{expLog("stall","frame "+(X.i+1)+" of "+X.total+" — no new frame for 15s")}catch(e){}
+   expStallUI(true,X.i+1,X.total,
+    function(){X.__stallUI=0;X.__lt=performance.now();try{expStallUI(false)}catch(e){}},
+    function(){window.__forceSoftEnc=1;window.__ENCSTALL=X.i+1;X.__softSwitch=1;try{expStallUI(false)}catch(e){}});
+  }catch(e){}
+ },1000);
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
   if(X.__li!==X.i){X.__li=X.i;X.__lt=__now}
   else if(__now-(X.__lt||__now)>45000)throw new Error("التصدير واقف من غير تقدّم عند فريم "+(X.i+1)+" من "+total+" — غالبًا الذاكرة أو الترميز على الجهاز ده. جرّب تقليل جودة التصدير أو مدة أقصر");
-  if(window.__EXPCANCEL)return await exCancelRun(X);
+  if(window.__EXPCANCEL){try{clearInterval(X.__stallTimer);expStallUI(false)}catch(e){};return await exCancelRun(X)}
   if(window.__EXPPAUSE){X.paused=true;window.__EXPPAUSE=false;b.textContent="تصدير فيديو";
    try{await X.ve.flush()}catch(e){}
    try{await EXPS.flush();await EXPS.setI(X.i)}catch(e){}
    try{X.ve.close()}catch(e){}
    X.done=true;EXPPAUSED={norm:X.norm,i:X.i,total:X.total};
-   expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");return "paused"}
+   expProg("⏸ وقف عند فريم "+(X.i+1)+" / "+total+" — محفوظ على الجهاز: «ابدأ التصدير» يكمّل من نفس الفريم حتى بعد إعادة تحميل الصفحة");try{clearInterval(X.__stallTimer);expStallUI(false)}catch(e){}return "paused"}
   /* نقطة استرجاع كل ثانية: قبل كده مكان الفريم كان بيتحفظ بس عند الوقف اليدوي،
      فقفل التاب أو انهيار المتصفح كان بيضيّع الجلسة كلها والتصدير يبدأ من الأول.
      دلوقتي بنحفظ رقم الفريم والفريمات المضغوطة كل ثانية، فالاستكمال يشتغل بعد reload. */
@@ -7369,6 +7415,9 @@ async function expRun(X){
    expProg("فريم "+(i+1)+" / "+total+" • "+Math.round((i+1)/total*100)+"% • فاضل ≈ "+expFmtT(e2.left)+" • "+Math.round(e2.per)+" مللي/فريم")}
   /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
+  /* اختبار التعليق: بيتفعّل بـwindow.__EXPTESTSTALL — بيجمّد الحلقة عند فريم ٣ */
+  if(window.__EXPTESTSTALL&&X.i===3&&!X.__tstalled){X.__tstalled=1;await new Promise(r=>setTimeout(r,60000))}
+  if(X.__softSwitch)throw new Error("__ENCSTALL");
   await new Promise(r=>setTimeout(r,0))
  }
  expStage("video-flush:start");await X.ve.flush();expStage("video-flush:done");
