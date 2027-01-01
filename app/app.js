@@ -2599,17 +2599,24 @@ lanes.addEventListener("drop",e=>{e.preventDefault();
  const _made=S.clips.filter(x=>!_before.has(x.id));
  if(_made.length){
   const _tr=_tid==null?null:S.tracks.find(t=>t.id===_tid);
+  let _movedUp=0;
   _made.forEach(function(nc){
    if(_tr&&!_tr.lock&&!_tr.hid)nc.track=_tid;
    nc.start=Math.max(0,_st);
    if(nc.start+(nc.dur||0)>S.dur)S.dur=Math.ceil(nc.start+(nc.dur||0));
    /* نفس قاعدة سحب الكليب على التايم لاين: لو المسار مشغول في الوقت ده، العنصر
       بيطلع لأقرب مسار فاضي فوقه بدل ما يتغطى على اللي تحته أو يغطيه. */
-   try{ if(!noOverlap(nc.track,nc)){ const _r=jumpUp([nc],nc.track); toast(_r&&_r.made?"المسار مشغول في الوقت ده — اتعمل مسار جديد فوقه":"المسار مشغول في الوقت ده — العنصر طلع لأقرب مسار فاضي فوق") } }catch(_e){}
+   try{ if(!noOverlap(nc.track,nc)){ jumpUp([nc],nc.track); _movedUp++ } }catch(_e){}
   });
   const _last=_made[_made.length-1];S.sel=_last.id;S.msel=[_last.id];
   try{revealClip(_last)}catch(_){}
-  try{toast("«"+label(_last)+"» اتحط على «"+((_tr&&_tr.n)||("مسار "+_last.track))+"» عند "+fmtS(_last.start))}catch(_){}
+  /* رسالة واحدة: ليه اتحرك ووصل فين — مش رسالتين بيبدلوا بعض */
+  try{
+   const _tn=((S.tracks.find(t=>t.id===_last.track)||{}).n)||("مسار "+_last.track);
+   toast(_movedUp
+    ? ("المسار مشغول في الوقت ده — «"+label(_last)+"» اتحط على «"+_tn+"» عند "+fmtS(_last.start))
+    : ("«"+label(_last)+"» اتحط على «"+_tn+"» عند "+fmtS(_last.start)));
+  }catch(_){}
  }
     /* بلاطات الفلاتر والتأثيرات بتتطبّق على كليب؛ لو الإفلات على مكان فاضي مفيش حاجة هتحصل — نقولها */
     if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
