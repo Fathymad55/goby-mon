@@ -91,10 +91,22 @@
   if(fixed)fx.push("بيانات "+fixed+" عنصر");
   /* مشروع كل عناصره تالفة ما يفتحش كأنه مشروع فاضي: ده مش إصلاح، ده مسح */
   if(dropped&&!j.clips.length)throw new Error("كل عناصر المشروع تالفة — مش هفتحه عشان ما يضيعش الشغل اللي على الشاشة");
-  /* عنصر على مسار مش موجود (مشروع مساراته ضاعت): بينزل أول مسار بدل ما يختفي من التايم لاين */
-  const tids={};for(const t of j.tracks)if(t&&t.id!=null)tids[t.id]=1;
-  let orphan=0;
-  for(const c of j.clips)if(!(c.track in tids)){c.track=t0;orphan++}
+  /* عنصر على مسار رقم مش موجود: بينزل أول مسار بدل ما يختفي من التايم لاين.
+     أما المسار النصي (kind زي "fx"/"text"/"bg") فهو شكل المشاريع القديمة نفسها —
+     مينفعش يتلمس، لأن لمسه بيرمي كل عناصر المشروع القديم على مسار واحد. */
+  const tids={},kinds={};for(const t of j.tracks){if(t&&t.id!=null)tids[t.id]=1;if(t&&t.k!=null)kinds[t.k]=t.id}
+  let orphan=0,migrated=0;
+  for(const c of j.clips){
+   /* المشاريع القديمة كانت بتحفظ مسار العنصر باسم النوع ("fx"/"text"/"bg")، والنسخة الحالية
+      بتدور على المسار بالرقم — فالعناصر كانت بتفتح على تايم لاين فاضي ومعاينة سودة في صمت.
+      بنحوّل الاسم لرقم المسار اللي نوعه مطابق، عشان العنصر يرجع على مساره الصح. */
+   if(typeof c.track==="string"){
+    if(c.track in kinds){c.track=kinds[c.track];migrated++;continue}
+    c.track=t0;orphan++;continue
+   }
+   if(typeof c.track==="number"&&!(c.track in tids)){c.track=t0;orphan++}
+  }
+  if(migrated)fx.push("مسارات "+migrated+" عنصر بصيغة قديمة");
   if(orphan)fx.push(orphan===1?"1 عنصر على مسار مش موجود":orphan+" عناصر على مسار مش موجود");
   j.__fixes=fx;
   return j}
