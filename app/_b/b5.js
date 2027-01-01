@@ -4310,10 +4310,10 @@ if(c.type==="media")h+=`<label><input type="checkbox" id="ck" ${c.p.key?"checked
  }
 }
 // ================= LIBRARY =================
-const TABS=[["stock","خامات"],["tmpl","قوالب"],["vfx","مؤثرات بصرية"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["mg","موشن"],["quran","قرآن"],["media","ميديا"]];
+const TABS=[["stock","خامات"],["tmpl","قوالب"],["vfx","مؤثرات بصرية"],["bg","خلفيات"],["text","نصوص"],["shape","عناصر 3D"],["trans","انتقالات"],["filt","فلاتر"],["fx","مؤثرات"],["sfx","أصوات"],["flags","أعلام"],["icons","أيقونات"],["tts","تعليق صوتي"],["cap","ترجمة"],["wb","سبورة"],["quran","قرآن"],["media","ميديا"]];
 let tab="bg";
 /* الشريط الجانبي متجمّع في مجموعات — مجموعة واحدة مفتوحة في المرة */
-const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["خامات",["stock"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["mg","quran","wb"]]];
+const TGROUPS=[["مونتاج",["media","bg","trans","an"]],["خامات",["stock"]],["نصوص",["text","cap","tts"]],["عناصر ومؤثرات",["shape","filt","lk","fx","afx","vfx","flags","icons"]],["قوالب",["tmpl"]],["صوت",["sfx","af"]],["أدوات",["quran","wb"]]];
 try{window.LIBTABS=TABS;window.LIBGROUPS=TGROUPS;}catch(e){}
 let tOpen=null;
 function buildTabs(){
@@ -4739,6 +4739,8 @@ function stockPanel(add,g){
 })();
 
 function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("fxbig",tab==="fx")}catch(e){}
+ /* تاب الميديا ليه شكل واحد خاص بيه (شوف mediaView) — الكلاس بيقول للستايل يقلب الشبكة عمود */
+ try{g.classList.toggle("mediaView",tab==="media")}catch(e){}
  /* المصغّرات بتتجمّع وتترسم بعد البناء بدل ما تجمّد التبويب */
  _thumbQ=[];
  const bar=document.createElement("div");bar.className="libBar";
@@ -4822,14 +4824,43 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
  /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
  if(tab==="stock"){stockPanel(add,g)}
- if(tab==="mg"){mgPanel(add,g)}
  if(tab==="fx"){fxHub(add,g);try{window.fxPackGrid&&fxPackGrid(add,g)}catch(e){}}
  if(tab==="sfx"){sfxPanel(g);
   for(const k in SOUNDS)add(SOUNDS[k]+" · مولّد",thumb((x,sz)=>{x.fillStyle="#1d1733";x.fillRect(0,0,sz,sz);let d;try{d=synth(k,8000)}catch(e){d=[]}const n=d.length||1,b=Math.max(1,Math.floor(n/80));const gr=x.createLinearGradient(0,0,sz,0);gr.addColorStop(0,"#8fa8ff");gr.addColorStop(1,"#4f8cff");x.fillStyle=gr;for(let i=0;i<80;i++){let m=0;for(let j=i*b;j<(i+1)*b&&j<n;j+=Math.max(1,b>>3))m=Math.max(m,Math.abs(d[j]||0));const hh=Math.max(2,m*sz*.8);x.fillRect(8+i*(sz-16)/80,(sz-hh)/2,1,hh)}}),()=>{addClip({type:"audio",track:"audio",synth:k,dur:synth(k,8000).length/8000,p:{vol:.5}});const c=sel(),a=ac(),b=bufferOf(c),s=a.createBufferSource();s.buffer=b;s.connect(a.destination);s.start()})}
  if(tab==="quran"){qBuildUI(g)}
- if(tab==="media"){const imp=document.createElement("div");imp.className="it";imp.style.gridColumn="1/-1";imp.innerHTML=`<div style="padding:10px;display:flex;gap:6px"><button id="bi" style="flex:1">+ ملفات</button><button id="bd" style="flex:1">+ فولدر (مؤثراتك)</button></div>`;g.appendChild(imp);$("#bi").onclick=()=>$("#file").click();$("#bd").onclick=()=>$("#dir").click();
-  const pv=document.createElement("div");pv.className="it";pv.style.gridColumn="1/-1";pv.id="binpv";pv.innerHTML=`<div style="padding:8px;color:var(--mu)">اختار ملف عشان تشوفه هنا، وبعدين اسحبه للتايم لاين أو دوس "إضافة".</div>`;g.appendChild(pv);
-  S.media.forEach((m,i)=>{const it=item(m.name,m.th||(m.kind==="audio"?"♪":"▶"),()=>binPreview(m));it.draggable=true;it.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));g.appendChild(it)})}
+ if(tab==="media")mediaView(g);
+}
+/* ===== تاب الميديا: سطح واحد. هيدر اللوحة فوقه (من ui16)، وبعده:
+   سطر فلتر (الكل/المفضلة + العدّاد) ← سطر استيراد ← معاينة (تظهر لما تختار ملف)
+   ← جسم فيه الشبكة أو الحالة الفاضية ← تلميح واحد في الآخر.
+   قبل كده كان فيه لوح #medialib تاني بيحط نفس الهيدر والزراير والتلميح فوق ده،
+   والاتنين كانوا في نفس خلية الشبكة فبيقعوا فوق بعض. */
+function mediaView(g){
+ const bar=document.createElement("div");bar.className="libBar";
+ bar.innerHTML='<button class="libTab'+(FAVON?"":" on")+'" data-f="0">الكل</button><button class="libTab'+(FAVON?" on":"")+'" data-f="1">\u2605 المفضلة</button><span class="libCnt"></span>';
+ bar.querySelectorAll(".libTab").forEach(function(b){b.onclick=function(){FAVON=b.dataset.f==="1";bar.querySelectorAll(".libTab").forEach(function(x){x.classList.toggle("on",x===b)});if(window.refreshLib)window.refreshLib()}});
+ g.appendChild(bar);
+ const imp=document.createElement("div");imp.className="mlImp";
+ imp.innerHTML='<button id="bi" type="button">+ ملفات</button><button id="bd" type="button">+ فولدر (مؤثراتك)</button>';
+ g.appendChild(imp);
+ $("#bi").onclick=()=>$("#file").click();
+ $("#bd").onclick=()=>$("#dir").click();
+ const pv=document.createElement("div");pv.className="mlPv";pv.id="binpv";
+ g.appendChild(pv);
+ const body=document.createElement("div");body.className="mlBody";
+ g.appendChild(body);
+ if(!S.media.length){
+  const e=document.createElement("div");e.className="mlEmpty";
+  e.innerHTML='<div class="mlEmptyT">مكتبة الوسائط فاضية</div><div class="mlEmptyS">استورد صور أو فيديو أو صوت من «+ ملفات»، أو اسحبهم هنا.</div>';
+  body.appendChild(e);
+ }else{
+  const tiles=document.createElement("div");tiles.className="mlTiles";
+  S.media.forEach((m,i)=>{const it=item(m.name,m.th||(m.kind==="audio"?"♪":"▶"),()=>binPreview(m));it.draggable=true;it.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));tiles.appendChild(it)});
+  body.appendChild(tiles);
+  const tip=document.createElement("div");tip.className="mlTip";
+  tip.textContent='اسحب أي عنصر على التايم لاين، أو دوس مرتين لإضافته';
+  g.appendChild(tip);
+ }
 }
 /* ===== لوحة المؤثرات الصوتية: تسجيلات حقيقية CC0، تسمعها قبل ما تحطها ===== */
 /* كل تسجيل بيتظبط على نفس مستوى الذروة عشان المؤثرات تبان بنفس الصوت */
@@ -4867,7 +4898,7 @@ function sfxPanel(g){
  });
  hdr("مولّد داخلي (مش تسجيل حقيقي)");
 }
-function binPreview(m){const pv=$("#binpv");pv.innerHTML="";const box=document.createElement("div");box.style.padding="6px";
+function binPreview(m){const pv=$("#binpv");if(!pv)return;pv.classList.add("on");pv.innerHTML="";const box=document.createElement("div");box.style.padding="6px";
  if(m.kind==="image"){const i=new Image();i.src=m.el.src;i.style.cssText="width:100%;border-radius:6px";box.appendChild(i)}
  else if(m.kind==="video"){const v=document.createElement("video");v.src=m.el.src;v.controls=true;v.style.cssText="width:100%;border-radius:6px";box.appendChild(v)}
  else{box.innerHTML=`<div>♪ ${escT(m.name)} (${m.dur.toFixed(1)}s)</div>`;const b=document.createElement("button");b.textContent="سماع";b.onclick=()=>{const a=ac(),s=a.createBufferSource();s.buffer=m.buf;s.connect(a.destination);s.start()};box.appendChild(b)}
@@ -12915,8 +12946,7 @@ window.CAM3=CAM3;
    'body.noinsp #insp{display:none!important}'+
    '@media(min-width:821px){body.noinsp #app{grid-template-columns:76px 1fr 0!important}}'+
    /* إغلاق صندوق مكتبة الوسائط */
-   'body.nomedialib #medialib{display:none!important}'+
-   'html body.nomedialib #lib{grid-template-rows:minmax(0,1fr)!important}';
+   'body.nomedialib #medialib{display:none!important}';
   document.head.appendChild(css);
 
   function mkX(id,fn,label){
@@ -12929,13 +12959,22 @@ window.CAM3=CAM3;
   function closeMedialib(){ document.body.classList.add('nomedialib'); ST.mlib=0; sv(ST); }
   function closeInsp(){ document.body.classList.add('noinsp'); ST.insp=0; sv(ST); }
 
+  var LIBT={media:'مكتبة الوسائط',text:'النصوص',fx:'التأثيرات',trans:'الانتقالات',filt:'الفلاتر',audio:'الأصوات',bg:'الخلفيات',shape:'الأشكال',cap:'الكابشن',icons:'الأيقونات',flags:'الأعلام',stock:'خامات',tmpl:'قوالب',vfx:'مؤثرات بصرية',sfx:'أصوات',tts:'تعليق صوتي',wb:'سبورة',quran:'قرآن'};
   function ensure(){
     var g=document.getElementById('grid');
-    if(g&&!document.getElementById('gridX')){
+    /* هيدر اللوحة من غير زرار قفل: المكتبة عمود دائم في الواجهة (مش لوح عائم)،
+       فزرار X كان بيدّي إحساس إنه بيقفل وهو مالوش أي تأثير — اتشال.
+       اللوحات اللي بتتقفل فعلاً (الخصائص، النوافذ) ليها X شغال. */
+    if(g&&!document.getElementById('gridBar')){
       var bar=document.createElement('div'); bar.className='gmbar'; bar.id='gridBar';
-      var t=document.createElement('b'); t.textContent=({media:'مكتبة الوسائط',text:'النصوص',fx:'التأثيرات',trans:'الانتقالات',filt:'الفلاتر',audio:'الأصوات',bg:'الخلفيات',shape:'الأشكال',cap:'الكابشن',icons:'الأيقونات',flags:'الأعلام'}[tab]||'المكتبة');
-      bar.appendChild(t); bar.appendChild(mkX('gridX',closeGrid)); g.insertBefore(bar,g.firstChild);
+      var t=document.createElement('b'); t.id='gridBarT'; t.textContent=(LIBT[tab]||'المكتبة'); t.dataset.tab=String(tab);
+      bar.appendChild(t); g.insertBefore(bar,g.firstChild);
     }
+    /* العنوان كان بيتكتب مرة واحدة وقت إنشاء الهيدر، فكان بيفضل «مكتبة الوسائط»
+       فوق تاب تاني خالص. بيتحدث لما التاب يتغيّر بس (مش كل مرة، عشان الترجمة
+       الإنجليزي متتصارعش مع الكتابة العربي). */
+    var gt=document.getElementById('gridBarT');
+    if(gt&&gt.dataset.tab!==String(tab)){gt.dataset.tab=String(tab);gt.textContent=(LIBT[tab]||'المكتبة')}
     var m=document.getElementById('medialib');
     if(m&&!document.getElementById('mlX')){ var hd=m.querySelector('.ml-hd'); (hd||m).appendChild(mkX('mlX',closeMedialib)); }
     var i=document.getElementById('insp');

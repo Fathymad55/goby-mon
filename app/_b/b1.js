@@ -857,13 +857,10 @@
     e.preventDefault();ui();
    },true);
   }
-  const lib=document.getElementById("lib"); if(!lib||document.getElementById("igBtn"))return;
-  const b=document.createElement("button"); b.id="igBtn"; b.textContent="✨ توليد صورة";
-  b.title="توليد صورة بالوصف (Cloudflare FLUX)";
-  b.style.cssText="margin:6px;padding:7px 12px;border-radius:10px;border:1px solid #2b3a52;background:#1b2431;color:#e8eefc;font:700 12px Cairo,sans-serif;cursor:pointer";
-  b.onclick=()=>ui();
-  const tabs=document.getElementById("tabs");
-  if(tabs&&tabs.parentNode===lib)tabs.insertAdjacentElement("afterend",b); else lib.prepend(b);
+  /* زر المكتبة اتشال: كان عائم فوق عمود التصنيفات وشبكة المكتبة (position:absolute
+     bottom:6px) فبيغطي عناصر تحته، وهو نسخة مكررة من زرار «توليد صورة» في الشريط
+     العلوي اللي بيفتح نفس النافذة (وCtrl+G). مالك واحد للوظيفة. */
+  const dup=document.getElementById("igBtn"); if(dup)dup.remove();
  }
  window.IMGGEN={open:ui,cfg,setCfg,addToProject,errText};
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount);else mount();

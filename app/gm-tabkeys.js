@@ -71,7 +71,7 @@
 
   /* ---------- ترتيب التابات الثابت (الترقيم بيتبعه) ---------- */
   var ORDER = ['media', 'bg', 'trans', 'an', 'stock', 'text', 'cap', 'tts', 'shape', 'filt',
-    'lk', 'fx', 'afx', 'vfx', 'flags', 'icons', 'tmpl', 'sfx', 'af', 'mg', 'quran', 'wb',
+    'lk', 'fx', 'afx', 'vfx', 'flags', 'icons', 'tmpl', 'sfx', 'af', 'quran', 'wb',
     'gshape', 'gmpre', 'studio', 'audit', 'nar'];
 
   function norm(s) {

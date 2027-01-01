@@ -122,8 +122,7 @@
    'body.noinsp #insp{display:none!important}'+
    '@media(min-width:821px){body.noinsp #app{grid-template-columns:76px 1fr 0!important}}'+
    /* إغلاق صندوق مكتبة الوسائط */
-   'body.nomedialib #medialib{display:none!important}'+
-   'html body.nomedialib #lib{grid-template-rows:minmax(0,1fr)!important}';
+   'body.nomedialib #medialib{display:none!important}';
   document.head.appendChild(css);
 
   function mkX(id,fn,label){
@@ -136,13 +135,22 @@
   function closeMedialib(){ document.body.classList.add('nomedialib'); ST.mlib=0; sv(ST); }
   function closeInsp(){ document.body.classList.add('noinsp'); ST.insp=0; sv(ST); }
 
+  var LIBT={media:'مكتبة الوسائط',text:'النصوص',fx:'التأثيرات',trans:'الانتقالات',filt:'الفلاتر',audio:'الأصوات',bg:'الخلفيات',shape:'الأشكال',cap:'الكابشن',icons:'الأيقونات',flags:'الأعلام',stock:'خامات',tmpl:'قوالب',vfx:'مؤثرات بصرية',sfx:'أصوات',tts:'تعليق صوتي',wb:'سبورة',quran:'قرآن'};
   function ensure(){
     var g=document.getElementById('grid');
-    if(g&&!document.getElementById('gridX')){
+    /* هيدر اللوحة من غير زرار قفل: المكتبة عمود دائم في الواجهة (مش لوح عائم)،
+       فزرار X كان بيدّي إحساس إنه بيقفل وهو مالوش أي تأثير — اتشال.
+       اللوحات اللي بتتقفل فعلاً (الخصائص، النوافذ) ليها X شغال. */
+    if(g&&!document.getElementById('gridBar')){
       var bar=document.createElement('div'); bar.className='gmbar'; bar.id='gridBar';
-      var t=document.createElement('b'); t.textContent=({media:'مكتبة الوسائط',text:'النصوص',fx:'التأثيرات',trans:'الانتقالات',filt:'الفلاتر',audio:'الأصوات',bg:'الخلفيات',shape:'الأشكال',cap:'الكابشن',icons:'الأيقونات',flags:'الأعلام'}[tab]||'المكتبة');
-      bar.appendChild(t); bar.appendChild(mkX('gridX',closeGrid)); g.insertBefore(bar,g.firstChild);
+      var t=document.createElement('b'); t.id='gridBarT'; t.textContent=(LIBT[tab]||'المكتبة'); t.dataset.tab=String(tab);
+      bar.appendChild(t); g.insertBefore(bar,g.firstChild);
     }
+    /* العنوان كان بيتكتب مرة واحدة وقت إنشاء الهيدر، فكان بيفضل «مكتبة الوسائط»
+       فوق تاب تاني خالص. بيتحدث لما التاب يتغيّر بس (مش كل مرة، عشان الترجمة
+       الإنجليزي متتصارعش مع الكتابة العربي). */
+    var gt=document.getElementById('gridBarT');
+    if(gt&&gt.dataset.tab!==String(tab)){gt.dataset.tab=String(tab);gt.textContent=(LIBT[tab]||'المكتبة')}
     var m=document.getElementById('medialib');
     if(m&&!document.getElementById('mlX')){ var hd=m.querySelector('.ml-hd'); (hd||m).appendChild(mkX('mlX',closeMedialib)); }
     var i=document.getElementById('insp');

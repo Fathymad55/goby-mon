@@ -3853,6 +3853,8 @@ window.GM_I18N_RULES = [
 (function () {
   var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
   var ADD = {
+  'مكتبة الوسائط فاضية': 'Media library is empty',
+  'استورد صور أو فيديو أو صوت من «+ ملفات»، أو اسحبهم هنا.': 'Import images, video or audio with "+ Files", or drag them here.',
   'اقفل الفراغات': 'Close the gaps',
   'بريسيتات': 'Presets',
   'ث': 's',

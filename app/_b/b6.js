@@ -6344,7 +6344,8 @@ function mgBtn(){const top=document.querySelector("#top");if(!top||document.getE
  b.onclick=()=>{tab="mg";buildTabs();buildGrid();gPanel(true)};
  const wb=document.getElementById("bWB")||document.getElementById("bExp");
  if(wb&&wb.parentNode)wb.parentNode.insertBefore(b,wb);else top.appendChild(b)}
-mgBtn();setTimeout(mgBtn,400);setTimeout(mgBtn,1600);
+/* زر «موشن جرافيكس» اتشال من الشريط: اللوحة اتشالت من الواجهة بقرار المستخدم
+   («مش عايزها»). الكود باقي هنا ومش بيتنادى من أي حتة. */
 ;
 /* ==== mp.js ==== */
 /* ==========================================================

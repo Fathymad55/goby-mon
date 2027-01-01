@@ -678,3 +678,44 @@ html[data-ui16] body #insp #gmPreGrid button{
   font:700 9.5px/1.3 Cairo,sans-serif!important;padding:3px 2px!important;min-height:22px!important;
   text-align:center!important;word-break:keep-all!important;
 }
+
+/* ---------- 21) تاب الميديا: سطح واحد (فلتر ← استيراد ← معاينة ← شبكة/حالة فاضية ← تلميح) ----------
+   قبل كده كان فيه لوح #medialib تاني بيحط نفس الهيدر والزراير والتلميح، والاتنين
+   في نفس خلية شبكة #lib، فالمحتوى كان بيطفو فوق بعضه. دلوقتي تاب الميديا هو المكتبة. */
+html[data-ui16] body #lib>#grid.mediaView{
+  display:flex!important;flex-direction:column!important;gap:8px!important;
+  grid-template-columns:none!important;grid-template-rows:none!important;
+  align-content:stretch!important;padding:8px!important;overflow:hidden!important;min-height:0!important;
+}
+html[data-ui16] body #lib>#grid.mediaView>*{flex:0 0 auto;min-width:0}
+html[data-ui16] body #lib>#grid.mediaView .gmbar{
+  position:static!important;margin:0 0 2px!important;padding:2px 2px 5px!important;
+  background:transparent!important;border-bottom:1px solid var(--u-line)!important;
+}
+html[data-ui16] body #lib>#grid.mediaView .libBar{
+  position:static!important;margin:0!important;padding:0 0 2px!important;border:0!important;
+  background:transparent!important;flex-wrap:wrap!important;gap:5px!important;
+}
+html[data-ui16] body #lib>#grid.mediaView .mlImp{display:flex!important;gap:6px!important}
+html[data-ui16] body #lib>#grid.mediaView .mlImp button{
+  flex:1 1 0;min-width:0;height:30px;padding:0 8px;border-radius:9px;
+  background:#ffffff0d;border:1px solid #ffffff1f;color:var(--u-tx2);
+  font:700 11.5px/1 Cairo,sans-serif;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+html[data-ui16] body #lib>#grid.mediaView .mlImp button:hover{background:#ffffff17;border-color:#ffffff33;color:var(--u-tx)}
+html[data-ui16] body #lib>#grid.mediaView .mlBody{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important}
+html[data-ui16] body #lib>#grid.mediaView .mlTiles{
+  display:grid!important;grid-template-columns:repeat(auto-fill,minmax(74px,1fr))!important;
+  gap:8px!important;align-content:start!important;
+}
+html[data-ui16] body #lib>#grid.mediaView .mlTiles .it{min-width:0!important}
+html[data-ui16] body #lib>#grid.mediaView .mlEmpty{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  min-height:130px;padding:18px 12px;text-align:center;
+  border:1px dashed #ffffff1f;border-radius:12px;background:#ffffff05;
+}
+html[data-ui16] body #lib>#grid.mediaView .mlEmptyT{font:800 12.5px/1.3 Cairo,sans-serif;color:var(--u-tx)}
+html[data-ui16] body #lib>#grid.mediaView .mlEmptyS{font:600 11px/1.6 Cairo,sans-serif;color:var(--u-mu);max-width:230px}
+html[data-ui16] body #lib>#grid.mediaView .mlPv{display:none;border:1px solid var(--u-line);border-radius:10px;background:#101216;padding:6px}
+html[data-ui16] body #lib>#grid.mediaView .mlPv.on{display:block}
+html[data-ui16] body #lib>#grid.mediaView .mlTip{font:600 10.5px/1.5 Cairo,sans-serif;color:#7d838f;padding-top:2px}

@@ -106,10 +106,15 @@ const rBase = await page.evaluate(async () => {
     return bars.some(b => getComputedStyle(b).display !== 'none');
   };
   const out = {};
+  /* تاب «موشن جرافيكس» اتشال من الواجهة بقرار المستخدم: مفيش تاب ولا مجموعة ولا زرار. */
+  out.mgGone = !(window.LIBTABS || []).some(t => t[0] === 'mg')
+    && !(window.LIBGROUPS || []).some(g => g[1].indexOf('mg') >= 0)
+    && !document.getElementById('bMG')
+    && !document.querySelector('#uiTabs .u-tab[data-t="mg"]');
 
   /* ١) شريط المكتبة */
   out.bars = {};
-  for (const k of ['mg', 'quran', 'wb', 'bg', 'text', 'fx', 'cap', 'tts', 'media']) {
+  for (const k of ['quran', 'wb', 'bg', 'text', 'fx', 'cap', 'tts', 'media']) {
     await open(k);
     out.bars[k] = barShown();
   }
@@ -151,7 +156,9 @@ const rBase = await page.evaluate(async () => {
 });
 const r = rBase;
 
-check('موشن: شريط المكتبة الفاضي مخفي', r.bars.mg === false, r.bars);
+/* تاب «موشن جرافيكس» اتشال من الواجهة بقرار المستخدم (يناير ٢٠٢٧): مش لازم يبقى
+   فيه تاب ولا لوحة، فمفيش شريط مكتبة يبان أو يتخفي. */
+check('موشن: التاب اتشال من الواجهة (مفيش تاب/مجموعة/زرار)', r.mgGone === true, r.mgGone);
 check('قرآن: شريط المكتبة الفاضي مخفي', r.bars.quran === false, r.bars);
 check('سبورة: شريط المكتبة الفاضي مخفي', r.bars.wb === false, r.bars);
 check('خلفيات: شريط المكتبة ظاهر', r.bars.bg === true, r.bars);

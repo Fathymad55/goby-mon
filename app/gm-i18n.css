@@ -17,18 +17,10 @@ html[dir=ltr] body #app {
 /* ui16.css بيحط direction:rtl على #lib — في العربي index.html بيرجّعه ltr.
    هنا بنعمل نفس الحاجة في الإنجليزي عشان عمود التصنيفات يفضل شمال في اللغتين. */
 html[dir=ltr] body #lib { direction: ltr !important; flex-direction: row !important; overflow: hidden !important; }
-html[dir=ltr] body #lib #tabs {
-  display: flex !important; flex-direction: column !important; align-items: stretch !important;
-  gap: 4px !important; width: 86px !important; min-width: 86px !important;
-  overflow-y: auto !important; overflow-x: hidden !important; padding: 6px 4px !important;
-  border-inline-end: 1px solid var(--ln) !important; border-inline-start: 0 !important;
-  background: #1d1e22 !important; order: -1 !important;
-}
-html[dir=ltr] body #lib #tabs > * {
-  width: 100% !important; min-height: 44px !important; font-size: 10.5px !important;
-  border-radius: 10px !important; flex-direction: column !important; gap: 2px !important; padding: 4px 2px !important;
-}
-html[dir=ltr] body #lib #tabs button.on { background: #2fd47a !important; color: #08240f !important; }
+/* الشريط الجانبي القديم (#tabs) مش جزء من الواجهة الحالية: التصنيفات #uiCats
+   والتابات #uiTabs هما المالك (شوف ui16.css). القواعد اللي كانت هنا كانت بترجّعه
+   يظهر في وضع الإنجليزي بس، فيقع فوق عمود التصنيفات ويغطي اللي تحته.
+   مفيش أي قاعدة هنا تلمس #tabs — ولو حد رجّعه، ui16.js بيخفيه تاني. */
 html[dir=ltr] body #grid {
   position: static !important; display: grid !important; width: auto !important; flex: 1 1 auto !important;
   min-width: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important;
@@ -39,7 +31,9 @@ html[dir=ltr] body #lib #grid { grid-template-columns: repeat(2, 1fr) !important
 html[dir=ltr] body #lib #grid .it { min-width: 0 !important; }
 
 /* صف تابات المكتبة: سطر واحد في الإنجليزي زي العربي (النص الإنجليزي أطول فكان بينزل سطرين) */
-html.lang-en body #lib #uiTabs { flex-wrap: nowrap !important; overflow-x: auto !important; overflow-y: hidden !important; }
+/* تابات المكتبة في الإنجليزي: الكلام أطول من العمود، فالسطر بيلتف بدل ما آخر تاب
+   يتقص أو يقع تحت زرار القفل. */
+html.lang-en body #lib #uiTabs { flex-wrap: wrap !important; overflow-x: hidden !important; }
 html.lang-en body #lib #uiTabs .u-tab { flex: 0 0 auto !important; }
 
 /* ---------- 3) الحدود بين الأعمدة (منطقية في اللغتين) ---------- */

@@ -154,7 +154,14 @@
 
 
  /* ---------- ٧) لوحة مكتبة الوسائط الثابتة على الشمال ---------- */
+ /* اتشالت: تاب الميديا في المكتبة بقى هو المكتبة نفسها (mediaView في app.js).
+   اللوح ده كان بيحط هيدر «مكتبة الوسائط» وزراير +ملفات/+فولدر وتلميح تاني فوق
+   نفس الحاجة اللي في الشبكة، والاتنين كانوا في نفس خلية #lib فبيغطوا بعض.
+   بنمسح أي نسخة قديمة لو موجودة، ومفيش إنشاء. */
  function mediaLib(){
+  const old=document.getElementById("medialib");if(old)old.remove();
+  return;
+  /* eslint-disable no-unreachable */
   const lib=$("#lib");if(!lib||$("#medialib"))return;
   const box=document.createElement("div");box.id="medialib";
   box.innerHTML='<div class="ml-hd"><b>مكتبة الوسائط</b><i id="mlN">0</i></div>'+

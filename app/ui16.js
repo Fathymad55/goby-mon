@@ -400,6 +400,19 @@
     if (insp.firstElementChild !== tabs) insp.insertBefore(tabs, insp.firstElementChild);
   }
 
+  /* الشريط الجانبي القديم #tabs مش جزء من الواجهة الحالية: التصنيفات #uiCats
+     والتابات #uiTabs هما المالك. قاعدة اللغة في gm-i18n.css كانت بترجّعه يظهر
+     في وضع الإنجليزي (display:flex!important) فيقع فوق عمود التصنيفات ويغطيه.
+     هنا بنقفله بالإنلاين !important — مفيش ورقة ستايل تقدر تغلب الإنلاين. */
+  function hideLegacyRail() {
+    var t = byId("tabs");
+    if (!t) return;
+    if (t.style.getPropertyValue("display") !== "none" || t.style.getPropertyPriority("display") !== "important") {
+      t.style.setProperty("display", "none", "important");
+    }
+    if (t.getAttribute("aria-hidden") !== "true") t.setAttribute("aria-hidden", "true");
+  }
+
   var busy = false;
   function settle() {
     if (busy) return;
@@ -411,6 +424,7 @@
     requestAnimationFrame(function () {
       busy = false;
       try { keepCssLast(); } catch (e) {}
+      try { hideLegacyRail(); } catch (e) {}
       try { fixTop(); } catch (e) {}
       try { fixInsp(); } catch (e) {}
       try { var pb = byId("perfBtn"); if (pb) pb.remove(); } catch (e) {}
@@ -437,7 +451,7 @@
   /* ================= تشغيل ================= */
   function boot() {
     if (!byId("top") || !byId("bExp")) return false;
-    [keepCssLast, buildTop, buildDocBar, hookInsp, hookSettings, applySet, renderLib, applyCols, watchAll].forEach(function (fn) {
+    [keepCssLast, hideLegacyRail, buildTop, buildDocBar, hookInsp, hookSettings, applySet, renderLib, applyCols, watchAll].forEach(function (fn) {
       try { fn(); } catch (e) { try { console.warn("ui16 boot " + fn.name, e); } catch (_) {} }
     });
     try {
@@ -477,7 +491,7 @@
     if (!_u16dirty && !missing) return;
     if (window.S && window.S.playing) return;
     _u16dirty = 0;
-    keepCssLast(); applyCols();
+    keepCssLast(); applyCols(); hideLegacyRail();
     try { applySet(); } catch (e) {}
     try { watchExport(); } catch (e) {}
     var lib = byId("lib");
@@ -759,6 +773,10 @@
       nav.appendChild(b);
     });
     var paneEl = byId("uSetPane"); paneEl.innerHTML = ""; paneEl.appendChild(pane(curCat));
+    /* في حاجة بتكتب display:none إنلاين على اللوح (مش من هنا)، فبعد أول قفل
+       كان زرار الإعدادات بيفضل ميت للأبد: الكلاس on بيتضاف والإنلاين بيكسب.
+       بنشيل الإنلاين قبل الفتح — اللوح مالك ظهوره. */
+    try { ov.style.removeProperty("display"); } catch (e) {}
     ov.classList.add("on");
     document.body.classList.add("u-setopen");
   }
@@ -788,7 +806,7 @@
 
   /* ---------- فحص القطع/الخروج بره الشاشة ---------- */
   window.__ui16audit = function () {
-    var out = { view: [innerWidth, innerHeight], overflow: [], hiddenTools: [], cols: null, topFit: null };
+    var out = { view: [innerWidth, innerHeight], overflow: [], hiddenTools: [], cols: null, topFit: null, overlaps: [], spill: [] };
     try { out.cols = getComputedStyle(byId("app")).gridTemplateColumns; } catch (e) {}
     try { var t = byId("top"); out.topFit = [t.scrollWidth, t.clientWidth]; } catch (e) {}
     var roots = ["#top", "#wstabs", "#lib", "#insp", "#tl", "#ctl"];
@@ -817,6 +835,59 @@
       chips: document.querySelectorAll("#uiTabs .u-tab").length,
       all: (window.LIBTABS || []).length
     };
+    /* تداخل حقيقي: عنصرين ظاهرين مش أب/ابن بيتقاطعوا. الفحص القديم كان بيستثني
+       #uiCats و#uiTabs و#grid من الفحص، فالتداخل اللي المستخدم شافه كان بيعدّي. */
+    function vis(e) {
+      var cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      return cs.display !== "none" && cs.visibility !== "hidden" && +cs.opacity > 0.05 && r.width > 3 && r.height > 3;
+    }
+    /* المستطيل بعد القص: العنصر اللي جوه حاوية overflow:hidden/auto بيتقص عليها،
+       فمش تداخل حقيقي لو اللي باين منه بس هو اللي بيتقاطع. */
+    function clipRect(e) {
+      var r = e.getBoundingClientRect(), x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom, p = e.parentElement;
+      while (p) {
+        var cs = getComputedStyle(p);
+        if (cs.overflow !== "visible" || cs.overflowX !== "visible" || cs.overflowY !== "visible") {
+          var pr = p.getBoundingClientRect();
+          x0 = Math.max(x0, pr.left); y0 = Math.max(y0, pr.top); x1 = Math.min(x1, pr.right); y1 = Math.min(y1, pr.bottom);
+        }
+        p = p.parentElement;
+      }
+      return { left: x0, top: y0, right: x1, bottom: y1 };
+    }
+    ["#lib", "#top", "#insp", "#wstabs"].forEach(function (sel) {
+      var root = $(sel); if (!root) return;
+      var all = Array.prototype.filter.call(root.querySelectorAll("*"), vis);
+      for (var i = 0; i < all.length && out.overlaps.length < 40; i++) {
+        for (var j = i + 1; j < all.length; j++) {
+          var a = all[i], b = all[j];
+          if (a.contains(b) || b.contains(a)) continue;
+          /* شارة/نجمة فوق مصغّر جوه نفس البلاطة = تصميم، مش تداخل */
+          var ta = a.closest(".it"), tb = b.closest(".it");
+          if (ta && ta === tb) continue;
+          var ra = clipRect(a), rb = clipRect(b);
+          var ox = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+          var oy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+          if (ox > 2 && oy > 2) {
+            out.overlaps.push({ in: sel, a: (a.id || a.className || a.tagName) + "", b: (b.id || b.className || b.tagName) + "", ox: Math.round(ox), oy: Math.round(oy) });
+            break;
+          }
+        }
+      }
+    });
+    /* عنصر طالع بره حدود اللوحة اللي جواه */
+    ["#lib", "#uiCats", "#uiTabs", "#grid", "#insp"].forEach(function (sel) {
+      var p = $(sel); if (!p) return;
+      var pr = p.getBoundingClientRect();
+      Array.prototype.forEach.call(p.querySelectorAll("*"), function (e) {
+        if (!vis(e)) return;
+        if (getComputedStyle(e).position === "fixed") return;
+        var r = e.getBoundingClientRect();
+        if (r.right > pr.right + 2 || r.left < pr.left - 2 || r.bottom > pr.bottom + 2 || r.top < pr.top - 2) {
+          if (out.spill.length < 20) out.spill.push({ in: sel, el: (e.id || e.className || e.tagName) + "", r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] });
+        }
+      });
+    });
     return out;
   };
 })();

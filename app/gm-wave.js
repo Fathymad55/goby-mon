@@ -44,6 +44,61 @@
   var STEP = 2;          /* خطوة العمود بالبكسل */
   var BARW = 1.6;        /* عرض العمود */
 
+  /* ==== سقف فك الصوت: الموجة ما تكلّفش البرنامج تجمّد ====
+     قبل كده كان أي كليب فيديو بيسحب الملف كله في الذاكرة (fetch أو file.arrayBuffer)
+     وبيفك صوته كله في مرة واحدة عشان يرسم شريط الموجة. على ملف ١.٢ جيجا اتقاس
+     حجب متواصل ٢٠ ثانية في الـmain thread — البرنامج بيقول «مش بيستجيب» والفيديو
+     مش بيشتغل. الموجة على كليب فيديو رفاهية، التشغيل مش رفاهية. */
+  var MAXBYTES = 64 * 1024 * 1024;   /* ٦٤ ميجا: أكبر من كده مايتقريش */
+  var MAXSRCSECS = 360;              /* أو مصدر أطول من ٦ دقايق */
+  var DEC_TIMEOUT = 20000;           /* سقف زمني لأي فك */
+  var DEC_BUSY = false, DEC_QUEUE = [];
+
+  function srcBytes(c) {
+    try {
+      if (c.file && c.file.size) return c.file.size;
+      if (c.size) return c.size;
+      var list = (global.S && global.S.media) || [];
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m) continue;
+        if (m.el === c.el || (m.name && (m.name === c.mediaName || m.name === c.name))) { if (m.size) return m.size; }
+      }
+    } catch (e) {}
+    return 0;
+  }
+  /* كليب صوت مستورد: بافره جاهز أصلاً (اتفك عند الاستيراد) فمفيش قراءة ملف هنا */
+  function tooBigForWave(c) {
+    if (!c) return true;
+    if (c.type === 'audio') return false;
+    if (srcBytes(c) > MAXBYTES) return true;
+    var d = 0;
+    try { if (c.el && isFinite(c.el.duration) && c.el.duration > 0) d = c.el.duration; } catch (e) {}
+    if (!d) d = +c.dur || 0;
+    return d > MAXSRCSECS;
+  }
+  function decSlot(fn) {
+    return new Promise(function (resolve, reject) {
+      var run = function () {
+        DEC_BUSY = true;
+        Promise.resolve().then(fn).then(function (v) { DEC_BUSY = false; next(); resolve(v); },
+          function (e) { DEC_BUSY = false; next(); reject(e); });
+      };
+      DEC_QUEUE.push(run);
+      if (!DEC_BUSY) next();
+    });
+  }
+  function next() { if (DEC_BUSY) return; var r = DEC_QUEUE.shift(); if (r) r(); }
+  function withTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); })]);
+  }
+  /* الفك بيتأجل لوقت فاضي: الاستيراد والرسم والتشغيل أهم منه */
+  function whenIdle(fn) {
+    var go = function () { try { fn(); } catch (e) {} };
+    if (global.requestIdleCallback) global.requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 1200);
+  }
+
   var PEAKS = new WeakMap();   /* AudioBuffer -> Float32Array */
   var SRCC = new Map();        /* مفتاح المصدر -> Float32Array */
   var INFLIGHT = new Map();    /* مفتاح المصدر -> Promise */
@@ -116,6 +171,9 @@
   function ensure(c, k) {
     if (!k) return;
     if (INFLIGHT.has(k)) return;
+    if (c._wvNo) return;
+    /* الحارس: ملف كبير مايتقريش كله عشان موجة */
+    if (tooBigForWave(c)) { c._wvNo = true; return; }
     var src = c.file || c.src || (c.el && (c.el.currentSrc || c.el.src));
     if (!src) return;
     var cache = global.__audCache || (global.__audCache = new Map());
@@ -123,9 +181,20 @@
       try {
         var buf = cache.get(k);
         if (!buf) {
-          var raw = c.file ? await c.file.arrayBuffer()
-            : await (await fetch((c.el && (c.el.currentSrc || c.el.src)) || c.src)).arrayBuffer();
-          buf = await ac().decodeAudioData(raw);
+          /* فك واحد بس في المرة، وفي وقت فاضي، وبسقف زمني */
+          buf = await new Promise(function (resolve, reject) {
+            whenIdle(function () {
+              decSlot(function () {
+                return withTimeout((async function () {
+                  var raw = c.file ? await c.file.arrayBuffer()
+                    : await (await fetch((c.el && (c.el.currentSrc || c.el.src)) || c.src)).arrayBuffer();
+                  /* بعد ما الملف كله اتقري: لو طلع أكبر من السقف (حجم مش معروف قبل كده) بنرميه */
+                  if (raw && raw.byteLength > MAXBYTES) throw new Error('too-big');
+                  return await ac().decodeAudioData(raw);
+                })(), DEC_TIMEOUT);
+              }).then(resolve, reject);
+            });
+          });
           cache.set(k, buf);
         }
         var v = peaksOf(buf);
