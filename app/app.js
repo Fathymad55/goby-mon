@@ -4475,13 +4475,20 @@ async function expStart(norm){
  const isW=norm.container==="webm";
  const vc=isW?"vp9":(norm.vc||"avc");
  /* مراحل التهيئة بتتكتب في نافذة التصدير: عشان لما يحصل تعليق نعرف المرحلة بالاسم مش بالتخمين */
- const __stg=(s)=>{try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: "+s;window.__EXPSTAGE=s}catch(e){}};
+ /* كل مرحلة تهيئة بتتكتب في سجل التصدير بزمنها من أول التصدير، عشان لما حد يقول
+    «التصدير واقف ٣٢ ثانية» نعرف المرحلة بالرقم مش بالتخمين. */
+ const __t00=performance.now();
+ const __stg=(s)=>{try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: "+s;window.__EXPSTAGE=s}catch(e){}
+  try{if(window.EXPLOGPUSH)EXPLOGPUSH("تهيئة ["+((performance.now()-__t00)/1000).toFixed(1)+"ث]: "+s,"info")}catch(e){}};
  __stg("اختيار المشفّر");
 try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فحص دعم الترميز على الجهاز";window.__EXPSTAGE="فحص دعم الترميز"}catch(e){}
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
  /* نقول للمستخدم بصراحة إيه اللي بيترمّز بيه، مش بس بعد ما التصدير يخلص */
  try{expProg("الترميز: "+(VCHWN||"—"))}catch(e){}
+ /* إعدادات المشفّر بالكامل في السجل: لما مشفّر جهاز يعلّق، السطر ده هو اللي بيقول
+    الدرايفر أخد إيه بالظبط (الكوديك، المقاس، معدل البت، معدل الفريمات، وضع العتاد). */
+ try{if(window.EXPLOGPUSH)EXPLOGPUSH("المشفّر: "+codec+" • "+W+"×"+H+" • "+fps+" fps • "+Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)/1000)+" كيلوبت/ث • "+(VCHWN||"—")+" • hw="+(VCHW?"prefer-hardware":"no-preference"),"info")}catch(e){}
  __stg("اختيار ترميز الصوت");const SR=48000;let acodec=null;
  /* نستنى كل أدوات الاستوديو تخلص تجهيزها (تتبع الوش مثلاً) قبل أول فريم، عشان التصدير ميطبعش شاشة انتظار */
  try{const b0=$("#bExp");if(b0)b0.textContent="تجهيز الأدوات…"}catch(e){}
