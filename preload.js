@@ -53,6 +53,10 @@ contextBridge.exposeInMainWorld("montageNative",{
   /* ترميز محلي بـ ffmpeg (الصفحة بتستخدمه لو موجود، وإلا مسار الصفحة) */
   tc:{info:()=>ipcRenderer.invoke("tc-info"),start:(o)=>ipcRenderer.invoke("tc-start",o),
       run:(o)=>ipcRenderer.invoke("tc-run",o),
+      /* ملفات كبيرة: بايتات مرة واحدة للقرص، وبعدها مسارات بس */
+      writeTemp:(o)=>ipcRenderer.invoke("tc-write-temp",o),
+      runFile:(o)=>ipcRenderer.invoke("tc-run-file",o),
+      savePath:(o)=>ipcRenderer.invoke("tc-save-path",o),
       cancel:()=>ipcRenderer.invoke("tc-cancel"),
       onProgress:(cb)=>{try{ipcRenderer.on("tc-progress",(e,p)=>cb(p))}catch(e){}}},
 

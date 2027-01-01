@@ -207,6 +207,48 @@ ipcMain.handle("tc-run",guarded(async(e,opt)=>{
   setTimeout(()=>{for(const f of [inP,o.keep?null:outP])try{f&&fs.unlinkSync(f)}catch(_){}},60000);
  }
 }));
+/* ===== ملفات كبيرة من غير بايتات على الـIPC =====
+   تصدير طويل بيطلع ملف ٥٠٠ ميجا. تمريره للـmain كـbytes وترجيع الناتج كـbytes
+   تاني = ~١ جيجا نسخ في الرام. دلوقتي الصفحة بتكتب الملف مرة واحدة في مجلد مؤقت،
+   وffmpeg بيشتغل عليه من القرص، والحفظ بينسخ من مسار لمسار — مفيش بايتات راجعة. */
+const tcTemp=new Set();
+ipcMain.handle("tc-write-temp",guarded(async(e,opt)=>{
+ const o=opt||{};
+ const dir=path.join(app.getPath("temp"),"goby-tc");try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ const p2=path.join(dir,"in_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+(o.ext||"mp4"));
+ try{
+  const buf=Buffer.from(o.data instanceof Uint8Array?o.data:new Uint8Array(o.data||[]));
+  fs.writeFileSync(p2,buf);tcTemp.add(p2);
+  let sz=0;try{sz=fs.statSync(p2).size}catch(_){}
+  return {ok:true,path:p2,bytes:sz};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("tc-run-file",guarded(async(e,opt)=>{
+ const o=opt||{};
+ if(!ffmpegPath())return {ok:false,err:"ffmpeg missing"};
+ const inP=String(o.inPath||"");
+ if(!tcTemp.has(inP)&&!picked.has(inP))return {ok:false,err:"path not allowed"};
+ const dir=path.join(app.getPath("temp"),"goby-tc");try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ const outP=path.join(dir,"out_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+(o.outExt||"mp4"));
+ const args=(o.args||["-y","-i","{in}","-c","copy","{out}"]).map(a=>String(a).replace(/\{in\}/g,inP).replace(/\{out\}/g,outP));
+ const r=await runFF(args,+((o.dur)||0));
+ if(!r.ok)return r;
+ if(!fs.existsSync(outP))return {ok:false,err:"no output file"};
+ let sz=0;try{sz=fs.statSync(outP).size}catch(_){}
+ tcTemp.add(outP);
+ return {ok:true,path:outP,bytes:sz};
+}));
+ipcMain.handle("tc-save-path",guarded(async(e,opt)=>{
+ const o=opt||{};
+ const src=String(o.srcPath||"");
+ if(!tcTemp.has(src))return {ok:false,err:"path not allowed"};
+ const r=await dialog.showSaveDialog(win,{defaultPath:path.join(app.getPath("videos"),o.name||path.basename(src))});
+ if(r.canceled||!r.filePath)return {ok:false};
+ try{fs.copyFileSync(src,r.filePath)}catch(err){return {ok:false,err:String(err&&err.message||err)}}
+ let sz=0;try{sz=fs.statSync(r.filePath).size}catch(_){}
+ setTimeout(()=>{try{fs.unlinkSync(src);tcTemp.delete(src)}catch(_){}},60000);
+ return {ok:true,path:r.filePath,bytes:sz};
+}));
 ipcMain.handle("tc-cancel",guarded(async()=>{
  const p=tcProc;
  if(!p)return {ok:true,already:true};

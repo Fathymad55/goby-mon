@@ -651,23 +651,9 @@
   patchCM(); setTimeout(patchCM,1500); setTimeout(patchCM,4000);
 
 
-  function clipItems(c){
-    var it=[];
-    it.push([L('قص عند المؤشر','Split at playhead'),function(){ try{S.sel=c.id}catch(e){} split() },'S']);
-    it.push([L('نسخة','Duplicate'),function(){ try{S.sel=c.id;S.msel=[c.id]}catch(e){} dup() },'Ctrl+D']);
-    it.push([L('حذف','Delete'),function(){ try{S.sel=c.id;S.msel=[c.id]}catch(e){} delSel() },'Delete']);
-    it.push([L('حذف وسد الفراغ','Ripple delete'),function(){ try{S.sel=c.id}catch(e){} ripple() },'Ctrl+Del']);
-    if(c.type==='media'||c.type==='audio'){
-      it.push('-');
-      [2,1.5,0.5].forEach(function(v){
-        it.push([L('سرعة '+v+'x','Clip speed '+v+'x'),function(){ try{snap()}catch(e){} c.p=c.p||{}; c.p.speed=v; try{buildTL();insp();req();toast('السرعة '+v+'x')}catch(e){} }]);
-      });
-    }
-    it.push('-');
-    it.push([L('بريسيتات الحركة','Motion presets'),function(){ try{tab='gmpre';buildTabs();gPanel(true)}catch(e){} }]);
-    return it;
-  }
-
+  /* قائمة الكليب بقت واحدة بس: #cm بتاعة app.js (فيها القص/النسخ/اللصق/الفراغات/التأثيرات).
+     النسخة اللي كانت هنا كانت قائمة تانية ناقصة، وفيها اختصار غلط مكتوب
+     («حذف وسد الفراغ — Ctrl+Del» والصح Shift+Delete أو R). اتشالت. */
   /* كل أداة من أدوات التايم لاين بقت هنا، مجموعة بمجموعة وبفاصل بينهم.
      الشريط فوق التايم لاين بقى قص/مسح/مسار/زوم بس. الأوامر بتنادي نفس زرار
      الأداة الأصلي (اللي بقى مخفي) — يعني مفيش أمر ميت ومفيش تنفيذ تاني. */
@@ -727,12 +713,8 @@
         e.preventDefault(); e.stopPropagation(); open(e.clientX,e.clientY,trackItems(tr)); return;
       }
       if(inTL){
-        var clipEl=e.target.closest('.clip');
-        if(clipEl&&clipEl.dataset&&clipEl.dataset.id){
-          var cid=+clipEl.dataset.id; var cc=S.clips.find(function(z){return z.id===cid});
-          if(cc){ try{S.sel=cc.id;S.msel=[cc.id];buildTL();insp()}catch(_){}
-            e.preventDefault(); e.stopPropagation(); open(e.clientX,e.clientY,clipItems(cc)); return; }
-        }
+        /* كليب تحت الكيرسور؟ app.js مسؤول عن قائمته (#cm) — مانفتحش قائمة تانية فوقها */
+        try{ if(window.clipAtPoint && window.clipAtPoint(e.clientX,e.clientY)) return; }catch(_){}
         setTimeout(function(){ var cm=document.getElementById('cm'); if(cm&&cm.offsetParent)return;
           open(e.clientX,e.clientY,emptyItems()); },0);
         return;

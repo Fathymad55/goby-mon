@@ -3370,13 +3370,40 @@ function cmOpen(x,y,c){
 /* كليك يمين على كليب في التايم لاين: الليسنر كان متسجّل على عنصر #lanes الملتقط وقت
    التحميل، والتايم لاين بيتعاد بناؤه بعنصر جديد، فالحدث مش بيوصل للليسنر القديم خالص
    (مقيس: fired=0 مع إن الحدث بيوصل للكليب). على document بيمسك أي نسخة من التايم لاين. */
+/* الكليب اللي تحت نقطة معيّنة: الأول من شجرة العناصر، وبعدين من هندسة التايم لاين.
+   السبب: القياس طلّع نقط جوه مستطيل الكليب راجعة .lane مش .clip (حسب التمرير)،
+   فالضغطة كانت بتفتح قائمة الفراغ بدل قائمة الكليب. أي نقطة جوه مستطيل الكليب
+   لازم تفتح قائمة الكليب. */
+function clipAtPoint(cx,cy){
+ try{
+  var st=document.elementsFromPoint(cx,cy)||[];
+  for(var i=0;i<st.length;i++){
+   var el=st[i];
+   if(el&&el.closest){var cl=el.closest(".clip");if(cl&&cl.dataset&&cl.dataset.id!=null){var cc=clipById(+cl.dataset.id);if(cc)return cc}}
+  }
+ }catch(e){}
+ try{
+  var inn=document.getElementById("inner");if(!inn)return null;
+  var r=inn.getBoundingClientRect();
+  var lanes=[].slice.call(document.querySelectorAll("#lanes .lane"));
+  var lane=null;
+  for(var j=0;j<lanes.length;j++){var b=lanes[j].getBoundingClientRect();if(cy>=b.top&&cy<b.bottom){lane=lanes[j];break}}
+  if(!lane)return null;
+  var tid=+lane.dataset.id;
+  var t=xT(cx-r.left),hit=null;
+  (S.clips||[]).forEach(function(c){if(c.track!==tid)return;if(t>=c.start-1e-6&&t<=c.start+c.dur+1e-6)hit=c});
+  return hit;
+ }catch(e){return null}
+}
+try{window.clipAtPoint=clipAtPoint}catch(e){}
 document.addEventListener("contextmenu",e=>{
  const t=e.target;const el=(t.closest&&(t.closest(".clip")||t.closest("#names [data-id]")||t.closest("#names canvas[data-id]")));
- if(!el)return;
- const cid=el.dataset?el.dataset.id:null;const cc=cid!=null?clipById(+cid):null;if(!cc)return;
+ var cc=null;
+ if(el){const cid=el.dataset?el.dataset.id:null;cc=cid!=null?clipById(+cid):null}
+ if(!cc)cc=clipAtPoint(e.clientX,e.clientY);
+ if(!cc)return;
  e.preventDefault();cmOpen(e.clientX,e.clientY,cc);
- /* كليك يمين على الكليب كان بيفتح قائمتين فوق بعض: قائمة التايم لاين دي، وقائمة كمتازيا
-    (#gmCM) اللي بتفتح بعدها في نفس الحدث. قائمة واحدة بس: نشيل التانية بعد ما الحدث يخلص. */
+ /* قائمة واحدة بس: أي قائمة تانية اتفتحت في نفس الحدث بتتشال. */
  setTimeout(()=>{try{const g=document.getElementById("gmCM");if(g)g.remove()}catch(_){}},0)},true);
 {let lp;lanes.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;const el=e.target.closest(".clip");if(!el)return;const x=e.clientX,y=e.clientY;lp=setTimeout(()=>{lp=null;showCM(x,y,clipById(el.dataset.id))},550)});
  ["pointerup","pointercancel"].forEach(ev=>lanes.addEventListener(ev,()=>{clearTimeout(lp)}));lanes.addEventListener("pointermove",e=>{if(lp&&e.pointerType==="touch"&&(Math.abs(e.movementX)>3||Math.abs(e.movementY)>3)){clearTimeout(lp);lp=null}})}
@@ -4857,6 +4884,8 @@ async function expRun(X){
     الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
     ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
  X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
+ /* جسر ffmpeg الحقيقي (نسخة ويندوز) — بنستخدمه في الإنهاء والحفظ */
+ const __tcN=(window.montageNative&&window.montageNative.tc&&typeof window.montageNative.tc.run==="function")?window.montageNative.tc:null;
  /* حارس التعليق بيشتغل على مؤقّت مش جوه الحلقة: لو المشفّر علّق جوه await،
     الحلقة نفسها متجمّدة ومش هتوصل لأي فحص جواها. المؤقّت بيشتغل برّه الحلقة
     فبيقدر يقول للمستخدم إنه واقف عند فريم كذا، ويديله اختيارين. */
@@ -5018,20 +5047,33 @@ async function expRun(X){
    const __ramMB=((navigator&&navigator.deviceMemory)||4)*1024;
    const __aacCapMB=Math.max(100,Math.min(300,Math.round(__ramMB*0.075)));
    /* (١) ffmpeg الحقيقي (نسخة ويندوز) — نتأكد إنه موجود فعلًا قبل ما نبني عليه */
-   const __tc=(window.montageNative&&window.montageNative.tc&&typeof window.montageNative.tc.run==="function")?window.montageNative.tc:null;
+   const __tc=__tcN;
    if(__tc){
     try{
      let hasFF=true;
      try{const inf=await withT(__tc.info(),4000,null);hasFF=!!(inf&&inf.has)}catch(e){hasFF=false}
      if(hasFF){
       __fin("aac:native:start");
-      const __src=new Uint8Array(await blob.arrayBuffer());
-      const r=await withT(__tc.run({data:__src,ext:"mp4",outExt:"mp4",keep:false,
-        args:["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"]}),600000,"__AACTO");
-      if(r&&r!=="__AACTO"&&r.ok&&r.data&&r.data.length>1024){
-       blob=new Blob([r.data],{type:"video/mp4"});X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true;__aacDone=true;
+      const __args=["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"];
+      let r=null;
+      if(typeof __tc.writeTemp==="function"&&typeof __tc.runFile==="function"){
+       /* بايتات مرة واحدة للقرص، وبعدها ffmpeg بيشتغل على مسار: الناتج ما بيرجعش
+          للصفحة أصلًا (قبل كده كان رايح وجاي = ~١ جيجا نسخ لملف ٥٠٠ ميجا). */
+       const tmp=await withT(__tc.writeTemp({data:new Uint8Array(await blob.arrayBuffer()),ext:"mp4"}),300000,"__AACTO");
+       if(tmp&&tmp!=="__AACTO"&&tmp.ok&&tmp.path){
+        r=await withT(__tc.runFile({inPath:tmp.path,outExt:"mp4",dur:X.ED,args:__args}),600000,"__AACTO");
+        if(r&&r!=="__AACTO"&&r.ok&&r.path){X.__aacOutPath=r.path;X.__aacOutBytes=r.bytes||0}
+       }
+       __fin("aac:native:file "+(X.__aacOutPath?"ok":("failed "+String((r&&r.err)||(tmp&&tmp.err)||"no path"))));
+      }else{
+       const __src=new Uint8Array(await blob.arrayBuffer());
+       r=await withT(__tc.run({data:__src,ext:"mp4",outExt:"mp4",keep:false,args:__args}),600000,"__AACTO");
+      }
+      if(X.__aacOutPath||(r&&r!=="__AACTO"&&r.ok&&r.data&&r.data.length>1024)){
+       if(!X.__aacOutPath)blob=new Blob([r.data],{type:"video/mp4"});
+       X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true;__aacDone=true;
        __fin("aac:native:done");
-      }else __fin("aac:native:failed "+(r==="__AACTO"?"timeout":String((r&&r.err)||"no data")));
+      }else if(!X.__aacOutPath) __fin("aac:native:failed "+(r==="__AACTO"?"timeout":String((r&&r.err)||"no data")));
      }else __fin("aac:native:no-ffmpeg");
     }catch(e){__fin("aac:native:error");try{console.warn("aac native",e)}catch(_){}}
    }
@@ -5050,7 +5092,14 @@ async function expRun(X){
  }
  if(window.__EXPCANCEL)return await exCancelRun(X);
  __fin("save:start");
- if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}else{await deliverBlob(blob,X.isW?"webm":"mp4")}
+ if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}
+ else if(X.__aacOutPath&&__tcN&&typeof __tcN.savePath==="function"){
+  /* الحفظ من مسار لمسار: البايتات ما بترجعش للصفحة */
+  const sv=await withT(__tcN.savePath({srcPath:X.__aacOutPath,name:window.__lastFileName||("goby-"+Date.now()+".mp4")}),300000,null);
+  if(sv&&sv.ok){try{blob={size:sv.bytes||blob.size}}catch(_){};expProg("اتحفظ: "+(sv.path||""));}
+  else{__fin("save:path-failed");await deliverBlob(blob,X.isW?"webm":"mp4")}
+ }
+ else{await deliverBlob(blob,X.isW?"webm":"mp4")}
  __fin("save:done");
  expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
