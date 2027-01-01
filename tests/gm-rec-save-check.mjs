@@ -18,7 +18,8 @@ const fakeElectron = {
   ]) },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
   webContents: { fromFrame: () => null },
-  shell: { showItemInFolder(){} }
+  shell: { showItemInFolder(){} },
+  dialog: { showOpenDialog: async () => ({ canceled: false, filePaths: [path.join(TMP, 'مجلد-مخصص')] }) }
 };
 const Module = require('module');
 const origLoad = Module._load;
@@ -50,6 +51,29 @@ ok(fs.readFileSync(s1.path).length === 4 && fs.readFileSync(s2.path).length === 
 
 const bad = await handlers['rec-save']({ sender: { id: 1 } }, { name: 'a/b:c*?.webm', data: new Uint8Array([9]).buffer });
 ok(bad.ok && !/[\\/:*?]/.test(path.basename(bad.path).replace(/^[A-Za-z]:/,'')), 'الأسماء الوسخة بتتنضّف ('+path.basename(bad.path)+')');
+
+/* ---- اختيار مجلد الحفظ ---- */
+const dir0 = await handlers['rec-dir']({ sender: { id: 1 } });
+const setd = await handlers['rec-setdir']({ sender: { id: 1 } });
+ok(setd.ok && /مجلد-مخصص$/.test(setd.dir), 'المستخدم يقدر يغيّر مجلد الحفظ ('+setd.dir+')');
+const dir1 = await handlers['rec-dir']({ sender: { id: 1 } });
+ok(dir1.dir === setd.dir && dir1.dir !== dir0.dir, 'المجلد الجديد بقى هو المستخدم');
+const sNew = await handlers['rec-save']({ sender: { id: 1 } }, { name: 'rec-in-new-dir.webm', data: new Uint8Array([7]).buffer });
+ok(sNew.ok && sNew.path.indexOf('مجلد-مخصص') >= 0, 'التسجيل بيتحفظ في المجلد الجديد ('+path.basename(sNew.path)+')');
+
+/* ---- البثّ على القرص: فتح/إضافة/قفل ---- */
+const op = await handlers['rec-open']({ sender: { id: 1 } }, { name: 'rec-camera-stream.webm' });
+ok(op.ok && !!op.key && fs.existsSync(op.path), 'ملف التسجيل بيتفتح على القرص مع البداية');
+const a1 = await handlers['rec-append']({ sender: { id: 1 } }, { key: op.key, data: new Uint8Array([1,2,3]).buffer });
+const a2 = await handlers['rec-append']({ sender: { id: 1 } }, { key: op.key, data: new Uint8Array([4,5]).buffer });
+ok(a1.ok && a2.ok && a2.size === 5, 'القطع بتتضاف بالترتيب ('+a1.size+' → '+a2.size+' بايت)');
+const midSize = fs.statSync(op.path).size;
+ok(midSize === 5, 'الملف على القرص بيكبر قبل ما التسجيل يخلص ('+midSize+' بايت)');
+const cl = await handlers['rec-close']({ sender: { id: 1 } }, { key: op.key });
+ok(cl.ok && cl.path === op.path && cl.size === 5, 'القفل بيرجّع المسار والحجم');
+ok(JSON.stringify([...fs.readFileSync(op.path)]) === JSON.stringify([1,2,3,4,5]), 'محتوى الملف = القطع بترتيبها');
+const badAppend = await handlers['rec-append']({ sender: { id: 1 } }, { key: 'nope', data: new Uint8Array([1]).buffer });
+ok(!badAppend.ok, 'إضافة على ملف مقفول بترفض بدل ما تضيع بصمت');
 
 /* ---- هاندلر اختيار المصدر: نافذة اتقفلت مينفعش تتحول لشاشة في صمت ---- */
 const disp = handlers['__display'];

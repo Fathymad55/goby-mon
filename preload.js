@@ -111,9 +111,13 @@ contextBridge.exposeInMainWorld("montageNative",{
     pick:(id)=>ipcRenderer.invoke("rec-pick",id),
     picked:()=>ipcRenderer.invoke("rec-picked"),
     deny:()=>ipcRenderer.invoke("rec-deny"),
+    open:(o)=>ipcRenderer.invoke("rec-open",o||{}),
+    append:(o)=>ipcRenderer.invoke("rec-append",o||{}),
+    close:(o)=>ipcRenderer.invoke("rec-close",o||{}),
     save:(o)=>ipcRenderer.invoke("rec-save",o),
     reveal:(p)=>ipcRenderer.invoke("rec-reveal",p),
     dir:()=>ipcRenderer.invoke("rec-dir"),
+    setdir:()=>ipcRenderer.invoke("rec-setdir"),
     fix:(p)=>ipcRenderer.invoke("rec-fix",p)
   },
   onMenu:(cb)=>{try{ipcRenderer.on("menu",(e,what)=>cb(what))}catch(e){}}

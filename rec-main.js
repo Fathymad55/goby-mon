@@ -15,7 +15,7 @@
       نلمس الهاندلر الأصلي (بنلفّه).
    ========================================================================== */
 "use strict";
-const { app, session, desktopCapturer, ipcMain, webContents, shell } = require("electron");
+const { app, session, desktopCapturer, ipcMain, webContents, shell, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -76,11 +76,80 @@ ipcMain.handle("rec-picked", guarded(e => ({ ok: true, id: picks.get(e.sender.id
 /* آخر سبب رفض للالتقاط: "source-gone" لو المصدر اللي اختاره مش موجود */
 ipcMain.handle("rec-deny", guarded(e => ({ ok: true, reason: denyReasons.get(e.sender.id) || lastDeny || "" })));
 
+/* ---------------- ٣أ) بثّ التسجيل على القرص أول بأول ----------------
+   تسجيل ساعة في الرام = خطر ضياع كامل لو البرنامج اتقفل أو الرام خلصت.
+   بنفتح ملف مع بداية التسجيل، وبنكتب كل قطعة (كل ٤ ثواني) وهي جاية. */
+const streams = new Map();
+let streamSeq = 0;
+
+ipcMain.handle("rec-open", guarded((e, o) => {
+  try {
+    const dir = recDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const name = safeName(o && o.name);
+    const ext = (name.match(/\.[a-z0-9]+$/i) || [".webm"])[0];
+    let p = path.join(dir, name), i = 1;
+    while (fs.existsSync(p)) p = path.join(dir, name.slice(0, name.length - ext.length) + "-" + (++i) + ext);
+    const fd = fs.openSync(p, "w");
+    const key = "s" + (++streamSeq);
+    streams.set(key, { fd, path: p, size: 0 });
+    return { ok: true, key, path: p };
+  } catch (err) { return { ok: false, err: String((err && err.message) || err) }; }
+}));
+
+ipcMain.handle("rec-append", guarded((e, o) => {
+  try {
+    const st = streams.get(o && o.key);
+    if (!st) return { ok: false, err: "no-stream" };
+    const buf = Buffer.from((o && o.data) || new ArrayBuffer(0));
+    if (buf.length) { fs.writeSync(st.fd, buf); st.size += buf.length; }
+    return { ok: true, size: st.size };
+  } catch (err) { return { ok: false, err: String((err && err.message) || err) }; }
+}));
+
+ipcMain.handle("rec-close", guarded((e, o) => {
+  try {
+    const key = o && o.key;
+    const st = streams.get(key);
+    if (!st) return { ok: false, err: "no-stream" };
+    try { fs.closeSync(st.fd); } catch (_) { }
+    streams.delete(key);
+    return { ok: true, path: st.path, size: st.size };
+  } catch (err) { return { ok: false, err: String((err && err.message) || err) }; }
+}));
+
 /* ---------------- ٣) حفظ التسجيل على القرص ---------------- */
+/* مجلد الحفظ: الافتراضي Videos/GM Recordings، ولو المستخدم اختار مكان تاني
+   بنحفظ اختياره في إعدادات البرنامج ونستخدمه من بعد كده. */
+let recDirOverride = "";
+function recCfgPath() {
+  try { return path.join(app.getPath("userData"), "rec.json"); } catch (_) { return ""; }
+}
+function loadRecCfg() {
+  try {
+    const p = recCfgPath(); if (!p || !fs.existsSync(p)) return;
+    const o = JSON.parse(fs.readFileSync(p, "utf8")) || {};
+    if (o.dir) recDirOverride = String(o.dir);
+  } catch (_) { }
+}
 function recDir() {
+  if (recDirOverride) return recDirOverride;
   const base = (() => { try { return app.getPath("videos"); } catch (_) { return app.getPath("home"); } })();
   return path.join(base, "GM Recordings");
 }
+ipcMain.handle("rec-setdir", guarded(async () => {
+  try {
+    const r = await dialog.showOpenDialog({
+      title: "مجلد حفظ التسجيلات", properties: ["openDirectory", "createDirectory"]
+    });
+    if (!r || r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true, dir: recDir() };
+    const dir = r.filePaths[0];
+    fs.mkdirSync(dir, { recursive: true });
+    recDirOverride = dir;
+    try { const p = recCfgPath(); if (p) fs.writeFileSync(p, JSON.stringify({ dir })); } catch (_) { }
+    return { ok: true, dir };
+  } catch (err) { return { ok: false, err: String((err && err.message) || err), dir: recDir() }; }
+}));
 function safeName(n) {
   const s = String(n || "recording.webm").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ").trim();
   return s.slice(0, 120) || "recording.webm";
@@ -144,6 +213,7 @@ ipcMain.handle("rec-fix", guarded((e, p) => {
 
 /* ---------------- ٤) الهاندلر بتاع getDisplayMedia ---------------- */
 app.whenReady().then(() => {
+  loadRecCfg();
   try {
     const ses = session.defaultSession;
     ses.setDisplayMediaRequestHandler(async (request, callback) => {

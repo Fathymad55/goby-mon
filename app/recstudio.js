@@ -94,7 +94,8 @@
     on: false, paused: false, stopping: false,
     recs: [], t0: 0, pausedMs: 0, pauseAt: 0, timer: 0, tickAt: 0,
     streams: [], micStream: null, meterCtx: null, meterRAF: 0,
-    camPrev: null, last: null, lastSet: null, usedNames: {}
+    camPrev: null, last: null, lastSet: null, usedNames: {},
+    memBytes: 0, memCap: 120 * 1024 * 1024,   /* بعد كده بنسيب الملف على القرص بس */
   };
   var LS = "gmRecPrefs";
   function loadPrefs() {
@@ -270,6 +271,8 @@
     h += '<div class="gmr-row"><label>' + T("الجودة", "Quality") + '</label><select id="gmrQ">' +
       [["high", T("عالية", "High")], ["mid", T("متوسطة", "Medium")], ["low", T("خفيفة", "Light")]]
         .map(function (o) { return '<option value="' + o[0] + '"' + (R.q === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
+    h += '<div class="gmr-row"><label>' + T("مجلد الحفظ", "Save folder") + '</label><button id="gmrDir">' + T("تغيير", "Change") + '</button></div>';
+    h += '<div class="gmr-note" id="gmrDirP" style="margin:-4px 0 8px"></div>';
     h += '<div class="gmr-row"><label>' + T("مكان النزول", "Place at") + '</label><select id="gmrPlace">' +
       [["playhead", T("عند المؤشر", "Playhead")], ["end", T("آخر المشروع", "Project end")], ["time", T("وقت محدد", "Set time")]]
         .map(function (o) { return '<option value="' + o[0] + '"' + (R.place === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
@@ -306,6 +309,21 @@
     var so = $("#gmrSysOn"); if (so) so.onchange = function () { R.sys = so.checked; savePrefs(); };
     var co = $("#gmrCdOn"); if (co) co.onchange = function () { R.cd = co.checked ? 3 : 0; savePrefs(); };
     var fp = $("#gmrFps"); if (fp) fp.onchange = function () { R.fps = +fp.value; savePrefs(); };
+    var dbtn = $("#gmrDir");
+    if (dbtn) dbtn.onclick = async function () {
+      var nat = NAT(); if (!nat || !nat.setdir) { toastIt(T("اختيار المجلد متاح في نسخة البرنامج بس.", "Choosing the folder works in the desktop app only.")); return; }
+      try {
+        var r = await nat.setdir();
+        if (r && r.dir) { var dp = $("#gmrDirP"); if (dp) dp.textContent = r.dir; }
+        if (r && r.ok) toastIt(T("مجلد التسجيلات اتغيّر", "Recordings folder changed"));
+      } catch (e) { }
+    };
+    (async function () {
+      try {
+        var nat2 = NAT(); if (!nat2 || !nat2.dir) return;
+        var d = await nat2.dir(); var dp2 = $("#gmrDirP"); if (dp2 && d && d.dir) dp2.textContent = d.dir;
+      } catch (e) { }
+    })();
     var rs = $("#gmrRes"); if (rs) rs.onchange = function () { R.res = rs.value; savePrefs(); if (R.mode === "camera" || R.mode === "both") startCamPrev(); };
     var q = $("#gmrQ"); if (q) q.onchange = function () { R.q = q.value; savePrefs(); };
     var pl = $("#gmrPlace"); if (pl) pl.onchange = function () {
@@ -668,7 +686,26 @@
     try { mr = new MediaRecorder(stream, o); }
     catch (e) { mr = new MediaRecorder(stream); }
     var r = { mr: mr, chunks: [], kind: kind, label: label, stream: stream, startAt: 0 };
-    mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.ondataavailable = function (e) {
+      if (!e.data || !e.data.size) return;
+      R.memBytes += e.data.size;
+      if (!r.diskOnly) r.chunks.push(e.data);
+      if (r.disk) {
+        var blob = e.data;
+        r.q = (r.q || Promise.resolve()).then(function () {
+          return blob.arrayBuffer().then(function (ab) {
+            return NAT().append({ key: r.disk.key, data: ab }).then(function (res) {
+              if (res && res.ok) r.diskBytes = res.size; else r.diskErr = (res && res.err) || "append";
+            });
+          });
+        }).catch(function (er) { r.diskErr = String((er && er.message) || er); });
+      }
+      /* حدّ الرام: بعد ١٢٠ ميجا بنمسح اللي في الذاكرة ونكمّل على القرص بس */
+      if (r.disk && R.memBytes > R.memCap) {
+        R.recs.forEach(function (x) { if (!x.diskOnly) { x.diskOnly = true; x.chunks = []; } });
+        try { longNote(T("التسجيل بقى كبير — بنكتبه على القرص أول بأول، ومش هيتحفظ في الذاكرة.", "This recording is large - it is being written to disk as it goes, not held in memory."), 6000); } catch (e) { }
+      }
+    };
     return r;
   }
 
@@ -944,6 +981,8 @@
 
     /* نبدأ كل المسجّلات في نفس اللحظة — الفرق بينهم بالملي ثانية بيتحسب كإزاحة */
     R.t0 = now();
+    R.stampNow = stamp();
+    R.memBytes = 0;
     var labels = [];
     try {
       if (screenS) {
@@ -954,7 +993,7 @@
         if (reg) R.regionStop = reg.stop;
         var vOnly = reg ? reg.stream : new MediaStream(screenS.getVideoTracks());
         var sv = mkRec(vOnly, "video", R.mode === "window" ? "window" : "screen");
-        sv.mr.start(1000); sv.startAt = now() - R.t0;
+        sv.mr.start(4000); sv.startAt = now() - R.t0;
         R.recs.push(sv); labels.push(R.mode === "window" ? T("نافذة", "window") : (reg ? T("منطقة", "area") : T("شاشة", "screen")));
         var vt = screenS.getVideoTracks()[0];
         if (vt) vt.onended = function () { if (R.on && !R.stopping) stopRec("ended"); };
@@ -962,7 +1001,7 @@
         var au = screenS.getAudioTracks();
         if (au.length) {
           var sa = mkRec(new MediaStream(au), "audio", "system");
-          sa.mr.start(1000); sa.startAt = now() - R.t0;
+          sa.mr.start(4000); sa.startAt = now() - R.t0;
           R.recs.push(sa); labels.push(T("صوت النظام", "system audio"));
         } else if (R.sys && sysAudioOK()) {
           /* صوت الجهاز مطلوب ومسموح على النظام ده بس مفيش مسار صوت جاي */
@@ -976,12 +1015,12 @@
         if (camReg) { R.camRegStop = camReg.stop; }
         var camSrc = camReg ? camReg.stream : camS;
         var cv = mkRec(camSrc, "video", "camera");
-        cv.mr.start(1000); cv.startAt = now() - R.t0;
+        cv.mr.start(4000); cv.startAt = now() - R.t0;
         R.recs.push(cv); labels.push(T("كاميرا", "camera"));
       }
       if (micS) {
         var mi = mkRec(micS, "audio", "mic");
-        mi.mr.start(1000); mi.startAt = now() - R.t0;
+        mi.mr.start(4000); mi.startAt = now() - R.t0;
         R.recs.push(mi); labels.push(T("مايك", "mic"));
       }
     } catch (e) {
@@ -994,7 +1033,22 @@
     }
     if (!R.recs.length) { if (go) go.disabled = false; hudHide(); return status(T("مفيش مسجّل اشتغل.", "No recorder started."), true); }
 
+    /* فتح ملف على القرص لكل مسجّل قبل ما نبدأ (Electron بس) */
+    var natD = NAT();
+    if (natD && natD.open) {
+      for (var di = 0; di < R.recs.length; di++) {
+        var rr = R.recs[di];
+        try {
+          var base = "rec-" + rr.label + "-" + R.stampNow;
+          R.usedNames[base] = (R.usedNames[base] || 0) + 1;
+          var nmD = base + (R.usedNames[base] > 1 ? "-" + R.usedNames[base] : "") + ".webm";
+          var op = await natD.open({ name: nmD });
+          if (op && op.ok) rr.disk = { key: op.key, name: nmD, path: op.path || "" };
+        } catch (e) { }
+      }
+    }
     R.on = true; R.pausedMs = 0;
+    recKeysOn();
     hudShow(labels.join(" + "));
     tlChipShow(labels.join(" + "));
     R.timer = setInterval(tickPaint, 100);
@@ -1078,6 +1132,7 @@
     var tEnd = now();
     if (R.paused) { R.pausedMs += tEnd - R.pauseAt; R.paused = false; }
     R.on = false;
+    recKeysOff();
     clearInterval(R.timer); R.timer = 0;
     var go = $("#gmrGo");
     if (go) { go.classList.remove("stop"); go.textContent = T("● ابدأ التسجيل", "● Start recording"); }
@@ -1125,6 +1180,25 @@
     });
   }
 
+  /* كليب من ملف على القرص من غير ما نحمّله في الرام */
+  function mediaFromPath(m) {
+    return new Promise(function (res) {
+      try {
+        var v = document.createElement("video");
+        v.src = "file://" + m.path;
+        v.preload = "auto"; v.playsInline = true;
+        var done = false;
+        var fin = function (ok) {
+          if (done) return; done = true;
+          res(ok ? { name: m.name, kind: "video", el: v, dur: m.dur, size: m.size, path: m.path, recorded: true } : null);
+        };
+        v.onloadeddata = function () { fin(true); };
+        v.onerror = function () { fin(false); };
+        setTimeout(function () { fin(!!(v.videoWidth > 0)); }, 8000);
+      } catch (e) { res(null); }
+    });
+  }
+
   async function finish(dur) {
     var recs = R.recs.slice();
     R.recs = [];
@@ -1134,22 +1208,42 @@
     stopMeter();
     dur = Math.max(0.3, +dur || 0);
 
-    var stampNow = stamp();
+    var stampNow = R.stampNow || stamp();
     var metas = [], used = R.usedNames;
+    var nat = NAT();
+    /* نقفل ملفات القرص بعد ما آخر قطعة تتكتب */
+    for (var ci = 0; ci < recs.length; ci++) {
+      var rc = recs[ci];
+      if (!rc.disk) continue;
+      try { if (rc.q) await rc.q; } catch (e) { }
+      try {
+        var cl = await nat.close({ key: rc.disk.key });
+        if (cl && cl.ok) { rc.disk.path = cl.path; rc.diskBytes = cl.size; }
+      } catch (e) { }
+    }
     recs.forEach(function (r) {
-      var blob;
-      try { blob = new Blob(r.chunks, { type: (r.chunks[0] && r.chunks[0].type) || (r.kind === "video" ? "video/webm" : "audio/webm") }); }
-      catch (e) { return; }
-      if (!blob || !blob.size) return;
+      var blob = null;
+      if (!r.diskOnly) {
+        try { blob = new Blob(r.chunks, { type: (r.chunks[0] && r.chunks[0].type) || (r.kind === "video" ? "video/webm" : "audio/webm") }); }
+        catch (e) { blob = null; }
+        if (blob && !blob.size) blob = null;
+      }
       var off = Math.max(0, (r.startAt || 0) / 1000);
       var d = Math.max(0.3, dur - off);
-      var base = "rec-" + r.label + "-" + stampNow;
-      used[base] = (used[base] || 0) + 1;
-      var nm = base + (used[base] > 1 ? "-" + used[base] : "") + ".webm";
-      var file;
-      try { file = new File([blob], nm, { type: blob.type || "video/webm" }); }
-      catch (e) { file = blob; file.name = nm; }
-      metas.push({ kind: r.kind, label: r.label, file: file, off: off, dur: d, size: blob.size });
+      var nm = (r.disk && r.disk.name) || (function () {
+        var base = "rec-" + r.label + "-" + stampNow;
+        used[base] = (used[base] || 0) + 1;
+        return base + (used[base] > 1 ? "-" + used[base] : "") + ".webm";
+      })();
+      var file = null;
+      if (blob) {
+        try { file = new File([blob], nm, { type: blob.type || "video/webm" }); }
+        catch (e) { file = blob; file.name = nm; }
+      }
+      var path = (r.disk && r.disk.path) || "";
+      if (!file && !path) return;                       /* مفيش لا ذاكرة ولا ملف */
+      metas.push({ kind: r.kind, label: r.label, name: nm, file: file, path: path, off: off, dur: d,
+        size: blob ? blob.size : (r.diskBytes || 0), diskOnly: !file });
     });
     if (!metas.length) {
       R.stopping = false;
@@ -1158,10 +1252,13 @@
     }
 
     /* ١) نسخة على القرص (Electron) — عشان المشروع ما يفقدش التسجيل */
-    var nat = NAT();
     if (nat && nat.save) {
       for (var i = 0; i < metas.length; i++) {
         try {
+          if (metas[i].path) {                            /* اتكتب على القرص وهو بيتسجل */
+            if (nat.fix && !metas[i].diskOnly) { try { await nat.fix(metas[i].path); } catch (e) { } }
+            continue;
+          }
           var ab = await metas[i].file.arrayBuffer();
           var res = await nat.save({ name: metas[i].file.name, data: ab });
           if (res && res.ok) {
@@ -1175,11 +1272,21 @@
 
     /* ٢) المكتبة (بنستخدم مسار الاستيراد بتاع البرنامج نفسه) */
     try {
-      if (typeof importFiles === "function") await importFiles(metas.map(function (m) { return m.file; }));
+      var memFiles = metas.filter(function (m) { return m.file; }).map(function (m) { return m.file; });
+      if (memFiles.length && typeof importFiles === "function") await importFiles(memFiles);
     } catch (e) { }
+    /* التسجيلات الكبيرة: الكليب بيتقرأ من الملف على القرص مباشرة */
+    for (var pi = 0; pi < metas.length; pi++) {
+      var pm = metas[pi];
+      if (pm.file || !pm.path) continue;
+      try {
+        var mv = await mediaFromPath(pm);
+        if (mv) { (S.media || (S.media = [])).push(mv); pm.media = mv; }
+      } catch (e) { }
+    }
     metas.forEach(function (m) {
-      var mm = null;
-      try { mm = (S.media || []).filter(function (x) { return x.name === m.file.name; }).pop() || null; } catch (e) { }
+      var mm = m.media || null;
+      if (!mm) { try { mm = (S.media || []).filter(function (x) { return x.name === (m.name || (m.file && m.file.name)); }).pop() || null; } catch (e) { } }
       m.media = mm;
       if (mm) {
         mm.dur = m.dur; mm.recorded = true; mm.size = m.size;
@@ -1236,7 +1343,7 @@
 
     R.last = {
       dur: dur, base: base, items: items, ids: ids,
-      files: metas.map(function (m) { return { name: m.file.name, path: m.path || "", dur: m.dur, kind: m.kind, label: m.label, file: m.file }; }),
+      files: metas.map(function (m) { return { name: (m.file && m.file.name) || m.name || "", path: m.path || "", dur: m.dur, kind: m.kind, label: m.label, file: m.file }; }),
       when: Date.now()
     };
     R.lastSet = { items: items, base: base };
@@ -1372,6 +1479,47 @@
     get last() { return R.last; }
   };
 
+  /* اختصارات من خلال سجل اختصارات البرنامج نفسه (gm-keys): قبل التسجيل مفيش
+     أي تدخّل — بنضيف أمر الإيقاف على Esc وقت التسجيل بس ونشيله بعده،
+     وبنلفّ أمر «تشغيل» عشان مسافة توقف/تستكمل التسجيل بدل ما تشغّل المعاينة. */
+  function recKeysOn() {
+    try {
+      var K = window.KEYS; if (!K || !K.list) return;
+      if (K.list.some(function (c) { return c.id === "recStop"; })) return;
+      K.list.unshift({
+        id: "recStop", group: "rec", label: T("إيقاف التسجيل", "Stop recording"), def: ["Escape"],
+        run: function () { if (R.on) stopRec("esc"); }
+      });
+      var play = null;
+      for (var i = 0; i < K.list.length; i++) if (K.list[i].id === "play") { play = K.list[i]; break; }
+      if (play && !play.__recWrap) {
+        play.__recWrap = 1;
+        var orig = play.run;
+        play.run = function () {
+          if (R.on) { if (R.paused) resumeRec(); else pauseRec(); return; }
+          return orig.apply(this, arguments);
+        };
+      }
+    } catch (e) { }
+  }
+  function recKeysOff() {
+    try {
+      var K = window.KEYS; if (!K || !K.list) return;
+      for (var i = K.list.length - 1; i >= 0; i--) if (K.list[i].id === "recStop") K.list.splice(i, 1);
+    } catch (e) { }
+  }
+
+  /* اختصارات وقت التسجيل بس: Esc يوقف، ومسافة توقف مؤقت/استكمال.
+     مش بنلمس أي كيبورد غير والتسجيل شغال، وبنستثني الكتابة في الحقول. */
+  window.addEventListener("keydown", function (e) {
+    try {
+      if (!R.on) return;
+      var t = e.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stopRec("esc"); }
+      else if (e.code === "Space" || e.key === " ") { e.preventDefault(); e.stopPropagation(); if (R.paused) resumeRec(); else pauseRec(); }
+    } catch (er) { }
+  }, true);   /* على window بـcapture: بيسبق اختصارات البرنامج (مسافة = تشغيل) */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
   setTimeout(boot, 1200);   /* الشريط العلوي بيتبني بعد التحميل في ui16 */

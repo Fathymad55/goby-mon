@@ -186,7 +186,37 @@ else {
   ok(i18n.arOk,'رجعت عربي زي الأول');
 }
 
-/* ٩) بيانات آخر تسجيل فيها الملفات */
+/* ٩) الإيقاف المؤقت: المدة بتستثني وقت الوقفة */
+const pause=await page.evaluate(async()=>{
+  GMREC.open(); await new Promise(r=>setTimeout(r,400));
+  const p=document.getElementById('gmrP');
+  const m=[...p.querySelectorAll('.gmr-modes button')].find(b=>/كاميرا|Camera/.test(b.textContent));if(m)m.click();
+  await new Promise(r=>setTimeout(r,400));
+  const cd=p.querySelector('#gmrCdOn'); if(cd&&cd.checked)cd.click();
+  let w0=0; while(w0<8000 && GMREC.state.on){await new Promise(r=>setTimeout(r,100));w0+=100}
+  const before=S.clips.length;
+  p.querySelector('.gmr-go').click();
+  const st=()=>((document.querySelector('#gmrSt')||{}).textContent||'');
+  let w=0;while(w<8000&&!/بيسجّل|Recording…/.test(st())){await new Promise(r=>setTimeout(r,80));w+=80}
+  await new Promise(r=>setTimeout(r,1000));
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true}));   /* مسافة = وقفة */
+  const pausedNow=GMREC.state.paused;
+  await new Promise(r=>setTimeout(r,2000));
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:' ',code:'Space',bubbles:true}));   /* مسافة = استكمال */
+  const resumedNow=!GMREC.state.paused;
+  await new Promise(r=>setTimeout(r,1000));
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true}));  /* Esc = إيقاف */
+  let w2=0;while(w2<12000&&GMREC.state.on){await new Promise(r=>setTimeout(r,150));w2+=150}
+  await new Promise(r=>setTimeout(r,1200));
+  const c=S.clips[S.clips.length-1];
+  return {pausedNow, resumedNow, dur:c?+(c.dur||0).toFixed(2):null, stoppedByEsc:!GMREC.state.on};
+});
+ok(pause.pausedNow,'مسافة بتوقف التسجيل مؤقتًا');
+ok(pause.resumedNow,'مسافة تانية بترجّع التسجيل');
+ok(pause.stoppedByEsc,'Esc بيوقف التسجيل');
+ok(pause.dur!==null&&Math.abs(pause.dur-2)<=0.7,'المدة بتستثني وقت الوقفة (٢ ثانية تسجيل + ٢ وقفة → '+pause.dur+'ث)');
+
+/* ١٠) بيانات آخر تسجيل فيها الملفات */
 const lastInfo=await page.evaluate(()=>{const L=GMREC.last;return L?{dur:L.dur,n:(L.files||[]).length,names:(L.files||[]).map(f=>f.name)}:null});
 ok(!!lastInfo&&lastInfo.n>=2,'بيانات آخر تسجيل فيها الملفات ('+(lastInfo?lastInfo.n:0)+')');
 
