@@ -53,7 +53,12 @@ function histCommit(label){
  /* وقت الإفلات بنكتم الالتقاط: العنصر بيتخلق في مكانه الافتراضي وبعدها بياخد مسار
     المستخدم ووقته، فلو سجّلنا في النص بيبقى فيه خطوتين تراجع للإفلات الواحد. */
  if(window.__DROPPING)return;
- try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit(undefined,label)}catch(e){}}
+ try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit(undefined,label)}catch(e){}
+ /* كل خطوة المستخدم خلّصها بتتكتب على القرص بعد ٤٠٠ مللي: الانقطاع المفاجئ
+    كان بيضيّع آخر ثانيتين (localStorage) لخمسة (ملف القرص). */
+ try{saveSoon()}catch(e){}}
+function saveSoon(){try{clearTimeout(saveSoon.i);saveSoon.i=setTimeout(function(){
+ try{if(window.S&&S.clips.length&&!S.__demo){forceAutosave();if(window.__gmFlushSave)window.__gmFlushSave()}}catch(e){}},400)}catch(e){}}
 function redoStep(){if(!redo.length)return;hist.push(JSON.stringify({c:S.clips,t:S.tracks}));
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  restore(redo.pop());histUI()}
@@ -1329,7 +1334,7 @@ function paintClip(d,c){
  if(w<30)return;
  const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);
  const _sig=Math.min(w,3000)+"x"+H+"|"+(c.p&&c.p.in||0)+"|"+(c.p&&c.p.speed||1)+"|"+(c.dur.toFixed(2));
- if(c._pc&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
+ if(c._pc&&c._pc.nodeType===1&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
  const heavy=c.type==="media"&&c.el&&(c.el.tagName==="IMG"||c.el.tagName==="VIDEO");
  if(!heavy){paintClipNow(d,c);return}
  if(c._pcQ)return;
@@ -1342,7 +1347,7 @@ function paintClipNow(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  const H=Math.max(14,tlH(S.tracks.find(t=>t.id===c.track))-8);
  /* كاش المصغّر: لو نفس العرض والارتفاع ونفس نقطة الدخول، نعيد استخدام نفس الكانفس بدل ما نرسمه من الأول */
  const _sig=Math.min(w,3000)+"x"+H+"|"+(c.p&&c.p.in||0)+"|"+(c.p&&c.p.speed||1)+"|"+(c.dur.toFixed(2));
- if(c._pc&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
+ if(c._pc&&c._pc.nodeType===1&&c._pcSig===_sig){if(c.type==="media")d.classList.add("film");d.prepend(c._pc);return}
  const cv=document.createElement("canvas");cv.className="cv";cv.width=Math.min(w,3000);cv.height=H;const g=cv.getContext("2d");
  if(c.type==="audio"&&c.buf){const p=peaks(c.buf),sp=c.p.speed||1,i0=(c.p.in||0),dur=c.buf.duration;g.fillStyle="rgba(255,255,255,.85)";for(let x=0;x<cv.width;x+=2){const tt=i0+(x/S.zoom)*sp;const pk=p[Math.min(p.length-1,Math.floor(tt/dur*p.length))]||0;const h=Math.max(1,pk*H*.9);g.fillRect(x,(H-h)/2,1.4,h)}d.prepend(cv)}
  else if(c.type==="media"&&c.el&&c.el.tagName==="VIDEO"){const t=thumbs(c.el);const pk=vidPeaks(c);if(!t.a.length){if(pk){waveDraw(g,cv.width,H,pk);d.prepend(cv)}else d.classList.add("film");return}const sp=c.p.speed||1,i0=c.p.in||0,dur=c.el.duration||c.dur,tw=Math.round(H*16/9);for(let x=0;x<cv.width;x+=tw){const tt=i0+(x/S.zoom)*sp;const th=t.a[Math.min(t.a.length-1,Math.floor(tt/dur*14))];if(th)g.drawImage(th,x,0,tw,H)}if(pk)waveDraw(g,cv.width,H,pk);d.prepend(cv);d.classList.add("film")}
@@ -3630,7 +3635,12 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),pid:S.pid||null,demo:!!S.__demo,w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>({...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name})),cardTray:S.cardTray||[],cap:S.capStyle||null});
+const ser=()=>JSON.stringify({v:1,ts:Date.now(),pid:S.pid||null,demo:!!S.__demo,w:S.w,h:S.h,dur:S.dur,t:S.t,tls:(function(){try{const s=document.getElementById("scroll");return s?Math.round(s.scrollTop||0):0}catch(e){return 0}})(),tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>{const o={...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name};
+  /* كاشات الرسم (_pc كانفس المصغّر و_pk القمم...) ما تتحفظش مع المشروع: لما بترجع من
+     الحفظ التلقائي بتتحوّل لكائن فاضي، وpaintClip كان بيحسبها كاش صالح ويلزقها في
+     الكليب كنص "[object Object]" قبل اسمه. */
+  for(const k in o)if(k.charAt(0)==="_")delete o[k];
+  return o}),cardTray:S.cardTray||[],cap:S.capStyle||null});
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
 function forceAutosave(){try{if(S.__demo)return false;if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
 function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
@@ -3659,12 +3669,36 @@ function restoreAuto(){try{let rawText=null;try{rawText=localStorage.getItem(AK)
     نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
  try{localStorage.setItem("montage-autosave-bak",localStorage.getItem(AK)||"")}catch(e){}
  (function(){
- S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.marks=j.marks||[];S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+ S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.marks=j.marks||[];S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;S.t=Math.max(0,+j.t||0);try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
-  try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
-   if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req()}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
-  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")"+((j.__fixes&&j.__fixes.length)?" — كان ناقص ("+j.__fixes.join(" + ")+") واتصلّح":""))})()}catch(e){/* ما نبلعش الخطأ: من غير الرسالة دي المستخدم يشوف شغله رجع ناقص أو مش رجعش ومش عارف ليه */
+  try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="audio"&&!c.buf&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
+   if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req();
+    /* بعد الربط لازم نرسم فريم حقيقي: عنصر الفيديو بيرجع بلا فريم متحرك، فالمعاينة
+       كانت تفضل سودة واللي بيشوفها يفتكر إن المشروع رجع فاضي. بنرجع المؤشر لمكانه
+       المحفوظ وبنعمل seek اللي بيرسم أول فريم، وبنعيد رسم مكتبة الوسائط. */
+    try{if(window.MLPAINT)MLPAINT()}catch(e){}
+    /* مكتبة الوسائط كانت بتفضل على عناصر المكتبة الجاهزة بعد الاسترجاع، مع إن
+       ملفات المستخدم رجعت واتربطت — بنعيد رسم الشاشة اللي مفتوحة. */
+    try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
+    /* الرسم بعد الربط: العناصر موجودة بس عنصر الفيديو لسه بلا فريم متحرك، فرسمة
+       واحدة بتطلب الزمن وبتستنى فريم الفيديو، والتانية بترسم الفريم اللي وصل. */
+    try{forcePaint()}catch(e){}
+    setTimeout(function(){try{forcePaint()}catch(e){}},300);
+    setTimeout(function(){try{seek(S.t>0?S.t:0.05)}catch(e){};try{tlShowLast(j.tls)}catch(e){}},220)}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
+  try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){};try{if(!(need&&need.length))seek(S.t>0?S.t:0.05)}catch(e){};try{tlShowLast(j.tls)}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")"+((j.__fixes&&j.__fixes.length)?" — كان ناقص ("+j.__fixes.join(" + ")+") واتصلّح":""))})()}catch(e){/* ما نبلعش الخطأ: من غير الرسالة دي المستخدم يشوف شغله رجع ناقص أو مش رجعش ومش عارف ليه */
  try{toast("آخر شغل محفوظ مش قادر يترجع: "+((e&&e.message)||e))}catch(x){}}}
+/* بعد الاسترجاع: منطقة التايم لاين أقصر من محتواها بصف أو اتنين، فآخر مسار (الصوت
+   عادةً) كان بيتخبى تحت ويفتكر إنه ضاع. بنرجّع مكان السكرول المحفوظ، ولو مفيش
+   بننزل لآخر مسار. */
+function tlShowLast(tls){
+ try{
+  const sc=document.getElementById("scroll");if(!sc)return;
+  const nm=document.getElementById("names");
+  const max=Math.max(0,sc.scrollHeight-sc.clientHeight);
+  const want=(+tls>0)?Math.min(+tls,max):max;
+  sc.scrollTop=want;
+  if(nm)nm.scrollTop=Math.min(want,Math.max(0,nm.scrollHeight-nm.clientHeight));
+ }catch(e){}}
 function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});stAudioPrep();req()}
 /* أصوات أدوات الاستوديو في المعاينة: بنجيبها مرة واحدة وبنحطها على الكليب
    عشان التشغيل يجدها جاهزة (التصدير بيعمل نفس الحاجة لوحده) */

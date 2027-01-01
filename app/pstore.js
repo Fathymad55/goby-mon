@@ -210,8 +210,14 @@
   const out=[];
   for(const nm of names){
    const cands=blobs.filter(b=>b.name===nm).sort((a,b)=>(b.size||0)-(a.size||0));
+   /* النوع من نوع الملف نفسه: الصوت كان بيتعامل كصورة، فكليب الصوت كان بيرجع
+      من غير موجة ولا صوت بعد الكراش */
+   const kindOfBlob=b=>{const t=String((b&&b.type)||"");
+    if(/^video\//.test(t))return"video";if(/^audio\//.test(t))return"audio";
+    if(/\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(nm))return"audio";
+    if(/\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(nm))return"video";return"image"};
    for(const e of cands){if(!e||!e.blob)continue;let m=null;
-    try{m=await mkMedia({name:nm,kind:(e.blob.type||"").startsWith("video")?"video":"image",key:e.key},e.blob)}catch(x){m=null}
+    try{m=await mkMedia({name:nm,kind:kindOfBlob(e.blob),key:e.key},e.blob)}catch(x){m=null}
     if(m){out.push(m);break}}
   }
   if(!out.length)return 0;
@@ -222,7 +228,11 @@
  // ---- ربط مع الاستيراد ----
  if(typeof importFiles==="function"){const _i=importFiles;importFiles=async function(files){const n0=S.media.length,fl=[...files];await _i.apply(this,arguments);
   for(let i=n0;i<S.media.length;i++){const m=S.media[i],f=fl.find(x=>x.name===m.name);if(f&&(m.kind==="audio"||m.kind==="image"))m.srcFile=f}
-  S.dirty=true;try{if(PS.missing&&PS.missing.length){PS.missing=PS.missing.filter(n=>!S.media.some(m=>m.name===n))}}catch(e){}};window.importFiles=importFiles}
+  S.dirty=true;try{if(PS.missing&&PS.missing.length){PS.missing=PS.missing.filter(n=>!S.media.some(m=>m.name===n))}}catch(e){}
+  /* الميديا نفسها بتتخزن على الجهاز أول ما تتستورد — مش مستنية «حفظ» ولا نبضة
+     الحفظ التلقائي (٣٠ ثانية، وكانت بتتقفل لأن S.dirty بتتصفّر كل ثانيتين).
+     من غير كده الاسترجاع بعد الكراش بيرجّع التايم لاين والمكتبة فاضية. */
+  try{storeMedia().catch(function(){})}catch(e){}};window.importFiles=importFiles}
  // ---- واجهة ----
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  let panel=null;
