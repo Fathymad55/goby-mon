@@ -73,7 +73,26 @@ const geo = await page.evaluate(() => {
 });
 add('٩) اللوحة جوه الشاشة', geo.r.x >= 0 && geo.r.y >= 0 && geo.r.x + geo.r.w <= geo.vw + 1 && geo.r.y + geo.r.h <= geo.vh + 1, JSON.stringify(geo.r));
 add('٩ب) مفيش سكرول أفقي ولا عنصر خارج اللوحة', geo.scrollW <= geo.clientW + 1 && geo.worst <= 1, `scrollW=${geo.scrollW} clientW=${geo.clientW} over=${geo.worst.toFixed(1)} ${geo.who}`);
-add('٩ج) اللوحة واقفة مكان لوحة الخصائص بالظبط', Math.abs(geo.r.x - geo.insp.x) <= 2 && Math.abs(geo.r.w - geo.insp.w) <= 2, `${geo.r.x}/${geo.r.w} مقابل ${geo.insp.x}/${geo.insp.w}`);
+const split = await page.evaluate(() => {
+  const w = document.getElementById('gtpWrap').getBoundingClientRect();
+  const i = document.getElementById('insp').getBoundingClientRect();
+  const inp = document.querySelector('#insp input[type=range]');
+  let hit = null;
+  if (inp) { const r = inp.getBoundingClientRect(); const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); hit = !!(el && (el === inp || inp.contains(el))); }
+  return { w: { t: w.top, b: w.bottom, l: w.left, wd: w.width }, i: { t: i.top, b: i.bottom, l: i.left, wd: i.width, h: i.height }, hit, kids: document.getElementById('insp').children.length, scrollH: document.getElementById('insp').scrollHeight };
+});
+add('٩ج) لوحة النص فوق وخصائص العنصر تحت في نفس العمود', Math.abs(split.w.l - split.i.l) <= 2 && Math.abs(split.w.wd - split.i.wd) <= 2, `${split.w.l}/${split.w.wd} مقابل ${split.i.l}/${split.i.wd}`);
+add('٩د) خصائص العنصر مش متغطية (تحت اللوحة بالظبط)', split.i.t >= split.w.b - 1 && split.i.h > 80, `اللوحة لتحت ${Math.round(split.w.b)} والخصائص من ${Math.round(split.i.t)} بارتفاع ${Math.round(split.i.h)}`);
+add('٩هـ) أدوات الخصائص بتستقبل الكليك والنص محدد', split.hit === true && split.kids > 0, `عناصر=${split.kids} قابل للكليك=${split.hit}`);
+/* سحب الشريط بيوسّع الخصائص */
+const bar = await page.evaluate(() => { const b = document.getElementById('gtpSplit').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+const hBefore = split.i.h;
+await page.mouse.move(bar.x, bar.y); await page.mouse.down(); await page.mouse.move(bar.x, bar.y - 90, { steps: 6 }); await page.mouse.up();
+await new Promise(r => setTimeout(r, 400));
+const hAfter = await page.evaluate(() => document.getElementById('insp').getBoundingClientRect().height);
+add('٩و) سحب الشريط بيوسّع خصائص العنصر', hAfter > hBefore + 40, `${Math.round(hBefore)} → ${Math.round(hAfter)}`);
+await page.mouse.move(bar.x, bar.y); await page.mouse.down(); await page.mouse.move(bar.x, bar.y + 200, { steps: 6 }); await page.mouse.up();
+await new Promise(r => setTimeout(r, 300));
 
 /* ---------- ٤) تعديل النص من اللوحة ---------- */
 const px = async (t) => page.evaluate((tt) => {

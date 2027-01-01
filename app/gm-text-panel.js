@@ -43,6 +43,15 @@
   function REQ() { try { if (typeof _rSig !== 'undefined') _rSig = ''; } catch (e) { } try { req(); } catch (e) { } }
   function SNAP() { try { snap(); } catch (e) { } }
   function COMMIT() { try { histCommit(); } catch (e) { } }
+  /* تعديل النص بالكتابة مش بيسجّل خطوة تراجع لوحده: gm-keys بتتجاهل أحداث
+     input/change الجاية من حقول الكتابة (عشان ما تعملش خطوة لكل حرف). فبنعمل
+     سكتة قصيرة بعد آخر حرف ونسجّل خطوة واحدة للتعديل كله. */
+  var _commitT = null;
+  function COMMIT_SOON(ms) {
+    clearTimeout(_commitT);
+    _commitT = setTimeout(function () { _commitT = null; COMMIT(); }, ms || 700);
+  }
+  function COMMIT_FLUSH() { if (_commitT) { clearTimeout(_commitT); _commitT = null; COMMIT(); } }
   function BTL() { try { buildTL(); } catch (e) { } }
   function fontStackOf(name) { try { return (typeof fontStack === 'function') ? fontStack(name || 'Cairo Black') : '"' + (name || 'Cairo') + '",Cairo,Arial,sans-serif'; } catch (e) { return '"' + (name || 'Cairo') + '",Cairo,Arial,sans-serif'; } }
   function tanimKeys() { var o = []; try { for (var k in TANIM) { if (k === 'none') continue; o.push([k, TANIM[k][0] || k]); } } catch (e) { } return o; }
@@ -105,6 +114,9 @@
     '.gtp-sl{display:flex;align-items:center;gap:3px;min-width:0}',
     '.gtp-sl input[type=range]{flex:1 1 auto;min-width:40px;width:auto!important;max-width:none!important}',
     '.gtp-sl .nw-box{width:48px!important;flex:0 0 48px!important}',
+    '#gtpSplit{flex:0 0 9px;display:flex;align-items:center;justify-content:center;cursor:ns-resize;background:#1c1f2a;border-top:1px solid var(--ln);touch-action:none;user-select:none}',
+    '#gtpSplit i{width:46px;height:3px;border-radius:2px;background:#4a5162;display:block}',
+    '#gtpSplit:hover i{background:var(--ac)}',
     '#gtpInline{position:fixed;z-index:9500;background:rgba(10,14,22,.55);border:2px solid var(--ac);border-radius:8px;padding:2px 6px;outline:none;overflow:hidden;direction:rtl;text-align:center;box-shadow:0 10px 30px #000a;caret-color:#fff}'
   ].join('\n');
   document.head.appendChild(css);
@@ -121,9 +133,12 @@
     if (wrap && wrap.parentNode) return wrap;
     wrap = document.createElement('div');
     wrap.id = 'gtpWrap';
-    wrap.innerHTML = '<div id="gtpHead"><b>لوحة النص</b><span class="sub" id="gtpSub"></span><button class="x" id="gtpX" title="إغلاق لوحة النص">✕</button></div><div id="gtpBody"></div>';
+    wrap.innerHTML = '<div id="gtpHead"><b>لوحة النص</b><span class="sub" id="gtpSub"></span><button class="x" id="gtpProps" title="إظهار/إخفاء خصائص العنصر تحت اللوحة" style="width:auto;padding:0 7px;font-size:10.5px">خصائص</button><button class="x" id="gtpX" title="إغلاق لوحة النص">✕</button></div><div id="gtpBody"></div><div id="gtpSplit" title="اسحب لتغيير المساحة بين لوحة النص وخصائص العنصر"><i></i></div>';
     document.body.appendChild(wrap);
     bodyEl = $('#gtpBody', wrap);
+    hookSplit();
+    var pb = $('#gtpProps', wrap);
+    if (pb) pb.onclick = function () { PROPS = !PROPS; try { localStorage.setItem('gm.tp.props', PROPS ? '1' : '0'); } catch (e) { } syncGeom(); };
     $('#gtpX', wrap).onclick = function () {
       var c = cur();
       if (isText(c)) closedFor = c.id;
@@ -133,20 +148,81 @@
     return wrap;
   }
 
+  /* نسبة اللوحة من ارتفاع العمود — بتتحفظ، والسحب بيغيّرها */
+  var SPLIT_KEY = 'gm.tp.split';
+  var SPLIT = (function () { var v = parseFloat(localStorage.getItem(SPLIT_KEY)); return (v > .2 && v < .9) ? v : .58; })();
+  function saveSplit() { try { localStorage.setItem(SPLIT_KEY, String(SPLIT)); } catch (e) { } }
+  /* على شاشة قصيرة العمود ما بيساعش الاتنين: الزرار بيدي اللوحة كل الارتفاع
+     أو يرجّع الخصائص تحتها */
+  var PROPS = (function () { try { return localStorage.getItem('gm.tp.props') !== '0'; } catch (e) { return true; } })();
+
+  /* مستطيل العمود كامل — بنقيسه واللوحة الخصائص من غير التقييد اللي إحنا حاطينه،
+     وإلا كل قياس ياخد المقاس المقيّد ويصغّر نفسه كل مرة */
+  function cellRect(insp) {
+    var mh = insp.style.maxHeight, as = insp.style.alignSelf, hg = insp.style.height;
+    insp.style.maxHeight = ''; insp.style.alignSelf = ''; insp.style.height = '';
+    var r = insp.getBoundingClientRect();
+    insp.style.maxHeight = mh; insp.style.alignSelf = as; insp.style.height = hg;
+    return r;
+  }
+
   function syncGeom() {
     if (!ON || !wrap) return;
     var insp = document.getElementById('insp');
     if (!insp) { wrap.hidden = true; return; }
     var cs = window.getComputedStyle(insp);
     if (cs.display === 'none' || cs.visibility === 'hidden') { wrap.hidden = true; return; }
-    var r = insp.getBoundingClientRect();
+    var r = cellRect(insp);
     if (r.width < 40 || r.height < 40) { wrap.hidden = true; return; }
     wrap.hidden = false;
+    /* اللوحة فوق، وخصائص العنصر تحت في نفس العمود: التايم لاين والخصائص الاتنين
+       متاحين والنص محدد — مفيش حاجة مغطّية حاجة */
+    var H = Math.round(r.height), MIN = 96;
+    var pb2 = $('#gtpProps', wrap);
+    if (pb2) { pb2.classList.toggle('on', PROPS); pb2.textContent = PROPS ? 'خصائص' : 'إظهار الخصائص'; }
+    if (!PROPS) {
+      wrap.hidden = false;
+      stl.left = Math.round(r.left) + 'px';
+      stl.top = Math.round(r.top) + 'px';
+      stl.width = Math.round(r.width) + 'px';
+      stl.height = Math.round(r.height) + 'px';
+      insp.style.maxHeight = '0px'; insp.style.height = '0px'; insp.style.alignSelf = 'end';
+      try { $('#gtpSplit', wrap).style.display = 'none'; } catch (e) { }
+      return;
+    }
+    try { $('#gtpSplit', wrap).style.display = ''; } catch (e) { }
+    var top = Math.round(H * SPLIT);
+    top = Math.max(MIN, Math.min(top, H - MIN - 10));
     var stl = wrap.style;
     stl.left = Math.round(r.left) + 'px';
     stl.top = Math.round(r.top) + 'px';
     stl.width = Math.round(r.width) + 'px';
-    stl.height = Math.round(r.height) + 'px';
+    stl.height = top + 'px';
+    insp.style.maxHeight = Math.max(MIN, H - top - 4) + 'px';
+    insp.style.height = Math.max(MIN, H - top - 4) + 'px';
+    insp.style.alignSelf = 'end';
+  }
+
+  /* سحب الشريط بين اللوحة والخصائص */
+  function hookSplit() {
+    var bar = $('#gtpSplit', wrap); if (!bar || bar.__d) return; bar.__d = 1;
+    var dragging = false, startY = 0, startSplit = 0, cellH = 1;
+    bar.addEventListener('pointerdown', function (e) {
+      var insp = document.getElementById('insp'); if (!insp) return;
+      dragging = true; startY = e.clientY; startSplit = SPLIT;
+      cellH = Math.max(120, cellRect(insp).height);
+      try { bar.setPointerCapture(e.pointerId); } catch (er) { }
+      e.preventDefault(); e.stopPropagation();
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      SPLIT = Math.max(.22, Math.min(.85, startSplit + (e.clientY - startY) / cellH));
+      syncGeom();
+    });
+    var end = function () { if (!dragging) return; dragging = false; saveSplit(); syncGeom(); };
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('dblclick', function () { SPLIT = .58; saveSplit(); syncGeom(); });
   }
 
   /* ---------------- التفعيل ---------------- */
@@ -163,6 +239,10 @@
   function deactivate() {
     ON = false; lastId = null;
     if (wrap) wrap.hidden = true;
+    try {
+      var insp = document.getElementById('insp');
+      if (insp) { insp.style.maxHeight = ''; insp.style.height = ''; insp.style.alignSelf = ''; }
+    } catch (e) { }
   }
 
   /* ---------------- بناء اللوحة ---------------- */
@@ -350,14 +430,27 @@
 
     var ta = $('#gtpText', b);
     if (ta) {
+      ta.addEventListener('keydown', function (e) {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        var k = (e.key || '').toLowerCase();
+        if (k !== 'z' && k !== 'y') return;
+        e.preventDefault(); e.stopPropagation();
+        COMMIT_FLUSH();
+        try {
+          if (k === 'y' || e.shiftKey) redoStep(); else undo();
+        } catch (err) { }
+        setTimeout(function () { syncField(); }, 120);
+      });
       ta.oninput = function () {
         c.text = ta.value; p.text = ta.value;
         var cnt = $('#gtpCount', b); if (cnt) cnt.textContent = ta.value.length + ' حرف';
         var sub = $('#gtpSub', wrap); if (sub) sub.textContent = (ta.value || '').slice(0, 30) || 'بدون نص';
         if (c.cap) { try { capFit(c); } catch (e) { } }
         REQ();
+        COMMIT_SOON(700);
       };
-      ta.onchange = function () { COMMIT(); BTL(); };
+      ta.onchange = function () { COMMIT_FLUSH(); BTL(); };
+      ta.onblur = function () { COMMIT_FLUSH(); };
     }
     var inb = $('#gtpInlineBtn', b);
     if (inb) inb.onclick = function () { startInline(c); };
@@ -372,9 +465,9 @@
     function setSize(v, commit) {
       v = cl(Math.round(n(v, 90)), 8, 600);
       SNAP(); p.size = v; REQ();
+      if (commit) COMMIT_SOON(0);
       var sv = $('#gtpSizeV', b); if (sv) sv.textContent = v + 'px';
       var si = $('#gtpSize', b); if (si && +si.value !== v) si.value = v;
-      if (commit) COMMIT();
     }
     var sm = $('#gtpSizeM', b); if (sm) sm.onclick = function () { setSize(n(p.size, 90) - Math.max(2, Math.round(n(p.size, 90) * .1)), true); };
     var sp = $('#gtpSizeP', b); if (sp) sp.onclick = function () { setSize(n(p.size, 90) + Math.max(2, Math.round(n(p.size, 90) * .1)), true); };
@@ -404,7 +497,7 @@
     $$('[data-style]', b).forEach(function (x) { x.onclick = function () { applyStyle(c, x.dataset.style); render(c); REQ(); COMMIT(); }; });
     $$('[data-anim]', b).forEach(function (x) { x.onclick = function () { SNAP(); p.anim = x.dataset.anim; REQ(); COMMIT(); render(c); }; });
 
-    var mt = $('#gtpMoTog', b); if (mt) mt.onclick = function () { toggleMotion(c); render(c); REQ(); COMMIT(); };
+    var mt = $('#gtpMoTog', b); if (mt) mt.onclick = function () { COMMIT_FLUSH(); toggleMotion(c); render(c); REQ(); COMMIT(); };
     var ao = $('#gtpAllOff', b); if (ao) ao.onclick = function () { stopAll(c); render(c); REQ(); COMMIT(); T('اتوقفت كل حركة النص'); };
     var bc = $('#gtpBhClear', b); if (bc) bc.onclick = function () { SNAP(); c.bh = {}; REQ(); COMMIT(); render(c); };
     var pm = $('#gtpPlayMo', b); if (pm) pm.onclick = function () { try { seek(Math.max(0, c.start - .05)); play(); } catch (e) { } };
@@ -569,6 +662,18 @@
     T('اكتب النص على المعاينة — Enter يثبّت، Esc يلغي');
   }
 
+  /* الخانة بتعرض نص الكليب — بعد تراجع أو إعادة من أي مكان (زرار، اختصار، سجل) */
+  function syncField() {
+    var c = cur();
+    if (!isText(c)) return;
+    var ta = document.getElementById('gtpText');
+    if (ta && document.activeElement !== ta && ta.value !== (c.text || '')) ta.value = c.text || '';
+    var cnt = document.getElementById('gtpCount');
+    if (cnt) cnt.textContent = (c.text || '').length + ' حرف';
+    var sub = document.getElementById('gtpSub');
+    if (sub) sub.textContent = (c.text || '').slice(0, 30) || 'بدون نص';
+  }
+
   /* ---------------- فتح اللوحة مع التحديد ---------------- */
   var lastSelId = null;
   function watch() {
@@ -576,10 +681,14 @@
     var id = c ? c.id : null;
     if (id !== lastSelId) {
       lastSelId = id;
-      if (isText(c) && closedFor !== c.id) activate(true);
-      else if (ON) deactivate();
+      if (isText(c) && closedFor !== c.id) {
+        /* نقطة بداية للتراجع: حالة المشروع ومعاه الكليب — عشان أول Ctrl+Z
+           ما يرجّعش لمشروع فاضي بدل ما يرجّع تعديل النص */
+        COMMIT();
+        activate(true);
+      } else if (ON) deactivate();
     }
-    if (ON) syncGeom();
+    if (ON) { syncGeom(); syncField(); }
   }
 
   /* openTextEdit القديم كان بيفتح كرت النص القديم — بنحوّله للوحتنا */
