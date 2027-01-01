@@ -124,7 +124,7 @@
   /* ---------------- الحالة ---------------- */
   var TAB = 'txt';          // txt | look | fx | mo
   var ON = false;
-  var lastId = null;
+  var lastId = null, lastObj = null;
   var closedFor = null;     // الكليب اللي المستخدم قفل اللوحة عليه
   var wrap = null, bodyEl = null;
 
@@ -232,12 +232,14 @@
     buildWrap();
     if (!ON) { ON = true; wrap.hidden = false; }
     syncGeom();
-    if (force || lastId !== c.id || !bodyEl.dataset.built) { lastId = c.id; render(c); }
+    /* التراجع/الإعادة بيبدّلوا كائنات الكليبات بنفس الـid. الاعتماد على الـid لوحده
+       كان بيخلّي اللوحة شغالة على كائن قديم، فأي كتابة بعد التراجع تضيع في صمت. */
+    if (force || lastId !== c.id || lastObj !== c || !bodyEl.dataset.built) { lastId = c.id; lastObj = c; render(c); }
     var sub = $('#gtpSub', wrap);
     if (sub) { sub.textContent = (c.text || '').slice(0, 30) || 'بدون نص'; sub.title = c.text || ''; }
   }
   function deactivate() {
-    ON = false; lastId = null;
+    ON = false; lastId = null; lastObj = null;
     if (wrap) wrap.hidden = true;
     try {
       var insp = document.getElementById('insp');

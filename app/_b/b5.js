@@ -2910,6 +2910,11 @@ function moNew(){return{on:true,
  in:{type:"none",move:"fade",dir:"r",power:1,dur:.6},
  during:{type:"none",move:"zoomSlowIn",dir:"r",zoom:1.15,rot:3,op:.6,turn:3,delay:0,loops:0,forever:false},
  out:{type:"none",move:"fade",dir:"r",power:1,dur:.6}}}
+/* قراءة بس: نفس شكل moDef لكن من غير ما تكتب c.mo على المشروع.
+   كارت الحركة في لوحة الخصائص كان بينشئ mo لمجرد إنه اترسم، فالسجل يشوف
+   تعديل وهمي بعد أي اختيار لكليب. */
+function moRead(c){const m=c.mo||moNew(),d=moNew();const o={};for(const k in d)o[k]=Object.assign({},d[k],m[k]||{});
+ o.on=(m.on===undefined)?true:m.on;for(const k2 in m)if(!(k2 in o))o[k2]=m[k2];return o}
 function moDef(c){if(!c.mo)c.mo=moNew();const m=c.mo,d=moNew();
  ["in","during","out"].forEach(k=>{m[k]=Object.assign({},d[k],m[k]||{})});if(m.on===undefined)m.on=true;return m}
 /* مرحلة واحدة: p=1 يعني العنصر ظاهر طبيعي، p=0 يعني مخفي/بره مكانه.
@@ -8987,7 +8992,7 @@ function loadStickDemo(){
  (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){
   const c=sel();if(!c||!OKT.includes(c.type))return;
   const el=$("#insp");if(!el||el.querySelector("#motionS"))return;
-  const m=moDef(c);const lg=legacy(c,m);
+  const m=moRead(c);const lg=legacy(c,m);
   const box=document.createElement("div");box.className="tcard";box.id="motionS";
   box.innerHTML=`<div class="moHead"><h3>الحركة</h3><label class="moSw"><input type="checkbox" id="mo-all"${m.on!==false?" checked":""}><span>الحركة كلها</span></label></div>`
    +`<div id="moBody">${stageHTML("in","الدخول")}${duringHTML()}${stageHTML("out","الخروج")}</div>`
@@ -9029,12 +9034,13 @@ function loadStickDemo(){
    q("moNote").style.display=lg&&!m._touched?"":"none";
   };
   /* أول تعديل من هنا بياخد ملكية الحركة: بنشيل حركة النص القديمة عشان مايتضاعفش */
-  const own=()=>{m._touched=1;if(c.p){if(c.p.anim&&c.p.anim!=="none")c.p.anim="none";
+  /* أول تعديل من المستخدم بياخد ملكية الحركة: الكائن اللي معروض بقى هو c.mo */
+  const own=()=>{if(!c.mo)c.mo=m;m._touched=1;if(c.p){if(c.p.anim&&c.p.anim!=="none")c.p.anim="none";
     if(c.p.animOut&&c.p.animOut!=="none")c.p.animOut="none";if(c.p.mv&&c.p.mv!=="none")c.p.mv="none"}};
   const go=()=>{try{snap()}catch(e){};try{req()}catch(e){};try{render&&render()}catch(e){};sync()};
   box.addEventListener("change",e=>{
    const id=e.target.id;if(!id||id.indexOf("mo-")!==0)return;
-   if(id==="mo-all"){m.on=!!e.target.checked;go();return}
+   if(id==="mo-all"){if(!c.mo)c.mo=m;m.on=!!e.target.checked;go();return}
    own();
    const p=id.split("-"),s=p[1],f=p.slice(2).join("-");
    if(s==="during"){

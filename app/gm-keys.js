@@ -206,6 +206,16 @@
       for (var k2 in v) { if (!(k2 in d)) return false; }
       return true;
     }
+    /* حركة افتراضية غير مستخدمة (كل المراحل type:none والحركة مش متقفلة) = مفيش حركة */
+    function moIdle(v) {
+      if (!v || typeof v !== 'object' || v.on === false) return false;
+      var st = ['in', 'during', 'out'];
+      for (var i = 0; i < st.length; i++) {
+        var s = v[st[i]];
+        if (s && s.type && s.type !== 'none') return false;
+      }
+      return true;
+    }
     function norm(v) {
       if (Array.isArray(v)) {
         var a = [], i;
@@ -217,6 +227,7 @@
         for (var k in v) {
           if (k.charAt(0) === '_') continue;
           if (k === 'cam3' && cam3Idle(v[k])) continue;
+          if (k === 'mo' && moIdle(v[k])) continue;
           var r2 = norm(v[k]);
           if (r2 !== undefined) { o[k] = r2; n++; }
         }
@@ -340,6 +351,9 @@
           if (!cvEl || cvEl.width !== wantW || cvEl.height !== wantH) F('sizeCanvas');
         } catch (e) {}
         F('relink'); F('buildTL'); F('insp');
+        /* لوحة النص بتمسك كائن الكليب؛ التراجع بيبدّل الكائنات، فاللوحة لازم تتبني
+           تاني على الكائن الجديد وإلا أي كتابة بعد التراجع تضيع في صمت. */
+        try { if (window.GTP && GTP.state && GTP.state().on && GTP.open) GTP.open(); } catch (e) {}
         /* بصمة الرسم بتخلّي المعاينة تفضل سودا لو الكانفس اتمسح — بنلغيها ونرسم فورًا */
         try { (0, eval)('_rSig=""'); } catch (e) {}
         F('req');
