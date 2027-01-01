@@ -958,7 +958,11 @@
     if(needH>baseH+1) try{
      var tx2=(S.clips||[]).filter(function(c){return c&&c.type==='text'&&c.p});
      var lo2=tx2.filter(function(c){return String(c.text||'').trim()==='افتكاسات'})[0];
-     var se2=tx2.filter(function(c){return String(c.text||'').trim()===String(spec.sample.series||'').trim()})[0];
+     /* في «حقائق» التاج وسطر السلسلة نفس النص بالظبط، فالمطابقة بالنص لوحدها
+        بتلقط كليب التاج وبتنزّله تحت اللوجو. بنستثني التاج (اللي عليه pill)
+        وبنا خد آخر تطابق (السلسلة بتتبني بعد اللوجو). */
+     var se2=tx2.filter(function(c){return String(c.text||'').trim()===String(spec.sample.series||'').trim()&&!(c.p&&c.p.pill)});
+     se2=se2.length?se2[se2.length-1]:null;
      var gp2=0; if(lo2&&se2) gp2=Math.round((se2.p.y-lo2.p.y)*L.h);
      if(!(gp2>0)) gp2=Math.round(L.ts.logo*1.02);
      if(lo2) lo2.p.y=+(L.logoY/L.h).toFixed(5);
