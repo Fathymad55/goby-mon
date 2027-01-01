@@ -6284,7 +6284,7 @@ function restoreAuto(){try{let rawText=null;try{rawText=localStorage.getItem(AK)
        واحدة بتطلب الزمن وبتستنى فريم الفيديو، والتانية بترسم الفريم اللي وصل. */
     try{forcePaint()}catch(e){}
     setTimeout(function(){try{forcePaint()}catch(e){}},300);
-    setTimeout(function(){try{seek(S.t>0?S.t:0.05)}catch(e){};try{tlShowLast(j.tls)}catch(e){}},220)}else toast("فيه "+need.length+" ملف لازم تستوردهم تاني بنفس الاسم")})}catch(e){}
+    setTimeout(function(){try{seek(S.t>0?S.t:0.05)}catch(e){};try{tlShowLast(j.tls)}catch(e){}},220)}else{try{window.MRELINK&&MRELINK.show()}catch(e){}toast("فيه "+need.length+" ملف لازم تربطهم تاني — شوف شريط «اربط الملفات» تحت")}})}catch(e){}
   try{forcePaint()}catch(e){}setTimeout(function(){try{forcePaint()}catch(e){};try{if(!(need&&need.length))seek(S.t>0?S.t:0.05)}catch(e){};try{tlShowLast(j.tls)}catch(e){}},150);toast("اترجّع آخر مشروع محفوظ (آخر تعديل "+new Date(j.ts).toLocaleTimeString("ar-EG")+")"+((j.__fixes&&j.__fixes.length)?" — كان ناقص ("+j.__fixes.join(" + ")+") واتصلّح":""))})()}catch(e){/* ما نبلعش الخطأ: من غير الرسالة دي المستخدم يشوف شغله رجع ناقص أو مش رجعش ومش عارف ليه */
  try{toast("آخر شغل محفوظ مش قادر يترجع: "+((e&&e.message)||e))}catch(x){}}}
 /* بعد الاسترجاع: منطقة التايم لاين أقصر من محتواها بصف أو اتنين، فآخر مسار (الصوت
@@ -7084,11 +7084,15 @@ function expWhy(raw){
   return "الذاكرة خلصت والتصدير وقف — جرّب تقصّر المدة أو تقلّل الدقة (720p بدل 1080p)";
  if(has(/cancel|abort|اتلغى|ماتحفظش|لم يتم الحفظ/i))
   return "الحفظ اتلغى فمفيش ملف اتحفظ — لو قفلت مربع الحفظ، اضغط «ابدأ التصدير» تاني واختار مكان";
+ /* ترميز مش مدعوم / فحص الترميز علّق: كان بيدخل على فرع «فحص» ويطلع برسالة غلط
+    («التصدير اتوقف من الفحص الأولي») — يعني المستخدم يشوف سبب مش بتاعه. */
+ if(has(/ترميز|مشفّر|VP9|H\.264|AV1|codec|encoder|WebCodecs|not supported|unsupported|hardware|مدعوم/i))
+  return "الترميز اللي اخترته مش مدعوم على الجهاز ده — جرّب MP4 (H.264)، أو «المسار البرمجي»، أو دقة أقل";
  if(has(/not supported|unsupported|no encoder|encoder|codec|WebCodecs|hardware/i))
   return "جهازك مش قادر يشفّر الفيديو بالشكل المطلوب — جرّب «المسار البرمجي» أو دقة أقل";
  if(has(/decode|source|media|ميديا|مصدر|ERR_SRC|NotSupportedError.*video/i))
   return "فيه مقطع ميديا مصدره ناقص أو تالف — استبدله أو احذفه وجرّب تاني";
- if(has(/preflight|فحص/i))
+ if(has(/preflight|الفحص الأولي|فحص قبل التصدير/i))
   return "التصدير اتوقف من الفحص الأولي — صلّح اللي النافذة قال عليه وجرّب تاني";
  return "التصدير وقف قبل ما يخلص — التفاصيل تحت";
 }
@@ -7120,7 +7124,9 @@ function expFail(e){
  const msg=String((e&&e.message)||e||"خطأ غير معروف");
  /* السبب اللي المستخدم بيقراه بلدي؛ الرسالة الخام بتتحفظ في التفاصيل والسجل */
  const arWhy=expWhy(msg);
+ const __stg=(()=>{try{return window.__EXPSTAGE||window.__stage||"—"}catch(_){return "—"}})();
  const det=["الوقت: "+new Date().toLocaleString("ar-EG"),"السبب: "+msg,
+  "المرحلة: "+__stg,
   "الدقة: "+S.w+"×"+S.h,"السرعة: "+FPS()+" fps","المدة: "+(S.dur||0).toFixed(2)+"ث",
   "الترميز: "+(S.vcodec||"avc"),"التسريع: "+(window.FASTOK?"مدعوم":"غير مدعوم"),
   "المقاطع: "+((S.clips||[]).length),"أنوية: "+(navigator.hardwareConcurrency||"?"),
@@ -7524,8 +7530,22 @@ async function expStart(norm){
   try{if(window.EXPLOGPUSH)EXPLOGPUSH("تهيئة ["+((performance.now()-__t00)/1000).toFixed(1)+"ث]: "+s,"info")}catch(e){}};
  __stg("اختيار المشفّر");
 try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فحص دعم الترميز على الجهاز";window.__EXPSTAGE="فحص دعم الترميز"}catch(e){}
- const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
- if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
+ /* فحص الترميز كان بلا سقف زمني وبيرجع null بهدوء (توست بيختفي) لما الترميز مش مدعوم.
+    النتيجة اللي وصلت من الاستخدام: «بداية تصدير» وبعدها سكوت تام — لا فريمات ولا سبب.
+    دلوقتي: سقف ١٢ ثانية للفحص، وأي فشل بيتكتب في نافذة الخطأ بسبب صريح واسم الترميز. */
+ let __codecHang=false;
+ const __cp=(isW?pickVpCodec(W,H,fps):pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)))).catch(function(){return null});
+ const codec=await Promise.race([__cp,new Promise(function(r){setTimeout(function(){__codecHang=true;r(null)},12000)})]);
+ if(!codec){
+  const nm=isW?"VP9 (WebM)":(VC_NAMES[vc]||vc);
+  const why=__codecHang?"فحص الترميز علّق أكتر من ١٢ ثانية من غير رد":"مش مدعوم على الجهاز/المتصفح ده";
+  const fix=isW?"صدّر MP4 (H.264) بدل WebM — بيشتغل على كل الأجهزة":"اختار ترميز تاني من قائمة التصدير";
+  try{expLog("codec","الترميز "+nm+" "+why)}catch(_){}
+  expFail(new Error("الترميز "+nm+" "+why+" — "+fix));
+  /* الفشل اتعرض بالسبب الصح؛ اللي برّه ما يغطيهوش برسالة عامة */
+  try{window.__EXPFAILED=1}catch(_){}
+  return null;
+ }
  /* نقول للمستخدم بصراحة إيه اللي بيترمّز بيه، مش بس بعد ما التصدير يخلص */
  try{expProg("الترميز: "+(VCHWN||"—"))}catch(e){}
  /* إعدادات المشفّر بالكامل في السجل: لما مشفّر جهاز يعلّق، السطر ده هو اللي بيقول
@@ -7668,6 +7688,18 @@ async function expRun(X){
    if(X.__stallUI)return;
    var _st=(window.__EXPG||{});var _last=Math.max(X.__lt||0,_st.ts||0);
    if((performance.now()-(_last||performance.now()))<=20000)return;
+   /* قبل أي فريم: السكوت ممنوع. لو مفيش ولا فريم اتطلب في ٤٠ ثانية، السبب بيتكتب في
+      نافذة الخطأ مع المرحلة، وفيه زرار «سيبه يكمّل» لو الجهاز بطيء بس مش واقف. */
+   if(X.i===0&&!X.__ffFail){
+    X.__ffFail=1;
+    const st=(()=>{try{return window.__EXPSTAGE||window.__stage||"بداية الترميز"}catch(_){return "بداية الترميز"}})();
+    const e=new Error("التصدير ما طلعش ولا فريم في ٤٠ ثانية — واقف عند مرحلة: "+st+(X.isW?" — ترميز VP9 محتاج دعم على الجهاز، جرّب MP4 (H.264)":""));
+    X.err=e;try{expFail(e)}catch(_){}
+    try{const b=document.createElement("button");b.type="button";b.className="ds-btn gh";b.style.cssText="margin-top:8px";b.textContent="سيبه يكمّل";
+     b.onclick=function(){try{EXPUI.err.classList.add("hide");EXPUI.err.style.display="none"}catch(_){}X.err=null;X.__ffFail=2;X.__lt=performance.now();b.remove()};
+     (EXPUI.el||document.body).appendChild(b)}catch(_){}
+    return;
+   }
    X.__stallUI=1;window.__EXPSTALL=1;
    try{expStage("frame-stall "+(X.i+1))}catch(e){}
    try{expLog("stall","frame "+(X.i+1)+" of "+X.total+" — no new frame for 15s")}catch(e){}
@@ -8210,6 +8242,7 @@ function expDialog(){
      if(!FASTOK||window.__noFast){try{expLog("export","المسار السريع مش مدعوم على الجهاز — بنجرّب المسار الاحتياطي")}catch(_){}EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      if(!ok){
+      if(window.__EXPFAILED){window.__EXPFAILED=0;return}
       /* قبل كده: سطر واحد «مش مدعوم — جرب المتصفح على كروم/إيدج حديث» جوه برنامج ويندوز —
          مفيش مرحلة، مفيش سبب، مفيش مخرج. دلوقتي: المرحلة + محاولات المشفّر + زرار مسار برمجي. */
       const ei=(window.__ENCINFO||{}),tr=(ei.tries||[]).slice(0,6).join(" · ");
