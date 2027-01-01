@@ -593,23 +593,33 @@
   }
 
   /* ---------------- تعديل النص على المعاينة ---------------- */
-  var inlineEl = null, inlineC = null, inlineOrig = '', inlineOp;
+  var inlineEl = null, inlineC = null, inlineOrig = '';
+  /* إخفاء النص المرسوم وقت الكتابة من غير ما نغيّر أي قيمة في الكليب:
+     p.op = 0 كانت بتتسجّل خطوة تراجع زيادة. علامة _gtpEdit بتتشال من لقطات
+     السجل (أي مفتاح بيبدأ بـ _ مش جزء من المشروع) فمفيش خطوة وهمية. */
+  (function hideHook() {
+    if (window.__gtpHideHook) return; window.__gtpHideHook = 1;
+    try {
+      var _dc = window.drawClip;
+      if (typeof _dc === 'function') window.drawClip = function (ctx, c, t, w, h, dt) {
+        if (c && c._gtpEdit) return;
+        return _dc.apply(this, arguments);
+      };
+    } catch (e) { }
+  })();
   function endInline(commit) {
     if (!inlineEl) return;
     var c = inlineC, txt = inlineEl.innerText;
     try { inlineEl.remove(); } catch (e) { }
     inlineEl = null; inlineC = null;
-    if (c) { /* نرجّع شفافية النص اللي خفيناها وقت الكتابة */
-      var pp = P(c);
-      if (inlineOp === undefined) delete pp.op; else pp.op = inlineOp;
-    }
+    if (c) { try { delete c._gtpEdit; } catch (e) { } }
     if (c && commit) { SNAP(); c.text = txt; P(c).text = txt; COMMIT(); BTL(); }
     else if (c && !commit) { c.text = inlineOrig; P(c).text = inlineOrig; }
     var ta = document.getElementById('gtpText');
     if (ta && c) ta.value = c.text || '';
     REQ();
   }
-  function startInline(c) {
+  function startInline(c, pt) {
     if (!isText(c)) return;
     if (inlineEl) endInline(true);
     var cvEl = document.getElementById('cv');
@@ -626,8 +636,12 @@
     el.contentEditable = 'true';
     el.spellcheck = false;
     el.textContent = c.text || '';
-    var w = Math.max(60, Math.min(r.width, bb.w * k + 24));
-    var left = r.left + bb.left * k;
+    /* عرض صندوق الكتابة = عرض عمود النص اللي الكانفس بيرسم بيه (P.cw)، مش عرض
+       السطر المقيس — وإلا الكتابة بتتلف بدري والنص بيطلع مختلف عن النتيجة */
+    var colW = Math.max(80, Math.min(r.width, (n(p.cw, .86) * (st0.w || 1920)) * k));
+    var w = Math.min(r.width - 4, colW + 22);
+    var ax = r.left + (n(p.x, .5) * (st0.w || 1920)) * k;
+    var left = p.al === 'l' ? ax : p.al === 'r' ? ax - w : ax - w / 2;
     var top = r.top + bb.top * k;
     left = Math.max(r.left + 2, Math.min(left, r.left + r.width - w - 2));
     top = Math.max(r.top + 2, Math.min(top, r.top + r.height - size * 1.6));
@@ -646,8 +660,7 @@
     inlineEl = el; inlineC = c; inlineOrig = c.text || '';
     /* نخفي النص المرسوم على الكانفس وقت الكتابة — وإلا المستخدم بيشوف نسختين
        فوق بعض (المرسومة واللي بيكتبها) والنص بيبان مزحوم */
-    inlineOp = (p.op === undefined ? undefined : p.op);
-    p.op = 0; REQ();
+    c._gtpEdit = 1; REQ();
     el.addEventListener('input', function () {
       c.text = el.innerText; P(c).text = c.text;
       var cnt = document.getElementById('gtpCount'); if (cnt) cnt.textContent = c.text.length + ' حرف';
@@ -660,7 +673,26 @@
       e.stopPropagation();
     });
     el.addEventListener('blur', function () { endInline(true); });
-    try { el.focus(); var rg = document.createRange(); rg.selectNodeContents(el); var s2 = window.getSelection(); s2.removeAllRanges(); s2.addRange(rg); } catch (e) { }
+    try {
+      el.focus();
+      var s2 = window.getSelection(); s2.removeAllRanges();
+      var placed = false;
+      if (pt && typeof document.caretRangeFromPoint === 'function') {
+        var cr = document.caretRangeFromPoint(pt.x, pt.y);
+        if (cr && el.contains(cr.startContainer)) {
+          /* زي الدبل كليك الطبيعي: بنحدد الكلمة اللي تحت المؤشر */
+          var node = cr.startContainer, off = cr.startOffset;
+          if (node && node.nodeType === 3) {
+            var tx = node.data, a = off, b = off;
+            while (a > 0 && !/\s/.test(tx.charAt(a - 1))) a--;
+            while (b < tx.length && !/\s/.test(tx.charAt(b))) b++;
+            cr.setStart(node, a); cr.setEnd(node, b);
+          } else { cr.collapse(true); }
+          s2.addRange(cr); placed = true;
+        }
+      }
+      if (!placed) { var rg = document.createRange(); rg.selectNodeContents(el); s2.addRange(rg); }
+    } catch (e) { }
     T('اكتب النص على المعاينة — Enter يثبّت، Esc يلغي');
   }
 
@@ -705,6 +737,19 @@
     };
   } catch (e) { }
 
+  /* Esc وقت الكتابة على المعاينة: البرنامج عنده معالج Escape في مرحلة الالتقاط
+     على document بيقفل لوحة الخصائص وبيمنع باقي المعالجات — فالمفتاح كان بيخرج
+     من الكتابة ويعتمد التعديل بدل ما يلغيه. بنمسكه على window (أول مرحلة) */
+  if (!window.__gtpEsc) {
+    window.__gtpEsc = 1;
+    window.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !inlineEl) return;
+      e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+      endInline(false);
+      T('اتلغى التعديل');
+    }, true);
+  }
+
   /* دبل كليك على النص في المعاينة = كتابة مباشرة فوق النص */
   function hookPreview() {
     var cvEl = document.getElementById('cv');
@@ -716,7 +761,7 @@
       e.preventDefault(); e.stopPropagation();
       closedFor = null;
       activate(true);
-      startInline(c);
+      startInline(c, { x: e.clientX, y: e.clientY });
     }, true);
   }
 
