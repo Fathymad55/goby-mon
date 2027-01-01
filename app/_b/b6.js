@@ -6253,9 +6253,13 @@ try{window.gmAutoLevel=gmAutoLevel}catch(e){}
  const el=document.getElementById("insp");if(!el||document.getElementById("fx_gain"))return;
  const wrap=document.createElement("div");wrap.innerHTML=fxCard(c);el.prepend(wrap.firstChild);
  const box=el.querySelector(".ds-card");
- c.p.fx=fxNorm(c.p.fx);
+ /* القراءة مش كتابة: الكارت بيعرض fxNorm في fxCard، ومش من حقه يحط
+    سلسلة معالجة كلها أصفار على الكليب لمجرد إن لوحة الخصائص اترسمت —
+    ده كان بيسجّل خطوة تراجع وهمية بعد أي اختيار لكليب صوت. */
+ const _fx0=fxNorm(c.p.fx);
  el.querySelectorAll(".ds-card input[type=range]").forEach(inp=>{
   inp.oninput=e=>{const k=e.target.dataset.k,u=e.target.dataset.u,v=+e.target.value;
+   if(!c.p.fx)c.p.fx=_fx0;
    c.p.fx[k]=v;const lab=el.querySelector("#fxv_"+k);if(lab)lab.textContent=FXFMT(k,v,u);
    delete c._fxbuf;c._fxkey=null;
    /* من غير كده المعاينة تفضل على البافر الجاف لحد ما المستخدم يدوس «تطبيق» */
@@ -6264,7 +6268,7 @@ try{window.gmAutoLevel=gmAutoLevel}catch(e){}
  el.querySelector("#fxGo").onclick=async()=>{
   const m=el.querySelector("#fxMsg");m.textContent="بحسب…";
   try{MODS.wake("tone")}catch(e){}
-  const r=await fxApply(c);m.textContent=r?(fxCount(c.p.fx)+" معالج متطبّق على المعاينة والتصدير"):"مفيش معالجة محددة";
+  const r=await fxApply(c);m.textContent=r?(fxCount(c.p.fx||_fx0)+" معالج متطبّق على المعاينة والتصدير"):"مفيش معالجة محددة";
   insp();req();
  };
  el.querySelector("#fxClr").onclick=()=>{c.p.fx=Object.assign({},FXDEF);delete c._fxbuf;c._fxkey=null;insp();req()};
