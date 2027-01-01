@@ -81,7 +81,66 @@ const lastClip=r720.clips[r720.clips.length-1];
 ok(lastClip.start>=r480.projectEnd-0.05,'«آخر المشروع» بينزل بعد نهاية الكل ('+lastClip.start+' >= '+r480.projectEnd.toFixed(2)+')');
 ok(/7\d\d×720|720/.test(r720.statusWhile),'سطر الحالة بيقول المقاس الحقيقي ('+r720.statusWhile+')');
 
-/* ٤) بيانات آخر تسجيل فيها الملفات */
+/* ٤) رياضيات المنطقة: مستطيل عادي، بره الشاشة، صغير جدًا، مقاس فردي */
+const rg=await page.evaluate(()=>{
+  try{
+  const P=GMREC.regionPx;
+  return {
+    normal:P({x:.25,y:.25,w:.5,h:.5},1920,1080),
+    out:P({x:.8,y:.8,w:.5,h:.5},1920,1080),
+    tiny:P({x:.5,y:.5,w:.005,h:.005},1920,1080),
+    odd:P({x:0,y:0,w:0.3001,h:0.3001},1000,1000),
+    zero:P({x:0,y:0,w:0,h:0},1920,1080),
+    neg:P({x:-.5,y:-.5,w:.4,h:.4},1920,1080),
+    exact:P({x:0,y:0,w:1,h:1},1920,1080)
+  };
+  }catch(e){ return {err:String(e&&e.message||e)} }
+});
+ok(!rg.err,'دالة رياضيات المنطقة موجودة ('+(rg.err||'ok')+')');
+if(rg.err){ rg.normal=rg.out=rg.tiny=rg.odd=rg.zero=rg.neg=rg.exact={ok:false,w:0,h:0,x:0,y:0}; }
+ok(rg.normal.ok&&rg.normal.w===960&&rg.normal.h===540,'منطقة عادية: ٥٠٪ من 1920×1080 = '+rg.normal.w+'×'+rg.normal.h);
+ok(rg.exact.ok&&rg.exact.w===1920&&rg.exact.h===1080,'منطقة = الشاشة كلها بتطلع بالمقاس الكامل');
+ok(rg.out.ok&&rg.out.x+rg.out.w<=1920&&rg.out.y+rg.out.h<=1080,'السحب لبره الشاشة بيتقصّ جوه الكادر ('+rg.out.x+'+'+rg.out.w+')');
+ok(!rg.tiny.ok&&rg.tiny.why==='small','المنطقة الصغيرة جدًا بترفض');
+ok(!rg.zero.ok,'مساحة صفر بترفض');
+ok(rg.neg.ok&&rg.neg.x===0&&rg.neg.y===0,'الإحداثيات السالبة بتتظبط على صفر');
+ok(rg.odd.ok&&rg.odd.w%2===0&&rg.odd.h%2===0,'المقاس الفردي بيتقرّب لزوجي ('+rg.odd.w+'×'+rg.odd.h+')');
+
+/* ٥) رسالة رفض الصلاحية عربية ومفهومة */
+const msgs=await page.evaluate(()=>{try{return {screen:GMREC.denyMsg('screen'),mic:GMREC.denyMsg('mic')}}catch(e){return {screen:'',mic:''}}});
+ok(/ويندوز/.test(msgs.screen)&&!/[A-Za-z]{6,}/.test(msgs.screen),'رسالة رفض الشاشة عربية وفيها خطوة واضحة ('+msgs.screen.slice(0,40)+'…)');
+ok(/مايك/.test(msgs.mic)&&/ويندوز/.test(msgs.mic),'رسالة المايك بتقول يعمل إيه ('+msgs.mic.slice(0,40)+'…)');
+
+/* ٦) تسجيلين في نفس الثانية: الأسماء لازم تختلف */
+const same=await page.evaluate(async()=>{
+  const RealDate=window.Date;
+  const FIXED=1767225600000;
+  function FakeDate(...a){ return a.length?new RealDate(...a):new RealDate(FIXED); }
+  FakeDate.prototype=RealDate.prototype; FakeDate.now=()=>FIXED; FakeDate.parse=RealDate.parse; FakeDate.UTC=RealDate.UTC;
+  window.Date=FakeDate;
+  const rec=async(secs)=>{
+    const p=document.getElementById('gmrP');
+    const m=[...p.querySelectorAll('.gmr-modes button')].find(b=>/كاميرا|Camera/.test(b.textContent));if(m)m.click();
+    await new Promise(r=>setTimeout(r,400));
+    const cd=p.querySelector('#gmrCdOn'); if(cd&&cd.checked)cd.click();
+    const before=S.clips.length;
+    p.querySelector('.gmr-go').click();
+    const st=()=>((document.querySelector('#gmrSt')||{}).textContent||'');
+    let w=0;while(w<8000&&!/بيسجّل|Recording…/.test(st())){await new Promise(r=>setTimeout(r,80));w+=80}
+    await new Promise(r=>setTimeout(r,secs*1000));
+    GMREC.stop();
+    let w2=0;while(w2<12000&&S.clips.length===before){await new Promise(r=>setTimeout(r,150));w2+=150}
+    return S.clips.slice(-2).map(c=>c.name||'');
+  };
+  const a=await rec(1); const b=await rec(1);
+  window.Date=RealDate;
+  return {a,b};
+});
+const namesA=same.a.filter(Boolean), namesB=same.b.filter(Boolean);
+ok(namesA.length>0&&namesB.length>0,'التسجيلين اتنفذوا ('+namesA.join(',')+' / '+namesB.join(',')+')');
+ok(namesA.every(n=>namesB.every(m=>m!==n)),'نفس الثانية: أسماء الملفات مختلفة بين التسجيلين');
+
+/* ٧) بيانات آخر تسجيل فيها الملفات */
 const lastInfo=await page.evaluate(()=>{const L=GMREC.last;return L?{dur:L.dur,n:(L.files||[]).length,names:(L.files||[]).map(f=>f.name)}:null});
 ok(!!lastInfo&&lastInfo.n>=2,'بيانات آخر تسجيل فيها الملفات ('+(lastInfo?lastInfo.n:0)+')');
 

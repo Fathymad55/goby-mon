@@ -92,7 +92,10 @@ function createWin(){
 }
 app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((wc,permission,cb)=>{
-    if(["local-fonts","font-access","clipboard-read","media"].includes(permission))return cb(true);
+    /* display-capture وأخواتها: الهاندلر بتاع التسجيل (rec-main.js) بيسمح بيها،
+       بس هو بيتركّب بعد ده بـtick — فلو الترتيب اتغيّر لأي سبب، الصلاحية دي
+       لازم تكون مسموحة هنا كمان عشان تسجيل الشاشة ما يقعش بحجة الإذن. */
+    if(["local-fonts","font-access","clipboard-read","media","display-capture","audioCapture","videoCapture"].includes(permission))return cb(true);
     cb(false);
   });
   buildMenu();

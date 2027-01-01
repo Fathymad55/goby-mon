@@ -82,7 +82,7 @@
     on: false, paused: false, stopping: false,
     recs: [], t0: 0, pausedMs: 0, pauseAt: 0, timer: 0, tickAt: 0,
     streams: [], micStream: null, meterCtx: null, meterRAF: 0,
-    camPrev: null, last: null, lastSet: null
+    camPrev: null, last: null, lastSet: null, usedNames: {}
   };
   var LS = "gmRecPrefs";
   function loadPrefs() {
@@ -500,6 +500,31 @@
 
   /* منطقة من الشاشة: بنقص الجزء المطلوب على كانفس كل فريم، والمسجّل بياخد
      مسار الكانفس. المخرج نفس مسار webm العادي فالتحميل والمدة زي أي تسجيل. */
+  /* رياضيات المنطقة: كسور (0..1) + مقاس المصدر → مستطيل بالبكسل.
+     - بتقصّ أي جزء بره الكادر
+     - بتقرّب لعرض/ارتفاع زوجي (مقاييس فردية بتكسر بعض المشغّلات والتصدير)
+     - بترفض أي مساحة أصغر من الحد الأدنى بدل ما تسجّل شريط ١٦ بكسل
+     دالة نقية عشان تتفحص لوحدها. */
+  function regionPx(rg, sw, sh, opt) {
+    var o = opt || {}, minW = o.minW || 32, minH = o.minH || 32;
+    sw = Math.max(1, Math.round(+sw || 0)); sh = Math.max(1, Math.round(+sh || 0));
+    rg = rg || {};
+    var x = clamp(+rg.x || 0, 0, 1), y = clamp(+rg.y || 0, 0, 1);
+    var w = clamp(+rg.w || 0, 0, 1), h = clamp(+rg.h || 0, 0, 1);
+    if (x + w > 1) w = 1 - x;
+    if (y + h > 1) h = 1 - y;
+    var sx = Math.round(x * sw), sy = Math.round(y * sh);
+    var pw = Math.round(w * sw), ph = Math.round(h * sh);
+    if (sx + pw > sw) pw = sw - sx;
+    if (sy + ph > sh) ph = sh - sy;
+    if (sx < 0) { sx = 0; }
+    if (sy < 0) { sy = 0; }
+    pw -= pw % 2; ph -= ph % 2;
+    var why = "";
+    if (pw < minW || ph < minH) why = "small";
+    return { ok: !why, why: why, x: sx, y: sy, w: Math.max(0, pw), h: Math.max(0, ph) };
+  }
+
   function regionCanvas(screenS, fullOnly) {
     /* منطقة مخصصة، أو الكادر كله مصغّر للدقة المطلوبة.
        fullOnly = للكاميرا: بنصغّر الكادر كله ومش بناخد منطقة الشاشة. */
@@ -508,9 +533,8 @@
     var vt = screenS.getVideoTracks()[0]; if (!vt) return null;
     var st = (vt.getSettings && vt.getSettings()) || {};
     var sw = st.width || 1920, sh = st.height || 1080;
-    var cx = Math.max(0, Math.round(rg.x * sw)), cy = Math.max(0, Math.round(rg.y * sh));
-    var cw = Math.max(16, Math.round(rg.w * sw)), ch = Math.max(16, Math.round(rg.h * sh));
-    if (cx + cw > sw) cw = sw - cx; if (cy + ch > sh) ch = sh - cy;
+    var rp = regionPx(rg, sw, sh, { minW: 16, minH: 16 });
+    var cx = rp.x, cy = rp.y, cw = Math.max(16, rp.w), ch = Math.max(16, rp.h);
     var k = Math.min(1, 1920 / cw);   /* ما نكبّرش الملف بلا داعي */
     if (rbH && ch) k = Math.min(k, rbH / ch);
     var cv = document.createElement("canvas");
@@ -527,9 +551,8 @@
       try {
         if (v.readyState >= 2) {
           var vw = v.videoWidth || sw, vh = v.videoHeight || sh;
-          var sx = Math.max(0, Math.round(rg.x * vw)), sy = Math.max(0, Math.round(rg.y * vh));
-          var sww = Math.max(16, Math.round(rg.w * vw)), shh = Math.max(16, Math.round(rg.h * vh));
-          if (sx + sww > vw) sww = vw - sx; if (sy + shh > vh) shh = vh - sy;
+          var rp2 = regionPx(rg, vw, vh, { minW: 16, minH: 16 });
+          var sx = rp2.x, sy = rp2.y, sww = Math.max(16, rp2.w), shh = Math.max(16, rp2.h);
           var kk = Math.min(1, 1920 / sww);
           if (rbH && shh) kk = Math.min(kk, rbH / shh);
           var W = Math.max(2, Math.round(sww * kk)), H = Math.max(2, Math.round(shh * kk));
@@ -599,6 +622,14 @@
           var w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
           a = null; ov.classList.remove("drag");
           if (w < .02 || h < .02) return;   /* دوسة غلط مش سحب */
+          /* أصغر من الحد الأدنى بالبكسل: بنقولها ونخلي المستخدم يسحب تاني
+             بدل ما نسجّل شريط رفيع مكانش قصده */
+          var chk = regionPx({ x: x1, y: y1, w: w, h: h }, vv.videoWidth || 1, vv.videoHeight || 1);
+          if (!chk.ok) {
+            var hn = ov.querySelector(".hint");
+            if (hn) hn.textContent = T("المنطقة صغيرة جدًا — اسحب مستطيل أكبر", "Area too small - drag a bigger box");
+            return;
+          }
           fin({ x: +x1.toFixed(4), y: +y1.toFixed(4), w: +w.toFixed(4), h: +h.toFixed(4) });
         });
         setTimeout(function () { try { vv.play().catch(function () { }); } catch (e) { } }, 120);
@@ -624,6 +655,16 @@
     return r;
   }
 
+  /* رسالة واضحة بدل خطأ إنجليزي خام */
+  function denyMsg(what) {
+    if (what === "screen") return T(
+      "صلاحية تسجيل الشاشة مرفوضة. افتح إعدادات ويندوز → الخصوصية → تسجيل الشاشة وفعّلها للبرنامج، أو سجّل نافذة واحدة بدل الشاشة.",
+      "Screen recording permission was refused. Open Windows settings > Privacy > Screen recording and turn it on for the app, or record a single window instead.");
+    if (what === "mic") return T(
+      "المايك مش متاح أو مرفوض. اختار مايك من القايمة، واتأكد من إعدادات ويندوز → الخصوصية → المايك إنه مسموح للبرنامج.",
+      "The microphone is unavailable or refused. Pick a microphone from the list and allow the app in Windows settings > Privacy > Microphone.");
+    return "";
+  }
   function badName(e) {
     var n = (e && e.name) || "";
     if (n === "NotAllowedError") return T("الإذن مرفوض", "permission denied");
@@ -791,7 +832,7 @@
         R.streams.push(screenS);
       }
     } catch (e) {
-      problems.push(T("الشاشة: ", "Screen: ") + badName(e));
+      problems.push(T("الشاشة: ", "Screen: ") + ((e && (e.name === "NotAllowedError" || e.name === "SecurityError")) ? denyMsg("screen") : badName(e)));
     }
     try {
       if (wantCam) { camS = await getCam(); R.streams.push(camS); }
@@ -801,7 +842,7 @@
     try {
       if (wantMic) { micS = await getMic(); R.streams.push(micS); }
     } catch (e) {
-      problems.push(T("المايك: ", "Mic: ") + badName(e));
+      problems.push(T("المايك: ", "Mic: ") + ((e && (e.name === "NotAllowedError" || e.name === "NotFoundError")) ? denyMsg("mic") : badName(e)));
     }
 
     if (!screenS && !camS && !micS) {
@@ -1018,7 +1059,7 @@
     dur = Math.max(0.3, +dur || 0);
 
     var stampNow = stamp();
-    var metas = [], used = {};
+    var metas = [], used = R.usedNames;
     recs.forEach(function (r) {
       var blob;
       try { blob = new Blob(r.chunks, { type: (r.chunks[0] && r.chunks[0].type) || (r.kind === "video" ? "video/webm" : "audio/webm") }); }
@@ -1249,6 +1290,7 @@
 
   window.GMREC = {
     open: openPanel, close: closePanel, toggle: togglePanel,
+    regionPx: regionPx, denyMsg: denyMsg,
     start: startRec, stop: stopRec, pause: pauseRec, resume: resumeRec,
     moveLast: moveSet, state: R,
     get last() { return R.last; }
