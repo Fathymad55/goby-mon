@@ -294,7 +294,7 @@
     }
 
     /* تسجيل خطوة لو الحالة اتغيّرت فعلاً */
-    function commit(auto) {
+    function commit(auto, label) {
       if (busy) return false;
       /* وقت الإفلات (وبعد تحميل ملف الخامات) الحالة بتتغيّر كذا مرة: العنصر بيتضاف،
          بعدين بياخد مساره ووقته، بعدين المصغّرات والكاش. كل ده خطوة واحدة للمستخدم،
@@ -307,7 +307,7 @@
       var o = snapObj(); if (!o) return false;
       var j = JSON.stringify(o), kk = keyOf(o);
       if (idx >= 0 && keys[idx] === kk) return false;
-      var lab = idx >= 0 ? diffLabel(states[idx], j) : 'بداية';
+      var lab = label ? String(label) : (idx >= 0 ? diffLabel(states[idx], j) : 'بداية');
       if (idx < states.length - 1) { states.length = idx + 1; keys.length = idx + 1; labels.length = idx + 1; stamps.length = idx + 1; }
       states.push(j); keys.push(kk); labels.push(lab); stamps.push(Date.now()); idx = states.length - 1;
       trim(); paintBtns();
@@ -1182,7 +1182,7 @@
   /* ================= 11) الواجهة البرمجية للاختبار ================= */
   window.GMKEYS = {
     keys: KEYS, hist: HIST, versions: VER, open: openPanel, close: closeWin,
-    commit: function () { return HIST.commit(); }, undo: function () { return HIST.undo(); },
+    commit: function (a, l) { return HIST.commit(a, l); }, undo: function () { return HIST.undo(); },
     redo: function () { return HIST.redo(); }, comboOf: comboOf, pretty: pretty, commands: CMD,
     state: function () { return HIST.info(); }
   };
