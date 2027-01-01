@@ -4819,7 +4819,12 @@ function buildGrid(){const g=$("#grid");g.innerHTML="";try{g.classList.toggle("f
   try{if(!S.playing)play()}catch(e){}
   toast(done.kind==="cut"?(done.exact?"الانتقال اتحط على نقطة القطع":"الانتقال اتحط على أقرب نقطة قطع "+fmt(done.t)):(done.kind==="out"?"انتقال خروج على الكليب":"انتقال دخول على الكليب"));
 })}
- if(tab==="filt"){for(const k in FILT)add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();try{histCommit()}catch(e){};toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))});if(g.lastElementChild)g.lastElementChild.dataset.tr=k}
+ if(tab==="filt"){for(const k in FILT){const _nd=add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1].replace(/(\d+)px/,(m,a)=>a/4+"px");x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx")return toast("اختار عنصر الأول");const cur=(c.filt&&c.filt!=="none")?c.filt:null;if(k==="none"&&!cur)return toast("مفيش فلتر متطبّق أصلاً — الفلتر الحالي: بدون");c.filt=k;insp();req();try{histCommit()}catch(e){};toast(k==="none"?"اتشال الفلتر":("فلتر: "+FILT[k][0]))});
+  /* data-tr بتتكتب لكل بلاطة جوه اللوب. قبل كده كانت بعد اللوب وبرّه نطاق k
+     (const في for-in)، فكانت بترمي ReferenceError: k is not defined وبتوقف
+     بناء تاب الفلاتر في نصه — وده اللي كان بيوقع مسار السحب. */
+  if(_nd)_nd.dataset.tr=k;}
+ }
  if(tab==="wb"){wbPanel(add,g)}
  /* خلصنا بناء الشبكة: شغّل رسم المصغّرات المؤجّل */
  try{setTimeout(function(){if(_thumbQ&&_thumbQ.length)_thumbFlush();else _thumbQ=null},0)}catch(e){}
