@@ -1329,7 +1329,10 @@
   function selC(){ try{ return (typeof sel==='function')?sel():null }catch(e){ return null } }
   function prop(){ for(var i=0;i<PROPS.length;i++) if(PROPS[i][0]===cur) return PROPS[i]; return PROPS[0] }
   function baseVal(c,k){ try{ return kfVal(c,k,0) }catch(e){ return 0 } }
-  function arr(c,make){ c.kf=c.kf||{}; if(!c.kf[cur]&&make){ c.kf[cur]=[[0,baseVal(c,cur)],[c.dur,baseVal(c,cur)]] } return c.kf[cur]||[] }
+  /* القراءة ما تكتبش: arr(c,false) بتتنادى من draw() في كل فريم، وكانت بتحط كائن kf
+     فاضي على الكليب المحدد أول ما اللوحة ترسم — من غير أي تعديل من المستخدم. الحالة
+     بتتغيّر، ومراقب التراجع بياخد خطوة زيادة اسمها «خصائص» وهي مفيش حاجة اتعملت. */
+  function arr(c,make){ if(!c.kf&&!make) return []; c.kf=c.kf||{}; if(!c.kf[cur]&&make){ c.kf[cur]=[[0,baseVal(c,cur)],[c.dur,baseVal(c,cur)]] } return c.kf[cur]||[] }
   function clampN(v,a,b){ return Math.max(a,Math.min(b,v)) }
   function px2t(x,c){ var r=cv.getBoundingClientRect(); return clampN((x-r.left)/r.width,0,1)*c.dur }
   function px2v(y){ var r=cv.getBoundingClientRect(), P=prop(); var f=clampN((y-r.top)/r.height,0,1); return P[3]-(P[3]-P[2])*f }
