@@ -65,6 +65,10 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 #grid>.stkCap{transform:translateZ(0)}
 #grid>.stkCap::before{content:'';position:absolute;left:-300px;right:-300px;top:-2px;bottom:-2px;background:var(--p1,#1d2024);z-index:-1;pointer-events:none}
 #grid>.stkTop::before{top:-10px}
+/* شريط أقسام الخامات (.stkHead) طوله ٥٥٣px (البحث + كل الأقسام) وكان sticky،
+   فكان بيركن فوق شريط المكتبة وبيغطي البلاطات كلها. بيتسكرول عادي مع المحتوى
+   عشان البلاطات تبان وتعدي تحت الهيدرز. */
+#grid>.stkHead{position:static!important}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
 #lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
 #lib #tabs .tgrpSolo.on{background:#6c8cff3d;border-color:#6c8cff99;color:#fff}
