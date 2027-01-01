@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.479";
+window.BUILD_VERSION="0.99.480";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -3614,9 +3614,7 @@ function scheduleRefit(){if(window.__REFIT_P)return;window.__REFIT_P=1;
     d.style.left=cL(c)+"px";d.style.width=Math.max(14,c.dur*S.zoom)+"px"});
    document.querySelectorAll("#lanes .ovl").forEach(function(o){o.remove()});
    const ru=document.getElementById("ruler");
-   if(ru){let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;const _rt=tlRTL();
-    for(let t=0;t<=S.dur+4;t+=step)rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(t)}px">${fmtS(t)}</div>`;
-    ru.innerHTML=rh;ru.style.width=W+"px"}
+   if(ru){ru.innerHTML=rulerTicksHTML();ru.style.width=W+"px"}
    _tlFullSig=tlStructSig();movePH();try{zwinRender()}catch(e){}
   }catch(e){try{buildTL()}catch(_){}}
  };
@@ -3708,9 +3706,7 @@ $("#names").querySelectorAll(".lnm").forEach(sp=>sp.ondblclick=e=>{e.stopPropaga
  lanes.innerHTML="";
  S.tracks.forEach(tr=>{const ln=document.createElement("div");ln.className="lane";ln.dataset.k=tr.k;ln.dataset.id=tr.id;ln.style.height=tlH(tr)+"px";lanes.appendChild(ln);fillLane(ln,tr)});
  // ruler
- let rh="";const step=S.zoom>=120?.5:S.zoom>=50?1:S.zoom>=30?2:5;
- const _rt=tlRTL();for(let s=0;s<=S.dur+4;s+=step){rh+=`<div class="tick${_rt?" rt":""}" style="left:${tX(s)}px">${fmtS(s)}</div>`}
- $("#ruler").innerHTML=rh;$("#ruler").style.width=W+"px";
+ $("#ruler").innerHTML=rulerTicksHTML();$("#ruler").style.width=W+"px";
  $("#cnt").textContent=S.clips.length+" عنصر";movePH();try{zwinRender()}catch(e){}
 try{_tlFullSig=tlStructSig()}catch(e){}
 }
@@ -3844,6 +3840,23 @@ function paintClipNow(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}
  if(cv.parentNode===d){c._pc=cv;c._pcSig=_sig}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
+/* خطوات المسطرة: المسافة بين أي علامتين لازم تكفي عرض النص بتاعها.
+   الخطوات القديمة (٠٫٥/١/٢/٥) ما كانتش بتاخد عرض النص في الحساب، فعند الزوم الصغير
+   (وضع «ملء العرض» في مشروع ٦:٢٧ = ٣٪) العلامات كانت تتراكب فوق بعضها وتطلع كتلة
+   حروف مش مقروءة بدل أوقات. دلوقتي بنختار أول خطوة مسافتها على الشاشة تكفي النص. */
+const RULER_STEPS=[.5,1,2,3,5,10,15,20,30,60,120,300,600,900,1800,3600];
+const RULER_MIN_PX=48;
+function rulerStep(){
+ const z=+S.zoom||1;
+ for(let i=0;i<RULER_STEPS.length;i++)if(RULER_STEPS[i]*z>=RULER_MIN_PX)return RULER_STEPS[i];
+ return RULER_STEPS[RULER_STEPS.length-1];
+}
+function rulerTicksHTML(){
+ const step=rulerStep(),rt=tlRTL(),end=(+S.dur||0)+4;
+ let h="";
+ for(let s=0;s<=end+1e-6;s+=step)h+='<div class="tick'+(rt?" rt":"")+'" style="left:'+tX(s)+'px">'+fmtS(s)+"</div>";
+ return h;
+}
 /* عنوان الكليب على التايم لاين: أداة الاستوديو (كارت/غيرها) بتاخد عنوانها العربي
    من إعدادات الأداة المحفوظة مع الكليب، زي ما كليب النص بياخد نصه. لو العنوان فاضي
    بنقع على الكابشن ثم السطر، وآخر حل اسم الأداة — عشان الكليب ما يبقاش «ميديا» مبهمة. */
@@ -6960,7 +6973,33 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: تف
 try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)} console.log('[EXP] after expStart');
  if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير ما قدرش يبدأ (تهيئة طويلة) — اتلغى. جرّب مشروع أقصر أو ملف أصغر.";throw new Error("export start timeout")}
  EXPSESS=__ses;if(!EXPSESS)return false;
- return await expRun(EXPSESS);
+ try{return await expRun(EXPSESS)}
+ catch(e){
+  /* مشفّر الجهاز علّق أثناء الترميز نفسه (مش في الفحص): بنعيد التصدير مرة واحدة
+     بالمشفّر البرمجي بدل ما نقف ونستنى المستخدم يفهم رسالة خطأ. */
+  if(String((e&&e.message)||e)==="__ENCSTALL"&&!window.__forceSoftEnc&&!window.__EXPCANCEL){
+   window.__forceSoftEnc=1;
+   try{toast("مشفّر الجهاز علّق عند فريم "+(window.__ENCSTALL||"?")+" — التصدير هيكمّل بالمشفّر البرمجي")}catch(_){}
+   try{const b2=document.getElementById("exSt");if(b2)b2.textContent="مشفّر الجهاز علّق عند فريم "+(window.__ENCSTALL||"?")+" — إعادة التصدير بالمشفّر البرمجي"}catch(_){}
+   /* تنظيف المحاولة المعلّقة قبل إعادة التصدير: مشفّر واقف + مدخلات mediabunny مفتوحة
+      + هدف قرص شغال = التصدير التاني بيمشي أبطأ ٣٠ مرة (اتقاس 878 مللي/فريم بدل ٢٧).
+      وكل حاجة هنا بسقف زمني عشان ما نعلّقش في التنظيف نفسه. */
+   try{
+    if(EXPSESS){
+     if(EXPSESS.ve){try{await withT(Promise.resolve(EXPSESS.ve.close()),3000,null)}catch(_){}}
+     if(EXPSESS.mb){for(const st of EXPSESS.mb.values()){try{if(st.input&&typeof st.input.dispose==="function")st.input.dispose()}catch(_){}}}
+     try{if(EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")await withT(EXPSESS.dsk.abort(),3000,null)}catch(_){}
+    }
+   }catch(_){}
+   try{await withT(EXPS.clear(),4000,null)}catch(_){}
+   EXPSESS=null;EXPPAUSED=null;
+   const s2=await expStart(norm);
+   if(!s2)return false;
+   EXPSESS=s2;
+   return await expRun(s2);
+  }
+  throw e;
+ }
 }
 /* ===== فحص قبل التصدير (preflight) — ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك ===== */
 window.gmPreflight=async function(){
@@ -7086,9 +7125,17 @@ async function mbPrep(){
   return map.size?map:null;
  }catch(e){try{console.warn("mbPrep failed",e)}catch(_){}return null}
 }
+/* سقف زمني لأي await ممكن يعلّق: بيرجّع العلامة بدل ما يفضل مستني للأبد */
+function withT(p,ms,mark){let tm=null;return Promise.race([Promise.resolve(p),new Promise(r=>{tm=setTimeout(()=>r(mark),ms)})]).finally(()=>{try{clearTimeout(tm)}catch(e){}}) }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
- X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
+ /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
+    الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
+    ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
+ /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
+    الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
+    ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
+ X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
@@ -7118,7 +7165,11 @@ async function expRun(X){
         الزمن بنحتفظ بيه للفريم الجاي بدل ما نرميه. */
      if(st.pending&&st.pending.timestamp<=want+0.001){st.last=st.pending;st.pending=null}
      while(!st.last||st.last.timestamp<want-0.001){
-      const n=await st.it.next();if(n.done)break;
+      /* سقف على فك الفريم: لو المفكّك علّق (ملف كبير على قرص بطيء أو مقبض اتقفل)
+         ما نستناش للأبد — بنشيل الكليب من مسار mediabunny ونكمّل بمسار الـseek. */
+      const n=await withT(st.it.next(),20000,"__DECSTALL");
+      if(n==="__DECSTALL"){try{X.mb.delete(c.id)}catch(e){};try{console.log("[exp] decode stall clip "+c.id+" -> seek path")}catch(e){};break}
+      if(!n||n.done)break;
       if(n.value.timestamp>want+0.001){st.pending=n.value;break}
       st.last=n.value;
      }
@@ -7134,7 +7185,7 @@ async function expRun(X){
       بتخلي كل فريم مصدر يتعرض مرة واحدة وبالترتيب. */
    const seekT=want+1e-3;
    if(Math.abs(v.currentTime-seekT)>.0005||(i===0&&v.currentTime<.001)){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=seekT;setTimeout(f,1500)})}}
-  if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
+  if(window.STC_CARD_PRIME){await withT(window.STC_CARD_PRIME(t),20000,null)}
   /* فريم مقاوم للفشل: بنحاول 3 مرات بتأخير متزايد، ولو فشل برضه بنتخطاه ونسجّله
      بدل ما التصدير كله يقع. الفريم المتخطّى بيتسجل في __EXPSKIP وفي ملخص التصدير. */
   let __fok=false,__ferr=null;
@@ -7146,10 +7197,20 @@ async function expRun(X){
     let fr=null;
     try{fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});X.ve.encode(fr,{keyFrame:kf||__ft>0})}
     finally{try{if(fr)fr.close()}catch(e){}}
-    while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
+    /* الطابور ما ينفعش يستنى للأبد: مشفّر معلّق (درايفر NVENC/QSV/AMF على ويندوز)
+       كان بيخلي الحلقة واقفة عند فريم واحد للأبد من غير أي رسالة، و«إلغاء» ما كانش
+       بيشتغل لأنه بيتفحص برّه الحلقة دي. دلوقتي: إلغاء + خطأ المشفّر + سقف ١٥ ثانية
+       وبعدها إعادة تصدير تلقائية بالمشفّر البرمجي. */
+    let __wq=0;
+    while(X.ve.encodeQueueSize>6){
+     if(window.__EXPCANCEL)return await exCancelRun(X);
+     if(X.err){const _e=X.err;X.err=null;throw _e}
+     if(++__wq>7500){window.__ENCSTALL=i+1;throw new Error("__ENCSTALL")}
+     await new Promise(r=>setTimeout(r,2))
+    }
     if(X.err){const e=X.err;X.err=null;throw e}
     __fok=true;
-   }catch(e){__ferr=e}
+   }catch(e){/* تعليق المشفّر مش فريم بايظ: ما يتغطاش بإعادة المحاولة، لازم يطلع برّه */if(String((e&&e.message)||e)==="__ENCSTALL")throw e;__ferr=e}
   }
   if(!__fok){
    X.skipped=(X.skipped||0)+1;
@@ -7157,7 +7218,7 @@ async function expRun(X){
    expStage("frame-skipped "+i);
    if(X.skipped>Math.max(5,Math.floor(total*.1)))throw new Error("التصدير فشل في "+X.skipped+" فريم من "+total+" — آخر خطأ: "+String((__ferr&&__ferr.message)||__ferr));
   }
-  if(i%3===0||i===total-1){const e2=expEta(i+1,total,X.t00);expBarSet((i+1)/total);
+  if(i%3===0||i===total-1){const e2=expEta(i+1,total,X.tf0||X.t00);expBarSet((i+1)/total);
    expProg("فريم "+(i+1)+" / "+total+" • "+Math.round((i+1)/total*100)+"% • فاضل ≈ "+expFmtT(e2.left)+" • "+Math.round(e2.per)+" مللي/فريم")}
   /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
@@ -7963,21 +8024,28 @@ setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.
 // ================= تايم لاين: زووم حر + ارتفاع المسارات + موجات الصوت =================
 function tlH(tr){return Math.max(40,Math.min(140,(tr&&tr.h)||44))}
 function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
- const total=Math.max(S.dur+4,1),vw=sc.clientWidth/S.zoom,a=sc.scrollLeft/S.zoom;
- const need=total*S.zoom>sc.clientWidth+6;w.style.display=need?"block":"none";if(!need)return;
+ /* شريط الزوم الأزرق اللي فوق التايم لاين: كان بيتحسب من (مدة المشروع+٤)×الزوم مش من
+    عرض المحتوى الحقيقي، فكان بيطلع دايمًا في وضع «ملء العرض» — اللي مفيش فيه أي تمرير
+    أفقي أصلاً — بعرض شبه كامل، فيبان كأنه شريط تحميل واقف ويرتعش مع كل إعادة بناء.
+    دلوقتي بيطلع بس لما يكون فيه محتوى أوسع من الشاشة فعلاً، وأبعاده من scrollWidth
+    وscrollLeft الحقيقيين، فمفيش أي تقدير يتحرك من نفسه. */
+ const cw=sc.clientWidth||0,sw=sc.scrollWidth||0;
+ const need=cw>0&&sw>cw+6;w.style.display=need?"block":"none";if(!need)return;
  let zw=w.querySelector(".zw");if(!zw){w.innerHTML='<div class="zw"><i class="l"></i><i class="r"></i></div>';zw=w.querySelector(".zw")}
- const wd=Math.max(4,Math.min(100,vw/total*100)),l=Math.max(0,Math.min(100-wd,a/total*100));
+ const view=Math.max(0,Math.min(tlViewLeft(),sw-cw));
+ const wd=Math.max(4,Math.min(100,cw/sw*100)),l=Math.max(0,Math.min(100-wd,view/sw*100));
  zw.style.left=l+"%";zw.style.width=wd+"%"}
 {const w=document.getElementById("zwin");
  if(w){w.addEventListener("pointerdown",e=>{
-  const r=w.getBoundingClientRect(),total=Math.max(S.dur+4,1);
+  const r=w.getBoundingClientRect(),sw=Math.max(sc.scrollWidth,1),z0=S.zoom,vw=sc.clientWidth;
+  const total=Math.max(sw/z0,1),s0=tlViewLeft();
   const mode=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
-  const x0=e.clientX,z0=S.zoom,s0=sc.scrollLeft,vw=sc.clientWidth,a0=s0/z0,b0=(s0+vw)/z0;let moved=false;
+  const x0=e.clientX,a0=s0/z0,b0=(s0+vw)/z0;let moved=false;
   try{w.setPointerCapture(e.pointerId)}catch(_e){}
   const mv=ev=>{moved=true;const dt=(ev.clientX-x0)/r.width*total;
-   if(mode==="m"){sc.scrollLeft=Math.max(0,(a0+dt)*S.zoom)}
-   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.fitTL=false;S.zoom=clamp(vw/(b0-na),1,300);sc.scrollLeft=na*S.zoom;buildTL()}
-   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.fitTL=false;S.zoom=clamp(vw/(nb-a0),1,300);sc.scrollLeft=a0*S.zoom;buildTL()}
+   if(mode==="m"){tlViewLeft(Math.max(0,(a0+dt)*S.zoom))}
+   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.fitTL=false;S.zoom=clamp(vw/(b0-na),1,300);buildTL();tlViewLeft(na*S.zoom)}
+   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.fitTL=false;S.zoom=clamp(vw/(nb-a0),1,300);buildTL();tlViewLeft(a0*S.zoom)}
    const zi=$("#zoom");if(zi)zi.value=S.zoom;zwinRender()};
   const up=()=>{w.removeEventListener("pointermove",mv);w.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}

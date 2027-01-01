@@ -7822,12 +7822,24 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
   lanes.querySelectorAll('.clip').forEach(x=>x.classList.toggle('sel',S.msel.includes(+x.dataset.id)));
   inspSoon();
   const els=set.map(x=>{const n=document.querySelector('.clip[data-id="'+x.id+'"]');return {c:x,el:n,s0:x.start,d0:x.dur}});
-  let _hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
   const _rtl=RTLD();
-  /* في العربي اليمين = بداية الكليب: نحدد المقبض من مكانه الفعلي على الشاشة */
-  if(_hc!=="m"){try{const _hr=e.target.getBoundingClientRect(),_cr=el.getBoundingClientRect();
-   const _right=Math.abs(_hr.left-_cr.left)>Math.abs(_hr.right-_cr.right);
-   _hc=_rtl?(_right?"l":"r"):(_right?"r":"l")}catch(_){_hc="m"}}
+  /* المقبض بيتحدد من مكان المؤشر على حرف الكليب، مش من العنصر اللي تحت الإيد: شارة
+     المؤثرات (fxb) والكانفس بيقعدوا فوق المقبض، فالسحب من الحرف كان بيحرّك الكليب
+     بدل ما يطوّله. حرف الكليب (±12px) بيكسب، وبعدها الكلاس، وبعدها نحدد الجهة من
+     الشاشة (في العربي اليمين = بداية الكليب). الكليب الأقصر من 36px بيتحرك عادي
+     عشان ما يبقاش فيه مكان للسحب. */
+  let _hc="m";
+  try{
+   const _cr=el.getBoundingClientRect(),_E=12;
+   const _nearL=Math.abs(e.clientX-_cr.left)<=_E,_nearR=Math.abs(_cr.right-e.clientX)<=_E;
+   const _cls=e.target.classList&&(e.target.classList.contains("l")||e.target.classList.contains("r"));
+   if((_nearL||_nearR||_cls)&&_cr.width>=36){
+    let _px=e.clientX;
+    if(!_nearL&&!_nearR){const _hr=e.target.getBoundingClientRect();_px=_hr.left+_hr.width/2}
+    const _right=Math.abs(_px-_cr.left)>Math.abs(_cr.right-_px);
+    _hc=_rtl?(_right?"l":"r"):(_right?"r":"l");
+   }
+  }catch(_){_hc=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m"}
   const mode=(set.length===1)?_hc:"m";
   const x0=e.clientX,y0=e.clientY,s0=c.start,d0=c.dur,sc0=sc.scrollLeft,src0=d0*(c.p.speed||1);let px=x0,py=y0,moved=false,raf=0,snapped=null,snapAnchor=null;snap();
   try{el.setPointerCapture(e.pointerId)}catch(_){}

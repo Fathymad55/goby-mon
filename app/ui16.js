@@ -438,8 +438,13 @@
       names.style.height = px; names.style.maxHeight = px; names.style.flex = "0 0 auto";
     }
     if (scroll.style.height !== px) {
-      scroll.style.height = px; scroll.style.maxHeight = px; scroll.style.flex = "0 0 auto";
+      scroll.style.height = px; scroll.style.maxHeight = px;
     }
+    /* التثبيت ده للارتفاع بس. flex:0 0 auto هنا كان بيخلّي #scroll يتوسّع بعرض
+       المحتوى بدل ما يقصّه، فـ scrollWidth كان بيساوي clientWidth في كل زوم و
+       scrollLeft واقف على صفر: التايم لاين ما كانش بيتنقّل أفقيًا أصلاً وكل حاجة
+       بعد حدود الشاشة كانت بتتقص. لازم يفضل عنصر flex عادي بعرض الشاشة. */
+    if (scroll.style.flex !== "1 1 0") scroll.style.flex = "1 1 0";
   }
   function hookSnapTL() {
     if (window.__ui16snap) return; window.__ui16snap = 1;
