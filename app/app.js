@@ -4532,7 +4532,13 @@ async function mbPrep(){
 function withT(p,ms,mark){let tm=null;return Promise.race([Promise.resolve(p),new Promise(r=>{tm=setTimeout(()=>r(mark),ms)})]).finally(()=>{try{clearTimeout(tm)}catch(e){}}) }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
- X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
+ /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
+    الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
+    ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
+ /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
+    الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
+    ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
+ X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
@@ -4615,7 +4621,7 @@ async function expRun(X){
    expStage("frame-skipped "+i);
    if(X.skipped>Math.max(5,Math.floor(total*.1)))throw new Error("التصدير فشل في "+X.skipped+" فريم من "+total+" — آخر خطأ: "+String((__ferr&&__ferr.message)||__ferr));
   }
-  if(i%3===0||i===total-1){const e2=expEta(i+1,total,X.t00);expBarSet((i+1)/total);
+  if(i%3===0||i===total-1){const e2=expEta(i+1,total,X.tf0||X.t00);expBarSet((i+1)/total);
    expProg("فريم "+(i+1)+" / "+total+" • "+Math.round((i+1)/total*100)+"% • فاضل ≈ "+expFmtT(e2.left)+" • "+Math.round(e2.per)+" مللي/فريم")}
   /* نفسح مهمة واحدة لكل فريم بدل كل 6 فريمات: الترميز مش محتاج التزامن ده،
      والفريم الواحد تحت 50 مللي، فمفيش مهمة طويلة تجمّد الواجهة */
