@@ -28,7 +28,7 @@ const errs=[];page.on('pageerror',e=>errs.push(String(e).slice(0,200)));
 await page.goto('http://127.0.0.1:8981/index.html',{waitUntil:'load',timeout:120000});
 await page.waitForFunction('window.S && window.buildTabs',{timeout:120000});
 await new Promise(r=>setTimeout(r,1200));
-await seedClips(page);
+await seedClips(page, ['text', 'shape', 'bg', 'fx', 'audio']);
 await new Promise(r=>setTimeout(r,600));
 await new Promise(r=>setTimeout(r,2600));
 const R=await page.evaluate(async()=>{
