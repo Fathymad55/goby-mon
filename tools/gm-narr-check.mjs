@@ -75,7 +75,14 @@ const ok = (cond, name, info) => { if (!cond) fail.push(name); return { name, pa
 
 await send('Page.navigate', { url: `http://127.0.0.1:${PORT}/index.html?nc=${Date.now()}` });
 for (let i = 0; i < 90; i++) { await new Promise(r => setTimeout(r, 500)); if (await ev('!!(window.S&&window.S.clips)') === true) break; }
+/* إعدادات محفوظة من تشغيل قديم بتخفي الافتراضي الجديد — بنمسحها وبنعيد التحميل
+   عشان الفحص يقيس اللي المستخدم بيشوفه أول مرة (عدّاد ٣ ومفيش مراجعة). */
+await ev("localStorage.removeItem('goby.narr17')");
+await send('Page.reload', { ignoreCache: true });
+for (let i = 0; i < 90; i++) { await new Promise(r => setTimeout(r, 500)); if (await ev('!!(window.S&&window.S.clips)') === true) break; }
 await new Promise(r => setTimeout(r, 2500));
+/* الافتراضي اللي المستخدم بيشوفه أول مرة — بنقيسه قبل أي فحص يغيّر الإعدادات */
+const DEF_CD = await ev('NARR17.ST.cd'), DEF_REV = await ev('NARR17.ST.review');
 
 const checks = [];
 
@@ -207,7 +214,62 @@ checks.push(ok(SC.dur >= 4.4 && SC.dur <= 5.4, 'وقف لوحده عند آخر 
 checks.push(ok(SC.t1 && !SC.t1.playing, 'المشروع وقف مع نهاية المشهد', { t1: SC.t1 }));
 await shot(path.join(OUT, 'narr-scene.png'));
 
-/* ---------- ٥) التصدير: الصوت المسجّل في الملف الناتج ---------- */
+/* ---------- ٥) العدّاد ٣-٢-١: على المعاينة، والتسجيل يبتدي بعده ---------- */
+R.cd = await ev(`(async()=>{
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  S.clips=[]; S.dur=20; S.t=2; S.zoom=100; S.fitTL=false; S.playing=false;
+  try{buildTL()}catch(e){}
+  NARR17.ST.play=true; NARR17.ST.cd=3; NARR17.ST.where='cursor'; NARR17.ST.norm=false;
+  NARR17.open(); await sleep(600);
+  const selCd=(document.querySelector('#nrOv #nrCD')||{}).value;
+  const revBox=document.querySelector('#nrOv #nrRev');
+  const rev=revBox?revBox.checked:null;
+  const t0=performance.now();
+  document.querySelector('#nrOv #nrGo').click();
+  const seen=[]; let overlay=null, boxDuring=null, startedAt=null;
+  for(let i=0;i<70;i++){
+    const el2=document.getElementById('nrCd'), n=document.querySelector('#nrCdNum');
+    const on=el2&&el2.classList.contains('on');
+    if(on&&n){
+      const tx=String(n.textContent||'').trim();
+      if(tx&&seen[seen.length-1]!==tx)seen.push(tx);
+      if(!overlay){
+        const r=el2.getBoundingClientRect(), p=document.getElementById('cv').getBoundingClientRect();
+        overlay={w:Math.round(r.width),h:Math.round(r.height),dx:Math.round(r.left-p.left),dy:Math.round(r.top-p.top),
+          cvW:Math.round(p.width),cvH:Math.round(p.height)};
+        boxDuring=getComputedStyle(document.querySelector('#nrOv #nrBox')).display;
+      }
+    }
+    const go=document.querySelector('#nrOv #nrGo');
+    if(go&&/وقّف/.test(go.textContent)&&startedAt==null)startedAt=Math.round(performance.now()-t0);
+    await sleep(90);
+    if(startedAt!=null)break;            /* خلص العدّ — منقيسش وقت إضافي مع التسجيل */
+  }
+  const floatDuring=getComputedStyle(document.querySelector('#nrOv #nrFloat')).display;
+  await sleep(1600);                       /* بنسجّل ~١.٦ث بعد ما العدّ خلص */
+  document.querySelector('#nrOv #nrFStop').click();
+  for(let i=0;i<80 && !S.clips.some(x=>x.type==='audio');i++) await sleep(150);
+  await sleep(700);
+  const clip=S.clips.find(x=>x.type==='audio');
+  return JSON.stringify({selCd,rev,seen,overlay,boxDuring,startedAt,floatDuring,
+    start:clip?+clip.start.toFixed(2):null,dur:clip?+clip.dur.toFixed(2):null,
+    selected:clip?String(S.sel)===String(clip.id):false,
+    msg:document.querySelector('#nrOv #nrMsg').textContent});
+})()`);
+const CD = JSON.parse(R.cd || '{}');
+checks.push(ok(DEF_CD === 3, 'العدّاد الافتراضي ٣ ثواني', { def: DEF_CD, ui: CD.selCd }));
+checks.push(ok(DEF_REV === false && CD.rev === false, 'المراجعة مقفولة افتراضيًا — الكليب بينزل على طول', { def: DEF_REV, ui: CD.rev }));
+checks.push(ok(JSON.stringify(CD.seen) === JSON.stringify(['3', '2', '1']), 'العدّاد ظهر ٣ → ٢ → ١', { seen: CD.seen }));
+checks.push(ok(CD.overlay && Math.abs(CD.overlay.dx) <= 2 && Math.abs(CD.overlay.dy) <= 2 && CD.overlay.w > 200 && CD.overlay.w === CD.overlay.cvW,
+  'العدّاد قاعد على الصورة نفسها (مستطيل المعاينة)', CD.overlay || {}));
+checks.push(ok(CD.boxDuring === 'none', 'اللوحة بتختفي وقت العدّ عشان الصورة تبان', { box: CD.boxDuring }));
+checks.push(ok(CD.startedAt >= 2600 && CD.startedAt <= 4800, 'التسجيل بيبتدي بعد العدّ (~٣ث)', { ms: CD.startedAt }));
+checks.push(ok(CD.floatDuring === 'flex', 'بعد العدّ بيبدأ التسجيل بشريط عائم', { float: CD.floatDuring }));
+checks.push(ok(CD.start === 2, 'الكليب نزل عند مكان المؤشر (٢ث) مش بعد العدّ', { start: CD.start }));
+checks.push(ok(CD.dur >= 1.0 && CD.dur <= 3.0, 'مدة الكليب = وقت التسجيل بس من غير العدّ', { dur: CD.dur }));
+checks.push(ok(CD.selected === true, 'الكليب الجديد محدد بعد ما نزل', { selected: CD.selected }));
+
+/* ---------- ٦) التصدير: الصوت المسجّل في الملف الناتج ---------- */
 R.export = await ev(`(async()=>{
   const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   S.clips=[]; S.dur=5; S.t=0; S.zoom=100; S.fitTL=false; S.w=640; S.h=360;
@@ -263,6 +325,39 @@ if (EX.b64 && EX.size > 1000) {
   R.exportMeasured = EX;
   checks.push(ok(false, 'التصدير أنتج ملف', EX));
 }
+
+/* ---------- ٧) لقطات حقيقية من البرنامج: العدّاد، التسجيل، والكليب على التايم لاين ---------- */
+await ev(`(async()=>{
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  S.clips=[]; S.dur=20; S.t=2; S.zoom=110; S.fitTL=false; S.playing=false; S.sel=null;
+  const cv=document.createElement('canvas');cv.width=960;cv.height=540;const g=cv.getContext('2d');
+  const gr=g.createLinearGradient(0,0,960,540);gr.addColorStop(0,'#1b3b5a');gr.addColorStop(1,'#7b3f2a');
+  g.fillStyle=gr;g.fillRect(0,0,960,540);g.fillStyle='#ffffff22';g.beginPath();g.arc(760,150,90,0,7);g.fill();
+  g.fillStyle='#fff';g.font='700 46px Cairo, sans-serif';g.textAlign='center';g.fillText('مشهد من الحلقة',480,300);
+  const im=new Image();im.src=cv.toDataURL();await new Promise(r=>{im.onload=r});
+  addClip({type:'media',track:'media',start:0,dur:8,name:'scene.png',el:im,p:{fit:'cover',vol:1}},false);
+  addClip({type:'text',track:'text',start:0,dur:6,text:'افتكاسات',p:{size:80,col:'#fff',x:.5,y:.2}},false);
+  const a=ac(),sr=a.sampleRate,n=Math.floor(sr*8),b=a.createBuffer(1,n,sr),d=b.getChannelData(0);
+  for(let i=0;i<n;i++){const t=i/sr;d[i]=Math.sin(2*Math.PI*220*t)*0.15*(0.5+0.5*Math.sin(t*2))}
+  addClip({type:'audio',track:'audio',start:0,dur:8,name:'موسيقى.wav',buf:b,p:{vol:.35}},false);
+  try{buildTL();insp();req()}catch(e){}
+  NARR17.ST.play=true;NARR17.ST.cd=3;NARR17.ST.where='cursor';NARR17.ST.norm=true;
+  NARR17.open();await sleep(500);
+  document.querySelector('#nrOv #nrGo').click();
+  return 'ok';
+})()`);
+await new Promise(r => setTimeout(r, 1400)); await shot(path.join(OUT, 'narr-countdown.png'));
+await new Promise(r => setTimeout(r, 3000)); await shot(path.join(OUT, 'narr-recording.png'));
+await ev("document.querySelector('#nrOv #nrFStop').click()");
+await new Promise(r => setTimeout(r, 2500));
+/* بعد ما الكليب ينزل: نقفل اللوحة ونصوّر التايم لاين عشان الموجة الحقيقية تبان */
+await ev(`(async()=>{const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  NARR17.close(); await sleep(400);
+  const a=S.clips.find(x=>x.type==='audio'&&/تعليق/.test(x.name||''));
+  if(a){S.sel=a.id;S.t=a.start+Math.min(0.6,a.dur/2);}
+  try{buildTL();insp();req()}catch(e){}
+  await sleep(1200); return 'ok'})()`);
+await new Promise(r => setTimeout(r, 900)); await shot(path.join(OUT, 'narr-timeline.png'));
 
 R.checks = checks; R.pass = fail.length === 0; R.fail = fail;
 console.log(JSON.stringify(R, null, 1));

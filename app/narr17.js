@@ -20,8 +20,8 @@ var LSK="goby.narr17";
 var DEF={mode:"rec",prov:"gtts",gkey:"",gvoice:"Charon",
  gstyle:"اقرأ بالعامية المصرية بنبرة وثائقية واضحة، من غير مبالغة",
  glang:"ar",lurl:"http://127.0.0.1:3901",lvoice:"M1",lmodel:"tts",
- mic:"",ns:true,ec:true,agc:false,norm:true,play:true,cd:0,cap:true,duck:false,duckLvl:0.35,
- where:"cursor"};
+ mic:"",ns:true,ec:true,agc:false,norm:true,play:true,cd:3,cap:true,duck:false,duckLvl:0.35,
+ review:false,where:"cursor"};
 var ST=load();
 function load(){var o={};try{o=JSON.parse(localStorage.getItem(LSK)||"{}")||{}}catch(e){o={}}
  var r={},k;for(k in DEF)r[k]=(o[k]===undefined?DEF[k]:o[k]);return r}
@@ -442,6 +442,57 @@ function meterLoop(){
 function msg(t,where){
  var m=$(where||"#nrMsg");if(m)m.textContent=t||"";
 }
+/* ================= العدّاد ٣-٢-١ =================
+   عدّاد حقيقي على المعاينة نفسها (مش رسالة في اللوحة): ٣ → ٢ → ١، وبعده
+   التسجيل بيبدأ والمشروع بيلعب. العدّاد بيقعد على مستطيل المعاينة بالظبط،
+   واللوحة بتختفي في الوقت ده عشان المستخدم يشوف الفريم اللي هيتكلم عليه. */
+var CDT=null;
+function cdUI(){
+ if(CDT&&CDT.parentNode)return CDT;
+ CDT=el("div");CDT.id="nrCd";
+ CDT.innerHTML='<div id="nrCdBox"><div id="nrCdNum">3</div>'
+  +'<div id="nrCdSub">استعد…</div><button id="nrCdX" type="button">✕ إلغاء</button></div>';
+ document.body.appendChild(CDT);
+ var x=CDT.querySelector("#nrCdX");
+ if(x)x.onclick=function(e){e.preventDefault();R.cdCancel=true};
+ return CDT;
+}
+function cdPlace(){
+ var pv=document.getElementById("cv")||document.getElementById("prev");
+ if(!pv||!pv.getBoundingClientRect)return;
+ var r=pv.getBoundingClientRect();
+ if(!r.width||!r.height)return;
+ var b=cdUI();
+ b.style.left=Math.round(r.left)+"px";b.style.top=Math.round(r.top)+"px";
+ b.style.width=Math.round(r.width)+"px";b.style.height=Math.round(r.height)+"px";
+}
+function countdown(n){
+ return new Promise(function(res){
+  var box=cdUI(),num=box.querySelector("#nrCdNum"),sub=box.querySelector("#nrCdSub");
+  R.cdCancel=false;R.cdOn=true;
+  cdPlace();
+  box.classList.add("on");
+  if(OV)OV.classList.add("nrCd");
+  function end(ok){
+   box.classList.remove("on");
+   R.cdOn=false;
+   if(OV)OV.classList.remove("nrCd");
+   res(ok);
+  }
+  function step(k){
+   if(R.cdCancel)return end(false);
+   if(k<=0){if(sub)sub.textContent="سجّل!";return setTimeout(function(){end(true)},260)}
+   if(num){
+    num.textContent=k;
+    num.classList.remove("nrCdTick");void num.offsetWidth;num.classList.add("nrCdTick");
+   }
+   if(sub)sub.textContent=(k===1?"سجّل دلوقتي…":"استعد… اتكلم بعد العدّ");
+   setTimeout(function(){step(k-1)},1000);
+  }
+  step(n);
+ });
+}
+
 async function startRec(){
  if(R.on)return;
  var miss=ensureGlobals();
@@ -472,15 +523,20 @@ async function startRec(){
   R.mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
   R.mr.ondataavailable=function(e){if(e.data&&e.data.size)R.chunks.push(e.data)};
   R.mr.onstop=finishRec;
-  var cd=+ST.cd||0;
-  for(var k=cd;k>0;k--){msg("بيبدأ بعد "+k+"…");await new Promise(function(r){setTimeout(r,1000)})}
   var rc=R.retryCtx;
   R.start=tgt?tgt.start:(rc?rc.start:Math.max(0,S.t||0));
   R.endAt=tgt?tgt.end:(rc?rc.endAt:0);
   R.scene=tgt?tgt.name:(rc?rc.scene:"");
   R.retryCtx=null;
   R.cancel=false;
-  if(tgt){try{seek(tgt.start)}catch(e){try{S.t=tgt.start}catch(e2){}}}
+  /* بنوقف على نقطة البداية قبل العدّ: الفريم اللي هتتكلم عليه باين من أول لحظة،
+     والمؤشر بيرجع لنفس المكان اللي التسجيل هينزل عليه بالظبط. */
+  try{seek(R.start)}catch(e){try{S.t=R.start}catch(e2){}}
+  var cd=+ST.cd||0;
+  if(cd>0){
+   var okCd=await countdown(cd);
+   if(!okCd){stopStream();paintGo(false);msg("اتلغى قبل ما يبدأ — مفيش تسجيل ومفيش كليب");return}
+  }
   R.t0=performance.now();
   R.mr.start(250);
   R.on=true;paintGo(true);
@@ -533,11 +589,13 @@ async function finishRec(){
   var buf=await decodeBytes(await blob.arrayBuffer());
   if(!buf||!buf.duration||buf.duration<0.15)throw new Error("التسجيل قصير جدًا");
   var g=ST.norm?normalize(buf,-3):0;
-  /* مش بنحط الكليب على التايم لاين على طول: بنعرض مراجعة الأول (اسمع/وافق/سجّل تاني). */
   var ctxR={start:R.start,endAt:R.endAt,scene:R.scene,gain:g};
   R.endAt=0;R.scene="";
   paintMeter(-100,0);
-  openReview(buf,ctxR,blob);
+  /* الكليب بينزل على مسار الصوت على طول عند مكان المؤشر — زي كمتازيا.
+     «راجع قبل ما ينزل» اختياري (مقفول افتراضيًا) للي عايز يسمع الأول. */
+  if(ST.review)openReview(buf,ctxR,blob);
+  else commitDirect(buf,ctxR);
  }catch(e){
   msg("فشل: "+String((e&&e.message)||e));
   R.endAt=0;R.scene="";
@@ -630,6 +688,21 @@ function openReview(buf,ctxR,blob){
  },REV_MAX_MS);
 }
 
+/* الإدخال المباشر: الكليب على التايم لاين من غير أي خطوة زيادة */
+function commitDirect(buf,ctxR){
+ var name="تعليق "+clock(),clip=null;
+ try{S.media=S.media||[];S.media.push({name:name,kind:"audio",buf:buf,dur:buf.duration})}catch(e){}
+ clip=addClip({type:"audio",track:"audio",start:ctxR.start,dur:buf.duration,name:name,buf:buf,p:{vol:1}});
+ try{if(clip&&clip.id!=null)S.sel=clip.id}catch(e){}
+ try{if(typeof revealClip==="function")revealClip(clip)}catch(e){}
+ try{buildTL();insp();req()}catch(e){}
+ var sc=ctxR.scene?(" على المشهد «"+ctxR.scene+"»"):"";
+ var extra=ctxR.gain?(" · ظبطنا الجهارة "+nf(20*Math.log10(ctxR.gain),1)+" dB"):"";
+ msg("تم ✓ "+nf(buf.duration,1)+" ثانية على مسار الصوت عند "+tfmt(ctxR.start)+sc+extra+" — Ctrl+Z للتراجع");
+ say("التعليق نزل على التايم لاين ("+nf(buf.duration,1)+"ث)");
+ return clip;
+}
+
 function commitReview(){
  if(!revBuf||!revCtx)return;
  var buf=revBuf,ctxR=revCtx,name="تعليق "+clock(),clip=null;
@@ -699,6 +772,16 @@ function css(){
  ".nrHd{font-size:12px;font-weight:800;color:var(--tx,#e9ecef);margin:2px 0 4px}",
  "#nrSyncRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}",
 /* الشريط العائم وقت التسجيل: اللوحة بتتصغّر عشان المعاينة تفضل باينة والمستخدم يتكلم على الصورة */
+"#nrCd{position:fixed;z-index:1250;display:none;align-items:center;justify-content:center;direction:rtl;pointer-events:none}",
+"#nrCd.on{display:flex}",
+"#nrCdBox{display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:auto}",
+"#nrCdNum{position:relative;font:900 132px/1 Cairo,Tajawal,system-ui,sans-serif;color:#fff;letter-spacing:-3px;text-shadow:0 12px 48px #000e,0 0 3px #000}",
+"#nrCdNum.nrCdTick{animation:nrCdPop .92s cubic-bezier(.2,.8,.2,1) both}",
+"@keyframes nrCdPop{0%{transform:scale(1.6);opacity:0}20%{transform:scale(1);opacity:1}100%{transform:scale(.88);opacity:.6}}",
+"#nrCdSub{font:700 14px Cairo,sans-serif;color:#e9ecef;background:#14171bee;border:1px solid #3a4149;border-radius:99px;padding:6px 16px}",
+"#nrCdX{background:#262a2f;border:1px solid #3a4149;color:#e9ecef;border-radius:10px;padding:7px 14px;cursor:pointer;font:700 13px Cairo,sans-serif}",
+"#nrOv.nrCd{background:transparent;pointer-events:none}",
+"#nrOv.nrCd #nrBox{display:none}",
 "#nrFloat{display:none}",
 "#nrOv.nrRec{background:transparent;pointer-events:none;align-items:flex-end;justify-content:center;padding:0 0 16px}",
 "#nrOv.nrRec #nrBox{display:none}",
@@ -741,6 +824,7 @@ function buildUI(){
  +'<label><input type="checkbox" id="nrEC"'+(ST.ec?" checked":"")+'> إلغاء الصدى</label>'
  +'<label><input type="checkbox" id="nrAG"'+(ST.agc?" checked":"")+'> تحكم تلقائي</label>'
  +'<label><input type="checkbox" id="nrNorm"'+(ST.norm?" checked":"")+'> ظبط الجهارة</label>'
+ +'<label><input type="checkbox" id="nrRev"'+(ST.review?" checked":"")+'> راجع قبل ما ينزل</label>'
  +'</div>'
  +'<div class="nrRow"><label>قبل التسجيل</label>'
  +'<select id="nrCD"><option value="0"'+(+ST.cd===0?" selected":"")+'>من غير عدّ</option><option value="3"'+(+ST.cd===3?" selected":"")+'>3 ثواني</option><option value="5"'+(+ST.cd===5?" selected":"")+'>5 ثواني</option></select>'
@@ -952,6 +1036,7 @@ function wireUI(){
  $("#nrEC").onchange=function(){ST.ec=this.checked;save()};
  $("#nrAG").onchange=function(){ST.agc=this.checked;save()};
  $("#nrNorm").onchange=function(){ST.norm=this.checked;save()};
+ $("#nrRev").onchange=function(){ST.review=this.checked;save()};
  $("#nrCD").onchange=function(){ST.cd=+this.value;save()};
  $("#nrPlay").onchange=function(){ST.play=this.checked;save()};
 
@@ -986,20 +1071,34 @@ function wireUI(){
  },true);
 }
 var atTimer=0;
+/* اللوحة بتتبني مرة واحدة، فلو الإعدادات اتغيّرت من مكان تاني (أو اتحدّثت في نسخة
+   جديدة) لازم عناصرها تتزامن مع ST عند كل فتح — وإلا الخانة بتقول حاجة والبرنامج بيعمل حاجة. */
+function syncCtl(){
+ var s2;
+ s2=$("#nrCD");if(s2)s2.value=String(+ST.cd||0);
+ s2=$("#nrWhere");if(s2)s2.value=(ST.where==="scene"?"scene":"cursor");
+ ["nrPlay:play","nrNorm:norm","nrRev:review","nrNS:ns","nrEC:ec","nrAG:agc","nrCap:cap","nrDuck:duck"].forEach(function(pair){
+  var a=pair.split(":"),e=$("#"+a[0]);
+  if(e)e.checked=!!ST[a[1]];
+ });
+ s2=$("#nrMic");if(s2&&ST.mic!==undefined)s2.value=ST.mic||"";
+}
 function open(){
  if(!OV)buildUI();
  OV.classList.remove("nrHide");
  try{clearInterval(atTimer)}catch(e){}
  atTimer=setInterval(function(){if(OV&&!OV.classList.contains("nrHide"))paintAt();else clearInterval(atTimer)},500);
  mode(ST.mode||"rec");
- paintProv();paintMics();paintAt();paintWave();
+ paintProv();paintMics();syncCtl();paintAt();paintWave();
  try{if(typeof pause==="function")pause()}catch(e){}
 }
 function close(){
  try{clearInterval(atTimer)}catch(e){}
  if(REV&&REV.style.display!=="none"){revFree();revHide();}
+ if(R.cdOn)R.cdCancel=true;                 /* العدّاد بيتلغي لو اللوحة اتقفلت */
  if(R.on)stopRec();
- if(OV){OV.classList.remove("nrRec");OV.classList.add("nrHide")}
+ if(OV){OV.classList.remove("nrRec");OV.classList.remove("nrCd");OV.classList.add("nrHide")}
+ if(CDT)CDT.classList.remove("on");
 }
 
 /* ================= أزرار الفتح في الواجهة ================= */
