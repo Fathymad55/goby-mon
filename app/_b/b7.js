@@ -2722,6 +2722,9 @@ function pngBytes(cv){
  }
  function decorate(el){
   if(!isOverlay(el)||el.dataset.uxc||hasClose(el))return;
+  /* قوايم الكليك يمين مالهاش زرار ×: بتتقفل بالضغط برة أو Esc. الزرار ده كان
+     بيظهر جوه القائمة نفسها وبياكل مساحة من أول بند. */
+  if(el.id==='gmCM'||el.id==='cm'||el.getAttribute&&el.getAttribute('role')==='menu')return;
   const s=getComputedStyle(el);
   if(s.position!=="fixed")return; // بنلمس الطبقات الثابتة بس، مش كل عنصر absolute
   const b=document.createElement("button");

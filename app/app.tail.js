@@ -515,12 +515,13 @@
   function open(x,y,items){
     close();
     var m=document.createElement('div'); m.id='gmCM';
-    m.style.cssText='position:fixed;z-index:99999;min-width:200px;background:#1b1d24;border:1px solid #3a3d45;border-radius:10px;box-shadow:0 16px 40px #000c;padding:4px;direction:'+(EN()?'ltr':'rtl');
+    /* العرض على قد أطول بند: كانت 200px ثابتة فالبند الطويل بيتقص («التايم لاين» ← «التايم لين») */
+    m.style.cssText='position:fixed;z-index:99999;min-width:max-content;max-width:min(92vw,460px);background:#1b1d24;border:1px solid #3a3d45;border-radius:10px;box-shadow:0 16px 40px #000c;padding:4px;direction:'+(EN()?'ltr':'rtl');
     items.forEach(function(it){
       if(it==='-'){var hr=document.createElement('div');hr.style.cssText='height:1px;background:#2f323b;margin:3px 2px';m.appendChild(hr);return}
       var b=document.createElement('button'); b.type='button';
       b.style.cssText='display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px;border:0;background:transparent;color:#e3e6ec;font:600 12px/1.3 Cairo,sans-serif;border-radius:7px;cursor:pointer;text-align:'+(EN()?'left':'right');
-      var t=document.createElement('span'); t.textContent=it[0]; b.appendChild(t);
+      var t=document.createElement('span'); t.textContent=it[0]; t.style.cssText='white-space:nowrap'; b.appendChild(t);
       if(it[2]&&it[2]!==it[0]){var k=document.createElement('i');k.style.cssText='font:400 10px/1 ui-monospace,monospace;color:#8b909b;font-style:normal';k.textContent=it[2];b.appendChild(k)}
       b.onmouseenter=function(){b.style.background='#2fd47a';b.style.color='#08130c'};
       b.onmouseleave=function(){b.style.background='transparent';b.style.color='#e3e6ec'};
