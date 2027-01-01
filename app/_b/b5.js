@@ -3840,6 +3840,17 @@ function paintClipNow(d,c){const w=Math.max(14,c.dur*S.zoom|0);if(w<30)return;
  else if(c.type==="media"&&c.el&&c.el.tagName==="IMG"){const tw=Math.round(H*16/9);const th=imgThumb(c.el);for(let x=0;x<cv.width;x+=tw)try{g.drawImage(th,x,0,tw,H)}catch(e){}d.prepend(cv);d.classList.add("film")}
  if(cv.parentNode===d){c._pc=cv;c._pcSig=_sig}}
 const fmtS=s=>Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0")+(s%1?".5":"");
+/* المدة المكتوبة: ثواني، أو دقايق:ثواني (1:30 / 1:30.5). الأرقام الهندية بتتحوّل. */
+function durMS(d){d=Math.max(0,+d||0);const m=Math.floor(d/60),r=d-m*60;return m+":"+(r<10?"0":"")+String(Math.round(r*10)/10)}
+function parseDurMS(v){
+ const t=String(v==null?"":v).trim()
+  .replace(/[\u0660-\u0669]/g,c=>String(c.charCodeAt(0)-0x0660))
+  .replace(/[\u06f0-\u06f9]/g,c=>String(c.charCodeAt(0)-0x06f0))
+  .replace(/[،,]/g,".").replace(/\s+/g,"");
+ if(!t)return 0;
+ if(t.indexOf(":")>=0){const p=t.split(":");const m=parseFloat(p[0])||0,sx=parseFloat(p[1])||0;const x=m*60+sx;return isFinite(x)&&x>0?x:0}
+ const x=parseFloat(t);return isFinite(x)&&x>0?x:0;
+}
 /* خطوات المسطرة: المسافة بين أي علامتين لازم تكفي عرض النص بتاعها.
    الخطوات القديمة (٠٫٥/١/٢/٥) ما كانتش بتاخد عرض النص في الحساب، فعند الزوم الصغير
    (وضع «ملء العرض» في مشروع ٦:٢٧ = ٣٪) العلامات كانت تتراكب فوق بعضها وتطلع كتلة
@@ -4115,6 +4126,65 @@ function insp(){
 
 let _inspBuilt=false;
 window.INSP_AFTER=window.INSP_AFTER||[];
+/* ===== شريط العنصر: البداية والمدة لأي عنصر على أي مسار، دايمًا ظاهر فوق التايم لاين =====
+   لوحة الخصائص بتتبدّل بين موديولات — لوحة النص بتركب فوقها position:fixed وبتغطيها
+   بالكامل (z-index 60)، فأي حاجة جوّه اللوحة بتختفي أول ما تختار كليب نص. الشريط ده
+   في شريط أدوات التايم لاين نفسه: مفيش حاجة بتغطيه، وبيبان مع أي عنصر على أي مسار،
+   والمدة تتكتب ثواني أو دقايق:ثواني. */
+(function(){
+ if(window.__GMTLBAR)return; window.__GMTLBAR=1;
+ const IN='width:56px;background:#0f131c;border:1px solid #2c3a55;border-radius:6px;color:#e8edf7;font:700 11px Cairo,sans-serif;padding:2px 4px';
+ const BTN='background:#222c3d;border:1px solid #33415c;border-radius:6px;color:#cfd9ea;font:800 10.5px Cairo,sans-serif;cursor:pointer;padding:2px 6px';
+ function build(){
+  const bar=document.getElementById('tlbar');if(!bar)return false;
+  if(document.getElementById('tlBasicBar'))return true;
+  const box=document.createElement('span');box.id='tlBasicBar';
+  box.style.cssText='display:none;align-items:center;gap:5px;padding:0 6px;margin-inline-start:6px;border-inline-start:1px solid var(--ln);flex:0 0 auto;white-space:nowrap';
+  box.innerHTML='<b id="tlbName" style="font:800 10.5px Cairo,sans-serif;color:#cfd6ff;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></b>'+
+   '<label style="font:700 10px Cairo,sans-serif;color:var(--mu)">من</label>'+
+   '<input id="tlbStart" type="number" step=".1" min="0" title="بداية العنصر بالثواني" style="'+IN+'">'+
+   '<label style="font:700 10px Cairo,sans-serif;color:var(--mu)">المدة</label>'+
+   '<input id="tlbDur" type="number" step=".1" min=".1" title="المدة بالثواني" style="'+IN+'">'+
+   '<input id="tlbMS" type="text" inputmode="decimal" placeholder="1:30" title="المدة بالدقايق والثواني" style="'+IN+';color:#8fe3b0">'+
+   '<button id="tlbHalf" type="button" title="نصّف المدة" style="'+BTN+'">÷2</button>'+
+   '<button id="tlbDbl" type="button" title="ضاعف المدة" style="'+BTN+'">×2</button>';
+  bar.appendChild(box);
+  const q=id=>box.querySelector('#'+id);
+  const cur=()=>{try{return sel()}catch(e){return null}};
+  const setDur=v=>{const c=cur();if(!c||!(v>0))return;try{snap()}catch(e){}
+   c.dur=Math.max(.1,Math.round(v*1000)/1000);if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);
+   try{buildTL()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}try{histCommit()}catch(e){}sync(true)};
+  const setStart=v=>{const c=cur();if(!c||!(v>=0))return;try{snap()}catch(e){}
+   c.start=Math.max(0,Math.round(v*1000)/1000);if(c.start+c.dur>S.dur)S.dur=Math.ceil(c.start+c.dur);
+   try{buildTL()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}try{histCommit()}catch(e){}sync(true)};
+  q('tlbStart').onchange=()=>setStart(+q('tlbStart').value);
+  q('tlbDur').onchange=()=>setDur(+q('tlbDur').value);
+  q('tlbMS').onchange=()=>{const v=parseDurMS(q('tlbMS').value);if(v>0)setDur(v);else sync(true)};
+  q('tlbHalf').onclick=()=>{const c=cur();if(c)setDur(c.dur/2)};
+  q('tlbDbl').onclick=()=>{const c=cur();if(c)setDur(c.dur*2)};
+  return true;
+ }
+ let last='';
+ function sync(force){
+  const box=document.getElementById('tlBasicBar');if(!box)return;
+  const c=(function(){try{return sel()}catch(e){return null}})();
+  if(!c){if(box.style.display!=='none'){box.style.display='none';last=''}return}
+  if(box.style.display==='none')box.style.display='inline-flex';
+  const sig=[c.id,(+c.start).toFixed(3),(+c.dur).toFixed(3),c.type,c.track].join('|');
+  if(!force&&sig===last)return;
+  last=sig;
+  const q=id=>box.querySelector('#'+id);
+  const nm=q('tlbName'),st=q('tlbStart'),du=q('tlbDur'),ms=q('tlbMS');
+  if(nm){nm.textContent=label(c);nm.title=label(c)}
+  if(st&&document.activeElement!==st)st.value=(+c.start).toFixed(2);
+  if(du&&document.activeElement!==du)du.value=(+c.dur).toFixed(2);
+  if(ms&&document.activeElement!==ms)ms.value=durMS(c.dur);
+ }
+ function boot(){ if(build()){ try{sync(true)}catch(e){} } }
+ (window.INSP_AFTER=window.INSP_AFTER||[]).push(function(){try{boot();sync()}catch(e){}});
+ try{setInterval(function(){try{if(!document.getElementById('tlBasicBar'))build();sync()}catch(e){}},700)}catch(e){}
+ if(document.readyState!=='loading')setTimeout(boot,300);else document.addEventListener('DOMContentLoaded',boot);
+})();
 function _inspBuild(){_inspBuilt=false;try{_inspBuildCore()}catch(e){}
  if(!_inspBuilt)return;
  const H=window.INSP_AFTER||[];for(let i=0;i<H.length;i++){try{H[i]()}catch(e){}}
@@ -4439,6 +4509,34 @@ function item(label,th,fn){const d=document.createElement("div");d.className="it
  d.ondragstart=function(e){window.__TILEDRAG={fn:fn,label:label,tab:tab,tr:d.dataset.tr||null};try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}try{if(!d.dataset.tr)dropOverlay(true,"اسيب العنصر على الكليب")}catch(_){}};
  d.ondragend=function(){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}};
  return d}
+
+/* ===== كل بلاطة في المكتبة تتسحب — حتى اللي موديول تاني بيبني شبكتها بنفسه =====
+   تاب النصوص (وبعض التابات) بتعمل بلاطاتها بإيدها من غير draggable ولا ondragstart،
+   فالسحب منها مكانش بيبدأ أصلًا. القاعدة هنا: السحب = الكليك — بنسجّل البلاطة وقت
+   السحب، ووقت الإفلات التايم لاين بيحط التحديد على الكليب اللي تحت المؤشر وبعدين
+   بينادي onclick بتاع البلاطة، فالنتيجة نفس نتيجة الدوس عليها بالظبط. */
+(function(){
+ if(window.__GMTILEDRAG)return; window.__GMTILEDRAG=1;
+ function gridEl(){return document.getElementById("grid")}
+ function tileOf(t){try{const g=gridEl();if(!g||!t||!t.closest)return null;const d=t.closest(".it");return d&&g.contains(d)?d:null}catch(e){return null}}
+ function tileLabel(d){try{const s=d.querySelector("span")||d.querySelector("label");const t=String((s&&s.textContent)||d.textContent||"").replace(/\s+/g," ").trim();return t.slice(0,40)}catch(e){return ""}}
+ /* draggable لازم يكون موجود قبل ما تبدأ حركة السحب، فبنحطه وقت الدوس */
+ function arm(e){const d=tileOf(e.target);if(d&&!d.draggable)d.draggable=true}
+ document.addEventListener("pointerdown",arm,true);
+ document.addEventListener("mousedown",arm,true);
+ /* bubble مش capture: بلاطة ليها ondragstart بتسجّل نفسها الأول، وإحنا بنكمّل بس */
+ document.addEventListener("dragstart",function(e){
+  if(window.__TILEDRAG)return;
+  const d=tileOf(e.target); if(!d)return;
+  const lb=tileLabel(d);
+  window.__TILEDRAG={el:d,label:lb,tab:(typeof tab!=="undefined"?tab:""),tr:null,fn:function(){try{d.click()}catch(_){}}};
+  try{e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain","goby-tile")}catch(_){}
+  try{dropOverlay(true,"اسيب «"+lb+"» على التايم لاين")}catch(_){}
+ },false);
+ document.addEventListener("dragend",function(){
+  if(window.__TILEDRAG&&window.__TILEDRAG.el){window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}}
+ },false);
+})();
 
 // ===== hub المؤثرات: مجموعات =====
 const MBLP=[["بدون",0],["خفيف",.25],["متوسط",.55],["قوي",1]];
@@ -5073,7 +5171,27 @@ window.addEventListener("drop",async e=>{
 lanes.addEventListener("dragover",e=>e.preventDefault());
 lanes.addEventListener("drop",e=>{e.preventDefault();
  if(window.__TILEDRAG&&window.__TILEDRAG.tr){const _tr=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}try{trDropClear()}catch(_){}e.stopPropagation();applyTransitionAt(_tr.tr,e.clientX,e.clientY);return}
- if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}try{const _lane=e.target?.closest?.(".lane");_t.fn&&_t.fn({track:_lane?+_lane.dataset.id:undefined})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}
+ if(window.__TILEDRAG){const _t=window.__TILEDRAG;window.__TILEDRAG=null;try{dropOverlay(false)}catch(_){}e.stopPropagation();
+ const _r=inner.getBoundingClientRect(),_px=e.clientX-_r.left,_st=Math.max(0,(tlRTL()?(_r.width-_px):_px)/S.zoom);
+ const _cl=e.target&&e.target.closest?e.target.closest(".clip"):null;const _id=_cl&&_cl.dataset?_cl.dataset.id:null;
+ if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}
+ const _lane=e.target?.closest?.(".lane");const _tid=_lane?+_lane.dataset.id:null;
+ const _before=new Set(S.clips.map(x=>x.id));
+ try{_t.fn&&_t.fn({track:_tid==null?undefined:_tid})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}
+ /* العنصر اللي اتخلق بالإفلات بينزل على المسار اللي المستخدم سابه عليه وفي وقت الإفلات
+    نفسه — قبل كده كان بينزل على المسار الافتراضي وعند المؤشر. */
+ const _made=S.clips.filter(x=>!_before.has(x.id));
+ if(_made.length){
+  const _tr=_tid==null?null:S.tracks.find(t=>t.id===_tid);
+  _made.forEach(function(nc){
+   if(_tr&&!_tr.lock&&!_tr.hid)nc.track=_tid;
+   nc.start=Math.max(0,_st);
+   if(nc.start+(nc.dur||0)>S.dur)S.dur=Math.ceil(nc.start+(nc.dur||0));
+  });
+  const _last=_made[_made.length-1];S.sel=_last.id;S.msel=[_last.id];
+  try{revealClip(_last)}catch(_){}
+  try{toast("«"+label(_last)+"» اتحط على «"+((_tr&&_tr.n)||("مسار "+_last.track))+"» عند "+fmtS(_last.start))}catch(_){}
+ }
     /* بلاطات الفلاتر والتأثيرات بتتطبّق على كليب؛ لو الإفلات على مكان فاضي مفيش حاجة هتحصل — نقولها */
     if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
@@ -6987,7 +7105,10 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
    try{
     if(EXPSESS){
      if(EXPSESS.ve){try{await withT(Promise.resolve(EXPSESS.ve.close()),3000,null)}catch(_){}}
-     if(EXPSESS.mb){for(const st of EXPSESS.mb.values()){try{if(st.input&&typeof st.input.dispose==="function")st.input.dispose()}catch(_){}}}
+     /* مدخلات mediabunny بتاعة المحاولة القديمة بتتقفل: سايبينها مفتوحة كان بيخلي
+        التصدير البديل يمشي ٤٣-١٧٥ مللي/فريم بدل ٢٧ (مفكّك شغال على الفاضي على نفس
+        الملف). البلوب بقى محفوظ على الكليب فإغلاق المدخل ما بيمنعش mbPrep الجديد. */
+     if(EXPSESS.mb){for(const ent of EXPSESS.mb.values()){try{if(ent.input&&typeof ent.input.dispose==="function")ent.input.dispose()}catch(_){}}}
      try{if(EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")await withT(EXPSESS.dsk.abort(),3000,null)}catch(_){}
     }
    }catch(_){}
@@ -7056,13 +7177,20 @@ async function expStart(norm){
  const isW=norm.container==="webm";
  const vc=isW?"vp9":(norm.vc||"avc");
  /* مراحل التهيئة بتتكتب في نافذة التصدير: عشان لما يحصل تعليق نعرف المرحلة بالاسم مش بالتخمين */
- const __stg=(s)=>{try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: "+s;window.__EXPSTAGE=s}catch(e){}};
+ /* كل مرحلة تهيئة بتتكتب في سجل التصدير بزمنها من أول التصدير، عشان لما حد يقول
+    «التصدير واقف ٣٢ ثانية» نعرف المرحلة بالرقم مش بالتخمين. */
+ const __t00=performance.now();
+ const __stg=(s)=>{try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: "+s;window.__EXPSTAGE=s}catch(e){}
+  try{if(window.EXPLOGPUSH)EXPLOGPUSH("تهيئة ["+((performance.now()-__t00)/1000).toFixed(1)+"ث]: "+s,"info")}catch(e){}};
  __stg("اختيار المشفّر");
 try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فحص دعم الترميز على الجهاز";window.__EXPSTAGE="فحص دعم الترميز"}catch(e){}
  const codec=isW?await pickVpCodec(W,H,fps):await pickCodecKind(vc,W,H,fps,Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)));
  if(!codec){toast("الجهاز/المتصفح مش بيدعم ترميز "+((VC_NAMES[vc]||vc))+" — اختار ترميز تاني من قائمة التصدير");return null}
  /* نقول للمستخدم بصراحة إيه اللي بيترمّز بيه، مش بس بعد ما التصدير يخلص */
  try{expProg("الترميز: "+(VCHWN||"—"))}catch(e){}
+ /* إعدادات المشفّر بالكامل في السجل: لما مشفّر جهاز يعلّق، السطر ده هو اللي بيقول
+    الدرايفر أخد إيه بالظبط (الكوديك، المقاس، معدل البت، معدل الفريمات، وضع العتاد). */
+ try{if(window.EXPLOGPUSH)EXPLOGPUSH("المشفّر: "+codec+" • "+W+"×"+H+" • "+fps+" fps • "+Math.round((S.w*S.h>1.5e6?10e6:6e6)*(window.QBR||1)/1000)+" كيلوبت/ث • "+(VCHWN||"—")+" • hw="+(VCHW?"prefer-hardware":"no-preference"),"info")}catch(e){}
  __stg("اختيار ترميز الصوت");const SR=48000;let acodec=null;
  /* نستنى كل أدوات الاستوديو تخلص تجهيزها (تتبع الوش مثلاً) قبل أول فريم، عشان التصدير ميطبعش شاشة انتظار */
  try{const b0=$("#bExp");if(b0)b0.textContent="تجهيز الأدوات…"}catch(e){}
@@ -7113,8 +7241,12 @@ async function mbPrep(){
   const map=new Map();
   for(const c of S.clips){
    if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
-   let blob=c.file;
-   if(!blob){const u=c.el.currentSrc||c.el.src;if(!u)continue;blob=await (await fetch(u)).blob()}
+   /* البلوب بيتحفظ على الكليب (خاصية غير قابلة للتسلسل) لأن fetch على blob: URL
+      ممكن يفشل بعد أول تصدير، وساعتها إعادة التصدير بتقع على مسار الـseek البطيء. */
+   let blob=c.file||c._blob||null;
+   if(!blob){const u=c.el.currentSrc||c.el.src;if(!u)continue;
+    try{blob=await (await fetch(u)).blob()}catch(e){continue}
+    try{Object.defineProperty(c,"_blob",{value:blob,writable:true,configurable:true,enumerable:false})}catch(_){c._blob=blob}}
    const input=new window.MB.Input({source:new window.MB.BlobSource(blob),formats:window.MB.ALL_FORMATS});
    const track=await input.getPrimaryVideoTrack();
    if(!track)continue;
