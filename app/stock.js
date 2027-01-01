@@ -213,12 +213,28 @@
     var note = document.createElement('div'); note.className = 'stkNote'; head.appendChild(note);
     g.appendChild(head);
     var catsOpen = false, catsAt = 0;
+    /* سقف اللستة بيتظبط على عدد صفوف صحيح: آخر صف مايتقصّش نصّه عند الحدّ
+       (نفس اللي عملناه في أعمدة التايم لاين). السكرول جوه اللستة زي ما هو. */
+    function snapChips() {
+      if (chips.hidden) return;
+      var f = chips.querySelector('.stkChip'); if (!f) return;
+      var ch = f.getBoundingClientRect().height; if (!ch) return;
+      var cs = getComputedStyle(chips);
+      var gap = parseFloat(cs.rowGap) || 5;
+      var pt = parseFloat(cs.paddingTop) || 0, pb = parseFloat(cs.paddingBottom) || 0;
+      var cap = 126;
+      /* الصفوف لازم تدخل هي + البادينج جوه السقف */
+      var n = Math.max(1, Math.floor((cap - pt - pb + gap) / (ch + gap)));
+      var want = Math.round(pt + pb + n * ch + (n - 1) * gap);
+      chips.style.setProperty('max-height', want + 'px', 'important');
+    }
     function setCats(v) {
       catsOpen = !!v;
       if (catsOpen) catsAt = Date.now();
       chips.hidden = !catsOpen;
       tog.classList.toggle('on', catsOpen);
       tog.setAttribute('aria-expanded', catsOpen ? 'true' : 'false');
+      if (catsOpen) { try { snapChips(); requestAnimationFrame(snapChips); } catch (e) {} }
     }
     tog.onclick = function () { setCats(!catsOpen); };
     /* أي لمسة على الستوك نفسه أو سكرول تقفل اللستة. الاستثناء: السكرول اللي بيتولّد
@@ -292,6 +308,7 @@
       more();
       cnt.textContent = LIST.length + (isEN() ? ' items' : ' عنصر');
       /* اسم الفئة الحالية على الزرار — اللستة نفسها مقفولة */
+      try { if (catsOpen) snapChips(); } catch (e) {}
       try {
         var curName = isEN() ? 'All' : 'الكل';
         if (CUR !== 'all') {

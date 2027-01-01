@@ -57,12 +57,18 @@ const opened=await page.evaluate(async()=>{
   tog.click(); const imm={hidden:chips.hidden, disp:getComputedStyle(chips).display};
   await s(300);
   const openH=Math.round(chips.getBoundingClientRect().height), openHidden=chips.hidden;
+  /* مفيش صف نصّه مقصوص عند حدّ اللستة المفتوحة */
+  const cb=chips.getBoundingClientRect();
+  let sliced=0;
+  [...chips.querySelectorAll('.stkChip')].forEach(x=>{const r=x.getBoundingClientRect();
+    if(r.top<cb.bottom-1 && r.bottom>cb.bottom+1) sliced++});
   const c=[...chips.querySelectorAll('.stkChip')].filter(x=>!/الكل|All/.test(x.textContent))[0];
   const before=g.querySelectorAll('.stkBody .it').length;
   if(c)c.click(); await s(600);
-  return {r0, imm, openH, openHidden, afterHidden:chips.hidden, before, after:g.querySelectorAll('.stkBody .it').length, cat:c?c.textContent:null};
+  return {r0, imm, sliced, openH, openHidden, afterHidden:chips.hidden, before, after:g.querySelectorAll('.stkBody .it').length, cat:c?c.textContent:null};
 });
 ok('زرار الفئات بيفتح اللستة', opened.openHidden===false && opened.openH>0, opened);
+ok('مفيش صف مقصوص عند حدّ اللستة المفتوحة', opened.sliced===0, {sliced:opened.sliced,openH:opened.openH});
 ok('لستة الفئات بتقفل أول ما يختار فئة', opened.afterHidden===true, opened);
 ok('اختيار فئة بيغيّر الستوك المعروض', opened.before!==opened.after, {before:opened.before,after:opened.after,cat:opened.cat});
 ok('مفيش أخطاء JS', errs.length===0, errs);

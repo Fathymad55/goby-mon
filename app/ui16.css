@@ -739,7 +739,7 @@ html[data-ui16] body #lib>#grid.stkgrid .stkCatBtn{
 html[data-ui16] body #lib>#grid.stkgrid .stkCatBtn:hover{background:#ffffff17;color:var(--u-tx)}
 html[data-ui16] body #lib>#grid.stkgrid .stkCatBtn.on{background:#3ecf8e26;border-color:#3ecf8e66;color:var(--u-ac)}
 html[data-ui16] body #lib>#grid.stkgrid .stkChips{
-  max-height:126px!important;overflow-y:auto!important;overflow-x:hidden!important;
+  max-height:126px;overflow-y:auto!important;overflow-x:hidden!important;
   padding:5px!important;border:1px solid var(--u-line)!important;border-radius:9px!important;background:#0f1117!important;
 }
 html[data-ui16] body #lib>#grid.stkgrid .stkChips[hidden]{display:none!important}
