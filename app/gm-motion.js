@@ -1002,8 +1002,10 @@
     CPV.raf = requestAnimationFrame(frame);
   }
   function cameraCard(c) {
-    /* الكارت ده بيكتب كيفريمات (سلايدر/مسح) فمحتاج camList اللي بتنشئ المصفوفة */
-    var cm = camAtNow(c), list = camList(c), s = state() || {};
+    /* الرسم بيقرا بس: camKeys مش بتنشئ مصفوفة. الكتابة (سلايدر/+ كيفريم/حذف/مسح)
+       لسه بتروح لـcamList اللي بتنشئها وقت التعديل الفعلي. قبل كده مجرد رسم الكارت
+       كان بيحط camK:[] على الكليب، فالسجل يشوف «تعديل كاميرا» من غير أي دوسة. */
+    var cm = camAtNow(c), list = camKeys(c), s = state() || {};
     var W = s.w || 1920, H = s.h || 1080;
     var body = '<div class="gmm-prevwrap"><canvas id="gmmCamPrev" width="420" height="236"></canvas><span class="gmm-tag">معاينة حركة الكاميرا</span></div>' +
       '<label class="gmm-lbl">تحريك أفقي <b id="gvX">' + Math.round(cm.x) + '</b></label>' +
