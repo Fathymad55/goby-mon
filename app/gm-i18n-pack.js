@@ -4684,3 +4684,69 @@ window.GM_I18N_RULES = [
   R.unshift(['^([\\d.]+)ف$', '$1ف', '$1f']);
   R.unshift(['^([\\d.]+)ث$', '$1ث', '$1s']);
 })();
+
+/* =====================================================================
+   دفعة محور الترجمة — الاتجاهين (عربي ⇄ إنجليزي)
+   نصوص كانت بتفضل إنجليزي في الواجهة العربية، ونصوص كانت بتفضل عربي في الإنجليزية.
+   ===================================================================== */
+(function () {
+  var P = window.GM_I18N_PACK || (window.GM_I18N_PACK = {});
+  var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
+
+  /* ١) إنجليزي كان بيفضل في الواجهة العربية */
+  var EN2AR = {
+    'gx.scopes.tip': ['الموجة / الباريد / الفيكتور / الهيستوجرام', 'Waveform / Parade / Vectorscope / Histogram'],
+    'gx.tsc': ['تصدير كمتازيا', '⬇ Camtasia'],
+    'gx.gltf': ['مجسم 3D (glTF)', '3D glTF'],
+    'gx.papermorph': ['تحوّل ورقي', 'Papermorph']
+  };
+  for (var a in EN2AR) if (!P[a]) P[a] = EN2AR[a];
+
+  /* ٢) عربي كان بيفضل في الواجهة الإنجليزية */
+  var AR2EN = {
+    'gx.light.ready1': ['إضاءات جاهزة (بتعمل الكليب بمصادرها)', 'Ready lighting (builds the clip from its own sources)'],
+    'gx.light.ready2': ['إضاءات جاهزة (بتستبدل مصادر الكليب)', 'Ready lighting (replaces the clip sources)'],
+    'gx.light.studio': ['استوديو 3 مصادر', '3-source studio'],
+    'gx.light.sun': ['شمس', 'Sun'],
+    'gx.light.candle': ['شمعة', 'Candle'],
+    'gx.light.stage': ['بقعة مسرحية', 'Stage spotlight'],
+    'gx.light.gloom': ['تعتيم جانبي', 'Side gloom'],
+    'gx.light.neon': ['نيون', 'Neon'],
+    'gx.pal.orange': ['برتقالي', 'Orange'],
+    'gx.pal.yellow': ['أصفر', 'Yellow'],
+    'gx.pal.turq': ['فيروزي', 'Turquoise'],
+    'gx.audit.title': ['تدقيق الواجهة', 'Interface audit'],
+    'gx.audit.logged': ['أدوات في السجل:', 'Tools in the registry:'],
+    'gx.audit.real': ['· مسجّلة بحق:', '· really wired:'],
+    'gx.audit.missing': ['· ناقصة:', '· missing:'],
+    'gx.audit.live': ['فحص حي: حمّلت', 'Live check: loaded'],
+    'gx.audit.ok': ['أداة · نجحت:', 'tools · passed:'],
+    'gx.audit.fail': ['· فشلت:', '· failed:'],
+    'gx.audit.buttons': ['أزرار:', 'Buttons:'],
+    'gx.audit.wired': ['· موصولة بالكود:', '· wired:'],
+    'gx.audit.dead': ['· ميتة:', '· dead:'],
+    'gx.audit.tool': ['أداة', 'tool'],
+    'gx.audit.registered': ['اتسجّلت', 'registered'],
+    'gx.audit.deadlist': ['أزرار بلا كود:', 'Buttons with no code:'],
+    'gx.tools2': ['أدوات — 2 تاب', 'Tools — 2 tabs'],
+    'gx.item': ['عنصر', 'items'],
+    'gx.audit.busy': ['بيشتغل… بيفحص الأزرار ويحمّل كل أداة.', 'Running… checks the buttons and loads every tool.'],
+    'gx.items': ['عناصر', 'items'],
+    'gx.langTip': ['التبديل للإنجليزي', 'Switch to Arabic']
+  };
+  for (var b in AR2EN) if (!P[b]) P[b] = AR2EN[b];
+
+  /* ٣) صيغ متكررة: عدّ العناصر وعدّ التابات */
+  R.unshift(['^(\\d+) عنصر$', '$1 عنصر', '$1 items']);
+  R.unshift(['^▾ (\\d+) قالب$', '▾ $1 قالب', '▾ $1 templates']);
+  R.unshift(['^(.+) — (\\d+) تاب$', '$1 — $2 تاب', '$1 — $2 tabs']);
+  R.unshift(['^عرض المزيد \\((\\d+) فاضل\\)$', 'عرض المزيد ($1 فاضل)', 'Show more ($1 left)']);
+  R.unshift(['^أزرار بلا كود: (.*)$', 'أزرار بلا كود: $1', 'Buttons with no code: $1']);
+
+  /* ٤) شارات المدة على عناصر الانتقالات: 3s ← 3ث (محدودة بالأرقام، مش قاعدة عامة على حرف s) */
+  var SECS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '12', '15', '20', '30'];
+  for (var i = 0; i < SECS.length; i++) {
+    var k = 'gx.sec' + SECS[i];
+    if (!P[k]) P[k] = [SECS[i] + 'ث', SECS[i] + 's'];
+  }
+})();
