@@ -69,6 +69,15 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
    فكان بيركن فوق شريط المكتبة وبيغطي البلاطات كلها. بيتسكرول عادي مع المحتوى
    عشان البلاطات تبان وتعدي تحت الهيدرز. */
 #grid>.stkHead{position:static!important}
+/* بلاطات موحّدة: نفس ارتفاع البلاطة في كل تابات المكتبة، فالصفوف بتطلع مستوية
+   والحد السفلي بيبان نضيف. تاب التأثيرات (fxbig) ليه بلاطات كبيرة مقصودة،
+   فبنسيبه زي ما هو. */
+#grid:not(.fxbig){grid-auto-rows:86px}
+#grid:not(.fxbig) .it:not(.stkCap){height:86px;min-height:0}
+#grid:not(.fxbig) .it:not(.stkCap) canvas,#grid:not(.fxbig) .it:not(.stkCap) img,#grid:not(.fxbig) .it:not(.stkCap) .ph{
+  width:100%!important;height:62px!important;aspect-ratio:auto!important;
+  object-fit:cover!important;max-height:none!important;min-height:0!important;border-radius:6px 6px 0 0!important}
+#grid:not(.fxbig) .it:not(.stkCap) span{height:22px;line-height:20px;padding:0 4px}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
 #lib #tabs .tgrpSolo{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;background:#6c8cff1f;border:1px solid #6c8cff55;border-radius:10px;color:#dbe4f5;cursor:pointer}
 #lib #tabs .tgrpSolo.on{background:#6c8cff3d;border-color:#6c8cff99;color:#fff}
