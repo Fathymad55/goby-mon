@@ -2681,8 +2681,21 @@ function addClip(c,sel=true){
    window.__DROP_TARGET=null;
    /* خطوة تراجع واحدة للإفلات غير المتزامن: بنكتم الالتقاط لحد ما الكليب يستقر،
       وبعدها بنسجّل مرة واحدة. */
+   /* بنستنى الحالة تستقر فعلًا (مش مدة ثابتة): بنقارن بصمة الحالة كل ٢٥٠ مللي،
+      وأول ما تتطابق مرتين ورا بعض بنسجّل خطوة واحدة ونفكّ الكتم. */
    window.__DROPPING=1;
-   setTimeout(function(){window.__DROPPING=0;try{histCommit()}catch(e){}},2600);
+   (function settle(){
+    let last=null,tries=0;
+    const tick=function(){
+     tries++;
+     let k=null;try{k=GMKEYS.currentKey&&GMKEYS.currentKey()}catch(e){}
+     if(k&&k===last){window.__DROPPING=0;try{histCommit()}catch(e){}return}
+     last=k;
+     if(tries>8){window.__DROPPING=0;try{histCommit()}catch(e){}return}
+     setTimeout(tick,250);
+    };
+    setTimeout(tick,250);
+   })();
   }
  }catch(e){}
  c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);

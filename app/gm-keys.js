@@ -296,6 +296,10 @@
     /* تسجيل خطوة لو الحالة اتغيّرت فعلاً */
     function commit(auto) {
       if (busy) return false;
+      /* وقت الإفلات (وبعد تحميل ملف الخامات) الحالة بتتغيّر كذا مرة: العنصر بيتضاف،
+         بعدين بياخد مساره ووقته، بعدين المصغّرات والكاش. كل ده خطوة واحدة للمستخدم،
+         فبنكتم الالتقاط لحد ما الحالة تستقر — من أي مسار، مش من histCommit بس. */
+      if (window.__DROPPING) return false;
       /* نبضة الالتقاط الدورية (أو change/input) بعد تراجع/إعادة: لو مفيش دوسة من
          المستخدم، الحالة اللي بتتغيّر دي كتابة من الكود مش تعديل — متسجلهاش،
          لأن commit بترمي فرع الإعادة اللي لسه المستخدم راجع منه. */
@@ -434,6 +438,7 @@
 
     return {
       commit: commit, undo: undo, redo: redo, jump: jump, reset: reset, info: info,
+      currentKey: function () { try { return keyOf(JSON.parse(currentJson())); } catch (e) { return null } },
       peek: peek, applyObj: applyObj, snapObj: snapObj, currentJson: currentJson, paintBtns: paintBtns,
       stateAt: function (i) { return states[i] || null; },
       keyNow: function () { var o = snapObj(); return o ? keyOf(o) : null; },
