@@ -371,7 +371,11 @@
     function staleEmpty(o) {
       try {
         var cur = ST();
-        return !!o && (!o.clips || !o.clips.length) && !!(cur.clips && cur.clips.length);
+        /* لقطة فاضية واحدة بس (خط الأساس بتاع الإقلاع) هي المشبوهة: لو المشروع
+           اتحمّل من غير ما السجل يتصفّر، التراجع عليها بيمسح التايم لاين كله.
+           لكن لو السجل فيه خطوة تانية (يعني الفاضي اتسجل قبل إضافة أول عنصر
+           بخطوة واحدة)، ده مشروع فاضي حقيقي والمستخدم لازم يرجع له بتراجع واحد. */
+        return !!o && (!o.clips || !o.clips.length) && !!(cur.clips && cur.clips.length) && states.length <= 1;
       } catch (e) { return false; }
     }
     /* إعادة ضبط السجل على الحالة الحالية نفسها (مش على اللقطة المرفوضة):
@@ -408,6 +412,13 @@
       return true;
     }
     function reset() { states = []; keys = []; labels = []; stamps = []; idx = -1; bytes = 0; commit(); paintBtns(); }
+    /* خط أساس لازم يتسجّل بعد الإقلاع: من غير كده أول تعديل في مشروع جديد بيبقى
+       هو نفسه «بداية»، فمفيش حالة فاضية يرجع لها المستخدم بتراجع واحد. */
+    try {
+      setTimeout(function () {
+        try { if (!states.length) { commit(); paintBtns(); } } catch (e) {}
+      }, 900);
+    } catch (e) {}
     function info() {
       return { count: states.length, idx: idx, labels: labels.slice(), stamps: stamps.slice(),
         sizes: states.map(function (x) { return x.length; }) };
