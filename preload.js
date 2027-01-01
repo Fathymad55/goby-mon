@@ -60,6 +60,7 @@ contextBridge.exposeInMainWorld("montageNative",{
       writeChunk:(o)=>ipcRenderer.invoke("tc-write-chunk",o),
       closeTemp:(o)=>ipcRenderer.invoke("tc-close-temp",o),
       abortTemp:(o)=>ipcRenderer.invoke("tc-abort-temp",o),
+      dropPath:(o)=>ipcRenderer.invoke("tc-drop-path",o),
       runFile:(o)=>ipcRenderer.invoke("tc-run-file",o),
       savePath:(o)=>ipcRenderer.invoke("tc-save-path",o),
       cancel:()=>ipcRenderer.invoke("tc-cancel"),

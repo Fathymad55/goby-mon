@@ -279,6 +279,11 @@ ipcMain.handle("tc-close-temp",guarded(async(e,opt)=>{
   return {ok:true,path:st.path,bytes:sz};
  }catch(err){try{fs.unlinkSync(st.path)}catch(_){};tcTemp.delete(st.path);tcStreams.delete(id);return {ok:false,err:String(err&&err.message||err)}}
 }));
+ipcMain.handle("tc-drop-path",guarded(async(e,opt)=>{
+ const p2=String((opt&&opt.path)||"");
+ if(tcTemp.has(p2)){try{fs.unlinkSync(p2)}catch(_){};tcTemp.delete(p2)}
+ return {ok:true};
+}));
 ipcMain.handle("tc-abort-temp",guarded(async(e,opt)=>{
  const id=String((opt&&opt.id)||"");
  const st=tcStreams.get(id);

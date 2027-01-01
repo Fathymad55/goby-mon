@@ -6996,6 +6996,8 @@ function expLog(kind,msg){try{const a=JSON.parse(localStorage.getItem("goby.errl
  a.unshift({t:new Date().toISOString(),kind:String(kind||"export"),msg:String(msg).slice(0,600)});
  localStorage.setItem("goby.errlog",JSON.stringify(a.slice(0,20)))}catch(e){}}
 function expFail(e){
+ /* أي فشل في التصدير: الملف المؤقت بيتمسح — مفيش ملف نص-نص يفضل على القرص */
+ try{if(typeof EXPSESS!=="undefined"&&EXPSESS&&EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")EXPSESS.dsk.abort()}catch(_){}
  const msg=String((e&&e.message)||e||"خطأ غير معروف");
  const det=["الوقت: "+new Date().toLocaleString("ar-EG"),"السبب: "+msg,
   "الدقة: "+S.w+"×"+S.h,"السرعة: "+FPS()+" fps","المدة: "+(S.dur||0).toFixed(2)+"ث",
@@ -7512,7 +7514,7 @@ async function expRun(X){
     ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
  X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
  /* جسر ffmpeg الحقيقي (نسخة ويندوز) — بنستخدمه في الإنهاء والحفظ */
- const __tcN=(window.montageNative&&window.montageNative.tc&&typeof window.montageNative.tc.run==="function")?window.montageNative.tc:null;
+ const __tcN=(window.montageNative&&window.montageNative.tc&&(typeof window.montageNative.tc.run==="function"||typeof window.montageNative.tc.runFile==="function"||typeof window.montageNative.tc.writeTemp==="function"))?window.montageNative.tc:null;
  /* حارس التعليق بيشتغل على مؤقّت مش جوه الحلقة: لو المشفّر علّق جوه await،
     الحلقة نفسها متجمّدة ومش هتوصل لأي فحص جواها. المؤقّت بيشتغل برّه الحلقة
     فبيقدر يقول للمستخدم إنه واقف عند فريم كذا، ويديله اختيارين. */
@@ -7696,7 +7698,7 @@ async function expRun(X){
       if(__diskPath&&typeof __tc.runFile==="function"){
        /* الملف أصلًا على القرص: ffmpeg بيشتغل عليه في مكانه، مفيش بايتات في الصفحة */
        r=await withT(__tc.runFile({inPath:__diskPath,outExt:"mp4",dur:X.ED,args:__args}),600000,"__AACTO");
-       if(r&&r!=="__AACTO"&&r.ok&&r.path){X.__aacOutPath=r.path;X.__aacOutBytes=r.bytes||0}
+       if(r&&r!=="__AACTO"&&r.ok&&r.path){X.__aacOutPath=r.path;X.__aacOutBytes=r.bytes||0;try{if(typeof __tc.dropPath==="function")await __tc.dropPath({path:__diskPath})}catch(_){}}
        __fin("aac:native:file "+(X.__aacOutPath?"ok":("failed "+String((r&&r.err)||"no path"))));
       }else if(typeof __tc.writeTemp==="function"&&typeof __tc.runFile==="function"){
        /* بايتات مرة واحدة للقرص، وبعدها ffmpeg بيشتغل على مسار: الناتج ما بيرجعش
@@ -7720,12 +7722,12 @@ async function expRun(X){
     }catch(e){__fin("aac:native:error");try{console.warn("aac native",e)}catch(_){}}
    }
    /* (٢) المتصفح: wasm — للملفات اللي تتحمل رام الجهاز بس */
-   if(!__aacDone&&window.REMUX&&window.REMUX.aacFix&&blob.size<=__aacCapMB*1048576){
+   if(!__aacDone&&blob&&window.REMUX&&window.REMUX.aacFix&&blob.size<=__aacCapMB*1048576){
     const fx=await withT(window.REMUX.aacFix(blob),120000,"__AACTO");
     if(fx==="__AACTO"){__fin("aac:wasm:timeout")}
     else{__fin("aac:wasm:done");if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true;__aacDone=true}}
    }else if(!__aacDone){
-    __fin("aac:wasm:skip-size "+(Math.round(blob.size/1048576))+"MB > "+__aacCapMB+"MB");
+    __fin("aac:wasm:skip "+(blob?("size "+(Math.round(blob.size/1048576))+"MB"):"no blob (file on disk)"));
    }
    /* (٣) مفيش تحويل: بنكمّل بالملف زي ما هو ونقولها صريحة */
    if(!__aacDone){X.aacSkipped=1;__fin("aac:skipped");try{toast("الملف اتحفظ بصوت Opus — تحويل الصوت لـAAC ما اتمشّ")}catch(_){}}
@@ -7739,7 +7741,8 @@ async function expRun(X){
   /* الحفظ من مسار لمسار: البايتات ما بترجعش للصفحة */
   const __nm=(typeof autoName==="function"?autoName(X.isW?"webm":"mp4"):("goby-"+Date.now()+".mp4"));
   const sv=await withT(__tcN.savePath({srcPath:X.__aacOutPath||__diskPath,name:__nm}),300000,null);
-  if(sv&&sv.ok){window.__lastFileName=__nm;if(sv.bytes!=null)__diskBytes=sv.bytes;expProg("اتحفظ: "+(sv.path||""));}
+  if(sv&&sv.ok){window.__lastFileName=__nm;if(sv.bytes!=null)__diskBytes=sv.bytes;expProg("اتحفظ: "+(sv.path||""));
+   try{if(__diskPath&&typeof __tcN.dropPath==="function")await __tcN.dropPath({path:__diskPath})}catch(_){}}
   else{__fin("save:path-failed");if(!blob)throw new Error("الحفظ اتلغى — مفيش ملف اتحفظ");await deliverBlob(blob,X.isW?"webm":"mp4")}
  }
  else{await deliverBlob(blob,X.isW?"webm":"mp4")}
