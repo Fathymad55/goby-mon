@@ -77,7 +77,7 @@
     srcList: [],
     camId: "", micId: "",
     mic: true, sys: true, cd: 3, region: null,
-    fps: 30, q: "high",
+    fps: 30, q: "high", res: "src",   /* src = زي المصدر | 1080 | 720 | 480 */
     place: "playhead", placeT: 0,
     on: false, paused: false, stopping: false,
     recs: [], t0: 0, pausedMs: 0, pauseAt: 0, timer: 0, tickAt: 0,
@@ -88,7 +88,7 @@
   function loadPrefs() {
     try {
       var o = JSON.parse(localStorage.getItem(LS) || "{}") || {};
-      ["mode", "camId", "micId", "q", "place"].forEach(function (k) { if (o[k] != null) R[k] = o[k]; });
+      ["mode", "camId", "micId", "q", "res", "place"].forEach(function (k) { if (o[k] != null) R[k] = o[k]; });
       if (o.mic != null) R.mic = !!o.mic;
       if (o.sys != null) R.sys = !!o.sys;
       if (o.fps) R.fps = +o.fps;
@@ -99,7 +99,7 @@
     try {
       localStorage.setItem(LS, JSON.stringify({
         mode: R.mode, camId: R.camId, micId: R.micId, mic: R.mic, sys: R.sys,
-        fps: R.fps, q: R.q, cd: R.cd, place: R.place
+        fps: R.fps, q: R.q, res: R.res, cd: R.cd, place: R.place
       }));
     } catch (e) { }
   }
@@ -247,6 +247,9 @@
     if (!sysOK) h += '<div class="gmr-warn">' + sysMsg() + "</div>";
     h += '<div class="gmr-row"><label>' + T("الإطارات", "Frame rate") + '</label><select id="gmrFps">' +
       [30, 60].map(function (f) { return '<option value="' + f + '"' + (R.fps === f ? " selected" : "") + ">" + f + "</option>"; }).join("") + "</select></div>";
+    h += '<div class="gmr-row"><label>' + T("الدقة", "Resolution") + '</label><select id="gmrRes">' +
+      [["src", T("زي المصدر", "Source")], ["1080", "1080p"], ["720", "720p"], ["480", "480p"]]
+        .map(function (o) { return '<option value="' + o[0] + '"' + (String(R.res) === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
     h += '<div class="gmr-row"><label>' + T("الجودة", "Quality") + '</label><select id="gmrQ">' +
       [["high", T("عالية", "High")], ["mid", T("متوسطة", "Medium")], ["low", T("خفيفة", "Light")]]
         .map(function (o) { return '<option value="' + o[0] + '"' + (R.q === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>";
@@ -286,6 +289,7 @@
     var so = $("#gmrSysOn"); if (so) so.onchange = function () { R.sys = so.checked; savePrefs(); };
     var co = $("#gmrCdOn"); if (co) co.onchange = function () { R.cd = co.checked ? 3 : 0; savePrefs(); };
     var fp = $("#gmrFps"); if (fp) fp.onchange = function () { R.fps = +fp.value; savePrefs(); };
+    var rs = $("#gmrRes"); if (rs) rs.onchange = function () { R.res = rs.value; savePrefs(); if (R.mode === "camera" || R.mode === "both") startCamPrev(); };
     var q = $("#gmrQ"); if (q) q.onchange = function () { R.q = q.value; savePrefs(); };
     var pl = $("#gmrPlace"); if (pl) pl.onchange = function () {
       R.place = pl.value; savePrefs();
@@ -393,7 +397,9 @@
   function startCamPrev() {
     stopCamPrev();
     var v = $("#gmrPrev"); if (!v || !navigator.mediaDevices) return;
-    var c = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: R.fps } };
+    var rb0 = resBox();
+    var c = rb0 ? { width: { ideal: rb0.w }, height: { ideal: rb0.h }, frameRate: { ideal: R.fps } }
+                : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: R.fps } };
     if (R.camId) c.deviceId = { exact: R.camId };
     navigator.mediaDevices.getUserMedia({ video: c }).then(function (s) {
       R.camPrev = s; v.srcObject = s; v.classList.add("on");
@@ -475,6 +481,15 @@
     }
     return "";
   }
+  /* الدقة المطلوبة: «زي المصدر» معناها سيب الجهاز يقرر. غير كده بنطلب ارتفاع
+     محدد ونسبة 16:9، والكادر بيتقصّر بالكانفس لو الجهاز رجّع أكبر من كده. */
+  function resBox() {
+    var v = String(R.res || "src");
+    if (v === "src") return null;
+    var h = +v; if (!h || h < 120) return null;
+    return { w: Math.round(h * 16 / 9), h: h };
+  }
+
   /* bitrate الفيديو من المقاس والـfps: 1080p30 ≈ 7.4 ميجا/ث */
   function vbit(w, h, fps) {
     var mul = R.q === "low" ? 0.45 : R.q === "mid" ? 0.7 : 1;
@@ -485,8 +500,11 @@
 
   /* منطقة من الشاشة: بنقص الجزء المطلوب على كانفس كل فريم، والمسجّل بياخد
      مسار الكانفس. المخرج نفس مسار webm العادي فالتحميل والمدة زي أي تسجيل. */
-  function regionCanvas(screenS) {
-    var rg = R.region; if (!rg) return null;
+  function regionCanvas(screenS, fullOnly) {
+    /* منطقة مخصصة، أو الكادر كله مصغّر للدقة المطلوبة.
+       fullOnly = للكاميرا: بنصغّر الكادر كله ومش بناخد منطقة الشاشة. */
+    var rg = (!fullOnly && R.region) || (resBox() ? { x: 0, y: 0, w: 1, h: 1 } : null); if (!rg) return null;
+    var rbH = ((!fullOnly && R.region) ? 0 : (resBox() || {}).h) || 0;
     var vt = screenS.getVideoTracks()[0]; if (!vt) return null;
     var st = (vt.getSettings && vt.getSettings()) || {};
     var sw = st.width || 1920, sh = st.height || 1080;
@@ -494,6 +512,7 @@
     var cw = Math.max(16, Math.round(rg.w * sw)), ch = Math.max(16, Math.round(rg.h * sh));
     if (cx + cw > sw) cw = sw - cx; if (cy + ch > sh) ch = sh - cy;
     var k = Math.min(1, 1920 / cw);   /* ما نكبّرش الملف بلا داعي */
+    if (rbH && ch) k = Math.min(k, rbH / ch);
     var cv = document.createElement("canvas");
     cv.width = Math.max(2, Math.round(cw * k)); cv.height = Math.max(2, Math.round(ch * k));
     var g = cv.getContext("2d");
@@ -512,6 +531,7 @@
           var sww = Math.max(16, Math.round(rg.w * vw)), shh = Math.max(16, Math.round(rg.h * vh));
           if (sx + sww > vw) sww = vw - sx; if (sy + shh > vh) shh = vh - sy;
           var kk = Math.min(1, 1920 / sww);
+          if (rbH && shh) kk = Math.min(kk, rbH / shh);
           var W = Math.max(2, Math.round(sww * kk)), H = Math.max(2, Math.round(shh * kk));
           if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
           g.drawImage(v, sx, sy, sww, shh, 0, 0, cv.width, cv.height);
@@ -645,6 +665,8 @@
     if (nat && nat.pick && R.src) { try { await nat.pick(R.src); } catch (e) { } }
     var wantAudio = R.sys && R.mode !== "camera" && R.mode !== "voice";
     var v = { frameRate: { ideal: R.fps, max: R.fps }, cursor: "always" };
+    var rb = resBox();
+    if (rb) { v.width = { ideal: rb.w }; v.height = { ideal: rb.h }; }
     if (R.mode === "window") v.displaySurface = { ideal: "window" };
     else if (R.mode === "screen") v.displaySurface = { ideal: "monitor" };
     var tryOnce = async function (withAudio) {
@@ -675,7 +697,9 @@
     return s;
   }
   async function getCam() {
-    var c = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: R.fps } };
+    var rb = resBox();
+    var c = rb ? { width: { ideal: rb.w }, height: { ideal: rb.h }, frameRate: { ideal: R.fps } }
+               : { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: R.fps } };
     if (R.camId) c.deviceId = { exact: R.camId };
     return await navigator.mediaDevices.getUserMedia({ video: c });
   }
@@ -737,6 +761,7 @@
     for (var i = R.cd; i > 0; i--) {
       var b = box.querySelector("b");
       b.textContent = String(i);
+      status(T("بيبدأ في ", "Starting in ") + i + "…");
       b.style.animation = "none"; void b.offsetWidth; b.style.animation = "";
       await new Promise(function (r) { setTimeout(r, 1000); });
     }
@@ -809,7 +834,7 @@
         /* الفيديو من غير الصوت: صوت النظام بيتسجل في ملف لوحده، ولو ساب الصوت
            جوه ملف الفيديو كان بيتضاعف في التصدير (مرة من الكليب ومرة من ملف الصوت) */
         var reg = null;
-        if (R.region) { try { reg = regionCanvas(screenS); } catch (e) { reg = null; } }
+        if (R.region || resBox()) { try { reg = regionCanvas(screenS); } catch (e) { reg = null; } }
         if (reg) R.regionStop = reg.stop;
         var vOnly = reg ? reg.stream : new MediaStream(screenS.getVideoTracks());
         var sv = mkRec(vOnly, "video", R.mode === "window" ? "window" : "screen");
@@ -829,7 +854,12 @@
         }
       }
       if (camS) {
-        var cv = mkRec(camS, "video", "camera");
+        /* الكاميرا كمان بتتصغّر بالكانفس لما الدقة مطلوبة: أجهزة كتير بتقول
+           إنها نفّذت المقاس وبتسلّم فريمات أكبر منه، فالكانفس بيضمن المقاس. */
+        var camReg = resBox() ? regionCanvas(camS, true) : null;
+        if (camReg) { R.camRegStop = camReg.stop; }
+        var camSrc = camReg ? camReg.stream : camS;
+        var cv = mkRec(camSrc, "video", "camera");
         cv.mr.start(1000); cv.startAt = now() - R.t0;
         R.recs.push(cv); labels.push(T("كاميرا", "camera"));
       }
@@ -852,7 +882,18 @@
     hudShow(labels.join(" + "));
     R.timer = setInterval(tickPaint, 100);
     if (go) { go.disabled = false; go.classList.add("stop"); go.textContent = T("■ إيقاف التسجيل", "■ Stop"); }
-    status(T("بيسجّل… ", "Recording… ") + labels.join(" + "));
+    /* بنقول المقاس الحقيقي اللي بيتسجل بيه — الإعداد مش دايماً الجهاز بينفّذه */
+    var realSz = "";
+    try {
+      for (var ri = 0; ri < R.recs.length; ri++) {
+        var rk = R.recs[ri]; if (rk.kind !== "video") continue;
+        var rt = rk.stream && rk.stream.getVideoTracks && rk.stream.getVideoTracks()[0];
+        var rs2 = rt && rt.getSettings ? rt.getSettings() : null;
+        if (rs2 && rs2.width && rs2.height) { realSz = " · " + rs2.width + "×" + rs2.height; break; }
+      }
+      if (!realSz && reg && reg.w && reg.h) realSz = " · " + reg.w + "×" + reg.h;
+    } catch (e) { }
+    status(T("بيسجّل… ", "Recording… ") + labels.join(" + ") + realSz);
     if (R.mic && micS) startMeter2(micS);
   }
 
