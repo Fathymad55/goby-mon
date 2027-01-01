@@ -40,6 +40,8 @@ const drag=async(tabId,tileText)=>{
   await s(120);
   const overlayVisible=(()=>{const o=document.querySelector('.dropOv,.dropOverlay,#dropOv,#gmDropHint');return o?getComputedStyle(o).display!=='none':null})();
   el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));
+  /* المتصفح بيبعت dragend بعد الإفلات دايمًا — الفحص كان بيسيبه فالحالة تفضل معلّقة */
+  tile.dispatchEvent(new DragEvent('dragend',{bubbles:true,cancelable:true,dataTransfer:dt}));
   await s(600);
   return {tile:tile.textContent.trim(),drag:!!tile.ondragstart,pl,before,after:snapOf(),changed:before!==snapOf(),
    cleared:!window.__TILEDRAG,overlayVisible,applied:!!(c.kf&&Object.keys(c.kf).length)||c.filt!=='none'||c.trIn!=='none'};
@@ -48,8 +50,8 @@ const drag=async(tabId,tileText)=>{
 const R={};
 R.trans=await drag('trans','انزلاق يسار');
 R.an=await drag('an','دخول: تلاشي');
-R.cam=await drag('gmpre','Zoom In');
-R.txt=await drag('gmpre','Fade In');
+R.cam=await drag('gmpre','تكبير للداخل');
+R.txt=await drag('gmpre','ظهور تدريجي');
 R.vfx=await drag('vfx','دافئ');
 R.filt=await drag('filt','أبيض وأسود');
 
@@ -69,7 +71,7 @@ const CL=await page.evaluate(async()=>{
  const c=S.clips.find(x=>x.type==='text')||S.clips[0];
  S.sel=c.id;S.msel=[c.id];buildTL();await s(200);
  const before=JSON.stringify(c.kf?Object.keys(c.kf):null);
- const tile=[...document.querySelectorAll('#grid .it')].find(t=>t.textContent.trim()==='Zoom Out');
+ const tile=[...document.querySelectorAll('#grid .it')].find(t=>t.textContent.trim()==='تصغير للخارج');
  if(!tile)return {err:'no tile'};
  tile.click();await s(500);
  return {before,after:JSON.stringify(c.kf?Object.keys(c.kf):null),kf:c.kf?Object.keys(c.kf):null};
