@@ -10,9 +10,12 @@ const ok=(c,m)=>{ if(c) pass++; else fails.push(m); };
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'gm-rec-'));
 const handlers = {};
 const fakeElectron = {
-  app: { getPath: () => TMP, whenReady: () => ({ then: () => {} }) },
-  session: { defaultSession: { setDisplayMediaRequestHandler(){}, setPermissionRequestHandler(){} } },
-  desktopCapturer: { getSources: async () => [] },
+  app: { getPath: () => TMP, whenReady: () => ({ then: (cb) => { try { cb(); } catch (e) {} return { catch: () => {} }; } }) },
+  session: { defaultSession: { setDisplayMediaRequestHandler(fn){ handlers['__display']=fn; }, setPermissionRequestHandler(){} } },
+  desktopCapturer: { getSources: async () => ([
+    { id: 'screen:0:0', name: 'الشاشة 1', thumbnail: { isEmpty: () => true, toDataURL: () => '' }, appIcon: null, display_id: '0' },
+    { id: 'window:99:0', name: 'نافذة', thumbnail: { isEmpty: () => true, toDataURL: () => '' }, appIcon: null, display_id: '' }
+  ]) },
   ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
   webContents: { fromFrame: () => null },
   shell: { showItemInFolder(){} }
@@ -47,6 +50,25 @@ ok(fs.readFileSync(s1.path).length === 4 && fs.readFileSync(s2.path).length === 
 
 const bad = await handlers['rec-save']({ sender: { id: 1 } }, { name: 'a/b:c*?.webm', data: new Uint8Array([9]).buffer });
 ok(bad.ok && !/[\\/:*?]/.test(path.basename(bad.path).replace(/^[A-Za-z]:/,'')), 'الأسماء الوسخة بتتنضّف ('+path.basename(bad.path)+')');
+
+/* ---- هاندلر اختيار المصدر: نافذة اتقفلت مينفعش تتحول لشاشة في صمت ---- */
+const disp = handlers['__display'];
+ok(!!disp, 'هاندلر getDisplayMedia متسجّل');
+const callHandler = (request) => new Promise(res => { let done = false; disp(request, (v) => { if (!done) { done = true; res(v); } }); setTimeout(() => { if (!done) { done = true; res({ timeout: true }); } }, 3000); });
+
+await handlers['rec-pick']({ sender: { id: 1 } }, 'window:55:0');   /* نافذة اتقفلت: مش في القايمة */
+const gone = await callHandler({ audioRequested: false, frame: null });
+ok(!gone.video, 'مصدر مش موجود (نافذة اتقفلت) بيرفض بدل ما يسجّل الشاشة كلها');
+const denyH = handlers['rec-deny'];
+ok(!!denyH, 'هاندلر rec-deny متسجّل');
+const why = denyH ? await denyH({ sender: { id: 1 } }) : { reason: '(مفيش هاندلر)' };
+ok(why.reason === 'source-gone', 'سبب الرفض متسجّل: ' + why.reason);
+
+await handlers['rec-pick']({ sender: { id: 1 } }, 'screen:0:0');
+const okc = await callHandler({ audioRequested: false, frame: null });
+ok(!!(okc && okc.video && String(okc.video.id).startsWith('screen')), 'المصدر الموجود بيتسلّم زي ما هو');
+const why2 = denyH ? await denyH({ sender: { id: 1 } }) : { reason: '(مفيش هاندلر)' };
+ok(why2.reason === '', 'بعد التقاط ناجح مفيش سبب رفض قديم متعلّق');
 
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
 console.log((fails.length?'FAIL':'PASS')+' — نجح '+pass+' / فشل '+fails.length);

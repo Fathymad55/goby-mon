@@ -326,6 +326,16 @@
   /* في العريض: بنسيب المحرك يلفّ العنوان بعرض العمود نفسه (p.cw) — كده لو المستخدم
      عدّل النص بعدين يفضل جوّه العمود، بدل ما يتكسر عند ٨٦٪ من الكادر ويدخل على الفيديو. */
   var cwW=(L.wide&&txW)?+(txW*0.92/L.w).toFixed(4):null;
+  /* التاج اللي بيلفّ سطرين بيطول لتحت، وtitleY كان نسبة ثابتة (٠٫٣٠h) —
+     فبننزّل العنوان بس لما التاج يحتاج مساحة أكتر، ومبنلمسش مكانه لو فيه متسع. */
+  try{
+   var kkT=L.w/L.refW;
+   var tgInk=inkOff(spec.sample.tag,t.tag,'Tajawal',700,spec.accent,L.refW);
+   var tgBot=L.tagY+tgInk.bottom*kkT+(spec.pill?t.tag*kkT*0.62:0);
+   var bmTT=blockMetrics(spec.sample.title,t.title,'Cairo Black',900,spec.titleCol,L.refW,L.w,(L.wide&&L.textW)?Math.round(L.textW*0.92):null);
+   var wantTitleY=Math.round(tgBot+Math.round(34*kkT)-bmTT.top*kkT);
+   if(wantTitleY>L.titleY){ var dY=wantTitleY-L.titleY; L.titleY=wantTitleY; L.srcY=Math.round(L.srcY+dY); }
+  }catch(e){}
   var TITLE_OUT={key:'title',text:spec.sample.title,x:txX,y:L.titleY,size:titleSize,col:spec.titleCol,font:'Cairo Black',weight:900,maxW:txW||undefined,al:align,lines:titleLines,cw:cwW};
   out.push(TITLE_OUT);
   if(spec.sample.src){
@@ -404,9 +414,53 @@
    if(L.card&&!(spec&&spec.id==='songs')&&mC&&mC.count>1) capLines=mC.lines;   /* القوالب اللي ليها كارت بس: كل سطر كليب */
   }catch(e){}
   out.push({key:'cap',text:spec.sample.cap,x:capX,y:L.capY,size:t.cap,col:spec.capCol,font:'Tajawal',weight:800,cap:true,karaoke:!!spec.sample.karaoke,maxW:capW||undefined,cw:capCw,lines:capLines});
+  /* سطر السلسلة تحت آخر حبر اللوجو + ١٤px. كان logoY+30 ثابت، واللوجو نفسه
+     ارتفاعه أكبر من ٣٠ فكانوا بيلزقوا في بعض (٣px تداخل في «الحقائق»). */
+  try{
+   var kkS=L.w/L.refW;
+   var lgInk=inkOff('افتكاسات',Math.round(t.logo*kkS),'Lalezar',400,spec.logoCol,L.refW);
+   var seInk=inkOff(String(spec.sample.series||''),Math.round(t.series*kkS),'Tajawal',700,spec.seriesCol,L.refW);
+   var wantSeriesY=Math.round(L.logoY+lgInk.bottom*kkS+Math.max(10,Math.round(14*kkS))-seInk.top*kkS);
+   if(wantSeriesY>L.seriesY) L.seriesY=wantSeriesY;
+  }catch(e){}
   out.push({key:'logo',text:'افتكاسات',x:(L.logoX!=null?L.logoX:cx),y:L.logoY,size:t.logo,col:spec.logoCol,font:'Lalezar',weight:400});
   out.push({key:'series',text:spec.sample.series,x:(L.seriesX!=null?L.seriesX:cx),y:L.seriesY,size:t.series,col:spec.seriesCol,font:'Tajawal',weight:700});
   return out;
+ }
+ /* مكان خط الكابشن الأصفر: آخر حبر في الكابشن + فرجة صغيرة.
+    القياس من محرك النص نفسه (نفس اللفّ ونفس المقاس اللي بيتحط بيه الكليب)،
+    فسطر واحد وسطرين وتلاتة كلهم بيقعدوا فوق الخط من غير ما يلمسه. */
+ function capUnderline(spec,L,w){
+  var capPx=Math.round(((L.ts&&L.ts.cap)||52)*(w/(L.refW||1920)));
+  var maxW=Math.round((((L.card&&L.card.w)||w*0.92))*0.78);
+  var m=null;
+  try{ m=TXTM.height(String((spec&&spec.sample&&spec.sample.cap)||''),{size:capPx,font:'Tajawal',weight:800,maxW:maxW}) }catch(e){}
+  var half=m?((m.count-1)*(m.lineStep||capPx*1.3))/2:0;
+  /* نزول آخر سطر بس (مش أقصى نزول في الكابشن كله) */
+  var desc=capPx*0.22;
+  if(m){
+   if(m.rows&&m.rows.length)desc=m.rows[m.rows.length-1].D;
+   else if(m.descent!=null)desc=m.descent;
+  }
+  var gap=Math.max(10,Math.round(14*(w/1920)));
+  return Math.round(L.capY+half+desc+gap);
+ }
+ /* ارتفاع الكارت اللي الكابشن محتاجه: النص لحد آخر حبر + الخط + الفرجة،
+    على الجنبين حوالين مركز النص. الكارت بيكبر لتحت (ومتماثل فوق) بدل ما
+    الخط يقع على حرفه أو بره الكارت. السقف: حبر «افتكاسات» اللي تحت. */
+ function capCardH(spec,L,w,barY,barH){
+  var k=w/1080, chh=(L.card&&L.card.h)||Math.round(w*0.10), pad=12*k;
+  var need=barY+barH+pad-L.capY;
+  var out=chh;
+  if(need>chh/2) out=Math.round(need*2);
+  try{
+   var lg=L.logoY!=null?L.logoY:Math.round(w*0.885);
+   var ink=inkOff('افتكاسات',Math.round(((L.ts&&L.ts.logo)||62)*(w/(L.refW||1920))),'Lalezar',400,'#FFD84D',L.refW||1920);
+   /* سقف النمو: أول حبر في «افتكاسات» (بفرجة صغيرة) — الكارت ما يلمسوش */
+   var maxBottom=lg+ink.top-3*k, minBottom=barY+barH+4*k;
+   if(L.capY+out/2>maxBottom) out=Math.round(2*(Math.max(minBottom,maxBottom)-L.capY));
+  }catch(e){}
+  return Math.max(chh,out);
  }
  /* ================= ١) ماذا لو ================= */
  var PWHAT=pal('s-whatif');
@@ -443,9 +497,15 @@
    /* كارت الكابشن */
    var k=w/1080, cy=L.capY, cw=L.card.w, chh=L.card.h;
    var cx0=(L.card&&L.card.x!=null)?L.card.x:(w-cw)/2;
+   /* الخط من آخر حبر في الكابشن، والكارت بيكبر على قد ما النص + الخط + الفرجة
+      محتاجين — كان رقم ثابت من قاع الكارت، فكان بيقطع نزلات آخر سطر. */
+   var barH=6*k, barY=capUnderline(this,L,w);
+   chh=capCardH(this,L,w,barY,barH);
+   /* للفحص: حدود الكارت المرسوم (زي __capTooLong) */
+   try{ window.__whatifCard={top:cy-chh/2,bottom:cy+chh/2,barY:barY,barH:barH} }catch(e){}
    x.save(); x.shadowColor='rgba(0,0,0,.35)'; x.shadowBlur=18*k; x.shadowOffsetY=8*k;
    x.fillStyle='rgba(90,48,64,.62)'; rr(x,cx0,cy-chh/2,cw,chh,26*k); x.fill(); x.restore();
-   x.fillStyle='rgba(255,216,77,.85)'; rr(x,cx0+40*k,cy+chh/2-26*k,cw-80*k,6*k,3*k); x.fill();
+   x.fillStyle='rgba(255,216,77,.85)'; rr(x,cx0+40*k,barY,cw-80*k,barH,3*k); x.fill();
    grain(x,w,h,200,.05,17);
   },
   paintTop:function(x,t,w,h,L){

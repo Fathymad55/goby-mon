@@ -110,6 +110,8 @@ ok(rg.odd.ok&&rg.odd.w%2===0&&rg.odd.h%2===0,'المقاس الفردي بيتق
 const msgs=await page.evaluate(()=>{try{return {screen:GMREC.denyMsg('screen'),mic:GMREC.denyMsg('mic')}}catch(e){return {screen:'',mic:''}}});
 ok(/ويندوز/.test(msgs.screen)&&!/[A-Za-z]{6,}/.test(msgs.screen),'رسالة رفض الشاشة عربية وفيها خطوة واضحة ('+msgs.screen.slice(0,40)+'…)');
 ok(/مايك/.test(msgs.mic)&&/ويندوز/.test(msgs.mic),'رسالة المايك بتقول يعمل إيه ('+msgs.mic.slice(0,40)+'…)');
+const goneMsg=await page.evaluate(()=>{try{return GMREC.denyMsg('window-gone')}catch(e){return ''}});
+ok(/اتقفلت/.test(goneMsg)&&/نافذة تانية/.test(goneMsg),'رسالة النافذة اللي اتقفلت بتقول يعمل إيه ('+goneMsg.slice(0,40)+'…)');
 
 /* ٦) تسجيلين في نفس الثانية: الأسماء لازم تختلف */
 const same=await page.evaluate(async()=>{

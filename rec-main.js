@@ -22,6 +22,10 @@ const fs = require("fs");
 /* مصدر الشاشة اللي المستخدم اختاره من اللوحة، لكل صفحة على حدة */
 const picks = new Map();
 let lastPick = "";
+/* سبب رفض آخر طلب التقاط، لكل صفحة — عشان اللوحة تقول للمستخدم السبب
+   الحقيقي بدل ما تسجّل مصدر تاني بالنيابة عنه في صمت. */
+const denyReasons = new Map();
+let lastDeny = "";   /* لو مقدرناش نحدد الصفحة، السبب بيتسجّل هنا كمان */
 
 function appOrigin(e) {
   try {
@@ -69,6 +73,8 @@ ipcMain.handle("rec-pick", guarded((e, id) => {
 }));
 
 ipcMain.handle("rec-picked", guarded(e => ({ ok: true, id: picks.get(e.sender.id) || "" })));
+/* آخر سبب رفض للالتقاط: "source-gone" لو المصدر اللي اختاره مش موجود */
+ipcMain.handle("rec-deny", guarded(e => ({ ok: true, reason: denyReasons.get(e.sender.id) || lastDeny || "" })));
 
 /* ---------------- ٣) حفظ التسجيل على القرص ---------------- */
 function recDir() {
@@ -146,8 +152,16 @@ app.whenReady().then(() => {
         const want = (wc && picks.get(wc.id)) || lastPick || "";
         const all = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 1, height: 1 } });
         let src = all.find(s => String(s.id) === want);
+        if (!src && want) {
+          /* المستخدم اختار مصدر مش موجود دلوقتي (نافذة اتقفلت مثلًا). مينفعش
+             نرجّعله الشاشة كلها وهو فاكرها نافذة — بنرفض ونقول السبب. */
+          denyReasons.set(wc && wc.id, "source-gone"); lastDeny = "source-gone";
+          callback({});
+          return;
+        }
         if (!src) src = all.find(s => String(s.id).startsWith("screen")) || all[0];
-        if (!src) { callback({}); return; }
+        if (!src) { denyReasons.set(wc && wc.id, "no-source"); lastDeny = "no-source"; callback({}); return; }
+        denyReasons.delete(wc && wc.id); lastDeny = "";
         /* صوت النظام (loopback) على ويندوز، وعلى ماك ١٣+ — غير كده الفيديو بس */
         const loop = request.audioRequested && (process.platform === "win32" || process.platform === "darwin");
         callback(loop ? { video: src, audio: "loopback" } : { video: src });

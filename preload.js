@@ -105,6 +105,7 @@ contextBridge.exposeInMainWorld("montageNative",{
     sources:(o)=>ipcRenderer.invoke("rec-sources",o||{}),
     pick:(id)=>ipcRenderer.invoke("rec-pick",id),
     picked:()=>ipcRenderer.invoke("rec-picked"),
+    deny:()=>ipcRenderer.invoke("rec-deny"),
     save:(o)=>ipcRenderer.invoke("rec-save",o),
     reveal:(p)=>ipcRenderer.invoke("rec-reveal",p),
     dir:()=>ipcRenderer.invoke("rec-dir"),

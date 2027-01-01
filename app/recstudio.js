@@ -660,6 +660,9 @@
     if (what === "screen") return T(
       "صلاحية تسجيل الشاشة مرفوضة. افتح إعدادات ويندوز → الخصوصية → تسجيل الشاشة وفعّلها للبرنامج، أو سجّل نافذة واحدة بدل الشاشة.",
       "Screen recording permission was refused. Open Windows settings > Privacy > Screen recording and turn it on for the app, or record a single window instead.");
+    if (what === "window-gone") return T(
+      "النافذة اللي اخترتها اتقفلت — اختار نافذة تانية.",
+      "The window you picked was closed - pick another window.");
     if (what === "mic") return T(
       "المايك مش متاح أو مرفوض. اختار مايك من القايمة، واتأكد من إعدادات ويندوز → الخصوصية → المايك إنه مسموح للبرنامج.",
       "The microphone is unavailable or refused. Pick a microphone from the list and allow the app in Windows settings > Privacy > Microphone.");
@@ -700,6 +703,14 @@
     return R.src;
   }
 
+  /* سبب رفض الالتقاط من العملية الرئيسية: "source-gone" معناها المصدر اللي
+     المستخدم اختاره مش موجود (نافذة اتقفلت) — ومنسجّلش حاجة تانية مكانه. */
+  async function denyReason(nat) {
+    try { if (nat && nat.deny) { var r = await nat.deny(); return (r && r.reason) || ""; } } catch (e) { }
+    return "";
+  }
+  function goneErr() { var e = new Error(denyMsg("window-gone")); e.gm = 1; return e; }
+
   async function getScreen() {
     var nat = NAT();
     if (nat) await ensureSource();
@@ -716,6 +727,8 @@
     var s = null, firstErr = null;
     try { s = await tryOnce(wantAudio); }
     catch (e) {
+      /* قبل أي محاولة تانية: لو السبب إن المصدر اختفى، بنوقف هنا */
+      if ((await denyReason(nat)) === "source-gone") throw goneErr();
       firstErr = e;
       if (wantAudio) {
         /* لو الصوت هو اللي رفض الطلب كله، بنسجّل الصورة لوحدها */
@@ -725,6 +738,7 @@
       }
     }
     if (!s && nat) {
+      if ((await denyReason(nat)) === "source-gone") throw goneErr();
       /* المسار القديم: نفس المصدر اللي المستخدم اختاره من اللوحة */
       try { s = await legacyScreen(wantAudio && (R.sys)); }
       catch (e) {
@@ -832,7 +846,7 @@
         R.streams.push(screenS);
       }
     } catch (e) {
-      problems.push(T("الشاشة: ", "Screen: ") + ((e && (e.name === "NotAllowedError" || e.name === "SecurityError")) ? denyMsg("screen") : badName(e)));
+      problems.push(e && e.gm ? e.message : T("الشاشة: ", "Screen: ") + ((e && (e.name === "NotAllowedError" || e.name === "SecurityError")) ? denyMsg("screen") : badName(e)));
     }
     try {
       if (wantCam) { camS = await getCam(); R.streams.push(camS); }

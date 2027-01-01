@@ -1972,6 +1972,9 @@ try{if(!window.__thumbHooked){window.__thumbHooked=1;
  document.addEventListener("scroll",function(){_thumbKick()},true);
  window.addEventListener("resize",function(){_thumbKick()})}}catch(e){}
 function thumb(drawFn){const k=document.createElement("canvas");k.width=k.height=96;
+ /* بنحتفظ بدالة الرسم على الكانفس: lib-ram بيفكّ مصغّرات اللي بره الشاشة
+    (عرض/طول = ١ بيحرّر الـbacking store) ويرسمها تاني بـ_gmPaint لما ترجع. */
+ try{k._gmPaint=function(){try{drawFn(k.getContext("2d"),96)}catch(e){}}}catch(e){}
  if(_thumbQ){_thumbQueue(k,drawFn);return k}
  try{drawFn(k.getContext("2d"),96)}catch(e){}return k}
 /* بلاطة «مؤجّلة»: الكانفس بيتعمل على طول بس الرسم بيستنى لحد ما البلاطة تدخل
@@ -1981,7 +1984,11 @@ function thumbLazy(drawFn){const k=document.createElement("canvas");k.width=k.he
  k.dataset.lazy="1";k.__d=drawFn;return k}
 try{window.__drawLazyTile=function(el){try{
  const c=el&&el.querySelector?el.querySelector('canvas[data-lazy]'):null;
- if(!c)return;delete c.dataset.lazy;c.__d(c.getContext("2d"),96)}catch(e){}}}catch(e){}
+ if(!c)return;delete c.dataset.lazy;c.__d(c.getContext("2d"),96);
+ /* بعد أول رسمة، بنسيب دالة الرسم على الكانفس عشان lib-ram يقدر يفكّه
+    ويرجّعه من غير ما يضيع المصغّر. */
+ try{c._gmPaint=function(){try{c.__d(c.getContext("2d"),96)}catch(e){}}}catch(e){}
+}catch(e){}}}catch(e){}
 const LIBFAV=new Set((function(){try{return JSON.parse(localStorage.getItem("goby.libfav")||"[]")}catch(e){return []}})());
 let FAVON=false;
 const ITB={bg:"V",media:"V",text:"T",shape:"S",sfx:"A",trans:"TR",filt:"FX",fx:"FX",wb:"WB",mg:"MG",quran:"Q"};
@@ -5000,12 +5007,23 @@ async function expRun(X){
  if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0&&window.REMUX&&window.REMUX.aacFix){
   try{b.textContent="تحويل الصوت لـ AAC…";expProg("المتصفح مش بيدعم ترميز AAC — بنحوّل الصوت بمحرك ffmpeg المدمج عشان الملف يتبعت على واتساب…");
    __fin("aac:start");
+   /* سقف حجم قبل التحويل: ffmpeg اللي جوه المتصفح بيحمّل الملف وناتجه في رام الـwasm،
+      فملف ~٥٠٠ ميجا بيوصل ١٠٠٪ وبعدها الـpromise ما بترجعش أبدًا (اتقاس: ١٥٠٩٠ فريم،
+      وقف عند ١٠٠٪ أكتر من ٥ دقايق، والـmain thread فاضي مش مشغول). المؤقّت لوحده
+      مش كفاية، فبنمنع الدخول أصلًا لو الملف أكبر من اللي يتحمله الجهاز. */
+   const __ramMB=((navigator&&navigator.deviceMemory)||4)*1024;
+   const __aacCapMB=Math.max(100,Math.min(300,Math.round(__ramMB*0.075)));
+   if(blob.size>__aacCapMB*1048576){
+    __fin("aac:skip-size "+(Math.round(blob.size/1048576))+"MB > "+__aacCapMB+"MB");
+    X.aacSkipped=1;
+   } else {
    /* سقف زمني: تحويل الصوت بـffmpeg داخل المتصفح بيحمّل الملف كله (وملفاته المؤقتة)
       في رام الـwasm. على تصدير طويل ده بيوصل ١٠٠٪ وبعدها يقف للأبد في قراءة الناتج.
       دلوقتي بعد دقيقتين بنكمّل بالملف زي ما هو ونقول للمستخدم، بدل تعليق أبدي. */
    const fx=await withT(window.REMUX.aacFix(blob),120000,"__AACTO");
    if(fx==="__AACTO"){__fin("aac:timeout");X.aacSkipped=1;try{toast("تحويل الصوت لـAAC أخد وقت أطول من المسموح — الملف اتحفظ بصوت Opus")}catch(_){}}
    else{__fin("aac:done");if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true}}
+   }
   }catch(e){__fin("aac:failed");try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
@@ -5020,7 +5038,7 @@ async function expRun(X){
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
   let sc=(X.skipped?"⚠️ اتخطّى "+X.skipped+" فريم (مسجّلين في __EXPSKIP) • ":"")+(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
-  if(X.aacSkipped)sc+=" • ⚠️ تحويل الصوت لـAAC اتخطّى (أخد وقت أطول من المسموح) — الصوت Opus جوه MP4";
+  if(X.aacSkipped)sc+=" • ⚠️ تحويل الصوت لـAAC اتخطّى (الملف أكبر من اللي يتحمله التحويل داخل المتصفح) — الصوت Opus جوه MP4";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
   try{sc+=" • الترميز: "+(VCHWN||"—")}catch(_){}
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
