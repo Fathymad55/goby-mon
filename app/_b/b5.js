@@ -14109,9 +14109,77 @@ window.CAM3=CAM3;
       [L('شيل المسار','Remove track'),function(){ if(tr)delTrack(tr.id) }]
     ];
   }
+  /* ===== كليك يمين على بلاطة مكتبة =====
+     نفس قائمة #gmCM (مش نظام تالت): إدراج في التايم لاين، نسخ المسار، استبدال الميديا، حذف. */
+  function libAsset(tile){
+    try{
+      var key=(tile&&tile.dataset&&tile.dataset.key)||'';
+      var bar=key.indexOf('|');
+      if(bar<0)return null;
+      var tabId=key.slice(0,bar), name=key.slice(bar+1);
+      if(tabId!=='media')return null;
+      return (S.media||[]).find(function(m){return m&&m.name===name})||null;
+    }catch(e){return null}
+  }
+  function libInsert(tile,asset){
+    if(!asset){ try{tile.click()}catch(e){} return; }
+    try{snap()}catch(e){}
+    var audio=asset.kind==='audio';
+    addClip({ type: audio?'audio':'media', track: audio?'audio':'media',
+      el: audio?undefined:asset.el, buf: audio?asset.buf:undefined,
+      name: asset.name, mediaName: asset.name,
+      start: Math.max(0,+S.t||0), dur: asset.dur||(S.defDur||5), p:{vol:1} });
+    try{histCommit()}catch(e){}
+    try{buildTL();insp();req()}catch(e){}
+    try{toast('اتضاف على التايم لاين: '+asset.name)}catch(e){}
+  }
+  function libCopy(tile,asset){
+    var txt=asset?asset.name:(tile.dataset.key||'');
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){toast('اتنسخ: '+txt)},function(){toast(txt)});
+      else toast(txt);
+    }catch(e){toast(txt)}
+  }
+  function libReplace(asset){
+    var c=null; try{c=sel()}catch(e){}
+    if(!c||(c.type!=='media'&&c.type!=='audio')){try{toast('اختار كليب فيديو أو صوت الأول')}catch(e){}return}
+    if((asset.kind==='audio')!==(c.type==='audio')){try{toast('نوع الملف مش مطابق لنوع الكليب')}catch(e){}return}
+    try{snap()}catch(e){}
+    c.name=asset.name; c.mediaName=asset.name;
+    if(c.type==='audio'){c.buf=asset.buf; delete c.abuf; delete c._abuf}
+    else{c.el=asset.el; delete c.buf}
+    try{histCommit()}catch(e){}
+    try{buildTL();insp();req();toast('اتستبدلت الميديا بـ'+asset.name)}catch(e){}
+  }
+  function libDelete(asset){
+    if(!asset){try{toast('البلاطة دي مش ملف في المشروع')}catch(e){}return}
+    var used=(S.clips||[]).filter(function(c){
+      return c.mediaName===asset.name||(c.type==='media'&&c.el&&c.el===asset.el)||(c.type==='audio'&&c.buf&&c.buf===asset.buf);
+    });
+    var msg='تحذف «'+asset.name+'» من المشروع؟'+(used.length?(' فيه '+used.length+' كليب بيستخدمه وهيتشال معاه.'):'');
+    try{ if(!confirm(msg))return; }catch(e){return}
+    try{snap()}catch(e){}
+    if(used.length){var ids={};used.forEach(function(c){ids[c.id]=1});S.clips=S.clips.filter(function(c){return !ids[c.id]})}
+    S.media=(S.media||[]).filter(function(x){return x!==asset});
+    try{histCommit()}catch(e){}
+    try{buildTL();insp();req();toast('اتحذف «'+asset.name+'»')}catch(e){}
+  }
+  function libTileItems(tile){
+    var asset=libAsset(tile), out=[];
+    out.push([L('إدراج في التايم لاين','Insert on timeline'),function(){libInsert(tile,asset)}]);
+    /* اسم مش مسار: التصدير (.gobymon و.tscproj) بيكتب أسماء الملفات بس،
+       والميديا بتتخزن blob جوه المشروع — مفيش مسار على القرص يتنسخ. */
+    out.push([asset?L('نسخ اسم الملف','Copy file name'):L('نسخ اسم العنصر','Copy item name'),function(){libCopy(tile,asset)}]);
+    var c=null; try{c=sel()}catch(e){}
+    if(asset&&c&&(c.type==='media'||c.type==='audio')) out.push([L('استبدال الميديا','Replace media'),function(){libReplace(asset)}]);
+    if(asset) out.push('-',[L('حذف من المشروع','Remove from project'),function(){libDelete(asset)}]);
+    return out;
+  }
   document.addEventListener('contextmenu',function(e){
     try{
       if(e.target.closest('#cm')||e.target.closest('#gmCM'))return;
+      var tileEl=e.target.closest&&e.target.closest('#grid .it');
+      if(tileEl){ e.preventDefault(); e.stopPropagation(); open(e.clientX,e.clientY,libTileItems(tileEl)); return; }
       var inTL=e.target.closest('#tl'), inNames=e.target.closest('#names'), inStage=e.target.closest('#stage')||e.target.closest('#cv');
       if(inNames){
         var kids=Array.prototype.slice.call(inNames.children).filter(function(n){return n.offsetHeight>0});
