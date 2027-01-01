@@ -762,10 +762,25 @@
       p.appendChild(row("مخرج الصوت", V("مخرج النظام"), "بيتحدد من الويندوز"));
 
     } else if (name === "الاختصارات") {
-      [["مسافة", "تشغيل / إيقاف"], ["S", "قص عند المؤشر"], ["Q", "قص قبل المؤشر"], ["W", "قص بعد المؤشر"],
-       ["R", "حذف وسد الفراغ"], ["Ctrl+Z", "تراجع"], ["Ctrl+Shift+Z", "إعادة"], ["Ctrl+D", "تكرار العنصر"],
-       ["Ctrl+M", "حركة الصور"], ["Ctrl+G", "توليد صورة"], ["Ctrl+,", "الإعدادات"], ["Delete", "حذف المحدد"],
-       ["Ctrl+S", "المشاريع"], ["F", "شاشة كاملة"]].forEach(function (k) {
+      /* القايمة بتتقرا من سجل الاختصارات الحقيقي (GMKEYS.commands) — كانت مكتوبة
+         بإيدها فكانت بتوعد بـCtrl+M وCtrl+G وF شاشة كاملة وكلهم مش موصولين. */
+      var KROWS = [];
+      try {
+        var CMD = (window.GMKEYS && GMKEYS.commands) || [];
+        var seenK = {};
+        CMD.forEach(function (k) {
+          var combos = [];
+          try { combos = GMKEYS.keys.eff(k) || []; } catch (e) { combos = k.def || []; }
+          if (!combos.length) return;
+          var txt = combos.map(function (cb) { try { return GMKEYS.keys.pretty(cb); } catch (e) { return String(cb); } }).join(" / ");
+          if (!txt || seenK[k.id]) return;
+          seenK[k.id] = 1;
+          KROWS.push([txt, k.label]);
+        });
+      } catch (e) { KROWS = []; }
+      /* احتياطي لو السجل مش متحمّل لأي سبب */
+      if (!KROWS.length) KROWS = [["مسافة", "تشغيل / إيقاف"], ["S", "قص عند المؤشر"], ["Ctrl+Z", "تراجع"], ["Delete", "حذف المحدد"]];
+      KROWS.forEach(function (k) {
         var d = el("div", "u-row");
         d.innerHTML = '<div class="u-rl"><span>' + k[1] + '</span></div><div class="u-rc"><kbd class="u-kbd">' + k[0] + "</kbd></div>";
         p.appendChild(d);

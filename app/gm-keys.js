@@ -78,11 +78,24 @@
   cmd('mark', 'edit', 'علامة عند المؤشر', ['KeyM'], function () {
     var s = ST(); if (window.EDIT4 && EDIT4.add) { EDIT4.add(s.t); say('علامة عند ' + (+s.t || 0).toFixed(2) + 'ث'); }
   });
+  /* توليد صورة وحركة الصور: كانوا مكتوبين في التولتيب والترجمة وأيضًا في قائمة
+     «اختصارات أجزاء تانية» من غير أي معالج. دلوقتي بقوا أوامر حقيقية بتضغط
+     زرار الأداة نفسه، وCtrl+G بقى للتوليد (التجميع عنده Ctrl+Alt+G). */
+  cmd('imgGen', 'tools', 'توليد صورة بالوصف', ['Ctrl+KeyG'], function () {
+    var b = document.getElementById('bImgGen');
+    if (b) { b.click(); return; }
+    say('أداة توليد الصور مش متاحة');
+  });
+  cmd('imgMot', 'tools', 'حركة جاهزة للصور', ['Ctrl+KeyM'], function () {
+    var b = document.getElementById('bImgMot');
+    if (b) { b.click(); return; }
+    say('أداة حركة الصور مش متاحة');
+  });
   cmd('freeze', 'edit', 'فريز فريم عند المؤشر', ['KeyF'], function () {
     if (window.FREEZE && FREEZE.freeze) FREEZE.freeze(null, 2).then(function (r) { if (r && r.err) say(r.err); });
   });
   cmd('group', 'edit', 'تجميع المحدد', ['Ctrl+Alt+KeyG'], function () { if (window.EDIT5 && EDIT5.group) EDIT5.group(); });
-  cmd('ungroup', 'edit', 'فك التجميع', ['Ctrl+Alt+Shift+KeyG'], function () { if (window.EDIT5 && EDIT5.ungroup) EDIT5.ungroup(); });
+  cmd('ungroup', 'edit', 'فك التجميع', ['Ctrl+Alt+Shift+KeyG', 'Ctrl+Shift+KeyG'], function () { if (window.EDIT5 && EDIT5.ungroup) EDIT5.ungroup(); });
 
   /* --- تشغيل وتنقّل --- */
   cmd('play', 'play', 'تشغيل / إيقاف', ['Space'], function () { var s = ST(); if (s.playing) F('pause'); else F('play'); });
@@ -97,7 +110,10 @@
   cmd('save', 'file', 'حفظ المشروع', ['Ctrl+KeyS'], function () { doSave(false); });
   cmd('saveAs', 'file', 'حفظ باسم', ['Ctrl+Alt+KeyS'], function () { doSave(true); });
   cmd('open', 'file', 'فتح مشروع', ['Ctrl+KeyO'], function () { var P = window.PS; if (P && P.openPanel) P.openPanel(); else F('openImportDialog'); });
-  cmd('newProj', 'file', 'مشروع جديد', ['Ctrl+KeyN'], function () { var P = window.PS; if (P && P.newProject) P.newProject().then(function () { HIST.reset(); say('مشروع جديد'); }); });
+  cmd('newProj', 'file', 'مشروع جديد', ['Ctrl+KeyN'], function () {
+    var st = ST();
+    if ((st.clips || []).length && !confirm(isEn() ? 'New empty project? The timeline will be cleared (a backup is kept).' : 'مشروع جديد فاضي؟ التايم لاين هيتمسح — النسخة السابقة بتتحفظ في النسخ الاحتياطية.')) return;
+    var P = window.PS; if (P && P.newProject) P.newProject().then(function () { HIST.reset(); say('مشروع جديد'); }); });
   cmd('import', 'file', 'استيراد ملفات', ['Ctrl+KeyI'], function () { F('openImportDialog'); });
   cmd('export', 'file', 'تصدير الفيديو', ['Ctrl+KeyE'], function () { var f = G('expDialog'); if (typeof f === 'function') return f(); var b = document.getElementById('bExp'); if (b) b.click(); });
   cmd('versions', 'file', 'السجل والنسخ', ['Ctrl+KeyH'], function () { HIST.openPanel('versions'); });
@@ -111,6 +127,54 @@
   cmd('trackV', 'view', 'مسار فيديو جديد', ['Alt+KeyV'], function () { F('addTrack', ['media']); });
   cmd('trackA', 'view', 'مسار صوت جديد', ['Alt+KeyA'], function () { F('addTrack', ['audio']); });
   cmd('safe', 'view', 'مساحات الأمان', ['Shift+KeyS'], function () { if (window.SAFEAREA && SAFEAREA.toggle) SAFEAREA.toggle(); });
+
+  /* --- أوامر كانت أزرار بس في الواجهة (مفيش ليها سجل): دخلت السجل عشان تظهر
+     في F1 ولوحة الإعدادات وتتغيّر زي أي اختصار. كل تركيبة اتأكدنا إنها فاضية. --- */
+  cmd('fullscreen', 'view', 'شاشة كاملة للمعاينة', ['Ctrl+Shift+KeyF'], function () {
+    var b = document.getElementById('bFull'); if (b) { b.click(); return; }
+    say('الشاشة الكاملة مش متاحة');
+  });
+  cmd('loop', 'play', 'تكرار التشغيل', ['Ctrl+Shift+KeyL'], function () {
+    var b = document.getElementById('bLoop2'); if (b) { b.click(); return; }
+    var s = ST(); s.loop = !s.loop; say(s.loop ? 'التكرار شغال' : 'التكرار مقفول');
+  });
+  cmd('snap', 'view', 'مغناطيس الالتصاق', ['Ctrl+Shift+KeyS'], function () {
+    var b = document.getElementById('bSnapT'); if (b) b.click();
+    var s = ST(); say(s.nosnap ? 'المغناطيس مقفول' : 'المغناطيس شغال');
+  });
+  cmd('gapsClose', 'edit', 'اقفل الفراغات', ['Alt+KeyG'], function () {
+    if (typeof closeGaps === 'function') return closeGaps();
+    var b = document.getElementById('bCloseGaps'); if (b) { b.click(); return; }
+    say('اقفل الفراغات مش متاح');
+  });
+  /* Ctrl+Alt+Q بيتاكل من النظام/المتصفح (مقيس: مفيش حدث keydown بيوصل للصفحة)، فبقى Alt+Q */
+  cmd('quality', 'view', 'جودة المعاينة', ['Alt+KeyQ'], function () {
+    var b = document.getElementById('bQ'); if (b) { b.click(); return; }
+    say('جودة المعاينة مش متاحة');
+  });
+  cmd('inspector', 'view', 'إظهار/إخفاء لوحة الخصائص', ['Ctrl+Alt+KeyI'], function () {
+    var b = document.getElementById('bInsp'); if (b) { b.click(); return; }
+    say('لوحة الخصائص مش متاحة');
+  });
+  cmd('aspect', 'view', 'نسبة الأبعاد', ['Ctrl+Alt+KeyA'], function () {
+    var b = document.getElementById('aspBtn') || document.getElementById('bAspect');
+    if (b) { b.click(); return; }
+    say('نسبة الأبعاد مش متاحة');
+  });
+  cmd('mixer', 'view', 'ميكسر الصوت', ['Ctrl+Alt+Shift+KeyM'], function () {
+    try { if (typeof audOpen === 'function') return audOpen(); } catch (e) {}
+    var b = document.getElementById('bMix'); if (b) { b.click(); return; }
+    say('الميكسر مش جاهز');
+  });
+  cmd('lockTrack', 'view', 'قفل/فتح الطبقة المحددة', ['Ctrl+Alt+Shift+KeyL'], function () {
+    var selFn = G('sel'), c = selFn ? selFn() : null, s = ST();
+    var tr = c ? (s.tracks || []).find(function (t) { return t.id === c.track; }) : null;
+    if (!tr) { say('اختار عنصر الأول'); return; }
+    try { F('snap'); } catch (e) {}
+    tr.lock = !tr.lock;
+    try { F('buildTL'); F('req'); } catch (e) {}
+    say((tr.lock ? 'الطبقة اتقفلت: ' : 'الطبقة اتفتحت: ') + (tr.n || ''));
+  });
 
   /* النسخ: نفس متغير clipboard اللي التطبيق بيستخدمه في pasteClip */
   function copySel() {
@@ -689,8 +753,6 @@
 
     /* اختصارات أجزاء تانية في البرنامج — مش بتتعدل من هنا، وعشان كده مش بنستخدم تركيباتها */
     var EXT = [
-      ['Ctrl + G', 'توليد صورة (أداة التوليد)'],
-      ['Ctrl + M', 'حركة الصور'],
       ['Ctrl + ,', 'الإعدادات'],
       ['Ctrl + Shift + R', 'التسجيل'],
       ['Ctrl + Shift + C', 'كابشن'],

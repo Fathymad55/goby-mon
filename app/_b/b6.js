@@ -1849,21 +1849,29 @@ function renderPerf(){
  var mBox=document.createElement("div");m.appendChild(mBox);
  var lim=1024;try{lim=PERF.ramLimit()}catch(e){}
  row(m,"حد التطبيق (م.ب)",numBox(lim,function(v){
-  try{PERF.setRam(v);toast("حد الذاكرة "+PERF.ramLimit()+" م.ب");paintMem()}catch(e){}
- },128,8192,64));
+  /* الرقم بيتحفظ على القرص. لو اترفض (أقل من الحد الأدنى أو أكبر من ذاكرة
+     الجهاز) بنقول السبب وبنسيب القيمة القديمة زي ما هي — مفيش تغيير صامت. */
+  var r=null;try{r=PERF.setRam(v)}catch(e){r={ok:false,reason:String(e&&e.message||e)}}
+  if(r&&r.ok===false)toast("مرفوض: "+(r.reason||"قيمة غير صالحة")+" — الحد لسه "+PERF.ramLimit()+" م.ب");
+  else toast("حد الذاكرة "+PERF.ramLimit()+" م.ب — اتحفظ");
+  render();
+ },128,null,1));
  var rec=1024,auto=true;try{rec=PERF.recommend();auto=PERF.isAuto()}catch(e){}
  kv(m,"الموصى به لجهازك",rec+" م.ب (35% من ذاكرة الجهاز)");
  kv(m,"النمط",auto?"تلقائي — بيتبع ذاكرة الجهاز":"يدوي — الرقم اللي كتبته");
+ kv(m,"محفوظ في","perf-settings.json في مجلد بيانات البرنامج — بيفضل بعد القفل والفتح");
  row(m,"",sbtn("رجّع الموصى به",function(){
   try{PERF.setRam(0);toast("رجعت لحد الموصى به: "+PERF.ramLimit()+" م.ب");render()}catch(e){}
  }));
- note(m,"الرقم الافتراضي بيتحسب من ذاكرة الجهاز نفسه: 35% منها، وبين 512 و2048 م.ب. تقدر تكتب أي رقم بدالك، وزرار «رجّع الموصى به» بيرجّعك للحساب التلقائي.");
+ note(m,"الرقم الافتراضي بيتحسب من ذاكرة الجهاز نفسه: 35% منها، وبين 512 و2048 م.ب. أي رقم تكتبه بيتحفظ على جهازك ويفضل بعد ما تقفل البرنامج وتفتحه. لو الرقم مرفوض، البرنامج بيقولك ليه وبيسيب الحد القديم — مش بيغيّره من وراك.");
  function paintMem(){
   try{
-   var o=PERF.heap(),lm=PERF.ramLimit(),st=PERF.state()||{},lv=st.level||0;
+   /* PERF.heap() بيرجع رقم بالبايت، مش كائن — السطر القديم كان بيعرض "undefined".
+      المصدر الصح هو PERF.state() اللي فيه المستخدم والحد والحالة مع بعض. */
+   var st=PERF.state()||{},lm=st.limit||PERF.ramLimit(),used=(st.mem&&+st.mem.used)||0,lv=st.level||0;
    mBox.innerHTML="";
-   kv(mBox,"المستخدم الآن",o.used+" م.ب من "+lm+" م.ب");
-   mBox.appendChild(bar(Math.round(o.used/Math.max(1,lm)*100),o.used>lm?"#ff6b6b":o.used>lm*.85?"#ffd166":"#34d399"));
+   kv(mBox,"المستخدم الآن",used.toFixed(1)+" م.ب من "+lm+" م.ب");
+   mBox.appendChild(bar(Math.round(used/Math.max(1,lm)*100),used>lm?"#ff6b6b":used>lm*.85?"#ffd166":"#34d399"));
    var dv=st.mem||{};
    if(dv.sys&&dv.total)kv(mBox,"ذاكرة الجهاز",dv.free+" م.ب متاحة من "+dv.total+" م.ب");
    kv(mBox,"الحالة",lv===0?"طبيعي":lv===1?"نزّلت جودة المعاينة":"وقفت المعاينة — الحد وصل");
@@ -1891,7 +1899,12 @@ function renderPerf(){
  paintScr();
  row(s,"",sbtn("اختار مجلد",function(){try{PERF.pickScratch().then(function(r){paintScr();toast(r&&r.dir?"قرص العمل: "+r.dir:"مفيش تغيير")})}catch(e){}}));
  var rsv=512;try{rsv=PERF.reserve()}catch(e){}
- row(s,"المساحة المحجوزة (م.ب)",numBox(rsv,function(v){try{PERF.setReserve(v);toast("محجوز "+PERF.reserve()+" م.ب");paintScr()}catch(e){}},64,8192,64));
+ row(s,"المساحة المحجوزة (م.ب)",numBox(rsv,function(v){
+  var r=null;try{r=PERF.setReserve(v)}catch(e){r={ok:false,reason:String(e&&e.message||e)}}
+  if(r&&r.ok===false)toast("مرفوض: "+(r.reason||"قيمة غير صالحة")+" — المحجوز لسه "+PERF.reserve()+" م.ب");
+  else toast("محجوز "+PERF.reserve()+" م.ب — اتحفظ");
+  render();
+ },64,null,1));
  row(s,"",sbtn("نسخة احتياطية دلوقتي",function(){try{PERF.backupNow().then(function(r){paintScr();toast(r&&r.ok?"اتكتبت نسخة في قرص العمل":"مفيش قرص عمل متاح")})}catch(e){}}));
  row(s,"",sbtn("امسح نسخي من المجلد",function(){try{PERF.purgeScratch().then(function(){paintScr();toast("اتمسحت")})}catch(e){}}));
 }
@@ -2470,11 +2483,8 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
    }catch(e){}
   }; w.__g5=1; showCM=w; window.showCM=w;
  }
- document.addEventListener("keydown",e=>{
-  if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="g")return;
-  const t=e.target; if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
-  e.preventDefault(); e.shiftKey?EDIT5.ungroup():EDIT5.group();
- });
+ /* Ctrl+G بقى لـ«توليد صورة» (أمر imgGen في gm-keys)، والتجميع عنده Ctrl+Alt+G
+    وفك التجميع Ctrl+Alt+Shift+G. الهاندلر القديم ده كان بيسرق التركيبة. */
  function boot(){
   btns(); paint(); wrapCM();
   if(typeof buildTL==="function"&&!buildTL.__g5){const _b=buildTL;const w=function(){const r=_b.apply(this,arguments);paint();return r};w.__g5=1;try{buildTL=w;window.buildTL=w}catch(e){}}
@@ -2495,29 +2505,10 @@ window.EDIT2.safe=function(v){safeOn=!!v;try{localStorage.setItem(SAFEK,safeOn?"
  const K=[];
  function add(id,label,def,run,own){K.push({id,label,def,run,own:!!own})}
  const G=n=>{try{return window[n]}catch(e){return null}};
- add("play","تشغيل / إيقاف","Space",()=>{try{S.playing?pause():play()}catch(e){}});
- add("split","قص عند المؤشر","KeyS",()=>{const f=G("split");f&&f()});
- add("trimL","قص قبل المؤشر","KeyQ",()=>{const f=G("trimTo");f&&f("l")});
- add("trimR","قص بعد المؤشر","KeyW",()=>{const f=G("trimTo");f&&f("r")});
- add("ripple","حذف وسد الفراغ","KeyR",()=>{const f=G("ripple");f&&f()});
- add("del","حذف المحدد","Delete",()=>{const f=G("delSel");f&&f()});
- add("left","إطار للخلف","ArrowLeft",()=>{const f=G("seek");f&&f(S.t-1/30)});
- add("right","إطار للأمام","ArrowRight",()=>{const f=G("seek");f&&f(S.t+1/30)});
- add("zin","تكبير التايم لاين","Equal",()=>{const f=G("setZ");f&&f(S.zoom*1.3)});
- add("zout","تصغير التايم لاين","Minus",()=>{const f=G("setZ");f&&f(S.zoom/1.3)});
- add("undo","تراجع","Ctrl+KeyZ",()=>{const f=G("undo");f&&f()});
- add("redo","إعادة","Ctrl+Shift+KeyZ",()=>{const f=G("redoStep");f&&f()});
- add("copy","نسخ الكليب","Ctrl+KeyC",()=>{const f=G("copySel");if(f)return f();const c=typeof sel==="function"?sel():null;if(c&&window.clipboard!==undefined){}});
- add("paste","لصق","Ctrl+KeyV",()=>{const f=G("pasteClip");f&&f()});
- add("dup","تكرار بعده","Ctrl+Shift+KeyD",()=>{const f=G("dup");f&&f()});
- add("dupStack","نسخة فوقه","Ctrl+KeyD",()=>{const f=G("dupStack");f&&f()});
- add("mark","علامة عند المؤشر","KeyM",()=>{if(window.EDIT4)EDIT4.add(S.t);toast("علامة عند "+S.t.toFixed(2)+"ث")});
- add("group","مجموعة من المحدد","Ctrl+KeyG",()=>{if(window.EDIT5)EDIT5.group()});
- add("ungroup","فك المجموعة","Ctrl+Shift+KeyG",()=>{if(window.EDIT5)EDIT5.ungroup()});
- add("safe","مساحات الأمان (تيك توك / ريلز)","Shift+KeyS",()=>{if(window.SAFEAREA)SAFEAREA.toggle()});
- add("freeze","فريز فريم عند المؤشر","KeyF",()=>{const f=G("FREEZE");if(f)f.freeze(null,2).then(r=>{if(r&&r.err)toast(r.err)})},true);
- add("exp","نافذة التصدير","Ctrl+KeyE",()=>{const f=G("expDialog");f&&f()},true);
-
+ /* الجدول القديم (٢٣ اختصار) اتشال: كان جدول تاني بافتراضيات مختلفة
+    (تجميع Ctrl+G، تكرار Ctrl+Shift+D، نسخة فوق Ctrl+D) وبيتعارض مع السجل
+    الحقيقي في gm-keys.js. الاختصارات كلها بقت من GMKEYS.commands، والملف ده
+    بقى بس الغلاف القديم اللي window.KEYS بيتعمل منه قبل ما gm-keys يحل محله. */
  const NAME={Space:"مسافة",Delete:"Delete",Backspace:"Backspace",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Equal:"=",Minus:"-",Comma:",",Period:".",Slash:"/",Semicolon:"؛",Quote:"'",BracketLeft:"[",BracketRight:"]",Backslash:"\\",Enter:"Enter",Tab:"Tab",Escape:"Esc",NumpadAdd:"+ (رقمي)",NumpadSubtract:"- (رقمي)",NumpadEnter:"Enter (رقمي)"};
  function pretty(code){
   if(!code)return "—";

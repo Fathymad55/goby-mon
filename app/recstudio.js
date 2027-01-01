@@ -29,7 +29,19 @@
   window.GMREC = 1;
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var T = function (ar, en) { try { return window.I18N && I18N.lang === "en" ? en : ar; } catch (e) { return ar; } };
+  /* الترجمة من gm-i18n-pack الأول (ملف الترجمة الوحيد)، وبعدها الوقوع على
+     النص الإنجليزي المحلي لو النص لسه مش في الباك. */
+  var T = function (ar, en) {
+    try {
+      if (window.GM_I18N && GM_I18N.t) {
+        var v = GM_I18N.t(ar);
+        if (v && v !== ar) return v;
+        if (GM_I18N.lang === "en" && en) return en;
+        return v || ar;
+      }
+    } catch (e) { }
+    try { return window.I18N && I18N.lang === "en" ? en : ar; } catch (e) { return ar; }
+  };
   var NAT = function () { try { return (window.montageNative && window.montageNative.rec) || null; } catch (e) { return null; } };
   var isNative = function () { return !!NAT(); };
   var now = function () { return performance.now(); };
@@ -169,6 +181,11 @@
       "align-items:center;gap:10px;background:#15171af2;border:1px solid #333940;border-radius:12px;padding:7px 12px;",
       "box-shadow:0 12px 34px #000b;direction:rtl;font:700 12.5px/1 Cairo,sans-serif;color:#e9ecef}",
       "#gmrHud.on{display:flex}",
+      "#gmrTlChip{display:none;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:#2a1414;border:1px solid #ff5a4d66;color:#ffd9d4;font:800 11.5px/1 Cairo,sans-serif;direction:rtl}",
+      "#gmrTlChip.on{display:inline-flex}",
+      "#gmrTlChip .dot{width:9px;height:9px;border-radius:50%;background:#ff5a4d;box-shadow:0 0 0 0 #ff5a4d99;animation:gmrPulse 1.4s infinite;flex:0 0 auto}",
+      "#gmrTlChip b{direction:ltr;min-width:54px;text-align:center;font-variant-numeric:tabular-nums;color:#fff}",
+      "#gmrTlChip .src{color:#ffb3aa;font-weight:700;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       "#gmrHud .dot{width:10px;height:10px;border-radius:50%;background:#ff5a4d;box-shadow:0 0 0 0 #ff5a4d99;animation:gmrPulse 1.4s infinite}",
       "#gmrHud.pz .dot{background:#e0b64a;animation:none}",
       "#gmrHud.prep .dot{background:#9aa2ac;animation:gmrPulse 1.4s infinite}",
@@ -781,6 +798,7 @@
     return h;
   }
   function hudShow(srcLabel) {
+    R.hudSrc = srcLabel || R.hudSrc || "";
     var h = hudBuild();
     h.classList.add("on"); h.classList.remove("pz", "prep");
     var pb = $("#gmrHudP"); if (pb) pb.style.display = "";
@@ -788,7 +806,36 @@
     var p = $("#gmrHudP"); if (p) p.textContent = T("إيقاف مؤقت", "Pause");
     tickPaint();
   }
-  function hudHide() { var h = $("#gmrHud"); if (h) h.classList.remove("on"); }
+  /* الإخفاء مينفعش يشتغل والتسجيل شغال: وقفة/حفظ تسجيل قديم بيكمل بعد ما
+     تسجيل جديد يبدأ، وكان بيطفي مؤشر التسجيل الجديد. */
+  function hudHide() {
+    if (R.on) return;
+    var h = $("#gmrHud"); if (h) h.classList.remove("on");
+    tlChipHide();
+  }
+  /* مؤشر التسجيل على التايم لاين نفسه: نقطة حمراء + العدّاد + اسم المصدر.
+     اللوحة ممكن تكون مقفولة أو متغطية، والمستخدم لازم يشوف إنه بيسجّل. */
+  function tlChip() {
+    var c = document.getElementById("gmrTlChip");
+    if (c && c.isConnected) return c;
+    var bar = document.getElementById("tlbar");
+    if (!bar) return null;
+    c = document.createElement("span");
+    c.id = "gmrTlChip"; c.setAttribute("data-i18n-skip", "1");
+    c.innerHTML = '<i class="dot"></i><b id="gmrTlT">00:00.0</b><span class="src" id="gmrTlSrc"></span>';
+    bar.appendChild(c);
+    return c;
+  }
+  function tlChipShow(src) {
+    R.chipSrc = src || R.chipSrc || "";
+    var c = tlChip(); if (!c) return;
+    var s = document.getElementById("gmrTlSrc"); if (s && s.textContent !== R.chipSrc) s.textContent = R.chipSrc;
+    c.classList.add("on");
+  }
+  function tlChipHide() {
+    if (R.on) return;
+    var c = document.getElementById("gmrTlChip"); if (c) c.classList.remove("on");
+  }
   /* حالة «بيجهّز…»: بتظهر من أول دوسة لحد ما التسجيل يبدأ فعلًا، عشان المستخدم
      ما يفتكرش إنه بيسجّل وهو لسه بيستنى الأجهزة/اختيار الشاشة. */
   function hudPrep(msg) {
@@ -799,9 +846,23 @@
     var p = $("#gmrHudP"); if (p) p.style.display = "none";
   }
   function tickPaint() {
-    var t = $("#gmrHudT"); if (!t) return;
+    /* التايم لاين بيتعاد بناؤه وهو شغال (إضافة كليب مثلًا)، وده بيمسح شريحة
+       المؤشر — فبنعيدها كل تكة طول ما التسجيل شغال. */
+    if (R.on && R.chipSrc) { try { tlChipShow(R.chipSrc); } catch (e) { } }
+    /* نفس الحكاية للشريط العائم: لو اتشال أو اتعاد بناؤه، بنرجّعه */
+    if (R.on && R.hudSrc) {
+      try {
+        var hh = document.getElementById("gmrHud");
+        if (hh) {
+          if (!hh.classList.contains("on")) hh.classList.add("on");
+          var hs = document.getElementById("gmrHudSrc");
+          if (hs && hs.textContent !== R.hudSrc) hs.textContent = R.hudSrc;
+        }
+      } catch (e) { }
+    }
     var ms = now() - R.t0 - R.pausedMs - (R.paused ? now() - R.pauseAt : 0);
-    t.textContent = fmt(ms / 1000);
+    var t = $("#gmrHudT"); if (t) t.textContent = fmt(ms / 1000);
+    var tc = document.getElementById("gmrTlT"); if (tc) tc.textContent = fmt(ms / 1000);
   }
   async function countdown() {
     if (!R.cd) return;
@@ -935,6 +996,7 @@
 
     R.on = true; R.pausedMs = 0;
     hudShow(labels.join(" + "));
+    tlChipShow(labels.join(" + "));
     R.timer = setInterval(tickPaint, 100);
     if (go) { go.disabled = false; go.classList.add("stop"); go.textContent = T("■ إيقاف التسجيل", "■ Stop"); }
     /* بنقول المقاس الحقيقي اللي بيتسجل بيه — الإعداد مش دايماً الجهاز بينفّذه */

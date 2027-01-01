@@ -73,7 +73,12 @@ contextBridge.exposeInMainWorld("montageNative",{
     scratchPick:()=>ipcRenderer.invoke("scratch-pick"),
     scratchInfo:(dir)=>ipcRenderer.invoke("scratch-info",dir),
     scratchWrite:(o)=>ipcRenderer.invoke("scratch-write",o),
-    scratchPurge:(dir)=>ipcRenderer.invoke("scratch-purge",dir)
+    scratchPurge:(dir)=>ipcRenderer.invoke("scratch-purge",dir),
+    /* إعدادات الأداء: قراءة متزامنة قبل أي سكربت (عشان الحد يتحمّل قبل أول رسم)
+       وكتابة على القرص في userData/perf-settings.json */
+    settings:()=>{try{return ipcRenderer.sendSync("perf-settings-read")||{}}catch(e){return {}}},
+    settingsSave:(o)=>ipcRenderer.invoke("perf-settings-write",o),
+    settingsPath:()=>ipcRenderer.invoke("perf-settings-path")
   },
   winCtl:{
     min:()=>ipcRenderer.invoke("win-min"),

@@ -82,11 +82,8 @@
    }catch(e){}
   }; w.__g5=1; showCM=w; window.showCM=w;
  }
- document.addEventListener("keydown",e=>{
-  if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="g")return;
-  const t=e.target; if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
-  e.preventDefault(); e.shiftKey?EDIT5.ungroup():EDIT5.group();
- });
+ /* Ctrl+G بقى لـ«توليد صورة» (أمر imgGen في gm-keys)، والتجميع عنده Ctrl+Alt+G
+    وفك التجميع Ctrl+Alt+Shift+G. الهاندلر القديم ده كان بيسرق التركيبة. */
  function boot(){
   btns(); paint(); wrapCM();
   if(typeof buildTL==="function"&&!buildTL.__g5){const _b=buildTL;const w=function(){const r=_b.apply(this,arguments);paint();return r};w.__g5=1;try{buildTL=w;window.buildTL=w}catch(e){}}

@@ -503,6 +503,25 @@ ipcMain.handle("pick-font-folder",async()=>{
   return {fonts:out};
 });
 /* ===== قياسات حقيقية للأداء (كرت الشاشة / الذاكرة / قرص العمل) ===== */
+/* ===== إعدادات الأداء على القرص =====
+   حد الرام والمساحة المحجوزة كانوا بيتعرضوا في الإعدادات ومش بيتحفظوا خالص
+   (الشاشة كانت بترجع للافتراضي ١٠٢٤ كل مرة). الملف ده هو المصدر الوحيد:
+   بنكتبه ذريًا (tmp + rename) وبنحتفظ بنسخة .bak من اللي قبله. */
+function perfSetFile(){ return path.join(app.getPath("userData"),"perf-settings.json") }
+function perfSetRead(){ try{ const j=JSON.parse(fs.readFileSync(perfSetFile(),"utf8")); return (j&&typeof j==="object")?j:{} }catch(e){ return {} } }
+ipcMain.on("perf-settings-read",(e)=>{ try{ e.returnValue=perfSetRead() }catch(_){ e.returnValue={} } });
+ipcMain.handle("perf-settings-path",async()=>perfSetFile());
+ipcMain.handle("perf-settings-write",async(e,o)=>{
+  try{
+    if(!fromApp(e))return {ok:false,err:"blocked"};
+    const f=perfSetFile(); const tmp=f+".tmp";
+    fs.mkdirSync(path.dirname(f),{recursive:true});
+    fs.writeFileSync(tmp,JSON.stringify(o||{},null,1),"utf8");
+    try{ fs.copyFileSync(f,f+".bak") }catch(_){}
+    fs.renameSync(tmp,f);
+    return {ok:true,path:f};
+  }catch(err){ return {ok:false,err:String(err&&err.message||err)} }
+});
 ipcMain.handle("perf-gpu",async()=>{
  const out={feature:null,devices:[]};
  try{out.feature=app.getGPUFeatureStatus()}catch(e){}

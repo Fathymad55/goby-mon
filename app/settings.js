@@ -279,21 +279,29 @@ function renderPerf(){
  var mBox=document.createElement("div");m.appendChild(mBox);
  var lim=1024;try{lim=PERF.ramLimit()}catch(e){}
  row(m,"حد التطبيق (م.ب)",numBox(lim,function(v){
-  try{PERF.setRam(v);toast("حد الذاكرة "+PERF.ramLimit()+" م.ب");paintMem()}catch(e){}
- },128,8192,64));
+  /* الرقم بيتحفظ على القرص. لو اترفض (أقل من الحد الأدنى أو أكبر من ذاكرة
+     الجهاز) بنقول السبب وبنسيب القيمة القديمة زي ما هي — مفيش تغيير صامت. */
+  var r=null;try{r=PERF.setRam(v)}catch(e){r={ok:false,reason:String(e&&e.message||e)}}
+  if(r&&r.ok===false)toast("مرفوض: "+(r.reason||"قيمة غير صالحة")+" — الحد لسه "+PERF.ramLimit()+" م.ب");
+  else toast("حد الذاكرة "+PERF.ramLimit()+" م.ب — اتحفظ");
+  render();
+ },128,null,1));
  var rec=1024,auto=true;try{rec=PERF.recommend();auto=PERF.isAuto()}catch(e){}
  kv(m,"الموصى به لجهازك",rec+" م.ب (35% من ذاكرة الجهاز)");
  kv(m,"النمط",auto?"تلقائي — بيتبع ذاكرة الجهاز":"يدوي — الرقم اللي كتبته");
+ kv(m,"محفوظ في","perf-settings.json في مجلد بيانات البرنامج — بيفضل بعد القفل والفتح");
  row(m,"",sbtn("رجّع الموصى به",function(){
   try{PERF.setRam(0);toast("رجعت لحد الموصى به: "+PERF.ramLimit()+" م.ب");render()}catch(e){}
  }));
- note(m,"الرقم الافتراضي بيتحسب من ذاكرة الجهاز نفسه: 35% منها، وبين 512 و2048 م.ب. تقدر تكتب أي رقم بدالك، وزرار «رجّع الموصى به» بيرجّعك للحساب التلقائي.");
+ note(m,"الرقم الافتراضي بيتحسب من ذاكرة الجهاز نفسه: 35% منها، وبين 512 و2048 م.ب. أي رقم تكتبه بيتحفظ على جهازك ويفضل بعد ما تقفل البرنامج وتفتحه. لو الرقم مرفوض، البرنامج بيقولك ليه وبيسيب الحد القديم — مش بيغيّره من وراك.");
  function paintMem(){
   try{
-   var o=PERF.heap(),lm=PERF.ramLimit(),st=PERF.state()||{},lv=st.level||0;
+   /* PERF.heap() بيرجع رقم بالبايت، مش كائن — السطر القديم كان بيعرض "undefined".
+      المصدر الصح هو PERF.state() اللي فيه المستخدم والحد والحالة مع بعض. */
+   var st=PERF.state()||{},lm=st.limit||PERF.ramLimit(),used=(st.mem&&+st.mem.used)||0,lv=st.level||0;
    mBox.innerHTML="";
-   kv(mBox,"المستخدم الآن",o.used+" م.ب من "+lm+" م.ب");
-   mBox.appendChild(bar(Math.round(o.used/Math.max(1,lm)*100),o.used>lm?"#ff6b6b":o.used>lm*.85?"#ffd166":"#34d399"));
+   kv(mBox,"المستخدم الآن",used.toFixed(1)+" م.ب من "+lm+" م.ب");
+   mBox.appendChild(bar(Math.round(used/Math.max(1,lm)*100),used>lm?"#ff6b6b":used>lm*.85?"#ffd166":"#34d399"));
    var dv=st.mem||{};
    if(dv.sys&&dv.total)kv(mBox,"ذاكرة الجهاز",dv.free+" م.ب متاحة من "+dv.total+" م.ب");
    kv(mBox,"الحالة",lv===0?"طبيعي":lv===1?"نزّلت جودة المعاينة":"وقفت المعاينة — الحد وصل");
@@ -321,7 +329,12 @@ function renderPerf(){
  paintScr();
  row(s,"",sbtn("اختار مجلد",function(){try{PERF.pickScratch().then(function(r){paintScr();toast(r&&r.dir?"قرص العمل: "+r.dir:"مفيش تغيير")})}catch(e){}}));
  var rsv=512;try{rsv=PERF.reserve()}catch(e){}
- row(s,"المساحة المحجوزة (م.ب)",numBox(rsv,function(v){try{PERF.setReserve(v);toast("محجوز "+PERF.reserve()+" م.ب");paintScr()}catch(e){}},64,8192,64));
+ row(s,"المساحة المحجوزة (م.ب)",numBox(rsv,function(v){
+  var r=null;try{r=PERF.setReserve(v)}catch(e){r={ok:false,reason:String(e&&e.message||e)}}
+  if(r&&r.ok===false)toast("مرفوض: "+(r.reason||"قيمة غير صالحة")+" — المحجوز لسه "+PERF.reserve()+" م.ب");
+  else toast("محجوز "+PERF.reserve()+" م.ب — اتحفظ");
+  render();
+ },64,null,1));
  row(s,"",sbtn("نسخة احتياطية دلوقتي",function(){try{PERF.backupNow().then(function(r){paintScr();toast(r&&r.ok?"اتكتبت نسخة في قرص العمل":"مفيش قرص عمل متاح")})}catch(e){}}));
  row(s,"",sbtn("امسح نسخي من المجلد",function(){try{PERF.purgeScratch().then(function(){paintScr();toast("اتمسحت")})}catch(e){}}));
 }

@@ -7588,26 +7588,47 @@ async function expRun(X){
  let blob=null;
  if(X.dsk){try{__fin("disk:start");blob=await X.dsk.done();__fin("disk:done");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
  if(!blob)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
- if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0&&window.REMUX&&window.REMUX.aacFix){
-  try{b.textContent="تحويل الصوت لـ AAC…";expProg("المتصفح مش بيدعم ترميز AAC — بنحوّل الصوت بمحرك ffmpeg المدمج عشان الملف يتبعت على واتساب…");
+ /* ==== الصوت المتوافق: AAC مطلوب، والتصدير ما يقفش أبدًا ====
+    الترتيب: (١) على ويندوز/إلكترون بنستخدم ffmpeg الحقيقي في الـmain process —
+    مش wasm، فمفيش تحميل الملف في رام الصفحة. (٢) في المتصفح wasm للملفات الصغيرة
+    بس. (٣) لو الاتنين مش متاحين، الملف بيتحفظ زي ما هو بصوت Opus والملخص بيقولها
+    صريحة. الحفظ أهم من التحويل. */
+ if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0){
+  try{
+   b.textContent="تحويل الصوت لـ AAC…";
+   expProg("الصوت اتسجل Opus — بنحوّله لـAAC عشان يبقى متوافق مع كل البرامج…");
    __fin("aac:start");
-   /* سقف حجم قبل التحويل: ffmpeg اللي جوه المتصفح بيحمّل الملف وناتجه في رام الـwasm،
-      فملف ~٥٠٠ ميجا بيوصل ١٠٠٪ وبعدها الـpromise ما بترجعش أبدًا (اتقاس: ١٥٠٩٠ فريم،
-      وقف عند ١٠٠٪ أكتر من ٥ دقايق، والـmain thread فاضي مش مشغول). المؤقّت لوحده
-      مش كفاية، فبنمنع الدخول أصلًا لو الملف أكبر من اللي يتحمله الجهاز. */
+   let __aacDone=false;
    const __ramMB=((navigator&&navigator.deviceMemory)||4)*1024;
    const __aacCapMB=Math.max(100,Math.min(300,Math.round(__ramMB*0.075)));
-   if(blob.size>__aacCapMB*1048576){
-    __fin("aac:skip-size "+(Math.round(blob.size/1048576))+"MB > "+__aacCapMB+"MB");
-    X.aacSkipped=1;
-   } else {
-   /* سقف زمني: تحويل الصوت بـffmpeg داخل المتصفح بيحمّل الملف كله (وملفاته المؤقتة)
-      في رام الـwasm. على تصدير طويل ده بيوصل ١٠٠٪ وبعدها يقف للأبد في قراءة الناتج.
-      دلوقتي بعد دقيقتين بنكمّل بالملف زي ما هو ونقول للمستخدم، بدل تعليق أبدي. */
-   const fx=await withT(window.REMUX.aacFix(blob),120000,"__AACTO");
-   if(fx==="__AACTO"){__fin("aac:timeout");X.aacSkipped=1;try{toast("تحويل الصوت لـAAC أخد وقت أطول من المسموح — الملف اتحفظ بصوت Opus")}catch(_){}}
-   else{__fin("aac:done");if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true}}
+   /* (١) ffmpeg الحقيقي (نسخة ويندوز) — نتأكد إنه موجود فعلًا قبل ما نبني عليه */
+   const __tc=(window.montageNative&&window.montageNative.tc&&typeof window.montageNative.tc.run==="function")?window.montageNative.tc:null;
+   if(__tc){
+    try{
+     let hasFF=true;
+     try{const inf=await withT(__tc.info(),4000,null);hasFF=!!(inf&&inf.has)}catch(e){hasFF=false}
+     if(hasFF){
+      __fin("aac:native:start");
+      const __src=new Uint8Array(await blob.arrayBuffer());
+      const r=await withT(__tc.run({data:__src,ext:"mp4",outExt:"mp4",keep:false,
+        args:["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"]}),600000,"__AACTO");
+      if(r&&r!=="__AACTO"&&r.ok&&r.data&&r.data.length>1024){
+       blob=new Blob([r.data],{type:"video/mp4"});X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true;__aacDone=true;
+       __fin("aac:native:done");
+      }else __fin("aac:native:failed "+(r==="__AACTO"?"timeout":String((r&&r.err)||"no data")));
+     }else __fin("aac:native:no-ffmpeg");
+    }catch(e){__fin("aac:native:error");try{console.warn("aac native",e)}catch(_){}}
    }
+   /* (٢) المتصفح: wasm — للملفات اللي تتحمل رام الجهاز بس */
+   if(!__aacDone&&window.REMUX&&window.REMUX.aacFix&&blob.size<=__aacCapMB*1048576){
+    const fx=await withT(window.REMUX.aacFix(blob),120000,"__AACTO");
+    if(fx==="__AACTO"){__fin("aac:wasm:timeout")}
+    else{__fin("aac:wasm:done");if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true;__aacDone=true}}
+   }else if(!__aacDone){
+    __fin("aac:wasm:skip-size "+(Math.round(blob.size/1048576))+"MB > "+__aacCapMB+"MB");
+   }
+   /* (٣) مفيش تحويل: بنكمّل بالملف زي ما هو ونقولها صريحة */
+   if(!__aacDone){X.aacSkipped=1;__fin("aac:skipped");try{toast("الملف اتحفظ بصوت Opus — تحويل الصوت لـAAC ما اتمشّ")}catch(_){}}
   }catch(e){__fin("aac:failed");try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
@@ -9101,17 +9122,30 @@ function loadStickDemo(){
      S.tid=tmax||S.tid;
     }catch(e){}
     var byName={};
+    /* فتح المشروع كان بيمشي على الملفات واحد ورا التاني: كل فيديو/صوت بيستنى
+       onloadeddata بتاعه قبل ما اللي بعده يبدأ أصلًا، فمشروع فيه ٢٤ ملف بيضيّع
+       ثواني في انتظار متسلسل (المقاس: ~١ ثانية لفتح مشروع ١٠ دقايق).
+       هنا بنجهّز كل الملفات مرة واحدة ونستنى الكل مع بعض. الترتيب محفوظ زي ما هو
+       لأن Promise.all بيرجّع بنفس ترتيب الإدخال. */
+    var pend=[];
     for(var i=0;i<(proj.files||[]).length;i++){
-     var f=proj.files[i],man=(proj.media||[])[i]||{};
-     var bin=atob(f.data),len=bin.length,u8=new Uint8Array(len);
-     for(var j=0;j<len;j++)u8[j]=bin.charCodeAt(j);
-     var blob=new Blob([u8],{type:man.mime||"application/octet-stream"});
-     var url=URL.createObjectURL(blob),kind=man.kind||"video",el;
-     if(kind==="image"){el=new Image();el.src=url;await el.decode().catch(function(){});}
-     else{el=document.createElement(kind==="audio"?"audio":"video");el.src=url;el.preload="auto";el.playsInline=true;
-      await new Promise(function(r){el.onloadeddata=r;el.onerror=r;setTimeout(r,4000)})}
-     var rec={name:man.name,kind:kind,dur:man.dur,el:el,file:new File([blob],man.name||"media",{type:blob.type})};
-     S.media.push(rec);byName[man.name]=rec;
+     pend.push((function(f,man){
+      var bin=atob(f.data),len=bin.length,u8=new Uint8Array(len);
+      for(var j=0;j<len;j++)u8[j]=bin.charCodeAt(j);
+      var blob=new Blob([u8],{type:man.mime||"application/octet-stream"});
+      var url=URL.createObjectURL(blob),kind=man.kind||"video",el;
+      if(kind==="image"){el=new Image();el.src=url;
+       return el.decode().catch(function(){}).then(function(){return {man:man,el:el,blob:blob,kind:kind}});}
+      el=document.createElement(kind==="audio"?"audio":"video");el.src=url;el.preload="auto";el.playsInline=true;
+      return new Promise(function(r){el.onloadeddata=r;el.onerror=r;setTimeout(r,4000)})
+       .then(function(){return {man:man,el:el,blob:blob,kind:kind}});
+     })(proj.files[i],(proj.media||[])[i]||{}));
+    }
+    var got=await Promise.all(pend);
+    for(var gi=0;gi<got.length;gi++){
+     var g1=got[gi],man1=g1.man;
+     var rec={name:man1.name,kind:g1.kind,dur:man1.dur,el:g1.el,file:new File([g1.blob],man1.name||"media",{type:g1.blob.type})};
+     S.media.push(rec);byName[man1.name]=rec;
     }
     /* احتياطي للملفات القديمة اللي اتخزنت من غير ربط: بنوزّع الميديا
        المستوردة على كليبات الميديا بالترتيب بدل ما تفتح فاضية. */
@@ -9123,7 +9157,11 @@ function loadStickDemo(){
       var nm=c.mediaName||c.name,m2=byName[nm];
       if(!m2){for(var uj=0;uj<unlinked.length;uj++){var cand=unlinked[uj];
         if(!cand._used&&(c.type==="audio")===(cand.kind==="audio")){m2=cand;break}}}
-      if(m2){c.el=m2.el;c.file=m2.file;c.mediaName=m2.name;m2._used=true;delete byName[m2.name]}
+      /* كان بيمسح الاسم من byName بعد أول كليب يستخدمه، فأي ملف ميديا بيتستخدم
+         في أكتر من كليب (نفس الفيديو في ٣ مواضع مثلًا) الكليبات التانية بتفتح
+         من غير ميديا. المقاس: مشروع ٤٦ كليب، ١٢ كليب كانوا بيفتحوا فاضيين.
+         الاسم بيفضل في byName، و_used بيخص الاحتياطي اللي تحت بس. */
+      if(m2){c.el=m2.el;c.file=m2.file;c.mediaName=m2.name;m2._used=true}
      }
      c.id=++S.uid;S.clips.push(c);
     }

@@ -1,3 +1,6 @@
+/* ⚠️ غير مستخدم: الملف ده مش متحمّل في index.html ولا داخل في أي bundle، فكل
+   معالجات الكيبورد اللي جواه (مسافة/أسهم/Home/End) عمرها ما بتشتغل. الاختصارات
+   الحقيقية في gm-keys.js. لو هتستخدمه، اشيل البانر ده وضيفه في tools/bundle.mjs. */
 /* play.js — playback for the new shell: play/pause, a playhead that really advances,
    the preview drawing every visible clip at the current time (tool clips through their
    own render(), media clips through their frame strips), frame-accurate seek at the

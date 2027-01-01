@@ -7,29 +7,10 @@
  const K=[];
  function add(id,label,def,run,own){K.push({id,label,def,run,own:!!own})}
  const G=n=>{try{return window[n]}catch(e){return null}};
- add("play","تشغيل / إيقاف","Space",()=>{try{S.playing?pause():play()}catch(e){}});
- add("split","قص عند المؤشر","KeyS",()=>{const f=G("split");f&&f()});
- add("trimL","قص قبل المؤشر","KeyQ",()=>{const f=G("trimTo");f&&f("l")});
- add("trimR","قص بعد المؤشر","KeyW",()=>{const f=G("trimTo");f&&f("r")});
- add("ripple","حذف وسد الفراغ","KeyR",()=>{const f=G("ripple");f&&f()});
- add("del","حذف المحدد","Delete",()=>{const f=G("delSel");f&&f()});
- add("left","إطار للخلف","ArrowLeft",()=>{const f=G("seek");f&&f(S.t-1/30)});
- add("right","إطار للأمام","ArrowRight",()=>{const f=G("seek");f&&f(S.t+1/30)});
- add("zin","تكبير التايم لاين","Equal",()=>{const f=G("setZ");f&&f(S.zoom*1.3)});
- add("zout","تصغير التايم لاين","Minus",()=>{const f=G("setZ");f&&f(S.zoom/1.3)});
- add("undo","تراجع","Ctrl+KeyZ",()=>{const f=G("undo");f&&f()});
- add("redo","إعادة","Ctrl+Shift+KeyZ",()=>{const f=G("redoStep");f&&f()});
- add("copy","نسخ الكليب","Ctrl+KeyC",()=>{const f=G("copySel");if(f)return f();const c=typeof sel==="function"?sel():null;if(c&&window.clipboard!==undefined){}});
- add("paste","لصق","Ctrl+KeyV",()=>{const f=G("pasteClip");f&&f()});
- add("dup","تكرار بعده","Ctrl+Shift+KeyD",()=>{const f=G("dup");f&&f()});
- add("dupStack","نسخة فوقه","Ctrl+KeyD",()=>{const f=G("dupStack");f&&f()});
- add("mark","علامة عند المؤشر","KeyM",()=>{if(window.EDIT4)EDIT4.add(S.t);toast("علامة عند "+S.t.toFixed(2)+"ث")});
- add("group","مجموعة من المحدد","Ctrl+KeyG",()=>{if(window.EDIT5)EDIT5.group()});
- add("ungroup","فك المجموعة","Ctrl+Shift+KeyG",()=>{if(window.EDIT5)EDIT5.ungroup()});
- add("safe","مساحات الأمان (تيك توك / ريلز)","Shift+KeyS",()=>{if(window.SAFEAREA)SAFEAREA.toggle()});
- add("freeze","فريز فريم عند المؤشر","KeyF",()=>{const f=G("FREEZE");if(f)f.freeze(null,2).then(r=>{if(r&&r.err)toast(r.err)})},true);
- add("exp","نافذة التصدير","Ctrl+KeyE",()=>{const f=G("expDialog");f&&f()},true);
-
+ /* الجدول القديم (٢٣ اختصار) اتشال: كان جدول تاني بافتراضيات مختلفة
+    (تجميع Ctrl+G، تكرار Ctrl+Shift+D، نسخة فوق Ctrl+D) وبيتعارض مع السجل
+    الحقيقي في gm-keys.js. الاختصارات كلها بقت من GMKEYS.commands، والملف ده
+    بقى بس الغلاف القديم اللي window.KEYS بيتعمل منه قبل ما gm-keys يحل محله. */
  const NAME={Space:"مسافة",Delete:"Delete",Backspace:"Backspace",ArrowLeft:"←",ArrowRight:"→",ArrowUp:"↑",ArrowDown:"↓",Equal:"=",Minus:"-",Comma:",",Period:".",Slash:"/",Semicolon:"؛",Quote:"'",BracketLeft:"[",BracketRight:"]",Backslash:"\\",Enter:"Enter",Tab:"Tab",Escape:"Esc",NumpadAdd:"+ (رقمي)",NumpadSubtract:"- (رقمي)",NumpadEnter:"Enter (رقمي)"};
  function pretty(code){
   if(!code)return "—";

@@ -1,3 +1,6 @@
+/* ⚠️ غير مستخدم: الملف ده مش متحمّل في index.html ولا داخل في أي bundle، فكل
+   معالجات الكيبورد اللي جواه (Delete/S/مسافة/±) عمرها ما بتشتغل. التايم لاين
+   الحقيقي في app.js والاختصارات في gm-keys.js. */
 /*!
  * TL2 — timeline component for Goby mon (web + desktop).
  * Self-contained: no dependencies, injects its own styles, draws lanes on canvas

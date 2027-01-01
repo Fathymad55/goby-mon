@@ -12,6 +12,9 @@
  var GRP={edit:"تحرير",play:"تشغيل",file:"ملف",view:"عرض"};
  var TABN={trans:"انتقالات",in:"دخولات",out:"خروجات",anim:"تحريك",pal:"ألوان"};
  var SELCMDS={cut:1,copy:1,del:1,ripple:1,split:1,trimL:1,trimR:1,props:1,copyProps:1,pasteProps:1,dup:1,group:1,ungroup:1};
+ /* «لصق» مش محتاج كليب محدد — محتاج حاجة منسوخة بس. كان متسجل في SELCMDS
+    فكان بيطلع «محتاج كليب» وبيتعطّل وإحنا لسه منسوخين حاجة. */
+ function hasClip(){try{return typeof clipboard!=="undefined"&&!!clipboard}catch(e){return false}}
 
  function norm(s){
   s=String(s==null?"":s).toLowerCase();
@@ -120,7 +123,7 @@
   /* ١) أوامر gm-keys */
   (window.GMKEYS&&GMKEYS.commands||[]).forEach(function(c){
    add("أمر",GRP[c.group]||c.group,c.label,c.id,function(){c.run()},
-    SELCMDS[c.id]?{need:clipSel,why:"محتاج كليب"}:null);
+    c.id==="paste"?{need:hasClip,why:"محتاج نسخة"}:(SELCMDS[c.id]?{need:clipSel,why:"محتاج كليب"}:null));
   });
   /* ٢) الأدوات */
   /* كلمات إنجليزية لكل أداة وتاب (gm-tabkeys.js بيحطها) — عشان البحث بالإنجليزي يلاقيهم */
@@ -350,7 +353,7 @@
  try{
   window.addEventListener("keydown",function(e){
    var k=(e.key||"").toLowerCase();
-   if((e.ctrlKey||e.metaKey)&&k==="k"&&!e.altKey){e.preventDefault();e.stopImmediatePropagation();toggle();return}
+   if((e.ctrlKey||e.metaKey)&&k==="k"&&!e.altKey&&!e.shiftKey){e.preventDefault();e.stopImmediatePropagation();toggle();return}
    if(!OPEN)return;
    if(k==="escape"){e.preventDefault();e.stopImmediatePropagation();close();return}
    if(k==="arrowdown"){e.preventDefault();e.stopImmediatePropagation();SEL=Math.min(F.length-1,SEL+1);paintSel();return}

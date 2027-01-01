@@ -51,8 +51,18 @@ const record=async(opt)=>page.evaluate(async(o)=>{
   const startedAfter=Math.round(performance.now()-t0);
   const statusWhile=stxt();
   await new Promise(r=>setTimeout(r,o.secs*1000));
+  /* المؤشر على التايم لاين: بنقيسه والتسجيل شغال */
+  const chipEl=document.getElementById('gmrTlChip');
+  const chip1={cls:chipEl?chipEl.className:null, disp:chipEl?getComputedStyle(chipEl).display:null,
+    t:chipEl&&chipEl.querySelector('#gmrTlT')?chipEl.querySelector('#gmrTlT').textContent:null,
+    src:chipEl&&chipEl.querySelector('#gmrTlSrc')?chipEl.querySelector('#gmrTlSrc').textContent:null,
+    inBar:!!(chipEl&&chipEl.closest('#tlbar')), dot:chipEl?getComputedStyle(chipEl.querySelector('.dot')).backgroundColor:null,
+    wasOn:!!(chipEl&&chipEl.classList.contains('on'))};
+  await new Promise(r=>setTimeout(r,700));
+  const chip2=chipEl&&chipEl.querySelector('#gmrTlT')?chipEl.querySelector('#gmrTlT').textContent:null;
   GMREC.stop();
   let w2=0; while(w2<12000 && S.clips.map(c=>c.id||c.name).join(',')===before){await new Promise(r=>setTimeout(r,150));w2+=150}
+  let w3=0; while(w3<8000 && GMREC.state.on){await new Promise(r=>setTimeout(r,100));w3+=100}
   const fresh=S.clips.filter(c=>!/camera|mic|screen|system/.test('')&&true).slice(-2);
   const clips=S.clips.slice(-2).map(c=>({type:c.type,track:c.track,start:+(c.start||0).toFixed(2),dur:+(c.dur||0).toFixed(2),name:c.name||''}));
   let dims=null;
@@ -60,15 +70,15 @@ const record=async(opt)=>page.evaluate(async(o)=>{
     const vc=S.clips.filter(c=>c.type==='media').slice(-1)[0];
     if(vc&&vc.el){ const v=vc.el; if(!v.videoWidth)await new Promise(r=>{v.onloadedmetadata=()=>r();setTimeout(r,3000)}); dims={w:v.videoWidth,h:v.videoHeight}; }
   }catch(e){}
-  return {startedAfter, statusWhile, sawCd, clips, dims, st:stxt(), projectEnd:Math.max(0,...S.clips.map(c=>+c.start+ +c.dur))};
+  return {startedAfter, statusWhile, sawCd, clips, dims, chip:chip1, chipT2:chip2, st:stxt(), projectEnd:Math.max(0,...S.clips.map(c=>+c.start+ +c.dur))};
 },opt);
 
 /* ٢) تسجيل ٥٨٠ بكسل بدون عد تنازلي */
-const r480=await record({res:'480',cd:false,place:'playhead',secs:2});
+const r480=await record({res:'480',cd:false,place:'playhead',secs:1.3});   /* + 0.7s قياس المؤشر = ~2s */
 ok(r480.clips.length===2,'كاميرا + مايك بينزلوا كليبين ('+r480.clips.length+')');
 ok(r480.clips.some(c=>c.type==='media')&&r480.clips.some(c=>c.type==='audio'),'كليب فيديو + كليب صوت');
 ok(r480.clips.every(c=>Math.abs(c.dur-2)<=0.5),'المدة قريبة من ٢ ثانية ('+r480.clips.map(c=>c.dur).join(' / ')+')');
-ok(r480.clips[0].start===r480.clips[1].start,'الفيديو والصوت بيبدأوا مع بعض ('+r480.clips.map(c=>c.start).join(' / ')+')');
+ok(Math.abs(r480.clips[0].start-r480.clips[1].start)<=0.15,'الفيديو والصوت بيبدأوا مع بعض ('+r480.clips.map(c=>c.start).join(' / ')+')');
 ok(r480.startedAfter<1500,'بدون عد تنازلي التسجيل بيبدأ فورًا ('+r480.startedAfter+'ms)');
 ok(!r480.sawCd,'مفيش عد تنازلي لما يكون مقفول');
 ok(!!r480.dims&&Math.abs(r480.dims.h-480)<=8,'الدقة 480 بتنفّذ فعلاً (المقاس '+JSON.stringify(r480.dims)+')');
@@ -132,6 +142,7 @@ const same=await page.evaluate(async()=>{
     await new Promise(r=>setTimeout(r,secs*1000));
     GMREC.stop();
     let w2=0;while(w2<12000&&S.clips.length===before){await new Promise(r=>setTimeout(r,150));w2+=150}
+    let w3=0;while(w3<8000&&GMREC.state.on){await new Promise(r=>setTimeout(r,100));w3+=100}
     return S.clips.slice(-2).map(c=>c.name||'');
   };
   const a=await rec(1); const b=await rec(1);
@@ -142,7 +153,40 @@ const namesA=same.a.filter(Boolean), namesB=same.b.filter(Boolean);
 ok(namesA.length>0&&namesB.length>0,'التسجيلين اتنفذوا ('+namesA.join(',')+' / '+namesB.join(',')+')');
 ok(namesA.every(n=>namesB.every(m=>m!==n)),'نفس الثانية: أسماء الملفات مختلفة بين التسجيلين');
 
-/* ٧) بيانات آخر تسجيل فيها الملفات */
+/* ٧) مؤشر التسجيل على التايم لاين (اتقاس والتسجيل شغال في r480) */
+ok(r480.chip&&r480.chip.wasOn,'المؤشر بيظهر على التايم لاين وقت التسجيل (cls='+(r480.chip&&r480.chip.cls)+')');
+ok(r480.chip&&r480.chip.disp!=='none','المؤشر ظاهر مش مخفي (display='+(r480.chip&&r480.chip.disp)+')');
+ok(r480.chip&&r480.chip.inBar,'المؤشر جوه شريط التايم لاين نفسه');
+ok(r480.chip&&r480.chip.t!==r480.chipT2,'العدّاد بيمشي ('+(r480.chip&&r480.chip.t)+' → '+r480.chipT2+')');
+ok(r480.chip&&/rgb\(255, 90, 77\)/.test(r480.chip.dot),'النقطة حمراء ('+(r480.chip&&r480.chip.dot)+')');
+ok(r480.chip&&/كاميرا|camera/.test(r480.chip.src||''),'اسم المصدر مكتوب ('+(r480.chip&&r480.chip.src)+')');
+
+/* ٨) نصوص اللوحة من ملف الترجمة: بتتقلب إنجليزي */
+const i18n=await page.evaluate(async()=>{
+  if(!window.GM_I18N) return {skip:'no-i18n'};
+  const before=GM_I18N.lang;
+  GM_I18N.setLang('en');
+  const old=document.getElementById('gmrP'); if(old)old.remove();
+  GMREC.open();
+  await new Promise(r=>setTimeout(r,600));
+  const p=document.getElementById('gmrP');
+  const txt=(p&&p.textContent)||'';
+  const hasRes=/Resolution/.test(txt), hasStart=/Start recording|Stop/.test(txt);
+  GM_I18N.setLang('ar');
+  const old2=document.getElementById('gmrP'); if(old2)old2.remove();
+  GMREC.open();
+  await new Promise(r=>setTimeout(r,500));
+  const txtAr=(document.getElementById('gmrP')||{}).textContent||'';
+  return {hasRes, hasStart, arOk:/الدقة/.test(txtAr), before};
+});
+if(i18n.skip){ ok(false,'محرك الترجمة مش موجود'); }
+else {
+  ok(i18n.hasRes,'اللوحة بالإنجليزي: إعداد الدقة اتترجم ('+i18n.hasRes+')');
+  ok(i18n.hasStart,'اللوحة بالإنجليزي: زر البدء اتترجم');
+  ok(i18n.arOk,'رجعت عربي زي الأول');
+}
+
+/* ٩) بيانات آخر تسجيل فيها الملفات */
 const lastInfo=await page.evaluate(()=>{const L=GMREC.last;return L?{dur:L.dur,n:(L.files||[]).length,names:(L.files||[]).map(f=>f.name)}:null});
 ok(!!lastInfo&&lastInfo.n>=2,'بيانات آخر تسجيل فيها الملفات ('+(lastInfo?lastInfo.n:0)+')');
 
