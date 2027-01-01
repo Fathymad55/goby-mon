@@ -4376,7 +4376,33 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: تف
 try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)} console.log('[EXP] after expStart');
  if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير ما قدرش يبدأ (تهيئة طويلة) — اتلغى. جرّب مشروع أقصر أو ملف أصغر.";throw new Error("export start timeout")}
  EXPSESS=__ses;if(!EXPSESS)return false;
- return await expRun(EXPSESS);
+ try{return await expRun(EXPSESS)}
+ catch(e){
+  /* مشفّر الجهاز علّق أثناء الترميز نفسه (مش في الفحص): بنعيد التصدير مرة واحدة
+     بالمشفّر البرمجي بدل ما نقف ونستنى المستخدم يفهم رسالة خطأ. */
+  if(String((e&&e.message)||e)==="__ENCSTALL"&&!window.__forceSoftEnc&&!window.__EXPCANCEL){
+   window.__forceSoftEnc=1;
+   try{toast("مشفّر الجهاز علّق عند فريم "+(window.__ENCSTALL||"?")+" — التصدير هيكمّل بالمشفّر البرمجي")}catch(_){}
+   try{const b2=document.getElementById("exSt");if(b2)b2.textContent="مشفّر الجهاز علّق عند فريم "+(window.__ENCSTALL||"?")+" — إعادة التصدير بالمشفّر البرمجي"}catch(_){}
+   /* تنظيف المحاولة المعلّقة قبل إعادة التصدير: مشفّر واقف + مدخلات mediabunny مفتوحة
+      + هدف قرص شغال = التصدير التاني بيمشي أبطأ ٣٠ مرة (اتقاس 878 مللي/فريم بدل ٢٧).
+      وكل حاجة هنا بسقف زمني عشان ما نعلّقش في التنظيف نفسه. */
+   try{
+    if(EXPSESS){
+     if(EXPSESS.ve){try{await withT(Promise.resolve(EXPSESS.ve.close()),3000,null)}catch(_){}}
+     if(EXPSESS.mb){for(const st of EXPSESS.mb.values()){try{if(st.input&&typeof st.input.dispose==="function")st.input.dispose()}catch(_){}}}
+     try{if(EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")await withT(EXPSESS.dsk.abort(),3000,null)}catch(_){}
+    }
+   }catch(_){}
+   try{await withT(EXPS.clear(),4000,null)}catch(_){}
+   EXPSESS=null;EXPPAUSED=null;
+   const s2=await expStart(norm);
+   if(!s2)return false;
+   EXPSESS=s2;
+   return await expRun(s2);
+  }
+  throw e;
+ }
 }
 /* ===== فحص قبل التصدير (preflight) — ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك ===== */
 window.gmPreflight=async function(){
@@ -4502,6 +4528,8 @@ async function mbPrep(){
   return map.size?map:null;
  }catch(e){try{console.warn("mbPrep failed",e)}catch(_){}return null}
 }
+/* سقف زمني لأي await ممكن يعلّق: بيرجّع العلامة بدل ما يفضل مستني للأبد */
+function withT(p,ms,mark){let tm=null;return Promise.race([Promise.resolve(p),new Promise(r=>{tm=setTimeout(()=>r(mark),ms)})]).finally(()=>{try{clearTimeout(tm)}catch(e){}}) }
 async function expRun(X){
  const b=$("#bExp"),fps=X.fps,W=X.W,H=X.H,t0=X.t0,total=X.total;
  X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();expBarSet(0);
@@ -4534,7 +4562,11 @@ async function expRun(X){
         الزمن بنحتفظ بيه للفريم الجاي بدل ما نرميه. */
      if(st.pending&&st.pending.timestamp<=want+0.001){st.last=st.pending;st.pending=null}
      while(!st.last||st.last.timestamp<want-0.001){
-      const n=await st.it.next();if(n.done)break;
+      /* سقف على فك الفريم: لو المفكّك علّق (ملف كبير على قرص بطيء أو مقبض اتقفل)
+         ما نستناش للأبد — بنشيل الكليب من مسار mediabunny ونكمّل بمسار الـseek. */
+      const n=await withT(st.it.next(),20000,"__DECSTALL");
+      if(n==="__DECSTALL"){try{X.mb.delete(c.id)}catch(e){};try{console.log("[exp] decode stall clip "+c.id+" -> seek path")}catch(e){};break}
+      if(!n||n.done)break;
       if(n.value.timestamp>want+0.001){st.pending=n.value;break}
       st.last=n.value;
      }
@@ -4550,7 +4582,7 @@ async function expRun(X){
       بتخلي كل فريم مصدر يتعرض مرة واحدة وبالترتيب. */
    const seekT=want+1e-3;
    if(Math.abs(v.currentTime-seekT)>.0005||(i===0&&v.currentTime<.001)){await new Promise(r=>{let d=false;const f=()=>{if(!d){d=true;v.removeEventListener("seeked",f);r()}};v.addEventListener("seeked",f);v.currentTime=seekT;setTimeout(f,1500)})}}
-  if(window.STC_CARD_PRIME){await window.STC_CARD_PRIME(t)}
+  if(window.STC_CARD_PRIME){await withT(window.STC_CARD_PRIME(t),20000,null)}
   /* فريم مقاوم للفشل: بنحاول 3 مرات بتأخير متزايد، ولو فشل برضه بنتخطاه ونسجّله
      بدل ما التصدير كله يقع. الفريم المتخطّى بيتسجل في __EXPSKIP وفي ملخص التصدير. */
   let __fok=false,__ferr=null;
@@ -4562,10 +4594,20 @@ async function expRun(X){
     let fr=null;
     try{fr=new VideoFrame(X.ec,{timestamp:Math.round(i*1e6/fps),duration:Math.round(1e6/fps)});X.ve.encode(fr,{keyFrame:kf||__ft>0})}
     finally{try{if(fr)fr.close()}catch(e){}}
-    while(X.ve.encodeQueueSize>6){await new Promise(r=>setTimeout(r,2))}
+    /* الطابور ما ينفعش يستنى للأبد: مشفّر معلّق (درايفر NVENC/QSV/AMF على ويندوز)
+       كان بيخلي الحلقة واقفة عند فريم واحد للأبد من غير أي رسالة، و«إلغاء» ما كانش
+       بيشتغل لأنه بيتفحص برّه الحلقة دي. دلوقتي: إلغاء + خطأ المشفّر + سقف ١٥ ثانية
+       وبعدها إعادة تصدير تلقائية بالمشفّر البرمجي. */
+    let __wq=0;
+    while(X.ve.encodeQueueSize>6){
+     if(window.__EXPCANCEL)return await exCancelRun(X);
+     if(X.err){const _e=X.err;X.err=null;throw _e}
+     if(++__wq>7500){window.__ENCSTALL=i+1;throw new Error("__ENCSTALL")}
+     await new Promise(r=>setTimeout(r,2))
+    }
     if(X.err){const e=X.err;X.err=null;throw e}
     __fok=true;
-   }catch(e){__ferr=e}
+   }catch(e){/* تعليق المشفّر مش فريم بايظ: ما يتغطاش بإعادة المحاولة، لازم يطلع برّه */if(String((e&&e.message)||e)==="__ENCSTALL")throw e;__ferr=e}
   }
   if(!__fok){
    X.skipped=(X.skipped||0)+1;
