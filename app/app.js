@@ -4403,7 +4403,10 @@ try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__
    try{
     if(EXPSESS){
      if(EXPSESS.ve){try{await withT(Promise.resolve(EXPSESS.ve.close()),3000,null)}catch(_){}}
-     if(EXPSESS.mb){for(const st of EXPSESS.mb.values()){try{if(st.input&&typeof st.input.dispose==="function")st.input.dispose()}catch(_){}}}
+     /* مدخلات mediabunny بتاعة المحاولة القديمة بتتقفل: سايبينها مفتوحة كان بيخلي
+        التصدير البديل يمشي ٤٣-١٧٥ مللي/فريم بدل ٢٧ (مفكّك شغال على الفاضي على نفس
+        الملف). البلوب بقى محفوظ على الكليب فإغلاق المدخل ما بيمنعش mbPrep الجديد. */
+     if(EXPSESS.mb){for(const ent of EXPSESS.mb.values()){try{if(ent.input&&typeof ent.input.dispose==="function")ent.input.dispose()}catch(_){}}}
      try{if(EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")await withT(EXPSESS.dsk.abort(),3000,null)}catch(_){}
     }
    }catch(_){}
@@ -4529,8 +4532,12 @@ async function mbPrep(){
   const map=new Map();
   for(const c of S.clips){
    if(c.type!=="media"||!c.el||c.el.tagName!=="VIDEO")continue;
-   let blob=c.file;
-   if(!blob){const u=c.el.currentSrc||c.el.src;if(!u)continue;blob=await (await fetch(u)).blob()}
+   /* البلوب بيتحفظ على الكليب (خاصية غير قابلة للتسلسل) لأن fetch على blob: URL
+      ممكن يفشل بعد أول تصدير، وساعتها إعادة التصدير بتقع على مسار الـseek البطيء. */
+   let blob=c.file||c._blob||null;
+   if(!blob){const u=c.el.currentSrc||c.el.src;if(!u)continue;
+    try{blob=await (await fetch(u)).blob()}catch(e){continue}
+    try{Object.defineProperty(c,"_blob",{value:blob,writable:true,configurable:true,enumerable:false})}catch(_){c._blob=blob}}
    const input=new window.MB.Input({source:new window.MB.BlobSource(blob),formats:window.MB.ALL_FORMATS});
    const track=await input.getPrimaryVideoTrack();
    if(!track)continue;
