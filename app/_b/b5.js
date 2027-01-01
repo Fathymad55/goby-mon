@@ -7362,9 +7362,6 @@ async function expRun(X){
  /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
     الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
     ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
- /* ساعة التقدير بتبدأ من أول فريم، مش من أول التصدير: التهيئة (فحص المشفّر + فك
-    الصوت + تجهيز الحفظ) كانت بتتحسب كأنها زمن فريم واحد، فالتقدير عند فريم ١٣ من
-    ١١٤٠٠ كان بيقول «فاضل ١٧ ساعة» والحقيقة ٢٣ دقيقة. */
  X.paused=false;window.__EXPPAUSE=false;if(!X.t00)X.t00=performance.now();if(!X.tf0)X.tf0=performance.now();expBarSet(0);
  /* حارس التعليق بيشتغل على مؤقّت مش جوه الحلقة: لو المشفّر علّق جوه await،
     الحلقة نفسها متجمّدة ومش هتوصل لأي فحص جواها. المؤقّت بيشتغل برّه الحلقة
@@ -7475,7 +7472,12 @@ async function expRun(X){
   if(X.__softSwitch)throw new Error("__ENCSTALL");
   await new Promise(r=>setTimeout(r,0))
  }
- expStage("video-flush:start");await X.ve.flush();expStage("video-flush:done");
+ /* ==== خطوات الإنهاء بتتكتب بزمنها في سجل التصدير ====
+    التصدير الطويل كان بيقف بعد «تحويل الصوت لـAAC 100%» من غير رسالة، وما كانش
+    في اللوج أي سطر يقول هو وقف في أي خطوة. دلوقتي كل خطوة إنهاء بتكتب سطر بزمنها. */
+ const __ft0=performance.now();
+ const __fin=(s)=>{try{expStage("finalize:"+s);if(window.EXPLOGPUSH)EXPLOGPUSH("إنهاء ["+((performance.now()-__ft0)/1000).toFixed(1)+"ث]: "+s,"info")}catch(e){}};
+ __fin("flush-video:start");await X.ve.flush();__fin("flush-video:done");
  b.textContent="تجهيز الصوت…";
  if(X.acodec){const ae=new AudioEncoder({output:(ch,m)=>{try{if(X.muxer)X.muxer.addAudioChunk(ch,m)}catch(_e){}},error:e=>X.err=e});
   ae.configure({codec:X.acodec[0],sampleRate:X.SR,numberOfChannels:2,bitrate:128000});
@@ -7500,21 +7502,28 @@ async function expRun(X){
    aDone+=len;expStage("audio "+Math.round(aDone)+"/"+Math.round(X.ED));expProg("صوت "+Math.round(aDone)+" / "+Math.round(X.ED)+" ث");
    await new Promise(r=>setTimeout(r,0));
   }
-  await ae.flush()}
- expStage("finalize:start");X.muxer.finalize();expStage("finalize:done");
+  __fin("flush-audio:start");await ae.flush();__fin("flush-audio:done")}
+ __fin("muxer:start");X.muxer.finalize();__fin("muxer:done");
  if(window.__EXPCANCEL)return await exCancelRun(X);
  let blob=null;
- if(X.dsk){try{expStage("disk:done:start");blob=await X.dsk.done();expStage("disk:done:end");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
+ if(X.dsk){try{__fin("disk:start");blob=await X.dsk.done();__fin("disk:done");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
  if(!blob)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
  if(!X.isW&&X.audioFallback&&window.EXPCOMPAT!==false&&window.EXPCOMPAT!==0&&window.REMUX&&window.REMUX.aacFix){
   try{b.textContent="تحويل الصوت لـ AAC…";expProg("المتصفح مش بيدعم ترميز AAC — بنحوّل الصوت بمحرك ffmpeg المدمج عشان الملف يتبعت على واتساب…");
-   const fx=await window.REMUX.aacFix(blob);
-   if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true}
-  }catch(e){try{console.warn("aacFix",e)}catch(_){}}
+   __fin("aac:start");
+   /* سقف زمني: تحويل الصوت بـffmpeg داخل المتصفح بيحمّل الملف كله (وملفاته المؤقتة)
+      في رام الـwasm. على تصدير طويل ده بيوصل ١٠٠٪ وبعدها يقف للأبد في قراءة الناتج.
+      دلوقتي بعد دقيقتين بنكمّل بالملف زي ما هو ونقول للمستخدم، بدل تعليق أبدي. */
+   const fx=await withT(window.REMUX.aacFix(blob),120000,"__AACTO");
+   if(fx==="__AACTO"){__fin("aac:timeout");X.aacSkipped=1;try{toast("تحويل الصوت لـAAC أخد وقت أطول من المسموح — الملف اتحفظ بصوت Opus")}catch(_){}}
+   else{__fin("aac:done");if(fx&&fx.size>1024){blob=fx;X.acodec=["mp4a.40.2","aac"];X.audioFallback=false;X.aacFixed=true}}
+  }catch(e){__fin("aac:failed");try{console.warn("aacFix",e)}catch(_){}}
   b.textContent="تصدير فيديو";
  }
  if(window.__EXPCANCEL)return await exCancelRun(X);
+ __fin("save:start");
  if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}else{await deliverBlob(blob,X.isW?"webm":"mp4")}
+ __fin("save:done");
  expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
  window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
@@ -7522,11 +7531,12 @@ async function expRun(X){
  {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
   let sc=(X.skipped?"⚠️ اتخطّى "+X.skipped+" فريم (مسجّلين في __EXPSKIP) • ":"")+(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
+  if(X.aacSkipped)sc+=" • ⚠️ تحويل الصوت لـAAC اتخطّى (أخد وقت أطول من المسموح) — الصوت Opus جوه MP4";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
   try{sc+=" • الترميز: "+(VCHWN||"—")}catch(_){}
   expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
- X.done=true;EXPSESS=null;EXPPAUSED=null;try{await EXPS.clear()}catch(e){};return true;
+ X.done=true;EXPSESS=null;EXPPAUSED=null;__fin("clear-session:start");try{await EXPS.clear()}catch(e){};__fin("clear-session:done");__fin("done");return true;
 }
 /* استكمال تصدير متوقف من الفريمات المحفوظة (نفس الصفحة أو بعد إعادة تحميل) */
 async function expResume(){
