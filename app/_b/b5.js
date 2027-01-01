@@ -3607,13 +3607,8 @@ for(let gi=0;gi<_srt.length-1;gi++){
 /* نص الفراغ: فريمات للصغير، ثواني للكبير */
 function gapTxt(d){var fps=S.fps||30;var f=Math.round(d*fps);if(d<0.5)return f+"ف";return d.toFixed(2)+"ث"}
 /* ===== اقفل الفراغات: يزحلق الكليبات على كل مسار ويلزقهم ورا بعض — الترتيب مايتغيّرش ===== */
-function closeGaps(trackId){
- var byT={};(S.clips||[]).forEach(function(c){
-  if(trackId!=null&&c.track!==trackId)return;
-  /* الطبقة المقفولة بتتحمي زي السحب بالظبط: مايتحرّكش عليها حاجة */
-  var tr=(S.tracks||[]).find(function(t){return t.id===c.track});
-  if(tr&&tr.lock)return;
-  (byT[c.track]=byT[c.track]||[]).push(c)});
+function closeGaps(){
+ var byT={};(S.clips||[]).forEach(function(c){(byT[c.track]=byT[c.track]||[]).push(c)});
  var n=0,saved=0;
  var en=!!(window.GM_I18N&&GM_I18N.lang==="en");
  for(var k in byT){
@@ -3625,45 +3620,13 @@ function closeGaps(trackId){
    t=Math.max(t,c.start+c.dur);
   }
  }
- if(n){try{snap()}catch(e){}try{histCommit()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}try{save()}catch(e){}
+ if(n){try{snap()}catch(e){}try{buildTL()}catch(e){}try{req()}catch(e){}try{save()}catch(e){}
   try{toast(en?("Closed "+n+" gaps — saved "+Math.round(saved*1000)+" ms ("+saved.toFixed(2)+"s)"):("اتقفل "+n+" فراغ — اتوفّر "+Math.round(saved*1000)+" مللي ثانية ("+saved.toFixed(2)+"ث)"))}catch(e){}}
  else{try{toast(en?"No gaps on any track":"مفيش فراغات على أي مسار")}catch(e){}}
  try{window.__GAPSTAT={closed:n,savedMs:Math.round(saved*1000)}}catch(e){}
  return {closed:n,savedMs:Math.round(saved*1000)};
 }
 try{window.closeGaps=closeGaps}catch(e){}
-/* ===== أدرج فراغ: يفتح مسافة بمقاس محدد عند المؤشر =====
-   بتحرّك العناصر اللي بتبدأ عند المؤشر أو بعده على المسار المطلوب (أو كل المسارات)
-   بنفس المقدار. خطوة تراجع واحدة، ومش بيسجّل حاجة لو مفيش عنصر هيتحرّك. */
-function insertGap(sec, trackId){
- var d=Math.max(0,+sec||0); if(!(d>1e-6)) return {inserted:0,sec:0};
- var t0=Math.max(0,+S.t||0);
- var list=(S.clips||[]).filter(function(c){
-  if(trackId!=null&&c.track!==trackId)return false;
-  var tr=(S.tracks||[]).find(function(t){return t.id===c.track});
-  if(tr&&tr.lock)return false;
-  return c.start>=t0-1e-6;
- });
- if(!list.length) return {inserted:0,sec:d};
- try{snap()}catch(e){}
- list.forEach(function(c){c.start=Math.round((c.start+d)*1000)/1000});
- if(S.dur<t0+d) S.dur=Math.ceil(Math.max(S.dur,t0+d));
- try{histCommit()}catch(e){}
- try{buildTL()}catch(e){}try{req()}catch(e){}try{insp()}catch(e){}
- try{toast("اتفتح فراغ "+d.toFixed(2)+"ث — "+list.length+" عنصر اتحرّك")}catch(e){}
- return {inserted:list.length,sec:d};
-}
-try{window.insertGap=insertGap}catch(e){}
-/* إدخال فراغ بالسؤال — بيتنادى من كليك يمين على العنصر */
-function askInsertGap(trackId){
- var v=prompt("مقاس الفراغ بالثواني (مثال: 0.5 أو 1.25)","1");
- if(v===null)return;
- var d=parseFloat(String(v).replace(/[^0-9.]/g,""));
- if(!(d>0))return toast("اكتب رقم أكبر من صفر");
- var r=insertGap(d,trackId);
- if(!r.inserted)toast("مفيش عناصر بعد المؤشر على المسار ده — حرّك المؤشر الأول");
-}
-try{window.askInsertGap=askInsertGap}catch(e){}
 /* زرار «اقفل الفراغات» في شريط التايم لاين */
 function mountCloseGaps(){
  try{
@@ -5712,9 +5675,6 @@ function showCM(x,y,c){try{document.querySelectorAll(".cmFly").forEach(f=>f.remo
  sep();
  it.push(["del","حذف",delSel]);
  it.push(["rip","حذف وسد الفراغ",ripple]);
- it.push(["gap","أدرج فراغ قبل العنصر…",()=>askInsertGap(c.track)]);
- it.push(["gap","اقفل فراغات المسار",()=>closeGaps(c.track)]);
- it.push(["gap","اقفل الفراغات — كل المسارات",()=>closeGaps()]);
  sep();
  if(visual){
   const g=()=>{c.g=c.g||{};return c.g};
@@ -5903,7 +5863,7 @@ function dedupeCM(){
 /* قائمة الكليك يمين على العنصر = أوامر العنصر بس (زي كمتازيا). موديولات تانية
    بتزوّد بنودها على نفس القائمة، فبنشيل أي بند مش من العمليات المسموحة، وبنشيل
    صف الأيقونات اللي بيكرر نفس الأوامر. */
-const CM_OK=[/^قص عند المؤشر/,/^نسخ$/,/^لصق عند المؤشر/,/^تكرار/,/^حذف$/,/^حذف وسد الفراغ$/,/^أدرج فراغ/,/^اقفل فراغات المسار$/,/^اقفل الفراغات/,/^خصائص العنصر$/,/^اعمل مجموعة من المحدد$/,/^فك المجموعة$/];
+const CM_OK=[/^قص عند المؤشر/,/^نسخ$/,/^لصق عند المؤشر/,/^تكرار/,/^حذف$/,/^حذف وسد الفراغ$/,/^خصائص العنصر$/,/^اعمل مجموعة من المحدد$/,/^فك المجموعة$/];
 function pruneCM(){
  try{
   const m=document.getElementById("cm");if(!m)return;
