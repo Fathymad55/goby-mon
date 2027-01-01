@@ -194,15 +194,44 @@
 
     var head = document.createElement('div');
     head.className = 'stkHead'; head.style.gridColumn = '1/-1';
+    /* الهيدر كان sticky وقائمة الفئات (٣٣ اسم) كانت مفتوحة دايمًا جواه، فكان
+       ارتفاعه ٦٢٣ بكسل في لوح ٤٢٠ — يعني بيغطي الستوك كله ومش بيقفل.
+       دلوقتي: سطر واحد (بحث + زرار الفئات) واللستة مقفولة، وبتتفتح جوه التدفق
+       (بتزق البلاطات مش بتغطيها)، وبتتقفل أول ما يختار فئة أو يلمس الستوك أو يسكرول. */
+    var row = document.createElement('div'); row.className = 'stkRow';
     var s = document.createElement('input');
     s.type = 'search'; s.className = 'stkSearch';
     s.placeholder = isEN() ? 'Search by name…' : 'دوّر بالاسم… مطر، دخان، بوكيه';
     s.oninput = function () { Q = s.value; paint(); };
-    head.appendChild(s);
-    var chips = document.createElement('div'); chips.className = 'stkChips'; head.appendChild(chips);
+    row.appendChild(s);
+    var tog = document.createElement('button');
+    tog.type = 'button'; tog.className = 'stkCatBtn'; tog.setAttribute('aria-expanded', 'false');
+    row.appendChild(tog);
+    head.appendChild(row);
+    var chips = document.createElement('div'); chips.className = 'stkChips'; chips.hidden = true; head.appendChild(chips);
     var cnt = document.createElement('div'); cnt.className = 'stkCnt'; head.appendChild(cnt);
     var note = document.createElement('div'); note.className = 'stkNote'; head.appendChild(note);
     g.appendChild(head);
+    var catsOpen = false, catsAt = 0;
+    function setCats(v) {
+      catsOpen = !!v;
+      if (catsOpen) catsAt = Date.now();
+      chips.hidden = !catsOpen;
+      tog.classList.toggle('on', catsOpen);
+      tog.setAttribute('aria-expanded', catsOpen ? 'true' : 'false');
+    }
+    tog.onclick = function () { setCats(!catsOpen); };
+    /* أي لمسة على الستوك نفسه أو سكرول تقفل اللستة. الاستثناء: السكرول اللي بيتولّد
+       من فتح اللستة نفسها (المحتوى بيطول فيتغيّر scrollTop) — ده مش «المستخدم اتحرك»,
+       فبنستنى ٤٠٠ مللي قبل ما نسمح للسكرول يقفلها. */
+    try { g.__stkClose = function (force) { if (!catsOpen) return; if (!force && Date.now() - catsAt < 400) return; setCats(false); }; } catch (e) {}
+    if (!g.__stkHook) {
+      g.__stkHook = 1;
+      g.addEventListener('scroll', function () { try { g.__stkClose && g.__stkClose() } catch (e) {} }, { passive: true });
+      g.addEventListener('pointerdown', function (e) {
+        try { if (!e.target.closest('.stkHead')) g.__stkClose && g.__stkClose(true) } catch (_) {}
+      }, true);
+    }
     var body = document.createElement('div'); body.className = 'stkBody'; body.style.gridColumn = '1/-1';
     g.appendChild(body);
     var msg = document.createElement('div'); msg.className = 'stkMsg'; msg.style.gridColumn = '1/-1';
@@ -212,7 +241,7 @@
       var b = document.createElement('button');
       b.className = 'stkChip' + (CUR === id ? ' on' : '');
       b.textContent = txt;
-      b.onclick = function () { CUR = id; paint(); };
+      b.onclick = function () { CUR = id; paint(); try { setCats(false) } catch (e) {} };
       return b;
     }
     function tile(it) {
@@ -262,6 +291,16 @@
       LIST = CAT.items.filter(matches); SHOWN = 0;
       more();
       cnt.textContent = LIST.length + (isEN() ? ' items' : ' عنصر');
+      /* اسم الفئة الحالية على الزرار — اللستة نفسها مقفولة */
+      try {
+        var curName = isEN() ? 'All' : 'الكل';
+        if (CUR !== 'all') {
+          var cc = CAT.categories.filter(function (c) { return c.id === CUR })[0];
+          if (cc) curName = isEN() ? (cc.en || cc.ar) : cc.ar;
+        }
+        tog.textContent = curName + '  ·  ' + CAT.categories.length + (isEN() ? ' categories' : ' فئة') + '  \u25BE';
+        tog.title = isEN() ? 'Show categories' : 'اعرض الفئات';
+      } catch (e) {}
       msg.textContent = LIST.length ? '' : (isEN() ? 'Nothing matches this search' : 'مفيش عنصر بالاسم ده — جرّب كلمة تانية');
       note.textContent = REMOTE_STATE === 'loading' ? (isEN() ? 'Loading the full library…' : 'بيحمّل المكتبة الكاملة…')
         : REMOTE_STATE === 'fail' ? ((isEN() ? 'Full library unavailable (' : 'المكتبة الكاملة مش متاحة (') + REMOTE_ERR + ') — ' + (isEN() ? 'showing the built-in sample' : 'بتشوف العينة المدمجة'))

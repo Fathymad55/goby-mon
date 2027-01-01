@@ -1,0 +1,21 @@
+import path from 'path'; import http from 'http'; import fs from 'fs';
+import { sendFile } from '/workspace/ui17/tools/serve-range.mjs';
+const ROOT='/workspace/ui17/app';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};
+const srv=await new Promise(r=>{const s=http.createServer((q,res)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';sendFile(q,res,path.join(ROOT,p),MIME)});s.listen(9005,'127.0.0.1',()=>r(s))});
+const puppeteer=(await import('puppeteer-core')).default;
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
+const page=await b.newPage(); await page.setViewport({width:1600,height:900});
+await page.evaluateOnNewDocument(()=>{try{localStorage.setItem('goby.lang','en');const s=JSON.parse(localStorage.getItem('goby.ui16.settings')||'{}');s.lang='en';localStorage.setItem('goby.ui16.settings',JSON.stringify(s))}catch(e){}});
+await page.goto('http://127.0.0.1:9005/index.html',{waitUntil:'load',timeout:180000});
+await page.waitForFunction('window.S && window.buildTabs',{timeout:180000});
+await new Promise(r=>setTimeout(r,2600));
+await page.evaluate(async()=>{const s=ms=>new Promise(r=>setTimeout(r,ms));let t=document.querySelector('#uiTabs .u-tab[data-t="stock"]');
+if(!t){const c=[...document.querySelectorAll('#uiCats .u-cat')].find(x=>/textures|خامات|stock/i.test(x.textContent));if(c){c.click();await s(800)}t=document.querySelector('#uiTabs .u-tab[data-t="stock"]')}
+if(t)t.click();await s(1800);
+const g=document.getElementById('grid');const tog=g.querySelector('.stkCatBtn');if(tog)tog.click();await s(600);
+return !!(g.querySelector('.stkHead'));});
+const lib=await page.$('#lib'); if(lib) await lib.screenshot({path:'/workspace/shots4/after-en-open-lib.png'});
+await page.screenshot({path:'/workspace/shots4/after-en-open.png'});
+console.log('ok');
+await b.close(); srv.close();
