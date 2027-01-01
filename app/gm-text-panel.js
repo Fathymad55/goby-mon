@@ -68,6 +68,9 @@
   }
   function COMMIT_FLUSH() { if (_commitT) { clearTimeout(_commitT); _commitT = null; COMMIT(); } }
   function BTL() { try { buildTL(); } catch (e) { } }
+  /* اسم الكليب على التايم لاين بيتحدّث وإنت بتكتب (مش بعد ما تسيب الخانة) */
+  var _btlT = null;
+  function BTL_SOON() { clearTimeout(_btlT); _btlT = setTimeout(function () { _btlT = null; BTL(); }, 160); }
   function fontStackOf(name) { try { return (typeof fontStack === 'function') ? fontStack(name || 'Cairo Black') : '"' + (name || 'Cairo') + '",Cairo,Arial,sans-serif'; } catch (e) { return '"' + (name || 'Cairo') + '",Cairo,Arial,sans-serif'; } }
   function tanimKeys() { var o = []; try { for (var k in TANIM) { if (k === 'none') continue; o.push([k, TANIM[k][0] || k]); } } catch (e) { } return o; }
   function mvKeys() { var o = []; try { for (var k in TMOVEN) o.push([k, TMOVEN[k]]); } catch (e) { } return o; }
@@ -486,6 +489,7 @@
         var sub = $('#gtpSub', wrap); if (sub) sub.textContent = (ta.value || '').slice(0, 30) || 'بدون نص';
         if (c.cap) { try { capFit(c); } catch (e) { } }
         REQ();
+        BTL_SOON();
         COMMIT_SOON(700);
       };
       ta.onchange = function () { COMMIT_FLUSH(); BTL(); };
@@ -932,8 +936,14 @@
       if (!isText(c)) return;
       closedFor = null;
       activate(true);
+      /* لو محرر المعاينة بيفتح دلوقتي، ما نخطفش التركيز منه: التركيز على خانة
+         اللوحة كان بيقفل المحرر (blur) فيختفي قبل ما المستخدم يشوفه. */
+      if (window.__gtpNoFocus && Date.now() < window.__gtpNoFocus) return;
       var ta = document.getElementById('gtpText');
-      if (ta) setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) { } }, 60);
+      if (ta) setTimeout(function () {
+        if (window.__gtpNoFocus && Date.now() < window.__gtpNoFocus) return;
+        try { ta.focus(); ta.select(); } catch (e) { }
+      }, 60);
     };
   } catch (e) { }
 
@@ -957,9 +967,20 @@
     cvEl.__gtpDbl = 1;
     cvEl.addEventListener('dblclick', function (e) {
       var c = cur();
+      /* لو المحدد مش نص، بندوّر على النص اللي تحت المؤشر ونختاره — قبل كده كان
+         الدبل كليك على النص في الكادر مابيعملش حاجة لو المحدد كليب تاني. */
+      if (!isText(c)) {
+        var id = null;
+        try { id = window.__pickTextAt ? window.__pickTextAt(e.clientX, e.clientY) : null; } catch (err) { id = null; }
+        if (id != null) {
+          try { st().sel = id; st().msel = [id]; buildTL(); insp(); } catch (err) { }
+          c = cur();
+        }
+      }
       if (!isText(c)) return;
       e.preventDefault(); e.stopPropagation();
       closedFor = null;
+      try { window.__gtpNoFocus = Date.now() + 1200; } catch (err) { }
       activate(true);
       startInline(c, { x: e.clientX, y: e.clientY });
     }, true);
@@ -968,6 +989,38 @@
   /* التايم لاين: أي دوسة على كليب نص تفتح اللوحة */
   function hookTimeline() {
     if (window.__gtpTl) return; window.__gtpTl = 1;
+    /* دبل كليك على كليب نص في التايم لاين = محرر النص على المعاينة (زي الكمتازيا).
+       قبل كده الدبل كليك كان بيفتح اللوحة بس، فمفيش محرر بيفتح. */
+    document.addEventListener('dblclick', function (e) {
+      try {
+        var el = e.target && e.target.closest ? e.target.closest('.clip') : null;
+        if (!el) return;
+        var id = +el.dataset.id;
+        var c = (st().clips || []).filter(function (x) { return x.id === id; })[0];
+        if (!isText(c)) return;
+        e.preventDefault(); e.stopPropagation();
+        st().sel = c.id; st().msel = [c.id];
+        try { buildTL(); } catch (err) { }
+        try { insp(); } catch (err) { }
+        closedFor = null; activate(true);
+        setTimeout(function () { try { startInline(cur() || c); } catch (err) { } }, 40);
+      } catch (err) { }
+    }, true);
+    /* دبل كليك على كليب نص في التايم لاين = محرر النص على المعاينة. بنعدّ الدوسات
+       بنفسنا لأن سحب الكليب بيمسك الـpointer capture فحدث dblclick ممكن ما يوصلش. */
+    var _tap = { id: null, t: 0 };
+    function openInlineFor(c) {
+      try { window.__gtpNoFocus = Date.now() + 1200; } catch(_e){}
+      try {
+        var s0 = st();
+        if (!(s0.t >= c.start && s0.t < c.start + c.dur)) { s0.t = c.start + Math.min(.05, c.dur / 2); try { req(); } catch (err) { } }
+        s0.sel = c.id; s0.msel = [c.id];
+        try { buildTL(); } catch (err) { }
+        try { insp(); } catch (err) { }
+        closedFor = null; activate(true);
+        setTimeout(function () { try { startInline(cur() || c); } catch (err) { } }, 40);
+      } catch (err) { }
+    }
     document.addEventListener('pointerdown', function (e) {
       try {
         var el = e.target && e.target.closest ? e.target.closest('.clip') : null;
@@ -976,6 +1029,10 @@
         var c = (st().clips || []).filter(function (x) { return x.id === id; })[0];
         if (!isText(c)) { if (ON) deactivate(); return; }
         closedFor = null;
+        var now = Date.now();
+        var dbl = (_tap.id === id && (now - _tap.t) < 500);
+        _tap = { id: id, t: now };
+        if (dbl) { e.preventDefault(); openInlineFor(c); return; }
         setTimeout(function () { activate(true); }, 0);
       } catch (err) { }
     }, true);

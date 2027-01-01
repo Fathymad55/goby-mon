@@ -3189,7 +3189,7 @@ function tailFix(ctx,parts,size,P,maxW,minCh){
  parts[parts.length-1]=prev.slice(prev.length-need)+last;
  return parts;
 }
-function capDraw(ctx,c,lt,size,px,py,w,h){
+function capDraw(ctx,c,lt,size,px,py,w,h,_d){
  const P=c.p,par=P.dir||(RTLRE.test(c.text||"")?"rtl":"ltr"),mode=P.cm||"line";
  const sp=ctx.measureText(" ").width;
  const maxW=Math.max(40,(P.cw||.86)*w);
@@ -3217,6 +3217,8 @@ function capDraw(ctx,c,lt,size,px,py,w,h){
  ctx.font=txtFont(P,size,false);
  const _nat=_A+_D+Math.max(2,size*.03),lh=Math.max(_nat,size*(P.lh||1.3));
  const _bh=(rows.length-1)*lh+_nat;
+ /* كتلة أطول من الكادر: نصغّر الحجم لحد ما تدخل — الكابشن ما يتقصّش */
+ if(_bh>h*.94&&size>14&&(_d||0)<4){return capDraw(ctx,c,lt,size*Math.max(.55,Math.min(.94,(h*.94)/_bh)),px,py,w,h,(_d||0)+1)}
  let _top=py-_bh/2;if(_top<0)_top=0;if(_top+_bh>h)_top=Math.max(0,h-_bh);
  const y0=_top+_A,rowW=rows.map(r=>r.reduce((s,x)=>s+x.w,0)+sp*(r.length-1)),bw=Math.max(...rowW);
  let k=-1;for(let i=0;i<ws.length;i++)if(lt>=ws[i].t-.001)k=i;
@@ -4284,6 +4286,10 @@ window.INSP_AFTER=window.INSP_AFTER||[];
  if(document.readyState!=='loading')setTimeout(boot,300);else document.addEventListener('DOMContentLoaded',boot);
 })();
 function _inspBuild(){_inspBuilt=false;try{_inspBuildCore()}catch(e){}
+ /* لوحة الخصائص لازم تبدأ من أول العنصر المختار: قبل كده كانت بتفضل على نفس
+   السكرول، فتختار كليب صوت وتنزل، وبعدها تختار نص فتلاقي اللوحة لسه على
+   «خصائص أخرى» بتاع الكليب اللي قبله. */
+ try{const _ie=$("#insp"),_k=String(S.sel);if(_ie&&window.__inspSelK!==_k){window.__inspSelK=_k;_ie.scrollTop=0}}catch(e){}
  if(!_inspBuilt)return;
  const H=window.INSP_AFTER||[];for(let i=0;i<H.length;i++){try{H[i]()}catch(e){}}
  try{window.__inspGroup&&window.__inspGroup()}catch(e){}}
@@ -4671,7 +4677,13 @@ function fxHub(add,g){
  const need=()=>{const c=sel();if(!c||c.type==="audio"||c.type==="fx"||c.type==="bg"||c.type==="cap"){toast("اختار عنصر الأول (نص/شكل/ميديا)");return null}return c};
  fxGroup(g,"تلوين لوني (Color Grading)",Object.keys(FILT).filter(k=>!["none","blurS","blurL","dream"].includes(k)).length+" فلتر");
  for(const k in FILT){if(["none","blurS","blurL","dream"].includes(k))continue;
-  add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1];x.fillStyle=gr;x.fillRect(0,0,s,s);x.filter="none";x.fillStyle="#ffffffcc";x.beginPath();x.arc(s*.3,s*.62,s*.16,0,7);x.fill()}),()=>{const c=need();if(!c)return;snap();c.filt=k;insp();req();toast("تلوين: "+FILT[k][0])})}
+  add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#ff7a59");gr.addColorStop(.5,"#6c8cff");gr.addColorStop(1,"#34d399");x.filter=FILT[k][1];x.fillStyle=gr;x.fillRect(0,0,s,s);x.filter="none";x.fillStyle="#ffffffcc";x.beginPath();x.arc(s*.3,s*.62,s*.16,0,7);x.fill()}),()=>{const c=need();if(!c)return;snap();c.filt=k;insp();req();
+ /* التلوين بيتحفظ على الكليب مهما كان مكان المؤشر، لكن المعاينة بترسم اللي تحت
+    المؤشر بس. لو المؤشر برّه الكليب مفيش حاجة بتتغير في المعاينة، فالتوست بيقول
+    كده بدل ما يبان إن الضغطة ضاعت. */
+ const st0=c.start||0,en0=st0+(c.dur||0);
+ const inside=S.t>=st0-1e-6&&S.t<=en0+1e-6;
+ toast("تلوين: "+FILT[k][0]+(inside?"":" — اتطبق على الكليب، بس المؤشر برّه الكليب"))})}
  fxGroup(g,"بلور","3 خيارات");
  for(const k of ["blurS","blurL","dream"])add(FILT[k][0],thumb((x,s)=>{const gr=x.createLinearGradient(0,0,s,s);gr.addColorStop(0,"#7dd3fc");gr.addColorStop(1,"#6c8cff");x.fillStyle=gr;x.fillRect(0,0,s,s);x.fillStyle="#ffffffaa";x.beginPath();x.arc(s*.35,s*.5,s*.2,0,7);x.fill();x.fillRect(s*.55,s*.3,s*.25,s*.4);x.filter=FILT[k][1];x.fillStyle=gr;x.fillRect(0,0,s,s)}),()=>{const c=need();if(!c)return;snap();c.filt=k;insp();req();toast("بلور: "+FILT[k][0])});
  fxGroup(g,"موشن بلور (اتجاه الحركة)",(MBLP.length-1)+" شدة");
@@ -5387,8 +5399,12 @@ function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio
  /* وقت الإفلات، التايم لاين هو اللي بيسجّل الخطوة بعد ما العنصر ياخد مساره ووقته،
     فمفيش خطوة تراجع زيادة على النص. */
  revealClip(c);if(!window.__DROPPING)try{histCommit()}catch(e){};return c}
+/* الكابشن المستورد بيتوسّط الكادر (كان .8 فكان بينزل تحت ويتقص)، وحجمه بيتقاس
+   على أقصر ضلع في الكادر عشان يبقى مقروء على الرأسي والأفقي. */
+const CAPY=.5;
+function capSize(v){const f=Math.max(.75,Math.min(1.6,Math.min(S.w||1920,S.h||1080)/1080));return Math.max(28,Math.round((+v||64)*f))}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
- while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
+ while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:capSize(64),pill:"#000a",y:CAPY,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
  const fs=Array.from(e.target.files||[]);const toTL=window.__importToTimeline;window.__importToTimeline=false;
  /* بعد أي استيراد: عدّاد «مكتبة الوسائط» يتحدث من نفس مصدر البلاطات */
@@ -6283,7 +6299,12 @@ function tlShowLast(tls){
   sc.scrollTop=want;
   if(nm)nm.scrollTop=Math.min(want,Math.max(0,nm.scrollHeight-nm.clientHeight));
  }catch(e){}}
-function relink(){S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m)c.buf=m.buf}});stAudioPrep();req()}
+function relink(){let wave=false;S.clips.forEach(c=>{if(c.type==="media"&&!c.el&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName&&x.kind!=="audio");if(m)c.el=m.el}if(c.type==="audio"&&!c.buf&&!c.synth&&c.mediaName){const m=S.media.find(x=>x.name===c.mediaName);if(m&&m.buf){c.buf=m.buf;wave=true;
+ /* الموجة بتترسم من البافر لحظة الرسم. الكليب اللي اترسم قبل ما الملف يوصل
+    بيفضل بخط مسطح للأبد لأن محدش بيعيد رسمه لما الصوت ييجي. بنكسر توقيع
+    الرسم بتاعه عشان الموجة تتحسب من جديد. */
+ try{delete c._wv}catch(e){}
+ if("_pcSig" in c)c._pcSig=""}}});stAudioPrep();if(wave){try{buildTL()}catch(e){req()}}else req()}
 /* أصوات أدوات الاستوديو في المعاينة: بنجيبها مرة واحدة وبنحطها على الكليب
    عشان التشغيل يجدها جاهزة (التصدير بيعمل نفس الحاجة لوحده) */
 function stAudioPrep(){for(const c of (S.clips||[])){
@@ -6512,9 +6533,30 @@ function fontPicker(c){
  };
  $("#fsel").onclick=()=>fontPicker(c);
  $("#ffav").onclick=()=>{const f=P.font||"Cairo",a=FAV(),i=a.indexOf(f);if(i>=0)a.splice(i,1);else{if(a.length>=10)return toast("أقصى حد 10 خطوط مفضلة");a.unshift(f)}localStorage.setItem("montage_fav",JSON.stringify(a));insp()};
- const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;if(c.cap)try{capFit(c)}catch(e){};const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";req()};
+ const tq=$("#txq");tq.oninput=()=>{c.text=tq.value;P.text=tq.value;if(c.cap)try{capFit(c)}catch(e){};const bd=document.querySelector(".txcard .txbadge");if(bd)bd.textContent=(c.text||"").length+" حرف";try{tlLabelSoon()}catch(e){}req()};
  el.querySelectorAll("[data-tp]").forEach(i=>{i._fmt=(i.type==="range"&&["sw","shb","shy"].includes(i.dataset.tp))?(v=>Math.round(v*100)+"%"):null;const f=()=>{let v=i.type==="range"?+i.value:i.value;if(i._fmt){const lb=i.closest(".slrow"),bb=lb&&lb.querySelector(".slv");if(bb)bb.textContent=i._fmt(v)}const k=i.dataset.tp;if(k==="stroke"&&!P.sw)P.sw=.12;if(k==="sw"){if(v===0){delete P.stroke;return req()}if(!P.stroke)P.stroke="#000000"}P[k]=v;req()};i.oninput=f;i.onchange=f});
  el.querySelectorAll("[data-p=col]").forEach(i=>{i.oninput=()=>{P.col=i.value;delete P.grad;req()}})});
+/* اسم الكليب على التايم لاين بيتحدّث وإنت بتكتب: قبل كده الكليب كان بيفضل على
+   «اكتب نصك هنا» رغم إن النص اتغيّر فعلاً في المشروع. */
+let _tlLabT=null;
+function tlLabelSoon(){clearTimeout(_tlLabT);_tlLabT=setTimeout(function(){_tlLabT=null;try{buildTL()}catch(e){}},150)}
+try{window.tlLabelSoon=tlLabelSoon}catch(e){}
+/* أعلى كليب نص تحت المؤشر في المعاينة — دبل الكليك بيدوّر بنفسه مش بيعتمد
+   على إن الكليب متحدد قبلها. */
+function pickTextAt(cx,cy){
+ try{
+  const r=cv.getBoundingClientRect(),x=(cx-r.left)/r.width*S.w,y=(cy-r.top)/r.height*S.h;
+  const cand=S.clips.filter(c=>(c.type==="text"||c.type==="shape")&&S.t>=c.start&&S.t<c.start+c.dur);
+  for(const c of cand.slice().reverse()){
+   const P=c.p||{},px=(P.x??.5)*S.w,py=(P.y??.5)*S.h;
+   if(c.type==="text"&&c._bb&&c._bb.top!=null){const bb=c._bb,top=bb.top,ht=bb.h,wd=bb.w;
+    if(Math.abs(x-px)<wd/2+10&&y>=top-10&&y<=top+ht+10)return c.id;continue}
+   const sz=c.type==="text"?(P.size||90):(P.w||.3)*S.w;
+   const wd=c.type==="text"?Math.min(S.w*.86,(c.text||"").length*sz*.55+sz):sz,ht=c.type==="text"?sz*1.4:sz;
+   if(Math.abs(x-px)<wd/2&&Math.abs(y-py)<ht/2)return c.id}
+ }catch(e){}
+ return null}
+try{window.__pickTextAt=pickTextAt}catch(e){}
 function openTextEdit(){const c=sel();if(!c)return;insp();$("#insp").classList.add("show");const t=$("#txq");if(t&&c.type==="text")setTimeout(()=>t.focus(),50)}
 // tap text on preview -> select + open editor
 cv.addEventListener("click",e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*S.w,y=(e.clientY-r.top)/r.height*S.h;
@@ -8448,7 +8490,7 @@ function capAdd(lines,start,span){snap();const p=CAPP[capSel][1];
  flat.forEach(w=>{w.d=Math.max(.18,(Math.max(2,w.s.length)+1)*unit);w.t=t;t+=w.d});
  let n=0;
  lines.forEach((l,li)=>{const ws=flat.filter(w=>w.li===li);if(!ws.length)return;const st=ws[0].t,last=ws[ws.length-1],en=last.t+last.d;
-  addClip({type:"text",track:"text",text:l,start:st,dur:en-st,cap:true,words:ws.map(w=>({s:w.s,t:+(w.t-st).toFixed(3),d:+w.d.toFixed(3)})),p:{...p,y:.8,cm:capMode}},false);n++});
+  addClip({type:"text",track:"text",text:l,start:st,dur:en-st,cap:true,words:ws.map(w=>({s:w.s,t:+(w.t-st).toFixed(3),d:+w.d.toFixed(3)})),p:{...p,size:capSize(p.size),y:CAPY,cm:capMode}},false);n++});
  buildTL();req();toast(n+" سطر ترجمة")}
 function capApply(){snap();capClips().forEach(c=>{const y=c.p.y;c.p={...CAPP[capSel][1],y,cm:capMode};if(!c.words||!c.words.length)c.words=capWords(c.text,c.dur)});req();insp();toast("اتطبق الستايل على "+capClips().length+" سطر")}
 const fmtT=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sc=Math.floor(s%60),ms=Math.round((s%1)*1000);return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sc).padStart(2,"0")+","+String(ms).padStart(3,"0")};
@@ -8474,7 +8516,7 @@ function capExport(){
  return r;
 }
 window.SRTX={exportNow:capExport,build:capBuildSRT,prefs:srtPrefs,save:srtSavePrefs};
-{const _is=importSRT;importSRT=function(txt){const before=new Set(S.clips.map(c=>c.id));_is(txt);S.clips.forEach(c=>{if(!before.has(c.id)&&c.type==="text"){c.cap=true;c.words=capWords(c.text,c.dur);c.p={...CAPP[capSel][1],y:.8,cm:capMode}}});buildTL();req()}}
+{const _is=importSRT;importSRT=function(txt){const before=new Set(S.clips.map(c=>c.id));_is(txt);S.clips.forEach(c=>{if(!before.has(c.id)&&c.type==="text"){c.cap=true;c.words=capWords(c.text,c.dur);c.p={...CAPP[capSel][1],size:capSize(CAPP[capSel][1].size),y:CAPY,cm:capMode}}});buildTL();req()}}
 {const _bg4=buildGrid;buildGrid=function(){_bg4();if(tab!=="cap")return;const g=$("#grid");g.innerHTML="";const d=document.createElement("div");d.className="it";d.style.gridColumn="1/-1";d.style.cursor="default";
  d.innerHTML=`<div style="padding:10px;font-size:12px;line-height:1.8"><b>1) ستايل الترجمة</b><select id="cpS" style="width:100%">${CAPP.map((x,i)=>`<option value="${i}"${i===capSel?" selected":""}>${x[0]}</option>`).join("")}</select><button id="cpA" style="width:100%">طبّق الستايل على كل الأسطر الحالية</button><label>طريقة العرض</label><select id="cpM" style="width:100%"><option value="line">سطر كامل، الكلمات بتظهر واحدة واحدة</option><option value="word">كلمة واحدة بس في الشاشة</option></select>
  <b>2) وزّع نص على التايم لاين</b><textarea id="cpT" rows="5" style="width:100%" placeholder="الصق النص هنا"></textarea><label>أقصى كلمات في السطر <b id="cpWv">6</b></label><input type="range" id="cpW" min="2" max="14" value="6"><div style="color:var(--mu);font-size:11px">لو اخترت مقطع صوت، النص بيتوزع على مدته. غير كده بيبدأ من المؤشر بسرعة قراءة تقريبية.</div><button id="cpG" style="width:100%">وزّع</button>
