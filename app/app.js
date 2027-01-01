@@ -4778,16 +4778,19 @@ function expStallUI(show,frame,total,onWait,onSoft){
  el.innerHTML='';
  const t=document.createElement('div');
  var _stg=(window.__EXPG&&window.__EXPG.stage)||'الترميز';
- var _det=(window.__EXPG&&window.__EXPG.detail)||'';
- var _where=/الترميز/.test(_stg)?(' عند فريم '+frame+' من '+total):'';
- t.textContent='التصدير واقف في مرحلة «'+_stg+'»'+_where+' — مفيش تقدّم من ٢٠ ثانية.'+(_det?('  ('+_det+')'):'');
+ var _ar=function(n){return String(n).replace(/[0-9]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[+d]})};
+ if(/الترميز/.test(_stg)){
+  t.textContent='التصدير واقف عند فريم '+_ar(frame)+' من '+_ar(total)+'، مفيش تقدّم من ٢٠ ثانية.';
+ }else{
+  t.textContent='التصدير واقف في '+_stg+'، مفيش تقدّم من ٢٠ ثانية.';
+ }
  el.appendChild(t);
  const row=document.createElement('div');row.style.cssText='display:flex;gap:8px;margin-top:10px';
  const mk=(label,bg,fg,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;
   b.style.cssText='flex:1;padding:8px 10px;border-radius:9px;border:1px solid #3a4152;background:'+bg+';color:'+fg+';font:800 12px Cairo,sans-serif;cursor:pointer';
   b.onclick=fn;return b};
  row.appendChild(mk('استنى شوية','#22242b','#cfd3da',()=>{try{onWait&&onWait()}catch(e){}}));
- row.appendChild(mk('حوّل للمسار البرمجي','#2a3f63','#dce9ff',()=>{try{onSoft&&onSoft()}catch(e){}}));
+ row.appendChild(mk('كمّل بترميز أبطأ','#2a3f63','#dce9ff',()=>{try{onSoft&&onSoft()}catch(e){}}));
  el.appendChild(row);
  return el;
 }
