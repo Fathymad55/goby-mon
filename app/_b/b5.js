@@ -13597,27 +13597,34 @@ window.CAM3=CAM3;
       }
       /* إطار البداية (خط متقطّع) + إطار النهاية (ممتلئ) + سهم من مركز لمركز:
          اتجاه الحركة يبان من غير ما تقرا الاسم. */
-      var A=geo(0), B=geo(.92);
+      var A=geo(0), B=geo(1);
       draw(A,false,'#5b6b86');
       draw(B,true,null);
       var ax=S/2+(A.px-.5)*S, ay=S/2+(A.py-.5)*S, bx=S/2+(B.px-.5)*S, by=S/2+(B.py-.5)*S;
       var dx=bx-ax, dy=by-ay, len=Math.sqrt(dx*dx+dy*dy);
       x.save(); x.strokeStyle='#3ecf8e'; x.fillStyle='#3ecf8e'; x.lineWidth=2;
-      if(len>4){
-        x.beginPath(); x.moveTo(ax,ay); x.lineTo(bx,by); x.stroke();
-        var a2=Math.atan2(dy,dx), hl=5;
-        x.beginPath(); x.moveTo(bx,by);
-        x.lineTo(bx-hl*Math.cos(a2-.4),by-hl*Math.sin(a2-.4));
-        x.lineTo(bx-hl*Math.cos(a2+.4),by-hl*Math.sin(a2+.4));
-        x.closePath(); x.fill();
-      } else {
-        /* زوم/تلاشي: مفيش إزاحة — بنوضّح الفرق بحلقتين مقاسهم من الإطارين */
+      /* حلقتين للمقاس لو فيه زوم (حتى لو معاه إزاحة) */
+      if(Math.abs(B.sc-A.sc)>0.02){
         var r0=S*.30*A.sc, r1=S*.30*B.sc;
-        x.globalAlpha=.85; x.lineWidth=1.6; x.setLineDash([3,3]);
+        x.globalAlpha=.9; x.lineWidth=1.5; x.setLineDash([3,3]);
         x.beginPath(); x.arc(S/2,S/2,r0,0,7); x.stroke();
         x.setLineDash([]); x.beginPath(); x.arc(S/2,S/2,r1,0,7); x.stroke();
-        var dir=r1>=r0?1:-1;
-        x.beginPath(); x.moveTo(S/2+r1, S/2); x.lineTo(S/2+r1-dir*5, S/2-3); x.lineTo(S/2+r1-dir*5, S/2+3); x.closePath(); x.fill();
+      }
+      /* سهم اتجاه: لو الإزاحة صغيرة بنمدّه لطول يبان */
+      if(len>1.2){
+        var ux=dx/(len||1), uy=dy/(len||1), L=Math.max(len,16);
+        var ex=ax+ux*L, ey=ay+uy*L;
+        x.beginPath(); x.moveTo(ax,ay); x.lineTo(ex,ey); x.stroke();
+        var a2=Math.atan2(uy,ux), hl=5.5;
+        x.beginPath(); x.moveTo(ex,ey);
+        x.lineTo(ex-hl*Math.cos(a2-.45),ey-hl*Math.sin(a2-.45));
+        x.lineTo(ex-hl*Math.cos(a2+.45),ey-hl*Math.sin(a2+.45));
+        x.closePath(); x.fill();
+      }
+      /* زوم بس من غير إزاحة: سهم صغير على الحلقة يقول الزوم داخر ولا خارج */
+      if(len<=1.2&&Math.abs(B.sc-A.sc)>0.02){
+        var rr=Math.max(S*.30*A.sc,S*.30*B.sc), dd=B.sc>=A.sc?1:-1;
+        x.beginPath(); x.moveTo(S/2+rr, S/2); x.lineTo(S/2+rr-dd*6, S/2-3.5); x.lineTo(S/2+rr-dd*6, S/2+3.5); x.closePath(); x.fill();
       }
       x.restore();
       /* شريط تقدّم صغير بيوضّح إن دي حركة مش صورة */
