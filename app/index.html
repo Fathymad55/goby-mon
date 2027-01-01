@@ -60,6 +60,9 @@ html[dir=ltr] #app{grid-template-columns:84px 1fr 290px;grid-template-areas:"top
 /* هيدرات المكتبة الملزوقة: خلفية معتمة كاملة العرض (شريط خلف الهيدر بيغطي عرض
    اللوحة كلها) عشان البلاطات ما تعديش بينهم ولا في شريط الـpadding اللي فوقهم.
    في السكون الشريط ده بلون خلفية اللوحة نفسه، يعني مفيش أي فرق بصري. */
+/* طبقة مستقلة لكل هيدر: في تابات فيها بلاطات بـtransform (زي الأشكال الجاهزة)
+   البلاطة كانت بتترسم فوق الهيدر رغم z-index — translateZ بيمنع ده. */
+#grid>.stkCap{transform:translateZ(0)}
 #grid>.stkCap::before{content:'';position:absolute;left:-300px;right:-300px;top:-2px;bottom:-2px;background:var(--p1,#1d2024);z-index:-1;pointer-events:none}
 #grid>.stkTop::before{top:-10px}
 #grid .it img.stkth{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#0c0d14}
