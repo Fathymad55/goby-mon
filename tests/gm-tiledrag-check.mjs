@@ -14,7 +14,7 @@ const errs=[];page.on('pageerror',e=>errs.push(String(e).slice(0,200)));
 await page.goto('http://127.0.0.1:8983/index.html',{waitUntil:'load',timeout:120000});
 await page.waitForFunction('window.S && window.buildTabs',{timeout:120000});
 await new Promise(r=>setTimeout(r,1200));
-await seedClips(page);
+await seedClips(page, ['text', 'shape', 'bg', 'audio', 'fx']);
 await new Promise(r=>setTimeout(r,600));
 await new Promise(r=>setTimeout(r,2600));
 
@@ -77,6 +77,44 @@ const CL=await page.evaluate(async()=>{
  return {before,after:JSON.stringify(c.kf?Object.keys(c.kf):null),kf:c.kf?Object.keys(c.kf):null};
 });
 ok('الكليك على بلاطة البريسيت لسه بيطبّق',!!CL.kf&&CL.kf.length>0,CL);
+/* كليب الصوت مالوش شكل على الكانفس (مسار الرسم بيستثنيه)، فالبريسيت لازم يرفض بوضوح
+   وما يكتبش كيفريمز وهمية — بالكليك وبالسحب على التايم لاين. */
+const AU=await page.evaluate(async()=>{
+ const s=ms=>new Promise(r=>setTimeout(r,ms));
+ const c=S.clips.find(x=>x.type==='audio');
+ if(!c)return {skip:true};
+ const btn=[...document.querySelectorAll('#tabs [data-t]')].find(x=>x.dataset.t==='gmpre');btn.click();await s(900);
+ /* كليب الصوت بيوصله كائن kf فاضي من فتح أي تاب مكتبة (سلوك قديم في app.js)،
+    فالمقارنة على مسارات الكيفريمز نفسها مش على وجود الكائن */
+ const snapOf=()=>JSON.stringify({kf:Object.keys(c.kf||{}).sort(),filt:c.filt,trIn:c.trIn,trOut:c.trOut});
+ const out={};
+ /* ١) كليك */
+ S.sel=c.id;S.msel=[c.id];buildTL();await s(250);
+ out.clickBefore=snapOf();
+ const tile=[...document.querySelectorAll('#grid .it')].find(t=>t.textContent.trim()==='تكبير للداخل');
+ if(!tile)return {err:'no tile'};
+ tile.click();await s(400);
+ out.clickAfter=snapOf();
+ out.clickToast=String((document.getElementById('toast')||{}).textContent||'');
+ /* ٢) سحب على كليب الصوت */
+ const el=[...document.querySelectorAll('.clip')].find(n=>+n.dataset.id===c.id);
+ if(!el)return Object.assign(out,{err:'no clip el'});
+ const dt=new DataTransfer();
+ tile.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt}));
+ await s(150);
+ const r=el.getBoundingClientRect(),x=Math.round(r.left+r.width*0.4),y=Math.round(r.top+r.height/2);
+ el.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));
+ await s(120);
+ el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:x,clientY:y}));
+ tile.dispatchEvent(new DragEvent('dragend',{bubbles:true,cancelable:true,dataTransfer:dt}));
+ await s(500);
+ out.dropAfter=snapOf();
+ out.dropToast=String((document.getElementById('toast')||{}).textContent||'');
+ out.cleared=!window.__TILEDRAG;
+ return out;
+});
+ok('كليب الصوت (كليك): البريسيت بيرفض بوضوح وما بيكتبش كيفريمز',AU.skip||(AU.clickBefore===AU.clickAfter&&/صوت/.test(AU.clickToast||'')),AU);
+ok('كليب الصوت (سحب): ما بيتطبّقش عليه بردو',AU.skip||(AU.clickBefore===AU.dropAfter&&/صوت/.test(AU.dropToast||'')&&AU.cleared===true),AU);
 ok('مفيش أخطاء JS',errs.length===0,errs);
 console.log(`\n${pass} ناجح / ${fail} فاشل`);
 await b.close();srv.close();process.exit(fail?1:0);

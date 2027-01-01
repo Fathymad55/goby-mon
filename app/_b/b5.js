@@ -2633,7 +2633,11 @@ function snap(){
 /* سجل التراجع الموحّد: Ctrl+Z وزر التراجع بيروحوا لسجل gm-keys (HIST)،
    فلازم كل تعديل على التايم لاين يتسجل فيه — قبل كده القص/التقسيم/المسح
    ما كانوش بيتسجلوا، فأول تراجع كان بيرجّع حالة قديمة (أو مشروع تاني خالص). */
-function histCommit(){try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
+function histCommit(){
+ /* وقت الإفلات بنكتم الالتقاط: العنصر بيتخلق في مكانه الافتراضي وبعدها بياخد مسار
+    المستخدم ووقته، فلو سجّلنا في النص بيبقى فيه خطوتين تراجع للإفلات الواحد. */
+ if(window.__DROPPING)return;
+ try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}}
 function redoStep(){if(!redo.length)return;hist.push(JSON.stringify({c:S.clips,t:S.tracks}));
  while(hist.length>60||(hist.length>10&&histBytes()>6e6))hist.shift();
  restore(redo.pop());histUI()}
@@ -2678,7 +2682,7 @@ function addClip(c,sel=true){
    /* خطوة تراجع واحدة للإفلات غير المتزامن: بنكتم الالتقاط لحد ما الكليب يستقر،
       وبعدها بنسجّل مرة واحدة. */
    window.__DROPPING=1;
-   setTimeout(function(){window.__DROPPING=0;try{histCommit()}catch(e){}},400);
+   setTimeout(function(){window.__DROPPING=0;try{histCommit()}catch(e){}},2600);
   }
  }catch(e){}
  c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);
@@ -5238,8 +5242,12 @@ lanes.addEventListener("drop",e=>{e.preventDefault();
     /* بلاطات الفلاتر والتأثيرات بتتطبّق على كليب؛ لو الإفلات على مكان فاضي مفيش حاجة هتحصل — نقولها */
     if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}
  try{buildTL();insp();req()}catch(_e2){}
- /* خطوة تراجع واحدة للإفلات: العنصر + مساره + وقته في خطوة واحدة */
- if(_made.length)try{histCommit()}catch(_e3){}
+ /* خطوة تراجع واحدة للإفلات: بنكتم الالتقاط لحد ما الإفلات يستقر (مصغّرات، إعادة
+    بناء، أي أثر بيحصل بعد الإفلات)، وبعدها بنسجّل مرة واحدة. */
+ if(_made.length){
+  window.__DROPPING=1;
+  setTimeout(function(){window.__DROPPING=0;try{histCommit()}catch(_e3){}},900);
+ }
  return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
  /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
@@ -13632,9 +13640,19 @@ window.CAM3=CAM3;
       x.fillStyle='#3ecf8e'; x.fillRect(0,S-3,Math.round(S*.55),3);
     };
   }
-  function apply(kind,mode){
+  /* الحركة والفلتر والانتقال بيتطبّقوا على عنصر ليه شكل على الكانفس.
+     كليب الصوت وكليب المؤثر مش بيترسموا أصلًا (مسار الرسم في app.js بيستثنيهم)،
+     فكتابة كيفريمز أو فلتر عليهم كانت بتطلع «اتطبّق» من غير ما يحصل أي حاجة. */
+  function visualSel(){
     var c=null; try{c=sel()}catch(e){}
-    if(!c)return toast('اختار كليب من التايم لاين الأول');
+    if(!c){ toast('اختار كليب من التايم لاين الأول'); return null }
+    if(c.type==='audio'){ toast('كليب الصوت مالوش شكل على الكانفس — اختار نص أو صورة أو فيديو'); return null }
+    if(c.type==='fx'){ toast('كليب المؤثر بيتطبّق على اللي تحته — اختار العنصر اللي عايز تحرّكه'); return null }
+    return c;
+  }
+  function apply(kind,mode){
+    var c=visualSel();
+    if(!c)return;
     try{snap()}catch(e){}
     if(kind==='كاميرا'){ var k=cam(c,mode); if(k){c.kf=Object.assign(c.kf||{},k)} }
     else if(kind==='نص'){ var t=txt(c,mode); if(t){c.kf=Object.assign(c.kf||{},t)} }

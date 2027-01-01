@@ -434,9 +434,19 @@
       x.fillStyle='#3ecf8e'; x.fillRect(0,S-3,Math.round(S*.55),3);
     };
   }
-  function apply(kind,mode){
+  /* الحركة والفلتر والانتقال بيتطبّقوا على عنصر ليه شكل على الكانفس.
+     كليب الصوت وكليب المؤثر مش بيترسموا أصلًا (مسار الرسم في app.js بيستثنيهم)،
+     فكتابة كيفريمز أو فلتر عليهم كانت بتطلع «اتطبّق» من غير ما يحصل أي حاجة. */
+  function visualSel(){
     var c=null; try{c=sel()}catch(e){}
-    if(!c)return toast('اختار كليب من التايم لاين الأول');
+    if(!c){ toast('اختار كليب من التايم لاين الأول'); return null }
+    if(c.type==='audio'){ toast('كليب الصوت مالوش شكل على الكانفس — اختار نص أو صورة أو فيديو'); return null }
+    if(c.type==='fx'){ toast('كليب المؤثر بيتطبّق على اللي تحته — اختار العنصر اللي عايز تحرّكه'); return null }
+    return c;
+  }
+  function apply(kind,mode){
+    var c=visualSel();
+    if(!c)return;
     try{snap()}catch(e){}
     if(kind==='كاميرا'){ var k=cam(c,mode); if(k){c.kf=Object.assign(c.kf||{},k)} }
     else if(kind==='نص'){ var t=txt(c,mode); if(t){c.kf=Object.assign(c.kf||{},t)} }
