@@ -413,6 +413,57 @@
     if (t.getAttribute("aria-hidden") !== "true") t.setAttribute("aria-hidden", "true");
   }
 
+  /* عمود أسماء المسارات لازم يقف على حدّ صف كامل. لو ارتفاع العمود مش مضاعف
+     ارتفاع الصف، آخر صف بيبان نصّه تحت الحدّ — وده بيبان «مقطوع» حتى لو السكرول
+     شغال. بنقصّر العمودين (الأسماء واللينز) لأقرب عدد صفوف صحيح، والسكرول زي ما هو. */
+  function snapTLRows() {
+    var wrap = byId("tlwrap"), names = byId("names"), scroll = byId("scroll");
+    if (!wrap || !names || !scroll) return;
+    var first = names.firstElementChild;
+    var row = first ? first.getBoundingClientRect().height : 0;
+    if (!row || row < 8) return;
+    var h = wrap.clientHeight;
+    if (h < row) return;
+    /* الحدّ لازم يقع على آخر صف بيدخل كامل. الصفوف مش كلها بنفس الارتفاع (فيه صف
+       بريسيتات أقصر)، فبناخد آخر صف آخره جوه الحدّ بدل ما نضرب عدد × ارتفاع. */
+    var top = names.getBoundingClientRect().top, limit = top + h, want = 0;
+    Array.prototype.forEach.call(names.children, function (r) {
+      var b = r.getBoundingClientRect().bottom;
+      if (b <= limit + 0.5) want = Math.round(b - top);
+    });
+    if (!want) { var off = Math.max(0, Math.round(first.getBoundingClientRect().top - top)); want = Math.round(off + Math.floor((h - off) / row) * row); }
+    if (want <= 0 || want > h) return;
+    var px = want + "px";
+    if (names.style.height !== px) {
+      names.style.height = px; names.style.maxHeight = px; names.style.flex = "0 0 auto";
+    }
+    if (scroll.style.height !== px) {
+      scroll.style.height = px; scroll.style.maxHeight = px; scroll.style.flex = "0 0 auto";
+    }
+  }
+  function hookSnapTL() {
+    if (window.__ui16snap) return; window.__ui16snap = 1;
+    var run = function () { try { snapTLRows(); } catch (e) {} };
+    addEventListener("resize", function () { clearTimeout(window.__snapT); window.__snapT = setTimeout(run, 120); });
+    /* buildTL بيعيد بناء الصفوف — بنلفّها عشان نسنب بعد كل بناء */
+    try {
+      if (typeof window.buildTL === "function" && !window.buildTL.__snap) {
+        var ob = window.buildTL;
+        var w = function () { var r = ob.apply(this, arguments); requestAnimationFrame(run); return r; };
+        w.__snap = 1; window.buildTL = w;
+      }
+    } catch (e) {}
+    /* صفوف بتتضاف متأخر (مسار بريسيتات) — بنسنب تاني أول ما العمود يتغيّر */
+    try {
+      var nm = byId("names");
+      if (nm && !nm.__snapObs) {
+        nm.__snapObs = 1;
+        new MutationObserver(function () { requestAnimationFrame(run); }).observe(nm, { childList: true });
+      }
+    } catch (e) {}
+    setTimeout(run, 800); setTimeout(run, 2000); setTimeout(run, 4000);
+  }
+
   var busy = false;
   function settle() {
     if (busy) return;
@@ -425,6 +476,7 @@
       busy = false;
       try { keepCssLast(); } catch (e) {}
       try { hideLegacyRail(); } catch (e) {}
+      try { snapTLRows(); } catch (e) {}
       try { fixTop(); } catch (e) {}
       try { fixInsp(); } catch (e) {}
       try { var pb = byId("perfBtn"); if (pb) pb.remove(); } catch (e) {}
@@ -451,7 +503,7 @@
   /* ================= تشغيل ================= */
   function boot() {
     if (!byId("top") || !byId("bExp")) return false;
-    [keepCssLast, hideLegacyRail, buildTop, buildDocBar, hookInsp, hookSettings, applySet, renderLib, applyCols, watchAll].forEach(function (fn) {
+    [keepCssLast, hideLegacyRail, hookSnapTL, buildTop, buildDocBar, hookInsp, hookSettings, applySet, renderLib, applyCols, watchAll].forEach(function (fn) {
       try { fn(); } catch (e) { try { console.warn("ui16 boot " + fn.name, e); } catch (_) {} }
     });
     try {

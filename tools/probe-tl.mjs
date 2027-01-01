@@ -1,0 +1,24 @@
+import path from 'path'; import http from 'http'; import fs from 'fs';
+import { sendFile } from '/workspace/ui17/tools/serve-range.mjs';
+const ROOT='/workspace/ui17/app';
+const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf'};
+const srv=await new Promise(r=>{const s=http.createServer((q,res)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p==='/')p='/index.html';sendFile(q,res,path.join(ROOT,p),MIME)});s.listen(8991,'127.0.0.1',()=>r(s))});
+const puppeteer=(await import('puppeteer-core')).default;
+const b=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:'new',args:['--no-sandbox','--disable-dev-shm-usage','--enable-unsafe-swiftshader']});
+const W=+process.argv[2]||1000,H=+process.argv[3]||700; const page=await b.newPage(); await page.setViewport({width:W,height:H});
+await page.goto('http://127.0.0.1:8991/index.html',{waitUntil:'load',timeout:180000});
+await page.waitForFunction('window.S && window.S.clips',{timeout:180000});
+await new Promise(r=>setTimeout(r,6000));
+const out=await page.evaluate(()=>{
+  const R=e=>{const r=e.getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom),Math.round(r.height)]};
+  const tl=document.getElementById('tl'), names=document.getElementById('names'), wrap=document.getElementById('tlwrap'), scroll=document.getElementById('scroll');
+  const rows=[...names.children].map(e=>({t:(e.textContent||'').trim().slice(0,12),r:R(e)}));
+  const lastVisible=(()=>{const nt=names.getBoundingClientRect().top,nb=names.getBoundingClientRect().bottom;let cut=null;for(const c of names.children){const b=c.getBoundingClientRect();if(b.top<nb-1&&b.bottom>nb+1)cut=(c.textContent||'').trim().slice(0,12)}return cut})();
+  const cs=e=>{const s=getComputedStyle(e);return {ov:s.overflowY,disp:s.display,h:e.clientHeight,sh:e.scrollHeight}};
+  const before=names.scrollTop; names.scrollTop=60; const after=names.scrollTop; names.scrollTop=before;
+  const hit=(()=>{const e=document.elementFromPoint(140,665);if(!e)return null;const r=e.getBoundingClientRect();return {tag:e.tagName,id:e.id,cls:String(e.className).slice(0,40),txt:(e.textContent||'').trim().slice(0,14),r:[Math.round(r.top),Math.round(r.bottom)],par:e.parentElement?(e.parentElement.id||String(e.parentElement.className).slice(0,24)):null}})();
+  return {hit,lastVisible,sbw:names.offsetWidth-names.clientWidth, scrollable:names.scrollHeight>names.clientHeight, scrollMoved:after>before, tl:R(tl),tlcs:cs(tl),names:R(names),namescs:cs(names),wrap:R(wrap),wrapcs:cs(wrap),scroll:R(scroll),scrollcs:cs(scroll),rows,inner:[innerWidth,innerHeight],appCols:getComputedStyle(document.getElementById('app')).gridTemplateColumns};
+});
+console.log(JSON.stringify(out,null,1));
+await page.screenshot({path:'/workspace/shots3/tl-'+W+'x'+H+'.png'});
+await b.close(); srv.close();
