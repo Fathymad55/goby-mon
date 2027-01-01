@@ -2660,17 +2660,41 @@ function newTrack(k,after){const n=S.tracks.filter(t=>t.k===k).length+1;const tr
  return tr}
 function kindOfTrack(id){const t=S.tracks.find(x=>x.id===id);return t?t.k:null}
 function noOverlap(trackId,c){return !S.clips.some(o=>o!==c&&o.track===trackId&&o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6)}
+/* أقرب مكان فاضي على نفس المسار من نقطة معيّنة: بنزحف على الكليبات اللي بتتقاطع
+   مع بداية العنصر لحد ما نلاقي فراغ يكفي مدته. */
+function freeSlotOn(trackId,c,from){
+ const du=Math.max(.05,+c.dur||0);
+ const others=S.clips.filter(o=>o!==c&&o.track===trackId).sort((a,b)=>a.start-b.start);
+ let st=Math.max(0,+from||0);
+ for(const o of others){const oe=o.start+(+o.dur||0);if(st<oe-1e-6&&st+du>o.start+1e-6)st=oe}
+ return st}
 function placeFree(c,prefId){const k=kindOfTrack(prefId)||kindOfTrack(c.track)||"media";
  const cands=S.tracks.filter(t=>t.k===k).map(t=>t.id),order=[prefId,...cands.filter(id=>id!==prefId)].filter(id=>id!=null);
  for(const id of order)if(noOverlap(id,c))return{id,made:false};
+ /* مفيش مكان على أي مسار من النوع ده: العنصر بيفضل على المسار اللي اتحط عليه
+    وبينزاح لأقرب مكان فاضي بعده. قبل كده كل عنصر زيادة كان بيفتح مسار جديد،
+    فالمشروع بيوصل ٧ مسارات من غير ما المستخدم يطلب مسار. */
+ const target=(prefId!=null&&kindOfTrack(prefId)===k)?prefId:(cands[0]!=null?cands[0]:null);
+ if(target!=null){const st=freeSlotOn(target,c,c.start);c.start=st;return{id:target,made:false,shifted:true}}
  const tr=newTrack(k);return{id:tr.id,made:true}}
 /* قفز لأعلى: لو العناصر وقعت على مكان مشغول، تروح لأقرب مسار من نفس النوع فوق فيه مكان فاضي، وإلا يتعمل مسار جديد فوق المسار الأصلي (الكل مع بعض) */
 function jumpUp(list,fromId){const k=kindOfTrack(fromId)||kindOfTrack(list[0].track)||"media";const idx=S.tracks.findIndex(t=>t.id===fromId);
  const fits=id=>list.every(c=>S.clips.every(o=>o===c||list.includes(o)||o.track!==id||!(o.start<c.start+c.dur-1e-6&&c.start<o.start+o.dur-1e-6)));
  for(let i=idx-1;i>=0;i--){const t=S.tracks[i];if(t.k!==k||t.lock||t.hid)continue;if(fits(t.id)){list.forEach(c=>c.track=t.id);return{id:t.id,made:false}}}
+ /* مفيش مسار فاضي فوق: العناصر بتفضل على نفس المسار وبتنزاح لأقرب مكان فاضي
+    بعده، بدل ما السحب يفتح مسار جديد من غير ما المستخدم يطلب. */
+ if(kindOfTrack(fromId)){const base=Math.min(...list.map(c=>c.start));
+  const st=freeSlotOn(fromId,{dur:Math.max(...list.map(c=>c.start+c.dur))-base},base);
+  const d=st-base;list.forEach(c=>{c.track=fromId;c.start=Math.max(0,c.start+d)});
+  return{id:fromId,made:false,shifted:true}}
  const n=S.tracks.filter(t=>t.k===k).length+1;const tr={id:S.tid++,k,n:KN[k]+" "+n};S.tracks.splice(Math.max(0,idx),0,tr);list.forEach(c=>c.track=tr.id);return{id:tr.id,made:true}}
-function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&&k!=="audio")return ts[0]||newTrack(k);
- for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}return newTrack(k)}
+function freeTrack(k,st,du,c){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&&k!=="audio")return ts[0]||newTrack(k);
+ for(const t of ts){if(!S.clips.some(o=>o.track===t.id&&o.start<st+du&&st<o.start+o.dur))return t}
+ /* مفيش مسار من النوع ده فيه فراغ في الوقت ده: بنستخدم أول مسار ونزحف بالعنصر
+    لأقرب فراغ بعده — بدل ما كل عنصر يفتح مسار جديد. */
+ if(ts[0]&&c){const st2=freeSlotOn(ts[0].id,c,st);return{id:ts[0].id,shifted:true,start:st2,k,n:ts[0].n,mute:ts[0].mute,hid:ts[0].hid,lock:ts[0].lock}}
+ if(ts[0]){const st2=freeSlotOn(ts[0].id,{dur:du},st);return{id:ts[0].id,shifted:true,start:st2,k,n:ts[0].n,mute:ts[0].mute,hid:ts[0].hid,lock:ts[0].lock}}
+ return newTrack(k)}
 function addTrack(k){
  snap();newTrack(k);buildTL();
  /* إضافة مسار تعديل هيكلي: لازم تتسجل خطوة في نفس اللحظة. قبل كده كانت مستنية
@@ -2725,7 +2749,7 @@ function addClip(c,sel=true){
    }
   }
  }catch(e){}
- if(typeof c.track==="string")c.track=(_bgTrack!=null?_bgTrack:freeTrack(c.track,c.start,c.dur).id);
+ if(typeof c.track==="string"){const _ft=(_bgTrack!=null)?{id:_bgTrack}:freeTrack(c.track,c.start,c.dur,c);c.track=_ft.id;if(_ft.shifted&&_ft.start!=null)c.start=_ft.start}
  /* لو المسار اللي وقع عليه العنصر مشغول في نفس اللحظة، بنحطه على أول مسار
     فاضي من نفس النوع (وبنعمل مسار جديد لو كله مشغول) بدل ما يتكدس فوق غيره
     ويختفي. ده placeFree اللي كان مكتوب ومش مستعمل. */
@@ -3453,7 +3477,10 @@ function ac(){if(!actx){actx=new (window.AudioContext||window.webkitAudioContext
  return actx}
 function revBuf(b){const a=ac(),r=a.createBuffer(b.numberOfChannels,b.length,b.sampleRate);for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch).slice().reverse();r.copyToChannel(d,ch)}return r}
 function bufferOf(c){if(c.buf){if(c.p.rev){if(!c.rb)c.rb=revBuf(c.buf);return c.rb}return c.buf}const a=ac();if(c.synth){const d=synth(c.synth,a.sampleRate),b=a.createBuffer(1,d.length,a.sampleRate);b.copyToChannel(d,0);return c.buf=b}return null}
-function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio"&&!(c.type==="studio"&&c._abuf))continue;const b=c.type==="audio"?bufferOf(c):c._abuf;if(!b)continue;const end=c.start+c.dur;if(end<=S.t)continue;
+function startAudio(dest){stopAudio();const a=ac();for(const c of S.clips){if(c.type!=="audio"&&!(c.type==="studio"&&c._abuf))continue;const b=c.type==="audio"?bufferOf(c):c._abuf;if(!b)continue;
+ /* الكتم بيتحفظ على الكليب (p.mute) وبيتطبّق على الفيديو، لكن كليبات الصوت كانت
+    بتتشغّل في المعاينة عادي — يعني «كتم» على كليب صوت مكانش بيسكت حاجة. */
+ if(c.p&&c.p.mute)continue;const end=c.start+c.dur;if(end<=S.t)continue;
   const s=a.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=a.createGain();g.gain.value=((c.p.vol!=null)?c.p.vol:(c.type==="audio"?.5:1))*(c.p.gain??1);if(c.p.fi||c.p.fo||(c.p.autos&&c.p.autos.length)){const t0c=Math.max(0,S.t-c.start),rem=Math.max(.05,c.dur-t0c),N=Math.min(400,Math.max(8,Math.round(rem*40))),cv2=new Float32Array(N);for(let q=0;q<N;q++){const _tt=t0c+rem*q/(N-1);cv2[q]=(c.p.vol??.5)*(c.p.gain??1)*fadeG(c,_tt)*(typeof autoG==="function"?autoG(c,_tt):1)}try{g.gain.setValueCurveAtTime(cv2,a.currentTime+Math.max(0,c.start-S.t),rem)}catch(e){}}s.connect(g);var _o=g;if(c.p.pan){var _pn=a.createStereoPanner();_pn.pan.value=Math.max(-1,Math.min(1,c.p.pan));g.connect(_pn);_o=_pn}_o.connect(dest||(typeof audTrack==="function"?audTrack(c.track).g:a.destination));if(dest)g.connect(a.destination.constructor?dest:dest);
   const when=a.currentTime+Math.max(0,c.start-S.t),off=Math.max(0,S.t-c.start)+(c.p.in||0);s.start(when,off*(c.p.speed||1),Math.max(.01,(c.dur-Math.max(0,S.t-c.start))*(c.p.speed||1)));srcs.push(s)}}
 function stopAudio(){srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[]}
@@ -3552,6 +3579,9 @@ function clipBadges(c){
  if(c.g&&Object.keys(c.g).length)add("تلوين","#f9a8d4","تلوين سينمائي");
  if(c.lut)add("LUT","#7dd3fc","جدول ألوان LUT");
  const _af=c.p&&c.p.fx;if(_af&&(_af.low||_af.mid||_af.high||(_af.comp>0)||(_af.rev>0)))add("EQ","#fda4af","معالجة صوت: EQ / ضغط / صدى");
+ /* الكتم كان بيتحفظ من غير أي علامة على الكليب، فالمستخدم ما يعرفش إنه كاتم غير
+    لما الصوت يغيب. الشارة دي بتفضل باينة على الكليب طول ما p.mute متسجل. */
+ if(P.mute)add("مكتوم","#f87171","الكليب مكتوم — صوته مش بيتشغل في المعاينة ولا في التصدير");
  if(c.mask||c.maskSrc)add("ماسك","#6ee7b7","ماسك/عزل موضعي");
  const sp=P.speed||1;if(Math.abs(sp-1)>0.01)add("×"+sp,"#fdba74","سرعة "+sp+"×");
  if(c.kf&&Object.keys(c.kf).length)add("◆","#c4b5fd","كي فريمات: "+Object.keys(c.kf).length+" خاصية");
@@ -4111,7 +4141,7 @@ lanes.addEventListener("pointerdown",e=>{try{window.__PDn=(window.__PDn||0)+1}ca
    else if(tgt&&tgt.hid){if(!mv._w){mv._w=1;toast("الطبقة «"+tgt.n+"» مخفية — ظهّرها الأول")}}
    else{c.track=+ln.dataset.id;ln.appendChild(el)}}}req()};
  const up=(ev)=>{if(ev.pointerId!==e.pointerId)return;TLDRAG=0;TLPEND=0;window.removeEventListener("pointermove",mv);window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up);
-  if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}
+  if(moved&&!noOverlap(c.track,c)){const r=jumpUp([c],c.track);toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":(r.shifted?"المسار مشغول — العنصر اتحط في أقرب مكان فاضي بعده":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق"))}
   if(!moved&&c.type==="text")setTimeout(openTextEdit,0);if(c.start+c.dur>S.dur){S.dur=Math.ceil(c.start+c.dur)}buildTL();insp();req();histCommit()};
  window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)});
 $("#zoom").oninput=e=>{const c=S.t;S.fitTL=false;S.zoom=+e.target.value;buildTL();tlViewLeft(tX(c)-sc.clientWidth/2)};
@@ -5705,7 +5735,12 @@ window.__S=S;/* S معرّف بـlet فمش على window تلقائيًا. مو
 // ================= CONTEXT MENU =================
 let clipboard=null;const cm=document.createElement("div");cm.id="cm";document.body.appendChild(cm);
 function hideCM(){cm.style.display="none"}
-addEventListener("pointerdown",e=>{if(!cm.contains(e.target))hideCM()});
+addEventListener("pointerdown",e=>{/* فروع القائمة (الصوت/التأثيرات) بتتعمل في body مش جوه #cm،
+  فلما تدوس على زرار في الفرع الشرط ده كان بيقفل القائمة قبل ما الـclick يوصل
+  للزرار — يعني كل أوامر الفرع (كتم، مستوى الصوت، فصل الصوت) مكانتش بتتنفذ. */
+ if(cm.contains(e.target))return;
+ try{if(e.target&&e.target.closest&&e.target.closest(".cmFly"))return}catch(x){}
+ hideCM()});
 /* ===== نوافذ صغيرة لقائمة الكليك يمين (سطوع/شفافية/تلاشي) ===== */
 function miniPanel(title,rows,onApply){
  const el=document.getElementById("cmMini");if(el)el.remove();
@@ -7234,7 +7269,7 @@ async function renderAudioOffline(dur,sr,off){off=off||0;try{await ensureClipAud
    if(tl2&&typeof tl2.audioTrack==="function"){const b2=await tl2.audioTrack(c.st.params||{});if(b2&&b2.length)stBuf.set(c.id,b2)}
   }catch(e){}
  }
- for(const c of S.clips){const isVid=c.type==="media"&&c.abuf&&!c.p.mute,isStu=c.type==="studio"&&stBuf.has(c.id);if(c.type!=="audio"&&!isVid&&!isStu)continue;
+ for(const c of S.clips){if(c.type==="audio"&&c.p&&c.p.mute)continue;/* الكتم في التصدير كمان */const isVid=c.type==="media"&&c.abuf&&!c.p.mute,isStu=c.type==="studio"&&stBuf.has(c.id);if(c.type!=="audio"&&!isVid&&!isStu)continue;
   const _tr=S.tracks.find(t=>t.id===c.track);if(_tr&&(_tr.mute||(anySolo&&!_tr.solo)))continue;const b=c.type==="audio"?bufferOf(c):(isStu?stBuf.get(c.id):c.abuf);if(!b)continue;any=true;const s=oc.createBufferSource();s.buffer=b;s.playbackRate.value=c.p.speed||1;const g=oc.createGain();const vol=(c.p.vol??(c.type==="audio"?.5:1))*(c.p.gain??1)*((c.st&&c.st.params&&c.st.params.gain)||1);g.gain.value=vol;
   const sp0=c.p.speed||1,st=c.start-off,skip=Math.max(0,-st),when=Math.max(0,st);
   if(when>=dur)continue;const len=Math.min(c.dur*sp0-skip,dur-when);if(len<=0)continue;
