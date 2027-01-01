@@ -7894,7 +7894,11 @@ try{if(window.MODS)MODS.register("rq",{label:"طابور التصدير",wake:()
      if(set.length===1)toast(r.made?"المسار مشغول — اتعمل مسار جديد فوقه":"المسار مشغول — العنصر طلع لأقرب مسار فاضي فوق")}}}
    if(!moved&&c.type==="text")setTimeout(openTextEdit,0);
    for(const it of els)if(it.c.start+it.c.dur>S.dur-1)S.dur=Math.ceil(it.c.start+it.c.dur+1);
-   buildTL();insp();req()};
+   buildTL();insp();req();
+   /* السحب مكانش بيسجّل خطوة في تاريخ التراجع خالص: التحريك والتقصير كانوا بيحصلوا
+      على الشاشة وبعدين Ctrl+Z مبيعملهومش حاجة، وأول تعديل بعدهم كان بيبلعهم معاه.
+      snap() القديمة مش كفاية — التاريخ الفعلي عند GMKEYS. */
+   try{histCommit()}catch(e){}try{if(window.GMKEYS&&GMKEYS.commit)GMKEYS.commit()}catch(e){}};
   window.addEventListener("pointermove",mv);window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)},true);
  window.DRAGX={};
 })();

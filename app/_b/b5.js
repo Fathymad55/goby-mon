@@ -2665,7 +2665,23 @@ function freeTrack(k,st,du){const ts=S.tracks.filter(t=>t.k===k);if(k!=="media"&
 function addTrack(k){snap();newTrack(k);buildTL();toast("تم إضافة مسار "+KN[k])}
 function delTrack(id){const tr=S.tracks.find(t=>t.id===id);if(S.tracks.filter(t=>t.k===tr.k).length<2&&(tr.k==="media"||tr.k==="audio"))return toast("لازم يفضل مسار واحد");snap();S.clips=S.clips.filter(c=>c.track!==id);S.tracks=S.tracks.filter(t=>t.id!==id);S.sel=null;buildTL();insp();req()}
 function addClip(c,sel=true){
- try{if(arguments[1]!==false)S.__demo=false}catch(e){}c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);
+ try{if(arguments[1]!==false)S.__demo=false}catch(e){}
+ /* إفلات بلاطة من المكتبة: بعض البلاطات (الفيديو والصورة من الخامات) بتتحمّل بعد
+    الإفلات، فالكليب بيتخلق بعد ما المعالج خلص. الهدف اللي المستخدم سابه عليه بيتحفظ
+    هنا وبيتطبّق على أول كليب بيتخلق في الثواني اللي بعدها. */
+ try{
+  const _dt=window.__DROP_TARGET;
+  if(_dt&&Date.now()-_dt.t<9000&&!c.start&&c.start!==0){
+   if(_dt.track!=null){const _tr=S.tracks.find(t=>t.id===_dt.track);if(_tr&&!_tr.lock&&!_tr.hid)c.track=_dt.track}
+   c.start=Math.max(0,+_dt.start||0);
+   window.__DROP_TARGET=null;
+   /* خطوة تراجع واحدة للإفلات غير المتزامن: بنكتم الالتقاط لحد ما الكليب يستقر،
+      وبعدها بنسجّل مرة واحدة. */
+   window.__DROPPING=1;
+   setTimeout(function(){window.__DROPPING=0;try{histCommit()}catch(e){}},400);
+  }
+ }catch(e){}
+ c.id=S.uid++;c.start??=S.t;c.dur??=(S.defDur||5);
  /* الخلفية بتستبدل اللي قبلها: المستخدم بيختار خلفية عشان يغيّرها، مش عشان القديمة تفضل
     مستخبية تحته وتطلع بعد ما الجديدة تخلص. بنشيل كليبات الخلفية اللي بتتقاطع مع المدى
     الجديد، والجديدة بتاخد نفس المسار. الشيل بيحصل قبل snap() فالتراجع بيرجّع الاتنين
@@ -4680,6 +4696,7 @@ function vfxApply(kind,key){
   if(kind==="f"){c.filt=key;toast("الفلتر اتطبّق")}
   else{c.trD=c.trD||.6;c.trIn=key;toast("الانتقال اتطبّق")}
   buildTL();insp();req();
+  try{histCommit()}catch(e){}
 }
 function vfxThumb(cv,css){
   var x=cv.getContext("2d");
@@ -5153,6 +5170,8 @@ function applyTransitionAt(key,clientX,clientY){
  try{buildTL()}catch(e){}
  try{insp()}catch(e){}
  try{req()}catch(e){}
+ /* تطبيق انتقال من المكتبة لازم يسجّل خطوة تراجع، زي أي تعديل تاني */
+ try{histCommit()}catch(e){}
  const nm=(typeof TRANS!=="undefined"&&TRANS[key]&&TRANS[key].n)||key;
  toast("انتقال «"+nm+"» اتحط على "+(cut.side==="in"?"بداية":"نهاية")+" «"+label(c)+"» — المدة "+c.trD+" ثانية");
  return {clip:c.id,side:cut.side,time:cut.t};
@@ -5186,7 +5205,9 @@ lanes.addEventListener("drop",e=>{e.preventDefault();
  if(_id){const _c=S.clips.find(x=>x.id===+_id);if(_c){S.msel=[_c.id];S.sel=_c.id;/* وقت الإفلات نفسه، مش بداية الكليب */S.t=Math.max(_c.start,Math.min(_st,_c.start+(_c.dur||0)))}}else{S.sel=null;S.msel=[];S.t=Math.min(_st,S.dur||_st)}
  const _lane=e.target?.closest?.(".lane");const _tid=_lane?+_lane.dataset.id:null;
  const _before=new Set(S.clips.map(x=>x.id));
+ window.__DROPPING=1;
  try{_t.fn&&_t.fn({track:_tid==null?undefined:_tid})}catch(_er){toast("مقدرتش أطبّق العنصر هنا")}
+ window.__DROPPING=0;
  /* العنصر اللي اتخلق بالإفلات بينزل على المسار اللي المستخدم سابه عليه وفي وقت الإفلات
     نفسه — قبل كده كان بينزل على المسار الافتراضي وعند المؤشر. */
  const _made=S.clips.filter(x=>!_before.has(x.id));
@@ -5210,9 +5231,16 @@ lanes.addEventListener("drop",e=>{e.preventDefault();
     ? ("المسار مشغول في الوقت ده — «"+label(_last)+"» اتحط على «"+_tn+"» عند "+fmtS(_last.start))
     : ("«"+label(_last)+"» اتحط على «"+_tn+"» عند "+fmtS(_last.start)));
   }catch(_){}
+ }else if(_tid!=null&&_t.tab&&/^(stock|media|text|bg|shape|sfx|tmpl)$/.test(_t.tab)){
+  /* البلاطة لسه بتحمّل — الهدف بيتحفظ ويتطبّق على الكليب أول ما يتخلق */
+  window.__DROP_TARGET={track:_tid,start:_st,t:Date.now()};
  }
     /* بلاطات الفلاتر والتأثيرات بتتطبّق على كليب؛ لو الإفلات على مكان فاضي مفيش حاجة هتحصل — نقولها */
-    if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}try{buildTL();insp();req()}catch(_e2){}return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
+    if(!_id&&(_t.tab==="filt"||_t.tab==="afx"))try{toast("«"+(_t.label||"المؤثر")+"» بيتطبّق على كليب — اسحبه على الكليب نفسه")}catch(_){}
+ try{buildTL();insp();req()}catch(_e2){}
+ /* خطوة تراجع واحدة للإفلات: العنصر + مساره + وقته في خطوة واحدة */
+ if(_made.length)try{histCommit()}catch(_e3){}
+ return}if(hasFiles(e.dataTransfer)){e.stopPropagation();dropToTimeline(dtFiles(e.dataTransfer),e.clientX,e.clientY);return}const m=S.media[+e.dataTransfer.getData("text/plain")];if(!m)return;const ln=e.target.closest(".lane");const r=inner.getBoundingClientRect();
  const _px=e.clientX-r.left;
  /* في العربي الوقت بيمشي من اليمين للشمال، فنحسب المكان بالعكس عشان الكليب ينزل تحت الإيد */
  const st=Math.max(0,(tlRTL()?(r.width-_px):_px)/S.zoom),tr=ln&&S.tracks.find(t=>t.id===+ln.dataset.id);const ok=!!tr;
@@ -5272,7 +5300,9 @@ async function importFiles(files){let n=0,dups=0;const bad=[];
  toast("تم استيراد "+n+" ملف");tab="media";buildTabs();buildGrid();try{if(window.MLPAINT)setTimeout(function(){MLPAINT()},250)}catch(_){}}
 function useMedia(m){const c=m.kind==="audio"?addClip({type:"audio",track:"audio",buf:m.buf,name:m.name,dur:m.dur,p:{vol:.5}})
  :addClip({type:"media",track:"media",el:m.el,name:m.name,dur:m.kind==="video"?m.dur:(S.defDur||5),p:{fit:"cover",kb:m.kind==="image"}});
- revealClip(c);try{histCommit()}catch(e){};return c}
+ /* وقت الإفلات، التايم لاين هو اللي بيسجّل الخطوة بعد ما العنصر ياخد مساره ووقته،
+    فمفيش خطوة تراجع زيادة على النص. */
+ revealClip(c);if(!window.__DROPPING)try{histCommit()}catch(e){};return c}
 function importSRT(txt){const re=/(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;let m,n=0;const tm=(a,b,c,d)=>+a*3600+ +b*60+ +c+ +d/1000;
  while((m=re.exec(txt))){addClip({type:"text",track:"text",text:m[9].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\n/g," ").trim(),start:tm(m[1],m[2],m[3],m[4]),dur:tm(m[5],m[6],m[7],m[8])-tm(m[1],m[2],m[3],m[4]),p:{size:64,pill:"#000a",y:.8,anim:"fadeUp",animD:.25}},false);n++}toast("ترجمة: "+n+" سطر")}
 $("#file").onchange=e=>{
