@@ -1269,7 +1269,12 @@
     var body;
     if (!rig) {
       body = '<div class="gmm-lrow"><button class="gmm-chip on" id="gmmAddRig">أضف إضاءة على الكانفس</button></div>' +
-        '<p class="gmm-note">بيتعمل كليب «إضاءة» على التايم لاين جواه مصادر الضوء — بيتحفظ مع المشروع وبيتصدّر مع الفيديو، وبيتحرك مع الوقت.</p>';
+        '<p class="gmm-note">بيتعمل كليب «إضاءة» على التايم لاين جواه مصادر الضوء — بيتحفظ مع المشروع وبيتصدّر مع الفيديو، وبيتحرك مع الوقت.</p>' +
+        '<label class="gmm-lbl">إضاءات جاهزة (بتعمل الكليب بمصادرها)</label>' +
+        '<div class="gmm-tiles" style="grid-template-columns:repeat(2,1fr);max-height:none">' +
+        Object.keys(LIGHT_PRESETS).map(function (k) {
+          return '<button class="gmm-chip" data-lp="' + k + '">' + LIGHT_PRESETS[k].n + '</button>';
+        }).join('') + '</div>';
     } else {
       var L = (rig.p && rig.p.lights) || [];
       body = '<div class="gmm-prevwrap"><canvas id="gmmLightPrev" width="420" height="236"></canvas><span class="gmm-tag">معاينة الإضاءة</span></div>' +
@@ -1298,6 +1303,19 @@
     var rig = (c && c.type === 'fx' && c.kind === 'lights') ? c : rigClip();
     var addRig = el.querySelector('#gmmAddRig');
     if (addRig) addRig.onclick = function () { newRig(); };
+    /* البريستات بتشتغل حتى لو مفيش كليب إضاءة بعد: بتنشئه وتطبّق مصادرها في نفس الخطوة،
+       فالفعلة الواحدة تفضل خطوة واحدة في السجل. */
+    el.querySelectorAll('[data-lp]').forEach(function (b) {
+      b.onclick = function () {
+        SNAP();
+        var p = LIGHT_PRESETS[b.dataset.lp]; if (!p) return;
+        var rig2 = rigClip() || newRig();
+        if (!rig2) return;
+        rig2.p = rig2.p || {};
+        rig2.p.lights = p.lights.map(function (o) { return lightDef(o); });
+        UI.light = 0; REQ(); INSP(); T('إضاءة: ' + p.n);
+      };
+    });
     if (!rig) return;
     var cv = el.querySelector('#gmmLightPrev');
     if (cv) {
@@ -1377,15 +1395,6 @@
       if (kc) kc.onclick = function () { SNAP(); l.kfxy = null; REQ(); rebuild(); T('كيفريمات الموضع اتمسحت'); };
     }
     wireList();
-    el.querySelectorAll('[data-lp]').forEach(function (b) {
-      b.onclick = function () {
-        SNAP();
-        var p = LIGHT_PRESETS[b.dataset.lp]; if (!p) return;
-        rig.p = rig.p || {};
-        rig.p.lights = p.lights.map(function (o) { return lightDef(o); });
-        UI.light = 0; REQ(); INSP(); T('إضاءة: ' + p.n);
-      };
-    });
   }
 
   /* ---------- مقابض الإضاءة على الكانفس ---------- */
@@ -1586,7 +1595,9 @@
     dbg: DBG, done: DONE, rig: rigClip, newRig: newRig, lightDef: lightDef, lightPresets: LIGHT_PRESETS,
     drawLights: drawLightsClip, renderClipInto: renderClipInto,
     openLighting: function () {
-      var r = rigClip() || newRig(), s = state();
+      /* فتح اللوحة مش تعديل: ما نعملش كليب إضاءة لمجرد إن اللوحة اتفتحت.
+         الكليب بيتعمل عند أول اختيار فعلي (بريست أو «أضف إضاءة»). */
+      var r = rigClip(), s = state();
       if (r && s) { s.sel = r.id; s.msel = [r.id]; BTL(); REQ(); INSP(); }
       return r;
     },
