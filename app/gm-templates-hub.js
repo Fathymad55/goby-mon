@@ -252,15 +252,63 @@
   L.titleY=Math.round(ty);
   return {titleY:L.titleY, titleSize:t.title};
  }
+ /* ===== الأفقي (١٦:٩) للسلاسل: كارت بمقاس النص + لوجو ١٤٪ + عمود شمال موزّع =====
+    الترتيب مهم: عرض الكارت قبل capAdjust (لأن اللفّ بيعتمد عليه)، وتوزيع العمود
+    بعد fitOf (لأن fitOf بيعيد حساب titleY/srcY من فوق). */
+ function widePre(spec,L){
+  if(!(L.wide&&L.card)) return;
+  if(spec.id!=='facts'&&spec.id!=='whatif') return;
+  var kk=L.w/L.refW;
+  /* عرض الكارت من أعرض سطر بعد اللفّ + ٦٪ هوامش، وبيتوسّط */
+  try{
+   var px=Math.round(L.ts.cap*kk);
+   var m=wrapMeasure(spec.sample.cap,px,'Tajawal',800,L.refW,Math.round(L.w*0.90*0.78));
+   var need=Math.round(m.widest/0.78)+Math.round(0.06*L.w);
+   L.card.w=Math.max(Math.round(L.w*0.42),Math.min(Math.round(L.w*0.92),need));
+   L.card.x=Math.round((L.w-L.card.w)/2);
+  }catch(e){}
+  /* اللوجو بنسبة العرض: ١٤٪ من ١٩٢٠ ≈ ٢٦٩px */
+  L.ts.logo=Math.round(L.w*0.0425);
+ }
+ function wideCol(spec,L){
+  if(!(L.wide&&L.card)) return;
+  if(spec.id!=='facts'&&spec.id!=='whatif') return;
+  var kk=L.w/L.refW;
+  var cardTop=Math.round(L.capY-(L.card.h||0)/2);
+  var sI=spec.sample.src?inkOff(spec.sample.src,L.ts.src,'Tajawal',700,spec.srcCol,L.refW):null;
+  if(sI) L.srcY=Math.round(cardTop-Math.round(84*kk)-sI.top*kk);
+  try{
+   var bT=blockMetrics(spec.sample.title,L.ts.title,'Cairo Black',900,spec.titleCol,L.refW,L.w,(L.textW?Math.round(L.textW*0.92):null));
+   var gI=inkOff(spec.sample.tag,L.ts.tag,'Tajawal',700,spec.accent,L.refW);
+   var topEdge=L.tagY+Math.round(gI.bottom*kk);
+   var botEdge=sI?(L.srcY+Math.round(sI.top*kk)):cardTop;
+   var mid=(topEdge+botEdge)/2;
+   L.titleY=Math.round(mid-((bT.top+bT.bottom)/2)*kk);
+   if(L.titleY<L.tagY+Math.round(34*kk)) L.titleY=L.tagY+Math.round(34*kk);
+  }catch(e){}
+  /* سطر السلسلة تحت اللوجو بمسافة متناسبة مع حجمه — لو مش داخل، نرفع اللوجو
+     مش نقصّ المسافة (المسافة دي هي اللي بتخلي السطر ما يلمسش اللوجو). */
+  var want=Math.round(L.logoY+Math.round(L.ts.logo*0.62)+Math.round(20*kk));
+  var lim=Math.round(L.h-24);
+  if(want>lim){
+   var cardBot2=Math.round(L.capY+(L.card.h||0)/2);
+   L.logoY=Math.max(cardBot2+Math.round(14*kk),L.logoY-(want-lim));
+   want=L.logoY+Math.round(L.ts.logo*0.62)+Math.round(18*kk);
+  }
+  L.seriesY=Math.min(lim,want);
+ }
  function applyFit(spec,L){
   try{ fixWide(spec,L,L.w,L.h) }catch(e){}
+  try{ widePre(spec,L) }catch(e){}
   try{ capAdjust(spec,L) }catch(e){}
   try{ var f=fitOf(spec,L); if(f){ L.titleY=f.titleY; L.ts.title=f.titleSize; if(f.srcY!=null)L.srcY=f.srcY } }catch(e){}
+  try{ wideCol(spec,L) }catch(e){}
   return L;
  }
  /* نصوص القالب: نفس المصدر للمعاينة وللكليبات الحقيقية عشان الشكل يطابق */
  function textsFor(spec,L){
   try{ fixWide(spec,L,L.w,L.h) }catch(e){}
+  try{ widePre(spec,L) }catch(e){}
   var t=L.ts, cx=Math.round(L.w/2), sc=L.wide?1:(L.w/1080);
   /* في العريض التاج والعنوان والمصدر في عمود على الشمال، والتحاذي شمال من أول العمود
      (مش توسيط) عشان ما يتقصّش عند حرف الكادر ولا يدخل على الفيديو. */
@@ -270,6 +318,7 @@
   var align='c';
   var out=[];
   try{ fitOf(spec,L) }catch(e){}
+  try{ wideCol(spec,L) }catch(e){}
   var tagX=txX;
   out.push({key:'tag',text:spec.sample.tag,x:tagX,y:L.tagY,size:t.tag,col:spec.accent,font:'Tajawal',weight:700,pill:spec.pill,maxW:txW||undefined,al:align,cw:cwW});
   /* العنوان: في العريض بيتكسر لسطرين على عرض العمود بدل ما يخرج منه */
@@ -337,6 +386,10 @@
   /* الكابشن في العريض تحت الفيديو على العرض الكامل — مش جوّه عمود النص */
   var capX=cx, capW=null;
   try{ capAdjust(spec,L) }catch(e){}
+  /* بعد capAdjust (اللي بيحدد الكارت واللوجو من جديد) نعيد توزيع العمود ونحدّث النصوص */
+  if(L.wide){ try{ wideCol(spec,L);
+   out.forEach(function(q){ if(q.key==='src')q.y=L.srcY; else if(q.key==='title')q.y=L.titleY; });
+  }catch(e){} }
   var capCw=(L.card&&L.card.w)?+(L.card.w*0.94/L.w).toFixed(4):null;
   /* الكابشن بيتلفّ هنا بعرض الكارت، وكل سطر بيبقى كليب لوحده — بدل ما نسيب
      المحرك يلفّه ويقصّه عند صندوقه (كان بيطلع سطر واحد ناقص من النص). */
@@ -1168,6 +1221,8 @@
   var sp={id:spec.id,w:size.w,h:size.h,dur:spec.dur};
   resetProject(sp);
   var L=fixWide(spec,wideTune(spec,layFor(size.w,size.h),size.w,size.h),size.w,size.h);
+  /* نفس حساب المحرر قبل بناء الكليبات، وإلا الكليبات بتاخد قيم قبل ما الكارت يتحدد */
+  try{ if(L.wide) applyFit(spec,L) }catch(e){}
   var tr=makeLayers();
   pushClip({type:'code',kind:'gmtpl:'+spec.id,track:tr.bg,start:0,dur:S.dur,p:{role:'bg'}});
   var v=pushClip({type:'media',track:tr.video,start:0,dur:S.dur,name:'فيديو القالب',slot:1,tplId:spec.id,
