@@ -4561,6 +4561,44 @@ async function exDiskTarget(ext,signal){
     abort:async()=>{try{await ws.abort()}catch(_){};try{await ws.close()}catch(_){}}};
  }catch(e){try{console.warn("exDiskTarget",e)}catch(_){}return null}
 }
+/* ==== التصدير بيكتب على القرص من الأول (نسخة ويندوز) ====
+   قبل كده الملف كله كان بيتجمع في الصفحة (Blob) وبعدها يتحوّل bytes ويتبعت للـmain.
+   على تصدير ٥٠٠ ميجا ده ~١ جيجا نسخ في رام الصفحة، والصفحة بتموت. دلوقتي المصدّر
+   بيبعت شظايا MP4 للـmain أول بأول وهو بيكتبها على ملف مؤقت — الريندرر ما بيلمسش
+   الملف كله خالص. لو أي كتابة فشلت، الملف المؤقت بيتمسح ومفيش ملف نص-نص بيفضل. */
+async function exStreamTarget(ext){
+ const tc=(window.montageNative&&window.montageNative.tc)?window.montageNative.tc:null;
+ if(!tc||typeof tc.openTemp!=="function"||typeof tc.writeChunk!=="function")return null;
+ if(!(window.Mp4Muxer&&Mp4Muxer.StreamTarget))return null;
+ let h=null;
+ try{h=await tc.openTemp({ext:ext||"mp4"})}catch(e){return null}
+ if(!h||!h.ok||!h.id)return null;
+ let bytes=0,queued=0,failed=false,err=null,chain=Promise.resolve();
+ /* mp4-muxer بيبعت الشظايا عن طريق onData (مش WritableStream). الكتابة بتتسلسل في
+    طابور عشان الترتيب يتحفظ والضغط (backpressure) يتحكم فيه الـmain. */
+ const target=new Mp4Muxer.StreamTarget({
+  onData:(data,position)=>{
+   /* كتابة في موضع محدد: المصدّر بيرجع يعدّل بايتات (حجم صندوق mdat) فمش مسلسل */
+   queued=Math.max(queued,position+data.length);
+   let copy=null;
+   try{copy=new Uint8Array(data.length);copy.set(data)}catch(e){failed=true;err="copy failed";return}
+   chain=chain.then(async()=>{
+    if(failed)return;
+    try{const r=await tc.writeChunk({id:h.id,chunk:copy,position:position});
+     if(!r||!r.ok){failed=true;err=String((r&&r.err)||"write failed")}else bytes+=copy.length;
+    }catch(e){failed=true;err=String((e&&e.message)||e)}
+   });
+  }});
+ return {target,name:h.path,path:h.path,direct:false,streamed:true,
+  done:async()=>{
+   try{await chain}catch(e){failed=true;err=String((e&&e.message)||e)}
+   if(failed){try{await tc.abortTemp({id:h.id})}catch(_){};try{expProg("فشل الكتابة على القرص: "+(err||"?"))}catch(_){};throw new Error("الكتابة على القرص فشلت: "+(err||""))}
+   const r=await tc.closeTemp({id:h.id});
+   if(!r||!r.ok){try{await tc.abortTemp({id:h.id})}catch(_){};throw new Error("إقفال الملف فشل: "+((r&&r.err)||""))}
+   return {path:r.path||h.path,size:(r.bytes!=null?r.bytes:bytes)};
+  },
+  abort:async()=>{try{await tc.abortTemp({id:h.id})}catch(_){}}};
+}
 /* مسح ملف التصدير المؤقت من تخزين المتصفح. قبل كده كان بيتشال بس في بداية
    التصدير الجاي، ولو الإلغاء حصل والملف لسه مفتوح ما كانش بيتشال خالص — فكان
    بيفضل على الجهاز من غير ما المستخدم يشوفه (اتقاس 16 ميجا بعد إلغاء تصدير 1080p).
@@ -4783,7 +4821,7 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: فح
  /* الهدف على القرص أول: الملف كله في الرام كان بيوقّع التصدير على المشاريع الكبيرة.
     لو مفيش هدف قرص، بنكتب MP4 مجزّأ (fragmented) بدل fastStart في الرام —
     يعني مفيش نسخة تانية للملف كله في الذاكرة، والملف يفضل صالح. */
- const dskT=isW?null:await exDiskTarget("mp4");
+ const dskT=isW?null:((await exStreamTarget("mp4"))||(await exDiskTarget("mp4")));
  if(window.__EXPCANCEL){await exCancelRun({dsk:dskT});return null}
  const muxer=isW
    ?new WebMMuxer.Muxer({target:new WebMMuxer.ArrayBufferTarget(),video:mv,...(ma?{audio:ma}:{})})
@@ -5028,11 +5066,21 @@ async function expRun(X){
    await new Promise(r=>setTimeout(r,0));
   }
   __fin("flush-audio:start");await ae.flush();__fin("flush-audio:done")}
- __fin("muxer:start");X.muxer.finalize();__fin("muxer:done");
+ /* لازم نستنى الـfinalize: مع هدف قرص متدفق الشظايا بتتكتب بشكل غير متزامن،
+    فإقفال الملف قبل ما الـpromise تحل كان بيطلع ملف ٠ بايت. */
+ __fin("muxer:start");await withT(Promise.resolve(X.muxer.finalize()),120000,null);__fin("muxer:done");
  if(window.__EXPCANCEL)return await exCancelRun(X);
  let blob=null;
- if(X.dsk){try{__fin("disk:start");blob=await X.dsk.done();__fin("disk:done");expProg("اتكتب على القرص: "+(blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}catch(e){try{console.warn("dsk done",e)}catch(_){}blob=null}}
- if(!blob)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ let __diskPath=null,__diskBytes=0;
+ if(X.dsk){try{__fin("disk:start");const __out=await X.dsk.done();__fin("disk:done");
+   if(__out&&__out.path&&__out.size!=null){__diskPath=__out.path;__diskBytes=__out.size;expProg("اتكتب على القرص: "+(Math.round(__diskBytes/104857.6)/10+" ميجا"))}
+   else{blob=__out;expProg("اتكتب على القرص: "+(blob&&blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}
+  }catch(e){__fin("disk:failed");try{if(X.dsk&&X.dsk.abort)await X.dsk.abort()}catch(_){}blob=null;__diskPath=null;
+   /* الكتابة على القرص فشلت: الملف المؤقت اتمسح، ومفيش نسخة في الرام نكمّل بيها */
+   if(!(X.muxer&&X.muxer.target&&X.muxer.target.buffer))throw new Error("الكتابة على القرص فشلت — التصدير اتلغى ومفيش ملف اتحفظ");
+   try{console.warn("dsk done",e)}catch(_){}}}
+ if(!blob&&!__diskPath)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
+ const __outSize=()=>__diskPath?(__diskBytes||0):(blob?blob.size:0);
  /* ==== الصوت المتوافق: AAC مطلوب، والتصدير ما يقفش أبدًا ====
     الترتيب: (١) على ويندوز/إلكترون بنستخدم ffmpeg الحقيقي في الـmain process —
     مش wasm، فمفيش تحميل الملف في رام الصفحة. (٢) في المتصفح wasm للملفات الصغيرة
@@ -5056,7 +5104,12 @@ async function expRun(X){
       __fin("aac:native:start");
       const __args=["-y","-i","{in}","-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart","{out}"];
       let r=null;
-      if(typeof __tc.writeTemp==="function"&&typeof __tc.runFile==="function"){
+      if(__diskPath&&typeof __tc.runFile==="function"){
+       /* الملف أصلًا على القرص: ffmpeg بيشتغل عليه في مكانه، مفيش بايتات في الصفحة */
+       r=await withT(__tc.runFile({inPath:__diskPath,outExt:"mp4",dur:X.ED,args:__args}),600000,"__AACTO");
+       if(r&&r!=="__AACTO"&&r.ok&&r.path){X.__aacOutPath=r.path;X.__aacOutBytes=r.bytes||0}
+       __fin("aac:native:file "+(X.__aacOutPath?"ok":("failed "+String((r&&r.err)||"no path"))));
+      }else if(typeof __tc.writeTemp==="function"&&typeof __tc.runFile==="function"){
        /* بايتات مرة واحدة للقرص، وبعدها ffmpeg بيشتغل على مسار: الناتج ما بيرجعش
           للصفحة أصلًا (قبل كده كان رايح وجاي = ~١ جيجا نسخ لملف ٥٠٠ ميجا). */
        const tmp=await withT(__tc.writeTemp({data:new Uint8Array(await blob.arrayBuffer()),ext:"mp4"}),300000,"__AACTO");
@@ -5093,25 +5146,26 @@ async function expRun(X){
  if(window.__EXPCANCEL)return await exCancelRun(X);
  __fin("save:start");
  if(X.dsk&&X.dsk.direct){window.__lastFileName=X.dsk.name;expProg("اتحفظ: "+X.dsk.name);try{window.__lastBlobURL=null}catch(_){}}
- else if(X.__aacOutPath&&__tcN&&typeof __tcN.savePath==="function"){
+ else if((X.__aacOutPath||__diskPath)&&__tcN&&typeof __tcN.savePath==="function"){
   /* الحفظ من مسار لمسار: البايتات ما بترجعش للصفحة */
-  const sv=await withT(__tcN.savePath({srcPath:X.__aacOutPath,name:window.__lastFileName||("goby-"+Date.now()+".mp4")}),300000,null);
-  if(sv&&sv.ok){try{blob={size:sv.bytes||blob.size}}catch(_){};expProg("اتحفظ: "+(sv.path||""));}
-  else{__fin("save:path-failed");await deliverBlob(blob,X.isW?"webm":"mp4")}
+  const __nm=(typeof autoName==="function"?autoName(X.isW?"webm":"mp4"):("goby-"+Date.now()+".mp4"));
+  const sv=await withT(__tcN.savePath({srcPath:X.__aacOutPath||__diskPath,name:__nm}),300000,null);
+  if(sv&&sv.ok){window.__lastFileName=__nm;if(sv.bytes!=null)__diskBytes=sv.bytes;expProg("اتحفظ: "+(sv.path||""));}
+  else{__fin("save:path-failed");if(!blob)throw new Error("الحفظ اتلغى — مفيش ملف اتحفظ");await deliverBlob(blob,X.isW?"webm":"mp4")}
  }
  else{await deliverBlob(blob,X.isW?"webm":"mp4")}
  __fin("save:done");
  expBarSet(1);S.t=0;req();
  const secs=(performance.now()-X.t00)/1000;
- window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:blob.size,codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
+ window.__lastExport={hw:VCHW,hwName:VCHWN,secs,dur:X.ED,frames:total,fps,mul:X.mul,t0,t1:X.t1,bytes:__outSize(),codec:X.codec,audio:X.acodec?X.acodec[1]:"none",drawSecs:X.TD/1000,resumed:!!X.resumed};
  b.textContent="تصدير فيديو";
- {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=blob.size>1024;
+ {const expF=Math.max(1,Math.floor(X.ED*fps)),okF=total===expF,okA=!!X.acodec,okB=__outSize()>1024;
   let sc=(X.skipped?"⚠️ اتخطّى "+X.skipped+" فريم (مسجّلين في __EXPSKIP) • ":"")+(okF?"الفريمات مطابقة ("+total+" = "+expF+") ✅":"الفريمات مختلفة ("+total+" ≠ "+expF+") ⚠️")+" • "+(okA?"الصوت داخل التصدير ✅":"مفيش صوت في المشروع")+" • "+(okB?"الحجم سليم ✅":"الحجم مشكوك ⚠️");
   if(X.aacFixed)sc+=" • الصوت اتحوّل لـ AAC بعد التصدير ✅";
   if(X.aacSkipped)sc+=" • ⚠️ تحويل الصوت لـAAC اتخطّى (الملف أكبر من اللي يتحمله التحويل داخل المتصفح) — الصوت Opus جوه MP4";
   if(X.audioFallback)sc+=" • ⚠️ الصوت اتسجل Opus جوه MP4 لأن المتصفح مش بيدعم AAC — بعض البرامج (بريمير، مشغلات ويندوز القديمة) ممكن متقراش الصوت. لو حصل، صدّر WebM أو جرّب على نسخة الويندوز.";
   try{sc+=" • الترميز: "+(VCHWN||"—")}catch(_){}
-  expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:blob.size,audio:X.acodec?X.acodec[1]:"لا",sc})}
+  expSummary((X.isW?"فيديو WebM ("+(X.codec.startsWith("vp09")?"VP9":"VP8")+" + Opus)":"فيديو "+(X.isW?"":"MP4/")+((VC_NAMES[(X.norm&&X.norm.vc)||"avc"]||"H.264")+" + AAC"))+(t0>0||X.ED<S.dur-.01?" — جزء "+t0.toFixed(1)+"→"+X.t1.toFixed(1)+" ث":""),{frames:total,fps,W,H,dur:X.ED,secs,bytes:__outSize(),audio:X.acodec?X.acodec[1]:"لا",sc})}
  toast("تم التصدير في "+secs.toFixed(1)+" ث لفيديو "+X.ED+" ث ("+(X.ED/secs).toFixed(1)+"x)");
  X.done=true;EXPSESS=null;EXPPAUSED=null;__fin("clear-session:start");try{await EXPS.clear()}catch(e){};__fin("clear-session:done");__fin("done");return true;
 }

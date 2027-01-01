@@ -238,6 +238,53 @@ ipcMain.handle("tc-run-file",guarded(async(e,opt)=>{
  tcTemp.add(outP);
  return {ok:true,path:outP,bytes:sz};
 }));
+/* ===== كتابة مباشرة على القرص أثناء التصدير =====
+   المصدّر بيبعت شظايا MP4 للـmain وهو بيرميها على ملف مؤقت: الريندرر ما بيلمسش
+   الملف كله خالص. لو أي كتابة فشلت، الملف المؤقت بيتمسح — مفيش ملف نص-نص بيفضل. */
+const tcStreams=new Map();
+let tcSid=0;
+ipcMain.handle("tc-open-temp",guarded(async(e,opt)=>{
+ const o=opt||{};
+ const dir=path.join(app.getPath("temp"),"goby-tc");try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
+ const p2=path.join(dir,"exp_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+(o.ext||"mp4"));
+ try{
+  const fd=fs.openSync(p2,"w");
+  const id="s"+(++tcSid);
+  tcStreams.set(id,{path:p2,fd,bytes:0,dead:false});
+  tcTemp.add(p2);
+  return {ok:true,id,path:p2};
+ }catch(err){return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("tc-write-chunk",guarded(async(e,opt)=>{
+ const o=opt||{};
+ const st=tcStreams.get(String(o.id||""));
+ if(!st||st.dead)return {ok:false,err:"stream closed"};
+ const buf=Buffer.from(o.chunk instanceof Uint8Array?o.chunk:new Uint8Array(o.chunk||[]));
+ try{
+  if(!st.ws.write(buf))await new Promise(r=>{const on=()=>{try{st.ws.off("drain",on)}catch(_){};r()};st.ws.once("drain",on);setTimeout(r,30000)});
+  st.bytes+=buf.length;
+  return {ok:true,bytes:st.bytes};
+ }catch(err){st.dead=true;return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("tc-close-temp",guarded(async(e,opt)=>{
+ const id=String((opt&&opt.id)||"");
+ const st=tcStreams.get(id);
+ if(!st)return {ok:false,err:"no stream"};
+ try{
+  try{fs.fsyncSync(st.fd)}catch(_){}
+  try{fs.closeSync(st.fd)}catch(_){}
+  tcStreams.delete(id);
+  let sz=0;try{sz=fs.statSync(st.path).size}catch(_){}
+  if(!sz){try{fs.unlinkSync(st.path)}catch(_){};tcTemp.delete(st.path);return {ok:false,err:"empty file"}}
+  return {ok:true,path:st.path,bytes:sz};
+ }catch(err){try{fs.unlinkSync(st.path)}catch(_){};tcTemp.delete(st.path);tcStreams.delete(id);return {ok:false,err:String(err&&err.message||err)}}
+}));
+ipcMain.handle("tc-abort-temp",guarded(async(e,opt)=>{
+ const id=String((opt&&opt.id)||"");
+ const st=tcStreams.get(id);
+ if(st){try{fs.closeSync(st.fd)}catch(_){};try{fs.unlinkSync(st.path)}catch(_){};tcTemp.delete(st.path);tcStreams.delete(id)}
+ return {ok:true};
+}));
 ipcMain.handle("tc-save-path",guarded(async(e,opt)=>{
  const o=opt||{};
  const src=String(o.srcPath||"");

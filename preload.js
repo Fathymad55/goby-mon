@@ -55,6 +55,11 @@ contextBridge.exposeInMainWorld("montageNative",{
       run:(o)=>ipcRenderer.invoke("tc-run",o),
       /* ملفات كبيرة: بايتات مرة واحدة للقرص، وبعدها مسارات بس */
       writeTemp:(o)=>ipcRenderer.invoke("tc-write-temp",o),
+      /* كتابة مباشرة على القرص أثناء التصدير */
+      openTemp:(o)=>ipcRenderer.invoke("tc-open-temp",o),
+      writeChunk:(o)=>ipcRenderer.invoke("tc-write-chunk",o),
+      closeTemp:(o)=>ipcRenderer.invoke("tc-close-temp",o),
+      abortTemp:(o)=>ipcRenderer.invoke("tc-abort-temp",o),
       runFile:(o)=>ipcRenderer.invoke("tc-run-file",o),
       savePath:(o)=>ipcRenderer.invoke("tc-save-path",o),
       cancel:()=>ipcRenderer.invoke("tc-cancel"),
