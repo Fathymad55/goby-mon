@@ -4445,18 +4445,63 @@ function autoName(ext){const d=new Date(),p2=v=>String(v).padStart(2,"0");
 function expLog(kind,msg){try{const a=JSON.parse(localStorage.getItem("goby.errlog")||"[]");
  a.unshift({t:new Date().toISOString(),kind:String(kind||"export"),msg:String(msg).slice(0,600)});
  localStorage.setItem("goby.errlog",JSON.stringify(a.slice(0,20)))}catch(e){}}
+/* ===== سبب التوقف بالبلدي =====
+   قبل كده أي توقف في التصدير كان بيسيب قسم «سبب الفشل» فاضي، والسجل بيقول
+   «بداية تصدير» وبس. المستخدم ما كانش يعرف ليه وقف. دلوقتي كل توقف بيعدي على
+   expStop: سطر بلدي مفهوم في القسم، والتفاصيل التقنية تحته وفي السجل. */
+function expWhy(raw){
+ const t=String(raw==null?"":raw);
+ const has=(re)=>re.test(t);
+ if(has(/ENOSPC|no space|quota|disk full|مساحة|القرص ممتلئ|NotEnoughSpace/i))
+  return "المساحة على الجهاز خلصت — فضّي شوية مساحة وجرّب تاني";
+ if(has(/out of memory|OOM|allocation failed|Array buffer allocation|RangeError|heap|الذاكرة/i))
+  return "الذاكرة خلصت والتصدير وقف — جرّب تقصّر المدة أو تقلّل الدقة (720p بدل 1080p)";
+ if(has(/cancel|abort|اتلغى|ماتحفظش|لم يتم الحفظ/i))
+  return "الحفظ اتلغى فمفيش ملف اتحفظ — لو قفلت مربع الحفظ، اضغط «ابدأ التصدير» تاني واختار مكان";
+ if(has(/not supported|unsupported|no encoder|encoder|codec|WebCodecs|hardware/i))
+  return "جهازك مش قادر يشفّر الفيديو بالشكل المطلوب — جرّب «المسار البرمجي» أو دقة أقل";
+ if(has(/decode|source|media|ميديا|مصدر|ERR_SRC|NotSupportedError.*video/i))
+  return "فيه مقطع ميديا مصدره ناقص أو تالف — استبدله أو احذفه وجرّب تاني";
+ if(has(/preflight|فحص/i))
+  return "التصدير اتوقف من الفحص الأولي — صلّح اللي النافذة قال عليه وجرّب تاني";
+ return "التصدير وقف قبل ما يخلص — التفاصيل تحت";
+}
+/* expStop(سبب خام أو نص بلدي جاهز, تفاصيل تقنية) — بيرجّع السطر اللي المستخدم شافه */
+function expStop(raw,detail){
+ const ar=expWhy(raw);
+ const det=["الوقت: "+new Date().toLocaleString("ar-EG"),"السبب: "+(raw==null?"":String(raw)),
+  detail?("تفاصيل: "+String(detail)):"",
+  "المرحلة: "+(()=>{try{return window.__EXPSTAGE||(window.__stage||"—")}catch(_){return "—"}})(),
+  "الدقة: "+(S.w+"×"+S.h),"السرعة: "+(FPS()+" fps"),"المدة: "+((S.dur||0).toFixed(2))+"ث",
+  "المقاطع: "+((S.clips||[]).length),"رام: "+((navigator.deviceMemory||"?")+"جيجا")].filter(Boolean).join("\n");
+ try{expLog("export",ar+" | "+String(raw==null?"":raw))}catch(_){}
+ try{if(window.EXPLOGPUSH)EXPLOGPUSH("توقف التصدير: "+ar+" | "+String(raw==null?"":raw)+(detail?(" | "+String(detail)):""),"err")}catch(_){}
+ try{
+  if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){
+   if(EXPUI.errTxt)EXPUI.errTxt.textContent=ar+"\n\n"+det;
+   EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");EXPUI.err.style.display="block";
+   if(EXPUI.st)EXPUI.st.textContent="التصدير وقف ✖ — "+ar;
+   try{expBarSet(null)}catch(_){}
+   if(EXPUI.el)EXPUI.el.classList.remove("hide");
+  }else{try{expLog("export","(مفيش نافذة) "+ar)}catch(_){}}
+ }catch(_){}
+ try{console.warn("[EXPORT-STOP]",ar,raw)}catch(_){}
+ return ar;
+}
 function expFail(e){
  /* أي فشل في التصدير: الملف المؤقت بيتمسح — مفيش ملف نص-نص يفضل على القرص */
  try{if(typeof EXPSESS!=="undefined"&&EXPSESS&&EXPSESS.dsk&&typeof EXPSESS.dsk.abort==="function")EXPSESS.dsk.abort()}catch(_){}
  const msg=String((e&&e.message)||e||"خطأ غير معروف");
+ /* السبب اللي المستخدم بيقراه بلدي؛ الرسالة الخام بتتحفظ في التفاصيل والسجل */
+ const arWhy=expWhy(msg);
  const det=["الوقت: "+new Date().toLocaleString("ar-EG"),"السبب: "+msg,
   "الدقة: "+S.w+"×"+S.h,"السرعة: "+FPS()+" fps","المدة: "+(S.dur||0).toFixed(2)+"ث",
   "الترميز: "+(S.vcodec||"avc"),"التسريع: "+(window.FASTOK?"مدعوم":"غير مدعوم"),
   "المقاطع: "+((S.clips||[]).length),"أنوية: "+(navigator.hardwareConcurrency||"?"),
   "رام: "+(navigator.deviceMemory||"?")+"جيجا"].join("\n");
  expLog("export",msg);
- try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");EXPUI.err.style.display="block";
-  expBarSet(null);EXPUI.st.textContent="فشل ✖";EXPUI.el.classList.remove("hide")}}catch(_){}
+ try{if(typeof EXPUI!=="undefined"&&EXPUI&&EXPUI.err){EXPUI.errTxt.textContent=arWhy+"\n\n"+det;EXPUI.err.dataset.det=det;EXPUI.err.classList.remove("hide");EXPUI.err.style.display="block";
+  expBarSet(null);EXPUI.st.textContent="فشل ✖ — "+arWhy;EXPUI.el.classList.remove("hide")}}catch(_){}
  try{console.error("[EXPORT]",msg)}catch(_){}
  return det}
 async function deliverBlob(blob,ext){if(window.__testHook)return window.__testHook(blob,ext);
@@ -5501,7 +5546,7 @@ function expDialog(){
      const names=bad.slice(0,3).map(c=>"نص #"+((S.clips.indexOf(c))+1)+" عند "+(+c.start||0).toFixed(1)+"ث ("+(String(c.text||"").trim()||"فاضي")+")").join("، ");
      const more=bad.length>3?(" و"+(bad.length-3)+" كمان"):"";
      const ok=await askBanner("فيه "+bad.length+" كليب نص لسه على النص الافتراضي أو فاضي: "+names+more+" — تكمّل التصدير كده؟","كمّل التصدير","رجوع");
-     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى — عدّل كليب النص الأول"}catch(_){}window.__EXPREQ=0;return}
+     if(!ok){expStop("التصدير اتلغى — فيه كليب نص لسه على النص الافتراضي أو فاضي","كليب نص: "+names+more);window.__EXPREQ=0;return}
      window.__exPlaceholderOk=true;setTimeout(function(){window.__exPlaceholderOk=false},1500);
     }
    }
@@ -5512,7 +5557,8 @@ function expDialog(){
    /* فحص قبل التصدير: ميديا ناقصة/تالفة، خطوط مش مدمجة، كوديك — قبل أي شغل */
    try{const pf=await window.gmPreflight();if(pf.problems.some(function(p){return p.block})&&!window.__exPfOk){
      const ok=await window.gmPreflightDialog(pf);
-     if(!ok){try{EXPUI.st.textContent="التصدير اتلغى من الفحص الأولي"}catch(_){}window.__EXPREQ=0;return}
+     if(!ok){const _bl=(pf.problems||[]).filter(function(p){return p.block}).slice(0,3).map(function(p){return String(p.text||p.msg||p.why||"")}).filter(Boolean).join("، ");
+      expStop("التصدير اتلغى من الفحص الأولي",_bl||"فحص قبل التصدير");window.__EXPREQ=0;return}
      window.__exPfOk=true;setTimeout(function(){window.__exPfOk=false},1500);
    }}catch(e){try{console.warn("preflight",e)}catch(_){}}
    if(!window.__exSaveHandle&&!window.montageNative&&window.showSaveFilePicker&&!window.__noSavePicker&&k!=="wav"&&k!=="m4a"&&k!=="mp3"){
@@ -5527,7 +5573,7 @@ function expDialog(){
     else if(k==="m4a"){await _aud(()=>exportM4a(rr.on?{t0:rr.t0,t1:rr.t1}:{}))}
     else if(k==="mp3"){await _aud(()=>exportMp3(rr.on?{t0:rr.t0,t1:rr.t1}:{}))}
     else if(k==="mov"||k==="mkv"){
-     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — MOV/MKV محتاجينه";return}
+     if(!FASTOK||window.__noFast){expStop("جهازك مش بيدعم التصدير السريع اللي MOV/MKV محتاجينه — صدّر MP4 بدلهم","FASTOK=false · __noFast="+!!window.__noFast);return}
      EXPUI.st.textContent="بيصدّر الفيديو وبعدين يحوّل الحاوية (بدون إعادة ترميز)…";
      const r=await REMUX.exportAs(k,{mul:m,vc:(k==="mov"?"avc":(S.vcodec||"avc")),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      await deliverBlob(r.blob,r.ext);
@@ -5535,15 +5581,14 @@ function expDialog(){
      return;
     }
     else{
-     if(!FASTOK||window.__noFast){EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
+     if(!FASTOK||window.__noFast){try{expLog("export","المسار السريع مش مدعوم على الجهاز — بنجرّب المسار الاحتياطي")}catch(_){}EXPUI.st.textContent="التصدير السريع (WebCodecs) مش مدعوم على الجهاز ده — هجرّب المسار الاحتياطي";el.classList.add("hide");return slowExport()}
      const ok=await fastExport({mul:m,container:(k==="webm"?"webm":"mp4"),vc:(S.vcodec||"avc"),...(rr.on?{t0:rr.t0,t1:rr.t1}:{})});
      if(!ok){
       /* قبل كده: سطر واحد «مش مدعوم — جرب المتصفح على كروم/إيدج حديث» جوه برنامج ويندوز —
          مفيش مرحلة، مفيش سبب، مفيش مخرج. دلوقتي: المرحلة + محاولات المشفّر + زرار مسار برمجي. */
       const ei=(window.__ENCINFO||{}),tr=(ei.tries||[]).slice(0,6).join(" · ");
       const stage=(window.__EXPSTAGE||(window.EXPLOG&&window.EXPLOG.length?window.EXPLOG[window.EXPLOG.length-1].msg:"اختيار المشفّر"));
-      EXPUI.st.textContent="التصدير ما اشتغلش — المرحلة: "+stage+(tr?(" · محاولات المشفّر: "+tr):"");
-      try{if(window.EXPLOGPUSH)EXPLOGPUSH("فشل التصدير عند المرحلة: "+stage+" | "+tr,'err')}catch(_){}
+      expStop("المشفّر ما قدرش يشتغل على الجهاز ده عند المرحلة: "+stage,tr?("محاولات المشفّر: "+tr):"");
       try{if(!document.getElementById("exSoftBtn")){
        const b=document.createElement("button");b.type="button";b.id="exSoftBtn";b.className="ds-btn gh";
        b.style.cssText="margin-top:8px";b.textContent="جرّب المسار البرمجي (أبطأ بس بيشتغل على أي جهاز)";
