@@ -346,13 +346,6 @@
   }
   function txt(c,mode){
     var d=c.dur;
-    /* العشرة المعتمدة: دخول/خروج بتلاشي، انزلاق من تحت، بوب، ترنّح، دخول من الجنب،
-       نزول من فوق، نبض، خروج لليسار، تصغير للداخل. كلها كيفريمز حقيقية على العنصر. */
-    if(mode==='slidein') return kf2(c,{x:[[0,0.66],[Math.min(.8,d*.3),0.5]],op:[[0,.35],[Math.min(.5,d*.2),1]]});
-    if(mode==='slideleft')return kf2(c,{x:[[0,0.5],[Math.max(0,d-.7),0.34]],op:[[Math.max(0,d-.7),1],[d,0]]});
-    if(mode==='drop')  return kf2(c,{y:[[0,0.34],[Math.min(.8,d*.3),0.5]],op:[[0,.4],[Math.min(.5,d*.2),1]]});
-    if(mode==='pulse') return kf2(c,{sc:[[0,1],[d*.5,1.09],[d,1]]});
-    if(mode==='shrink')return kf2(c,{sc:[[0,1.35],[Math.min(.9,d*.35),1]],op:[[0,.2],[Math.min(.5,d*.2),1]]});
     if(mode==='fade') return kf2(c,{op:[[0,0],[Math.min(.6,d*.25),1],[d,1]]});
     if(mode==='fadeout')return kf2(c,{op:[[0,1],[Math.max(0,d-.6),1],[d,0]]});
     if(mode==='slideup')return kf2(c,{y:[[0,0.62],[Math.min(.8,d*.3),0.5]]});
@@ -362,47 +355,10 @@
   }
   var GROUPS={
     'كاميرا':[['تكبير للداخل','zin'],['تصغير للخارج','zout'],['دفع للداخل','push'],['سحب للخارج','pull'],['تحريك ←→','panlr'],['تحريك →←','panrl'],['تحريك ↑↓','panud'],['دوران ↻','rotr'],['دوران ↺','rotl'],['تحريك كاميرا بطيء','ken'],['اهتزاز خفيف','shake1'],['اهتزاز متوسط','shake2'],['اهتزاز قوي','shake3'],['كاميرا محمولة','hand']],
-    'نص':[['ظهور تدريجي','fade'],['اختفاء تدريجي','fadeout'],['انزلاق لأعلى','slideup'],['ظهور مرتد','pop'],['ترنّح','wobble'],['دخول من الجنب','slidein'],['خروج لليسار','slideleft'],['نزول من فوق','drop'],['نبض','pulse'],['تصغير للداخل','shrink']],
+    'نص':[['ظهور تدريجي','fade'],['اختفاء تدريجي','fadeout'],['انزلاق لأعلى','slideup'],['ظهور مرتد','pop'],['ترنّح','wobble']],
     'انتقالات':[['تلاشي','fade'],['انزلاق','slide'],['تكبير','zoom'],['مسح','wipe'],['دفع','push']],
     'تأثيرات':[['أبيض وأسود','bw'],['سيبيا','sepia'],['بلور خفيف','blurS'],['حلم','dream'],['تباين','contrast']]
   };
-  /* مصغّر حقيقي: بنرسم فريم من الحركة نفسها (بنفس أرقام الكيفريمز اللي بتتطبق)،
-     مش أيقونة ولا رسم بديل. لو البريست مالوش كيفريمز بنرسم المشهد ساكن. */
-  function kfSample(a,t,dflt){
-    if(!a||!a.length)return dflt;
-    if(t<=a[0][0])return a[0][1];
-    for(var i=1;i<a.length;i++){
-      if(t<=a[i][0]){var p=a[i-1],q=a[i],r=(t-p[0])/((q[0]-p[0])||1);return p[1]+(q[1]-p[1])*r}
-    }
-    return a[a.length-1][1];
-  }
-  function thumbFor(kind,mode){
-    var c={dur:1},kf=kind==='كاميرا'?cam(c,mode):kind==='نص'?txt(c,mode):null;
-    return function(cv,S){
-      var x=cv.getContext('2d'); if(!x)return;
-      x.clearRect(0,0,S,S); x.fillStyle='#0d1017'; x.fillRect(0,0,S,S);
-      function frame(t,alpha,ghost){
-        var sc=kfSample(kf&&kf.sc,t,1), px=kfSample(kf&&kf.x,t,.5), py=kfSample(kf&&kf.y,t,.5),
-            rot=kfSample(kf&&kf.rot,t,0), op=kfSample(kf&&kf.op,t,1);
-        x.save();
-        x.translate(S/2+(px-.5)*S,S/2+(py-.5)*S); x.rotate(rot*Math.PI/180); x.scale(sc,sc);
-        x.globalAlpha=Math.max(0,Math.min(1,op))*alpha;
-        var g=x.createLinearGradient(-S/2,-S/2,S/2,S/2); g.addColorStop(0,'#2b3550'); g.addColorStop(1,'#4a2f4f');
-        if(ghost){ x.strokeStyle='#7c8aa8'; x.lineWidth=1.5; x.setLineDash([3,3]); x.strokeRect(-S*.42,-S*.3,S*.84,S*.6); }
-        else { x.fillStyle=g; x.fillRect(-S*.42,-S*.3,S*.84,S*.6); }
-        x.fillStyle=ghost?'#8fa0bd':'#ffffff'; x.textAlign='center'; x.textBaseline='middle';
-        x.font='800 '+Math.round(S*.2)+'px Cairo,sans-serif';
-        x.fillText(kind==='نص'?'Aa':'▣',0,0);
-        x.restore();
-      }
-      /* إطار البداية كخط متقطّع + الإطار الحالي — عشان اتجاه الحركة يبان في المصغّر */
-      frame(0,.9,true);
-      frame(.55,1,false);
-      /* شريط تقدّم صغير بيوضّح إن دي حركة مش صورة */
-      x.fillStyle='#ffffff22'; x.fillRect(0,S-3,S,3);
-      x.fillStyle='#3ecf8e'; x.fillRect(0,S-3,Math.round(S*.55),3);
-    };
-  }
   function apply(kind,mode){
     var c=null; try{c=sel()}catch(e){}
     if(!c)return toast('اختار كليب من التايم لاين الأول');
@@ -422,13 +378,8 @@
       g.appendChild(h);
       GROUPS[grp].forEach(function(it){
         var b=document.createElement('button'); b.className='it'; b.type='button';
-        b.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;text-align:center;min-height:44px;font:700 10.5px/1.25 Cairo,sans-serif;color:#dfe2e8;background:#191b22;border:1px solid #2f323b;border-radius:9px;cursor:pointer;padding:4px;overflow:hidden';
-        var cv=document.createElement('canvas'); cv.width=cv.height=96;
-        cv.style.cssText='width:100%;height:auto;aspect-ratio:1;border-radius:6px;display:block;background:#0d1017';
-        try{ thumbFor(grp,it[1])(cv,96) }catch(e){}
-        b.appendChild(cv);
-        var sp=document.createElement('span'); sp.textContent=it[0]; sp.style.cssText='display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-        b.appendChild(sp);
+        b.style.cssText='display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font:700 11px/1.3 Cairo,sans-serif;color:#dfe2e8;background:#191b22;border:1px solid #2f323b;border-radius:9px;cursor:pointer;padding:4px';
+        b.textContent=it[0];
         b.onclick=function(){apply(grp,it[1])};
         /* نفس سلوك بلاطات المكتبة: تتسحب على كليب على التايم لاين وتتطبّق عليه */
         try{ window.gmTileDrag(b,it[0],function(){apply(grp,it[1])},'gmpre') }catch(e){}
