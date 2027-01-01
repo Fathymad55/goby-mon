@@ -5440,21 +5440,28 @@ setTimeout(()=>{decorate();hideLabels();try{chromeSet("bLoop","تكرار: "+(S.
 // ================= تايم لاين: زووم حر + ارتفاع المسارات + موجات الصوت =================
 function tlH(tr){return Math.max(40,Math.min(140,(tr&&tr.h)||44))}
 function zwinRender(){const w=document.getElementById("zwin");if(!w)return;
- const total=Math.max(S.dur+4,1),vw=sc.clientWidth/S.zoom,a=sc.scrollLeft/S.zoom;
- const need=total*S.zoom>sc.clientWidth+6;w.style.display=need?"block":"none";if(!need)return;
+ /* شريط الزوم الأزرق اللي فوق التايم لاين: كان بيتحسب من (مدة المشروع+٤)×الزوم مش من
+    عرض المحتوى الحقيقي، فكان بيطلع دايمًا في وضع «ملء العرض» — اللي مفيش فيه أي تمرير
+    أفقي أصلاً — بعرض شبه كامل، فيبان كأنه شريط تحميل واقف ويرتعش مع كل إعادة بناء.
+    دلوقتي بيطلع بس لما يكون فيه محتوى أوسع من الشاشة فعلاً، وأبعاده من scrollWidth
+    وscrollLeft الحقيقيين، فمفيش أي تقدير يتحرك من نفسه. */
+ const cw=sc.clientWidth||0,sw=sc.scrollWidth||0;
+ const need=cw>0&&sw>cw+6;w.style.display=need?"block":"none";if(!need)return;
  let zw=w.querySelector(".zw");if(!zw){w.innerHTML='<div class="zw"><i class="l"></i><i class="r"></i></div>';zw=w.querySelector(".zw")}
- const wd=Math.max(4,Math.min(100,vw/total*100)),l=Math.max(0,Math.min(100-wd,a/total*100));
+ const view=Math.max(0,Math.min(tlViewLeft(),sw-cw));
+ const wd=Math.max(4,Math.min(100,cw/sw*100)),l=Math.max(0,Math.min(100-wd,view/sw*100));
  zw.style.left=l+"%";zw.style.width=wd+"%"}
 {const w=document.getElementById("zwin");
  if(w){w.addEventListener("pointerdown",e=>{
-  const r=w.getBoundingClientRect(),total=Math.max(S.dur+4,1);
+  const r=w.getBoundingClientRect(),sw=Math.max(sc.scrollWidth,1),z0=S.zoom,vw=sc.clientWidth;
+  const total=Math.max(sw/z0,1),s0=tlViewLeft();
   const mode=e.target.classList.contains("l")?"l":e.target.classList.contains("r")?"r":"m";
-  const x0=e.clientX,z0=S.zoom,s0=sc.scrollLeft,vw=sc.clientWidth,a0=s0/z0,b0=(s0+vw)/z0;let moved=false;
+  const x0=e.clientX,a0=s0/z0,b0=(s0+vw)/z0;let moved=false;
   try{w.setPointerCapture(e.pointerId)}catch(_e){}
   const mv=ev=>{moved=true;const dt=(ev.clientX-x0)/r.width*total;
-   if(mode==="m"){sc.scrollLeft=Math.max(0,(a0+dt)*S.zoom)}
-   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.fitTL=false;S.zoom=clamp(vw/(b0-na),1,300);sc.scrollLeft=na*S.zoom;buildTL()}
-   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.fitTL=false;S.zoom=clamp(vw/(nb-a0),1,300);sc.scrollLeft=a0*S.zoom;buildTL()}
+   if(mode==="m"){tlViewLeft(Math.max(0,(a0+dt)*S.zoom))}
+   else if(mode==="l"){const na=Math.max(0,Math.min(b0-.4,a0+dt));S.fitTL=false;S.zoom=clamp(vw/(b0-na),1,300);buildTL();tlViewLeft(na*S.zoom)}
+   else{const nb=Math.max(a0+.4,Math.min(total,b0+dt));S.fitTL=false;S.zoom=clamp(vw/(nb-a0),1,300);buildTL();tlViewLeft(a0*S.zoom)}
    const zi=$("#zoom");if(zi)zi.value=S.zoom;zwinRender()};
   const up=()=>{w.removeEventListener("pointermove",mv);w.removeEventListener("pointerup",up);if(moved){buildTL();req()}};
   w.addEventListener("pointermove",mv);w.addEventListener("pointerup",up)})}
