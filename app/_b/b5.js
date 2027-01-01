@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.488";
+window.BUILD_VERSION="0.99.489";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
