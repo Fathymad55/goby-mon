@@ -1,4 +1,4 @@
-window.BUILD_VERSION="0.99.507";
+window.BUILD_VERSION="0.99.508";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
