@@ -1,0 +1,56 @@
+name: pages
+
+# نشر نسخة الويب من app/ نفسها على GitHub Pages.
+# الفرع ده (merged-ui17) هو خط التطوير الحالي؛ main لسه بينشر نسخة قديمة من
+# .src/goby-src.zip. لما الفرع يتدمج في main، لازم يتغيّر السطر اللي تحت لـ[main]
+# ويتشال .github/workflows/pages.yml القديم من main (الاتنين بيحجزوا نفس مجموعة
+# concurrency، فلو اشتغلوا مع بعض آخر واحد بيكسب والناس بتشوف نسخة عشوائية).
+on:
+  push:
+    branches: [merged-ui17]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # نفس البوابة اللي بتوقف الدفع محليًا: المصدر app/*.js لازم يطابق الحزم _b/bN.js،
+      # وكل مرجع محلي في index.html له ملف. نسخة ويب مبنية من مصدر مش متزامن =
+      # المستخدم بيشوف كود قديم ومحدش واخد باله.
+      - name: بوابة المزامنة (المصدر ↔ الحزمة)
+        run: node tools/gate.mjs
+
+      - name: تأكيد إن الموقع هو app/ وإنه تحت حد Pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f app/index.html || { echo "::error::app/index.html مش موجود"; exit 1; }
+          MB=$(du -sm app | cut -f1)
+          FILES=$(find app -type f | wc -l)
+          echo "app/: ${MB} MB, ${FILES} ملف"
+          if [ "$MB" -gt 950 ]; then echo "::error::الموقع ${MB} MB وده فوق حد GitHub Pages (1 GB)"; exit 1; fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: deployment
+        uses: actions/deploy-pages@v4
