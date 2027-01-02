@@ -1,0 +1,12 @@
+{
+  "_comment": "حد التدهور لكل مقياس: نفشل لو الوسيط زاد عن baseline×(1+pct) + floor. الحدود دي نسخة أولى، متسابة واسعة شوية عشان تأرجح الماكينة المشغولة (تأرجح حقيقي اتقاس: ٢٪–٤٠٪ حسب المقياس). بعد أول قياسين على CI (رنر فاضي، أقل تأرجح) قرّبها لـ١.٥–٢ ضعف التأرجح.",
+  "metrics": {
+    "openMs": { "pct": 0.35, "floor": 250, "label": "فتح التطبيق (ms)" },
+    "buildMs": { "pct": 0.30, "floor": 60, "label": "بناء التايم لاين (ms)" },
+    "rebuildMs": { "pct": 0.25, "floor": 10, "label": "إعادة البناء (ms)" },
+    "playLongTaskMs": { "pct": 0.40, "floor": 150, "label": "long tasks بعد play (ms)" },
+    "playP95FrameMs": { "pct": 0.30, "floor": 15, "label": "فريم p95 أثناء play (ms)" },
+    "ramMb": { "pct": 0.40, "floor": 150, "label": "الرام بعد دقيقة (MB)" },
+    "heapMb": { "pct": 0.40, "floor": 30, "label": "JS heap بعد دقيقة (MB)" }
+  }
+}

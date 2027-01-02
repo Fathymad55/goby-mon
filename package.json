@@ -14,7 +14,8 @@
     "start": "electron .",
     "dist": "node tools/build-win.mjs",
     "dist:dir": "node tools/build-win.mjs --dir",
-    "release": "node tools/build-win.mjs --publish"
+    "release": "node tools/build-win.mjs --publish",
+    "bench": "node tools/bench.mjs"
   },
   "dependencies": {
     "electron-updater": "6.8.11"

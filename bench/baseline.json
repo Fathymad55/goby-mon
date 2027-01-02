@@ -1,0 +1,17 @@
+{
+  "format": "goby-perf-baseline",
+  "v": 1,
+  "date": "2027-01-02T02:39:00.000Z",
+  "version": "0.99.470",
+  "commit": "386d79c",
+  "note": "وسيط قياسات مشروع القياس على docs/ 0.99.470 (chromium 159، 1280×720، ٩١ كليب، play 5s، رام عند 60s). مش أرقام مطلقة — المرجع للمقارنة بين الإصدارات.",
+  "metrics": {
+    "openMs": { "median": 746, "values": [710, 710, 737, 738, 754, 780, 792, 1094] },
+    "buildMs": { "median": 275, "values": [258.3, 264.7, 269.9, 271, 272.2, 291.3, 296.7, 301.4] },
+    "rebuildMs": { "median": 24, "values": [23.2, 23.7, 23.9, 23.9, 24, 24.2, 24.9, 24.9] },
+    "playLongTaskMs": { "median": 1090, "values": [1060, 1119] },
+    "playP95FrameMs": { "median": 150, "values": [133.3, 150, 166.6] },
+    "ramMb": { "median": 967, "values": [812.5, 1121.6] },
+    "heapMb": { "median": 74.6, "values": [64.8, 84.3] }
+  }
+}

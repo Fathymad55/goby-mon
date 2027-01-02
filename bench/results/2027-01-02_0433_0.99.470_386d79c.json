@@ -1,0 +1,202 @@
+{
+ "format": "goby-perf-bench",
+ "v": 1,
+ "date": "2027-01-02T02:33:26.209Z",
+ "dateLocal": "2027-01-02_0433",
+ "version": "0.99.470",
+ "commit": "386d79c",
+ "branch": "main",
+ "dirty": true,
+ "root": "docs",
+ "chromium": "159.0.8154.58",
+ "repeat": 1,
+ "playMs": 3000,
+ "ramAtMs": 20000,
+ "fixture": {
+  "clips": 91,
+  "duration": 120,
+  "file": "bench/fixture.json"
+ },
+ "metrics": {
+  "openMs": {
+   "median": 792,
+   "min": 792,
+   "max": 792,
+   "spreadPct": 0,
+   "values": [
+    792
+   ]
+  },
+  "buildMs": {
+   "median": 301.4,
+   "min": 301.4,
+   "max": 301.4,
+   "spreadPct": 0,
+   "values": [
+    301.4
+   ]
+  },
+  "rebuildMs": {
+   "median": 24.9,
+   "min": 24.9,
+   "max": 24.9,
+   "spreadPct": 0,
+   "values": [
+    24.9
+   ]
+  },
+  "playLongTaskMs": {
+   "median": 585,
+   "min": 585,
+   "max": 585,
+   "spreadPct": 0,
+   "values": [
+    585
+   ]
+  },
+  "playP95FrameMs": {
+   "median": 150,
+   "min": 150,
+   "max": 150,
+   "spreadPct": 0,
+   "values": [
+    150
+   ]
+  },
+  "ramMb": {
+   "median": 1253.2,
+   "min": 1253.2,
+   "max": 1253.2,
+   "spreadPct": 0,
+   "values": [
+    1253.2
+   ]
+  },
+  "heapMb": {
+   "median": 83.8,
+   "min": 83.8,
+   "max": 83.8,
+   "spreadPct": 0,
+   "values": [
+    83.8
+   ]
+  }
+ },
+ "runs": [
+  {
+   "openMs": 792,
+   "buildMs": 301.4,
+   "rebuildMs": 24.9,
+   "playLongTaskMs": 585,
+   "playLongTaskCount": 7,
+   "playLongTaskMaxMs": 114,
+   "playBlockedPct": 18.7,
+   "playFps": 14.1,
+   "playP95FrameMs": 150,
+   "playWindowMs": 3122,
+   "ramMb": 1253.2,
+   "heapMb": 83.8,
+   "domNodes": 30638,
+   "clips": 91,
+   "expectedClips": 91,
+   "playAdvanced": 3.1533000000000175,
+   "errors": []
+  }
+ ],
+ "rows": [
+  {
+   "key": "openMs",
+   "label": "فتح التطبيق (ms)",
+   "baseline": null,
+   "current": 792,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    792
+   ]
+  },
+  {
+   "key": "buildMs",
+   "label": "بناء التايم لاين (ms)",
+   "baseline": null,
+   "current": 301.4,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    301.4
+   ]
+  },
+  {
+   "key": "rebuildMs",
+   "label": "إعادة البناء (ms)",
+   "baseline": null,
+   "current": 24.9,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    24.9
+   ]
+  },
+  {
+   "key": "playLongTaskMs",
+   "label": "long tasks بعد play (ms)",
+   "baseline": null,
+   "current": 585,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    585
+   ]
+  },
+  {
+   "key": "playP95FrameMs",
+   "label": "فريم p95 أثناء play (ms)",
+   "baseline": null,
+   "current": 150,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    150
+   ]
+  },
+  {
+   "key": "ramMb",
+   "label": "الرام بعد دقيقة (MB)",
+   "baseline": null,
+   "current": 1253.2,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    1253.2
+   ]
+  },
+  {
+   "key": "heapMb",
+   "label": "JS heap بعد دقيقة (MB)",
+   "baseline": null,
+   "current": 83.8,
+   "deltaPct": null,
+   "verdict": "new",
+   "limit": null,
+   "spreadPct": 0,
+   "values": [
+    83.8
+   ]
+  }
+ ],
+ "errors": [],
+ "verdict": "pass",
+ "durationMs": 41629
+}

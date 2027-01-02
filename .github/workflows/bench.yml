@@ -1,0 +1,60 @@
+name: bench
+
+# PERF-BENCH: قياس أداء ثابت على مشروع محفوظ في الريبو.
+# كل دفعة على main (أو PR) بتقيس نفس المشروع بنفس الطريقة، وبتقارن بـbench/baseline.json.
+# لو رقم اتدهور أكتر من الحد في bench/thresholds.json الـjob بيفشل.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'docs = الصفحة المنشورة في الريبو، build = بناء جديد من .src/goby-src.zip'
+        default: docs
+        type: choice
+        options: [docs, build]
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: تثبيت Playwright + Chromium (مجاني، مفيش أدوات مدفوعة)
+        run: |
+          npm i --no-save playwright@1.48.0
+          npx playwright install --with-deps chromium
+
+      - name: بناء جديد من المصدر (اختياري)
+        if: ${{ github.event.inputs.source == 'build' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f .src/goby-src.zip || { echo "::error::.src/goby-src.zip missing"; exit 1; }
+          rm -rf .src/work && mkdir -p .src/work
+          unzip -q .src/goby-src.zip -d .src/work
+          cd .src/work
+          for d in assets data sound stock vendor; do ln -sfn "$GITHUB_WORKSPACE/$d" "$d"; done
+          npm ci --no-audit --no-fund
+          node build.mjs
+
+      - name: PERF-BENCH
+        run: |
+          if [ "${{ github.event.inputs.source }}" = "build" ]; then
+            node tools/bench.mjs --root .src/work/build
+          else
+            node tools/bench.mjs --root docs
+          fi
+
+      - name: رفع النتيجة
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ github.ref_name }}-${{ github.run_number }}
+          path: bench/results/
+          if-no-files-found: warn
