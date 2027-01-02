@@ -1,4 +1,4 @@
-window.BUILD_VERSION="0.99.509";
+window.BUILD_VERSION="0.99.510";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -3699,7 +3699,9 @@ ffRestore();
 
 // ================= AUTOSAVE (every 30 s) =================
 const AK="montage-autosave";
-const ser=()=>JSON.stringify({v:1,ts:Date.now(),pid:S.pid||null,demo:!!S.__demo,w:S.w,h:S.h,dur:S.dur,t:S.t,tls:(function(){try{const s=document.getElementById("scroll");return s?Math.round(s.scrollTop||0):0}catch(e){return 0}})(),tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>{const o={...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name};
+/* sv = رقم إصدار صيغة المشروع (schemaVersion). رقم حقيقي بدل الحزر: أي ترحيل بيتكتب في
+   app/pstore.js (MIGRATIONS) وبيتقري من الرقم ده. v:1 فضل زي ما هو للنسخ القديمة. */
+const ser=()=>JSON.stringify({v:1,sv:(window.PS&&PS.schema)||2,ts:Date.now(),pid:S.pid||null,demo:!!S.__demo,w:S.w,h:S.h,dur:S.dur,t:S.t,tls:(function(){try{const s=document.getElementById("scroll");return s?Math.round(s.scrollTop||0):0}catch(e){return 0}})(),tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,marks:(S.marks||[]).map(m=>({id:m.id,t:m.t,name:m.name,c:m.c})),seqs:S.seqs||[],seqCur:S.seqCur||null,clips:S.clips.map(c=>{const o={...c,el:undefined,buf:undefined,rb:undefined,abuf:undefined,srcFile:undefined,_nrDone:undefined,_bgc:undefined,_bgc2:undefined,_bgk:undefined,_abuf:undefined,mediaName:c.name};
   /* كاشات الرسم (_pc كانفس المصغّر و_pk القمم...) ما تتحفظش مع المشروع: لما بترجع من
      الحفظ التلقائي بتتحوّل لكائن فاضي، وpaintClip كان بيحسبها كاش صالح ويلزقها في
      الكليب كنص "[object Object]" قبل اسمه. */

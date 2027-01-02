@@ -1,0 +1,51 @@
+{
+ "build": "0.99.472",
+ "id": "p:4bd7a138-bd4c-4d20-8781-e35ea2fdbfe2",
+ "name": "مشروع قديم 0.99.472",
+ "clips": 28,
+ "media": [
+  {
+   "name": "alley_bg.png",
+   "kind": "image",
+   "key": "default|alley_bg.png|769415"
+  },
+  {
+   "name": "test.mp4",
+   "kind": "video",
+   "key": "default|test.mp4|51219",
+   "dur": 3
+  },
+  {
+   "name": "test-tone.wav",
+   "kind": "audio",
+   "key": "default|test-tone.wav|48044",
+   "dur": 3
+  }
+ ],
+ "serKeys": [
+  "v",
+  "ts",
+  "pid",
+  "demo",
+  "w",
+  "h",
+  "dur",
+  "tid",
+  "uid",
+  "cam",
+  "camK",
+  "tracks",
+  "marks",
+  "seqs",
+  "seqCur",
+  "clips",
+  "cardTray",
+  "cap"
+ ],
+ "log": [
+  "demo:24",
+  "media:3:image,video,audio"
+ ],
+ "autoOk": true,
+ "autoLen": 6862
+}

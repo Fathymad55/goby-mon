@@ -62,6 +62,29 @@
     القاعدة: أي حقل ناقص ياخد قيمة افتراضية آمنة، واللي اتغيّر يتسجل في __fixes عشان
     المستخدم يعرف إن المشروع كان ناقص واتصلّح — مش يفتح ناقص في صمت ولا يقع.
     ملاحظة: مسارات المشروع ممكن تكون أرقام أو أسماء أنواع ("fx"/"text")، فمينفعش تتحوّل لرقم. */
+ /* ---- رقم إصدار صيغة المشروع ----
+    قبل كده الصيغة كانت من غير رقم: ser() بيكتب v:1 من v18 لحد 0.99.507، فمفيش طريقة
+    تعرف المشروع اتحفظ بأي شكل إلا بالحزر على الحقول. من النسخة دي كل حفظ بياخد sv
+    (schemaVersion) رقم حقيقي، وأي مشروع من غيره بيتعامل كإصدار 1 وبيترحّل خطوة خطوة.
+    كل خطوة هنا ليها اختبار في tools/compat-check.mjs، وأي خطوة جديدة تتحط في الآخر
+    وSCHEMA يزيد واحد. */
+ const SCHEMA=2;
+ const MIGRATIONS=[
+  /* 1 → 2: نمط الشرح كان اسمه capStyle، والنسخة الحالية بتقراه من cap.
+     المفاتيح القديمة اللي مش معروفة بتتجاهلها capstudio.style()، فالتحويل ما بيضرش. */
+  function toV2(j){if((!j.cap||typeof j.cap!="object")&&j.capStyle&&typeof j.capStyle=="object"){j.cap=j.capStyle;return "نمط الشرح"}return null}
+ ];
+ /* بترجّع أسماء الخطوات اللي اتنفذت (للعرض للمستخدم). المشروع من إصدار أحدث من اللي
+    شغال بيتفتح زي ما هو وبيتعلم بـ__newer — ما بنحاولش نرجّعه لورا ولا نمسح حاجة. */
+ function migrateProject(j){
+  const raw=(j.sv==null)?1:num(j.sv,1);
+  const from=Math.max(1,Math.floor(isFinite(raw)?raw:1));
+  if(from>SCHEMA){j.__newer=from;return []}
+  const notes=[];
+  for(let v=from;v<SCHEMA;v++){const step=MIGRATIONS[v-1];if(!step)continue;try{const n=step(j);if(n)notes.push(n)}catch(e){}}
+  j.sv=SCHEMA;
+  return notes;
+ }
  const DEFW=1920,DEFH=1080,DEFDUR=12,DEFCLIPDUR=5;
  const DEFTRACKS=[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}];
  const num=(v,d)=>{const n=+v;return isFinite(n)?n:d};
@@ -78,6 +101,8 @@
   if(!Array.isArray(j.cardTray))j.cardTray=[];
   if(!Array.isArray(j.camK))j.camK=[];
   if(!Array.isArray(j.camK3))j.camK3=[];
+  /* الترحيل من رقم الإصدار القديم لرقم النسخة الحالية (بيتحط j.sv هنا) */
+  const mig=migrateProject(j);
   if(!j.cap||typeof j.cap!=="object")j.cap=null;
   j.uid=num(j.uid,1);j.tid=num(j.tid,7);
   if(j.camMode!=="project"&&j.camMode!=="clip")j.camMode=((j.camK.length||j.camK3.length)?"project":"clip");
@@ -104,18 +129,31 @@
      مينفعش يتلمس، لأن لمسه بيرمي كل عناصر المشروع القديم على مسار واحد. */
   const tids={},kinds={};for(const t of j.tracks){if(t&&t.id!=null)tids[t.id]=1;if(t&&t.k!=null)kinds[t.k]=t.id}
   let orphan=0,migrated=0;
+  /* نوع المسار المطابق لنوع العنصر — للعناصر اللي مسارها مش موجود خالص */
+  const KIND_OF_TYPE={media:"media",image:"media",video:"media",studio:"media",audio:"audio",text:"text",fx:"fx",bg:"bg",shape:"shape"};
+  const idsOfKind=k=>j.tracks.filter(t=>t&&t.k===k&&t.id!=null).map(t=>t.id);
+  /* أول مسار من نفس النوع فاضي في وقت العنصر، وإلا آخر مسار من النوع ده.
+     من غير كده كل عناصر النوع بترمي على مسار واحد وتغطي بعضها. */
+  const freeOfKind=(k,c)=>{const ids=idsOfKind(k);if(!ids.length)return null;
+   const busy=id=>j.clips.some(o=>o!==c&&o.track===id&&!(num(o.start,0)+num(o.dur,0)<=c.start||num(o.start,0)>=c.start+num(c.dur,0)));
+   for(const id of ids)if(!busy(id))return id;
+   return ids[ids.length-1]};
   for(const c of j.clips){
    /* المشاريع القديمة كانت بتحفظ مسار العنصر باسم النوع ("fx"/"text"/"bg")، والنسخة الحالية
       بتدور على المسار بالرقم — فالعناصر كانت بتفتح على تايم لاين فاضي ومعاينة سودة في صمت.
-      بنحوّل الاسم لرقم المسار اللي نوعه مطابق، عشان العنصر يرجع على مساره الصح. */
+      بنحوّل الاسم لرقم مسار من نفس النوع، وبنختار مسار فاضي مش نفس المسار لكل العناصر. */
    if(typeof c.track==="string"){
-    if(c.track in kinds){c.track=kinds[c.track];migrated++;continue}
+    if(c.track in kinds){const id=freeOfKind(c.track,c);c.track=(id!=null?id:kinds[c.track]);migrated++;continue}
     c.track=t0;orphan++;continue
    }
-   if(typeof c.track==="number"&&!(c.track in tids)){c.track=t0;orphan++}
+   if(typeof c.track==="number"&&!(c.track in tids)){
+    /* مسار العنصر مش موجود في المشروع (مثلاً مشروع قديم ناقص مساراته): بنحطه على مسار من
+       نوعه بدل أول مسار في المشروع، لأن أول مسار عادةً مؤثرات والعنصر عليه ما بيترسمش. */
+    const id=freeOfKind(KIND_OF_TYPE[c.type]||"",c);c.track=(id!=null?id:t0);orphan++}
   }
   if(migrated)fx.push("مسارات "+migrated+" عنصر بصيغة قديمة");
   if(orphan)fx.push(orphan===1?"1 عنصر على مسار مش موجود":orphan+" عناصر على مسار مش موجود");
+  if(mig&&mig.length)fx.push("صيغة أقدم: "+mig.join(" + "));
   j.__fixes=fx;
   return j}
 
@@ -327,6 +365,6 @@
   await openRec(r,true);toast("اتفتح آخر مشروع: «"+(r.name||"")+"»");
  }catch(e){/* مشروع آخر جلسة مش قادر يفتح: بنقول للمستخدم صريح بدل ما نبلع الخطأ ونسيبه على مشروع فاضي */
   try{toast("آخر مشروع مش قادر يفتح: "+((e&&e.message)||e))}catch(x){}}},2600);
- window.PS={migrate,normalize:normalizeProject,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
+ window.PS={schema:SCHEMA,migrateProject,migrate,normalize:normalizeProject,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();

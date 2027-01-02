@@ -552,7 +552,11 @@
       try { ((ST().media) || []).forEach(function (m) { add(m && m.name) }) } catch (e) {}
       (o.clips || []).forEach(function (c) {
         if (!c) return;
-        if (c.mediaName) add(c.mediaName);
+        /* mediaName بيتكتب لكل عنصر وقت الحفظ (c.name) — حتى النص والأشكال. لو خدناه
+           من أي عنصر، اسم النص بيتحسب «ملف ميديا»، والرجوع للنسخة بيقول «ملف محتاج
+           استيراد تاني» وهو مش ملف أصلًا. بناخده من عناصر الميديا بس. */
+        var isMedia = (c.type === 'media' || c.type === 'audio' || c.type === 'studio');
+        if (isMedia && c.mediaName) add(c.mediaName);
         if ((c.type === 'media' || c.type === 'audio') && c.name) add(c.name);
         if (c.type === 'studio' && c.st && c.st.params && c.st.params.img) add(c.st.params.img);
       });
