@@ -145,6 +145,27 @@ jobs:
           # تقرير الـexport
           for f in "$HEAVY_OUT"/*.json; do echo "=== $f ==="; cat "$f"; done
 
+      # الأرقام بتتحول لـannotation + ملخص: اللوج والـartifact محتاجين تسجيل دخول،
+      # والـannotation بيتقرا من غير توكن.
+      - name: الأرقام في annotation وملخص
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          LINE=""
+          if [ -f "$RUNNER_TEMP/heavy-out/export.json" ]; then
+            LINE=$(node tests/fixtures/heavy-project/report-line.mjs heavy "$RUNNER_TEMP/heavy-out/export.json")
+          elif [ -f "$RUNNER_TEMP/goby-exportsmoke/exportsmoke.json" ]; then
+            LINE=$(node tests/fixtures/heavy-project/report-line.mjs standard "$RUNNER_TEMP/goby-exportsmoke/exportsmoke.json")
+          fi
+          echo "EXPORT-HEAVY: ${LINE:-مفيش تقرير}"
+          { echo "### تصدير $FIXTURE"; echo ""; echo "${LINE:-مفيش تقرير}"; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$LINE" ]; then
+            echo "::notice title=EXPORT-HEAVY ($FIXTURE)::$LINE"
+          else
+            echo "::warning title=EXPORT-HEAVY ($FIXTURE)::مفيش تقرير — شوف اللوج"
+          fi
+
       - name: رفع التقرير
         if: always()
         uses: actions/upload-artifact@v4
