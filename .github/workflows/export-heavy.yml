@@ -11,16 +11,12 @@
 # المستخدم بكتير. النسخة الكاملة ٩ دقايق بتشتغل يدوي: timeline_min=9 وseg_secs=90.
 #
 # مش بيشتغل على كل دفعة — workflow_dispatch بس، ومش بيمنع أي إصدار.
-# (الـtrigger المؤقت على push لسه موجود لحد ما الأرقام تستقر.)
 
 name: export-heavy
 
 on:
-  # مؤقت: دفعة واحدة بس عند تعديل الملف ده — عشان نشغّله من غير توكن.
-  # بيتشال بعد أول تشغيل ونرجع لـworkflow_dispatch لوحده.
-  push:
-    branches: [merged-ui17]
-    paths: ['.github/workflows/export-heavy.yml']
+  # workflow_dispatch بس: مش بيشتغل على كل دفعة ومش بيمنع أي إصدار.
+  # (الـtrigger المؤقت على push اتشال بعد ما الأرقام طلعت.)
   workflow_dispatch:
     inputs:
       fixture:
