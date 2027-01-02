@@ -39,6 +39,8 @@ const MEDIA = path.resolve(ENV.GM_MEDIA || './media');
 const OUT = path.resolve(ENV.GM_OUT || './bench-out');
 const PROFILE = path.resolve(ENV.GM_PROFILE || './bench-profile');
 const PORT = +(ENV.GM_PORT || 8931);
+/* طول التايم لاين بالثواني: ٩ دقايق افتراضيًا، والـCI بينادي بـ١٨٠ */
+const DUR = Math.max(30, +(ENV.GM_DUR || 540));
 fs.mkdirSync(OUT, { recursive: true });
 
 function findChrome() {
@@ -128,9 +130,9 @@ const FILES = [
 
 /* the project: 9:00, 10 tracks, 141 clips */
 const BUILD_FN = String.raw`
-function buildProject() {
+function buildProject(DURIN) {
   const T = performance.now();
-  const DUR = 540;
+  const DUR = Math.max(30, Math.round(DURIN || 540));
   S.clips = []; S.sel = null; S.msel = []; S.dur = DUR; S.w = 1920; S.h = 1080; S.t = 0;
   S.tracks = [
     { id: 1, k: 'fx', n: 'مؤثرات', op: 1 },
@@ -167,7 +169,8 @@ function buildProject() {
       trIn: i ? trs[i % trs.length] : 'none', trOut: trs[(i + 3) % trs.length], trD: .6,
       p: { fit: 'cover', in: 0, vol: 0, x: .5, y: .5 } });
   }
-  imgs.forEach((m, i) => add({ type: 'media', track: 5, el: m.el, file: m.file, name: m.name, start: i * 36, dur: 36,
+  const imgDur = DUR / Math.max(1, imgs.length);
+  imgs.forEach((m, i) => add({ type: 'media', track: 5, el: m.el, file: m.file, name: m.name, start: +(i * imgDur).toFixed(3), dur: +imgDur.toFixed(3),
     trIn: 'fade', trOut: 'fade', trD: .5,
     p: { fit: 'cover', kb: true, sc: .42, x: i % 2 ? .26 : .74, y: .34, vol: 0 } }));
   for (let i = 0, st = 15; vids.length && st < DUR; i++, st += srcDur(vids[i % vids.length])) {
@@ -176,19 +179,22 @@ function buildProject() {
       trIn: 'fade', trOut: 'fade', trD: .4,
       p: { fit: 'cover', sc: .34, x: .78, y: .74, vol: 0 } });
   }
-  for (let i = 0; i < 60; i++) add({ type: 'text', track: 2, start: i * 9, dur: 9,
+  const N2 = 60, d2 = DUR / N2;
+  for (let i = 0; i < N2; i++) add({ type: 'text', track: 2, start: +(i * d2).toFixed(3), dur: +d2.toFixed(3),
     text: ar[i % ar.length] + ' — ' + (i + 1),
     p: { size: 64, x: .5, y: .86, col: '#ffffff', al: 'center', anim: 'fadeUp', animD: .3, stroke: '#000000aa', sw: .05 } });
-  for (let i = 0; i < 20; i++) add({ type: 'text', track: 3, start: i * 27, dur: 27,
+  const N3 = 24, d3 = DUR / N3;
+  for (let i = 0; i < N3; i++) add({ type: 'text', track: 3, start: +(i * d3).toFixed(3), dur: +d3.toFixed(3),
     text: 'Part ' + (i + 1) + ' — Heavy Project Test',
     p: { size: 88, x: .5, y: .12, col: '#ffe9a8', al: 'center', anim: 'type' } });
-  for (let i = 0; i < 30; i++) add({ type: 'fx', track: 1, start: i * 18, dur: 18, kind: fxF[i % fxF.length], pal: i % 10, p: { amt: 1 } });
-  if (music) add({ type: 'audio', track: 7, buf: music.buf, name: music.name, start: 0, dur: 540, p: { vol: .35 } });
-  if (voice) add({ type: 'audio', track: 8, buf: voice.buf, name: voice.name, start: 30, dur: 300, p: { vol: .6 } });
-  if (sting) add({ type: 'audio', track: 9, buf: sting.buf, name: sting.name, start: 0, dur: 15, p: { vol: .5 } });
-  add({ type: 'bg', track: 10, kind: 'grad', start: 0, dur: 540, p: {} });
-  S.dur = 540;
-  return { made: n, clips: S.clips.length, tracks: S.tracks.length,
+  const N4 = 40, d4 = DUR / N4;
+  for (let i = 0; i < N4; i++) add({ type: 'fx', track: 1, start: +(i * d4).toFixed(3), dur: +d4.toFixed(3), kind: fxF[i % fxF.length], pal: i % 10, p: { amt: 1 } });
+  if (music) add({ type: 'audio', track: 7, buf: music.buf, name: music.name, start: 0, dur: DUR, p: { vol: .35 } });
+  if (voice) add({ type: 'audio', track: 8, buf: voice.buf, name: voice.name, start: +(DUR * 0.05).toFixed(3), dur: +Math.min(300, DUR * 0.55).toFixed(3), p: { vol: .6 } });
+  if (sting) add({ type: 'audio', track: 9, buf: sting.buf, name: sting.name, start: 0, dur: Math.min(15, DUR), p: { vol: .5 } });
+  add({ type: 'bg', track: 10, kind: 'grad', start: 0, dur: DUR, p: {} });
+  S.dur = DUR;
+  return { made: n, clips: S.clips.length, tracks: S.tracks.length, dur: DUR,
     perTrack: S.tracks.map(t => t.id + ':' + S.clips.filter(c => c.track === t.id).length).join(','),
     buildFnMs: +(performance.now() - T).toFixed(1) };
 }`;
@@ -247,7 +253,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       '--disable-backgrounding-occluded-windows']
   });
 
-  const R = { mode, when: new Date().toISOString(), app: ROOT, media: MEDIA, mediaBytes: FILES.reduce((a, f) => a + fs.statSync(f).size, 0), errors: [] };
+  const R = { mode, when: new Date().toISOString(), dur: DUR, app: ROOT, media: MEDIA, mediaBytes: FILES.reduce((a, f) => a + fs.statSync(f).size, 0), errors: [] };
   let browser = await launch();
   let page = await browser.newPage();
   await page.setViewport({ width: 1680, height: 1000, deviceScaleFactor: 1 });
@@ -267,7 +273,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await input.uploadFile(...FILES);
     await p.waitForFunction('(window.S && S.media && S.media.length >= 24)', { timeout: 900000 });
     const importMs = Date.now() - tImp;
-    const build = await p.evaluate(BUILD_FN) && await p.evaluate(() => buildProject());
+    const build = await p.evaluate(BUILD_FN) && await p.evaluate((d) => buildProject(d), DUR);
     return { importMs, build };
   }
 

@@ -7,6 +7,9 @@
 # بيقيس: زمن التصدير الكلي، فريم/ثانية، الرام كل ٣٠ ثانية، نوع المشفّر (عتادي ولا
 # برمجي)، وأي انهيار. ويفشل لو الملف الناتج مش سليم أو الرام عدّت الحد.
 #
+# التايم لاين في الـCI ٣ دقايق (timeline_min) لأن الرانر بينكود أبطأ من جهاز
+# المستخدم بكتير. النسخة الكاملة ٩ دقايق بتشتغل يدوي: timeline_min=9 وseg_secs=90.
+#
 # مش بيشتغل على كل دفعة — workflow_dispatch بس، ومش بيمنع أي إصدار.
 
 name: export-heavy
@@ -24,6 +27,12 @@ on:
         type: choice
         options: [standard, heavy]
         default: standard
+      timeline_min:
+        description: 'طول التايم لاين بالدقايق (٣ للـCI — الرانر بطيء، ٩ للتشغيل الكامل)'
+        default: '3'
+      seg_secs:
+        description: 'مدة كل فيديو مصدر بالثواني (٤٥ اسرع توليد، ٩٠ أثقل)'
+        default: '45'
       timeout_min:
         description: 'أقصى وقت للتصدير بالدقايق (٤٥ للتقيل، ١٠ للعادي)'
         default: '45'
@@ -40,11 +49,15 @@ permissions:
 jobs:
   heavy-export:
     runs-on: windows-latest
-    timeout-minutes: 120
+    # الرانر بينكود أبطأ من جهاز المستخدم بكتير، والتايم لاين في الـCI ٣ دقايق بس،
+    # فـ٤٥ دقيقة سقف مريح من غير ما ناكل ساعة على كل تشغيل.
+    timeout-minutes: 45
     env:
       # من غير مدخلات (تشغيل بالـpush) الافتراضي هو المشروع التقيل.
       FIXTURE: ${{ github.event.inputs.fixture || 'heavy' }}
-      TIMEOUT_MIN: ${{ github.event.inputs.timeout_min || '60' }}
+      TIMELINE_MIN: ${{ github.event.inputs.timeline_min || '3' }}
+      SEG_SECS_IN: ${{ github.event.inputs.seg_secs || '45' }}
+      TIMEOUT_MIN: ${{ github.event.inputs.timeout_min || '45' }}
       MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb || '4000' }}
       MIN_OUT_MB: ${{ github.event.inputs.min_out_mb || '50' }}
     steps:
@@ -79,7 +92,7 @@ jobs:
         env:
           # ٤٥ ثانية × ٦ فيديو + الصور + الأصوات = أقصر مسار للتوليد. bench.mjs بيكرر
           # المقاطع فالتايم لاين يفضل ٩ دقايق زي ما هو.
-          SEG_SECS: '45'
+          SEG_SECS: ${{ env.SEG_SECS_IN }}
           SEG_BITRATE: '6M'
           # ٧٢٠p بدل ١٠٨٠p: الإنكودينج على الرانر هو اللي بياكل الوقت، والتصدير نفسه
           # لسه ١٠٨٠p. الميديا بتفضل تقيلة (٦ ميجا بِت ريت) والتايم لاين ٩ دقايق.
@@ -139,7 +152,7 @@ jobs:
           } else { Write-Host "مفيش exportsmoke.json" }
           if ($p.ExitCode -ne 0) { throw "التصدير فشل (كود $($p.ExitCode))" }
 
-      - name: تصدير كامل ٩ دقايق + قياسات (heavy — كروم على الرانر)
+      - name: تصدير كامل + قياسات (heavy — كروم على الرانر)
         if: ${{ env.FIXTURE == 'heavy' }}
         shell: bash
         env:
@@ -155,8 +168,12 @@ jobs:
           export GM_OUT="$HEAVY_OUT"
           export GM_PROFILE="$RUNNER_TEMP/heavy-profile"
           if [ -n "${GM_CHROME:-}" ]; then echo "GM_CHROME=$GM_CHROME"; else echo "GM_CHROME مش محدد — السكربت هيدوّر لوحده"; fi
+          # التايم لاين ٣ دقايق في الـCI: كفاية نقيس المشفّر العتادي ومنحنى الرام
+          # والانهيارات، والنسخة الكاملة ٩ دقايق تفضل موجودة للتشغيل اليدوي.
+          export GM_DUR=$(( TIMELINE_MIN * 60 ))
+          echo "التايم لاين: $GM_DUR ثانية"
           START=$(date +%s)
-          node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 540
+          node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 "$GM_DUR"
           END=$(date +%s)
           echo "الزمن الكلي: $(( (END-START)/60 )) دقيقة و$(( (END-START)%60 )) ثانية"
           ls -la "$HEAVY_OUT"
