@@ -3086,7 +3086,9 @@ function drawClip(ctx,c,t,w,h,dt){
   /* كاش لكل كليب في المساحة المحلية، والنسخ جوّه نفس تحويل الكليب —
      فالشكل مطابق للمسار العادي في كل الحالات (انتقال/دوران/زوم). */
   const _bt=t-c.start+(P.off||0);
-  if(!window.__noBgCache){
+  /* خلفيات بتعلّم دالة الرسم بتاعتها fullFps (زي مشهد الحارة المتحرك) بترسم كل
+     فريم بدل كاش نص ثانية، عشان الحركة ما تبانش متقطّعة. */
+  if(!window.__noBgCache&&!(BG[c.kind]&&BG[c.kind][1]&&BG[c.kind][1].fullFps)){
    const bw=Math.max(2,Math.round(w)),bh=Math.max(2,Math.round(h));
    const _bk=c.kind+"|"+(c.pal||0)+"|"+bw+"x"+bh+"|"+Math.floor(_bt*2);
    /* كاش الخلفية لازم يكون كانفاس حقيقي: المشاريع القديمة كانت بتحفظ الكاش نفسه

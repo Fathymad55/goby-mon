@@ -9348,7 +9348,8 @@ var CATS={
  bg:[
   ["soft","ناعم",["blobs","aurora","bokeh","waves"]],
   ["geo","هندسي",["grid","rays","stripes","solid"]],
-  ["d3","3D",["clay"]]
+  ["d3","3D",["clay"]],
+  ["scene","مشهد",["alley_egy"]]
  ],
  shape:[["all","كل الأشكال",null]],
  text:[["all","كل الأنماط",null]],

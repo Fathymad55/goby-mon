@@ -1,62 +1,49 @@
 /* alley_scene.js — يوصّل مشهد الحارة المرسوم بالكود (alley_parallax.js) كخلفية
-   جاهزة: بتظهر في أداة «المشهد» كخلفية تختارها، وبتتضاف كطبقة خلفية على
-   التايم لاين من نفس القائمة. الرسم نفسه من alley_parallax.js زي ما هو
-   (إضاءته وظلاله وبارالاكسه)، والوقت هو وقت الفريم فالمعاينة = التصدير. */
+   جاهزة في مكتبة الخلفيات، وكل حاجة بترسم من نفس الكود: إضاءة وظلال وبارالاكس،
+   وكله دالة في الوقت t، فالمعاينة = التصدير ومفيش أصول صور محتاجة.
+   التسجيل على BG هو اللي بيخلي الخلفية تبان في تاب «خلفيات» (app.js)، وفي فهرس
+   المكتبة والبحث (lib.js)، وفي drawClip وقت المعاينة والتصدير. */
 (function(){
  try{
   if(!window.ALLEYP||typeof ALLEYP.render!=="function")return;
-  const NAME="حارة مصرية (بارالاكس)";
-  /* ALLEYP.render بيرسم على كانفاس (بياخد getContext بنفسه)، ومسار الخلفيات
-     في المحرر بيبعت سياق 2D. فبنرسم على كانفاس واحد بنعيد استخدامه بنفس
-     مقاس الفريم وبعدين نلصقه على السياق. */
-  let _cv=null;
-  const draw=function(c,w,h,t){
+  var NAME="حارة مصرية (بارالاكس)";
+  /* ALLEYP.render بيرسم على كانفاس (بياخد getContext بنفسه)، ومسار الخلفيات في
+     المحرر بيبعت سياق 2D. فبنرسم على كانفاس واحد بنعيد استخدامه بنفس مقاس الفريم
+     وبعدين نلصقه على السياق. */
+  var _cv=null;
+  function draw(c,w,h,t,pal){
    try{
-    const W=Math.max(2,Math.round(w)),H=Math.max(2,Math.round(h));
+    var W=Math.max(2,Math.round(w)),H=Math.max(2,Math.round(h));
+    /* بنرسم بمقاس الفريم نفسه. جرّبنا نرسم على ١٢٨٠×٧٢٠ ونكبّر: التكلفة بتنزل
+       للنص بس حواف الشبابيك والرايات والنخل بتبان ناعمة في التصدير ١٠٨٠p، وده
+       باين جنب أي عنصر تاني في نفس الفريم. فالجودة الأول، والتمن مقاس تحت. */
+    var iw=W,ih=H;
     if(!_cv)_cv=document.createElement("canvas");
-    if(_cv.width!==W||_cv.height!==H){_cv.width=W;_cv.height=H}
-    ALLEYP.render(_cv,{dur:(window.S&&S.dur)||12},t,W,H);
+    if(_cv.width!==iw||_cv.height!==ih){_cv.width=iw;_cv.height=ih}
+    /* البارالاكس بيمشي على طول الكليب، وبحد أدنى ١٢ ثانية عشان المشهد ما يجمّدش
+       بسرعة في مشروع قصير. بعد المدة البان بيثبت والباقي (ناس ودخان وضوء) بيفضل
+       بيتحرك لأن وقته t نفسه. */
+    var dur=Math.max(12,(typeof S!=="undefined"&&S&&S.dur)||12);
+    ALLEYP.render(_cv,{dur:dur},t,iw,ih);
+    tint(_cv.getContext("2d"),iw,ih,pal);
     c.drawImage(_cv,0,0,w,h);
    }catch(e){}
-  };
-  /* طبقة خلفية على التايم لاين: BG بيتقرأ في drawClip وفي قائمة الخلفيات */
-  if(typeof BG!=="undefined"&&BG&&!BG.alley_egy)BG.alley_egy=[NAME,draw];
-  /* خلفية في أداة المشهد: نفس المدخل في مكتبة المشاهد.
-     SBLIB بيتعمل في ملفات المشهد اللي بتتحمّل بعدنا، فبنسجّله تاني بعد
-     ما الصفحة تخلص تحميل (وبعد أول ثانية كمان لو لزم). */
-  const regLib=function(){try{const L=window.SBLIB||(window.SBLIB={BGS:{}});
-    if(!L.BGS)L.BGS={};
-    if(!L.BGS.alley_egy)L.BGS.alley_egy=[NAME,draw]}catch(e){}};
-  /* المكتبة الجديدة (lib.js) بتبني فهرسها من BG وقت organize، فبنطلب منها
-     تعيد بناء الفهرس بعد ما نسجّل الخلفية عشان تبان في «خلفيات» مع باقي
-     الأنواع (المكتبة بتعرض ٤٨ عنصر ووراها زر «عرض المزيد»). */
-  /* فهرس المكتبة (lib.js) بيتعمل قبل ما نسجّل، ومسجّل فيه ٤٨ عنصر بس للخلفيات.
-     فبنعيد بناء الفهرس، وكمان بنتأكد إن بلاطتنا موجودة في الشبكة بعد أي رندر
-     (بنفس استدعاء item/thumb/addClip اللي المكتبة بتستخدمه). */
-  const ensureTile=function(){
+  }
+  /* المشهد ليه باليتته الخاصة (غروب)، ومسار الخلفيات بيعرض كل خلفية بعدد باليتات
+     البرنامج. من غير التلوين ده العشر بلاطات بيطلعوا نفس الصورة بالحرف، وده
+     بيبان غلط في المكتبة. التلوين بيدي كل باليتة مزاج مختلف مع نفس الرسم. */
+  function tint(g,w,h,pal){
    try{
-    if(typeof tab==="undefined"||tab!=="bg")return;
-    const g=document.getElementById("grid");if(!g)return;
-    if([].some.call(g.querySelectorAll(".it"),function(d){return (d.textContent||"").indexOf(NAME)>=0}))return;
-    if(typeof item!=="function"||typeof thumb!=="function"||typeof addClip!=="function")return;
-    const el=item(NAME+" "+(window.PALN?PALN[0]:""),thumb(function(x,s){draw(x,s,s,1.5)}),function(){
-      try{addClip({type:"bg",track:"bg",kind:"alley_egy",pal:0,dur:Math.max(S.defDur||5,S.dur-S.t)})}catch(e){}});
-    if(el)g.appendChild(el);
+    if(!pal||pal.length<3)return;
+    var lg=g.createLinearGradient(0,0,w*.7,h);
+    lg.addColorStop(0,pal[0]);lg.addColorStop(.55,pal[1]);lg.addColorStop(1,pal[2]);
+    g.save();g.globalCompositeOperation="overlay";g.globalAlpha=.42;g.fillStyle=lg;g.fillRect(0,0,w,h);g.restore();
    }catch(e){}
-  };
-  const regAll=function(){
-   regLib();
-   /* المكتبة بتفهرس العناصر من الشبكة نفسها وقت organize، والشبكة كانت
-      اتبنت قبل ما ملفات المشاهد تسجّل بقية أنواع الخلفيات (كان الفهرس بيوقف
-      عند ٤٨ عنصر). فبنعيد بناء الشبكة دلوقتي وبعدها نفهرس. */
-   /* buildGrid نفسه ملفوف في lib.js عشان يعمل organize بعده، فمش بننادي
-      organize تاني — النداء التاني بيفهرس الشبكة المرسومة (٤٨ عنصر) وبيمسح
-      الفهرس الكامل. */
-   try{if(typeof buildGrid==="function")buildGrid()}catch(e){}
-   ensureTile();
-  };
-  regAll();
-  window.addEventListener("load",regAll);
-  setTimeout(regAll,1500);
+  }
+  /* كل خلفية في التطبيق بتترسم من كاش الفريم بتاع drawClip اللي بيتغير مرتين في
+     الثانية. المشهد ده متحرك (ناس بتعدّي ودخان وضوء بيتنفس)، فلو مشي على نفس
+     الكاش هيبان متقطّع. العلامة دي بتخلي drawClip يرسمه كل فريم. */
+  draw.fullFps=true;
+  if(typeof BG!=="undefined"&&BG&&!BG.alley_egy)BG.alley_egy=[NAME,draw];
  }catch(e){}
 })();
