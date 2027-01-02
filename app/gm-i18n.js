@@ -213,7 +213,7 @@
     /* المعالج القديم (b5) بيعمل toggle تاني بعد بتاعنا فيرجّع اللغة — بنشيله */
     if (b.onclick) b.onclick = null;
     var en = curLang() === 'en';
-    var label = en ? 'ع' : 'EN';
+    var label = en ? 'AR' : 'EN';
     var tip = en ? 'Switch to Arabic' : 'التبديل للإنجليزية';
     var span = b.querySelector('.tb-lbl');
     if (span) { if (span.textContent !== label) span.textContent = label; }
