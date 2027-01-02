@@ -1,0 +1,113 @@
+# export-heavy — تصدير كامل طويل على ويندوز حقيقي (يدوي بس)
+#
+# ليه: المشاريع التقيلة (٩ دقايق، ١٠ مسارات، ١٤١ عنصر، ٣٣٨ ميجا ميديا) محدش يقدر
+# يختبرها غير على رانر ويندوز حقيقي — التصدير الكامل بياخد ١٠+ دقايق متواصلة، وكل
+# أمر عند الوكلاء عنده سقف دقايق. الرنر مش عنده سقف زي ده.
+#
+# بيقيس: زمن التصدير الكلي، فريم/ثانية، الرام كل ٣٠ ثانية، نوع المشفّر (عتادي ولا
+# برمجي)، وأي انهيار. ويفشل لو الملف الناتج مش سليم أو الرام عدّت الحد.
+#
+# مش بيشتغل على كل دفعة — workflow_dispatch بس، ومش بيمنع أي إصدار.
+
+name: export-heavy
+
+on:
+  workflow_dispatch:
+    inputs:
+      fixture:
+        description: 'standard = مشروع ٤٤ ثانية في الريبو، heavy = مشروع ٩ دقايق من محور المشاريع التقيلة'
+        type: choice
+        options: [standard, heavy]
+        default: standard
+      timeout_min:
+        description: 'أقصى وقت للتصدير بالدقايق (٤٥ للتقيل، ١٠ للعادي)'
+        default: '45'
+      max_ram_mb:
+        description: 'أقصى رام مسموح (ميجا)'
+        default: '3000'
+      min_out_mb:
+        description: 'أقل حجم مقبول للملف الناتج (ميجا)'
+        default: '20'
+
+permissions:
+  contents: read
+
+jobs:
+  heavy-export:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: تثبيت الاعتماديات
+        run: npm install --no-audit --no-fund
+
+      - name: حزمة مفتوحة (بـffmpeg المشحون)
+        run: node tools/build-win.mjs --dir
+
+      - name: بناء مشروع الاختبار
+        shell: pwsh
+        env:
+          FIXTURE: ${{ github.event.inputs.fixture }}
+        run: |
+          $ff = "resources\ffmpeg\ffmpeg.exe"
+          if (-not (Test-Path $ff)) { throw "مفيش ffmpeg.exe في resources\ffmpeg — البناء مش هيعرف يولّد الوسائط" }
+          $out = Join-Path $env:RUNNER_TEMP "fixture"
+          if ($env:FIXTURE -eq 'heavy') {
+            $gen = "tests\fixtures\heavy-project\make-fixture.mjs"
+            if (-not (Test-Path $gen)) { throw "مشروع الاختبار التقيل مش في الريبو ($gen) — ابعت مجلد gm-heavy من محور المشاريع التقيلة" }
+            node $gen --out $out --ffmpeg $ff
+          } else {
+            node tests\fixtures\export-project\make-fixture.mjs --out $out --ffmpeg $ff
+          }
+          if (-not (Test-Path (Join-Path $out "export-fixture.gobymon"))) { throw "مشروع الاختبار ما اتولّدش في $out" }
+          "FIXTURE_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: تصدير كامل + قياسات
+        shell: pwsh
+        env:
+          TIMEOUT_MIN: ${{ github.event.inputs.timeout_min }}
+          MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb }}
+          MIN_OUT_MB: ${{ github.event.inputs.min_out_mb }}
+        run: |
+          $exe = Get-ChildItem "release\win-unpacked\*.exe" | Where-Object { $_.Name -notlike "unins*" } | Select-Object -First 1
+          if (-not $exe) { throw "مفيش exe في win-unpacked" }
+          $env:GOBY_SMOKE_PROJECT = Join-Path $env:FIXTURE_DIR "export-fixture.gobymon"
+          $env:GOBY_SMOKE_TIMEOUT_MIN = $env:TIMEOUT_MIN
+          $env:GOBY_SMOKE_MAX_RAM_MB = $env:MAX_RAM_MB
+          $env:GOBY_SMOKE_MIN_MB = $env:MIN_OUT_MB
+          Write-Host "بيصدّر: $($exe.FullName) · المشروع: $($env:GOBY_SMOKE_PROJECT)"
+          $sw = [System.Diagnostics.Stopwatch]::StartNew()
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--exportsmoke" -PassThru -Wait
+          $sw.Stop()
+          Write-Host ("الزمن الكلي: {0:N1} دقيقة · كود الخروج: {1}" -f ($sw.Elapsed.TotalMinutes), $p.ExitCode)
+          $json = Join-Path $env:TEMP "goby-exportsmoke\exportsmoke.json"
+          if (Test-Path $json) {
+            $d = Get-Content $json -Raw | ConvertFrom-Json
+            Write-Host "--- ملخص ---"
+            Write-Host ("الحجم: {0:N1} ميجا" -f ($d.export.bytes / 1MB))
+            Write-Host ("المشفّر: {0} ({1}) · فريمات {2} في {3}ث · {4} fps" -f $d.encoder.name, $d.encoder.hw, $d.encoder.frames, $d.encoder.secs, $d.encoder.fps)
+            Write-Host ("الرام: أقصى {0} ميجا من حد {1} · {2} قراية" -f $d.ram.maxMB, $d.ram.limitMB, $d.ram.samples.Count)
+            if ($d.probe) { Write-Host ("الناتج: {0}×{1} · {2}ث" -f $d.probe.width, $d.probe.height, $d.probe.duration) }
+            $ram = ($d.ram.samples | ForEach-Object { "{0}s={1}MB" -f $_.t, $_.mb }) -join ' · '
+            Write-Host ("منحنى الرام: " + $ram)
+            Get-Content $json -Raw | Write-Host
+          } else { Write-Host "مفيش exportsmoke.json — البرنامج ما كتبش تقرير" }
+          $log = Join-Path $env:TEMP "goby-exportsmoke\exportsmoke.log"
+          if (Test-Path $log) { Get-Content $log -Raw | Write-Host }
+          if ($p.ExitCode -ne 0) { throw "التصدير فشل (كود $($p.ExitCode))" }
+
+      - name: رفع التقرير
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-heavy-${{ github.event.inputs.fixture }}-${{ github.run_number }}
+          path: |
+            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/exportsmoke.json
+            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/exportsmoke.log
+            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/*.png
+          if-no-files-found: warn

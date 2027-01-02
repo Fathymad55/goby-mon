@@ -371,8 +371,26 @@ async function runExportSmoke(){
  const dir=esDir();try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
  const log=[];const L=m=>{log.push(new Date().toISOString()+" "+m);try{process.stdout.write("[exportsmoke] "+m+"\n")}catch(_){}};
  const out={startedAt:new Date().toISOString(),app:app.getVersion(),packaged:app.isPackaged,ffmpeg:ffmpegPath(),steps:[],ok:false};
- const done=(code,err)=>{out.ok=code===0;if(err)out.err=err;out.finishedAt=new Date().toISOString();out.log=log.join("\n");esSave(out);L("exit "+code+(err?(" — "+err):""));try{app.exit(code)}catch(_){try{process.exit(code)}catch(__){}}};
- const watchdog=setTimeout(()=>{done(4,"hard timeout (20 min)")},20*60*1000);
+ const done=(code,err)=>{try{clearInterval(ramTimer)}catch(_){}out.ok=code===0;if(err)out.err=err;out.finishedAt=new Date().toISOString();out.log=log.join("\n");esSave(out);L("exit "+code+(err?(" — "+err):""));try{app.exit(code)}catch(_){try{process.exit(code)}catch(__){}}};
+ const TIMEOUT_MIN=Math.max(2,+(process.env.GOBY_SMOKE_TIMEOUT_MIN||20));
+ const MAXRAM=Math.max(200,+(process.env.GOBY_SMOKE_MAX_RAM_MB||3000));
+ const watchdog=setTimeout(()=>{done(4,"hard timeout ("+TIMEOUT_MIN+" min)")},TIMEOUT_MIN*60*1000);
+ /* الرام بتتسجّل كل ٣٠ ثانية من عدّاد العمليات نفسه (main + renderer + GPU)،
+    وده اللي بيجاوب على سؤال «هل الرام بتتراكم على تصدير طويل». */
+ out.ram={samples:[],maxMB:0,limitMB:MAXRAM};
+ const ramT0=Date.now();
+ const ramTimer=setInterval(()=>{
+  try{
+   const a=app.getAppMetrics()||[];
+   let kb=0;for(const m of a){kb+=((m.memory&&m.memory.workingSetSize)||0)}
+   const mb=Math.round(kb/1024);
+   out.ram.samples.push({t:Math.round((Date.now()-ramT0)/1000),mb});
+   if(mb>out.ram.maxMB)out.ram.maxMB=mb;
+  }catch(_){}
+ },30000);
+ /* انهيار الصفحة أثناء التصدير = فشل فوري، مش استنى الـtimeout */
+ let crashed=null;
+ try{win.webContents.on("render-process-gone",(e,det)=>{crashed=det||{reason:"gone"};L("!! render-process-gone "+JSON.stringify(crashed))})}catch(_){}
  const MINMB=Math.max(0.01,+(process.env.GOBY_SMOKE_MIN_MB||20));
  const MUL=Math.max(25,Math.min(100,Math.round(+(process.env.GOBY_SMOKE_MUL||100))));
  const dst=path.join(dir,"smoke-out.mp4");
@@ -505,18 +523,28 @@ async function runExportSmoke(){
   const el=Math.round((Date.now()-t0)/1000);
   if(el%20<2)L("T+"+el+"s exporting="+(s&&s.exporting)+" st="+String(s&&s.st||"").slice(0,80));
   if(s&&!s.exporting&&(s.last||s.err))break;
-  if(Date.now()-t0>15*60*1000){out.steps.push({step:"export",ok:false,err:"timeout"});done(7,"التصدير ما خلصش في ١٥ دقيقة");clearTimeout(watchdog);return}
+  if(crashed){out.steps.push({step:"export",ok:false,err:"crash"});done(14,"الصفحة انهارت أثناء التصدير: "+JSON.stringify(crashed));clearTimeout(watchdog);return}
+  if(Date.now()-t0>TIMEOUT_MIN*60*1000){out.steps.push({step:"export",ok:false,err:"timeout"});done(7,"التصدير ما خلصش في "+TIMEOUT_MIN+" دقيقة");clearTimeout(watchdog);return}
  }
  const bytes=(()=>{try{return fs.statSync(dst).size}catch(_){return 0}})();
  out.export={bytes,ok:bytes>MINMB*1024*1024,last:last&&last.last,status:last&&last.st,errBox:last&&last.err};
  out.steps.push({step:"export",ok:out.export.ok,bytes});
+ /* المشفّر: عتادي ولا برمجي — ده أهم رقم في المشاريع التقيلة */
+ try{
+  const ex=(last&&last.last)||{};
+  out.encoder={hw:!!ex.hw,name:ex.hwName||null,codec:ex.codec||null,frames:ex.frames||null,secs:ex.secs||null,
+   fps:ex.secs&&ex.frames?Math.round(ex.frames/ex.secs*10)/10:null};
+ }catch(_){}
  L("التصدير: "+bytes+" بايت · الحالة: "+String(last&&last.st||"").slice(0,120));
+ L("المشفّر: "+JSON.stringify(out.encoder||{}));
+ L("الرام: أقصى "+out.ram.maxMB+" ميجا من حد "+MAXRAM+" (" +out.ram.samples.length+" قراية)");
  /* اللقطة التانية على نتيجة التصدير نفسها: نافذة التصدير طويلة، فبننزّل لسطر الحالة */
  try{await win.webContents.executeJavaScript("(()=>{const d=document.getElementById('exSt');if(d&&d.scrollIntoView)d.scrollIntoView({block:'center'});})()",true)}catch(_){}
  await new Promise(r=>setTimeout(r,500));
  const shot2=await esShot("exportsmoke-2-done");
  out.shots=(out.shots||[]).concat([shot2]);
  if(!out.export.ok){done(8,"الملف مش موجود أو أصغر من "+MINMB+" ميجا ("+bytes+" بايت)");clearTimeout(watchdog);return}
+ if(out.ram.maxMB>MAXRAM){done(15,"الرام عدّت الحد: "+out.ram.maxMB+" ميجا (الحد "+MAXRAM+")");clearTimeout(watchdog);return}
 
  /* ---- ٦) فحص الناتج بـffmpeg: صورة + صوت + مدة + مقاس + فريمات مش سودا + صوت مش ساكت ---- */
  const ffRun=argv=>new Promise(res=>{
