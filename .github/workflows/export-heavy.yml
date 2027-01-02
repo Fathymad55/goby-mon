@@ -75,7 +75,12 @@ jobs:
         if: ${{ env.FIXTURE == 'heavy' }}
         # الحد ده مقصود: التوليد المفروض يخلص في دقايق. لو علّق، نفشل بسرعة
         # بدل ما ناكل ساعة من الـjob قبل ما نقيس أي حاجة.
-        timeout-minutes: 12
+        timeout-minutes: 8
+        env:
+          # ٤٥ ثانية × ٦ فيديو + الصور + الأصوات = أقصر مسار للتوليد. bench.mjs بيكرر
+          # المقاطع فالتايم لاين يفضل ٩ دقايق زي ما هو.
+          SEG_SECS: '45'
+          SEG_BITRATE: '6M'
         shell: bash
         run: |
           set -euo pipefail

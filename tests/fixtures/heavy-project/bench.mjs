@@ -155,15 +155,27 @@ function buildProject() {
     'تايم لاين كبير','معاينة سريعة','تصدير كامل','قياس الرام','حفظ تلقائي','استرجاع بعد انهيار'];
   let n = 0;
   const add = (c) => { try { addClip(c, false); n++; } catch (e) { console.warn('addClip fail', e && e.message); } };
-  vids.forEach((m, i) => add({ type: 'media', track: 4, el: m.el, file: m.file, name: m.name, start: i * 90, dur: 90,
-    trIn: i ? trs[i % trs.length] : 'none', trOut: trs[(i + 3) % trs.length], trD: .6,
-    p: { fit: 'cover', in: 0, vol: 0, x: .5, y: .5 } }));
+  // مدة المقطع من المصدر نفسه، والتايم لاين يفضل ٥٤٠ ثانية مهما كانت مدة الميديا:
+  // لو المصدر اتولّد أقصر (SEG_SECS أصغر) بنكرر المقاطع بالتتابع لحد آخر التايم لاين.
+  const srcDur = (m) => {
+    const d = (m && m.el && isFinite(m.el.duration) && m.el.duration > 0) ? m.el.duration : (m && m.dur > 0 ? m.dur : 90);
+    return Math.max(5, Math.round(d));
+  };
+  for (let i = 0, st = 0; vids.length && st < DUR; i++, st += srcDur(vids[i % vids.length])) {
+    const m = vids[i % vids.length], d = Math.min(srcDur(m), DUR - st);
+    add({ type: 'media', track: 4, el: m.el, file: m.file, name: m.name, start: st, dur: d,
+      trIn: i ? trs[i % trs.length] : 'none', trOut: trs[(i + 3) % trs.length], trD: .6,
+      p: { fit: 'cover', in: 0, vol: 0, x: .5, y: .5 } });
+  }
   imgs.forEach((m, i) => add({ type: 'media', track: 5, el: m.el, file: m.file, name: m.name, start: i * 36, dur: 36,
     trIn: 'fade', trOut: 'fade', trD: .5,
     p: { fit: 'cover', kb: true, sc: .42, x: i % 2 ? .26 : .74, y: .34, vol: 0 } }));
-  vids.forEach((m, i) => add({ type: 'media', track: 6, el: m.el, file: m.file, name: m.name, start: i * 90 + 15, dur: 45,
-    trIn: 'fade', trOut: 'fade', trD: .4,
-    p: { fit: 'cover', sc: .34, x: .78, y: .74, vol: 0 } }));
+  for (let i = 0, st = 15; vids.length && st < DUR; i++, st += srcDur(vids[i % vids.length])) {
+    const m = vids[i % vids.length], d = Math.min(Math.round(srcDur(m) / 2), DUR - st);
+    add({ type: 'media', track: 6, el: m.el, file: m.file, name: m.name, start: st, dur: d,
+      trIn: 'fade', trOut: 'fade', trD: .4,
+      p: { fit: 'cover', sc: .34, x: .78, y: .74, vol: 0 } });
+  }
   for (let i = 0; i < 60; i++) add({ type: 'text', track: 2, start: i * 9, dur: 9,
     text: ar[i % ar.length] + ' — ' + (i + 1),
     p: { size: 64, x: .5, y: .86, col: '#ffffff', al: 'center', anim: 'fadeUp', animD: .3, stroke: '#000000aa', sw: .05 } });
