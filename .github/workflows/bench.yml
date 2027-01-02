@@ -5,15 +5,17 @@ name: bench
 # لو رقم اتدهور أكتر من الحد في bench/thresholds.json الـjob بيفشل.
 on:
   push:
-    branches: [main]
+    # merged-ui17 هو الفرع اللي بنعمل عليه الإصدارات (main مش بنلمسه)، فمن غيره
+    # الـworkflow ده ما كانش هيشتغل ولا مرة.
+    branches: [main, merged-ui17]
   pull_request:
   workflow_dispatch:
     inputs:
       source:
-        description: 'docs = الصفحة المنشورة في الريبو، build = بناء جديد من .src/goby-src.zip'
-        default: docs
+        description: 'app = مجلد التطبيق في الريبو (الافتراضي)، build = بناء من .src/goby-src.zip لو موجود'
+        default: app
         type: choice
-        options: [docs, build]
+        options: [app, build]
 
 jobs:
   bench:
@@ -45,10 +47,11 @@ jobs:
 
       - name: PERF-BENCH
         run: |
-          if [ "${{ github.event.inputs.source }}" = "build" ]; then
+          # التطبيق في الريبو ده تحت app/ (مفيش docs/)، والسكربت بيدوّر على index.html.
+          if [ "${{ github.event.inputs.source }}" = "build" ] && [ -f .src/goby-src.zip ]; then
             node tools/bench.mjs --root .src/work/build
           else
-            node tools/bench.mjs --root docs
+            node tools/bench.mjs --root app
           fi
 
       - name: رفع النتيجة
