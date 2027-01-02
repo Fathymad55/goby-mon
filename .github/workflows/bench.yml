@@ -46,12 +46,25 @@ jobs:
           node build.mjs
 
       - name: PERF-BENCH
+        shell: bash
         run: |
           # التطبيق في الريبو ده تحت app/ (مفيش docs/)، والسكربت بيدوّر على index.html.
           if [ "${{ github.event.inputs.source }}" = "build" ] && [ -f .src/goby-src.zip ]; then
-            node tools/bench.mjs --root .src/work/build --repeat 5
+            ROOT_ARG=".src/work/build"
           else
-            node tools/bench.mjs --root app --repeat 5
+            ROOT_ARG="app"
+          fi
+          set +e
+          node tools/bench.mjs --root "$ROOT_ARG" --repeat 5 > /tmp/bench.txt 2>&1
+          RC=$?
+          set -e
+          cat /tmp/bench.txt
+          { echo '### PERF-BENCH'; echo ''; echo '```'; cat /tmp/bench.txt; echo '```'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          if [ "$RC" -ne 0 ]; then
+            # سطر الفشل بيتحول لـannotation — اللوج محتاج تسجيل دخول، الـannotation لأ.
+            BAD=$(grep -E '✗|FAIL|فشل' /tmp/bench.txt | head -6 | tr '\n' '|')
+            echo "::error title=PERF-BENCH::${BAD:-فشل بدون سطر واضح — شوف الـsummary}"
+            exit "$RC"
           fi
 
       - name: رفع النتيجة
