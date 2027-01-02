@@ -273,7 +273,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const tImp = Date.now();
     const input = await p.$('#file');
     await input.uploadFile(...FILES);
-    await p.waitForFunction('(window.S && S.media && S.media.length >= 24)', { timeout: 900000 });
+    /* العدد من قائمة الملفات نفسها: كان مكتوب ٢٤ ثابت، ولما قلّلنا الفيديوهات
+       لـ٣ (٢١ ملف) الاستيراد كان بيستنى ١٥ دقيقة وبعدها يفشل. */
+    await p.waitForFunction('(window.S && S.media && S.media.length >= ' + FILES.length + ')', { timeout: 900000 });
     const importMs = Date.now() - tImp;
     const build = await p.evaluate(BUILD_FN) && await p.evaluate((d) => buildProject(d), DUR);
     return { importMs, build };

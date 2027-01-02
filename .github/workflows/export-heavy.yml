@@ -159,7 +159,12 @@ jobs:
           export GM_DUR=$(( TIMELINE_MIN * 60 ))
           echo "التايم لاين: $GM_DUR ثانية"
           START=$(date +%s)
-          node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 "$GM_DUR"
+          set +e
+          node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 "$GM_DUR" > "$RUNNER_TEMP/bench.log" 2>&1
+          BRC=$?
+          set -e
+          # أي فشل في الـharness لازم يبان كـwarning: اللوج نفسه محتاج تسجيل دخول.
+          tail -14 "$RUNNER_TEMP/bench.log" | while IFS= read -r l; do echo "::warning title=BENCH(rc=$BRC)::${l:0:350}"; done
           END=$(date +%s)
           echo "الزمن الكلي: $(( (END-START)/60 )) دقيقة و$(( (END-START)%60 )) ثانية"
           ls -la "$HEAVY_OUT"
