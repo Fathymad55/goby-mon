@@ -122,8 +122,9 @@ function ramStop() {
   return { first: v[0], peak: Math.max(...v), last: v[v.length - 1], samples: v.length, firstThird: avg(v.slice(0, k)), lastThird: avg(v.slice(-k)) };
 }
 
+const NVID = Math.max(1, +(ENV.GM_VID || 6));
 const FILES = [
-  ...Array.from({ length: 6 }, (_, i) => path.join(MEDIA, `v${i + 1}.mp4`)),
+  ...Array.from({ length: NVID }, (_, i) => path.join(MEDIA, `v${i + 1}.mp4`)),
   ...Array.from({ length: 15 }, (_, i) => path.join(MEDIA, `img${i + 1}.png`)),
   path.join(MEDIA, 'music.mp3'), path.join(MEDIA, 'voice.mp3'), path.join(MEDIA, 'sting.mp3')
 ];
@@ -148,7 +149,8 @@ function buildProject(DURIN) {
   ];
   S.tid = 10;
   const by = {}; (S.media || []).forEach(m => { by[m.name] = m; });
-  const vids = ['v1.mp4','v2.mp4','v3.mp4','v4.mp4','v5.mp4','v6.mp4'].map(n => by[n]).filter(Boolean);
+  const vids = Object.keys(by).filter(n => /^v\d+\.mp4$/.test(n))
+    .sort((a, b) => parseInt(a.slice(1)) - parseInt(b.slice(1))).map(n => by[n]);
   const imgs = Object.keys(by).filter(n => /^img\d+\.png$/.test(n)).sort((a,b)=>parseInt(a.slice(3))-parseInt(b.slice(3))).map(n => by[n]);
   const music = by['music.mp3'], voice = by['voice.mp3'], sting = by['sting.mp3'];
   const trs = ['fade','wipeR','slideL','zoomIn','iris','glitch','blindsH','actionWipe','mosaic','swing'];

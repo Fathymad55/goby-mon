@@ -94,6 +94,9 @@ jobs:
           # المقاطع فالتايم لاين يفضل ٩ دقايق زي ما هو.
           SEG_SECS: ${{ env.SEG_SECS_IN }}
           SEG_BITRATE: '6M'
+          # ٣ فيديوهات بس: التوليد على الرانر هو العنق. bench.mjs بيكرر المصادر
+          # فالتايم لاين يفضل مغطّى بالكامل.
+          VID_COUNT: '3'
           # ٧٢٠p بدل ١٠٨٠p: الإنكودينج على الرانر هو اللي بياكل الوقت، والتصدير نفسه
           # لسه ١٠٨٠p. الميديا بتفضل تقيلة (٦ ميجا بِت ريت) والتايم لاين ٩ دقايق.
           SEG_SIZE: '1280x720'
@@ -165,6 +168,7 @@ jobs:
           mkdir -p "$HEAVY_OUT"
           export GM_APP="$GITHUB_WORKSPACE/app"
           export GM_MEDIA="$HEAVY_MEDIA"
+          export GM_VID=3
           export GM_OUT="$HEAVY_OUT"
           export GM_PROFILE="$RUNNER_TEMP/heavy-profile"
           if [ -n "${GM_CHROME:-}" ]; then echo "GM_CHROME=$GM_CHROME"; else echo "GM_CHROME مش محدد — السكربت هيدوّر لوحده"; fi
