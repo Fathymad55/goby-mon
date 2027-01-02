@@ -1833,6 +1833,17 @@ function renderPerf(){
  row(g,"مسار ترميز التصدير",selBox([["auto","تلقائي — البرنامج يختار"],["max","أقصى تسريع عتاد"],["off","برمجي فقط"]],mode,function(v){
   try{PERF.setGpu(v);toast(v==="max"?"التصدير هيطلب عتاد":v==="off"?"التصدير برمجي":"التصدير تلقائي")}catch(e){}
  }));
+ /* بروكسي المعاينة: نسخة فيديو خفيفة وقت التشغيل بس. مكانه هنا لأن المستخدم لازم
+    يلاقيه من غير ما يدوّر في مكتبة الوسائط، والتصدير مايتأثرش بيه أبدًا. */
+ row(g,"بروكسي المعاينة وقت التشغيل",(function(){
+  var on=true;try{on=!(window.PXY&&PXY.auto===false)}catch(e){}
+  var b=sbtn(on?"مفتوح":"مقفول",function(){
+   on=!on;try{if(window.PXY)PXY.setAuto(on)}catch(e){}
+   b.textContent=on?"مفتوح":"مقفول";b.classList.toggle("on",on);
+   try{toast(on?"بروكسي المعاينة شغال — وقت التشغيل بس":"بروكسي المعاينة مقفول — المعاينة بالأصل")}catch(e){}
+  },false);
+  b.classList.toggle("on",on);return b})());
+ note(g,"البروكسي نسخة فيديو خفيفة (عرض 480) بتستخدم وقت التشغيل بس. أول ما التشغيل يقف المعاينة ترجع للأصل في نفس الفريم، والتصدير بيستخدم الأصلي دايماً.");
  try{PERF.probeGPU().then(function(o){
   gBox.innerHTML="";
   kv(gBox,"كرت الشاشة",o.renderer||"مش مقروء");
