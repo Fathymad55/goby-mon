@@ -109,7 +109,14 @@ jobs:
             echo "الـRelease موجود — بنرفع عليه بـ--clobber"
           else
             echo "بنعمل الـRelease $TAG مرة واحدة"
-            gh release create "$TAG" --title "$VER" --notes "Goby mon $VER" --verify-tag
+            # ملاحظات الإصدار بتيجي من RELEASE-NOTES.md عشان المستخدم يعرف يحدّث ليه.
+            NOTES_FILE=$(find . -maxdepth 1 -name 'RELEASE-NOTES.md' | head -1)
+            if [ -n "$NOTES_FILE" ]; then
+              echo "ملاحظات الإصدار من: $NOTES_FILE"
+              gh release create "$TAG" --title "$VER" --notes-file "$NOTES_FILE" --verify-tag
+            else
+              gh release create "$TAG" --title "$VER" --notes "Goby mon $VER" --verify-tag
+            fi
           fi
           gh release upload "$TAG" "$SETUP" "$LATEST" "${MAPS[@]}" --clobber
           echo "✔ أصول التحديث على الـRelease:"
