@@ -4102,11 +4102,15 @@ window.GM_I18N_RULES = [
   'هيصدّر الفيديو الأول وبعدها يلفّه كمشروع كاميرتازيا': 'It will export the video first, then wrap it as a Camtasia project',
   'وضع إعادة التوقيت اتوقف': 'Retiming mode stopped',
   'وضع المونتاج: التايم لاين تحت، اسحب وقص وقصّ حر': 'Edit mode: the timeline is below, drag, cut and trim freely',
+  /* لوحة التعليق الصوتي (narr17) */
+  'راجع قبل ما ينزل': 'Review before it lands',
+  'مجاني بالكامل: مفيش مفتاح ولا حساب ولا تسجيل. بيشتغل جوّه تطبيق ويندوز لأن الصفحة لوحدها ممنوع عليها تقرا الصوت من الخدمة دي.': 'Completely free: no key, no account, no sign-up. It runs inside the Windows app because the page alone is not allowed to read the voice from this service.',
   };
   for (var k in ADD) { if (!P[k]) P[k] = [k, ADD[k]]; }
   var R = window.GM_I18N_RULES || (window.GM_I18N_RULES = []);
   var EXTRA = [
   ['.pj-u', 'ث', 's'],
+  ['^هيتحط عند (.+)$', 'هيتحط عند $1', 'Will be placed at $1'],
   ['^LUT اتضاف: (.*)$', 'LUT اتضاف: $1', 'LUT added: $1'],
   ['^WAV للمسار: (.*)$', 'WAV للمسار: $1', 'WAV for track: $1'],
   ['^آخر نسخة: (.*)$', 'آخر نسخة: $1', 'Latest version: $1'],
