@@ -11,16 +11,11 @@
 # المستخدم بكتير. النسخة الكاملة ٩ دقايق بتشتغل يدوي: timeline_min=9 وseg_secs=90.
 #
 # مش بيشتغل على كل دفعة — workflow_dispatch بس، ومش بيمنع أي إصدار.
-# (تشغيل تاني لنفس الكوميت عشان نفصل تقلّب الرانر عن أي تراجع حقيقي.)
 
 name: export-heavy
 
 on:
-  # مؤقت: دفعة واحدة عند تعديل الملف ده، عشان نقيس زمن التصدير على نسخة معيّنة.
-  # بيتشال بعد ما الأرقام تطلع ويرجع workflow_dispatch بس.
-  push:
-    branches: [merged-ui17]
-    paths: ['.github/workflows/export-heavy.yml']
+  # workflow_dispatch بس: مش بيشتغل على كل دفعة ومش بيمنع أي إصدار.
   workflow_dispatch:
     inputs:
       fixture:
