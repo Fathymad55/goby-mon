@@ -49,9 +49,9 @@ jobs:
         run: |
           # التطبيق في الريبو ده تحت app/ (مفيش docs/)، والسكربت بيدوّر على index.html.
           if [ "${{ github.event.inputs.source }}" = "build" ] && [ -f .src/goby-src.zip ]; then
-            node tools/bench.mjs --root .src/work/build
+            node tools/bench.mjs --root .src/work/build --repeat 5
           else
-            node tools/bench.mjs --root app
+            node tools/bench.mjs --root app --repeat 5
           fi
 
       - name: رفع النتيجة

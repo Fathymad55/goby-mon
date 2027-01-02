@@ -1,12 +1,12 @@
 {
-  "_comment": "حد التدهور لكل مقياس: نفشل لو الوسيط زاد عن baseline×(1+pct) + floor. الحدود دي نسخة أولى، متسابة واسعة شوية عشان تأرجح الماكينة المشغولة (تأرجح حقيقي اتقاس: ٢٪–٤٠٪ حسب المقياس). بعد أول قياسين على CI (رنر فاضي، أقل تأرجح) قرّبها لـ١.٥–٢ ضعف التأرجح.",
-  "metrics": {
-    "openMs": { "pct": 0.35, "floor": 250, "label": "فتح التطبيق (ms)" },
-    "buildMs": { "pct": 0.30, "floor": 60, "label": "بناء التايم لاين (ms)" },
-    "rebuildMs": { "pct": 0.25, "floor": 10, "label": "إعادة البناء (ms)" },
-    "playLongTaskMs": { "pct": 0.40, "floor": 150, "label": "long tasks بعد play (ms)" },
-    "playP95FrameMs": { "pct": 0.30, "floor": 15, "label": "فريم p95 أثناء play (ms)" },
-    "ramMb": { "pct": 0.40, "floor": 150, "label": "الرام بعد دقيقة (MB)" },
-    "heapMb": { "pct": 0.40, "floor": 30, "label": "JS heap بعد دقيقة (MB)" }
-  }
+ "_comment": "حد التدهور لكل مقياس: نفشل لو الوسيط زاد عن baseline×(1+pct) + floor. الحدود دي مبنية على التأرجح الحقيقي المقاس على CI (run 53237789995، ٣ جولات، chromium 130): openMs ±47٪ · build ±13٪ · rebuild ±12٪ · longtask ±5.6٪ · p95 ±0.6٪ · ram ±0.4٪ · heap ±4.5٪. القاعدة: pct = ١.٥–٢ ضعف التأرجح، وfloor بيمسك المقاييس اللي تأرجحها شبه صفر عشان فرق بسيط ميفشّلش الـCI.",
+ "metrics": {
+  "openMs": { "pct": 0.70, "floor": 250, "label": "فتح التطبيق (ms)" },
+  "buildMs": { "pct": 0.25, "floor": 20, "label": "بناء التايم لاين (ms)" },
+  "rebuildMs": { "pct": 0.25, "floor": 8, "label": "إعادة البناء (ms)" },
+  "playLongTaskMs": { "pct": 0.20, "floor": 30, "label": "long tasks بعد play (ms)" },
+  "playP95FrameMs": { "pct": 0.15, "floor": 5, "label": "فريم p95 أثناء play (ms)" },
+  "ramMb": { "pct": 0.12, "floor": 60, "label": "الرام بعد دقيقة (MB)" },
+  "heapMb": { "pct": 0.20, "floor": 15, "label": "JS heap بعد دقيقة (MB)" }
+ }
 }

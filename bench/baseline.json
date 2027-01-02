@@ -1,17 +1,17 @@
 {
-  "format": "goby-perf-baseline",
-  "v": 1,
-  "date": "2027-01-02T02:39:00.000Z",
-  "version": "0.99.470",
-  "commit": "386d79c",
-  "note": "وسيط قياسات مشروع القياس على docs/ 0.99.470 (chromium 159، 1280×720، ٩١ كليب، play 5s، رام عند 60s). مش أرقام مطلقة — المرجع للمقارنة بين الإصدارات.",
-  "metrics": {
-    "openMs": { "median": 746, "values": [710, 710, 737, 738, 754, 780, 792, 1094] },
-    "buildMs": { "median": 275, "values": [258.3, 264.7, 269.9, 271, 272.2, 291.3, 296.7, 301.4] },
-    "rebuildMs": { "median": 24, "values": [23.2, 23.7, 23.9, 23.9, 24, 24.2, 24.9, 24.9] },
-    "playLongTaskMs": { "median": 1090, "values": [1060, 1119] },
-    "playP95FrameMs": { "median": 150, "values": [133.3, 150, 166.6] },
-    "ramMb": { "median": 967, "values": [812.5, 1121.6] },
-    "heapMb": { "median": 74.6, "values": [64.8, 84.3] }
-  }
+ "format": "goby-perf-baseline",
+ "v": 1,
+ "date": "2027-01-02T02:50:00.000Z",
+ "version": "0.99.503",
+ "commit": "6b1f7a8",
+ "note": "الأساس بقى قياس CI الحقيقي: run 53237789995 على merged-ui17 (0.99.503، chromium 130، ٣ جولات، ١٢٨٠×٧٢٠، ٩١ كليب، play 5s، رام عند 60s). الأرقام القديمة (0.99.470 على ماكينة تانية) اتشالت — مفيش مقارنة بين ماكينتين. أي رقم جديد بيتقارن بالأساس ده على نفس الرنر.",
+ "metrics": {
+  "openMs": { "median": 549, "spreadPct": 47.2, "values": [549] },
+  "buildMs": { "median": 35.8, "spreadPct": 13.1, "values": [35.8] },
+  "rebuildMs": { "median": 18.9, "spreadPct": 12.2, "values": [18.9] },
+  "playLongTaskMs": { "median": 71, "spreadPct": 5.6, "values": [71] },
+  "playP95FrameMs": { "median": 16.8, "spreadPct": 0.6, "values": [16.8] },
+  "ramMb": { "median": 625.7, "spreadPct": 0.4, "values": [625.7] },
+  "heapMb": { "median": 46.2, "spreadPct": 4.5, "values": [46.2] }
+ }
 }
