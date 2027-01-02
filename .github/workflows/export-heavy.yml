@@ -12,6 +12,11 @@
 name: export-heavy
 
 on:
+  # مؤقت: دفعة واحدة بس عند تعديل الملف ده — عشان نشغّله من غير توكن.
+  # بيتشال بعد أول تشغيل ونرجع لـworkflow_dispatch لوحده.
+  push:
+    branches: [merged-ui17]
+    paths: ['.github/workflows/export-heavy.yml']
   workflow_dispatch:
     inputs:
       fixture:
@@ -36,6 +41,12 @@ jobs:
   heavy-export:
     runs-on: windows-latest
     timeout-minutes: 120
+    env:
+      # من غير مدخلات (تشغيل بالـpush) الافتراضي هو المشروع التقيل.
+      FIXTURE: ${{ github.event.inputs.fixture || 'heavy' }}
+      TIMEOUT_MIN: ${{ github.event.inputs.timeout_min || '60' }}
+      MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb || '4000' }}
+      MIN_OUT_MB: ${{ github.event.inputs.min_out_mb || '50' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +61,7 @@ jobs:
         run: node tools/build-win.mjs --dir
 
       - name: بناء مشروع الاختبار (standard)
-        if: ${{ github.event.inputs.fixture != 'heavy' }}
+        if: ${{ env.FIXTURE != 'heavy' }}
         shell: pwsh
         run: |
           $ff = "resources\ffmpeg\ffmpeg.exe"
@@ -61,7 +72,7 @@ jobs:
           "FIXTURE_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: توليد ميديا المشروع التقيل (heavy)
-        if: ${{ github.event.inputs.fixture == 'heavy' }}
+        if: ${{ env.FIXTURE == 'heavy' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -82,12 +93,12 @@ jobs:
           echo "HEAVY_OUT=$RUNNER_TEMP/heavy-out" >> "$GITHUB_ENV"
 
       - name: تصدير كامل + قياسات (standard — البرنامج المتغلّف)
-        if: ${{ github.event.inputs.fixture != 'heavy' }}
+        if: ${{ env.FIXTURE != 'heavy' }}
         shell: pwsh
         env:
-          TIMEOUT_MIN: ${{ github.event.inputs.timeout_min }}
-          MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb }}
-          MIN_OUT_MB: ${{ github.event.inputs.min_out_mb }}
+          TIMEOUT_MIN: ${{ env.TIMEOUT_MIN }}
+          MAX_RAM_MB: ${{ env.MAX_RAM_MB }}
+          MIN_OUT_MB: ${{ env.MIN_OUT_MB }}
         run: |
           $exe = Get-ChildItem "release\win-unpacked\*.exe" | Where-Object { $_.Name -notlike "unins*" } | Select-Object -First 1
           if (-not $exe) { throw "مفيش exe في win-unpacked" }
@@ -111,11 +122,11 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "التصدير فشل (كود $($p.ExitCode))" }
 
       - name: تصدير كامل ٩ دقايق + قياسات (heavy — كروم على الرانر)
-        if: ${{ github.event.inputs.fixture == 'heavy' }}
+        if: ${{ env.FIXTURE == 'heavy' }}
         shell: bash
         env:
-          TIMEOUT_MIN: ${{ github.event.inputs.timeout_min }}
-          MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb }}
+          TIMEOUT_MIN: ${{ env.TIMEOUT_MIN }}
+          MAX_RAM_MB: ${{ env.MAX_RAM_MB }}
         run: |
           set -euo pipefail
           # bench.mjs بيشغّل التطبيق في كروم حقيقي على الرانر (الرانر عنده Chrome مثبّت)،
@@ -138,7 +149,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: export-heavy-${{ github.event.inputs.fixture }}-${{ github.run_number }}
+          name: export-heavy-${{ env.FIXTURE }}-${{ github.run_number }}
           path: |
             ${{ runner.temp }}/goby-exportsmoke/exportsmoke.json
             ${{ runner.temp }}/goby-exportsmoke/exportsmoke.log
