@@ -4876,14 +4876,22 @@ try{const b=document.getElementById("exSt");if(b)b.textContent="تهيئة: تف
    if(performance.now()-__st0<18000)return;
    const b=document.getElementById("exSt");
    /* لو فيه سؤال مفتوح قبل التصدير (زي «آخر المشروع فاضي») التصدير مستني إجابتك — مش واقف */
-   if(document.getElementById("egB0")){if(b)b.textContent="التصدير مستني إجابتك على سؤال قبل البدء — اختار من النافذة اللي فوق";return}
+   if(window.__EXPGUARD_PENDING||document.getElementById("egB0")){if(b)b.textContent="التصدير مستني إجابتك على سؤال قبل البدء — اختار من النافذة اللي فوق";return}
    if(b)b.textContent="التصدير واقف في التهيئة من أكتر من ١٨ ثانية — مفيش تقدّم. اضغط «إلغاء» وجرب: تصدير أقصر، أو استبدال الفيديو بملف أصغر، أو إعادة تحميل الصفحة.";
    try{toast("التصدير واقف في التهيئة — شوف رسالة نافذة التصدير")}catch(e){}
    window.__EXPSTALL=1;
  }catch(e){}},18000);
  let __ses=null;
-try{__ses=await Promise.race([expStart(norm),new Promise(r=>setTimeout(()=>r("__stall"),45000))])}finally{clearTimeout(__wd)} console.log('[EXP] after expStart');
- if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير ما قدرش يبدأ (تهيئة طويلة) — اتلغى. جرّب مشروع أقصر أو ملف أصغر.";throw new Error("export start timeout")}
+/* مهلة التهيئة ٤٥ ثانية — بس مش وهي واقفة مستنية إجابة المستخدم: السؤال اللي قبل
+    التصدير («آخر المشروع فاضي») مش تعليق، ورمي «export start timeout» وقتها كان
+    بيقول للمستخدم إن التصدير فشل وهو لسه مستني ضغطة منه. طول ما فيه سؤال مفتوح
+    المهلة بتستنى معاه، وبعد ما يجاوب (أو يخلص العدّاد) بتكمل عدّها عادي. */
+ const __stallP=new Promise(r=>{const __t0=performance.now();const tick=()=>{const left=45000-(performance.now()-__t0);
+   if(left>0){setTimeout(tick,Math.min(left,300));return}
+   if(window.__EXPGUARD_PENDING){setTimeout(tick,300);return}
+   r("__stall")};tick()});
+try{__ses=await Promise.race([expStart(norm),__stallP])}finally{clearTimeout(__wd)} console.log('[EXP] after expStart');
+ if(__ses==="__stall"){window.__EXPSTALL=1;const b=document.getElementById("exSt");if(b)b.textContent="التصدير واقف في التهيئة من غير تقدّم — مفيش ملف اتحفظ. جرّب مشروع أقصر أو ملف أصغر، أو أعد تحميل الصفحة.";throw new Error("export start stalled")}
  EXPSESS=__ses;if(!EXPSESS)return false;
  try{return await expRun(EXPSESS)}
  catch(e){
