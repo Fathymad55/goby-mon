@@ -103,7 +103,7 @@ function createWin(){
        ويخلي الفتحة الجاية تقول «اترجّع آخر مشروع» وهو مشروع المستخدم. */
     const grab=win.webContents.executeJavaScript(
       "(window.__gmSnapshot&&window.__gmSnapshot())||null",true);
-    Promise.race([grab.then(t=>{if(t&&!autoWrite(t))logLine("autosave-close-failed",{bytes:String(t).length})}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
+    Promise.race([grab.then(t=>{const r=t?autoWrite(t):null;if(r&&!r.ok)logLine("autosave-close-failed",{bytes:String(t).length,err:r.err})}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
       .then(done,done);
   });
   win.on("closed",()=>{win=null});
@@ -814,17 +814,19 @@ ipcMain.handle("proj-save-as",guarded(async(e,{text,data,name})=>{
    End Task، انقطاع كهربا) بيضيّع الشغل. هنا بنكتب نفس المشروع في ملف حقيقي
    جوّه userData، بكتابة ذرّية (tmp ثم rename) عشان الملف ميتبقاش نصه مكتوب. */
 function autoFile(){return path.join(app.getPath("userData"),"autosave.gobymon")}
+/* بترجّع {ok} بدل boolean: «مفيش حاجة تتكتب» (نص قصير أو مشروع تجريبي) مش
+   فشل، ومينفعش يظهر للمستخدم شارة حمرا عليها. الفشل الحقيقي بس هو ok:false. */
 function autoWrite(text){
  try{
-  if(!text||text.length<64)return false;
+  if(!text||text.length<64)return {ok:true,skipped:true,why:"short"};
   /* شبكة أمان تانية على مستوى البيانات: لو النسخة نفسها معلّمة demo، مش
      بنكتبها. القاعدة الأصلية في __gmSnapshot، ودي بتمنع أي مستدعي جديد. */
-  try{const j=JSON.parse(text);if(j&&j.demo)return false}catch(e){}
+  try{const j=JSON.parse(text);if(j&&j.demo)return {ok:true,skipped:true,why:"demo"}}catch(e){}
   const f=autoFile(),tmp=f+".tmp";
   fs.writeFileSync(tmp,text);
   fs.renameSync(tmp,f);
-  return true;
- }catch(e){return false}
+  return {ok:true};
+ }catch(e){return {ok:false,err:String(e&&e.message||e)}}
 }
 /* قراءة متزامنة للـpreload قبل أي سكربت في الصفحة */
 ipcMain.on("gm-autosave-read",(e)=>{
@@ -832,7 +834,7 @@ ipcMain.on("gm-autosave-read",(e)=>{
  try{const f=autoFile();if(fs.existsSync(f)){text=fs.readFileSync(f,"utf8");ts=fs.statSync(f).mtimeMs}}catch(err){}
  try{e.returnValue={path:autoFile(),text,ts}}catch(err){}
 });
-ipcMain.handle("gm-autosave-write",(e,{text}={})=>({ok:autoWrite(text),path:autoFile()}));
+ipcMain.handle("gm-autosave-write",(e,{text}={})=>({...autoWrite(text),path:autoFile()}));
 
 ipcMain.handle("proj-save-to",guarded(async(e,{text,data,path:p})=>{
  try{

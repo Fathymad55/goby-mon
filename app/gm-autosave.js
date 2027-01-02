@@ -26,24 +26,74 @@
      أول ما الفشل يبدأ — مش كل ٢٫٥ ثانية. */
   var HKEY="gmSaveHealth", failing={}, toldOnce={};
   function isEn(){try{return typeof window.isEn==="function"?!!isEn():/^en/i.test(document.documentElement.lang||"")}catch(e){return false}}
+  /* الشارة بتقعد في الشريط العلوي جنب مؤشر الاتصال (يمين الشريط)، مش في نصه:
+     في النص كانت بتغطي أيقونات. لو المساحة ضاقت لدرجة إنها اتقصّت، بترجع لصف
+     تحت التولبار على اليمين — باينة برضه ومن غير ما تخفي حاجة. */
   function badge(){
     var el=document.getElementById(HKEY); if(el)return el;
     if(!document.body)return null;
-    el=document.createElement("div"); el.id=HKEY; el.setAttribute("role","status");
-    el.style.cssText="position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9800;background:#7f1d1d;color:#fff;border:1px solid #f87171;border-radius:999px;padding:5px 14px;font:12px/1.6 inherit;display:flex;align-items:center;gap:8px;direction:rtl;box-shadow:0 3px 14px #0008;pointer-events:none";
-    document.body.appendChild(el); return el;
+    el=document.createElement("span"); el.id=HKEY; el.setAttribute("role","status");
+    el.style.cssText="display:inline-flex;align-items:center;gap:6px;background:#7f1d1d;color:#fff;border:1px solid #f87171;border-radius:999px;padding:2px 10px;font:11px/1.6 inherit;direction:rtl;vertical-align:middle;margin-inline-end:6px;flex:0 0 auto;white-space:nowrap;max-width:min(42vw,420px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;z-index:9800";
+    var conn=document.getElementById("conn"), brand=document.getElementById("brand");
+    if(conn&&conn.parentNode)conn.parentNode.insertBefore(el,conn);
+    else if(brand)brand.appendChild(el);
+    else document.body.appendChild(el);
+    return el;
+  }
+  /* هل الشريط بقى مزنوق بسبب الشارة؟ بنقيس أزرار التولبار نفسها: أي زرار خرج
+     من حدود الشريط (شمال أو يمين) معناه إننا واخدين مساحة حد تاني. */
+  function crowded(){
+    try{
+      var top=document.getElementById("top"); if(!top)return false;
+      var W=window.innerWidth;
+      var bs=top.querySelectorAll("button");
+      for(var i=0;i<bs.length;i++){
+        var r=bs[i].getBoundingClientRect();
+        if(r.width<1)continue;
+        if(r.left<-0.5||r.right>W+0.5)return true;
+      }
+      return false;
+    }catch(e){return false}
+  }
+  function toBar(el){
+    el.style.position=""; el.style.top=""; el.style.right=""; el.style.left="";
+    el.style.boxShadow=""; el.style.maxWidth="min(42vw,420px)";
+  }
+  function toBelow(el){
+    el.style.position="fixed"; el.style.top="46px"; el.style.right="10px";
+    el.style.left="auto"; el.style.margin="0"; el.style.boxShadow="0 3px 14px #0008";
+    el.style.maxWidth="min(86vw,560px)";
+  }
+  /* الترتيب: جنب مؤشر الاتصال بالنص الكامل → لو زنق الشريط، نفس المكان بنص
+     قصير → لو لسه زانق، صف تحت التولبار على اليمين. الشارة باينة في التلاتة. */
+  function place(el,full,short){
+    var inBar=!!(el.parentNode&&el.parentNode.id==="brand");
+    el.textContent=full;
+    if(inBar&&!crowded())return "bar-full";
+    el.textContent=short;
+    if(inBar&&!crowded())return "bar-short";
+    /* أضيق حالة: علامة بس في الشريط — باينة، ومش واخدة مساحة حد. النص الكامل
+       في title. لو حتى دي زنقت الشريط، بننزل لصف تحت التولبار. */
+    el.textContent="⚠";
+    if(inBar&&!crowded())return "bar-icon";
+    toBelow(el);
+    el.textContent=full;
+    return "below";
   }
   function paint(){
     var bad=Object.keys(failing).filter(function(k){return failing[k]});
     var el=document.getElementById(HKEY);
     if(!bad.length){if(el)el.remove();return}
     var disk=bad.indexOf("disk")>=0;
-    var t=isEn()?(disk?"⚠ Saving is failing — your work is NOT saved to disk":"⚠ Saving is failing — your work is NOT saved in the project store")
-               :(disk?"⚠ الحفظ مش شغال — الشغل مش محفوظ على القرص":"⚠ الحفظ مش شغال — الشغل مش محفوظ في مخزن المشاريع");
+    var full=isEn()?(disk?"⚠ Saving is failing — your work is NOT saved to disk":"⚠ Saving is failing — your work is NOT saved in the project store")
+                  :(disk?"⚠ الحفظ مش شغال — الشغل مش محفوظ على القرص":"⚠ الحفظ مش شغال — الشغل مش محفوظ في مخزن المشاريع");
+    var short=isEn()?"⚠ Not saving":"⚠ الحفظ مش شغال";
     el=badge(); if(!el)return;
-    el.textContent=t;
+    if(el.parentNode&&el.parentNode.id!=="brand")toBar(el);
+    place(el,full,short);
     el.title=isEn()?"Check free space and folder permissions":"اتأكد من المساحة الفاضية وصلاحيات المجلد";
   }
+  try{window.addEventListener("resize",function(){try{if(document.getElementById(HKEY))paint()}catch(e){}})}catch(e){}
   function report(src,ok){
     src=String(src||"disk");
     if(ok){ if(failing[src]){delete failing[src];toldOnce[src]=0;paint()} return }
