@@ -64,6 +64,27 @@ const CAM3=(()=>{
   const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1],Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
   const Sc=[w,0,0,0, 0,h,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, +(tx||0),+(ty||0),z,1];
   return mul(new Float32Array(Tm),mul(new Float32Array(Ry),mul(new Float32Array(Rx),new Float32Array(Sc))))}
+ /* ===== ثبات المقاس (proj) — الطبقة تزحلق بعمقها ومقاسها على الشاشة ما يتغيّرش =====
+    التعويض القديم كان بيقيس عرض الحافة السفلية بعد الدوران (scrW) ويقسم عليه،
+    فالدوران كان بيتحوّل تكبير/تصغير: ٢٠٠ → ٧٥ → ٧ بكسل، وكل عمق بيطلع بمقاس مختلف.
+    الصح: الطبقة تفضل موازية للكادر (أساس الكاميرا نفسها = billboard)، والمقاس يتعوّض
+    بنسبة العمق في مركزها بس (w1/w0) — العمق لوحده، مش الدوران ولا الميل.
+    النتيجة: الطبقة بتزحلق بعمقها (parallax حقيقي) وحجمها ثابت في كل الزوايا،
+    وطبقة العمق صفر بتفضل بمقاسها بالظبط لأن نسبة العمق عندها = ١.
+    الدوران الذاتي (rx/ry) بيفضل شغال، بس متعلّق بالكادر مش بالكاميرا. */
+ function projMatrix(vp,w,h,z,rx,ry,x3,y3,sc3){
+  const VP=vp.VP,V=vp.V,dep=(px,py,pz)=>VP[3]*px+VP[7]*py+VP[11]*pz+VP[15];
+  const w0=dep(x3,y3,0),w1=dep(x3,y3,z);
+  if(!(w0>1e-3)||!(w1>1e-3))return null;          /* مركز الطبقة ورا الكاميرا — نسيب المصفوفة العادية */
+  const k=Math.max(.05,Math.min(20,w1/w0));
+  /* أساس الكاميرا في العالم = منقول مصفوفة العرض (أعمدة V[0..2] يمين، V[4..6] فوق، V[8..10] -قدام) */
+  const Rc=new Float32Array([V[0],V[4],V[8],0, V[1],V[5],V[9],0, V[2],V[6],V[10],0, 0,0,0,1]);
+  const cx=Math.cos(rx*R),sx=Math.sin(rx*R),cy=Math.cos(ry*R),sy=Math.sin(ry*R);
+  const Rx=[1,0,0,0, 0,cx,sx,0, 0,-sx,cx,0, 0,0,0,1],Ry=[cy,0,-sy,0, 0,1,0,0, sy,0,cy,0, 0,0,0,1];
+  const Sc=[w*k*sc3,0,0,0, 0,h*k*sc3,0,0, 0,0,1,0, 0,0,0,1],Tm=[1,0,0,0, 0,1,0,0, 0,0,1,0, x3,y3,z,1];
+  return mul(new Float32Array(Tm),mul(Rc,mul(new Float32Array(Ry),mul(new Float32Array(Rx),new Float32Array(Sc)))));
+ }
+
  /* زوايا المستوى بعد الإسقاط في إحداثيات NDC (الكادر من -1 لـ1). */
  const quadOfV=(M,vpX)=>{const a=mul(vpX.VP,M);
   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
@@ -120,7 +141,12 @@ const CAM3=(()=>{
    if(kk>k)k=kk}
   return k};
  /* الطبقة بتغطي الكادر في وضعها الأساسي (كاميرا محايدة، عمق صفر)؟ العنصر الصغير لأ. */
- const isCoverClip=(c,P,w,h)=>{const sc3=sc3of(P),x3=+(P.x3||0),y3=+(P.y3||0);
+ const isCoverClip=(c,P,w,h)=>{
+  /* التغطية (أوفرسكان) لطبقة محتواها بيغطي الكادر فعلًا: خلفية أو ميديا أو مشهد ستوديو.
+     قبل كده أي كليب مستواه بمقاس الكادر كان بيتعامل كطبقة تغطية — حتى النص والشكل
+     اللي محتواهم صغير جوّه المستوى — فكانوا بيتكبّروا مع لفّة الكاميرا بدل ما يزحلقوا. */
+  const ty=(c&&c.type)||"";if(ty!=="media"&&ty!=="bg"&&ty!=="studio")return false;
+  const sc3=sc3of(P),x3=+(P.x3||0),y3=+(P.y3||0);
   return coversFrame(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3),viewProj(NEUT,w,h))};
  const covTimes=c=>{const t0=+c.start||0,t1=t0+(+c.dur||1);let ts=[t0,t1];
   try{for(const k of KS()){const kt=+k.t;if(kt>t0&&kt<t1)ts.push(kt)}}catch(e){}
@@ -280,12 +306,6 @@ const CAM3=(()=>{
   const aim=nrm([(+cm.tx||0)-LP[0],(+cm.ty||0)-LP[1],(+cm.tz||0)-LP[2]]);
   const coneD=Math.max(1,Math.min(90,+cm.lcone||90)), noCone=coneD>=89.5;
   const lci=noCone?-2:Math.cos(Math.min(coneD,coneD*.72)*R), lco=noCone?-3:Math.cos(coneD*R);
-  const scrW=M=>{const a=mul(vp.VP,M);
-   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
-   const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
-  const scrH=M=>{const a=mul(vp.VP,M);
-   const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
-   const p1=pj(-.5,-.5),p2=pj(-.5,.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0};
   const items=list.map((c,i)=>{const P=frag(c,t),tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr)),z=(P.z3||0)+(nT-ti)*.02;
    /* مقاس وموضع كل طبقة في العالم: sc3 (مقاس) وx3/y3 (إزاحة أفقية/رأسية بوحدات الكادر) */
    const sc3=(P.sc3==null||!isFinite(+P.sc3)||+P.sc3<=0)?1:+P.sc3, x3=+(P.x3||0), y3=+(P.y3||0);
@@ -295,8 +315,7 @@ const CAM3=(()=>{
       بتفضل ناعمة من غير تقطيع في المقاس، والكورنرات ما بتفضاش في أي فريم. */
    {const kq=covK(c,P,w,h);
     if(kq>1.0005)M=model(w*kq*sc3,h*kq*sc3,z,P.rx||0,P.ry||0,x3,y3);
-    else if(proj&&Math.abs(z)>1){const r0=scrW(model(w*sc3,h*sc3,0,P.rx||0,P.ry||0,x3,y3)),r1=scrW(M);
-     if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,P.rx||0,P.ry||0,x3,y3)}}}
+    else if(proj){const M2=projMatrix(vp,w,h,z,P.rx||0,P.ry||0,x3,y3,sc3);if(M2)M=M2}}
    const mv=mul(vp.V,M),depth=mv[14];LASTM.set(c.id,M);return{c,M,depth,op:tr&&tr.op!==undefined?tr.op:1,P,z}}).sort((a,b)=>a.depth-b.depth);
   /* التركيز بيتحسب بعد ما الطبقات اتجمعت: القرار على الكليب الأقرب لنقطة التصويب */
   const fz=focusZ(cm,items).z;
@@ -615,11 +634,6 @@ const CAM3=(()=>{
     قسمة المنظور، وتكبير التغطية (covK) بيكبّر اللي بيغطي الكادر. من غير الرقمين
     دول مركز العنصر بيتحسب في مكان غير اللي بيترسم فيه — والكاميرا كانت تصوّب
     على نقطة قريبة منه بدل ما العنصر يقع في النص بالظبط. */
- function scrWof(cm,w,h,M){
-  const a=mul(viewProj(cm,w,h).VP,M);
-  const pj=(x,y)=>{const Wp=a[3]*x+a[7]*y+a[15];if(!isFinite(Wp)||Math.abs(Wp)<1e-6)return null;return[(a[0]*x+a[4]*y+a[12])/Wp,(a[1]*x+a[5]*y+a[13])/Wp]};
-  const p1=pj(-.5,-.5),p2=pj(.5,-.5);return (p1&&p2)?Math.hypot(p2[0]-p1[0],p2[1]-p1[1]):0;
- }
  function renderM(c,t){
   const P=(c&&c.p)||{},w=Math.max(2,+S.w||1080),h=Math.max(2,+S.h||1920),cm=at(t==null?S.t:t);
   const nT=S.tracks.length,tr=S.tracks.find(x=>x.id===c.track),ti=Math.max(0,S.tracks.indexOf(tr));
@@ -628,9 +642,8 @@ const CAM3=(()=>{
   let M=model(w*sc3,h*sc3,z,rx,ry,x3,y3);
   const kq=covK(c,P,w,h);
   if(kq>1.0005)M=model(w*kq*sc3,h*kq*sc3,z,rx,ry,x3,y3);
-  else if((+cm.proj||0)>=.5&&Math.abs(z)>1){
-   const r0=scrWof(cm,w,h,model(w*sc3,h*sc3,0,rx,ry,x3,y3)),r1=scrWof(cm,w,h,M);
-   if(r1>1e-4&&r0>1e-4){const k=Math.max(.05,Math.min(20,r0/r1));M=model(w*k*sc3,h*k*sc3,z,rx,ry,x3,y3)}
+  else if((+cm.proj||0)>=.5){
+   const M2=projMatrix(viewProj(cm,w,h),w,h,z,rx,ry,x3,y3,sc3);if(M2)M=M2;
   }
   return M;
  }

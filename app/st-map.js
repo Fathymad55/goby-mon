@@ -47,6 +47,43 @@
  const hasStops=p=>p.mode!=="place"&&Array.isArray(p.stops)&&p.stops.filter(s=>s.lon!=null&&s.lat!=null).length>=2;
  function ptsOf(p){if(hasStops(p))return p.stops.filter(s=>s.lon!=null&&s.lat!=null).map(s=>({lat:s.lat,lon:s.lon,n:s.name||s.q||""}));return parse(p.route)}
  function dense(pts){/* قطع مستقيمة حقيقية (دائرة عظمى) بين المحطات */const o=[pts[0]],G=window.GEOX;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];const g=G?G.gc([a.lon,a.lat],[b.lon,b.lat]):null;if(g&&g.length>2){for(let j=1;j<g.length;j++)o.push({lat:g[j][1],lon:g[j][0],n:j===g.length-1?b.n:"",st:j===g.length-1?i:-1})}else o.push(Object.assign({st:i},b))}o[0].st=0;return o}
+ /* مكان كارت المسافة: الكارت كان قاعد على H*.03 فوق خريطة المسار وبيغطي أعلى الكادر
+    وطرف المدينة في المسارات القصيرة. دلوقتي بنحسب المنطقة اللي المسار والمحطات واخدينها
+    بالبكسل، وبنختار أول مكان من ستة (فوق/تحت × نص/شمال/يمين) مش بيتقاطع معاها؛
+    لو كلهم بيتقاطعوا بناخد اللي تقاطعه أقل. الإزاحة اليدوية (cardDx/cardDy) بتتضاف
+    بعد كده زي ما هي، فالسلايدر لسه شغال. */
+ function mapCardPos(W,H,cw,ch,seg){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const s of (seg||[])){
+   if(!s)continue;const px=+s[0],py=+s[1];if(!isFinite(px)||!isFinite(py))continue;
+   if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;
+  }
+  if(x1<x0){x0=0;x1=0;y0=0;y1=0}
+  /* هامش بيسيب مكان أسماء المحطات (بتترسم فوق النقط) والمركبة */
+  const padX=W*.05,padY=W*.06;
+  const R=[x0-padX,y0-padY,x1+padX,y1+padY];
+  const M=W*.025, SMIN=.5;   /* أقل تصغير مقروء */
+  const at=(cx,cy,sc)=>{                  /* مكان الكارت بمقاس مصغّر، مربوطة بالركن */
+   const w=cw*sc,h=ch*sc;
+   let x=cx==="c"?(W-w)/2:cx==="l"?M:W-w-M;
+   let y=cy==="t"?M:H-h-M;
+   return [x,y,sc];
+  };
+  const CORNERS=[["c","t"],["l","t"],["r","t"],["c","b"],["l","b"],["r","b"]];
+  const ov=r=>{const w=Math.min(r[0]+cw*r[2],R[2])-Math.max(r[0],R[0]),h=Math.min(r[1]+ch*r[2],R[3])-Math.max(r[1],R[1]);return (w>0&&h>0)?w*h:0};
+  /* ١) مقاس كامل في مكان فاضي؟  ٢) إلّا أصغر مقاس لسه فاضي  ٣) إلّا الأقل تقاطع */
+  for(const [cx,cy] of CORNERS){const r=at(cx,cy,1);if(ov(r)<=0)return {x:r[0],y:r[1],s:1}}
+  let best=null,bestS=0;
+  for(let i=0;i<=10;i++){
+   const sc=1-(1-SMIN)*i/10;
+   for(const [cx,cy] of CORNERS){const r=at(cx,cy,sc);if(ov(r)<=0&&sc>bestS){bestS=sc;best={x:r[0],y:r[1],s:sc}}}
+   if(best)break;
+  }
+  if(best)return best;
+  let bo=Infinity,br=null;
+  for(const [cx,cy] of CORNERS){const r=at(cx,cy,SMIN),o=ov(r);if(o<bo){bo=o;br=r}}
+  return {x:br[0],y:br[1],s:br[2]};
+ }
  function render(cv,p,t){
   const x=cv.getContext("2d"),W=cv.width,H=cv.height,NEW=hasStops(p)||(p.mode==="place"&&p.place&&p.place.lon!=null);
   x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);x.globalAlpha=1;x.setLineDash([]);x.shadowColor="transparent";x.textAlign="left";
@@ -162,7 +199,7 @@
   // عدّاد المسافة (خط مستقيم / دائرة عظمى)
   if(NEW&&!PL&&p.cnt!=="off"&&window.GEOX&&(p.cnt!=="sec"||t<=(p.cntSec||5))){const G=window.GEOX;let tot=0,run=0;const real=pts0;const cum=[0];for(let i=1;i<real.length;i++){const d=G.hav([real[i-1].lon,real[i-1].lat],[real[i].lon,real[i].lat]);tot+=d;cum.push(tot)}
    run=tot*prog;const kmh=VV.kmh;const hrs=kmh?run/kmh:0;const hh=Math.floor(hrs),mm=Math.round((hrs-hh)*60);
-   const cw=W*.9,ch=W*.2,cx0=(W-cw)/2,cy0=H*.03;x.save();{const cs=Math.max(.4,Math.min(2.2,p.cardS||1)),pxC=W/2,pyC=cy0+ch/2;x.translate(pxC+(p.cardDx||0)*W,pyC+(p.cardDy||0)*H);x.scale(cs,cs);x.translate(-pxC,-pyC)}x.direction="rtl";x.fillStyle="rgba(14,22,34,.92)";x.strokeStyle="#2b3d54";x.lineWidth=2;x.beginPath();x.roundRect(cx0,cy0,cw,ch,W*.02);x.fill();x.stroke();
+   const cw=W*.9,ch=W*.2;const _sp=(seg||[]).map(q=>toPx(q[0],q[1]));try{_sp.push(toPx(carX,carY))}catch(e){}const _cc=mapCardPos(W,H,cw,ch,_sp);const cx0=_cc.x,cy0=_cc.y;x.save();{const cs=Math.max(.4,Math.min(2.2,p.cardS||1))*_cc.s;x.translate(cx0+(p.cardDx||0)*W,cy0+(p.cardDy||0)*H);x.scale(cs,cs);x.translate(-cx0,-cy0)}x.direction="rtl";x.fillStyle="rgba(14,22,34,.92)";x.strokeStyle="#2b3d54";x.lineWidth=2;x.beginPath();x.roundRect(cx0,cy0,cw,ch,W*.02);x.fill();x.stroke();
    x.textAlign="center";x.textBaseline="middle";x.fillStyle="#ffc442";x.font="800 "+Math.round(W*.085)+"px Cairo,Tajawal,sans-serif";x.fillText(G.AR(run)+" كم",W/2,cy0+ch*.38);
    x.fillStyle="#9fb0c3";x.font="600 "+Math.round(W*.028)+"px Cairo,Tajawal,sans-serif";
    x.fillText("مسافة خط مستقيم (دائرة عظمى) • الإجمالي "+G.AR(tot)+" كم"+(kmh?" • زمن تقديري "+G.AR(hh)+" س "+G.AR(mm)+" د (بسرعة "+VV.n+")":""),W/2,cy0+ch*.78,cw*.94);x.restore()}
