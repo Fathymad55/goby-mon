@@ -19,3 +19,8 @@ bash tests/fixtures/heavy-project/gen_media.sh
 GM_APP=$PWD/app GM_MEDIA=$PWD/tests/fixtures/heavy-project/media \
 GM_OUT=/tmp/heavy-out node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 540
 ```
+
+## مهم: التصدير مش reproducible بالبايت
+
+نفس المشروع ونفس الكود، تصديرين → ملفين مختلفين. فالمقارنة هنا على الأرقام
+(زمن، فريم/ثانية، رام، وجود صورة وصوت) مش على md5 أو مساواة حجم.
