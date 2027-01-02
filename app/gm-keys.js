@@ -542,15 +542,41 @@
         return c.toDataURL('image/jpeg', .6);
       } catch (e) { return ''; }
     }
+    /* أسماء الميديا اللي في الحالة: من مكتبة الوسائط + من العناصر نفسها.
+       قبل كده كانت بتتاخد من S.media بس، ولو النسخة اتاخدت قبل ما الميديا
+       تتحمّل (بعد فتح مشروع أو استرجاع) كانت بتتحفظ بقائمة فاضية — والرجوع
+       ليها بيفقد ربط الميديا. */
+    function mediaNames(o) {
+      var names = [], seen = {};
+      function add(n) { if (!n) return; n = String(n); if (seen[n]) return; seen[n] = 1; names.push(n) }
+      try { ((ST().media) || []).forEach(function (m) { add(m && m.name) }) } catch (e) {}
+      (o.clips || []).forEach(function (c) {
+        if (!c) return;
+        if (c.mediaName) add(c.mediaName);
+        if ((c.type === 'media' || c.type === 'audio') && c.name) add(c.name);
+        if (c.type === 'studio' && c.st && c.st.params && c.st.params.img) add(c.st.params.img);
+      });
+      return names;
+    }
+    function needsMedia(o) {
+      return (o.clips || []).some(function (c) {
+        if (!c) return false;
+        if (c.type === 'media' || c.type === 'audio') return true;
+        return c.type === 'studio' && !!(c.st && c.st.params && c.st.params.img);
+      });
+    }
     function save(kind, label) {
       var p = P(); if (!p) return Promise.resolve(null);
       var o = HIST.snapObj(); if (!o) return Promise.resolve(null);
       if (kind === 'auto' && !(o.clips || []).length) return Promise.resolve(null);
+      var names = mediaNames(o);
+      /* مشروع فيه ميديا والميديا لسه ما اتحمّلتش: مناخدش نسخة ناقصة، نستنى الدورة الجاية */
+      if (needsMedia(o) && !names.length) return Promise.resolve(null);
       var rec = {
         id: 'ver:' + Date.now() + ':' + Math.random().toString(36).slice(2, 7),
         prof: p.profId(), name: label || '', kind: kind || 'auto', ts: Date.now(),
         json: JSON.stringify(o), w: o.w, h: o.h, dur: o.dur, clips: (o.clips || []).length,
-        media: (o.m || []).map(function (n) { return { name: n }; }), th: thumb()
+        media: names.map(function (n) { return { name: n }; }), th: thumb()
       };
       busy = true;
       if (LOG.length > 100) LOG.shift();
@@ -608,10 +634,12 @@
     function liveSave() {
       var p = P(); if (!p) return Promise.resolve(null);
       var o = HIST.snapObj(); if (!o) return Promise.resolve(null);
+      var names = mediaNames(o);
+      if (needsMedia(o) && !names.length) return Promise.resolve(null);
       var rec = {
         id: LIVE, prof: p.profId(), name: 'آخر حالة', kind: 'auto', ts: Date.now(),
         json: JSON.stringify(o), w: o.w, h: o.h, dur: o.dur, clips: (o.clips || []).length,
-        media: (o.m || []).map(function (n) { return { name: n }; }), th: thumb()
+        media: names.map(function (n) { return { name: n }; }), th: thumb()
       };
       try {
         var raw = G('ser');
@@ -638,7 +666,7 @@
       var o;
       try { o = JSON.parse(rec.json); } catch (e) { say('النسخة دي تالفة'); return Promise.resolve(false); }
       return save('pre', 'قبل استرجاع نسخة').then(function () {
-        var p = P(), want = o.m || [], have = (ST().media || []).map(function (m) { return m.name; });
+        var p = P(), want = (o.m && o.m.length) ? o.m : mediaNames(o), have = (ST().media || []).map(function (m) { return m.name; });
         var need = want.filter(function (n) { return have.indexOf(n) < 0; });
         var prep = (need.length && p && p.mediaByName) ? p.mediaByName(need).catch(function () {}) : Promise.resolve();
         return prep.then(function () {

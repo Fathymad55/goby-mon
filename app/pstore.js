@@ -201,7 +201,9 @@
  // ---- حفظ تلقائي ----
  const AUTO=()=>"auto:"+profId();
  let autoBusy=false;
- async function autoSave(){if(autoBusy||!S.clips.length||!profId())return false;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true});return true}catch(e){return false}finally{autoBusy=false}}
+ /* فشل الحفظ التلقائي في المخزن (مساحة، معاملة فشلت) كان بيرجع false وخلاص —
+    نفس الصمت اللي كان في الكتابة على القرص. بنبلّغ نفس الحارس. */
+ async function autoSave(){if(autoBusy||!S.clips.length||!profId())return false;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true});try{window.__gmSaveHealth&&__gmSaveHealth.report("store",true)}catch(e){}return true}catch(e){try{window.__gmSaveHealth&&__gmSaveHealth.report("store",false)}catch(x){}return false}finally{autoBusy=false}}
  /* بصمة وقت الحفظ التلقائي في IndexedDB — عشان نقارنها بحفظ localStorage
     ونسترجع الأحدث، مش الأول اللي يلاقيه. */
  async function autoTs(){try{await migrate()}catch(e){}try{const r=await get("projects",AUTO());return (r&&+r.ts)||0}catch(e){return 0}}
@@ -246,9 +248,12 @@
  let panel=null;
  async function paint(){if(!panel)return;
   L=(await list()).filter(p=>p.id.startsWith("p:")).sort((a,b)=>b.ts-a.ts),B=(await list()).filter(p=>p.id.startsWith("bak:")).sort((a,b)=>b.ts-a.ts),A=await get("projects",AUTO());
+  /* نسخ الشغل (ver:) كانت متخزنة في نفس المخزن بس مش معروضة هنا خالص، فالمستخدم
+     ما كانش يشوفها ولا يعرف إنها موجودة. بنعرضها في قسم لوحدها. */
+  V=(await list()).filter(p=>String(p.id).indexOf("ver:")===0).sort((a,b)=>b.ts-a.ts);
   let est="";try{const e=await navigator.storage.estimate();est=" • مساحة مستخدمة "+(e.usage/1048576).toFixed(0)+" MB من "+(e.quota/1048576).toFixed(0)+" MB"}catch(e){}
-  const row=(p,bak)=>`<div class="ds-row" style="display:flex;gap:6px;align-items:center;margin:6px 0">${p.th?`<img src="${p.th}" style="width:44px;border-radius:6px;background:#000">`:""}<div style="flex:1;min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(bak?(p.label||p.name):p.name)}</div><div style="font-size:11px;color:var(--mu)">${new Date(p.ts).toLocaleString("ar-EG")} • ${p.clips||0} عنصر • ${(p.media||[]).length} ملف</div></div>
-   <button class="ds-btn" data-o="${p.id}">${bak?"استرجاع":"فتح"}</button>${bak?"":`<button class="ds-btn" data-c="${p.id}">نسخ</button>`}<button class="ds-btn" data-d="${p.id}">حذف</button></div>`;
+  const row=(p,bak,ver)=>`<div class="ds-row" style="display:flex;gap:6px;align-items:center;margin:6px 0">${p.th?`<img src="${p.th}" style="width:44px;border-radius:6px;background:#000">`:""}<div style="flex:1;min-width:0"><div style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(ver?(p.id==="ver:live"?"آخر حالة":(p.name||"نسخة")):(bak?(p.label||p.name):p.name))}</div><div style="font-size:11px;color:var(--mu)">${new Date(p.ts).toLocaleString("ar-EG")} • ${p.clips||0} عنصر • ${(p.media||[]).length} ملف</div></div>
+   <button class="ds-btn" ${ver?`data-v="${p.id}"`:`data-o="${p.id}"`}>${(bak||ver)?"استرجاع":"فتح"}</button>${(bak||ver)?"":`<button class="ds-btn" data-c="${p.id}">نسخ</button>`}<button class="ds-btn" data-d="${p.id}">حذف</button></div>`;
   const miss=(PS.missing||[]).filter(n=>!S.media.some(m=>m.name===n));
   panel.innerHTML=`<div class="ds-card" style="min-width:min(520px,92vw);max-height:80vh;overflow:auto"><div class="ds-hd"><b>المشاريع</b><button class="ds-btn" id="psX" style="margin-inline-start:auto">إغلاق</button></div>
   <p class="ds-note" style="margin:4px 0">كل المشاريع محفوظة على الجهاز ده بس (من غير حساب ولا سيرفر).${est}</p>
@@ -259,6 +264,7 @@
   <div style="margin:0 0 8px"><button class="ds-btn" id="psDemo" style="font-size:11px;padding:2px 8px;opacity:.75" title="يفتح المشروع التجريبي اللي بيشرح البرنامج">المشروع التجريبي</button></div>
   <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
   ${A&&A.clips>0?`<label class="ds-lab">الحفظ التلقائي</label>${row(Object.assign({},A,{name:"حفظ تلقائي"}),true)}`:""}
+  <label class="ds-lab" style="margin-top:8px">نسخ الشغل التلقائية (${V.length})</label><p class="ds-note" style="margin:0 0 4px">نسخة حية بعد كل تعديل + نسخة كل دقيقة</p>${V.length?V.slice(0,20).map(p=>row(p,true,true)).join(""):'<p class="ds-note">مفيش نسخ شغل بعد.</p>'}
   <label class="ds-lab" style="margin-top:8px">نسخ احتياطية تلقائية (قبل الفتح / مشروع جديد / الكتابة فوق)</label>${B.length?B.map(p=>row(p,true)).join(""):'<p class="ds-note">مفيش نسخ بعد.</p>'}</div>`;
   const q=s=>panel.querySelector(s),nm=()=>q("#psName").value;
   const act=fn=>async e=>{try{await fn(e)}catch(x){toast(x.message||"فشلت العملية")}paint()};
@@ -273,6 +279,11 @@
   q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"»"+((r.fixed&&r.fixed.length)?" — كان ناقص ("+r.fixed.join(" + ")+") واتصلّح":"")+" (اتضاف للمشاريع، افتحه من القائمة)")});
   const rl=q("#psRelink");if(rl)rl.onclick=()=>{const i=$("#file");if(i)i.click()};
   panel.querySelectorAll("[data-o]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.o);if(r)await openRec(r)}));
+  /* استرجاع نسخة شغل: بيمر على VER.restore عشان يربط الميديا بالاسم قبل ما يطبّق */
+  panel.querySelectorAll("[data-v]").forEach(b=>b.onclick=act(async()=>{
+   const r=(await list()).find(x=>x.id===b.dataset.v);if(!r)return;
+   const v=window.GMKEYS&&GMKEYS.versions;
+   if(v&&v.restore)await v.restore(r);else await openRec(r,true);}));
   panel.querySelectorAll("[data-c]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.c);if(!r)return;await put("projects",Object.assign({},r,{id:"p:"+uid(),name:r.name+" (نسخة)",ts:Date.now()}))}));
   panel.querySelectorAll("[data-d]").forEach(b=>b.onclick=act(async()=>{if(!confirm("حذف نهائي؟ (مشروع واحد بس)"))return;await del("projects",b.dataset.d);if(b.dataset.d===cur.id){cur.id=null}}))}
  function openPanel(){if(panel){close();return}panel=document.createElement("div");panel.id="psPanel";panel.style.cssText="position:fixed;inset:0;z-index:9000;background:#000a;display:flex;align-items:center;justify-content:center";

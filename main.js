@@ -103,12 +103,28 @@ function createWin(){
        ويخلي الفتحة الجاية تقول «اترجّع آخر مشروع» وهو مشروع المستخدم. */
     const grab=win.webContents.executeJavaScript(
       "(window.__gmSnapshot&&window.__gmSnapshot())||null",true);
-    Promise.race([grab.then(t=>{if(t)autoWrite(t)}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
+    Promise.race([grab.then(t=>{if(t&&!autoWrite(t))logLine("autosave-close-failed",{bytes:String(t).length})}).catch(()=>{}),new Promise(r=>setTimeout(r,1500))])
       .then(done,done);
   });
   win.on("closed",()=>{win=null});
 }
+/* ملفات التصدير المؤقتة (goby-tc/exp_*) كانت بتفضل بعد أي إغلاق أو انهيار في نص
+   التصدير، وكل مرة بتتراكم على القرص. الإقلاع هو الوقت الآمن الوحيد لتنضيفها:
+   مفيش تصدير شغال وقتها، وأي ملف هناك من جلسة قديمة. */
+function cleanTcTemp(){
+ try{
+  const dir=path.join(app.getPath("temp"),"goby-tc");
+  let n=0,bytes=0;
+  for(const f of fs.readdirSync(dir)){
+   if(!/^(exp_|in_|out_)/.test(f))continue;
+   const p2=path.join(dir,f);
+   try{const st=fs.statSync(p2);bytes+=st.size;fs.unlinkSync(p2);tcTemp.delete(p2);n++}catch(_){}
+  }
+  if(n)logLine("tc-temp-cleanup",{files:n,bytes:bytes});
+ }catch(_){}
+}
 app.whenReady().then(()=>{
+  cleanTcTemp();
   session.defaultSession.setPermissionRequestHandler((wc,permission,cb)=>{
     /* display-capture وأخواتها: الهاندلر بتاع التسجيل (rec-main.js) بيسمح بيها،
        بس هو بيتركّب بعد ده بـtick — فلو الترتيب اتغيّر لأي سبب، الصلاحية دي
