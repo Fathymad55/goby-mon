@@ -117,22 +117,25 @@ jobs:
         run: |
           set -euo pipefail
           # ffmpeg المشحون هو اللي بيولّد الميديا — الرانر مفيهوش ffmpeg افتراضي.
-          # بننادي الـexe بمساره الكامل: شيم sh على ويندوز كان بيعمل تعليق.
+          # بنناديه من مكانه الأصلي، مش منسوخ: نسخه لوحده كان بيفشل فورًا (ممكن
+          # يكون محتاج ملفات جنبه)، وفي release-win بينفّذ من نفس المكان ده وبيشتغل.
           FF_DIR="$GITHUB_WORKSPACE/resources/ffmpeg"
           test -f "$FF_DIR/ffmpeg.exe" || { echo "::error::مفيش ffmpeg.exe في resources/ffmpeg"; exit 1; }
-          mkdir -p "$RUNNER_TEMP/ffbin"
-          cp "$FF_DIR/ffmpeg.exe" "$RUNNER_TEMP/ffbin/ffmpeg.exe"
-          export FFMPEG="$RUNNER_TEMP/ffbin/ffmpeg.exe"
+          export FFMPEG="$FF_DIR/ffmpeg.exe"
           echo "::warning title=DIAG::ffmpeg = $FFMPEG"
-          timeout 60 "$FFMPEG" -nostdin -hide_banner -version </dev/null | head -2 \
-            || echo "::warning title=DIAG::ffmpeg -version ما رجعتش"
+          VER=$(timeout 60 "$FFMPEG" -nostdin -hide_banner -version </dev/null 2>&1 | head -2 | tr '\n' ' ')
+          echo "::warning title=DIAG::version → ${VER:-فاضي}"
           # قياس سرعة الإنكودينج الحقيقية: ٦٠ فريم بس.
+          ERRF="$RUNNER_TEMP/ff.err"
           PS=$(date +%s%3N)
+          set +e
           timeout 120 "$FFMPEG" -nostdin -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
-            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - </dev/null \
-            || echo "::warning title=FFPROBE::القياس فشل أو علّق"
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - </dev/null >/dev/null 2>"$ERRF"
+          RC=$?
+          set -e
           PE=$(date +%s%3N)
-          echo "::warning title=FFPROBE::٦٠ فريم 720p في $((PE-PS))ms"
+          ERR=$(head -3 "$ERRF" | tr '\n' ' ')
+          echo "::warning title=FFPROBE::٦٠ فريم 720p في $((PE-PS))ms · rc=$RC · ${ERR:-بدون خطأ}"
           T0=$(date +%s)
           timeout 300 bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log" \
             || echo "::warning title=GEN::التوليد فشل أو علّق — شوف GEN-STAGE"
