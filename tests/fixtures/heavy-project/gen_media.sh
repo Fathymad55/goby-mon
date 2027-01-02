@@ -7,6 +7,9 @@
 # دلوقتي: الفيديوهات كلها في نداء واحد (split)، والصوت كله في نداء واحد،
 # والصور بتتكتب من Node من غير ffmpeg خالص. الإجمالي نداءين.
 set -e
+# ffmpeg على ويندوز في CI بيعمل بلوك على stdin لو مفيش طرفية (بيستنى زرار).
+# -nostdin + قفل stdin على /dev/null بيمنعوا التعليق ده.
+exec </dev/null
 M="$(dirname "$0")/media"
 mkdir -p "$M"
 cd "$M"
@@ -29,7 +32,7 @@ need=0
 for i in $(seq 1 "$NV"); do [ -f "v$i.mp4" ] || need=1; done
 if [ "$need" = 1 ]; then
   if [ ! -f master.mp4 ]; then
-    ffmpeg -y -hide_banner -loglevel error \
+    ffmpeg -nostdin -y -hide_banner -loglevel error \
       -f lavfi -i "testsrc2=size=$SZ:rate=30:duration=$SEG" \
       -f lavfi -i "sine=frequency=260:duration=$SEG:sample_rate=44100" \
       -vf "drawbox=x='mod(t*160,800)':y=140:w=220:h=220:color=white@0.55:t=fill" \
@@ -70,7 +73,7 @@ ls img*.png | wc -l
 
 # ---------- الصوت: نداء واحد بتلات مخرجات ----------
 if [ ! -f music.mp3 ] || [ ! -f voice.mp3 ] || [ ! -f sting.mp3 ]; then
-  ffmpeg -y -hide_banner -loglevel error \
+  ffmpeg -nostdin -y -hide_banner -loglevel error \
     -f lavfi -i "sine=frequency=110:duration=540:sample_rate=44100" \
     -f lavfi -i "sine=frequency=330:duration=300:sample_rate=44100" \
     -f lavfi -i "sine=frequency=880:duration=15:sample_rate=44100" \

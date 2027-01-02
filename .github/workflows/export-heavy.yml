@@ -126,16 +126,16 @@ jobs:
           printf '#!/bin/sh\nexec "%s" "$@"\n' "$RUNNER_TEMP/ffbin/ffmpeg.exe" > "$RUNNER_TEMP/ffbin/ffmpeg"
           chmod +x "$RUNNER_TEMP/ffbin/ffmpeg"
           export PATH="$RUNNER_TEMP/ffbin:$PATH"
-          ffmpeg -hide_banner -version | head -2
+          ffmpeg -nostdin -hide_banner -version </dev/null | head -2
           # قياس سرعة الإنكودينج الحقيقية على الرانر: ٦٠ فريم بس، والإشعار بيطلع
           # قبل أي خطوة طويلة عشان يبان حتى لو اللي بعده علّق.
           PS=$(date +%s%3N)
-          ffmpeg -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
-            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - || true
+          timeout 90 ffmpeg -nostdin -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - </dev/null || echo "::warning title=FFPROBE::القياس نفسه علّق أو فشل"
           PE=$(date +%s%3N)
           echo "::notice title=FFPROBE::720p · ٦٠ فريم في $((PE-PS))ms = $(( 60000/(PE-PS+1) )) fps"
           T0=$(date +%s)
-          bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log"
+          timeout 300 bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log"
           T1=$(date +%s)
           # التوقيت لازم يبقى مقروء من غير تسجيل دخول، فاللوج بيتحوّل لـannotation.
           TIMES=$(grep -h '^GEN_TIMES:' "$RUNNER_TEMP/gen.log" | tail -1 | sed 's/^GEN_TIMES://')
