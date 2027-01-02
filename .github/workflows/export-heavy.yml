@@ -31,8 +31,11 @@ on:
         description: 'طول التايم لاين بالدقايق (٣ للـCI — الرانر بطيء، ٩ للتشغيل الكامل)'
         default: '3'
       seg_secs:
-        description: 'مدة كل فيديو مصدر بالثواني (٤٥ اسرع توليد، ٩٠ أثقل)'
-        default: '45'
+        description: 'مدة ماستر الفيديو بالثواني (١٥ اسرع، ٩٠ أثقل للتشغيل الكامل)'
+        default: '15'
+      seg_size:
+        description: 'مقاس الفيديو المصدر (1280x720 للـCI، 1920x1080 للتشغيل الكامل)'
+        default: '1280x720'
       timeout_min:
         description: 'أقصى وقت للتصدير بالدقايق (٤٥ للتقيل، ١٠ للعادي)'
         default: '45'
@@ -56,7 +59,8 @@ jobs:
       # من غير مدخلات (تشغيل بالـpush) الافتراضي هو المشروع التقيل.
       FIXTURE: ${{ github.event.inputs.fixture || 'heavy' }}
       TIMELINE_MIN: ${{ github.event.inputs.timeline_min || '3' }}
-      SEG_SECS_IN: ${{ github.event.inputs.seg_secs || '45' }}
+      SEG_SECS_IN: ${{ github.event.inputs.seg_secs || '15' }}
+      SEG_SIZE_IN: ${{ github.event.inputs.seg_size || '1280x720' }}
       TIMEOUT_MIN: ${{ github.event.inputs.timeout_min || '45' }}
       MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb || '4000' }}
       MIN_OUT_MB: ${{ github.event.inputs.min_out_mb || '50' }}
@@ -84,6 +88,15 @@ jobs:
           if (-not (Test-Path (Join-Path $out "export-fixture.gobymon"))) { throw "مشروع الاختبار ما اتولّدش" }
           "FIXTURE_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # الميديا بتتولّد مرة وتتخزن: التوليد على الرانر بطيء جدًا (الإنكودينج نفسه)،
+      # ومفيش داعي ندفع التمن ده في كل تشغيل. الكاش بيتغير لما السكربت أو الإعدادات يتغيروا.
+      - name: كاش ميديا المشروع التقيل
+        if: ${{ env.FIXTURE == 'heavy' }}
+        uses: actions/cache@v4
+        with:
+          path: tests/fixtures/heavy-project/media
+          key: heavy-media-${{ hashFiles('tests/fixtures/heavy-project/gen_media.sh') }}-${{ env.SEG_SECS_IN }}-${{ env.SEG_SIZE_IN }}
+
       - name: توليد ميديا المشروع التقيل (heavy)
         if: ${{ env.FIXTURE == 'heavy' }}
         # الحد ده مقصود: التوليد المفروض يخلص في دقايق. لو علّق، نفشل بسرعة
@@ -99,7 +112,7 @@ jobs:
           VID_COUNT: '3'
           # ٧٢٠p بدل ١٠٨٠p: الإنكودينج على الرانر هو اللي بياكل الوقت، والتصدير نفسه
           # لسه ١٠٨٠p. الميديا بتفضل تقيلة (٦ ميجا بِت ريت) والتايم لاين ٩ دقايق.
-          SEG_SIZE: '1280x720'
+          SEG_SIZE: ${{ env.SEG_SIZE_IN }}
         shell: bash
         run: |
           set -euo pipefail
@@ -114,6 +127,13 @@ jobs:
           chmod +x "$RUNNER_TEMP/ffbin/ffmpeg"
           export PATH="$RUNNER_TEMP/ffbin:$PATH"
           ffmpeg -hide_banner -version | head -2
+          # قياس سرعة الإنكودينج الحقيقية على الرانر: ٦٠ فريم بس، والإشعار بيطلع
+          # قبل أي خطوة طويلة عشان يبان حتى لو اللي بعده علّق.
+          PS=$(date +%s%3N)
+          ffmpeg -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - || true
+          PE=$(date +%s%3N)
+          echo "::notice title=FFPROBE::720p · ٦٠ فريم في $((PE-PS))ms = $(( 60000/(PE-PS+1) )) fps"
           T0=$(date +%s)
           bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log"
           T1=$(date +%s)

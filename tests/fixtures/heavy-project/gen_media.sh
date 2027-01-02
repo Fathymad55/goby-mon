@@ -22,27 +22,24 @@ el(){ echo $(( $(date +%s) - T0 )); }
 say(){ echo "::notice title=GEN-STAGE::$1"; }
 echo "[gen] $NV فيديو × $SEGث $SZ · $BR · ultrafast · $NIMG صورة"
 
-# ---------- الفيديوهات: نداء ffmpeg واحد ----------
+# ---------- الفيديوهات: إنكود واحد + نسخ ----------
+# كل نداء/إنكود على الرانر بيكل وقت حقيقي، والمحتوى نفسه مش اللي بنقيسه —
+# اللي بنقيسه التصدير. فبنعمل ماستر واحد وبننسخه بأسماء مختلفة.
 need=0
 for i in $(seq 1 "$NV"); do [ -f "v$i.mp4" ] || need=1; done
 if [ "$need" = 1 ]; then
-  cmd=(ffmpeg -y -hide_banner -loglevel error
-       -f lavfi -i "testsrc2=size=$SZ:rate=30:duration=$SEG")
-  fc="[0:v]split=$NV"
-  for i in $(seq 1 "$NV"); do fc="$fc[v$i]"; done
-  for i in $(seq 1 "$NV"); do
-    cmd+=(-f lavfi -i "sine=frequency=$((200 + i * 40)):duration=$SEG:sample_rate=44100")
-    fc="$fc;[v$i]drawbox=x='mod(t*$((80 + i * 40)),900)':y=$((120 + i * 60)):w=220:h=220:color=white@0.55:t=fill[o$i]"
-  done
-  cmd+=(-filter_complex "$fc")
-  for i in $(seq 1 "$NV"); do
-    cmd+=(-map "[o$i]" -map "$i:a"
-          -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 60
-          -b:v "$BR" -maxrate "$BR" -bufsize 12M
-          -c:a aac -b:a 128k -shortest "v$i.mp4")
-  done
-  "${cmd[@]}"
-  say "الفيديوهات ($NV × ${SEG}ث) خلصت في $(el)ث"
+  if [ ! -f master.mp4 ]; then
+    ffmpeg -y -hide_banner -loglevel error \
+      -f lavfi -i "testsrc2=size=$SZ:rate=30:duration=$SEG" \
+      -f lavfi -i "sine=frequency=260:duration=$SEG:sample_rate=44100" \
+      -vf "drawbox=x='mod(t*160,800)':y=140:w=220:h=220:color=white@0.55:t=fill" \
+      -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 60 \
+      -b:v "$BR" -maxrate "$BR" -bufsize 12M \
+      -c:a aac -b:a 128k -shortest master.mp4
+    say "ماستر الفيديو (${SEG}ث) خلص في $(el)ث"
+  fi
+  for i in $(seq 1 "$NV"); do [ -f "v$i.mp4" ] || cp master.mp4 "v$i.mp4"; done
+  say "الفيديوهات ($NV) جاهزة في $(el)ث"
   ls -l v*.mp4
 else
   say "الفيديوهات موجودة — اتخطت"
