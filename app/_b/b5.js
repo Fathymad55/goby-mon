@@ -2582,7 +2582,7 @@ window.createRelay = createRelay;
 })();
 ;
 /* ==== app.js ==== */
-window.BUILD_VERSION="0.99.515";
+window.BUILD_VERSION="0.99.516";
 var DEF_FONT="Cairo Black",LAT_FALLBACK=["Cairo Black","Cairo","Arial","sans-serif"];
 const $=s=>document.querySelector(s);
 
@@ -5463,12 +5463,87 @@ $("#file").onchange=e=>{
 $("#dir").onchange=e=>importFiles(e.target.files);
 /* ===== قائمة سطح المكتب: استيراد / تصدير ===== */
 function openImportDialog(){const f=$("#file");if(f){window.__importToTimeline=true;f.value="";f.click();return true}toast("مفيش مدخل ملفات");return false}
+/* ===== المشروع كملف على القرص (حفظ / حفظ باسم / فتح / آخر الملفات) =====
+   القائمة في main.js بتبعت projSave وprojSaveAs وprojOpen، وأوبجكت
+   {what:"projOpenPath",path} لملف من «آخر الملفات». الهاندلر ده مكانش موجود
+   خالص، فـCtrl+S و«حفظ المشروع» من القائمة كانوا ولا حاجة في النسخة المثبتة. */
+function diskApi(){try{return (window.montageNative&&montageNative.proj)||null}catch(e){return null}}
+function diskBase(p){return String(p||"").split(/[\\/]/).pop()||"مشروع.goby"}
+/* نص المشروع بنفس شكل الحفظ التلقائي (ser + قناع الفيديو)، عشان الملف يتفتح بنفس المسار */
+function diskText(){let t="";try{t=(typeof ser==="function")?String(ser()||""):""}catch(e){t=""}
+ try{if(t&&typeof autoMaskJSON==="function"){const mk=autoMaskJSON();if(mk)t=t.slice(0,-1)+',"masks":'+JSON.stringify(mk)+"}"}}catch(e){}
+ return t}
+function diskProjName(){let n="";try{n=String((window.PS&&PS.cur&&PS.cur.name)||"")}catch(e){}
+ n=n.replace(/\s*\(مستورد\)\s*$/,"").replace(/[\\/:*?"<>|]/g,"_").trim();return n||"مشروع"}
+/* الحفظ: لو المشروع اتفتح/اتحفظ من ملف قبل كده بيكتب عليه على طول، وإلا بيسأل باسم.
+   as=true معناها «حفظ باسم» دايماً. */
+async function diskSave(as){
+ const api=diskApi();if(!api||!api.saveTo)return toast("الحفظ على ملف متاح في النسخة المثبتة بس");
+ if(!window.S||!S.clips||!S.clips.length)return toast("مفيش مشروع مفتوح يحفظ");
+ const text=diskText();if(!text)return toast("مش قادر أجهّز المشروع للحفظ");
+ try{
+  let r=null;const cur=window.__gmDiskPath||"";
+  if(!as&&cur)r=await api.saveTo({text:text,path:cur});
+  if(!r||!r.ok)r=await api.saveAs({text:text,name:diskProjName()});
+  if(!r||r.canceled)return;
+  if(!r.ok)return toast("فشل الحفظ: "+String(r.err||"?"));
+  window.__gmDiskPath=r.path;try{S.dirty=false}catch(e){}
+  toast("اتحفظ «"+diskBase(r.path)+"»");
+ }catch(e){toast("فشل الحفظ: "+String((e&&e.message)||e))}
+}
+/* الفتح: الملف نص JSON بنفس شكل المشروع، فبيدخل من نفس مسار الاستيراد (importFile)
+   اللي بيفتح المشروع على طول وبيشغّل شريط «اربط الملفات» للناقص. */
+async function diskLoad(text,path){
+ const p=(path||""),nm=diskBase(p);
+ if(!window.PS||!PS.importFile)throw new Error("مخزن المشاريع مش جاهز");
+ const rec=await PS.importFile(new File([String(text||"")],nm,{type:"application/json"}));
+ /* اسم الملف على القرص هو اسم المشروع، مش «(مستورد)» */
+ try{if(rec&&/\(مستورد\)\s*$/.test(String(rec.name||""))){rec.name=String(rec.name).replace(/\s*\(مستورد\)\s*$/,"");if(PS.put)await PS.put("projects",rec)}}catch(e){}
+ window.__gmDiskPath=p;
+ toast("اتفتح «"+nm+"»");
+}
+/* رسالة الفتح: الملف اللي اتمسح أو اتحرك لازم يتقال للمستخدم بالاسم وبصراحة،
+   مش «ENOENT» ولا فتح مشروع فاضي ولا سكوت. */
+function diskErr(err,nm){
+ const e=String(err||"");
+ if(/ENOENT|no such file|not found|cannot find/i.test(e))return "الملف «"+nm+"» مش موجود — يمكن اتمسح أو اتحرك من مكانه";
+ if(/EACCES|permission denied/i.test(e))return "مش قادر أقرا «"+nm+"» — مفيش صلاحية";
+ if(/EISDIR/i.test(e))return "«"+nm+"» مجلد مش ملف مشروع";
+ return "مش قادر أقرا «"+nm+"»: "+(e||"?");
+}
+async function diskOpenFile(path){
+ const api=diskApi();if(!api||!api.read)return toast("فتح ملف مشروع متاح في النسخة المثبتة بس");
+ const nm=diskBase(path);
+ try{
+  const r=await api.read({path:path});
+  if(!r||!r.ok)return toast(diskErr((r&&r.err)||"",nm));
+  if(!String(r.text||"").trim())return toast("الملف «"+nm+"» فاضي — مفيش مشروع جواه");
+  await diskLoad(r.text,(r.path||path));
+ }catch(e){toast(diskErr((e&&e.message)||e,nm))}
+}
+async function diskOpenDialog(){
+ const api=diskApi();if(!api||!api.open)return toast("فتح ملف مشروع متاح في النسخة المثبتة بس");
+ try{const r=await api.open();if(!r||r.canceled)return;
+  if(!r.ok)return toast("مش قادر أفتح الملف: "+String(r.err||"?"));
+  /* ملف اتقرا خلاص في المين بروسيس: مش محتاجين نقراه تاني */
+  if(r.text!=null)await diskLoad(r.text,r.path);
+  else await diskOpenFile(r.path);
+ }catch(e){toast("مش قادر أفتح المشروع: "+String((e&&e.message)||e))}
+}
 try{
  if(window.montageNative&&typeof window.montageNative.onMenu==="function"){
   window.montageNative.onMenu(what=>{
+   /* آخر الملفات بييجي أوبجكت {what:"projOpenPath",path} */
+   if(what&&typeof what==="object"){
+    if(what.what==="projOpenPath"&&what.path)diskOpenFile(what.path);
+    return;
+   }
    if(what==="import")openImportDialog();
    else if(what==="export"){const b=$("#bExp");if(b)b.click()}
    else if(what==="selectAll"){selectAllClips()}
+   else if(what==="projSave")diskSave(false);
+   else if(what==="projSaveAs")diskSave(true);
+   else if(what==="projOpen")diskOpenDialog();
   });
  }
 }catch(e){}
@@ -6292,7 +6367,10 @@ const ser=()=>JSON.stringify({v:1,sv:(window.PS&&PS.schema)||2,ts:Date.now(),pid
      الحفظ التلقائي بتتحوّل لكائن فاضي، وpaintClip كان بيحسبها كاش صالح ويلزقها في
      الكليب كنص "[object Object]" قبل اسمه. */
   for(const k in o)if(k.charAt(0)==="_")delete o[k];
-  return o}),cardTray:S.cardTray||[],cap:S.capStyle||null});
+  return o}),cardTray:S.cardTray||[],cap:S.capStyle||null,
+  /* إعدادات التصدير جزء من المشروع: معدل الإطارات والترميز بيفضلوا زي ما اختارهم
+     المستخدم للمشروع ده حتى لو فتحه على جهاز تاني. */
+  exp:{fps:(typeof FPS==="function"?FPS():30),vc:S.vcodec||"avc"}});
 function autoMaskJSON(){try{if(!window.VMASK||!VMASK.dumpAll)return null;const m=VMASK.dumpAll();if(!m)return null;const t=JSON.stringify(m);return t.length>2600000?null:m}catch(e){return null}}
 function forceAutosave(){try{if(S.__demo)return false;if(!S.clips.length)return false;const j=ser();const mk=autoMaskJSON();localStorage.setItem(AK,mk?j.slice(0,-1)+',"masks":'+JSON.stringify(mk)+'}':j);S.dirty=false;S.lastSave=Date.now();return true}catch(e){return false}}
 function autosave(){if(!S.dirty||!S.clips.length)return;if(!forceAutosave())return;const a=$("#fps");if(a&&!S.playing)a.textContent="حُفظ تلقائيا "+new Date().toLocaleTimeString("ar-EG")}
@@ -6321,7 +6399,7 @@ function restoreAuto(){try{let rawText=null;try{rawText=localStorage.getItem(AK)
     نسخة احتياطية من الحالة اللي كانت مفتوحة قبل الاسترجاع. */
  try{localStorage.setItem("montage-autosave-bak",localStorage.getItem(AK)||"")}catch(e){}
  (function(){
- S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.marks=j.marks||[];S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;S.t=Math.max(0,+j.t||0);try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
+ S.__demo=false;S.pid=j.pid||("p"+Date.now());S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.clips.forEach(c=>{delete c._bgc;delete c._bgc2;delete c._bgk});S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.marks=j.marks||[];S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;try{if(window.PS&&PS.applyExp)PS.applyExp(j.exp)}catch(e){}S.t=Math.max(0,+j.t||0);try{NEST&&NEST.fix()}catch(e){}try{if(j.masks&&window.VMASK&&VMASK.loadAll)VMASK.loadAll(j.masks).then(()=>{buildTL();req()})}catch(e){}sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}S.sel=null;hist=[];buildTL();insp();req();try{if(window.NR&&NR.reapplyAll)NR.reapplyAll().then(()=>{buildTL();req()})}catch(e){}
   /* الملفات نفسها: بنجيبها بالاسم من مخزن المشاريع بدل ما نسيب المشهد من غير صور */
   try{const need=[...new Set([].concat((S.clips||[]).filter(c=>c.type==="media"&&!c.el&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="audio"&&!c.buf&&c.mediaName).map(c=>c.mediaName),(S.clips||[]).filter(c=>c.type==="studio"&&c.st&&c.st.params&&c.st.params.img).map(c=>c.st.params.img)).filter(Boolean))];
    if(need.length&&window.PS&&PS.mediaByName)PS.mediaByName(need).then(n=>{if(n){toast("اتربطت "+n+" ملفات من مخزن المشاريع");buildTL();req();
@@ -10438,7 +10516,10 @@ try{if(window.MODS)MODS.register("subjectmask",{label:"قناع الشخص",wake
   (function loop(){
    try{
     const pb=$("#play");if(pb)pb.classList.toggle("pl",!!S.playing);
-    const f=$("#fpsSel"),fps=f?f.value:"30";
+    /* معدل الإطارات اللي بيتعرض في «بيانات المشروع» لازم يكون نفس اللي بيتصدّر بيه.
+       الشريط القديم فيه #fpsSel والواجهة الحالية فيها #pjFps، وكان الكود بيقرا الأول بس
+       فبيفتكر إن كل مشروع 30fps حتى لو المشروع محفوظ على 25. */
+    const f=$("#fpsSel")||$("#pjFps"),fps=(typeof FPS==="function")?String(FPS()):(f?f.value:"30");
     const k=S.w+"|"+S.h+"|"+fps+"|"+S.dur+"|"+Math.round(S.t*30);
     if(k!==last){
      last=k;
@@ -11762,6 +11843,17 @@ if(!tlgestTry()){
   return notes;
  }
  const DEFW=1920,DEFH=1080,DEFDUR=12,DEFCLIPDUR=5;
+ /* إعدادات التصدير (معدل الإطارات + الترميز) بقت جزء من المشروع نفسه، عشان مشروع اتصدّر
+    على جهاز بـ25fps وH.265 ما يتصدّرش تاني بـ30fps على جهاز تاني. نفس الدالة بتتنادى
+    من فتح المشروع ومن استرجاع الحفظ التلقائي. */
+ function applyExp(exp){if(!exp||typeof exp!=="object")return;
+  try{if(+exp.fps>0){const v=String(Math.round(+exp.fps));localStorage.montage_fps=v;
+   /* معدل الإطارات ظاهر في أكتر من مكان حسب الواجهة المفتوحة (الشريط العلوي القديم
+    أو شريط المشروع الجديد) — أي واحد موجود بيتحدّث، وإلا المشروع بيبقى 25fps واللي
+    مكتوب قدام المستخدم 30. */
+   ["fpsSel","pjFps"].forEach(id=>{const e=document.getElementById(id);if(!e||e.value===v)return;
+    try{e.value=v;e.dispatchEvent(new Event("change"))}catch(x){}})}}catch(e){}
+  try{if(typeof exp.vc==="string"&&exp.vc)S.vcodec=exp.vc}catch(e){}}
  const DEFTRACKS=[{id:1,k:"fx",n:"مؤثرات",op:1,blend:"normal"},{id:2,k:"text",n:"نص"},{id:3,k:"shape",n:"عناصر"},{id:4,k:"media",n:"فيديو 1"},{id:5,k:"bg",n:"خلفية"},{id:6,k:"audio",n:"صوت 1"}];
  const num=(v,d)=>{const n=+v;return isFinite(n)?n:d};
  function normalizeProject(j){
@@ -11845,6 +11937,7 @@ if(!tlgestTry()){
   const prev={media:S.media,w:S.w,h:S.h,dur:S.dur,tid:S.tid,uid:S.uid,cam:S.cam,camK:S.camK,cam3:S.cam3,camK3:S.camK3,camMode:S.camMode,tracks:S.tracks,clips:S.clips,marks:S.marks,seqs:S.seqs,seqCur:S.seqCur,cardTray:S.cardTray,capStyle:S.capStyle};
   try{
   S.media=med;S.w=j.w;S.h=j.h;S.dur=j.dur;S.tid=j.tid;S.uid=j.uid;S.cam=j.cam;S.camK=j.camK;S.cam3=j.cam3;S.camK3=j.camK3;S.camMode=j.camMode||(((j.camK&&j.camK.length)||(j.camK3&&j.camK3.length))?"project":"clip");S.tracks=j.tracks;S.clips=j.clips;S.marks=j.marks||[];S.seqs=j.seqs||[];S.seqCur=j.seqCur||null;S.cardTray=j.cardTray||[];S.capStyle=j.cap||null;try{NEST&&NEST.fix()}catch(e){}
+  applyExp(j.exp);
   sizeCanvas();try{chromeSet("bAspect",aspLabel(),aspLabel())}catch(e){}
   S.sel=null;S.msel=[];hist=[];relink();buildTL();insp();req();try{pfBuild()}catch(e){}
   }catch(err){
@@ -11859,6 +11952,11 @@ if(!tlgestTry()){
   try{await ensureClipAudio()}catch(e){}
   try{if(window.NR&&NR.reapplyAll)await NR.reapplyAll()}catch(e){}
   cur.id=rec.id.startsWith("p:")?rec.id:null;cur.name=rec.id.startsWith("p:")?rec.name:"";PS.missing=miss;
+  /* المشروع اللي اتفتح هو «آخر مشروع»، وإلا الفتح من تاب تاني أو بعد reload كان بيرجع
+     على مشروع فاضي والمستخدم يفتكر إن اللي فتحه اتشال. الحفظ التلقائي كمان بياخد
+     نسخة فورًا عشان الإقلاع يلاقي نفس المحتوى حتى لو المتصفح اتقفل في نفس اللحظة. */
+  try{if(cur.id)localStorage.gm_cur=cur.id}catch(e){}
+  try{if(typeof forceAutosave==="function")forceAutosave()}catch(e){}
   {let msg=miss.length?"اتفتح المشروع، وفيه "+miss.length+" ملف مفقود":"اتفتح المشروع بالميديا";
    if(j.__fixes&&j.__fixes.length)msg+=" — المشروع كان ناقص ("+j.__fixes.join(" + ")+") واتصلّح";
    toast(msg)}
@@ -11870,26 +11968,60 @@ if(!tlgestTry()){
  // ---- تصدير / استيراد مشروع كملف .gobymon ----
  // الشكل: "GOBYMON1" (8 بايت) + u32 طول الهيدر + هيدر JSON (UTF-8) + ملفات الميديا ورا بعض بالترتيب
  const MAGIC="GOBYMON1";
- async function exportRec(rec){const parts=[],media=[];
+ /* التصدير بيرجّع Blob زي ما كان (كل المستدعين بيعملوا له arrayBuffer/download)، وبيحط عليه
+    missing: أسماء الوسائط اللي مش مضمّنة في الملف. السبب: قبل كده الوسائط اللي بلوبها مش
+    موجود في المخزن كانت بتتكتب في الهيدر بحجم 0 وبس — الملف يتصدّر «ناجح» وهو ناقص،
+    والمستخدم يعرف عند الفتح (أو ما يعرفش خالص). */
+ async function exportRec(rec){const parts=[],media=[],missing=[];
   for(const r of rec.media||[]){let b=null;if(r.key){const e=await get("blobs",r.key);if(e&&e.blob)b=e.blob}
-   media.push({name:r.name,kind:r.kind,dur:r.dur,size:b?b.size:0,type:b?b.type:""});if(b)parts.push(b)}
-  const head=new TextEncoder().encode(JSON.stringify({v:1,app:"gobymon",name:rec.name,json:rec.json,w:rec.w,h:rec.h,dur:rec.dur,clips:rec.clips,th:rec.th||"",masks:rec.masks||null,media,exported:Date.now()}));
+   media.push({name:r.name,kind:r.kind,dur:r.dur,size:b?b.size:0,type:b?b.type:""});
+   if(b)parts.push(b);else if(r.name)missing.push(r.name)}
+  /* عناصر بتشاور على ملفات مش في قايمة ميديا المشروع أصلًا (مشروع من نسخة قديمة أو بعد
+     كراش): الملف هيتفتح بعناصرها وملفاتها مش جواه — لازم يبان ده وقت التصدير كمان. */
+  try{const jr=JSON.parse(rec.json);const have={};media.forEach(m=>{if(m.size)have[m.name]=1});
+   for(const c of jr.clips||[]){const n=c&&c.mediaName;if(n&&!have[n]&&missing.indexOf(n)<0)missing.push(n)}}catch(e){}
+  const head=new TextEncoder().encode(JSON.stringify({v:1,app:"gobymon",name:rec.name,json:rec.json,w:rec.w,h:rec.h,dur:rec.dur,clips:rec.clips,th:rec.th||"",masks:rec.masks||null,media,missing,exported:Date.now()}));
   const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,head.length,true);
-  return new Blob([MAGIC,len,head].concat(parts),{type:"application/octet-stream"})}
+  const out=new Blob([MAGIC,len,head].concat(parts),{type:"application/octet-stream"});
+  try{out.missing=missing}catch(e){}
+  return out}
+ /* ملف مشروع نصي (JSON): نفس الشكل اللي الحفظ التلقائي ونسخة سطح المكتب (.goby) بيكتبوه.
+    الميديا فيه بالإشارة (mediaName) مش مضمّنة، فبترجع في missing والمستخدم بيحددها من
+    شريط «اربط الملفات». قبل كده كان أي ملف غير .gobymon بيترفض برسالة «مش مشروع». */
+ async function importJSON(txt,fname){
+  let j;try{j=JSON.parse(txt)}catch(e){throw new Error("ملف المشروع تالف (مش JSON صالح)")}
+  if(!j||typeof j!=="object"||Array.isArray(j))throw new Error("ملف المشروع مش صالح");
+  const norm=normalizeProject(j);const nfx=norm.__fixes||[];delete norm.__fixes;
+  const names=[];for(const c of norm.clips||[]){if(!c)continue;const n=c.mediaName||((c.type==="media"||c.type==="audio")?c.name:"");
+   if(n&&names.indexOf(n)<0)names.push(n)}
+  const media=names.map(n=>({name:n,kind:"",key:null,dur:0}));
+  const nm=String(fname||"").replace(/\.[^.]+$/,"").trim()||"مشروع مستورد";
+  const rec={id:"p:"+uid(),prof:profId(),name:nm+" (مستورد)",ts:Date.now(),json:JSON.stringify(norm),media,masks:j.masks||null,w:norm.w,h:norm.h,dur:norm.dur,clips:norm.clips.length,th:"",missing:names};
+  if(nfx.length)rec.fixed=nfx;
+  await put("projects",rec);return rec}
  async function importFile(file){
+  if(!file||!file.size)throw new Error("الملف فاضي");
+  const first=new Uint8Array(await file.slice(0,Math.min(12,file.size)).arrayBuffer());
+  /* النوع من محتوى الملف مش من امتداده: ملف .gobymon متسمّى .gobyproj (أو العكس) بيفتح عادي */
+  if(new TextDecoder().decode(first.slice(0,8))!==MAGIC){
+   const ch=String.fromCharCode(first[0]||0);
+   if(ch==="{"||ch===" "||ch==="\n"||ch==="\t"||ch==="\r")return importJSON(await file.text(),file.name);
+   throw new Error("الملف مش مشروع Goby mon (.gobymon أو JSON)")}
   if(file.size<16)throw new Error("الملف مش مشروع Goby mon");
-  const hd=new Uint8Array(await file.slice(0,12).arrayBuffer());if(new TextDecoder().decode(hd.slice(0,8))!==MAGIC)throw new Error("الملف مش مشروع Goby mon (.gobymon)");
-  const hl=new DataView(hd.buffer).getUint32(8,true);if(hl<2||hl>64*1048576||12+hl>file.size)throw new Error("الملف تالف (الهيدر)");
+  const hd=first;if(new TextDecoder().decode(hd.slice(0,8))!==MAGIC)throw new Error("الملف مش مشروع Goby mon (.gobymon)");
+  const hl=new DataView(hd.buffer,hd.byteOffset,hd.byteLength).getUint32(8,true);if(hl<2||hl>64*1048576||12+hl>file.size)throw new Error("الملف تالف (الهيدر)");
   let h;try{h=JSON.parse(new TextDecoder().decode(new Uint8Array(await file.slice(12,12+hl).arrayBuffer())))}catch(e){throw new Error("الملف تالف (الهيدر)")}
   if(!h||h.app!=="gobymon"||typeof h.json!=="string")throw new Error("الملف مش مشروع Goby mon");
   let tot=0;for(const m of h.media||[])tot+=m.size||0;if(12+hl+tot!==file.size)throw new Error("الملف ناقص أو تالف (الأحجام مش مطابقة)");
   if(!profId())throw new Error("سجّل دخول الأول");
   const norm=normalizeProject(JSON.parse(h.json));const nfx=norm.__fixes||[];delete norm.__fixes;
-  let off=12+hl;const media=[];
-  for(const m of h.media||[]){if(!m.size){media.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
+  let off=12+hl;const media=[],missing=[];
+  for(const m of h.media||[]){if(!m.size){media.push({name:m.name,kind:m.kind,key:null,dur:m.dur});missing.push(m.name);continue}
    const b=file.slice(off,off+m.size,m.type||"");off+=m.size;const k=profId()+"|"+m.name+"|"+m.size;
    if(!(await get("blobs",k)))await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:m.size});media.push({name:m.name,kind:m.kind,key:k,dur:m.dur})}
-  const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:JSON.stringify(norm),media,masks:h.masks||null,w:norm.w,h:norm.h,dur:norm.dur,clips:norm.clips.length,th:h.th||""};
+  /* الهيدر بيسجل اللي اتصدّر ناقص، والملف القديم (من غير missing) لسه بيتقرا عادي */
+  for(const n of h.missing||[])if(missing.indexOf(n)<0)missing.push(n);
+  const id="p:"+uid(),rec={id,prof:profId(),name:(h.name||"مشروع مستورد")+" (مستورد)",ts:Date.now(),json:JSON.stringify(norm),media,masks:h.masks||null,w:norm.w,h:norm.h,dur:norm.dur,clips:norm.clips.length,th:h.th||"",missing};
   if(nfx.length)rec.fixed=nfx;
   await put("projects",rec);return rec}
  function dl(b,n){const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
@@ -11974,7 +12106,7 @@ if(!tlgestTry()){
   <label class="ds-lab">اسم المشروع</label><input class="ds-in" id="psName" value="${esc(cur.name)}" placeholder="مثلا: حلقة 1">
   <div class="ds-acts"><button class="ds-btn" id="psSave">حفظ</button><button class="ds-btn" id="psSaveAs">حفظ باسم</button><button class="ds-btn pri" id="psNew">مشروع جديد</button><button class="ds-btn" id="psNew3D">مشروع 3D</button></div>
   ${miss.length?`<div class="ds-card" style="margin-top:8px"><b>ملفات مفقودة (${miss.length})</b><p class="ds-note">${miss.map(esc).join("، ")}</p><button class="ds-btn" id="psRelink">إعادة ربط (اختار الملفات بنفس الأسماء)</button></div>`:""}
-  <div class="ds-acts"><button class="ds-btn" id="psExp">تصدير المشروع كملف</button><button class="ds-btn" id="psImp">استيراد ملف مشروع</button><input type="file" id="psImpF" accept=".gobymon" style="display:none"></div>
+  <div class="ds-acts"><button class="ds-btn" id="psExp">تصدير المشروع كملف (.gobymon)</button><button class="ds-btn" id="psImp">استيراد ملف مشروع (.gobymon / JSON)</button><input type="file" id="psImpF" accept=".gobymon,.gobyproj,.json,application/octet-stream,application/json" style="display:none"></div>
   <div style="margin:0 0 8px"><button class="ds-btn" id="psDemo" style="font-size:11px;padding:2px 8px;opacity:.75" title="يفتح المشروع التجريبي اللي بيشرح البرنامج">المشروع التجريبي</button></div>
   <label class="ds-lab" style="margin-top:8px">المشاريع الأخيرة</label>${L.length?L.map(p=>row(p,false)).join(""):'<p class="ds-note">لسه مفيش مشاريع محفوظة.</p>'}
   ${A&&A.clips>0?`<label class="ds-lab">الحفظ التلقائي</label>${row(Object.assign({},A,{name:"حفظ تلقائي"}),true)}`:""}
@@ -11988,9 +12120,24 @@ if(!tlgestTry()){
   q("#psNew").onclick=act(async()=>{await newProject()});
  const n3=q("#psNew3D");if(n3)n3.onclick=act(async()=>{await newProject();setTimeout(()=>{try{window.start3DProject&&window.start3DProject()}catch(e){}},250)});
   const dm=q("#psDemo");if(dm)dm.onclick=act(async()=>{await newProject();try{if(typeof demo==="function")demo()}catch(e){}paint()});
-  q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");const r=await save(n);const b=await exportRec(r);dl(b,n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon");toast("اتصدّر "+(b.size/1048576).toFixed(1)+" MB")});
+  /* التصدير: الملف بينزل على الجهاز وبيشيل المشروع كله (تايم لاين + مسارات + ميديا مضمّنة
+     + ستايلات + إعدادات التصدير + sv). لو فيه وسائط مش مضمّنة، الأسماء بتظهر للمستخدم
+     وقت التصدير نفسه — مش بعدين وقت الفتح على جهاز تاني. */
+  q("#psExp").onclick=act(async()=>{const n=nm().trim()||cur.name;if(!n)throw new Error("اكتب اسم للمشروع الأول");
+   const r=await save(n);const b=await exportRec(r);const fn=n.replace(/[\\/:*?"<>|]/g,"_")+".gobymon";
+   dl(b,fn);const miss=(b.missing||[]);
+   if(miss.length)toast("اتصدّر «"+fn+"» ("+(b.size/1048576).toFixed(1)+" ميجا) بس ناقصه "+miss.length+" ملف: "+miss.slice(0,4).join("، ")+(miss.length>4?" و"+(miss.length-4)+" غيرهم":"")+" — هيتطلب تحددهم عند الفتح");
+   else toast("اتصدّر «"+fn+"» — "+(b.size/1048576).toFixed(1)+" ميجا، فيه "+(r.clips||0)+" عنصر و"+((r.media||[]).length)+" ملف ميديا")});
   q("#psImp").onclick=()=>q("#psImpF").click();
-  q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;const r=await importFile(f);toast("اتستورد «"+r.name+"»"+((r.fixed&&r.fixed.length)?" — كان ناقص ("+r.fixed.join(" + ")+") واتصلّح":"")+" (اتضاف للمشاريع، افتحه من القائمة)")});
+  /* الاستيراد بيفتح المشروع على طول بنفس مسار فتح المشاريع (openRec)، ولو الملف ناقصه
+     وسائط بيقول أسماءها وبيشغّل شريط «اربط الملفات» بدل ما المستخدم يشوف معاينة سودة. */
+  q("#psImpF").onchange=act(async e=>{const f=e.target.files[0];if(!f)return;
+   const r=await importFile(f);
+   let bad=null;try{await openRec(r)}catch(x){bad=String(x&&x.message||x)}
+   const miss=((r.missing&&r.missing.length)?r.missing:(PS.missing||[])).slice();
+   if(bad)toast("اتستورد «"+r.name+"» بس مش قادر يفتحه: "+bad);
+   else if(miss.length){toast("اتفتح «"+r.name+"» بس ناقصه "+miss.length+" ملف: "+miss.slice(0,4).join("، ")+(miss.length>4?" و"+(miss.length-4)+" غيرهم":"")+" — حددهم من شريط «اربط الملفات» تحت");try{window.MRELINK&&MRELINK.show()}catch(x){}}
+   else toast("اتفتح «"+r.name+"» — "+(S.clips||[]).length+" عنصر و"+(S.media||[]).length+" ملف ميديا")});
   const rl=q("#psRelink");if(rl)rl.onclick=()=>{const i=$("#file");if(i)i.click()};
   panel.querySelectorAll("[data-o]").forEach(b=>b.onclick=act(async()=>{const r=await get("projects",b.dataset.o);if(r)await openRec(r)}));
   /* استرجاع نسخة شغل: بيمر على VER.restore عشان يربط الميديا بالاسم قبل ما يطبّق */
@@ -12041,7 +12188,7 @@ if(!tlgestTry()){
   await openRec(r,true);toast("اتفتح آخر مشروع: «"+(r.name||"")+"»");
  }catch(e){/* مشروع آخر جلسة مش قادر يفتح: بنقول للمستخدم صريح بدل ما نبلع الخطأ ونسيبه على مشروع فاضي */
   try{toast("آخر مشروع مش قادر يفتح: "+((e&&e.message)||e))}catch(x){}}},2600);
- window.PS={schema:SCHEMA,migrateProject,migrate,normalize:normalizeProject,exportRec,importFile,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
+ window.PS={schema:SCHEMA,migrateProject,migrate,normalize:normalizeProject,exportRec,importFile,applyExp,del,cur,profiles,profId,save,saveAs,list,backup,openRec,newProject,autoSave,autoTs,restoreAutoIDB,missing:[],db,get,put,all,openPanel,storeMedia,mediaByName};
  addEventListener("load",()=>{try{MODS.register("pstore",{label:"المشاريع"})}catch(e){}})
 })();
 ;

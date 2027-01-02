@@ -54,7 +54,10 @@
   (function loop(){
    try{
     const pb=$("#play");if(pb)pb.classList.toggle("pl",!!S.playing);
-    const f=$("#fpsSel"),fps=f?f.value:"30";
+    /* معدل الإطارات اللي بيتعرض في «بيانات المشروع» لازم يكون نفس اللي بيتصدّر بيه.
+       الشريط القديم فيه #fpsSel والواجهة الحالية فيها #pjFps، وكان الكود بيقرا الأول بس
+       فبيفتكر إن كل مشروع 30fps حتى لو المشروع محفوظ على 25. */
+    const f=$("#fpsSel")||$("#pjFps"),fps=(typeof FPS==="function")?String(FPS()):(f?f.value:"30");
     const k=S.w+"|"+S.h+"|"+fps+"|"+S.dur+"|"+Math.round(S.t*30);
     if(k!==last){
      last=k;

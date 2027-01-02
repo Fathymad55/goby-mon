@@ -189,6 +189,12 @@
     return true;
   }
   function doSave(as) {
+    /* النسخة المثبتة بتحفظ المشروع كملف على القرص من قائمة «ملف» (main.js).
+       الاختصار لازم يعمل نفس الحاجة: قبل كده Ctrl+S كان بيسأل «اكتب اسم المشروع
+       واحفظ» بينما القائمة مكتوب قدام «حفظ المشروع» Ctrl+S. */
+    var nat = null; try { nat = window.montageNative && montageNative.proj; } catch (e) {}
+    var d = G('diskSave');
+    if (nat && nat.saveTo && typeof d === 'function') { try { d(!!as); return; } catch (e) {} }
     var P = window.PS;
     if (!P) return;
     var nm = (P.cur && P.cur.name || '').trim();
