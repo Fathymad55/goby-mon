@@ -1,3 +1,4 @@
 node_modules
 release/
 resources/ffmpeg/
+tests/fixtures/export-project/build/

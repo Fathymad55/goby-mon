@@ -1,0 +1,297 @@
+{
+ "v": 1,
+ "ts": 0,
+ "pid": null,
+ "demo": false,
+ "name": "GM export fixture — 1080p · 44s · 7 tracks",
+ "w": 1920,
+ "h": 1080,
+ "dur": 44,
+ "t": 0,
+ "tls": 0,
+ "tid": 7,
+ "uid": 14,
+ "cam": null,
+ "camK": [],
+ "cam3": null,
+ "camK3": [],
+ "camMode": "clip",
+ "tracks": [
+  {
+   "id": 1,
+   "k": "fx",
+   "n": "مؤثرات",
+   "op": 1,
+   "blend": "normal"
+  },
+  {
+   "id": 2,
+   "k": "text",
+   "n": "نص"
+  },
+  {
+   "id": 3,
+   "k": "shape",
+   "n": "عناصر"
+  },
+  {
+   "id": 7,
+   "k": "media",
+   "n": "فيديو 2"
+  },
+  {
+   "id": 4,
+   "k": "media",
+   "n": "فيديو 1"
+  },
+  {
+   "id": 5,
+   "k": "bg",
+   "n": "خلفية"
+  },
+  {
+   "id": 6,
+   "k": "audio",
+   "n": "صوت 1"
+  }
+ ],
+ "marks": [],
+ "seqs": [],
+ "seqCur": null,
+ "cardTray": [],
+ "cap": null,
+ "clips": [
+  {
+   "id": 1,
+   "type": "bg",
+   "kind": "grad",
+   "pal": 3,
+   "start": 0,
+   "dur": 44,
+   "track": 5,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {}
+  },
+  {
+   "id": 2,
+   "type": "media",
+   "kind": "video",
+   "name": "fixture-vid-1.webm",
+   "mediaName": "fixture-vid-1.webm",
+   "start": 0,
+   "dur": 14,
+   "track": 4,
+   "trIn": "fade",
+   "trOut": "none",
+   "trD": 0.6,
+   "filt": "none",
+   "p": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "sc": 1,
+    "in": 0,
+    "vol": 0.8
+   }
+  },
+  {
+   "id": 3,
+   "type": "media",
+   "kind": "video",
+   "name": "fixture-vid-2.webm",
+   "mediaName": "fixture-vid-2.webm",
+   "start": 14,
+   "dur": 14,
+   "track": 4,
+   "trIn": "slideL",
+   "trOut": "wipeR",
+   "trD": 0.7,
+   "filt": "none",
+   "p": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "sc": 1,
+    "in": 0,
+    "vol": 0.8
+   }
+  },
+  {
+   "id": 4,
+   "type": "media",
+   "kind": "video",
+   "name": "fixture-vid-3.webm",
+   "mediaName": "fixture-vid-3.webm",
+   "start": 28,
+   "dur": 16,
+   "track": 4,
+   "trIn": "zoomIn",
+   "trOut": "fade",
+   "trD": 0.8,
+   "filt": "none",
+   "p": {
+    "fit": "cover",
+    "x": 0.5,
+    "y": 0.5,
+    "sc": 1,
+    "in": 0,
+    "vol": 0.8
+   }
+  },
+  {
+   "id": 5,
+   "type": "media",
+   "kind": "image",
+   "name": "fixture-img-1.png",
+   "mediaName": "fixture-img-1.png",
+   "start": 6,
+   "dur": 5,
+   "track": 7,
+   "trIn": "pop",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "fit": "contain",
+    "x": 0.5,
+    "y": 0.64,
+    "sc": 0.55
+   }
+  },
+  {
+   "id": 6,
+   "type": "media",
+   "kind": "image",
+   "name": "fixture-img-2.png",
+   "mediaName": "fixture-img-2.png",
+   "start": 33,
+   "dur": 5,
+   "track": 7,
+   "trIn": "slideD",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "fit": "contain",
+    "x": 0.5,
+    "y": 0.66,
+    "sc": 0.5
+   }
+  },
+  {
+   "id": 7,
+   "type": "text",
+   "text": "افتكاسات — اختبار التصدير ١٠٨٠",
+   "start": 1.5,
+   "dur": 7,
+   "track": 2,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "size": 110,
+    "col": "#ffffff",
+    "x": 0.5,
+    "y": 0.18,
+    "font": "Cairo Black",
+    "anim": "fadeUp",
+    "sh": 1,
+    "shc": "#000000",
+    "shb": 0.55
+   }
+  },
+  {
+   "id": 8,
+   "type": "text",
+   "text": "GM export fixture — 1080p · 44s · 7 tracks",
+   "start": 16,
+   "dur": 7,
+   "track": 2,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "size": 78,
+    "col": "#ffd166",
+    "x": 0.5,
+    "y": 0.78,
+    "font": "Tajawal",
+    "anim": "pop"
+   }
+  },
+  {
+   "id": 9,
+   "type": "text",
+   "text": "التصدير على ويندوز لازم يطلع صورة وصوت",
+   "start": 31,
+   "dur": 9,
+   "track": 2,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "size": 92,
+    "col": "#ffffff",
+    "x": 0.5,
+    "y": 0.2,
+    "font": "Cairo Black",
+    "anim": "type"
+   }
+  },
+  {
+   "id": 10,
+   "type": "shape",
+   "kind": "rect",
+   "start": 8.5,
+   "dur": 5.5,
+   "track": 3,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "col": "#6c8cff",
+    "w": 0.42,
+    "h": 0.02,
+    "x": 0.5,
+    "y": 0.32,
+    "soft": true
+   }
+  },
+  {
+   "id": 11,
+   "type": "fx",
+   "kind": "vignette",
+   "start": 0,
+   "dur": 44,
+   "track": 1,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {}
+  },
+  {
+   "id": 12,
+   "type": "audio",
+   "name": "fixture-tone.wav",
+   "mediaName": "fixture-tone.wav",
+   "start": 0,
+   "dur": 44,
+   "track": 6,
+   "trIn": "none",
+   "trOut": "none",
+   "trD": 0.5,
+   "filt": "none",
+   "p": {
+    "vol": 0.55
+   }
+  }
+ ]
+}

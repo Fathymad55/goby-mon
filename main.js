@@ -17,6 +17,9 @@ const SELFTEST=process.argv.indexOf("--selftest")>=0;
    السيلف-تست القديم: السيلف-تست بيدّي البايتات لـffmpeg مباشرة، فمسار الصفحة
    (tc-open-temp / tc-write-chunk) ما كانش بيتلمس خالص. */
 const EXPORTSMOKE=process.argv.indexOf("--exportsmoke")>=0;
+/* اختبار التصدير بيشتغل على بروفايل نضيف كل مرة: الحفظ التلقائي اللي فاضل من تشغيل
+   سابق كان ممكن يفتح مشروع قديم فوق مشروع الاختبار في نص التشغيل. */
+if(EXPORTSMOKE){try{const _p=path.join(require("os").tmpdir(),"goby-exportsmoke-profile");fs.rmSync(_p,{recursive:true,force:true});app.setPath("userData",_p)}catch(_){}}
 const ST_EARLY=path.join(require("os").tmpdir(),"goby-selftest-start.log");
 function stEarly(m){
  const line=new Date().toISOString()+" "+m+"\n";
@@ -336,10 +339,18 @@ ipcMain.handle("tc-cancel",guarded(async()=>{
    يفتحه تاني، يصدّر MP4 بـ ffmpeg اللي بيتشحن، ويصوّر النافذة عند كل خطوة.
    مفيش نقر على واجهة، بس ده البرنامج نفسه بيشتغل مش المتصفح. */
 /* ===== اختبار تصدير حقيقي (--exportsmoke) =====
-   بيشغّل البرنامج المتغلّف، بيستورد مقطع ١٠٨٠p مولّد بـffmpeg المشحون، بيصدّر
-   ٢٥ ثانية من واجهة التصدير نفسها (زرار «ابدأ التصدير»)، وبعدين بيتأكد إن الملف
-   اتحفظ على القرص، حجمه فوق ٢٠ ميجا، وffmpeg بيقراه وفيه صورة وصوت.
-   الحفظ: مربع الحفظ الأصلي بيتستبدل بمسار معروف قبل التصدير. */
+   بيشغّل البرنامج المتغلّف وبيصدّر مشروع اختبار حقيقي من واجهة التصدير نفسها
+   (زرار «ابدأ التصدير»)، وبعدين بيتأكد من الملف الناتج على القرص.
+
+   المصدر (بالترتيب):
+   ١) مشروع الاختبار الكبير: GOBY_SMOKE_PROJECT = مسار export-fixture.gobymon اللي
+      بيبنيه tests/fixtures/export-project/make-fixture.mjs (٤+ مسارات، فيديو ١٠٨٠p،
+      صور، نص عربي وإنجليزي، انتقالات، مؤثر، صوت، ٤٠ ثانية+). ده اللي بيمسك باجات
+      التصدير اللي بتظهر في مشروع مونتاج حقيقي بس.
+   ٢) من غير المتغير: مقطع واحد مولّد بـffmpeg (السلوك القديم، للتوافق).
+
+   اللي بيتأكد منه في الناتج: الحجم، وجود صورة وصوت (ffmpeg -i)، المدة، المقاس،
+   إن الفريمات مش سودا (signalstats)، وإن الصوت مش ساكت (volumedetect). */
 function esDir(){
  try{return path.join(app.getPath("temp"),"goby-exportsmoke")}
  catch(e){return path.join(require("os").tmpdir(),"goby-exportsmoke")}
@@ -349,75 +360,141 @@ function esSave(obj){
   fs.writeFileSync(path.join(d,"exportsmoke.json"),JSON.stringify(obj,null,2));
   fs.writeFileSync(path.join(d,"exportsmoke.log"),String(obj.log||""),"utf8")}catch(_){}
 }
+function esShot(name){
+ try{
+  return win.capturePage().then(img=>{
+   const f=path.join(esDir(),name+".png");fs.writeFileSync(f,img.toPNG());return {ok:true,file:f,bytes:fs.statSync(f).size};
+  }).catch(e=>({ok:false,err:String(e&&e.message||e)}));
+ }catch(e){return Promise.resolve({ok:false,err:String(e&&e.message||e)})}
+}
 async function runExportSmoke(){
  const dir=esDir();try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
  const log=[];const L=m=>{log.push(new Date().toISOString()+" "+m);try{process.stdout.write("[exportsmoke] "+m+"\n")}catch(_){}};
  const out={startedAt:new Date().toISOString(),app:app.getVersion(),packaged:app.isPackaged,ffmpeg:ffmpegPath(),steps:[],ok:false};
  const done=(code,err)=>{out.ok=code===0;if(err)out.err=err;out.finishedAt=new Date().toISOString();out.log=log.join("\n");esSave(out);L("exit "+code+(err?(" — "+err):""));try{app.exit(code)}catch(_){try{process.exit(code)}catch(__){}}};
  const watchdog=setTimeout(()=>{done(4,"hard timeout (20 min)")},20*60*1000);
- /* المقاسات: ٢٥ ثانية و٢٠ ميجا هي الافتراضي في الـCI؛ متغيرات البيئة للتجربة السريعة بس. */
- const SECS=Math.max(2,+(process.env.GOBY_SMOKE_SECS||25));
  const MINMB=Math.max(0.01,+(process.env.GOBY_SMOKE_MIN_MB||20));
- const SW=Math.max(320,+(process.env.GOBY_SMOKE_W||1920));
- const SH=Math.max(240,+(process.env.GOBY_SMOKE_H||1080));
- const src=path.join(dir,"smoke-src.mp4");
+ const MUL=Math.max(25,Math.min(100,Math.round(+(process.env.GOBY_SMOKE_MUL||100))));
  const dst=path.join(dir,"smoke-out.mp4");
  try{fs.unlinkSync(dst)}catch(_){}
+ const ff=ffmpegPath();
 
- /* ١) مقطع المصدر: ١٠٨٠p، ٢٥ ثانية، بصوت */
- if(!fs.existsSync(src)||fs.statSync(src).size<1e6){
-  const ff=ffmpegPath();
-  if(!ff){done(2,"مفيش ffmpeg.exe في الحزمة");clearTimeout(watchdog);return}
-  L("بيولّد مقطع المصدر…");
-  const r=await runFF(["-y","-f","lavfi","-i","testsrc2=size="+SW+"x"+SH+":rate=30","-f","lavfi","-i","sine=frequency=440",
-    "-t",String(SECS),"-c:v","mpeg4","-qscale:v","3","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k",src],0);
-  const sz=(()=>{try{return fs.statSync(src).size}catch(_){return 0}})();
-  out.src={bytes:sz,ok:!!(r&&r.ok&&sz>1e6)};
-  out.steps.push({step:"source",ok:out.src.ok,bytes:sz});
-  L("المصدر: "+sz+" بايت (ok="+out.src.ok+")");
-  if(!out.src.ok){done(3,"فشل توليد مقطع المصدر");clearTimeout(watchdog);return}
+ /* ---- ١) المصدر: مشروع الاختبار الكبير، أو المقطع القديم ---- */
+ const FIX=String(process.env.GOBY_SMOKE_PROJECT||"").trim();
+ let fixBytes=0;try{fixBytes=FIX?fs.statSync(FIX).size:0}catch(_){}
+ const useFix=!!FIX&&fixBytes>1048576;
+ let expect=null;
+ if(useFix){
+  try{expect=JSON.parse(fs.readFileSync(path.join(path.dirname(FIX),"fixture-manifest.json"),"utf8")).expect}catch(_){}
+  out.fixture={file:FIX,bytes:fixBytes,expect:expect};
+  L("مشروع الاختبار: "+FIX+" ("+(fixBytes/1048576).toFixed(1)+" ميجا)"+(expect?(" · متوقع "+expect.w+"×"+expect.h+" · "+expect.dur+"ث · "+expect.clips+" كليب على "+expect.tracks+" مسار"):""));
+  if(!expect){done(2,"fixture-manifest.json مش موجود جانب المشروع — مش عارف أتحقق من إيه");clearTimeout(watchdog);return}
+ }else{
+  const SECS=Math.max(2,+(process.env.GOBY_SMOKE_SECS||25));
+  const SW=Math.max(320,+(process.env.GOBY_SMOKE_W||1920));
+  const SH=Math.max(240,+(process.env.GOBY_SMOKE_H||1080));
+  const src=path.join(dir,"smoke-src.webm");
+  if(!fs.existsSync(src)||fs.statSync(src).size<1e6){
+   if(!ff){done(2,"مفيش ffmpeg.exe في الحزمة");clearTimeout(watchdog);return}
+   L("بيولّد مقطع المصدر…");
+   const r=await runFF(["-y","-f","lavfi","-i","testsrc2=size="+SW+"x"+SH+":rate=30","-f","lavfi","-i","sine=frequency=440",
+     "-t",String(SECS),"-c:v","libvpx","-b:v","6M","-deadline","realtime","-cpu-used","8","-pix_fmt","yuv420p","-c:a","libopus","-b:a","128k",src],0);
+   const sz=(()=>{try{return fs.statSync(src).size}catch(_){return 0}})();
+   out.src={bytes:sz,ok:!!(r&&r.ok&&sz>1e6)};
+   out.steps.push({step:"source",ok:out.src.ok,bytes:sz});
+   L("المصدر: "+sz+" بايت (ok="+out.src.ok+")");
+   if(!out.src.ok){done(3,"فشل توليد مقطع المصدر");clearTimeout(watchdog);return}
+  }
+  expect={w:SW,h:SH,dur:SECS};
+  out.fixture={file:src,bytes:fs.statSync(src).size,legacy:true,expect:expect};
  }
 
- /* ٢) سيرفر محلي صغير عشان الصفحة تقرا الملف (مش file://) */
+ /* ---- ٢) سيرفر محلي صغير عشان الصفحة تقرا الملف (مش file://) ---- */
  const srv=require("http").createServer((req,res)=>{
   try{
-   const st=fs.statSync(src);
-   res.writeHead(200,{"Content-Type":"video/mp4","Content-Length":st.size,"Access-Control-Allow-Origin":"*"});
-   fs.createReadStream(src).pipe(res);
+   const wantFix=useFix&&String(req.url||"").indexOf("/fixture.gobymon")===0;
+   const file=wantFix?FIX:path.join(dir,"smoke-src.webm");
+   const st=fs.statSync(file);
+   res.writeHead(200,{"Content-Type":wantFix?"application/octet-stream":"video/webm","Content-Length":st.size,"Access-Control-Allow-Origin":"*"});
+   fs.createReadStream(file).pipe(res);
   }catch(e){try{res.writeHead(404);res.end()}catch(_){}}
  });
  await new Promise(r=>srv.listen(0,"127.0.0.1",r));
  const port=srv.address().port;
  L("سيرفر المصدر على "+port);
 
- /* ٣) مربع الحفظ: بنرجّع مسار معروف بدل ما نستنى المستخدم */
+ /* ---- ٣) مربع الحفظ: بنرجّع مسار معروف بدل ما نستنى المستخدم ---- */
  try{
   dialog.showSaveDialog=async()=>({canceled:false,filePath:dst});
   L("مربع الحفظ اتحوّل لـ"+dst);
  }catch(e){L("مش قادر أستبدل مربع الحفظ: "+String(e&&e.message||e))}
 
- /* ٤) استيراد + فتح نافذة التصدير + الضغط على «ابدأ التصدير» */
- const imp=await win.webContents.executeJavaScript(`(async()=>{
-   const r=await fetch('http://127.0.0.1:${port}/smoke-src.mp4');
+ /* ---- ٤) استيراد/فتح المشروع + فتح نافذة التصدير + «ابدأ التصدير» ---- */
+ const fixCode=`(async()=>{
+   try{
+    const r=await fetch('http://127.0.0.1:${port}/fixture.gobymon');
+    if(!r.ok)return {ok:false,err:'fetch '+r.status};
+    const b=await r.blob();
+    const f=new File([b],'export-fixture.gobymon',{type:'application/octet-stream'});
+    if(!window.PS||typeof PS.importFile!=='function'||typeof PS.openRec!=='function')return {ok:false,err:'مفيش PS.importFile/openRec'};
+    const rec=await PS.importFile(f);
+    await PS.openRec(rec);
+    const vids=(S.clips||[]).filter(c=>c.type==='media'&&c.el&&c.el.tagName==='VIDEO');
+    const t0=Date.now();
+    while(vids.some(v=>!(v.el.duration>0))&&Date.now()-t0<30000)await new Promise(z=>setTimeout(z,200));
+    try{relink()}catch(e){}try{buildTL()}catch(e){}try{insp()}catch(e){}try{req()}catch(e){}
+    /* فريم من نص المشروع قبل اللقطة: أول فريم عند ٠ بيبقى أسود بسبب انتقال الدخول */
+    try{S.t=Math.min(20,Math.max(0,(S.dur||0)*0.45));seek(S.t);await new Promise(z=>setTimeout(z,600))}catch(e){}
+    const trackIds=[...new Set((S.clips||[]).map(c=>c.track))];
+    const missing=(S.clips||[]).filter(c=>(c.type==='media'&&!c.el)||(c.type==='audio'&&!c.buf)).map(c=>c.mediaName||c.name||c.id);
+    return {ok:true,clips:(S.clips||[]).length,tracks:trackIds.length,trackIds:trackIds,dur:S.dur,w:S.w,h:S.h,missing:missing,videos:vids.length};
+   }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+  })()`;
+ /* بدء التصدير من الواجهة: نافذة التصدير بتتحط على المقاس المقترح للجهاز أول ما تتبني،
+    فبنضغط زرار النسبة نفسه (نفس فعل المستخدم) بعد ما النافذة تفتح، ونتأكد إنها اتظبطت. */
+ const startCode=`(async()=>{
+   try{
+    const be=document.getElementById('bExp');if(!be)return {ok:false,err:'مفيش زرار التصدير'};
+    be.click();
+    await new Promise(z=>setTimeout(z,1500));
+    const go=document.getElementById('exGo');if(!go)return {ok:false,err:'نافذة التصدير مش فتحت'};
+    const seg=document.querySelector('#segMul button[data-v="${MUL}"]');
+    if(seg)seg.click();
+    const mulNow=(document.getElementById('exMul')||{}).value||null;
+    if(String(mulNow)!==String(${MUL}))return {ok:false,err:'نسبة التصدير اتظبطت على '+mulNow+' مش ${MUL}'};
+    go.click();
+    return {ok:true,mul:mulNow};
+   }catch(e){return {ok:false,err:String(e&&e.message||e)}}
+  })()`;
+ const oldCode=`(async()=>{
+   const r=await fetch('http://127.0.0.1:${port}/smoke-src.webm');
    const b=await r.blob();
-   const f=new File([b],'smoke-src.mp4',{type:'video/mp4'});
+   const f=new File([b],'smoke-src.webm',{type:'video/webm'});
    await importFiles([f]);
    const m=S.media[S.media.length-1];const c=useMedia(m);
-   S.dur=Math.min(${SECS},c.dur||${SECS});S.t=0;S.w=${SW};S.h=${SH};
+   S.dur=Math.min(${expect.dur},c.dur||${expect.dur});S.t=0;S.w=${expect.w};S.h=${expect.h};
    try{buildTL()}catch(e){}try{req()}catch(e){}
-   window.__SMOKE_ERR=null;
-   const be=document.getElementById('bExp');if(!be)return {err:'مفيش زرار التصدير'};
-   be.click();
-   await new Promise(r=>setTimeout(r,1500));
-   const go=document.getElementById('exGo');if(!go)return {err:'نافذة التصدير مفتوحة'};
-   go.click();
    return {clips:S.clips.length,dur:S.dur,w:S.w,h:S.h,ok:true};
- })()`,true);
+  })()`;
+ const imp=await win.webContents.executeJavaScript(useFix?fixCode:oldCode,true);
  out.steps.push({step:"import",ok:!!(imp&&imp.ok),info:imp});
  L("استيراد: "+JSON.stringify(imp));
- if(!imp||!imp.ok){done(5,"فشل الاستيراد/بدء التصدير");clearTimeout(watchdog);return}
+ if(!imp||!imp.ok){done(5,"فشل فتح المشروع/بدء التصدير");clearTimeout(watchdog);return}
+ if(useFix){
+  if(imp.missing&&imp.missing.length){done(5,"وسائط المشروع مالمربوطةش: "+imp.missing.slice(0,4).join("، "));clearTimeout(watchdog);return}
+  if(imp.tracks<4){done(5,"المشروع فتح بـ"+imp.tracks+" مسار بس (المطلوب ٤+)");clearTimeout(watchdog);return}
+ }
+ const shot1=await esShot("exportsmoke-1-project");
+ out.shots=[shot1];
+ L("لقطة المشروع: "+JSON.stringify(shot1));
+ {
+  const st=await win.webContents.executeJavaScript(startCode,true);
+  out.steps.push({step:"start",ok:!!(st&&st.ok),info:st});
+  L("بدء التصدير: "+JSON.stringify(st));
+  if(!st||!st.ok){done(5,"مش قادر أبدأ التصدير: "+String(st&&st.err||"?"));clearTimeout(watchdog);return}
+ }
 
- /* ٥) نستنى التصدير يخلص */
+ /* ---- ٥) نستنى التصدير يخلص ---- */
  const t0=Date.now();let last=null;
  for(;;){
   await new Promise(r=>setTimeout(r,2000));
@@ -434,26 +511,77 @@ async function runExportSmoke(){
  out.export={bytes,ok:bytes>MINMB*1024*1024,last:last&&last.last,status:last&&last.st,errBox:last&&last.err};
  out.steps.push({step:"export",ok:out.export.ok,bytes});
  L("التصدير: "+bytes+" بايت · الحالة: "+String(last&&last.st||"").slice(0,120));
+ /* اللقطة التانية على نتيجة التصدير نفسها: نافذة التصدير طويلة، فبننزّل لسطر الحالة */
+ try{await win.webContents.executeJavaScript("(()=>{const d=document.getElementById('exSt');if(d&&d.scrollIntoView)d.scrollIntoView({block:'center'});})()",true)}catch(_){}
+ await new Promise(r=>setTimeout(r,500));
+ const shot2=await esShot("exportsmoke-2-done");
+ out.shots=(out.shots||[]).concat([shot2]);
  if(!out.export.ok){done(8,"الملف مش موجود أو أصغر من "+MINMB+" ميجا ("+bytes+" بايت)");clearTimeout(watchdog);return}
 
- /* ٦) ffmpeg بيقرا الملف: لازم يبان فيه صورة وصوت */
- const probe=await new Promise(res=>{
-  const bin=ffmpegPath();if(!bin)return res({err:"ffmpeg missing"});
+ /* ---- ٦) فحص الناتج بـffmpeg: صورة + صوت + مدة + مقاس + فريمات مش سودا + صوت مش ساكت ---- */
+ const ffRun=argv=>new Promise(res=>{
+  if(!ff)return res({err:"ffmpeg missing"});
   let e="";let pr=null;
-  try{pr=spawn(bin,["-hide_banner","-i",dst],{windowsHide:true})}catch(err){return res({err:String(err&&err.message||err)})}
+  try{pr=spawn(ff,["-hide_banner"].concat(argv),{windowsHide:true})}catch(err){return res({err:String(err&&err.message||err)})}
   pr.stderr.on("data",d=>{e+=String(d)});
   pr.on("close",()=>res({err:e}));
   pr.on("error",err=>res({err:String(err&&err.message||err)}));
  });
+ const probe=await ffRun(["-i",dst]);
  const errTxt=String((probe&&probe.err)||"");
- const hasVideo=/Stream #0:\d+.*Video:/.test(errTxt),hasAudio=/Stream #0:\d+.*Audio:/.test(errTxt);
- out.probe={video:hasVideo,audio:hasAudio,head:errTxt.split("\n").filter(l=>/Stream #0|Duration/.test(l)).slice(0,4)};
- out.steps.push({step:"probe",ok:hasVideo&&hasAudio});
- L("ffprobe(ffmpeg): video="+hasVideo+" audio="+hasAudio);
+ const vLine=errTxt.split("\n").find(l=>/Stream #0:\d+.*Video:/.test(l))||"";
+ const aLine=errTxt.split("\n").find(l=>/Stream #0:\d+.*Audio:/.test(l))||"";
+ const hasVideo=!!vLine,hasAudio=!!aLine;
+ const dM=errTxt.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
+ const durSec=dM?(+dM[1])*3600+(+dM[2])*60+(+dM[3]):0;
+ const rM=vLine.match(/(\d{2,5})x(\d{2,5})/);
+ const vw=rM?+rM[1]:0,vh=rM?+rM[2]:0;
+ out.probe={video:hasVideo,audio:hasAudio,duration:+durSec.toFixed(2),width:vw,height:vh,
+   head:errTxt.split("\n").filter(l=>/Stream #0|Duration/.test(l)).slice(0,4)};
+ out.steps.push({step:"probe",ok:hasVideo&&hasAudio,duration:out.probe.duration,size:vw+"x"+vh});
+ L("ffmpeg -i: video="+hasVideo+" audio="+hasAudio+" duration="+out.probe.duration+"s "+vw+"x"+vh);
+ if(!(hasVideo&&hasAudio)){done(9,"الملف مش مقروء كفيديو بصوت");clearTimeout(watchdog);return}
+
+ /* المدة: لازم تساوي مدة المشروع (± ١.٥ ثانية، والزيادة لحد ٣ ثواني) */
+ const wantDur=+expect.dur;
+ const durOk=durSec>=wantDur-1.5&&durSec<=wantDur+3;
+ out.steps.push({step:"duration",ok:durOk,want:wantDur,got:+durSec.toFixed(2)});
+ if(!durOk){done(10,"مدة الملف "+durSec.toFixed(2)+"ث مش مطابقة لمدة المشروع "+wantDur+"ث");clearTimeout(watchdog);return}
+
+ /* المقاس: الناتج = مقاس المشروع × نسبة التصدير */
+ const wantW=Math.round(expect.w*MUL/100),wantH=Math.round(expect.h*MUL/100);
+ const sizeOk=Math.abs(vw-wantW)<=2&&Math.abs(vh-wantH)<=2;
+ out.steps.push({step:"size",ok:sizeOk,want:wantW+"x"+wantH,got:vw+"x"+vh,mul:MUL});
+ if(!sizeOk){done(11,"مقاس الناتج "+vw+"×"+vh+" مش "+wantW+"×"+wantH+" (نسبة التصدير "+MUL+"%)");clearTimeout(watchdog);return}
+
+ /* فريمات مش سودا: ٣ لقطات على طول المشروع، ومتوسط السطوع (YAVG) لازم يبقى فوق الأسود (١٦) */
+ const dark=[];const bright=[];
+ for(const at of [3,Math.round(wantDur*0.45),Math.max(1,Math.round(wantDur-3))]){
+  const r=await ffRun(["-ss",String(at),"-i",dst,"-frames:v","1","-vf","signalstats,metadata=print:key=lavfi.signalstats.YAVG","-f","null","-"]);
+  const m=String(r&&r.err||"").match(/lavfi\.signalstats\.YAVG=([0-9.]+)/);
+  const y=m?+m[1]:null;
+  bright.push({at,y});
+  if(y===null||y<24)dark.push(at);
+ }
+ out.frames=bright;
+ out.steps.push({step:"frames",ok:!dark.length,samples:bright});
+ if(dark.length){done(12,"فريمات سودا/فاضية عند "+dark.join("، ")+" ثانية — التصدير طلع صورة مش محتوى");clearTimeout(watchdog);return}
+
+ /* الصوت مش ساكت */
+ const av=await ffRun(["-ss","5","-t","3","-i",dst,"-vn","-af","volumedetect","-f","null","-"]);
+ const vm=String(av&&av.err||"").match(/mean_volume:\s*(-?[0-9.]+) dB/);
+ const meanVol=vm?+vm[1]:null;
+ const audioOk=meanVol!==null&&meanVol>-45;
+ out.audio={meanVolumeDb:meanVol,ok:audioOk};
+ out.steps.push({step:"audio",ok:audioOk,meanVolumeDb:meanVol});
+ L("صوت: mean_volume="+meanVol+" dB");
+ if(!audioOk){done(13,"الصوت ساكت أو مش موجود (mean_volume="+meanVol+" dB)");clearTimeout(watchdog);return}
+
  try{srv.close()}catch(_){}
  clearTimeout(watchdog);
- done(hasVideo&&hasAudio?0:9,hasVideo&&hasAudio?null:"الملف مش مقروء كفيديو بصوت");
+ done(0,null);
 }
+
 function selftestDir(){
  try{return path.join(app.getPath("documents"),"Goby mon","selftest")}
  catch(e){const f=path.join(require("os").tmpdir(),"goby-selftest");stEarly("documents path failed, using "+f+" ("+String(e&&e.message||e)+")");return f}

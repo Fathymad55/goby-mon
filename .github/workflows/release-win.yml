@@ -66,10 +66,26 @@ jobs:
           if (Test-Path $json) { Get-Content $json -Raw | Write-Host }
           if ($p.ExitCode -ne 0) { throw "السيلف-تست فشل (كود $($p.ExitCode))" }
 
-      # اختبار التصدير الحقيقي: بيدخل من واجهة البرنامج نفسها (زرار «ابدأ التصدير»)
-      # ويصدّر ٢٥ ثانية ١٠٨٠p، ويتأكد إن الملف اتحفظ على القرص، حجمه فوق ٢٠ ميجا،
-      # وffmpeg بيقراه وفيه صورة وصوت. ده اللي بيمسك مسار tc-open-temp/tc-write-chunk
-      # اللي السيلف-تست القديم ما كانش بيلمسه (وعشان كده باج ٠.٩٩.٥٠٢ عدّى الـCI).
+      # مشروع الاختبار الكبير (tests/fixtures/export-project): مشروع مونتاج حقيقي ٤٤ ثانية
+      # على ٧ مسارات (فيديو ١٠٨٠p، صور، نص عربي وإنجليزي، انتقالات، مؤثر، صوت).
+      # الوسائط بتتولّد هنا بـffmpeg اللي بيتشحن في الحزمة نفسها — مفيش ملفات ضخمة في git.
+      - name: بناء مشروع اختبار التصدير
+        if: ${{ github.event_name == 'push' || inputs.gate != false }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ff = "release\win-unpacked\resources\ffmpeg\ffmpeg.exe"
+          if (-not (Test-Path $ff)) { throw "مفيش ffmpeg.exe في الحزمة — مشروع الاختبار محتاجه" }
+          node tests/fixtures/export-project/make-fixture.mjs --ffmpeg $ff --out "$env:TEMP\goby-export-fixture"
+          $fx = Join-Path $env:TEMP "goby-export-fixture\export-fixture.gobymon"
+          if (-not (Test-Path $fx)) { throw "مشروع الاختبار ما اتبناش" }
+          Write-Host "مشروع الاختبار: $fx ($([math]::Round((Get-Item $fx).Length/1MB,1)) ميجا)"
+
+      # اختبار التصدير الحقيقي: بيدخل من واجهة البرنامج نفسها (زرار «ابدأ التصدير») ويصدّر
+      # مشروع الاختبار الكبير ١٠٨٠p ٤٤ ثانية، ويتأكد من الملف الناتج: الحجم فوق ٢٠ ميجا،
+      # ffmpeg بيقراه وفيه صورة وصوت، المدة والمقاس مضبوطين، الفريمات مش سودا، والصوت مش
+      # ساكت. ده اللي بيمسك مسار tc-open-temp/tc-write-chunk اللي السيلف-تست القديم ما كانش
+      # بيلمسه (وعشان كده باج ٠.٩٩.٥٠٢ عدّى الـCI).
       - name: اختبار تصدير حقيقي على ويندوز
         if: ${{ github.event_name == 'push' || inputs.gate != false }}
         timeout-minutes: 25
@@ -78,6 +94,9 @@ jobs:
           $exe = Get-ChildItem "release\win-unpacked\*.exe" |
                  Where-Object { $_.Name -notlike "unins*" } | Select-Object -First 1
           if (-not $exe) { throw "مفيش exe في win-unpacked" }
+          $env:GOBY_SMOKE_PROJECT = Join-Path $env:TEMP "goby-export-fixture\export-fixture.gobymon"
+          if (-not (Test-Path $env:GOBY_SMOKE_PROJECT)) { throw "مشروع الاختبار مش موجود: $env:GOBY_SMOKE_PROJECT" }
+          Write-Host "المشروع: $env:GOBY_SMOKE_PROJECT"
           Write-Host "بيصدّر بـ: $($exe.FullName)"
           $p = Start-Process -FilePath $exe.FullName -ArgumentList "--exportsmoke" -PassThru -Wait
           $json = Join-Path $env:TEMP "goby-exportsmoke\exportsmoke.json"
