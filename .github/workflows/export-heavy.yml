@@ -81,6 +81,9 @@ jobs:
           # المقاطع فالتايم لاين يفضل ٩ دقايق زي ما هو.
           SEG_SECS: '45'
           SEG_BITRATE: '6M'
+          # ٧٢٠p بدل ١٠٨٠p: الإنكودينج على الرانر هو اللي بياكل الوقت، والتصدير نفسه
+          # لسه ١٠٨٠p. الميديا بتفضل تقيلة (٦ ميجا بِت ريت) والتايم لاين ٩ دقايق.
+          SEG_SIZE: '1280x720'
         shell: bash
         run: |
           set -euo pipefail
@@ -95,7 +98,14 @@ jobs:
           chmod +x "$RUNNER_TEMP/ffbin/ffmpeg"
           export PATH="$RUNNER_TEMP/ffbin:$PATH"
           ffmpeg -hide_banner -version | head -2
-          bash tests/fixtures/heavy-project/gen_media.sh
+          T0=$(date +%s)
+          bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log"
+          T1=$(date +%s)
+          # التوقيت لازم يبقى مقروء من غير تسجيل دخول، فاللوج بيتحوّل لـannotation.
+          TIMES=$(grep -h '^GEN_TIMES:' "$RUNNER_TEMP/gen.log" | tail -1 | sed 's/^GEN_TIMES://')
+          GEN_LINE="التوليد $(( T1-T0 ))ث · $TIMES"
+          echo "$GEN_LINE"
+          echo "::notice title=GEN-TIME ($FIXTURE)::$GEN_LINE"
           du -sh tests/fixtures/heavy-project/media
           echo "HEAVY_MEDIA=$GITHUB_WORKSPACE/tests/fixtures/heavy-project/media" >> "$GITHUB_ENV"
           echo "HEAVY_OUT=$RUNNER_TEMP/heavy-out" >> "$GITHUB_ENV"
