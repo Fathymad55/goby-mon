@@ -49,25 +49,40 @@ jobs:
       - name: حزمة مفتوحة (بـffmpeg المشحون)
         run: node tools/build-win.mjs --dir
 
-      - name: بناء مشروع الاختبار
+      - name: بناء مشروع الاختبار (standard)
+        if: ${{ github.event.inputs.fixture != 'heavy' }}
         shell: pwsh
-        env:
-          FIXTURE: ${{ github.event.inputs.fixture }}
         run: |
           $ff = "resources\ffmpeg\ffmpeg.exe"
-          if (-not (Test-Path $ff)) { throw "مفيش ffmpeg.exe في resources\ffmpeg — البناء مش هيعرف يولّد الوسائط" }
+          if (-not (Test-Path $ff)) { throw "مفيش ffmpeg.exe في resources\ffmpeg" }
           $out = Join-Path $env:RUNNER_TEMP "fixture"
-          if ($env:FIXTURE -eq 'heavy') {
-            $gen = "tests\fixtures\heavy-project\make-fixture.mjs"
-            if (-not (Test-Path $gen)) { throw "مشروع الاختبار التقيل مش في الريبو ($gen) — ابعت مجلد gm-heavy من محور المشاريع التقيلة" }
-            node $gen --out $out --ffmpeg $ff
-          } else {
-            node tests\fixtures\export-project\make-fixture.mjs --out $out --ffmpeg $ff
-          }
-          if (-not (Test-Path (Join-Path $out "export-fixture.gobymon"))) { throw "مشروع الاختبار ما اتولّدش في $out" }
+          node tests\fixtures\export-project\make-fixture.mjs --out $out --ffmpeg $ff
+          if (-not (Test-Path (Join-Path $out "export-fixture.gobymon"))) { throw "مشروع الاختبار ما اتولّدش" }
           "FIXTURE_DIR=$out" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: تصدير كامل + قياسات
+      - name: توليد ميديا المشروع التقيل (heavy)
+        if: ${{ github.event.inputs.fixture == 'heavy' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # ffmpeg المشحون هو اللي بيولّد الميديا — الرانر مفيهوش ffmpeg افتراضي.
+          FF_DIR="$GITHUB_WORKSPACE/resources/ffmpeg"
+          test -f "$FF_DIR/ffmpeg.exe" || { echo "::error::مفيش ffmpeg.exe في resources/ffmpeg"; exit 1; }
+          export PATH="$FF_DIR:$PATH"
+          # gen_media.sh بينادي `ffmpeg` بالاسم، فبنعمل شيم في مكان في الـPATH
+          mkdir -p "$RUNNER_TEMP/ffbin"
+          cp "$FF_DIR/ffmpeg.exe" "$RUNNER_TEMP/ffbin/ffmpeg.exe"
+          printf '#!/bin/sh\nexec "%s" "$@"\n' "$RUNNER_TEMP/ffbin/ffmpeg.exe" > "$RUNNER_TEMP/ffbin/ffmpeg"
+          chmod +x "$RUNNER_TEMP/ffbin/ffmpeg"
+          export PATH="$RUNNER_TEMP/ffbin:$PATH"
+          ffmpeg -hide_banner -version | head -2
+          bash tests/fixtures/heavy-project/gen_media.sh
+          du -sh tests/fixtures/heavy-project/media
+          echo "HEAVY_MEDIA=$GITHUB_WORKSPACE/tests/fixtures/heavy-project/media" >> "$GITHUB_ENV"
+          echo "HEAVY_OUT=$RUNNER_TEMP/heavy-out" >> "$GITHUB_ENV"
+
+      - name: تصدير كامل + قياسات (standard — البرنامج المتغلّف)
+        if: ${{ github.event.inputs.fixture != 'heavy' }}
         shell: pwsh
         env:
           TIMEOUT_MIN: ${{ github.event.inputs.timeout_min }}
@@ -88,18 +103,36 @@ jobs:
           $json = Join-Path $env:TEMP "goby-exportsmoke\exportsmoke.json"
           if (Test-Path $json) {
             $d = Get-Content $json -Raw | ConvertFrom-Json
-            Write-Host "--- ملخص ---"
             Write-Host ("الحجم: {0:N1} ميجا" -f ($d.export.bytes / 1MB))
             Write-Host ("المشفّر: {0} ({1}) · فريمات {2} في {3}ث · {4} fps" -f $d.encoder.name, $d.encoder.hw, $d.encoder.frames, $d.encoder.secs, $d.encoder.fps)
-            Write-Host ("الرام: أقصى {0} ميجا من حد {1} · {2} قراية" -f $d.ram.maxMB, $d.ram.limitMB, $d.ram.samples.Count)
-            if ($d.probe) { Write-Host ("الناتج: {0}×{1} · {2}ث" -f $d.probe.width, $d.probe.height, $d.probe.duration) }
-            $ram = ($d.ram.samples | ForEach-Object { "{0}s={1}MB" -f $_.t, $_.mb }) -join ' · '
-            Write-Host ("منحنى الرام: " + $ram)
-            Get-Content $json -Raw | Write-Host
-          } else { Write-Host "مفيش exportsmoke.json — البرنامج ما كتبش تقرير" }
-          $log = Join-Path $env:TEMP "goby-exportsmoke\exportsmoke.log"
-          if (Test-Path $log) { Get-Content $log -Raw | Write-Host }
+            Write-Host ("الرام: أقصى {0} ميجا من حد {1}" -f $d.ram.maxMB, $d.ram.limitMB)
+            Write-Host ("منحنى الرام: " + (($d.ram.samples | ForEach-Object { "{0}s={1}MB" -f $_.t, $_.mb }) -join ' · '))
+          } else { Write-Host "مفيش exportsmoke.json" }
           if ($p.ExitCode -ne 0) { throw "التصدير فشل (كود $($p.ExitCode))" }
+
+      - name: تصدير كامل ٩ دقايق + قياسات (heavy — كروم على الرانر)
+        if: ${{ github.event.inputs.fixture == 'heavy' }}
+        shell: bash
+        env:
+          TIMEOUT_MIN: ${{ github.event.inputs.timeout_min }}
+          MAX_RAM_MB: ${{ github.event.inputs.max_ram_mb }}
+        run: |
+          set -euo pipefail
+          # bench.mjs بيشغّل التطبيق في كروم حقيقي على الرانر (الرانر عنده Chrome مثبّت)،
+          # وده اللي بيقيس المشفّر العتادي والرام على مشروع ٩ دقايق متواصل.
+          mkdir -p "$HEAVY_OUT"
+          export GM_APP="$GITHUB_WORKSPACE/app"
+          export GM_MEDIA="$HEAVY_MEDIA"
+          export GM_OUT="$HEAVY_OUT"
+          export GM_PROFILE="$RUNNER_TEMP/heavy-profile"
+          if [ -n "${GM_CHROME:-}" ]; then echo "GM_CHROME=$GM_CHROME"; else echo "GM_CHROME مش محدد — السكربت هيدوّر لوحده"; fi
+          START=$(date +%s)
+          node tests/fixtures/heavy-project/bench.mjs export --t0 0 --t1 540
+          END=$(date +%s)
+          echo "الزمن الكلي: $(( (END-START)/60 )) دقيقة و$(( (END-START)%60 )) ثانية"
+          ls -la "$HEAVY_OUT"
+          # تقرير الـexport
+          for f in "$HEAVY_OUT"/*.json; do echo "=== $f ==="; cat "$f"; done
 
       - name: رفع التقرير
         if: always()
@@ -107,7 +140,9 @@ jobs:
         with:
           name: export-heavy-${{ github.event.inputs.fixture }}-${{ github.run_number }}
           path: |
-            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/exportsmoke.json
-            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/exportsmoke.log
-            ${{ env.RUNNER_TEMP }}/goby-exportsmoke/*.png
+            ${{ runner.temp }}/goby-exportsmoke/exportsmoke.json
+            ${{ runner.temp }}/goby-exportsmoke/exportsmoke.log
+            ${{ runner.temp }}/goby-exportsmoke/*.png
+            ${{ runner.temp }}/heavy-out/*.json
+            ${{ runner.temp }}/heavy-out/*.mp4
           if-no-files-found: warn
