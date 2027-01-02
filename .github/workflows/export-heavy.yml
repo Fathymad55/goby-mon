@@ -73,6 +73,9 @@ jobs:
 
       - name: توليد ميديا المشروع التقيل (heavy)
         if: ${{ env.FIXTURE == 'heavy' }}
+        # الحد ده مقصود: التوليد المفروض يخلص في دقايق. لو علّق، نفشل بسرعة
+        # بدل ما ناكل ساعة من الـjob قبل ما نقيس أي حاجة.
+        timeout-minutes: 12
         shell: bash
         run: |
           set -euo pipefail
