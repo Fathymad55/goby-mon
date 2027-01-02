@@ -19,10 +19,12 @@ BR="${SEG_BITRATE:-6M}"      # بِت ريت عالي: الميديا تبقى �
 NV="${VID_COUNT:-3}"         # عدد الفيديوهات
 NIMG="${IMG_COUNT:-15}"
 SZ="${SEG_SIZE:-1280x720}"   # التصدير نفسه ١٠٨٠؛ دي بكسلات المصدر بس
+# مسار ffmpeg: على الرانر بنمرر المسار الكامل للـexe (شيم sh على ويندوز بيعمل تعليق).
+FF="${FFMPEG:-ffmpeg}"
 
 T0=$(date +%s)
 el(){ echo $(( $(date +%s) - T0 )); }
-say(){ echo "::notice title=GEN-STAGE::$1"; }
+say(){ echo "::warning title=GEN-STAGE::$1"; }
 echo "[gen] $NV فيديو × $SEGث $SZ · $BR · ultrafast · $NIMG صورة"
 
 # ---------- الفيديوهات: إنكود واحد + نسخ ----------
@@ -32,7 +34,7 @@ need=0
 for i in $(seq 1 "$NV"); do [ -f "v$i.mp4" ] || need=1; done
 if [ "$need" = 1 ]; then
   if [ ! -f master.mp4 ]; then
-    ffmpeg -nostdin -y -hide_banner -loglevel error \
+    "$FF" -nostdin -y -hide_banner -loglevel error \
       -f lavfi -i "testsrc2=size=$SZ:rate=30:duration=$SEG" \
       -f lavfi -i "sine=frequency=260:duration=$SEG:sample_rate=44100" \
       -vf "drawbox=x='mod(t*160,800)':y=140:w=220:h=220:color=white@0.55:t=fill" \
@@ -73,7 +75,7 @@ ls img*.png | wc -l
 
 # ---------- الصوت: نداء واحد بتلات مخرجات ----------
 if [ ! -f music.mp3 ] || [ ! -f voice.mp3 ] || [ ! -f sting.mp3 ]; then
-  ffmpeg -nostdin -y -hide_banner -loglevel error \
+  "$FF" -nostdin -y -hide_banner -loglevel error \
     -f lavfi -i "sine=frequency=110:duration=540:sample_rate=44100" \
     -f lavfi -i "sine=frequency=330:duration=300:sample_rate=44100" \
     -f lavfi -i "sine=frequency=880:duration=15:sample_rate=44100" \
@@ -86,4 +88,5 @@ ls -l *.mp3
 
 du -sh .
 echo "GEN_TIMES: total=$(el)s"
+echo "::warning title=GEN-TIME::التوليد كله $(el)ث"
 echo "[gen] خلص في $(el)ث"

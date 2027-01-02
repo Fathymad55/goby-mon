@@ -117,31 +117,28 @@ jobs:
         run: |
           set -euo pipefail
           # ffmpeg المشحون هو اللي بيولّد الميديا — الرانر مفيهوش ffmpeg افتراضي.
+          # بننادي الـexe بمساره الكامل: شيم sh على ويندوز كان بيعمل تعليق.
           FF_DIR="$GITHUB_WORKSPACE/resources/ffmpeg"
           test -f "$FF_DIR/ffmpeg.exe" || { echo "::error::مفيش ffmpeg.exe في resources/ffmpeg"; exit 1; }
-          export PATH="$FF_DIR:$PATH"
-          # gen_media.sh بينادي `ffmpeg` بالاسم، فبنعمل شيم في مكان في الـPATH
           mkdir -p "$RUNNER_TEMP/ffbin"
           cp "$FF_DIR/ffmpeg.exe" "$RUNNER_TEMP/ffbin/ffmpeg.exe"
-          printf '#!/bin/sh\nexec "%s" "$@"\n' "$RUNNER_TEMP/ffbin/ffmpeg.exe" > "$RUNNER_TEMP/ffbin/ffmpeg"
-          chmod +x "$RUNNER_TEMP/ffbin/ffmpeg"
-          export PATH="$RUNNER_TEMP/ffbin:$PATH"
-          ffmpeg -nostdin -hide_banner -version </dev/null | head -2
-          # قياس سرعة الإنكودينج الحقيقية على الرانر: ٦٠ فريم بس، والإشعار بيطلع
-          # قبل أي خطوة طويلة عشان يبان حتى لو اللي بعده علّق.
+          export FFMPEG="$RUNNER_TEMP/ffbin/ffmpeg.exe"
+          echo "::warning title=DIAG::ffmpeg = $FFMPEG"
+          timeout 60 "$FFMPEG" -nostdin -hide_banner -version </dev/null | head -2 \
+            || echo "::warning title=DIAG::ffmpeg -version ما رجعتش"
+          # قياس سرعة الإنكودينج الحقيقية: ٦٠ فريم بس.
           PS=$(date +%s%3N)
-          timeout 90 ffmpeg -nostdin -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
-            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - </dev/null || echo "::warning title=FFPROBE::القياس نفسه علّق أو فشل"
+          timeout 120 "$FFMPEG" -nostdin -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=2" \
+            -c:v libx264 -preset ultrafast -pix_fmt yuv420p -f null - </dev/null \
+            || echo "::warning title=FFPROBE::القياس فشل أو علّق"
           PE=$(date +%s%3N)
-          echo "::notice title=FFPROBE::720p · ٦٠ فريم في $((PE-PS))ms = $(( 60000/(PE-PS+1) )) fps"
+          echo "::warning title=FFPROBE::٦٠ فريم 720p في $((PE-PS))ms"
           T0=$(date +%s)
-          timeout 300 bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log"
+          timeout 300 bash tests/fixtures/heavy-project/gen_media.sh 2>&1 | tee "$RUNNER_TEMP/gen.log" \
+            || echo "::warning title=GEN::التوليد فشل أو علّق — شوف GEN-STAGE"
           T1=$(date +%s)
-          # التوقيت لازم يبقى مقروء من غير تسجيل دخول، فاللوج بيتحوّل لـannotation.
           TIMES=$(grep -h '^GEN_TIMES:' "$RUNNER_TEMP/gen.log" | tail -1 | sed 's/^GEN_TIMES://')
-          GEN_LINE="التوليد $(( T1-T0 ))ث · $TIMES"
-          echo "$GEN_LINE"
-          echo "::notice title=GEN-TIME ($FIXTURE)::$GEN_LINE"
+          echo "::warning title=GEN-TIME ($FIXTURE)::التوليد $(( T1-T0 ))ث · $TIMES"
           du -sh tests/fixtures/heavy-project/media
           echo "HEAVY_MEDIA=$GITHUB_WORKSPACE/tests/fixtures/heavy-project/media" >> "$GITHUB_ENV"
           echo "HEAVY_OUT=$RUNNER_TEMP/heavy-out" >> "$GITHUB_ENV"
