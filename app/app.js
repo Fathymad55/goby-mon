@@ -4546,6 +4546,8 @@ function expWhy(raw){
   return "المساحة على الجهاز خلصت — فضّي شوية مساحة وجرّب تاني";
  if(has(/out of memory|OOM|allocation failed|Array buffer allocation|RangeError|heap|الذاكرة/i))
   return "الذاكرة خلصت والتصدير وقف — جرّب تقصّر المدة أو تقلّل الدقة (720p بدل 1080p)";
+ if(has(/الكتابة على القرص|write failed|write-chunk|EBADF|EIO|EACCES|EPERM|EINVAL|path not allowed/i))
+  return "التطبيق مقدرش يكتب ملف التصدير على القرص — جرّب تحفظ في مكان تاني (مثلاً سطح المكتب)، أو فضّي مساحة، أو شغّل البرنامج كمسؤول";
  if(has(/cancel|abort|اتلغى|ماتحفظش|لم يتم الحفظ/i))
   return "الحفظ اتلغى فمفيش ملف اتحفظ — لو قفلت مربع الحفظ، اضغط «ابدأ التصدير» تاني واختار مكان";
  /* ترميز مش مدعوم / فحص الترميز علّق: كان بيدخل على فرع «فحص» ويطلع برسالة غلط
@@ -4772,6 +4774,9 @@ async function exStreamTarget(ext){
    });
   }});
  return {target,name:h.path,path:h.path,direct:false,streamed:true,
+  /* حلقة التصدير بتقرا ده كل فريم: أول ما الكتابة تفشل بنقف على طول بالسبب
+     بدل ما نرمّز المشروع كله وبعدين نقول «الكتابة على القرص فشلت» من غير سبب. */
+  get failed(){return failed?String(err||"write failed"):null},
   done:async()=>{
    try{await chain}catch(e){failed=true;err=String((e&&e.message)||e)}
    if(failed){try{await tc.abortTemp({id:h.id})}catch(_){};try{expProg("فشل الكتابة على القرص: "+(err||"?"))}catch(_){};throw new Error("الكتابة على القرص فشلت: "+(err||""))}
@@ -5175,6 +5180,10 @@ async function expRun(X){
  const vids=()=>S.clips.filter(c=>c.type==="media"&&c.el&&c.el.tagName==="VIDEO");
  for(;X.i<total;X.i++){
   const __now=performance.now();
+  /* فشل الكتابة على القرص = مفيش ملف هيتحفظ، فمفيش فايدة نكمّل فريمات. قبل كده
+     التصدير كان بيكمّل المشروع كله (٣٥ ثانية في مشروع ٤٠ ثانية) وبعدين يفشل برسالة
+     عامة من غير السبب الحقيقي. */
+  if(X.dsk&&X.dsk.failed)throw new Error("الكتابة على القرص فشلت عند فريم "+(X.i+1)+" من "+total+": "+X.dsk.failed);
   if(X.__li!==X.i){X.__li=X.i;X.__lt=__now}
   else if(__now-(X.__lt||__now)>45000)throw new Error("التصدير واقف من غير تقدّم عند فريم "+(X.i+1)+" من "+total+" — غالبًا الذاكرة أو الترميز على الجهاز ده. جرّب تقليل جودة التصدير أو مدة أقصر");
   if(window.__EXPCANCEL){try{clearInterval(X.__stallTimer);expStallUI(false)}catch(e){};return await exCancelRun(X)}
@@ -5311,7 +5320,7 @@ async function expRun(X){
    else{blob=__out;expProg("اتكتب على القرص: "+(blob&&blob.size?(Math.round(blob.size/104857.6)/10+" ميجا"):""))}
   }catch(e){__fin("disk:failed");try{if(X.dsk&&X.dsk.abort)await X.dsk.abort()}catch(_){}blob=null;__diskPath=null;
    /* الكتابة على القرص فشلت: الملف المؤقت اتمسح، ومفيش نسخة في الرام نكمّل بيها */
-   if(!(X.muxer&&X.muxer.target&&X.muxer.target.buffer))throw new Error("الكتابة على القرص فشلت — التصدير اتلغى ومفيش ملف اتحفظ");
+   if(!(X.muxer&&X.muxer.target&&X.muxer.target.buffer))throw new Error("الكتابة على القرص فشلت — التصدير اتلغى ومفيش ملف اتحفظ"+(e&&(e.message||e)?(" ("+String(e.message||e)+")"):""));
    try{console.warn("dsk done",e)}catch(_){}}}
  if(!blob&&!__diskPath)blob=new Blob([X.muxer.target.buffer],{type:X.isW?"video/webm":"video/mp4"});
  const __outSize=()=>__diskPath?(__diskBytes||0):(blob?blob.size:0);

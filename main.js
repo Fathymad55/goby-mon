@@ -248,6 +248,9 @@ ipcMain.handle("tc-open-temp",guarded(async(e,opt)=>{
  const dir=path.join(app.getPath("temp"),"goby-tc");try{fs.mkdirSync(dir,{recursive:true})}catch(_){}
  const p2=path.join(dir,"exp_"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+"."+(o.ext||"mp4"));
  try{
+  /* الكتابة هنا بالـfd مش بـWriteStream: mp4-muxer بيبعت كل شظية بموضعها
+     (position) وبيقدر يرجع يكتب الهيدر في الأول بعد ما يخلص، فالكتابة المتسلسلة
+     بتكسر الملف. tc-write-chunk بيكتب بـpwrite على نفس الـfd. */
   const fd=fs.openSync(p2,"w");
   const id="s"+(++tcSid);
   tcStreams.set(id,{path:p2,fd,bytes:0,dead:false});
@@ -260,9 +263,14 @@ ipcMain.handle("tc-write-chunk",guarded(async(e,opt)=>{
  const st=tcStreams.get(String(o.id||""));
  if(!st||st.dead)return {ok:false,err:"stream closed"};
  const buf=Buffer.from(o.chunk instanceof Uint8Array?o.chunk:new Uint8Array(o.chunk||[]));
+ /* الموضع اللي الشظية بتتكتب عنده. الـmuxer بيبعت position لكل شظية، وكتابة الشظايا
+    بالترتيب من غير موضعها بتطلع ملف تالف (الـStreamTarget نفسه بيحذّر من كده).
+    لو مفيش position بنكتب في آخر الملف. */
+ const pos=(typeof o.position==="number"&&o.position>=0)?Math.floor(o.position):st.bytes;
  try{
-  if(!st.ws.write(buf))await new Promise(r=>{const on=()=>{try{st.ws.off("drain",on)}catch(_){};r()};st.ws.once("drain",on);setTimeout(r,30000)});
-  st.bytes+=buf.length;
+  let off=0;
+  while(off<buf.length)off+=fs.writeSync(st.fd,buf,off,buf.length-off,pos+off);
+  st.bytes=Math.max(st.bytes,pos+buf.length);
   return {ok:true,bytes:st.bytes};
  }catch(err){st.dead=true;return {ok:false,err:String(err&&err.message||err)}}
 }));
