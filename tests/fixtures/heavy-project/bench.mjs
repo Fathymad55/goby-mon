@@ -277,7 +277,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
        لـ٣ (٢١ ملف) الاستيراد كان بيستنى ١٥ دقيقة وبعدها يفشل. */
     await p.waitForFunction('(window.S && S.media && S.media.length >= ' + FILES.length + ')', { timeout: 900000 });
     const importMs = Date.now() - tImp;
-    const build = await p.evaluate(BUILD_FN) && await p.evaluate((d) => buildProject(d), DUR);
+    /* p.evaluate على نص فيه function declaration بيرجّع undefined، فـ&& كان
+       بيقفز على buildProject خالص والتايم لاين يفضل فاضي ("expguard-empty").
+       بنستدعي الاتنين بالترتيب من غير شرط. */
+    await p.evaluate(BUILD_FN);
+    const build = await p.evaluate((d) => buildProject(d), DUR);
+    const clips = await p.evaluate(() => (window.S && window.S.clips ? window.S.clips.length : -1));
+    if (!clips || clips < 10) throw new Error('التايم لاين فضي بعد البناء: clips=' + clips);
     return { importMs, build };
   }
 
