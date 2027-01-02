@@ -75,10 +75,11 @@ ls img*.png | wc -l
 
 # ---------- الصوت: نداء واحد بتلات مخرجات ----------
 if [ ! -f music.mp3 ] || [ ! -f voice.mp3 ] || [ ! -f sting.mp3 ]; then
+  MS="${MUSIC_SECS:-540}"; VS="${VOICE_SECS:-300}"; SS="${STING_SECS:-15}"
   "$FF" -nostdin -y -hide_banner -loglevel error \
-    -f lavfi -i "sine=frequency=110:duration=540:sample_rate=44100" \
-    -f lavfi -i "sine=frequency=330:duration=300:sample_rate=44100" \
-    -f lavfi -i "sine=frequency=880:duration=15:sample_rate=44100" \
+    -f lavfi -i "sine=frequency=110:duration=$MS:sample_rate=44100" \
+    -f lavfi -i "sine=frequency=330:duration=$VS:sample_rate=44100" \
+    -f lavfi -i "sine=frequency=880:duration=$SS:sample_rate=44100" \
     -map 0:a -c:a libmp3lame -b:a 128k music.mp3 \
     -map 1:a -c:a libmp3lame -b:a 128k voice.mp3 \
     -map 2:a -c:a libmp3lame -b:a 128k sting.mp3
