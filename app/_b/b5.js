@@ -11654,9 +11654,17 @@ if(!tlgestTry()){
  async function blobOf(m){if(m.srcFile)return m.srcFile;if(m.file&&m.kind!=="video")return m.file;
   if(m.el&&m.el.src&&(m.kind==="video"||m.kind==="image"))try{return await (await fetch(m.el.src)).blob()}catch(e){}
   return m.file||null}
+ /* ميديا محفوظة قبل كده (m.skey): بنتأكد إن البلوب موجود في المخزن وخلاص — من غير
+    ما نقرا الملف نفسه. قبل كده blobOf (fetch كامل للملف) كان بيتنفّذ لكل ميديا في
+    كل حفظ، فمشروع ٩ دقايق كان بيعيد قراءة مئات الميجا ميديا كل ٣٠ ثانية.
+    لو البلوب مش موجود (مساحة اتمسحت مثلاً) بنقرا الملف ونحفظه من جديد. */
  async function storeMedia(){const out=[];
-  for(const m of S.media){const b=await blobOf(m);if(!b){out.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
-   const k=m.skey||skey(m,b);if(!m.skey){const ex=await get("blobs",k);if(!ex)await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:b.size});m.skey=k}
+  for(const m of S.media){
+   if(m.skey){let has=null;try{has=await get("blobs",m.skey)}catch(e){}
+    if(has){out.push({name:m.name,kind:m.kind,key:m.skey,dur:m.dur});continue}
+    m.skey=null}
+   const b=await blobOf(m);if(!b){out.push({name:m.name,kind:m.kind,key:null,dur:m.dur});continue}
+   const k=skey(m,b);const ex=await get("blobs",k);if(!ex)await put("blobs",{key:k,prof:profId(),blob:b,name:m.name,size:b.size});m.skey=k;
    out.push({name:m.name,kind:m.kind,key:k,dur:m.dur})}
   return out}
  async function mkMedia(r,b){
@@ -11828,7 +11836,7 @@ if(!tlgestTry()){
  // ---- حفظ تلقائي ----
  const AUTO=()=>"auto:"+profId();
  let autoBusy=false;
- async function autoSave(){if(autoBusy||!S.clips.length||!profId())return;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true})}catch(e){}finally{autoBusy=false}}
+ async function autoSave(){if(autoBusy||!S.clips.length||!profId())return false;autoBusy=true;try{await saveRec(AUTO(),"حفظ تلقائي",{auto:true});return true}catch(e){return false}finally{autoBusy=false}}
  /* بصمة وقت الحفظ التلقائي في IndexedDB — عشان نقارنها بحفظ localStorage
     ونسترجع الأحدث، مش الأول اللي يلاقيه. */
  async function autoTs(){try{await migrate()}catch(e){}try{const r=await get("projects",AUTO());return (r&&+r.ts)||0}catch(e){return 0}}
@@ -11908,8 +11916,27 @@ if(!tlgestTry()){
  const top=document.getElementById("top"),bpf=document.getElementById("bPF");
  if(top&&bpf){const b=document.createElement("button");b.id="bProj";b.textContent="المشاريع";b.title="المشاريع (Ctrl+S للحفظ)";bpf.parentNode.insertBefore(b,bpf);b.onclick=openPanel}
  document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&(e.key==="s"||e.key==="S")){e.preventDefault();if(cur.name)save().then(()=>toast("اتحفظ «"+cur.name+"»")).catch(x=>toast(x.message));else openPanel()}},true);
- migrate();setInterval(()=>{if(S.dirty)autoSave()},30000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.dirty)autoSave()});
+ /* الحفظ التلقائي على IndexedDB كان معلّق على S.dirty، ونفس العلم بيصفّره حفظ
+    localStorage كل ثانيتين (app.js forceAutosave) فكان تقريبًا مش بيشتغل أثناء
+    الشغل العادي — والميديا بتتحفظ في المسار ده بس، يعني أي انهيار كان بيرجّع
+    المشروع من غير ميديا. البوابة بقت بصمة محتوى المشروع نفسه (من غير ts اللي
+    بيتغيّر كل مرة)، فمفيش علم مشترك يتصفّر من حد تاني، وبرضه مش بيحفظ لو
+    مفيش تغيير. الإيقاع زي ما هو: ٣٠ ثانية. */
+ const projSig=()=>{try{const o=JSON.parse(ser());
+  /* الحقول اللي بتتغيّر من غير أي تعديل في المحتوى: وقت التسلسل، مؤشر التشغيل،
+     سكرول التايم لاين، ومعرّف المشروع. لو ما شلناهاش، الحفظ التلقائي بيعتبر إن
+     فيه تغيير كل ما المؤشر يتحرك (أثناء التشغيل مثلاً) وبيحفظ على الفاضي. */
+  delete o.ts;delete o.t;delete o.tls;delete o.pid;return JSON.stringify(o)}catch(e){return null}};
+ let idbSig=null;
+ async function autoSaveIfChanged(){
+  if(autoBusy||!S.clips.length||!profId())return false;
+  const sig=projSig();if(!sig)return false;
+  if(sig===idbSig)return false;
+  const ok=await autoSave();
+  if(ok)idbSig=sig;
+  return ok}
+ migrate();setInterval(()=>{autoSaveIfChanged().catch(function(){})},30000);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)autoSaveIfChanged().catch(function(){})});
  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
  /* الإقلاع: يفتح آخر مشروع اشتغل عليه المستخدم بدل ما يفضل على الديمو.
     القرار بالوقت: لو الحالة اللي اترجعت من الجلسة اللي فاتت أحدث من المشروع المحفوظ،
