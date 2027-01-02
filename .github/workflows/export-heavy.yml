@@ -15,8 +15,11 @@
 name: export-heavy
 
 on:
-  # workflow_dispatch بس: مش بيشتغل على كل دفعة ومش بيمنع أي إصدار.
-  # (الـtrigger المؤقت على push اتشال بعد ما الأرقام طلعت.)
+  # مؤقت: دفعة واحدة عند تعديل الملف ده، عشان نقيس زمن التصدير على نسخة معيّنة.
+  # بيتشال بعد ما الأرقام تطلع ويرجع workflow_dispatch بس.
+  push:
+    branches: [merged-ui17]
+    paths: ['.github/workflows/export-heavy.yml']
   workflow_dispatch:
     inputs:
       fixture:
